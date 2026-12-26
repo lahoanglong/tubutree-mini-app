@@ -1,13 +1,11 @@
 'use client';
 
-import type { AdminOrder, OrderOpsCounts } from '@/lib/admin-client';
+import { ORDER_STATUS_CHIPS } from '@/app/admin/_tabs/order-status';
+import type { AdminOrder, InboxKey, OrderOpsCounts, OrderQueue } from '@/lib/admin-client';
 import { cancelReasonLabel } from '@/lib/cancel-reason-labels';
 import { formatDateTime } from '@/lib/format-date';
 import { useRemaining } from '@/lib/use-remaining';
-import { ToneBadge } from './ui';
-
-/** Ô KPI đầu tab Đơn hàng: mỗi ô là một bộ lọc nhanh, bấm lần nữa để tắt. */
-export type OrderOpsKey = 'stuck' | 'guest' | 'bankPending' | 'overdueCancelled';
+import { FIELD_CLASS, ToneBadge, TOUCH_H } from './ui';
 
 const ACTOR_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị huỷ',
@@ -20,78 +18,87 @@ const ACTOR_LABELS: Record<string, string> = {
 /** Nhãn ô tự huỷ theo hạn đang cấu hình (mặc định 24 giờ), để nhãn không nói sai khi đổi TTL. */
 export const overdueCancelledLabel = (ttlHours?: number) => `Tự huỷ quá hạn chuyển khoản ${ttlHours ?? 24}h`;
 
-const num = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('vi-VN'));
+const num = (n: number) => n.toLocaleString('vi-VN');
 
-export function OrderOpsStrip({
+/** Nhãn kèm số đơn; chưa có số (đang tải, lỗi) hoặc bằng 0 thì chỉ còn nhãn, không in "(0)". */
+export const labelWithCount = (label: string, count: number | undefined, note = '') => (count ? `${label} (${num(count)}${note})` : label);
+
+const QUEUE_PREFIX = 'queue:';
+
+/** Giá trị của ô trạng thái: một trạng thái đơn, hoặc `queue:<hàng đợi>` (kèm trạng thái khi thu hẹp đơn treo). */
+export function parseOrderStatusValue(value: string): { queue: OrderQueue | ''; status: string } {
+  if (!value.startsWith(QUEUE_PREFIX)) return { queue: '', status: value };
+  const [queue, status = ''] = value.slice(QUEUE_PREFIX.length).split(':');
+  return { queue: queue as OrderQueue, status };
+}
+
+/**
+ * Ô trạng thái của tab Đơn hàng, kèm số đơn. Hàng đợi việc nằm chung ô vì mỗi hàng đợi tự đặt trạng thái của nó: chọn cái này là bỏ cái
+ * kia. Riêng đơn treo gồm hai trạng thái nên khi đang chọn thì có thêm hai lựa chọn thu hẹp.
+ */
+export function OrderStatusSelect({
+  status,
+  queue,
   counts,
-  active,
-  onToggle,
+  statusCount,
+  inboxCount,
+  onChange,
+  className = '',
 }: {
-  /** Chưa có (đang tải hay lỗi) thì hiện "—", không in 0 để khỏi đọc nhầm là hết việc. */
+  status: string;
+  queue: OrderQueue | '';
   counts?: OrderOpsCounts;
-  active: Record<OrderOpsKey, boolean>;
-  onToggle: (k: OrderOpsKey) => void;
+  statusCount: (k: string) => number | undefined;
+  inboxCount: (k: InboxKey) => number | undefined;
+  onChange: (value: string) => void;
+  className?: string;
 }) {
-  // API cũ chưa có số đơn treo và cũng từ chối `queue=stuck`: ẩn ô thay vì để bấm vào báo lỗi.
-  const showStuck = !counts || counts.stuckOrders !== undefined;
-  const tiles: { k: OrderOpsKey; label: string; value?: number; valueAlert?: boolean; capped?: boolean; sub: string | null; alert: boolean }[] = [
-    ...(showStuck
+  const stuckDays = counts?.stuckDays ?? 3;
+  // API cũ chưa có số đơn treo và cũng từ chối `queue=stuck`: ẩn lựa chọn thay vì để chọn vào báo lỗi.
+  const showStuck = queue === 'stuck' || !counts || counts.stuckOrders !== undefined;
+  const queues: { value: string; label: string }[] = [
+    { value: 'to_pack', label: labelWithCount('Cần đóng gói', inboxCount('ordersToPack')) },
+    {
+      value: 'bank_transfer_to_confirm',
+      label: labelWithCount('Chờ chuyển khoản', counts?.bankTransferPending, counts?.bankTransferOverdue ? `, ${num(counts.bankTransferOverdue)} quá hạn` : ''),
+    },
+    { value: 'partner_transfer_to_confirm', label: labelWithCount('Đơn hoa chờ tiền', inboxCount('partnerTransferToConfirm')) },
+    { value: 'dealer_transfer_to_confirm', label: labelWithCount('Đại lý chờ tiền', inboxCount('dealerTransferToConfirm')) },
+    ...(showStuck ? [{ value: 'stuck', label: labelWithCount(`Quá ${stuckDays} ngày chưa xử lý`, counts?.stuckOrders) }] : []),
+    ...(queue === 'stuck'
       ? [
-          {
-            k: 'stuck' as const,
-            label: `Quá ${counts?.stuckDays ?? 3} ngày chưa xử lý`,
-            value: counts?.stuckOrders,
-            valueAlert: (counts?.stuckOrders ?? 0) > 0,
-            sub: null,
-            alert: false,
-          },
+          { value: 'stuck:CONFIRMED', label: `Quá ${stuckDays} ngày, đã xác nhận` },
+          { value: 'stuck:PACKED', label: `Quá ${stuckDays} ngày, đã đóng gói` },
         ]
       : []),
     {
-      k: 'guest',
-      label: 'Khách vãng lai (Web)',
-      value: counts?.guestWeb,
-      sub: counts ? `${num(counts.guestWebUnmerged)} chưa gộp Zalo` : null,
-      alert: false,
-    },
-    {
-      k: 'bankPending',
-      label: 'Chờ chuyển khoản',
-      value: counts?.bankTransferPending,
-      sub: counts && counts.bankTransferOverdue > 0 ? `${num(counts.bankTransferOverdue)} quá hạn` : null,
-      alert: (counts?.bankTransferOverdue ?? 0) > 0,
-    },
-    {
-      k: 'overdueCancelled',
-      label: overdueCancelledLabel(counts?.ttlHours),
-      value: counts?.overdueCancelled,
-      capped: counts?.overdueCancelledCapped === true,
-      sub: null,
-      alert: false,
+      value: 'bank_transfer_overdue_cancelled',
+      label: labelWithCount(overdueCancelledLabel(counts?.ttlHours), counts?.overdueCancelled, counts?.overdueCancelledCapped ? '+' : ''),
     },
   ];
+  const narrowed = queue === 'stuck' && (status === 'CONFIRMED' || status === 'PACKED') ? `:${status}` : '';
   return (
-    <div role="group" aria-label="Lọc nhanh vận hành đơn" data-order-ops className={`grid gap-2 ${showStuck ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-      {tiles.map((t) => {
-        const on = active[t.k];
-        return (
-          <button
-            key={t.k}
-            type="button"
-            aria-pressed={on}
-            data-ops-tile={t.k}
-            onClick={() => onToggle(t.k)}
-            className={`flex min-h-[44px] min-w-0 flex-col items-start rounded-card border px-2.5 py-2 text-left shadow-card ${
-              on ? 'border-forest-600 bg-forest-50' : 'border-stone-200 bg-stone-0 hover:bg-stone-50'
-            }`}
-          >
-            <span className="text-[11px] font-medium leading-tight text-stone-600">{t.label}</span>
-            <span className={`mt-0.5 font-display text-xl font-semibold tabular-nums leading-none ${t.valueAlert ? 'text-danger-fg' : 'text-stone-900'}`}>{num(t.value)}{t.capped ? '+' : ''}</span>
-            {t.sub && <span className={`mt-1 text-[11px] font-medium tabular-nums leading-tight ${t.alert ? 'text-danger-fg' : 'text-stone-500'}`}>{t.sub}</span>}
-          </button>
-        );
-      })}
-    </div>
+    <select
+      aria-label="Lọc đơn theo trạng thái"
+      value={queue ? `${QUEUE_PREFIX}${queue}${narrowed}` : status}
+      onChange={(e) => onChange(e.target.value)}
+      className={`${FIELD_CLASS} ${TOUCH_H} text-ellipsis ${className}`}
+    >
+      <optgroup label="Trạng thái">
+        {ORDER_STATUS_CHIPS.map((c) => (
+          <option key={c.k || 'all'} value={c.k}>
+            {labelWithCount(c.k ? c.label : 'Mọi đơn', statusCount(c.k))}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Cần xử lý">
+        {queues.map((q) => (
+          <option key={q.value} value={`${QUEUE_PREFIX}${q.value}`}>
+            {q.label}
+          </option>
+        ))}
+      </optgroup>
+    </select>
   );
 }
 

@@ -1,13 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, Download, Recycle } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { rememberSearch } from '@/lib/admin-url-filters';
 import { formatVnd } from '@/lib/shop-client';
 import {
   listOrders,
-  countInvoicePending,
   getOrderStatusCounts,
   getOrderOpsCounts,
   countRecyclingAttention,
@@ -16,7 +15,6 @@ import {
   type PancakeFilter,
   type InvoiceFilter,
   type OrderListExtra,
-  type OrderQueue,
   orderExtraFilters,
   downloadOrdersCsv,
   type InboxKey,
@@ -29,9 +27,9 @@ import { PaymentUnlinkedBadge, PaymentUnlinkedPanel } from '@/components/admin/p
 import { DealerPaymentPanel } from '@/components/admin/dealer-payment-panel';
 import { DealerCreditPanel } from '@/components/admin/dealer-credit-panel';
 import { OrderStatusActions } from '@/components/admin/order-status-actions';
-import { InvoiceFilterChips } from '@/components/admin/invoice-filter-chips';
+import { INVOICE_FILTER_LABELS, InvoiceFilterSelect } from '@/components/admin/invoice-filter-select';
 import { VnDateInput, datePresets } from '@/components/admin/vn-date-input';
-import { ORDER_QUEUE_NOTES, OrderExtraFilters } from '@/components/admin/order-extra-filters';
+import { FilterSelect, OrderExtraFilters, orderFilterTags, withoutExtra } from '@/components/admin/order-extra-filters';
 import { searchEmptyHint } from '@/components/admin/search-empty-hint';
 import { OrderInvoiceBreakdown, OrderInvoicePanel, OrderReferralPanel, OrderShippingAddress, OrderStatusHistory } from '@/components/admin/order-detail-extras';
 import {
@@ -52,7 +50,7 @@ import {
 } from '@/components/admin/ui';
 import { AdminPagination } from '@/components/admin/admin-pagination';
 import { OrderBulkBar, OrderSelectBox, useOrderBulkSelection } from '@/components/admin/order-bulk-bar';
-import { PickListFilterButton } from '@/components/admin/order-pick-list';
+import { usePickListFilter } from '@/components/admin/order-pick-list';
 import type { BulkStatusTarget } from '@/lib/admin-bulk-ops-client';
 import { useOpsInbox } from '@/components/admin/use-ops-inbox';
 import { UserDetailDrawer } from '@/components/admin/user-detail-drawer';
@@ -62,7 +60,17 @@ import { PAYMENT_METHOD_LABELS } from '@/lib/export-csv';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { isRefundInProgress, orderPaymentStatusShort, shippingStatusLabel } from '@/lib/order-view';
 import { OrderPaymentSummary } from '@/components/admin/order-payment-summary';
-import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDeadline, OrderStuckLine, orderCustomerPhone, type OrderOpsKey } from '@/components/admin/order-ops';
+import {
+  labelWithCount,
+  OrderCancellationLine,
+  OrderGuestBadge,
+  OrderPaymentDeadline,
+  OrderStatusSelect,
+  OrderStuckLine,
+  orderCustomerPhone,
+  parseOrderStatusValue,
+} from '@/components/admin/order-ops';
+import { RowMenu, type RowMenuItem } from '@/app/merchant/row-menu';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { writeUrlState, queueStatus, queueSort } from '../admin-url-state';
 import { ORDER_STATUS_CHIPS, OrderStatusBadge } from './order-status';
@@ -70,14 +78,22 @@ import { ORDER_STATUS_CHIPS, OrderStatusBadge } from './order-status';
 /** Danh sách đơn trống: nói rõ vì sao và làm gì tiếp (tìm theo chữ thì kèm gợi ý cách gõ, đang lọc thì bảo bỏ bớt bộ lọc). */
 const ordersEmptyText = (search: string, filtered: boolean): string => {
   if (search) return `Không có đơn nào khớp "${search}". ${searchEmptyHint(search, { phoneMasked: false }) ?? ''}`.trim();
-  return filtered ? 'Không có đơn nào ở bộ lọc này. Bỏ bớt bộ lọc hoặc chọn "Tất cả" để xem thêm.' : 'Chưa có đơn nào.';
+  return filtered ? 'Không có đơn nào ở bộ lọc này. Bỏ bớt bộ lọc hoặc chọn "Mọi đơn" ở ô trạng thái để xem thêm.' : 'Chưa có đơn nào.';
 };
 
-const RECYCLING_FILTERS: { k: RecyclingFilter | ''; label: string }[] = [
-  { k: '', label: 'Mọi đơn' },
-  { k: 'all', label: 'Có thu gom' },
-  { k: 'attention', label: 'Cần xử lý thu gom' },
-];
+const RECYCLING_LABELS: Record<RecyclingFilter, string> = { all: 'Có thu gom', attention: 'Cần xử lý thu gom' };
+const RECYCLING_HINTS: Partial<Record<RecyclingFilter, string>> = {
+  attention: 'Vận đơn Gomdon tạo lỗi, cần kiểm tra hoặc chưa cấu hình; Gomdon báo huỷ, hoàn, thất bại khi đơn còn mở; đơn huỷ mà huỷ vận đơn không được.',
+};
+const PANCAKE_LABELS: Record<PancakeFilter, string> = { attention: 'Cần xử lý Pancake', unsynced: 'Chưa lên Pancake' };
+const PANCAKE_HINTS: Record<PancakeFilter, string> = {
+  attention: 'Pancake báo trạng thái hệ thống không tự áp được: đơn bị xoá, đang hoàn hoặc hoàn một phần, đã nhận tiền khi đơn đã huỷ, báo đã giao khi đơn đang do Gomdon giao…',
+  unsynced: 'Đơn còn trong kho mà kho Pancake chưa có: đẩy lỗi, quá hạn tự đẩy, Pancake chưa cấu hình, hoặc chưa đẩy sau 15 phút.',
+};
+
+/** Các mục của dòng "Đang lọc" không có ô trong ngăn "Lọc thêm" (hoặc không bớt đơn nào) nên không đếm vào nút. */
+const NOT_DRAWER_FILTERS: ReadonlySet<string> = new Set(['queue', 'status', 'paymentUnlinked', 'userId', 'order']);
+const presetOf = (from: string, to: string) => datePresets().find((d) => d.from === from && d.to === to)?.key;
 
 export function OrdersTab({
   recycling,
@@ -139,6 +155,10 @@ export function OrdersTab({
   const [toTime, setToTime] = useState('');
   const fromQ = from && fromTime ? `${from}T${fromTime}` : from;
   const toQ = to && toTime ? `${to}T${toTime}` : to;
+  const [datesOpen, setDatesOpen] = useState(() => Boolean((initialFrom || initialTo) && !presetOf(initialFrom ?? '', initialTo ?? '')));
+  const datePreset = presetOf(from, to);
+  // Qua nửa đêm, khoảng "Hôm nay" không còn khớp mốc nào: hiện ô ngày để thấy đúng khoảng đang lọc.
+  const showDates = datesOpen || (Boolean(from || to) && !datePreset);
   const [extra, setExtra] = useState<OrderListExtra>(initialExtra ?? {});
   const [userLabel, setUserLabel] = useState(initialUserLabel ?? '');
   const [referrerPick, setReferrerPick] = useState<{ id: string; label: string } | null>(null);
@@ -181,15 +201,17 @@ export function OrdersTab({
     // Đơn hoa có hạn vài giờ: người trực để màn này mở vẫn thấy đơn mới vào hàng đợi.
     refetchInterval: extra.queue === 'partner_transfer_to_confirm' ? 60_000 : false,
   });
-  // Số trên chip: cùng bộ lọc với danh sách trừ trạng thái. Khoá nằm dưới 'admin-orders' để mọi thao tác làm mới danh sách làm mới luôn số.
+  // Số ở ô trạng thái: cùng bộ lọc với danh sách trừ trạng thái và hàng đợi (chọn một trạng thái là rời hàng đợi). Khoá nằm dưới 'admin-orders'
+  // để mọi thao tác làm mới danh sách làm mới luôn số.
+  const countFilters = orderExtraFilters(withoutExtra(extra, 'queue'));
   const countsQ = useQuery({
-    queryKey: ['admin-orders', 'status-counts', search, recycling, invoice, pancake, fromQ, toQ, orderExtraFilters(extra)],
+    queryKey: ['admin-orders', 'status-counts', search, recycling, invoice, pancake, fromQ, toQ, countFilters],
     queryFn: () =>
-      getOrderStatusCounts({ search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, ...orderExtraFilters(extra) }),
+      getOrderStatusCounts({ search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, ...countFilters }),
     enabled: !badRange,
   });
-  // Ô KPI đầu tab: cùng bộ lọc danh sách; ô vãng lai đếm theo trạng thái đang chọn, hai ô chuyển khoản tự bỏ trạng thái/hàng đợi
-  // (API lo). Khoá dưới 'admin-orders' để làm mới cùng danh sách.
+  // Số chờ chuyển khoản, đơn treo, tự huỷ quá hạn và khách vãng lai: cùng bộ lọc danh sách; số vãng lai đếm theo trạng thái đang chọn, các
+  // hàng đợi tự bỏ trạng thái (API lo). Khoá dưới 'admin-orders' để làm mới cùng danh sách.
   const opsCountsQ = useQuery({
     queryKey: ['admin-orders', 'ops-counts', status, search, recycling, invoice, pancake, fromQ, toQ, orderExtraFilters(extra)],
     queryFn: () =>
@@ -226,10 +248,13 @@ export function OrdersTab({
     writeUrlState('orders', recycling, pancake, { status, invoice, queue: extra.queue ?? '', paymentUnlinked: extra.paymentUnlinked ?? '', guest: extra.guest ?? '', q: search, from, to });
   }, [recycling, pancake, status, invoice, extra.queue, extra.paymentUnlinked, extra.guest, search, from, to]);
   const inboxQ = useOpsInbox({ enabled: inboxEnabled });
-  const inboxCount = (k: InboxKey) => inboxQ.data?.items.find((i) => i.key === k)?.count;
-  const attentionQ = useQuery({ queryKey: ['admin-recycling-count'], queryFn: countRecyclingAttention });
-  const pancakeQ = useQuery({ queryKey: PANCAKE_ATTENTION_COUNT_KEY, queryFn: countPancakeAttention });
-  const pancakeCount = pancakeQ.data ?? 0;
+  // Hộp việc đếm toàn hệ thống: đang lọc thì số đó lệch với danh sách sẽ mở ra, nên không hiện.
+  const narrowed = Boolean(search || from || to || recycling || pancake || invoice) || Object.keys(countFilters).length > 0;
+  const inboxCount = (k: InboxKey) => (narrowed ? undefined : inboxQ.data?.items.find((i) => i.key === k)?.count);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const moreFiltersRef = useRef<HTMLButtonElement>(null);
+  const attentionQ = useQuery({ queryKey: ['admin-recycling-count'], queryFn: countRecyclingAttention, enabled: filterOpen });
+  const pancakeQ = useQuery({ queryKey: PANCAKE_ATTENTION_COUNT_KEY, queryFn: countPancakeAttention, enabled: filterOpen });
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,21 +263,7 @@ export function OrdersTab({
     setSearch(searchInput.trim());
   };
 
-  const handleStatusChange = (newStatus: string) => {
-    setStatus(newStatus);
-    setPage(1);
-    setPaidNote(null);
-  };
-
   const totalPages = q.data ? Math.ceil(q.data.meta.total / q.data.meta.limit) : 1;
-  const [filterOpen, setFilterOpen] = useState(false);
-  const invoicePendingQ = useQuery({ queryKey: ['admin-invoice-pending-count'], queryFn: countInvoicePending, enabled: narrow });
-  // Vãng lai và hai hàng đợi tự huỷ/chờ CK bật bằng ô KPI ngoài ngăn lọc, không đếm vào nút "Lọc".
-  const { guest: _guest, ...drawerExtra } = orderExtraFilters(extra);
-  const drawerQueue =
-    drawerExtra.queue === 'dealer_transfer_to_confirm' || drawerExtra.queue === 'partner_transfer_to_confirm' || drawerExtra.queue === 'to_pack' ? 1 : 0;
-  const activeFilterCount =
-    (from || to ? 1 : 0) + Object.keys(drawerExtra).length - (drawerExtra.queue ? 1 : 0) + drawerQueue + (recycling ? 1 : 0) + (pancake ? 1 : 0) + (invoice ? 1 : 0);
   const setRange = (f: string, t: string) => {
     setFrom(f);
     setTo(t);
@@ -301,36 +312,8 @@ export function OrdersTab({
           </label>
         </>
       )}
-      <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn nhanh khoảng ngày">
-        {datePresets().map((d) => (
-          <button key={d.key} type="button" aria-pressed={from === d.from && to === d.to} onClick={() => setRange(d.from, d.to)} className={chipClass(from === d.from && to === d.to)}>
-            {d.label}
-          </button>
-        ))}
-      </span>
-      {(from || to) && (
-        <button type="button" onClick={() => setRange('', '')} className={BTN_SMALL}>
-          Bỏ lọc ngày
-        </button>
-      )}
       {badRange && <span className="text-danger-fg">Ngày bắt đầu phải trước ngày kết thúc.</span>}
     </div>
-  );
-
-  const extraFiltersEl = (
-    <OrderExtraFilters
-      value={extra}
-      userLabel={userLabel}
-      referrerLabel={referrerPick?.id === extra.referrerUserId ? referrerPick?.label : undefined}
-      flashOrders={opsCountsQ.data?.flashOrders}
-      entrySources={opsCountsQ.data?.entrySources}
-      onChange={(v, label) => {
-        setPage(1);
-        setExpandedId(null);
-        setExtra(v);
-        if (label !== undefined && v.referrerUserId) setReferrerPick({ id: v.referrerUserId, label });
-      }}
-    />
   );
 
   const resetPaging = () => {
@@ -338,36 +321,99 @@ export function OrdersTab({
     setExpandedId(null);
     setPaidNote(null);
   };
-  const toggleQueue = (queue: OrderQueue) => {
+  /** Bật hàng đợi đã đặt trạng thái và thứ tự của nó: rời hàng đợi thì trả thứ tự (và trạng thái, nếu không chọn cái mới) về như trước khi bật; vào bằng link thì về mặc định. */
+  const leaveQueue = (rest: OrderListExtra, nextStatus?: string) => {
+    const before = queueBefore.current;
+    queueBefore.current = null;
+    setStatus(nextStatus ?? before?.status ?? '');
+    setExtra(before?.order ? { ...rest, order: before.order } : rest);
+  };
+  const forgetOrderBefore = () => {
+    if (queueBefore.current) queueBefore.current = { status: queueBefore.current.status };
+  };
+  const withoutQueue = () => withoutExtra(withoutExtra(extra, 'queue'), 'order');
+  const applyStatusValue = (value: string) => {
+    const next = parseOrderStatusValue(value);
     resetPaging();
-    if (extra.queue === queue) {
-      // Bật hàng đợi đã đặt 'Chờ thanh toán' + 'Cũ nhất trước': tắt thì trả về như trước khi bật (vào bằng link thì về "tất cả").
-      const { queue: _queue, order: _order, ...rest } = extra;
-      const before = queueBefore.current;
-      queueBefore.current = null;
-      setStatus(before?.status ?? '');
-      setExtra(before?.order ? { ...rest, order: before.order } : rest);
+    if (!next.queue) {
+      if (extra.queue) leaveQueue(withoutQueue(), next.status);
+      else setStatus(next.status);
       return;
     }
-    if (!extra.queue) queueBefore.current = { status, ...(extra.order ? { order: extra.order } : {}) };
-    setStatus(queueStatus(queue));
-    setExtra({ ...extra, queue, order: queueSort(queue) });
+    if (extra.queue !== next.queue) {
+      if (!extra.queue) queueBefore.current = { status, ...(extra.order ? { order: extra.order } : {}) };
+      setExtra({ ...extra, queue: next.queue, order: queueSort(next.queue) });
+    }
+    setStatus(next.status || queueStatus(next.queue));
   };
-  const toggleOps = (k: OrderOpsKey) => {
-    if (k === 'stuck') return toggleQueue('stuck');
-    if (k === 'bankPending') return toggleQueue('bank_transfer_to_confirm');
-    if (k === 'overdueCancelled') return toggleQueue('bank_transfer_overdue_cancelled');
+  const clearExtra = (key: keyof OrderListExtra) => {
     resetPaging();
-    const { guest: _g, ...rest } = extra;
-    setExtra(extra.guest ? rest : { ...extra, guest: 'web' });
+    if (key === 'queue') return leaveQueue(withoutQueue());
+    const rest = withoutExtra(extra, key);
+    if (key !== 'paymentUnlinked') return setExtra(rest);
+    // Lối vào "chờ đối chiếu sao kê" đặt luôn "Cũ nhất trước": bỏ lọc thì bỏ cả thứ tự đó. Đang ở hàng đợi thì thứ tự là của hàng đợi, chỉ
+    // bỏ thứ tự đã nhớ để lúc rời hàng đợi không trả lại.
+    if (extra.queue) forgetOrderBefore();
+    setExtra(extra.queue ? rest : withoutExtra(rest, 'order'));
   };
-  // Chuyển khoản lẻ chờ tiền bật ở ô KPI "Chờ chuyển khoản" đầu tab (một lối vào cho một việc); ở đây là hàng đợi đóng gói, đơn hoa và đại lý.
-  const withInboxCount = (label: string, k: InboxKey) => (inboxCount(k) !== undefined ? `${label} (${inboxCount(k)})` : label);
-  const queueChips = [
-    { id: 'queue-pack', label: withInboxCount('Cần đóng gói', 'ordersToPack'), on: extra.queue === 'to_pack', flip: () => toggleQueue('to_pack') },
-    { id: 'queue-partner', label: withInboxCount('Đơn hoa chờ tiền', 'partnerTransferToConfirm'), on: extra.queue === 'partner_transfer_to_confirm', flip: () => toggleQueue('partner_transfer_to_confirm') },
-    { id: 'queue-dealer', label: withInboxCount('Đại lý chờ tiền', 'dealerTransferToConfirm'), on: extra.queue === 'dealer_transfer_to_confirm', flip: () => toggleQueue('dealer_transfer_to_confirm') },
+  // Trang cha ghi lại URL chỉ với thu gom và Pancake; effect ghi đủ URL chỉ chạy lại khi giá trị đổi thật, nên giá trị cũ thì không gọi.
+  const changeRecycling = (v: RecyclingFilter | '') => {
+    resetPaging();
+    if (v !== recycling) onRecyclingChange(v);
+  };
+  const changePancake = (v: PancakeFilter | '') => {
+    resetPaging();
+    if (v !== pancake) onPancakeChange(v);
+  };
+  const changeInvoice = (v: InvoiceFilter | '') => {
+    resetPaging();
+    setInvoice(v);
+  };
+  /** Nút "Xoá lọc" trong ngăn: chỉ bỏ những ô nằm trong ngăn, giữ hàng đợi, khách đang xem và thứ tự. */
+  const clearDrawerFilters = () => {
+    changeRecycling('');
+    changePancake('');
+    changeInvoice('');
+    const { queue, paymentUnlinked, userId, order } = extra;
+    setExtra({ ...(queue ? { queue } : {}), ...(paymentUnlinked ? { paymentUnlinked } : {}), ...(userId ? { userId } : {}), ...(order ? { order } : {}) });
+  };
+  const clearAllFilters = () => {
+    changeRecycling('');
+    changePancake('');
+    changeInvoice('');
+    forgetOrderBefore();
+    if (extra.queue) leaveQueue({});
+    else setExtra({});
+  };
+  /** Mục vừa gỡ biến mất cùng tiêu điểm bàn phím: đưa tiêu điểm về nút "Lọc thêm" ngay phía trên. */
+  const clearAndRefocus = (clear: () => void) => () => {
+    clear();
+    moreFiltersRef.current?.focus();
+  };
+
+  const referrerLabel = referrerPick?.id === extra.referrerUserId ? referrerPick?.label : undefined;
+  // Hàng đợi tự đặt trạng thái; link ghép tay có thể mang trạng thái khác, ô trạng thái không nói được nên phải ghi ra.
+  const oddStatus = Boolean(extra.queue && status && status !== queueStatus(extra.queue) && !(extra.queue === 'stuck' && (status === 'CONFIRMED' || status === 'PACKED')));
+  const activeTags: { id: string; text: string; clear: () => void }[] = [
+    ...orderFilterTags(extra, { userLabel, referrerLabel, entrySources: opsCountsQ.data?.entrySources }).map((t) => ({ id: t.key, text: t.text, clear: () => clearExtra(t.key) })),
+    ...(oddStatus
+      ? [
+          {
+            id: 'status',
+            text: ORDER_STATUS_CHIPS.find((c) => c.k === status)?.label ?? status,
+            clear: () => {
+              resetPaging();
+              setStatus(extra.queue ? queueStatus(extra.queue) : '');
+            },
+          },
+        ]
+      : []),
+    ...(pancake ? [{ id: 'pancake', text: PANCAKE_LABELS[pancake], clear: () => changePancake('') }] : []),
+    ...(recycling ? [{ id: 'recycling', text: RECYCLING_LABELS[recycling], clear: () => changeRecycling('') }] : []),
+    ...(invoice ? [{ id: 'invoice', text: INVOICE_FILTER_LABELS[invoice], clear: () => changeInvoice('') }] : []),
   ];
+  const drawerFilterCount = activeTags.filter((t) => !NOT_DRAWER_FILTERS.has(t.id)).length;
+  const filtered = Boolean(status || from || to) || activeTags.length > 0;
   // Xác nhận tiền xong đơn rời hàng đợi: giữ câu báo trên danh sách, và trên điện thoại mở luôn đơn kế tiếp thay vì đóng ngăn kéo.
   const onPaid = (o: AdminOrder, message: string, alreadyPaid: boolean) => {
     const list = q.data?.data ?? [];
@@ -397,6 +443,8 @@ export function OrdersTab({
     setTo('');
     setFromTime('');
     setToTime('');
+    setDatesOpen(false);
+    queueBefore.current = null;
     setSearchInput(next.search ?? '');
     setSearch(next.search ?? '');
     setExtra(next.userId ? { userId: next.userId, order: 'desc' } : {});
@@ -404,294 +452,130 @@ export function OrdersTab({
     onRecyclingChange('');
     onPancakeChange('');
   };
-  const queueEl = narrow ? (
-    // Điện thoại: một nhóm "Cần xử lý" thay cho ba hàng chip mỗi hàng một "Mọi đơn"; bấm chip đang bật để tắt.
-    <div role="group" aria-label="Cần xử lý" className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-600">Cần xử lý</h3>
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ...queueChips,
-            { id: 'rec-attention', label: `Cần xử lý thu gom${attentionQ.data !== undefined ? ` (${attentionQ.data})` : ''}`, on: recycling === 'attention', flip: () => onRecyclingChange(recycling === 'attention' ? '' : 'attention') },
-            { id: 'rec-all', label: 'Có thu gom', on: recycling === 'all', flip: () => onRecyclingChange(recycling === 'all' ? '' : 'all') },
-            { id: 'pk-attention', label: `Cần xử lý Pancake${pancakeQ.data !== undefined ? ` (${pancakeQ.data})` : ''}`, on: pancake === 'attention', flip: () => onPancakeChange(pancake === 'attention' ? '' : 'attention') },
-            { id: 'pk-unsynced', label: 'Chưa lên Pancake', on: pancake === 'unsynced', flip: () => onPancakeChange(pancake === 'unsynced' ? '' : 'unsynced') },
-            { id: 'vat-pending', label: `VAT chờ xuất${invoicePendingQ.data !== undefined ? ` (${invoicePendingQ.data})` : ''}`, on: invoice === 'pending', flip: () => setInvoice(invoice === 'pending' ? '' : 'pending') },
-            { id: 'vat-issued', label: 'VAT đã xuất', on: invoice === 'issued', flip: () => setInvoice(invoice === 'issued' ? '' : 'issued') },
-          ]
-        ).map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={c.on}
-            onClick={() => {
-              resetPaging();
-              c.flip();
-            }}
-            className={chipClass(c.on)}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  ) : (
-    <>
-      {/* Hàng đợi chờ đóng gói và chờ nhận tiền đại lý (số từ hộp việc) */}
-      <div role="group" aria-label="Cần đóng gói, chờ nhận tiền" className="flex flex-wrap items-center gap-2">
-        {queueChips.map((c) => (
-          <button key={c.id} type="button" aria-pressed={c.on} onClick={c.flip} className={chipClass(c.on)}>
-            {c.label}
-          </button>
-        ))}
-      </div>
-      {/* Bộ lọc đơn thu kèm Gomdon */}
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Lọc đơn thu kèm Gomdon">
-        {RECYCLING_FILTERS.map((f) => {
-          const active = recycling === f.k;
-          const count = f.k === 'attention' ? attentionQ.data : undefined;
-          return (
-            <button
-              key={f.k || 'none'}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                setPage(1);
-                setExpandedId(null);
-                onRecyclingChange(f.k);
-              }}
-              className={`min-h-[44px] rounded-full px-3 py-1 text-xs font-medium sm:min-h-[32px] ${
-                active
-                  ? f.k === 'attention'
-                    ? 'bg-danger-fg text-stone-0'
-                    : 'bg-forest-600 text-stone-0'
-                  : f.k === 'attention' && (count ?? 0) > 0
-                    ? 'bg-danger-bg text-danger-fg ring-1 ring-danger-fg'
-                    : 'bg-stone-100 text-stone-700'
-              }`}
-            >
-              {f.k === 'all' && <Recycle aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-text-bottom" />}
-              {f.label}
-              {count !== undefined && ` (${count})`}
-            </button>
-          );
-        })}
-        {recycling === 'attention' && (
-          <span className="text-xs text-stone-500">
-            Vận đơn Gomdon tạo lỗi / cần kiểm tra / chưa cấu hình, hoặc Gomdon báo huỷ-hoàn-thất bại khi đơn còn mở; đơn huỷ mà huỷ vận đơn
-            không được.
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          aria-pressed={pancake === 'attention'}
-          onClick={() => {
-            setPage(1);
-            setExpandedId(null);
-            onPancakeChange(pancake === 'attention' ? '' : 'attention');
-          }}
-          className={`min-h-[44px] rounded-full px-3 py-1 text-xs font-medium sm:min-h-[32px] ${
-            pancake === 'attention'
-              ? 'bg-danger-fg text-stone-0'
-              : pancakeCount > 0
-                ? 'bg-danger-bg text-danger-fg ring-1 ring-danger-fg'
-                : 'bg-stone-100 text-stone-700'
-          }`}
-        >
-          <AlertTriangle aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-text-bottom" />
-          Cần xử lý Pancake{pancakeQ.data !== undefined && ` (${pancakeQ.data})`}
-        </button>
-        <button
-          type="button"
-          aria-pressed={pancake === 'unsynced'}
-          onClick={() => {
-            setPage(1);
-            setExpandedId(null);
-            onPancakeChange(pancake === 'unsynced' ? '' : 'unsynced');
-          }}
-          className={`min-h-[44px] rounded-full px-3 py-1 text-xs font-medium sm:min-h-[32px] ${
-            pancake === 'unsynced' ? 'bg-forest-600 text-stone-0' : 'bg-stone-100 text-stone-700'
-          }`}
-        >
-          Chưa lên Pancake
-        </button>
-        {pancake === 'attention' && (
-          <span className="text-xs text-stone-500">
-            Pancake báo trạng thái hệ thống không tự áp được: đơn bị xoá, đang hoàn / hoàn một phần, đã nhận tiền khi đơn đã huỷ, báo
-            đã giao khi đơn đang do Gomdon giao…
-          </span>
-        )}
-        {pancake === 'unsynced' && (
-          <span className="text-xs text-stone-500">
-            Đơn còn trong kho mà kho Pancake chưa có: đẩy lỗi, quá hạn tự đẩy, Pancake chưa cấu hình, hoặc chưa đẩy sau 15 phút.
-          </span>
-        )}
-      </div>
-
-      {/* Bộ lọc đơn yêu cầu hoá đơn VAT */}
-      <InvoiceFilterChips
-        value={invoice}
-        onChange={(v) => {
-          setPage(1);
-          setExpandedId(null);
-          setInvoice(v);
-        }}
+  const print = usePickListFilter({
+    filter: { status: status || undefined, search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, extra },
+    total: q.data?.meta.total,
+    disabled: badRange,
+  });
+  // Đang chọn đơn thì thanh dưới có nút in các đơn đã chọn: chỉ một lối in hiện ra mỗi lúc.
+  const menuItems: RowMenuItem[] = [
+    ...(bulkTargets.includes('PACKED') && bulk.size === 0 ? [{ label: print.label, onSelect: print.start, disabled: print.disabled }] : []),
+    ...(canFinance ? [{ label: 'Xuất tệp (mở bằng Excel)', onSelect: () => void exportAll(), disabled: exporting || badRange || !q.data || q.data.meta.total === 0 }] : []),
+  ];
+  const menuEl = menuItems.length > 0 && <RowMenu label="Thêm" showLabel items={menuItems} />;
+  const searchEl = (
+    <form onSubmit={handleSearchSubmit} className="flex min-w-0 flex-1 items-center gap-2">
+      <input
+        type="text"
+        aria-label="Tìm đơn theo mã đơn, mã vận đơn, mã Pancake, SĐT, tên khách hoặc tên người nhận"
+        placeholder={narrow ? 'Mã đơn, SĐT, tên…' : 'Tìm mã đơn, vận đơn, SĐT, tên khách hoặc người nhận…'}
+        maxLength={100}
+        value={searchInput}
+        onChange={(e) => setSearchInput(e.target.value)}
+        className={`${FIELD_CLASS} ${TOUCH_H} flex-1`}
       />
+      {search && (
+        <button
+          type="button"
+          aria-label="Xoá tìm kiếm"
+          onClick={() => {
+            setSearchInput('');
+            setSearch('');
+            setPage(1);
+          }}
+          className={BTN_SECONDARY}
+        >
+          <X aria-hidden="true" className="h-4 w-4" />
+        </button>
+      )}
+      <button type="submit" aria-label="Tìm kiếm" className={BTN_PRIMARY}>
+        <Search aria-hidden="true" className="h-4 w-4" />
+      </button>
+    </form>
+  );
+  const filtersEl = (
+    <>
+      <OrderStatusSelect
+        status={status}
+        queue={extra.queue ?? ''}
+        counts={opsCountsQ.data}
+        statusCount={statusCount}
+        inboxCount={inboxCount}
+        onChange={applyStatusValue}
+        className={narrow ? 'flex-[3]' : 'max-w-44 xl:max-w-60'}
+      />
+      <select
+        aria-label="Lọc đơn theo ngày đặt"
+        value={showDates ? 'custom' : (datePreset ?? '')}
+        onChange={(e) => {
+          const preset = datePresets().find((d) => d.key === e.target.value);
+          setDatesOpen(e.target.value === 'custom');
+          if (e.target.value !== 'custom') setRange(preset?.from ?? '', preset?.to ?? '');
+        }}
+        className={`${FIELD_CLASS} ${TOUCH_H} ${narrow ? 'flex-[2]' : ''}`}
+      >
+        <option value="">Mọi ngày</option>
+        {datePresets().map((d) => (
+          <option key={d.key} value={d.key}>
+            {d.label}
+          </option>
+        ))}
+        <option value="custom">Chọn ngày</option>
+      </select>
+      <button ref={moreFiltersRef} type="button" aria-haspopup="dialog" onClick={() => setFilterOpen(true)} className={`${BTN_SECONDARY} whitespace-nowrap`}>
+        Lọc thêm{drawerFilterCount > 0 ? ` (${drawerFilterCount})` : ''}
+      </button>
     </>
   );
 
   return (
-    <div className="space-y-4">
-      <OrderOpsStrip
-        counts={opsCountsQ.data}
-        active={{ stuck: extra.queue === 'stuck', guest: extra.guest === 'web', bankPending: extra.queue === 'bank_transfer_to_confirm', overdueCancelled: extra.queue === 'bank_transfer_overdue_cancelled' }}
-        onToggle={toggleOps}
-      />
-      {/* Search, Filter, and Export bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
-        <form onSubmit={handleSearchSubmit} className="flex min-w-[260px] flex-1 items-center gap-2">
-          <input
-            type="text"
-            aria-label="Tìm đơn theo mã đơn, mã vận đơn, mã Pancake, SĐT, tên khách hoặc tên người nhận"
-            placeholder={narrow ? 'Mã đơn, SĐT, tên…' : 'Tìm mã đơn, vận đơn, SĐT, tên khách hoặc người nhận…'}
-            maxLength={100}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className={`${FIELD_CLASS} ${TOUCH_H} flex-1`}
-          />
-          <button
-            type="submit"
-            className={`${BTN_PRIMARY} whitespace-nowrap`}
-          >
-            Tìm kiếm
-          </button>
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput('');
-                setSearch('');
-                setPage(1);
-              }}
-              className={`${BTN_SECONDARY} whitespace-nowrap`}
-            >
-              Xoá lọc
+    <div className="space-y-3">
+      {narrow ? (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            {searchEl}
+            {menuEl}
+          </div>
+          <div className="flex items-center gap-2">{filtersEl}</div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-56 flex-1">{searchEl}</div>
+          {filtersEl}
+          {menuEl}
+        </div>
+      )}
+      {showDates && dateRow}
+      {activeTags.length > 0 && (
+        <div role="group" aria-label="Đang lọc" className="flex flex-wrap items-center gap-1.5 text-xs text-stone-600">
+          <span>Đang lọc:</span>
+          {activeTags.map((t) => (
+            <button key={t.id} type="button" data-active-filter={t.id} aria-label={`Bỏ lọc: ${t.text}`} onClick={clearAndRefocus(t.clear)} className={`${chipClass(false)} inline-flex items-center gap-1 text-left`}>
+              {t.text}
+              <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             </button>
-          )}
-        </form>
-
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          {narrow ? (
-            <div role="group" aria-label="Lọc đơn theo trạng thái" className="-mx-1 flex w-full gap-2 overflow-x-auto px-1 pb-1">
-              {ORDER_STATUS_CHIPS.map((c) => (
-                <button key={c.k || 'all'} type="button" aria-pressed={status === c.k} onClick={() => handleStatusChange(c.k)} className={`${chipClass(status === c.k)} shrink-0`}>
-                  {c.label}
-                  {statusCount(c.k) !== undefined && <span data-chip-count> ({statusCount(c.k)})</span>}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <select
-              aria-label="Lọc đơn theo trạng thái"
-              value={status}
-              onChange={(e) => handleStatusChange(e.target.value)}
-              className={`${FIELD_CLASS} ${TOUCH_H}`}
-            >
-              {[
-                ['', 'Tất cả trạng thái'],
-                ['PENDING_PAYMENT', 'Chờ thanh toán'],
-                ['CONFIRMED', 'Đã xác nhận'],
-                ['PACKED', 'Đã đóng gói'],
-                ['SHIPPING', 'Đang vận chuyển'],
-                ['DELIVERED', 'Đã giao hàng'],
-                ['CANCELLED', 'Đã huỷ'],
-                ['RETURNED', 'Đã trả hàng'],
-              ].map(([k, label]) => (
-                <option key={k || 'all'} value={k}>
-                  {label}
-                  {statusCount(k!) !== undefined ? ` (${statusCount(k!)})` : ''}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {narrow && (
-            <button type="button" aria-haspopup="dialog" onClick={() => setFilterOpen(true)} className={`${BTN_SECONDARY} whitespace-nowrap`}>
-              Lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          ))}
+          {activeTags.length > 1 && (
+            <button type="button" onClick={clearAndRefocus(clearAllFilters)} className={BTN_SMALL}>
+              Xoá hết
             </button>
-          )}
-          {canFinance && (
-            <button
-              type="button"
-              onClick={() => void exportAll()}
-              disabled={exporting || badRange || !q.data || q.data.meta.total === 0}
-              className={`${BTN_SECONDARY} flex items-center gap-1.5 whitespace-nowrap`}
-              title="Xuất mọi đơn khớp bộ lọc ra file CSV cho Excel / kế toán"
-            >
-              <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
-              {exporting ? 'Đang xuất…' : 'Xuất CSV (Excel)'}
-            </button>
-          )}
-          {/* Đang chọn đơn thì thanh dưới có nút in các đơn đã chọn: chỉ một nút in hiện ra mỗi lúc. */}
-          {bulkTargets.includes('PACKED') && bulk.size === 0 && (
-            <PickListFilterButton
-              filter={{ status: status || undefined, search: search || undefined, recycling: recycling || undefined, invoice: invoice || undefined, pancake: pancake || undefined, from: fromQ || undefined, to: toQ || undefined, extra }}
-              total={q.data?.meta.total}
-              disabled={badRange}
-            />
           )}
         </div>
-        {!narrow && dateRow}
-        {exportMsg && (
-          <p role="status" className={`w-full text-xs ${exportMsg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>
-            {exportMsg.text}
-          </p>
-        )}
-      </div>
-
-      {!narrow && (
-        <>
-          {extraFiltersEl}
-          {queueEl}
-        </>
       )}
-      {narrow && extra.queue && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
-          {ORDER_QUEUE_NOTES[extra.queue]}
-          <button
-            type="button"
-            onClick={() => {
-              if (extra.queue === 'stuck') return toggleQueue('stuck');
-              const { queue: _queue, ...rest } = extra;
-              resetPaging();
-              setExtra(rest);
-            }}
-            className={BTN_SMALL}
-          >
-            {extra.queue === 'to_pack' ? 'Bỏ lọc đóng gói' : extra.queue === 'stuck' ? 'Bỏ lọc' : 'Bỏ lọc chuyển khoản'}
-          </button>
+      <p data-order-total aria-live="polite" className="sr-only">
+        {q.data ? `${q.data.meta.total} đơn` : ''}
+      </p>
+      {exporting && (
+        <p role="status" className="text-xs text-stone-600">
+          Đang xuất tệp…
         </p>
       )}
-      {narrow && extra.userId && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
-          Đang xem đơn của {userLabel || 'một khách'}.
-          <button
-            type="button"
-            onClick={() => {
-              const { userId: _userId, ...rest } = extra;
-              resetPaging();
-              setExtra(rest);
-            }}
-            className={BTN_SMALL}
-          >
-            Bỏ lọc khách
-          </button>
+      {exportMsg && (
+        <p role="status" className={`text-xs ${exportMsg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>
+          {exportMsg.text}
         </p>
       )}
+      {print.view}
       {paidNote && <PaidNote note={paidNote} onDismiss={() => setPaidNote(null)} />}
 
       {/* Orders Table */}
@@ -707,7 +591,7 @@ export function OrdersTab({
         // Điện thoại: mỗi đơn một thẻ (mã, tiền, trạng thái, khách, ngày) như "Đơn hàng mới nhất" ở Tổng quan; bảng 3 cột cuộn ngang cắt mất cột Tổng tiền.
         <ul ref={cardsTopRef} aria-label="Danh sách đơn hàng" data-orders-cards className="scroll-mt-24 divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
           {q.data.data.length === 0 ? (
-            <li className="py-8 text-center text-sm text-stone-500">{ordersEmptyText(search, Boolean(status) || activeFilterCount > 0)}</li>
+            <li className="py-8 text-center text-sm text-stone-500">{ordersEmptyText(search, filtered)}</li>
           ) : (
             q.data.data.map((o) => (
               <li key={o.id || o.code} className="flex items-start">
@@ -763,7 +647,7 @@ export function OrdersTab({
               {q.data.data.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-sm text-stone-500">
-                    {ordersEmptyText(search, Boolean(status) || activeFilterCount > 0)}
+                    {ordersEmptyText(search, filtered)}
                   </td>
                 </tr>
               ) : (
@@ -864,22 +748,75 @@ export function OrdersTab({
         </ScrollRegion>
       )}
 
-      {narrow && filterOpen && (
-        <SideDrawer title="Lọc đơn hàng" onClose={() => setFilterOpen(false)}>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-600">Ngày đặt</h3>
-              {dateRow}
+      {filterOpen && (
+        <SideDrawer
+          title="Lọc thêm"
+          onClose={() => setFilterOpen(false)}
+          footer={
+            <div className="flex gap-2">
+              {/* Luôn chiếm chỗ: hiện ra lúc ô gian hàng vừa áp (rời ô) sẽ đẩy nút "Xem" khỏi ngón tay đang bấm. */}
+              <button type="button" onClick={clearDrawerFilters} disabled={drawerFilterCount === 0} className={`${BTN_SECONDARY} whitespace-nowrap`}>
+                Xoá lọc
+              </button>
+              <button type="button" onClick={() => setFilterOpen(false)} className={`${BTN_PRIMARY} flex-1`}>
+                Xem {q.data ? `${q.data.meta.total} ` : ''}đơn
+              </button>
             </div>
-            {queueEl}
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-600">Loại đơn, thanh toán, nguồn</h3>
-              {extraFiltersEl}
-            </div>
-            <button type="button" onClick={() => setFilterOpen(false)} className={`${BTN_PRIMARY} w-full`}>
-              Xem {q.data ? `${q.data.meta.total} ` : ''}đơn
-            </button>
-          </div>
+          }
+        >
+          <OrderExtraFilters
+            value={extra}
+            referrerLabel={referrerLabel}
+            flashOrders={opsCountsQ.data?.flashOrders}
+            entrySources={opsCountsQ.data?.entrySources}
+            onChange={(v, label) => {
+              resetPaging();
+              setExtra(v);
+              if (label !== undefined && v.referrerUserId) setReferrerPick({ id: v.referrerUserId, label });
+            }}
+          >
+            <FilterSelect
+              label="Pancake"
+              ariaLabel="Lọc đơn theo Pancake"
+              value={pancake}
+              options={[
+                { k: '', label: 'Mọi đơn' },
+                { k: 'attention', label: labelWithCount(PANCAKE_LABELS.attention, pancakeQ.data) },
+                { k: 'unsynced', label: PANCAKE_LABELS.unsynced },
+              ]}
+              onChange={changePancake}
+              hint={pancake && PANCAKE_HINTS[pancake]}
+            />
+            <FilterSelect
+              label="Thu gom"
+              ariaLabel="Lọc đơn theo thu gom"
+              value={recycling}
+              options={[
+                { k: '', label: 'Mọi đơn' },
+                { k: 'all', label: RECYCLING_LABELS.all },
+                { k: 'attention', label: labelWithCount(RECYCLING_LABELS.attention, attentionQ.data) },
+              ]}
+              onChange={changeRecycling}
+              hint={recycling && RECYCLING_HINTS[recycling]}
+            />
+            <InvoiceFilterSelect value={invoice} onChange={changeInvoice} />
+            <FilterSelect
+              label="Khách"
+              ariaLabel="Lọc đơn khách vãng lai"
+              value={extra.guest ?? ''}
+              options={[
+                { k: '', label: 'Mọi khách' },
+                {
+                  k: 'web',
+                  label: labelWithCount('Khách vãng lai', opsCountsQ.data?.guestWeb, opsCountsQ.data?.guestWebUnmerged ? `, ${opsCountsQ.data.guestWebUnmerged} chưa gộp Zalo` : ''),
+                },
+              ]}
+              onChange={(v) => {
+                resetPaging();
+                setExtra(v ? { ...extra, guest: v } : withoutExtra(extra, 'guest'));
+              }}
+            />
+          </OrderExtraFilters>
         </SideDrawer>
       )}
 

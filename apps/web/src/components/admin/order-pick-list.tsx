@@ -318,10 +318,11 @@ export function PickListSheet({ ids, onClose, notice }: { ids: readonly string[]
 }
 
 /**
- * Nút "In phiếu soạn (N đơn)" ở thanh công cụ tab Đơn hàng: in MỌI đơn khớp bộ lọc đang xem (không chỉ trang này), tối đa
+ * Mục "In phiếu soạn (N đơn)" ở menu "Thêm" của tab Đơn hàng: in MỌI đơn khớp bộ lọc đang xem (không chỉ trang này), tối đa
  * `PICK_LIST_MAX`. Bộ lọc nhiều hơn thì báo lọc hẹp lại, không in một phần. Đơn không soạn được (đã giao, chờ tiền…) máy chủ tự loại.
+ * `view` (câu báo và lớp phủ phiếu) dựng ngoài menu, vì menu đóng ngay khi bấm.
  */
-export function PickListFilterButton({ filter, total, disabled }: { filter: PickListFilter; total: number | undefined; disabled?: boolean }) {
+export function usePickListFilter({ filter, total, disabled }: { filter: PickListFilter; total: number | undefined; disabled?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState<{ ids: string[]; notice?: string } | null>(null);
@@ -348,25 +349,24 @@ export function PickListFilterButton({ filter, total, disabled }: { filter: Pick
     }
   };
 
-  return (
-    <>
-      <button
-        type="button"
-        data-pick-filter
-        onClick={() => void start()}
-        disabled={busy || disabled || !total}
-        className={`${BTN_SECONDARY} flex items-center gap-1.5 whitespace-nowrap`}
-        title={`In phiếu soạn hàng cho mọi đơn khớp bộ lọc (tối đa ${PICK_LIST_MAX} đơn)`}
-      >
-        <Printer aria-hidden="true" className="h-4 w-4 shrink-0" />
-        {busy ? 'Đang gom đơn…' : `In phiếu soạn${total ? ` (${total} đơn)` : ''}`}
-      </button>
-      {msg && (
-        <p role="status" data-pick-filter-msg className="w-full text-xs text-danger-fg">
-          {msg}
-        </p>
-      )}
-      {open && <PickListSheet ids={open.ids} notice={open.notice} onClose={close} />}
-    </>
-  );
+  return {
+    label: `In phiếu soạn${total ? ` (${total} đơn)` : ''}`,
+    disabled: busy || !!disabled || !total,
+    start: () => void start(),
+    view: (
+      <>
+        {busy && (
+          <p role="status" className="w-full text-xs text-stone-600">
+            Đang gom đơn để in…
+          </p>
+        )}
+        {msg && (
+          <p role="status" data-pick-filter-msg className="w-full text-xs text-danger-fg">
+            {msg}
+          </p>
+        )}
+        {open && <PickListSheet ids={open.ids} notice={open.notice} onClose={close} />}
+      </>
+    ),
+  };
 }

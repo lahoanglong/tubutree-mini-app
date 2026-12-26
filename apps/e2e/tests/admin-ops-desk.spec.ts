@@ -4,7 +4,7 @@ import type { AdminOrder, OrderOpsCounts, Page } from '../../web/src/lib/admin-c
 import type { Page as PwPage } from '@playwright/test';
 
 /**
- * Admin — bàn vận hành w7-03: ô KPI lọc nhanh đầu tab Đơn hàng (khách vãng lai web, chờ chuyển khoản, tự huỷ quá hạn CK) và
+ * Admin — bàn vận hành w7-03: ô trạng thái kèm hàng đợi (chờ chuyển khoản, tự huỷ quá hạn CK), ngăn "Lọc thêm" (khách vãng lai web) và
  * chip cách giao / trạng thái + nút một chạm ở bảng yêu cầu đổi rác. Mock mọi lệnh gọi /api, không cần API/DB.
  * Chạy ở 375 px (điện thoại) và 1280 px: trang không được tràn ngang ở cả hai khổ.
  */
@@ -73,7 +73,7 @@ async function shot(p: PwPage, name: string) {
 
 test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
   for (const vp of VIEWPORTS) {
-    test(`ô KPI đầu tab Đơn hàng lọc nhanh và giữ trên link, dòng đơn hiện nguồn khách + hạn CK + lý do huỷ (${vp.tag} px)`, async ({ page: p, api }) => {
+    test(`ô trạng thái và ngăn "Lọc thêm" lọc đơn, giữ trên link, dòng đơn hiện nguồn khách + hạn CK + lý do huỷ (${vp.tag} px)`, async ({ page: p, api }) => {
       mockAdminSession(api);
       await p.setViewportSize({ width: vp.width, height: vp.height });
       await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
@@ -82,12 +82,10 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
       api.get('/admin/orders', page([GUEST_ORDER, OVERDUE_ORDER]));
 
       await p.goto('/admin?tab=orders');
-      const strip = p.getByRole('group', { name: 'Lọc nhanh vận hành đơn' });
-      await expect(strip).toBeVisible({ timeout: 15_000 });
-      await expect(strip.locator('[data-ops-tile="guest"]')).toContainText('7');
-      await expect(strip.locator('[data-ops-tile="guest"]')).toContainText('3 chưa gộp Zalo');
-      await expect(strip.locator('[data-ops-tile="bankPending"]')).toContainText('2 quá hạn');
-      await expect(strip.locator('[data-ops-tile="overdueCancelled"]')).toContainText('Tự huỷ quá hạn chuyển khoản 24h');
+      const status = p.getByRole('combobox', { name: 'Lọc đơn theo trạng thái' });
+      await expect(status).toBeVisible({ timeout: 15_000 });
+      await expect(status.locator('option[value="queue:bank_transfer_to_confirm"]')).toHaveText('Chờ chuyển khoản (4, 2 quá hạn)');
+      await expect(status.locator('option[value="queue:bank_transfer_overdue_cancelled"]')).toHaveText('Tự huỷ quá hạn chuyển khoản 24h (5)');
       await expect(p.getByText('Vãng lai', { exact: true }).first()).toBeVisible();
       await expect(p.getByText('Đã gộp Zalo', { exact: true }).first()).toBeVisible();
       // Bảng có bản sao md:hidden cho khổ hẹp trong ô mã đơn: chỉ đếm bản đang hiện.
@@ -101,20 +99,29 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
       await shot(p, `orders-${vp.tag}`);
 
-      await strip.locator('[data-ops-tile="overdueCancelled"]').click();
-      await expect(strip.locator('[data-ops-tile="overdueCancelled"]')).toHaveAttribute('aria-pressed', 'true');
+      await status.selectOption('queue:bank_transfer_overdue_cancelled');
+      const active = p.getByRole('group', { name: 'Đang lọc' });
+      await expect(active.locator('[data-active-filter="queue"]')).toHaveText('Đơn chuyển khoản hệ thống tự huỷ vì quá hạn, mới nhất trước');
       await expect(p).toHaveURL(/status=CANCELLED&queue=bank_transfer_overdue_cancelled/);
       await expect.poll(() => api.callsTo('GET', '/admin/orders').at(-1)?.query.get('queue')).toBe('bank_transfer_overdue_cancelled');
-      await strip.locator('[data-ops-tile="guest"]').click();
+      await p.getByRole('button', { name: /^Lọc thêm/ }).click();
+      const guest = p.getByRole('combobox', { name: 'Lọc đơn khách vãng lai' });
+      await expect(guest.locator('option')).toHaveText(['Mọi khách', 'Khách vãng lai (7, 3 chưa gộp Zalo)']);
+      await guest.selectOption('web');
       await expect(p).toHaveURL(/guest=web/);
       await expect.poll(() => api.callsTo('GET', '/admin/orders/ops-counts').at(-1)?.query.get('guest')).toBe('web');
+      await p.getByRole('button', { name: /^Xem .*đơn$/ }).click();
+      await expect(active.locator('[data-active-filter]')).toHaveText(['Đơn chuyển khoản hệ thống tự huỷ vì quá hạn, mới nhất trước', 'Khách vãng lai']);
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await active.getByRole('button', { name: 'Xoá hết' }).click();
+      await expect(p).toHaveURL(/\?tab=orders$/);
     });
   }
 });
 
 test.describe('Admin — đơn treo quá số ngày cấu hình (Y75)', () => {
   for (const vp of VIEWPORTS) {
-    test(`ô "Quá 3 ngày chưa xử lý" có số, bấm ra danh sách đơn treo kèm số ngày (${vp.tag} px)`, async ({ page: p, api }) => {
+    test(`mục "Quá 3 ngày chưa xử lý" có số, chọn ra danh sách đơn treo kèm số ngày (${vp.tag} px)`, async ({ page: p, api }) => {
       mockAdminSession(api);
       await p.setViewportSize({ width: vp.width, height: vp.height });
       await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
@@ -124,12 +131,11 @@ test.describe('Admin — đơn treo quá số ngày cấu hình (Y75)', () => {
       api.get('/admin/orders', page([stuck]));
 
       await p.goto('/admin?tab=orders');
-      const tile = p.locator('[data-ops-tile="stuck"]');
-      await expect(tile).toContainText('Quá 3 ngày chưa xử lý', { timeout: 15_000 });
-      await expect(tile).toContainText('6');
+      const status = p.getByRole('combobox', { name: 'Lọc đơn theo trạng thái' });
+      await expect(status.locator('option[value="queue:stuck"]')).toHaveText('Quá 3 ngày chưa xử lý (6)', { timeout: 15_000 });
       await expect(p.locator('[data-stuck-days]:visible')).toHaveText(['Treo 39 ngày']);
-      await tile.click();
-      await expect(tile).toHaveAttribute('aria-pressed', 'true');
+      await status.selectOption('queue:stuck');
+      await expect(status).toHaveValue('queue:stuck');
       await expect(p).toHaveURL(/queue=stuck/);
       await expect.poll(() => api.callsTo('GET', '/admin/orders').at(-1)?.query.get('queue')).toBe('stuck');
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
@@ -156,7 +162,7 @@ test.describe('Admin — nguồn khách trên đơn', () => {
 
       await p.goto('/admin?tab=orders');
       const narrow = vp.width < 768;
-      if (narrow) await p.getByRole('button', { name: /^Lọc/ }).click({ timeout: 15_000 });
+      await p.getByRole('button', { name: /^Lọc thêm/ }).click({ timeout: 15_000 });
       const select = p.getByLabel('Lọc đơn theo nguồn khách');
       await expect(select).toBeVisible({ timeout: 15_000 });
       await expect(select.locator('option')).toHaveText(['Mọi nguồn khách', 'Không rõ nguồn (5)', 'Thẻ hộp hàng 2612 (2)']);
@@ -166,8 +172,8 @@ test.describe('Admin — nguồn khách trên đơn', () => {
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
       await shot(p, `entry-source-filter-${vp.tag}`);
 
+      await p.getByRole('button', { name: /^Xem .*đơn$/ }).click();
       if (narrow) {
-        await p.getByRole('button', { name: /^Xem .*đơn$/ }).click();
         await p.getByRole('button', { name: new RegExp(GUEST_ORDER.code) }).click();
       } else {
         await p.getByRole('row', { name: new RegExp(GUEST_ORDER.code) }).getByRole('button', { name: 'Xem & Sửa' }).click();

@@ -38,7 +38,7 @@ const CORE: string[] = [
   'components/admin/search-picker.tsx',
   'components/admin/dealer-tier-select.tsx',
   'components/admin/config-item.tsx',
-  'components/admin/invoice-filter-chips.tsx',
+  'components/admin/invoice-filter-select.tsx',
   'components/admin/evidence-images.tsx',
   'components/admin/ns1-card.tsx',
   'components/admin/loyalty-config-card.tsx',

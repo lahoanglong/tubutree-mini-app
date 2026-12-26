@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { OrderExtraFilters } from './order-extra-filters';
+import { OrderExtraFilters, orderFilterTags } from './order-extra-filters';
 import { byText, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { listOrders, downloadOrdersCsv, type OrderListExtra } from '@/lib/admin-client';
 
@@ -62,6 +62,21 @@ describe('OrderExtraFilters (D1-17)', () => {
     expect(onChange).toHaveBeenLastCalledWith({});
   });
 
+  it('gian hàng: gõ rồi rời ô (bấm "Xem đơn" ở chân ngăn) là áp luôn; không đổi gì thì không gọi', () => {
+    const onChange = vi.fn();
+    const { container } = mount(<OrderExtraFilters value={{ kind: 'ctv' }} onChange={onChange} />);
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Lọc đơn theo gian hàng (tên hoặc mã ngắn của gian hàng)"]')!;
+    const leave = () => {
+      act(() => input.focus());
+      act(() => input.blur());
+    };
+    leave();
+    expect(onChange).not.toHaveBeenCalled();
+    typeInto(input, ' An Nhien ');
+    leave();
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'ctv', storefront: 'An Nhien' });
+  });
+
   it('CTV: gõ SĐT/tên tìm khách, chọn một người thì lọc theo id người đó', async () => {
     const api = mockFetch({
       '/admin/users': { body: { data: [{ id: 'u-ctv', fullName: 'Chị Hoa', phone: '0911222333', role: 'AFFILIATE' }], meta: { page: 1, limit: 8, total: 1 } } },
@@ -80,13 +95,20 @@ describe('OrderExtraFilters (D1-17)', () => {
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'ctv', referrerUserId: 'u-ctv' }, expect.stringContaining('Chị Hoa'));
   });
 
-  it('"Xoá bộ lọc" chỉ hiện khi có lọc, bỏ mọi lọc nhưng GIỮ thứ tự sắp xếp', () => {
-    const onChange = vi.fn();
-    const none = mount(<OrderExtraFilters value={{ order: 'asc' }} onChange={onChange} />);
-    expect(byText(none.container, 'button', 'Xoá bộ lọc')).toBeNull();
-    const some = mount(<OrderExtraFilters value={{ kind: 'dealer', payment: 'PAID', platform: 'web', referrerUserId: 'u1', storefront: 's', order: 'asc' }} onChange={onChange} />);
-    click(byText(some.container, 'button', 'Xoá bộ lọc'));
-    expect(onChange).toHaveBeenLastCalledWith({ order: 'asc' });
+  it('orderFilterTags: mỗi bộ lọc đang bật có một câu nói rõ đang lọc gì; không lọc thì rỗng', () => {
+    const tags = (v: OrderListExtra) => orderFilterTags(v, { referrerLabel: 'Chị Hoa', entrySources: [{ value: 'fb', label: 'Facebook', count: 1 }] }).map((t) => t.text);
+    expect(tags({})).toEqual([]);
+    expect(tags({ order: 'desc' })).toEqual([]);
+    expect(tags({ kind: 'dealer', payment: 'PAID', platform: 'web', flash: 'only', entrySource: 'fb', guest: 'web', referrerUserId: 'u1', storefront: 's', order: 'asc' })).toEqual([
+      'Khách vãng lai', 'Đơn đại lý', 'Đã thanh toán', 'Đặt trên Web', 'Đơn Giờ vàng', 'Nguồn: Facebook', 'CTV: Chị Hoa', 'Gian hàng: s', 'Cũ nhất trước',
+    ]);
+    expect(tags({ entrySource: '_none' })).toEqual(['Nguồn: Không rõ nguồn']);
+  });
+
+  it('orderFilterTags: câu của hàng đợi nói đúng thứ tự đang xếp, không lặp thêm mục thứ tự', () => {
+    const tags = (v: OrderListExtra) => orderFilterTags(v, {}).map((t) => t.text);
+    expect(tags({ queue: 'to_pack', order: 'asc' })).toEqual(['Đơn cần đóng gói, cũ nhất trước']);
+    expect(tags({ queue: 'to_pack', order: 'desc' })).toEqual(['Đơn cần đóng gói, mới nhất trước']);
   });
 
   describe('Nguồn khách', () => {
@@ -106,7 +128,6 @@ describe('OrderExtraFilters (D1-17)', () => {
       const b = mount(<OrderExtraFilters value={{ entrySource: '_none' }} entrySources={SOURCES} onChange={onChange} />);
       selectValue(sel(b.container, LABEL), '');
       expect(onChange).toHaveBeenLastCalledWith({});
-      expect(byText(b.container, 'button', 'Xoá bộ lọc')).not.toBeNull();
     });
 
     it('API cũ không trả danh sách: ẩn ô; đang lọc nguồn không còn trong danh sách: vẫn hiện để bỏ được', () => {

@@ -19,7 +19,7 @@ const GAP = 4;
  * DOM, thứ tự Tab không tự đi vào menu: mở ra thì tiêu điểm vào mục đầu, mũi tên/Home/End di chuyển, Tab hoặc Escape đóng
  * (Escape trả tiêu điểm về nút). Cuộn hoặc đổi cỡ cửa sổ cũng đóng, vì vị trí cố định được tính một lần lúc mở.
  */
-export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] }) {
+export function RowMenu({ label, items, showLabel = false }: { label: string; items: RowMenuItem[]; /** Nút hiện chữ `label` thay cho "⋯" (thanh công cụ). */ showLabel?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -102,9 +102,9 @@ export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] 
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-control border border-stone-450 bg-stone-0 text-stone-700 hover:bg-stone-50 sm:min-h-9 sm:min-w-9"
+        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-control border border-stone-450 bg-stone-0 text-stone-700 hover:bg-stone-50 sm:min-h-9 sm:min-w-9 ${showLabel ? 'whitespace-nowrap px-3 text-sm font-medium' : ''}`}
       >
-        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        {showLabel ? label : <MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
       </button>
       {open &&
         createPortal(
