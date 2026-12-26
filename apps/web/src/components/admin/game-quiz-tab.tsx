@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createAdminQuiz,
@@ -13,6 +13,7 @@ import {
   type AdminQuizInput } from '@/lib/admin-client';
 import { categoryLabel } from '@/components/game/game-utils';
 import { AdminPagination } from './admin-pagination';
+import { SideDrawer } from './side-drawer';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, INPUT_CLASS, ListSkeleton, LoadError } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 
@@ -62,46 +63,34 @@ function problemOf(f: FormState): string | null {
 }
 
 /** Câu đố hằng ngày của Vườn Xanh: xem, thêm, sửa. Không xoá được vì khách đã trả lời các câu này. */
-export function GameQuizAdmin() {
+export function GameQuizAdmin({ adding, onCloseAdd }: { adding: boolean; onCloseAdd: () => void }) {
   const [page, setPage] = useState(1);
   const listTopRef = useRef<HTMLUListElement>(null);
-  const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (adding) setAdded(null);
+  }, [adding]);
   const q = useQuery({ queryKey: [...QUERY_KEY, page], queryFn: () => listAdminQuizzes(page), placeholderData: (prev) => prev });
   const rows = q.data?.data ?? [];
   const range = q.data ? pageRange(q.data.meta, q.data.meta.total, rows.length) : null;
 
   return (
-    <section aria-labelledby="quiz-h" className="space-y-3">
-      <h2 id="quiz-h" className="font-display text-lg font-semibold text-stone-900">Câu đố hằng ngày</h2>
-      <p className="text-xs text-stone-600">
-        Mỗi ngày khách nhận một bộ câu đố xoay vòng trong danh sách này. Câu mới vào vòng xoay ngay khi lưu nên có thể làm bộ câu của hôm nay đổi.
-        Nước thưởng theo độ khó, không có thưởng điểm. Câu đố không xoá được; câu cần bỏ thì sửa lại nội dung.
-      </p>
-      {adding ? (
+    <section aria-labelledby="quiz-h" className="space-y-2">
+      <h2 id="quiz-h" className="sr-only">Câu đố hằng ngày</h2>
+      {adding && (
         <QuizForm
           title="Thêm câu đố"
           submitLabel="Thêm câu đố"
+          note="Câu mới vào vòng xoay ngay khi lưu nên có thể làm bộ câu của hôm nay đổi. Câu đố không xoá được."
           initial={BLANK}
           save={(f) => createAdminQuiz(toInput(f))}
           onDone={(question) => {
-            setAdding(false);
+            onCloseAdd();
             setPage(1);
             setAdded(question);
           }}
-          onCancel={() => setAdding(false)}
+          onCancel={onCloseAdd}
         />
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setAdded(null);
-            setAdding(true);
-          }}
-          className={BTN_XS_SECONDARY}
-        >
-          Thêm câu đố
-        </button>
       )}
       {/* Danh sách sắp theo mã nên câu mới rơi vào trang bất kỳ; câu báo này tránh việc thêm lại câu trùng. */}
       {added && !adding && (
@@ -127,40 +116,32 @@ export function GameQuizAdmin() {
 function QuizRow({ item }: { item: AdminQuiz }) {
   const [editing, setEditing] = useState(false);
   const diff = QUIZ_DIFFICULTY_OPTIONS.find((d) => d.value === item.difficulty);
-  if (editing) {
-    return (
-      <li data-quiz={item.id}>
+  return (
+    <li data-quiz={item.id} className="flex items-start justify-between gap-2 rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-xs text-stone-600">
+      <div className="min-w-0">
+        <p className="break-words text-sm font-medium text-stone-900">{item.question}</p>
+        <p className="break-words">
+          Đúng: <span className="font-semibold text-success-fg">{item.options[item.correct]}</span> · Sai: {item.options.filter((_, i) => i !== item.correct).join(', ')}
+        </p>
+        <p className="text-stone-500">
+          {categoryLabel(item.category)} · {diff?.label ?? `Độ khó ${item.difficulty}`} · thưởng {item.waterReward} nước
+        </p>
+        {item.explanation && <p className="truncate text-stone-500">{item.explanation}</p>}
+      </div>
+      <button type="button" onClick={() => setEditing(true)} className={`${BTN_XS_SECONDARY} shrink-0`} aria-label={`Sửa câu đố: ${item.question}`}>
+        Sửa
+      </button>
+      {editing && (
         <QuizForm
           title="Sửa câu đố"
           submitLabel="Lưu"
+          note="Câu đố không xoá được; câu cần bỏ thì sửa lại nội dung."
           initial={fromQuiz(item)}
           save={(f) => updateAdminQuiz(item.id, toInput(f))}
           onDone={() => setEditing(false)}
           onCancel={() => setEditing(false)}
         />
-      </li>
-    );
-  }
-  return (
-    <li data-quiz={item.id} className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 break-words font-medium text-stone-900">{item.question}</p>
-        <button type="button" onClick={() => setEditing(true)} className={BTN_XS_SECONDARY} aria-label={`Sửa câu đố: ${item.question}`}>
-          Sửa
-        </button>
-      </div>
-      <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs text-stone-700">
-        {item.options.map((o, i) => (
-          <li key={i} className={i === item.correct ? 'font-semibold text-success-fg' : undefined}>
-            {o}
-            {i === item.correct ? ' (đáp án đúng)' : ''}
-          </li>
-        ))}
-      </ol>
-      <p className="mt-1 text-xs text-stone-500">
-        {categoryLabel(item.category)} · {diff?.label ?? `Độ khó ${item.difficulty}`} · thưởng {item.waterReward} nước
-      </p>
-      {item.explanation && <p className="mt-1 break-words text-xs text-stone-600">{item.explanation}</p>}
+      )}
     </li>
   );
 }
@@ -168,6 +149,7 @@ function QuizRow({ item }: { item: AdminQuiz }) {
 function QuizForm({
   title,
   submitLabel,
+  note,
   initial,
   save,
   onDone,
@@ -175,6 +157,7 @@ function QuizForm({
 }: {
   title: string;
   submitLabel: string;
+  note: string;
   initial: FormState;
   save: (f: FormState) => Promise<unknown>;
   onDone: (question: string) => void;
@@ -196,15 +179,21 @@ function QuizForm({
   const water = QUIZ_DIFFICULTY_OPTIONS.find((d) => d.value === f.difficulty)?.water;
 
   return (
+    <SideDrawer
+      title={title}
+      dirty={!submit.isPending && JSON.stringify(f) !== JSON.stringify(initial)}
+      onClose={() => {
+        if (!submit.isPending) onCancel();
+      }}
+    >
     <form
       aria-label={title}
-      className="space-y-2 rounded-card border border-stone-200 bg-stone-50 p-3"
+      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!problem) submit.mutate();
       }}
     >
-      <h3 className="text-sm font-semibold text-stone-900">{title}</h3>
       <label className="block text-xs text-stone-600">
         <span className="mb-1 block">Câu hỏi</span>
         <textarea name="question" rows={2} maxLength={300} value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} className={INPUT_CLASS} />
@@ -259,16 +248,13 @@ function QuizForm({
         <span className="mb-1 block">Giải thích sau khi trả lời (không bắt buộc)</span>
         <textarea name="explanation" rows={2} maxLength={500} value={f.explanation} onChange={(e) => setF({ ...f, explanation: e.target.value })} className={INPUT_CLASS} />
       </label>
+      <p className="text-xs text-stone-600">{note}</p>
       {problem && <p className="text-xs text-warning-fg">{problem}</p>}
       {err && <p role="alert" className="text-xs text-danger-fg">{err}</p>}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={!!problem || submit.isPending} className={BTN_PRIMARY}>
-          {submit.isPending ? 'Đang lưu…' : submitLabel}
-        </button>
-        <button type="button" onClick={onCancel} className={BTN_XS_SECONDARY}>
-          Đóng
-        </button>
-      </div>
+      <button type="submit" disabled={!!problem || submit.isPending} className={`${BTN_PRIMARY} w-full`}>
+        {submit.isPending ? 'Đang lưu…' : submitLabel}
+      </button>
     </form>
+    </SideDrawer>
   );
 }

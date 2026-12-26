@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveShift,
@@ -20,9 +20,10 @@ import { addDaysKey, dowLabel, hhmmToMin, isoToVnHHMM, keyToUtcMidnightISO, mond
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { Sheet } from '@/components/ui/sheet';
 import { errText, PeriodNav } from '@/components/staff/staff-shell';
+import { RowMenu } from '@/app/merchant/row-menu';
 import { useConfirm } from './confirm-dialog';
-import { BTN_LINK, BTN_LINK_DANGER, BTN_PRIMARY, BTN_SECONDARY, Field, INPUT_CLASS, Notice, ToneBadge, ListSkeleton } from './ui';
-import type { Tone } from '@/lib/recycling';
+import { StaffActions } from './staff-list';
+import { BTN_LINK_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_SECONDARY, Field, INPUT_CLASS, Notice, ToneBadge, ListSkeleton } from './ui';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Ca chuẩn kết thúc cuối ngày (endMin 1440) hợp lệ ở máy chủ và Mini App; chỉ ô giờ ca chuẩn nhận 24:00.
@@ -31,11 +32,12 @@ const TEMPLATE_END_RE = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
 // Khoá của "Duyệt tất cả" trong sổ khoá ca; id ca là chuỗi do máy chủ cấp nên không bao giờ trùng dấu sao.
 const BULK_KEY = '*';
 
-const SHIFT_STATUS: Record<AdminShift['status'], { label: string; tone: Tone }> = {
-  PENDING: { label: 'Chờ duyệt', tone: 'warning' },
-  APPROVED: { label: 'Đã duyệt', tone: 'success' },
-  REJECTED: { label: 'Từ chối', tone: 'danger' },
-  CANCELLED: { label: 'Đã huỷ', tone: 'neutral' },
+/** Chỉ ca còn phải xử lý có nhãn màu; ca đã xong là chữ thường. */
+const SHIFT_STATUS: Record<AdminShift['status'], ReactNode> = {
+  PENDING: <ToneBadge tone="warning">Chờ duyệt</ToneBadge>,
+  APPROVED: 'Đã duyệt',
+  REJECTED: <span className="text-danger-fg">Từ chối</span>,
+  CANCELLED: 'Đã huỷ',
 };
 
 /** Duyệt ca tuần: duyệt, chỉnh giờ rồi duyệt, từ chối kèm lý do, duyệt hàng loạt ca chờ, và quản lý ca chuẩn. */
@@ -178,34 +180,36 @@ export function ShiftApprovalTab() {
   return (
     <div className="space-y-3">
       {dialog}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-stone-900">Duyệt ca</h2>
+      <h2 className="sr-only">Duyệt ca</h2>
+      <StaffActions>
+        <div className="w-full sm:w-52">
+          <PeriodNav
+            label={`${shortDayLabel(mondayKey)} – ${shortDayLabel(addDaysKey(mondayKey, 6))}`}
+            prevLabel="Tuần trước"
+            nextLabel="Tuần sau"
+            onPrev={() => setMondayKey(addDaysKey(mondayKey, -7))}
+            onNext={() => setMondayKey(addDaysKey(mondayKey, 7))}
+          />
+        </div>
         <button type="button" onClick={() => setTplOpen(true)} className={BTN_SECONDARY}>
           Ca chuẩn
         </button>
-      </div>
-      <PeriodNav
-        label={`${shortDayLabel(mondayKey)} – ${shortDayLabel(addDaysKey(mondayKey, 6))}`}
-        prevLabel="Tuần trước"
-        nextLabel="Tuần sau"
-        onPrev={() => setMondayKey(addDaysKey(mondayKey, -7))}
-        onNext={() => setMondayKey(addDaysKey(mondayKey, 7))}
-      />
+        {pendingIds.length > 0 && (
+          <button
+            type="button"
+            aria-busy={acting.current.size > 0 || undefined}
+            aria-disabled={acting.current.size > 0 || undefined}
+            onClick={() => void askBulkApprove()}
+            className={`${BTN_PRIMARY} tabular-nums max-sm:flex-1`}
+          >
+            Duyệt tất cả ({pendingIds.length})
+          </button>
+        )}
+      </StaffActions>
       {msg && (
         <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
           {msg.text}
         </Notice>
-      )}
-      {pendingIds.length > 0 && (
-        <button
-          type="button"
-          aria-busy={acting.current.size > 0 || undefined}
-          aria-disabled={acting.current.size > 0 || undefined}
-          onClick={() => void askBulkApprove()}
-          className={`${BTN_PRIMARY} tabular-nums`}
-        >
-          Duyệt tất cả ({pendingIds.length})
-        </button>
       )}
 
       {shiftsQ.isLoading && <ListSkeleton label="Đang tải danh sách ca làm" rows={3} className="h-16" />}
@@ -221,48 +225,39 @@ export function ShiftApprovalTab() {
 
       <div className="grid gap-3 lg:grid-cols-2">
         {grouped.map((g) => (
-          <section key={g.name} aria-label={g.name} className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
+          <section key={g.name} aria-label={g.name} className="rounded-card border border-stone-200 bg-stone-0 px-3 py-2 shadow-card">
             <h3 className="mb-1 text-sm font-semibold text-stone-900">{g.name}</h3>
             {g.shifts.map((s) => {
               const dayKey = s.workDate.slice(0, 10);
               const dayName = `${dowLabel(dayKey)} ${shortDayLabel(dayKey)}`;
-              const st = SHIFT_STATUS[s.status];
               const busy = held(s.id);
               return (
-                <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 py-2">
-                  <div className="min-w-0 text-sm">
-                    <div className="tabular-nums">
+                <div key={s.id} className="flex min-h-11 items-center justify-between gap-2 border-t border-stone-200 py-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm tabular-nums">
+                    <span>
                       {dayName} · {isoToVnHHMM(s.approvedStart ?? s.startAt)}–{isoToVnHHMM(s.approvedEnd ?? s.endAt)}
-                    </div>
-                    <div className="mt-0.5">
-                      <ToneBadge tone={st.tone}>{st.label}</ToneBadge>
-                    </div>
+                    </span>
+                    <span className="text-stone-600">{SHIFT_STATUS[s.status]}</span>
                   </div>
                   {s.status === 'PENDING' && (
-                    <div className="flex flex-wrap gap-1">
-                      <button type="button" aria-label={`Chỉnh giờ ${g.name} ${dayName}`} onClick={() => openAdjust(s)} className={BTN_LINK}>
-                        Chỉnh giờ
-                      </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         aria-label={`Duyệt ca ${g.name} ${dayName}`}
                         aria-busy={busy || undefined}
                         aria-disabled={busy || undefined}
                         onClick={() => exclusive(s.id, () => approveM.mutate({ id: s.id, week: mondayKey }))}
-                        className={BTN_LINK}
+                        className={`${BTN_XS_SECONDARY} aria-disabled:opacity-60`}
                       >
                         Duyệt
                       </button>
-                      <button
-                        type="button"
-                        aria-label={`Từ chối ca ${g.name} ${dayName}`}
-                        aria-busy={busy || undefined}
-                        aria-disabled={busy || undefined}
-                        onClick={() => void askReject(s, g.name)}
-                        className={BTN_LINK_DANGER}
-                      >
-                        Từ chối
-                      </button>
+                      <RowMenu
+                        label={`Việc khác · ${g.name} ${dayName}`}
+                        items={[
+                          { label: 'Chỉnh giờ', onSelect: () => openAdjust(s) },
+                          { label: 'Từ chối', tone: 'danger', busy, blocked: busy, onSelect: () => void askReject(s, g.name) },
+                        ]}
+                      />
                     </div>
                   )}
                 </div>
@@ -296,7 +291,7 @@ export function ShiftApprovalTab() {
             }
             className={`${BTN_PRIMARY} w-full`}
           >
-            Duyệt với giờ đã chỉnh
+            Duyệt giờ này
           </button>
         }
       >

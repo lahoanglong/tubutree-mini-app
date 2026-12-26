@@ -30,10 +30,10 @@ const inKeys = (f: FeatureFlag, needle: string) => fold(`${f.key} ${f.relatedKey
 /** Khoá nào chưa có dòng trong DB vẫn lưu được: API tự tạo dòng cho các khoá có luật ghi riêng. */
 export function FeatureFlagsCard({
   rows,
-  onOpenSupportChat,
+  onOpenBridge,
 }: {
   rows: ConfigRow[] | undefined;
-  onOpenSupportChat?: () => void;
+  onOpenBridge?: () => void;
 }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
@@ -228,18 +228,16 @@ export function FeatureFlagsCard({
                             )}
                           </div>
                           {flag.manageIn &&
-                            (onOpenSupportChat ? (
+                            (onOpenBridge ? (
                               <button
                                 type="button"
-                                onClick={onOpenSupportChat}
+                                onClick={onOpenBridge}
                                 className="mt-1 inline-flex min-h-[44px] items-center text-xs font-medium text-forest-700 underline sm:min-h-[36px]"
                               >
                                 {flag.manageIn.label}
                               </button>
                             ) : (
-                              <p className="mt-1 text-xs text-stone-600">
-                                Bật/tắt ở mục Chat CSKH (Khách hàng, Chat CSKH).
-                              </p>
+                              <p className="mt-1 text-xs text-stone-600">Bật/tắt ở Cấu hình, mục Nối Zalo.</p>
                             ))}
                           {failure?.key === flag.key && (
                             <div className="mt-1.5">

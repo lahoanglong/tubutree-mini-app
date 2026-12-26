@@ -15,8 +15,8 @@ Bạn dùng: web **Quản trị** (`app.tubutree.com/admin`), Mini App (**Cá nh
 | Cần xử lý Pancake, Đơn chưa lên Pancake, Cần xử lý thu gom | Kho | Đơn hàng (đã lọc sẵn) |
 | Yêu cầu đổi / trả chờ duyệt | CSKH | Đổi / Trả |
 | Hàng trả chờ nhận về kho | Kho | Đổi / Trả |
-| Hoàn tiền khách, Lệnh rút tiền chờ duyệt, Phiếu đối soát chờ chuyển / thu | Kế toán | Hoàn tiền khách, Thuế TNCN hoa hồng (khối "Lệnh rút ngân hàng cũ"), Đơn đối tác & đối soát |
-| Hồ sơ đại lý, Thưởng đại lý, Sản phẩm đối tác, Liên kết ký gửi, Đơn đối tác quá hạn, Gian hàng có khoản chờ lập phiếu | Quản lý đại lý–CTV | Đại lý, Thưởng đại lý, Duyệt SP đối tác, Đơn đối tác & đối soát |
+| Hoàn tiền khách, Lệnh rút tiền chờ duyệt, Phiếu đối soát chờ chuyển / thu | Kế toán | Hoàn tiền khách, Hoa hồng, tab Thuế (khối "Lệnh rút ngân hàng cũ", chỉ hiện khi còn lệnh chờ), Đối tác › Đơn và đối soát |
+| Hồ sơ đại lý, Thưởng đại lý, Sản phẩm đối tác, Liên kết ký gửi, Đơn đối tác quá hạn, Gian hàng có khoản chờ lập phiếu | Quản lý đại lý–CTV | Đại lý (tab Hồ sơ, Thưởng), Đối tác › Chờ duyệt, Đối tác › Đơn và đối soát |
 
 3. Mở **Quản trị › Cài đặt › Sức khoẻ hệ thống**, bấm "Làm mới". Phải thấy: Pancake "Đã cấu hình"; "Đồng bộ danh mục" có giờ gần đây và không có chữ lỗi; "Tin báo lỗi chưa xử lý" (tin Pancake báo về bị lỗi) bằng 0. Đỏ quá 15 phút: gọi kỹ thuật.
 4. Hệ thống tự gửi email báo động khi đơn kẹt hoặc Pancake lỗi. Mở hộp thư báo động (cần xác nhận email nhận đã cài).
@@ -24,7 +24,7 @@ Bạn dùng: web **Quản trị** (`app.tubutree.com/admin`), Mini App (**Cá nh
 ## Trong ca
 
 **Cấp quyền nhân viên**
-1. **Quản trị › Khách hàng › Người dùng**, ô "Cấp / đổi vai trò theo SĐT": nhập SĐT, chọn "Nhân viên", bấm "Cấp quyền".
+1. **Quản trị › Khách hàng › Người dùng**, bấm "Thêm" › "Cấp vai trò theo SĐT": nhập SĐT, chọn "Nhân viên", bấm "Cấp quyền".
 2. Bấm tên người đó, ô "Nhóm việc nhân viên": tick "CSKH" hoặc "Kho", bấm "Lưu nhóm việc". Không tick nhóm nào: người đó chỉ dùng quầy thu ngân, đổi rác, chấm công.
 3. Cấp "Quản trị" chỉ cho người thật sự tin cậy (hộp xác nhận sẽ hỏi lại). Marketing và kế toán hiện phải dùng vai trò này (**⏳ đang làm**: nhóm riêng).
 4. Cách khác, trên Mini App: **Quản trị nhân sự › Nhân sự › Thêm**, chọn "Nhân viên" hoặc "Quản trị", bấm "Lưu quyền".
@@ -52,7 +52,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 - "Tính lại số đã bán": dùng khi số "đã bán" của sản phẩm trông sai.
 - **Không** bấm "Đồng bộ + ghi đè tồn kho" nếu kỹ thuật chưa bảo.
 
-**Nhân sự trên Mini App** (**Quản trị nhân sự**): tab "Duyệt ca" (Duyệt, Từ chối, "Duyệt tất cả"), tab "Lương" (Chốt, Đã chuyển, Mở lại, Đơn giá). Duyệt ca và lương chưa có trên web (**⏳ đang làm**). Chấm công đang chạy: **Quản trị › Nhân sự › Chấm công**, nút "Chốt ra ca".
+**Nhân sự trên Mini App** (**Quản trị nhân sự**): tab "Duyệt ca" (Duyệt, Từ chối, "Duyệt tất cả"), tab "Lương" (Chốt, Đã chuyển, Mở lại, Đơn giá). Trên web: mục **Quản trị › Nhân sự** có bốn tab Người, Duyệt ca, Đang trong ca (nút "Chốt ra ca") và Lương.
 
 **Bài cộng đồng chờ duyệt**: Mini App › **Quản trị nhân sự** › nút "Kiểm duyệt cộng đồng" (tab Chờ duyệt, Báo cáo, Sự kiện). Chỉ admin duyệt được, và chưa có trên web hay trong "Việc cần xử lý" (**⏳ đang làm**). Đường tạm: mở màn này 2 lần mỗi ngày.
 
@@ -66,7 +66,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 
 - Xuất CSV đơn cả tuần, đưa kế toán.
 - Mở **Duyệt ca** trên Mini App, duyệt hết ca tuần đó. Cuối tháng: chốt lương.
-- Mở **Voucher** xem mã nào còn chạy, mã nào hết lượt. Tắt mã bị lộ bằng "Tắt mã".
+- Mở **Mã giảm giá** xem mã nào còn chạy, mã nào hết lượt. Mã bị lộ: bấm "Sửa" rồi "Tắt mã".
 - Rà danh sách nhân viên: ai nghỉ thì thu hồi quyền ngay.
 - Gọi hỏi kỹ thuật về các việc ⏳ ở cuối trang này.
 
@@ -74,7 +74,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 
 | Tình huống | Làm |
 |---|---|
-| Nhân viên nghỉ việc | Mini App: **Quản trị nhân sự › Nhân sự › Thu hồi** (hộp xác nhận hỏi lại). Hoặc web: ô "Cấp / đổi vai trò theo SĐT", chọn "Khách hàng". |
+| Nhân viên nghỉ việc | Mini App: **Quản trị nhân sự › Nhân sự › Thu hồi** (hộp xác nhận hỏi lại). Hoặc web: **Người dùng** › "Thêm" › "Cấp vai trò theo SĐT", chọn "Khách hàng". |
 | Khách chuyển khoản, sao kê đã có tiền, đơn vẫn "Chờ thanh toán" quá 15 phút | **Đơn hàng** › mở đơn › "Đã nhận tiền", ghi mã giao dịch. Chỉ bấm khi đã thấy tiền về tài khoản. Không hoàn tác được. |
 | Đơn đã giao nhưng khách không thấy điểm | Mở đơn › "Chạy lại việc sau giao" (nút chỉ hiện khi đơn đã giao mà chưa xong việc sau giao). Chạy lại an toàn, không cộng hai lần. |
 | Đã sửa giá trên Pancake, Tubu chưa đổi | Chờ 15 phút, hoặc "Đồng bộ danh mục Pancake". |

@@ -233,8 +233,8 @@ describe('admin/page — tab tải lười (F5)', () => {
     const lazy = new Set([...src.matchAll(/^const (\w+) = (?:dynamic|lazyTab)\(/gm)].map((m) => m[1]!));
     const rendered = [...src.matchAll(/\{active === '\w+'[^<]*?<(\w+)/g)].map((m) => m[1]!);
     expect(rendered.length).toBeGreaterThan(50);
-    // Trang mặc định, dải báo MSS (không import, không gọi API) và hai khối tài khoản đứng quanh danh sách người dùng là phần của khung.
-    const shell = new Set(['OpsInboxTab', 'OrdersMssBanner', 'AccountDeletionPanel', 'AccountMergePanel']);
+    // Trang mặc định và dải báo MSS (không import, không gọi API) là phần của khung.
+    const shell = new Set(['OpsInboxTab', 'OrdersMssBanner']);
     expect(rendered.filter((c) => !lazy.has(c) && !shell.has(c))).toEqual([]);
     expect([...src.matchAll(/^(?:export default )?function (\w+)/gm)].map((m) => m[1])).toEqual(['AdminPage']);
     expect(src).not.toMatch(/^const [A-Z]\w*Tab = (?!lazyTab\()/m);

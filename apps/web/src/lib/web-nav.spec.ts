@@ -26,7 +26,7 @@ const SNAPSHOT_OFF = {
     { href: '/gio-vang', label: 'Giờ vàng' },
     { href: '/uu-dai?codes=all', label: 'Mã giảm giá' },
     { href: '/doi-rac', label: 'Đổi rác lấy quà' },
-    { href: '/kho-qua', label: 'Kho quà' },
+    { href: '/uu-dai?tab=rewards', label: 'Đổi quà' },
     { href: '/mua-chung', label: 'Mua chung' },
     { href: '/cong-dong', label: 'Cộng đồng' },
   ],

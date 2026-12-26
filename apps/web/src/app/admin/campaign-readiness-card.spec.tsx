@@ -46,7 +46,7 @@ describe('CampaignReadinessCard (W89-01)', () => {
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0]!.url).toContain('/admin/campaign-readiness');
     expect(r.container.querySelector('h2')!.textContent).toBe('Sẵn sàng chiến dịch và AI');
-    expect(Array.from(r.container.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Mở Mã giảm giá', 'Mở Combo', 'Mở Kiểm tra catalog']);
+    expect(Array.from(r.container.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Mở Mã giảm giá', 'Mở Combo', 'Mở Kiểm tra sản phẩm']);
     expect(m.calls.every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
   });
 
@@ -132,14 +132,14 @@ describe('CampaignReadinessCard (W89-01)', () => {
     expect(r.container.textContent).not.toContain('Đang dùng claude');
   });
 
-  it('ba nút dẫn tới đúng tab: Mã giảm giá, Combo, Kiểm tra catalog', async () => {
+  it('ba nút dẫn tới đúng tab: Mã giảm giá, Combo, Kiểm tra sản phẩm', async () => {
     stub();
     const r = mount();
     await flush(10);
     onOpen.mockClear();
     click(byText(r.container, 'button', 'Mở Mã giảm giá')!);
     click(byText(r.container, 'button', 'Mở Combo')!);
-    click(byText(r.container, 'button', 'Mở Kiểm tra catalog')!);
+    click(byText(r.container, 'button', 'Mở Kiểm tra sản phẩm')!);
     expect(onOpen.mock.calls.map((c) => c[0])).toEqual(['coupons', 'bundles', 'catalogQuality']);
     for (const b of Array.from(r.container.querySelectorAll('button'))) expect(b.className).toMatch(/min-h-\[44px\]/);
   });

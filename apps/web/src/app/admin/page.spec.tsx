@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from '@/lib/query-client';
 import AdminPage from './page';
+import { searchTarget } from './admin-tabs';
 import { vnTodayKey } from '@/lib/admin-reports';
 import { isoToVnLocal } from '@/lib/admin-campaign-form';
 import { scopeAdminSearchesToUser } from '@/lib/admin-url-filters';
@@ -515,6 +516,16 @@ const answerDialog = async (accept: boolean, reason?: string) => {
   await flush();
 };
 
+const pickFromAddMenu = (container: HTMLElement, item: string) => {
+  click(container.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]'));
+  click([...document.querySelectorAll('[role="menuitem"]')].find((m) => m.textContent === item)!);
+};
+/** Ngăn cấp vai trò của tab Người dùng; lấy ngăn mở sau cùng vì có ca dựng trang nhiều lần. */
+const openGrantDrawer = (container: HTMLElement) => {
+  pickFromAddMenu(container, 'Cấp vai trò theo SĐT');
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)!;
+};
+
 // C-097 (Q-25, Q-29): khung trang admin theo token DS v2, tối ưu máy tính nhưng dùng được ở 390px. Màu cụ thể
 // do bánh cóc ds-palette-pc11.spec.ts giữ; ở đây khoá bố cục/vùng chạm và ánh xạ màu trạng thái đơn.
 /** Nhãn các mục menu quản trị, bỏ huy hiệu số việc chờ, theo thứ tự menu. */
@@ -599,25 +610,28 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(49);
+    expect(items).toHaveLength(37);
+    expect(items.map(navLabel)).toContain('Đổi trả và hoàn tiền');
+    for (const merged of ['Đổi / Trả', 'Hoàn tiền khách']) expect(items.map(navLabel)).not.toContain(merged);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
     expect(group('Đại lý và đối tác')).toEqual(
-      expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng & giá sỉ', 'Đại lý & công nợ', 'Gian hàng']),
+      ['Đại lý', 'Quà doanh nghiệp', 'Hoa hồng', 'Đối tác'],
     );
-    expect(group('Bán hàng')).toContain('Kiểm tra catalog');
+    expect(group('Đại lý và đối tác').filter((l) => l.toLowerCase().includes('đại lý'))).toEqual(['Đại lý']);
+    expect(group('Bán hàng')).toContain('Kiểm tra sản phẩm');
     expect(group('Bán hàng')).toContain('Xếp kệ');
-    expect(group('Bán hàng')).toContain('Cặp Refill');
+    expect(group('Bán hàng')).not.toContain('Cặp Refill');
     expect(group('Hay dùng')).toEqual(['Hôm nay', 'Đơn hàng', 'Sản phẩm', 'Cấu hình']);
     expect(group('Khách hàng')).toContain('Người dùng');
-    expect(group('Đại lý và đối tác')).toEqual(expect.arrayContaining(['Đại lý', 'Duyệt SP đối tác']));
+    expect(group('Đại lý và đối tác')).toEqual(expect.arrayContaining(['Đại lý', 'Đối tác']));
     expect(group('Cài đặt')).toEqual(['Sức khoẻ hệ thống']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
     expect(group('Tổng quan')).toEqual(['Tổng quan chỉ số', 'Trung tâm tăng trưởng', 'Giữ chân khách & chỉ số chính', 'Theo dõi 72h sau launch', 'Báo cáo']);
-    expect(group('Nhân sự')).toEqual(['Nhân sự & quyền', 'Duyệt ca', 'Lương', 'Chấm công']);
+    expect(group('Nhân sự')).toEqual(['Nhân sự']);
     expect(group('Tổng quan')).toContain('Báo cáo');
     expect(group('Tổng quan')).toContain('Theo dõi 72h sau launch');
     expect(group('Khách hàng')).toContain('Cộng đồng');
@@ -650,7 +664,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     };
     expect(labelsFor('zns')).toContain('Mẫu thông báo');
     expect(labelsFor('shopee')).toContain('Tích điểm đơn sàn');
-    expect(labelsFor('phân quyền')).toContain('Nhân sự & quyền');
+    expect(labelsFor('phân quyền')).toContain('Nhân sự');
     expect(labelsFor('pos')).toContain('Tích điểm tại quầy');
     expect(labelsFor('cron')).toContain('Sức khoẻ hệ thống');
     expect(labelsFor('phễu')).toContain('Trung tâm tăng trưởng');
@@ -720,7 +734,23 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       ['Sức khoẻ hệ thống', 'opsHealth'],
       // "Cấu hình" đứng nhóm đầu và có các chữ này trong từ khoá: mục mang đúng tên vẫn phải được chọn trước.
       ['hoa hồng', 'commissionRates'],
+      // Hai mục cũ nay là hai tab của mục "Hoa hồng": gõ tên cũ hay chữ riêng của tab nào thì mở đúng tab đó.
+      // Xen kẽ hai tab: ô tìm không ra mục nào thì URL đứng yên, hai dòng liền nhau cùng tab sẽ xanh giả.
+      ['Thuế TNCN hoa hồng', 'payouts'],
+      ['Hoa hồng & giá sỉ', 'commissionRates'],
+      ['Thuế hoa hồng', 'payouts'],
+      ['giá sỉ', 'commissionRates'],
+      ['thuế', 'payouts'],
       ['đối tác', 'merchantProducts'],
+      ['thu nhập cá nhân', 'payouts'],
+      // Tên cũ của bốn màn đã gộp vào mục "Đối tác".
+      ['Duyệt SP đối tác', 'merchantProducts'],
+      ['Gian hàng', 'storefronts'],
+      ['Đơn đối tác & đối soát', 'merchantFulfilment'],
+      ['Nhãn hàng', 'brands'],
+      ['Đổi / Trả', 'returns'],
+      ['Hoàn tiền khách', 'customerRefunds'],
+      ['cod', 'customerRefunds'],
     ] as const) {
       typeInto(search, name);
       act(() => {
@@ -750,6 +780,68 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       expect(window.location.search, name).toBe('?tab=config');
       expect([...container.querySelectorAll('[role="tabpanel"]:not([hidden])')].map((p) => p.id), name).toEqual([section]);
     }
+  });
+
+  describe('mục Nhân sự: một mục menu, một hàng bốn tab', () => {
+    const staffTabsOf = (c: HTMLElement) => [...c.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="Mục Nhân sự"] [role="tab"]')];
+    const selected = (c: HTMLElement) => staffTabsOf(c).filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.textContent);
+    const lit = (c: HTMLElement) => [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button[aria-current="page"]')].map(navLabel);
+
+    it.each([
+      ['staffRoster', 'Người'],
+      ['shiftApproval', 'Duyệt ca2'],
+      ['attendance', 'Đang trong ca'],
+      ['payroll', 'Lương'],
+    ])('link cũ ?tab=%s mở đúng tab "%s", menu sáng mục Nhân sự, URL giữ nguyên', async (tab, label) => {
+      window.history.replaceState(null, '', `/admin?tab=${tab}`);
+      const { container } = await mount();
+      expect(staffTabsOf(container).map((t) => t.textContent)).toEqual(['Người', 'Duyệt ca2', 'Đang trong ca', 'Lương']);
+      expect(selected(container)).toEqual([label]);
+      expect(lit(container)).toEqual(['Nhân sự']);
+      expect(window.location.search).toBe(`?tab=${tab}`);
+    });
+
+    it('bấm mục Nhân sự ra tab Người; bấm từng tab đổi màn và đổi URL; mục khác không có hàng tab này', async () => {
+      const { container } = await mount();
+      expect(staffTabsOf(container)).toHaveLength(0);
+      click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Nhân sự')!);
+      await flush();
+      expect(window.location.search).toBe('?tab=staffRoster');
+      for (const [i, tab] of [[1, 'shiftApproval'], [2, 'attendance'], [3, 'payroll'], [0, 'staffRoster']] as const) {
+        click(staffTabsOf(container)[i]!);
+        await flush();
+        expect(window.location.search).toBe(`?tab=${tab}`);
+        expect(staffTabsOf(container)[i]!.getAttribute('aria-selected')).toBe('true');
+      }
+    });
+
+    it('số ca chờ duyệt hiện ở mục Nhân sự trong menu', async () => {
+      const { container } = await mount();
+      expect(container.querySelector('nav[aria-label="Mục quản trị"] [data-inbox-badge="staffRoster"]')!.textContent).toContain('2');
+    });
+
+    it('gõ tên mục cũ vào ô tìm rồi Enter: tới đúng tab, kể cả không dấu', async () => {
+      const { container } = await mount();
+      const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+      for (const [name, tab] of [
+        ['Lương', 'payroll'],
+        ['luong', 'payroll'],
+        ['Duyệt ca', 'shiftApproval'],
+        ['duyet ca', 'shiftApproval'],
+        ['Chấm công', 'attendance'],
+        ['cham cong', 'attendance'],
+        ['đang trong ca', 'attendance'],
+        ['Nhân sự', 'staffRoster'],
+        ['nhân viên', 'staffRoster'],
+      ] as const) {
+        typeInto(search, name);
+        act(() => {
+          search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+        await flush();
+        expect(window.location.search, name).toBe(`?tab=${tab}`);
+      }
+    }, 20_000);
   });
 
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
@@ -789,9 +881,17 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(window.location.search).toBe('?tab=waste');
   });
 
-  it('tab Hoàn tiền khách (Q-01) có trong thanh tab, bấm vào mở màn hoàn tiền và ghi tab lên URL', async () => {
+  const refundSubTab = (c: HTMLElement) =>
+    [...c.querySelectorAll('[role="tablist"][aria-label="Đổi trả và hoàn tiền"] [role="tab"]')].find((b) => b.textContent?.startsWith('Hoàn tiền khách'))!;
+  const mergedNavItem = (c: HTMLElement) =>
+    [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Đổi trả và hoàn tiền')!;
+
+  it('Hoàn tiền khách (Q-01) là tab con của mục "Đổi trả và hoàn tiền": bấm vào mở màn hoàn tiền và ghi tab lên URL', async () => {
     const { container } = await mount();
-    const tab = [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Hoàn tiền khách'))!;
+    click(mergedNavItem(container));
+    await flush();
+    expect(window.location.search).toBe('?tab=returns');
+    const tab = refundSubTab(container);
     expect(tab).toBeDefined();
     click(tab);
     await flush();
@@ -806,7 +906,26 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(container.textContent).toContain('Không còn khoản hoàn nào cần xử lý');
   });
 
-  it('huy hiệu số khoản hoàn cần xử lý (Đang mở, cùng tập với thẻ trang chủ) cạnh nhãn tab, tông cảnh báo; 0 khoản thì không hiện', async () => {
+  it('quản trị viên: mục gộp cộng việc đổi trả (3) và khoản hoàn (5), tab con ghi số riêng; 0 khoản hoàn thì tab con không ghi số', async () => {
+    mocks.refundsPending = 5;
+    const busy = await mount();
+    const merged = mergedNavItem(busy.container).querySelector('span[data-inbox-badge="returns"]')!;
+    expect(merged.textContent).toBe(', 8 việc đang chờ');
+    expect(merged.className).toContain('bg-warning-bg');
+    click(mergedNavItem(busy.container));
+    await flush();
+    expect(refundSubTab(busy.container).textContent).toBe('Hoàn tiền khách5');
+    busy.unmount();
+    mounted = mounted.filter((m) => m !== busy);
+    window.history.replaceState(null, '', '/admin?tab=returns');
+    mocks.refundsPending = 0;
+    const idle = await mount();
+    expect(refundSubTab(idle.container).textContent).toBe('Hoàn tiền khách');
+  });
+
+  it('người chỉ có mục Hoàn tiền khách: huy hiệu số khoản hoàn cần xử lý (Đang mở, cùng tập với thẻ trang chủ) cạnh nhãn tab, tông cảnh báo; 0 khoản thì không hiện', async () => {
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KE_TOAN'] };
     mocks.refundsPending = 3;
     const withBadge = await mount();
     const tab = [...withBadge.container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Hoàn tiền khách'))!;
@@ -831,7 +950,8 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     const { container } = await mount();
     const head = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Bán hàng"] button[aria-expanded]')!;
     expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.querySelector('span[data-refunds-pending]')?.textContent).toContain('3');
+    // 3 khoản hoàn cộng 3 việc đổi trả trong hộp việc.
+    expect(head.querySelector('span[data-inbox-badge="returns"]')?.textContent).toContain('6');
   });
 
   it('quản trị viên: tên trang chỉ còn cho trình đọc màn hình, không còn hàng riêng trên nội dung', async () => {
@@ -1025,6 +1145,17 @@ describe('admin/page — tab Tổng quan', () => {
     expect(banners[0]!.textContent).toContain('2 đơn thu kèm Gomdon cần xử lý');
     expect(banners[1]!.textContent).toContain('3 yêu cầu nhận thưởng đại lý đang chờ duyệt');
     expect(banners[2]!.textContent).toContain('4 lệnh rút ngân hàng cũ');
+  });
+
+  it('biểu ngữ lệnh rút cũ mở tab Thuế với khối lệnh rút đứng trên bảng thuế, không phải cuộn tìm', async () => {
+    mocks.payouts = 4;
+    const { container } = await mount();
+    act(() => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('4 lệnh rút ngân hàng cũ'))!.click());
+    await flush();
+    expect(window.location.search).toBe('?tab=payouts');
+    const legacy = [...container.querySelectorAll('h3')].find((h) => h.textContent === 'Lệnh rút ngân hàng cũ')!;
+    const month = container.querySelector('section[aria-label="Thuế thu nhập cá nhân theo tháng"]')!;
+    expect(legacy.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -1564,13 +1695,9 @@ describe('admin/page — tab Đại lý', () => {
     const { container } = await openDealers();
     const group = container.querySelector('[role="group"][aria-label="Lọc hồ sơ đại lý theo trạng thái"]')!;
     expect(container.querySelector('select[aria-label="Lọc hồ sơ đại lý theo trạng thái"]')).toBeNull();
-    // R-148: chip, số Chờ duyệt lấy từ khoá hộp việc dealerApplications.
-    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
-      'Chờ duyệt (5)',
-      'Đã duyệt',
-      'Đã từ chối',
-      'Tất cả trạng thái',
-    ]);
+    // R-148: số chờ lấy từ khoá hộp việc dealerApplications, nằm trên tab Hồ sơ nên chip không lặp lại.
+    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Chờ duyệt', 'Đã duyệt', 'Đã từ chối', 'Tất cả trạng thái']);
+    expect(container.querySelector('[data-dealer-tabs] [role="tab"][aria-selected="true"]')!.textContent).toBe('Hồ sơ5');
     const card = [...container.querySelectorAll('div')].find((d) => d.textContent?.startsWith('Cửa hàng Xanh') && d.className.includes('rounded-card'))!;
     expect(card.textContent).toContain('Chờ duyệt');
     expect(container.textContent).not.toMatch(/PENDING|APPROVED|REJECTED/);
@@ -1591,8 +1718,10 @@ describe('admin/page — tab Đại lý', () => {
     const card = [...container.querySelectorAll('div')].find((d) => d.textContent?.startsWith('Cửa hàng Xanh') && d.className.includes('rounded-card'))!;
     expect(card.querySelector('span.break-words')!.textContent).toBe('Cửa hàng Xanh');
     expect(card.querySelector('img')).toBeNull();
-    expect(card.textContent).toContain('Xem CCCD trước');
-    expect(card.textContent).not.toContain('Xem CCCD sau');
+    click([...card.querySelectorAll('button')].find((b) => b.textContent === 'Xem giấy tờ')!);
+    await flush();
+    expect(card.textContent).toContain('CCCD trước');
+    expect(card.textContent).not.toContain('CCCD sau');
   });
 });
 
@@ -1648,7 +1777,7 @@ describe('admin/page — tab Đổi / Trả', () => {
     expect(approve.className).toContain('min-h-[44px]');
     expect(reject.className).toContain('border-danger-fg');
     expect(reject.className).toContain('min-h-[44px]');
-    const note = container.querySelector('input[placeholder^="Ghi chú duyệt"]')!;
+    const note = container.querySelector('input[placeholder^="Ghi chú hoặc lý do"]')!;
     expect(note.className).toContain('min-h-[44px]');
     expect(note.className).toContain('border-stone-450');
   });
@@ -1854,12 +1983,14 @@ describe('admin/page — tab Người dùng', () => {
     expect(pointsCell.textContent).toContain('trong đó 30 điểm không hết hạn');
   });
 
-  it('nút Xuất CSV người dùng dùng icon lucide (không emoji) và giữ nhãn', async () => {
+  it('mục Xuất CSV người dùng nằm trong nút Thêm, cao 44px', async () => {
     const { container } = await openUsers();
-    const btn = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV người dùng'))!;
-    expect(btn.textContent?.trim()).toBe('Xuất CSV người dùng');
-    expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(btn.className).toContain('min-h-[44px]');
+    const add = container.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]')!;
+    expect(add.className).toContain('min-h-[44px]');
+    click(add);
+    const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent === 'Xuất CSV người dùng')!;
+    expect(item.disabled).toBe(false);
+    expect(item.className).toContain('min-h-[44px]');
   });
 
   it('phân trang: Tổng số, nhãn Trang trước/sau giữ nguyên, nút cao 44px, thanh xuống dòng được', async () => {
@@ -1873,8 +2004,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('form cấp quyền: khoá khi chưa có SĐT hoặc chưa chọn vai trò; thành công báo màu success, lỗi báo màu danger', async () => {
-    const { container } = await openUsers();
-    const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
+    const container = openGrantDrawer((await openUsers()).container);
+    const grant =[...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
     expect(grant.disabled).toBe(true);
     expect(grant.className).toContain('bg-forest-600');
     expect(grant.className).toContain('min-h-[44px]');
@@ -1905,8 +2036,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('W9-02: nút Cấp quyền khoá khi SĐT chỉ có ký tự vô hình hoặc không có chữ số, dù đã chọn vai trò', async () => {
-    const { container } = await openUsers();
-    const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
+    const container = openGrantDrawer((await openUsers()).container);
+    const grant =[...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
     const phone = container.querySelector('input[placeholder^="SĐT"]') as HTMLInputElement;
     selectValue(container.querySelector('select[class*="min-h-[44px]"]'), 'CUSTOMER');
     for (const junk of ['\u200b\u200b\u200b', '\ufeff\u2060', 'abc', '   ']) {
@@ -1925,8 +2056,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('D15-02: không có vai trò mặc định, mọi lần đổi vai trò đều hỏi xác nhận kèm hậu quả hạ quyền', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     expect([...roleSelect.options].map((o) => o.value)).toEqual(['', 'CUSTOMER', 'AFFILIATE', 'DEALER', 'STAFF', 'ADMIN']);
     expect(roleSelect.value).toBe('');
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
@@ -1951,8 +2082,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('Q24: hạ về Khách hàng nói rõ chỉ là tạm ngừng, người này tự đăng ký CTV lại được; đích khác không nói câu này', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
     selectValue(roleSelect, 'CUSTOMER');
     const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
@@ -1971,8 +2102,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('D15-02: lời cảnh báo bám đúng vai trò đích (khớp admin.service: nhóm việc chỉ mất khi đích khác STAFF, cờ đối tác chỉ tắt khi đích là CUSTOMER/AFFILIATE)', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
     const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
     const dialogText = async (role: string) => {
@@ -2010,8 +2141,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('D15-02: đổi vai trò xong thì ô vai trò và bậc về trống, lần sau lại phải chọn có chủ đích', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
     selectValue(roleSelect, 'CUSTOMER');
     mocks.setUserRole.mockResolvedValueOnce({ id: 'u9', phone: '0955555555', previousRole: 'STAFF', role: 'CUSTOMER' });
@@ -2024,8 +2155,8 @@ describe('admin/page — tab Người dùng', () => {
   });
 
   it('cấp quyền ADMIN vẫn phải qua hộp xác nhận: chưa xác nhận thì không gọi API', async () => {
-    const { container } = await openUsers();
-    const roleSelect = container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
+    const container = openGrantDrawer((await openUsers()).container);
+    const roleSelect =container.querySelector('select[class*="min-h-[44px]"]') as HTMLSelectElement;
     selectValue(roleSelect, 'ADMIN');
     typeInto(container.querySelector('input[placeholder^="SĐT"]'), '0977777777');
     const grant = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Cấp quyền')!;
@@ -2094,21 +2225,22 @@ describe('admin/page — tab Cấu hình', () => {
 });
 
 describe('admin/page — tab Voucher', () => {
-  // R-71: mở tab ra là danh sách "Mã đã tạo"; form tạo mã nằm sau chip "Tạo mã mới".
+  /** Mở tab rồi bấm "Tạo mã": `container` là ngăn tạo mã, `page` là cả màn. */
   const openCoupons = async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const r = await mount();
-    click([...r.container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    const { container: page } = await mount();
+    click(btn(page, 'Tạo mã'));
     await flush();
-    return r;
+    return { page, container: drawer()! };
   };
 
-  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ in tặng mã nằm sau chip', async () => {
+  it('R-71: mở tab ra là danh sách mã đã tạo, form tạo mã và thẻ in tặng mã nằm sau nút', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
     const { container } = await mount();
-    const chips = [...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')];
-    expect(chips.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Mã đã tạo', 'true'], ['Tạo mã mới', 'false'], ['Thẻ in tặng mã', 'false']]);
-    expect(container.querySelector('[data-testid="coupon-create-form"]')).toBeNull();
+    expect(container.querySelector('section[aria-label="Mã đã tạo"]')).not.toBeNull();
+    expect(btn(container, 'Tạo mã')).toBeTruthy();
+    expect(container.querySelector('button[aria-label="Thẻ in tặng mã"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="coupon-create-form"]')).toBeNull();
     expect(container.textContent).not.toContain('Thẻ in tặng mã (mã ẩn)');
   });
 
@@ -2186,7 +2318,7 @@ describe('admin/page — tab Voucher', () => {
   });
 
   it('Tạo voucher khoá tới khi có mã, gửi đúng dữ liệu; thành công báo success, lỗi báo danger', async () => {
-    const { container } = await openCoupons();
+    const { container, page } = await openCoupons();
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
     expect(create.disabled).toBe(true);
     expect(create.className).toContain('bg-forest-600');
@@ -2200,13 +2332,18 @@ describe('admin/page — tab Voucher', () => {
     expect(mocks.createCoupon).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'WELCOME30', type: 'PERCENT', value: 10, perUserLimit: 1, scope: 'PUBLIC' }),
     );
-    const ok = [...container.querySelectorAll('p')].find((p) => p.textContent === 'Đã tạo mã giảm giá!')!;
+    expect(drawer(), 'tạo xong thì ngăn đóng').toBeNull();
+    const ok = [...page.querySelectorAll('p')].find((p) => p.textContent === 'Đã tạo mã giảm giá!')!;
     expect(ok.className).toContain('text-success-fg');
 
-    mocks.createCoupon.mockRejectedValueOnce(new Error('Mã đã tồn tại'));
-    act(() => create.click());
+    click(btn(page, 'Tạo mã'));
     await flush();
-    const bad = [...container.querySelectorAll('p')].find((p) => p.textContent === 'Mã đã tồn tại')!;
+    const again = drawer()!;
+    typeInto(again.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
+    mocks.createCoupon.mockRejectedValueOnce(new Error('Mã đã tồn tại'));
+    click(btn(again, 'Tạo mã giảm giá'));
+    await flush();
+    const bad = [...again.querySelectorAll('p')].find((p) => p.textContent === 'Mã đã tồn tại')!;
     expect(bad.className).toContain('text-danger-fg');
   });
 
@@ -2274,6 +2411,8 @@ const btn = (root: ParentNode, label: RegExp | string) =>
   [...root.querySelectorAll('button')].find((b) =>
     typeof label === 'string' ? b.textContent === label : label.test(b.textContent ?? ''),
   ) as HTMLButtonElement;
+/** Ngăn bên đang mở (vẽ thẳng vào body, ngoài container của màn). */
+const drawer = () => document.body.querySelector<HTMLElement>('[role="dialog"]');
 const para = (root: ParentNode, text: string) =>
   [...root.querySelectorAll('p, span')].find((p) => p.textContent === text) as HTMLElement;
 /** Bấm nút Thêm ở đầu tab danh sách; form nằm trong ngăn bên, vẽ qua portal nên không ở trong container. */
@@ -2308,12 +2447,13 @@ describe('admin/page — tab Nhãn hàng', () => {
 
   it('form tạo nhãn: ô nhập/nút cao 44px, khoá tới khi có tên, gửi đúng dữ liệu', async () => {
     const { container } = await openBrands();
-    const create = btn(container, 'Tạo nhãn');
+    const drawer = openCreateDrawer(container, 'Thêm nhãn');
+    const create = btn(drawer, 'Thêm nhãn');
     expect(create.disabled).toBe(true);
     expect(create.className).toContain('bg-forest-600');
     expect(create.className).toContain('min-h-[44px]');
-    const name = container.querySelector('input[placeholder^="Tên nhãn"]')!;
-    const tagline = container.querySelector('input[placeholder="Tagline"]')!;
+    const name = drawer.querySelector('input[placeholder^="Tên nhãn"]')!;
+    const tagline = drawer.querySelector('input[placeholder="Tagline"]')!;
     for (const el of [name, tagline]) {
       expect(el.className).toContain('min-h-[44px]');
       expect(el.className).toContain('border-stone-450');
@@ -2324,6 +2464,8 @@ describe('admin/page — tab Nhãn hàng', () => {
     click(create);
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledWith({ name: 'Dừa Bến Tre', tagline: undefined });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.textContent).toContain('Đã thêm nhãn Dừa Bến Tre.');
   });
 
   it('mở Quản lý nhãn: chữ nhìn thấy bằng tiếng Việt, không còn "verified", "Proof URL", "(publish)"', async () => {
@@ -2348,7 +2490,6 @@ describe('admin/page — tab Nhãn hàng', () => {
     const verified = [...container.querySelectorAll('span')].find((e) => e.textContent?.includes('Chính hãng'))!;
     expect(verified.querySelector('svg')).not.toBeNull();
     expect(verified.textContent).not.toContain('✓');
-    expect(verified.className).toContain('bg-success-bg');
     expect(verified.className).toContain('text-success-fg');
     const draft = para(container, 'Nháp');
     expect(draft.className).toContain('bg-stone-100');
@@ -2379,7 +2520,7 @@ describe('admin/page — tab Nhãn hàng', () => {
     expect(mocks.verifyBrand).toHaveBeenCalledWith('b1', false);
 
     const link = btn(container, 'Gán SP theo tên nhãn');
-    expect(link.className).toContain('bg-forest-600');
+    expect(link.className).toContain('border-stone-450');
     expect(link.className).toContain('min-h-[44px]');
 
     const assign = btn(container, 'Gán chủ nhãn');
@@ -2492,11 +2633,11 @@ describe('admin/page — tab Nhãn hàng', () => {
       { id: 'r1', brandId: null, type: 'TOUR', title: 'Tour Phú Quốc', description: null, threshold: 50_000_000, period: 'QUARTER', isActive: true },
     ];
     const { container } = await openBrands();
-    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
-    expect(heading.querySelector('svg')).not.toBeNull();
-    expect(heading.className).toContain('font-display');
-    const section = heading.parentElement!;
-    expect(section.className).toContain('rounded-card');
+    const section = container.querySelector<HTMLElement>('section[aria-label="Thưởng doanh số đại lý"]')!;
+    expect(section.querySelector('h3 svg')).not.toBeNull();
+    expect(section.textContent).toContain('Tour · Tour Phú Quốc · mốc 50.000.000');
+    expect(section.textContent).toContain('/quý · toàn shop');
+    expect(section.querySelector('input, select')).toBeNull();
 
     const del = btn(section, 'Xoá');
     expect(del.className).toContain('text-danger-fg');
@@ -2507,11 +2648,12 @@ describe('admin/page — tab Nhãn hàng', () => {
     await answerDialog(true);
     expect(mocks.deleteDealerReward).toHaveBeenCalledWith('r1');
 
-    const add = btn(section, 'Thêm');
+    const drawer = openCreateDrawer(section, 'Thêm thưởng');
+    const add = btn(drawer, 'Thêm thưởng');
     expect(add.disabled).toBe(true);
     expect(add.className).toContain('bg-forest-600');
-    for (const el of section.querySelectorAll('input, select')) expect(el.className).toContain('min-h-[44px]');
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Tour Đà Lạt');
+    for (const el of drawer.querySelectorAll('input, select')) expect(el.className).toContain('min-h-[44px]');
+    typeInto(drawer.querySelector('input[placeholder^="Tiêu đề"]'), 'Tour Đà Lạt');
     mocks.createDealerReward.mockResolvedValue({});
     click(add);
     await flush();
@@ -2527,29 +2669,29 @@ describe('admin/page — tab Nhãn hàng', () => {
   it('C-T-MONEY-INPUT-2: mốc doanh số trống khoá nút Thêm', async () => {
     mocks.rewards = [];
     const { container } = await openBrands();
-    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
-    const section = heading.parentElement!;
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '');
-    expect(btn(section, 'Thêm').disabled).toBe(true);
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '1.000.000');
-    expect(btn(section, 'Thêm').disabled).toBe(false);
+    const drawer = openCreateDrawer(container, 'Thêm thưởng');
+    typeInto(drawer.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
+    typeInto(drawer.querySelector('input[placeholder="Mốc doanh số"]'), '');
+    expect(btn(drawer, 'Thêm thưởng').disabled).toBe(true);
+    typeInto(drawer.querySelector('input[placeholder="Mốc doanh số"]'), '1.000.000');
+    expect(btn(drawer, 'Thêm thưởng').disabled).toBe(false);
   });
 
   it('P-T1-513: mốc doanh số gõ "30.000.000" gửi 30000000', async () => {
     mocks.rewards = [];
     const { container } = await openBrands();
-    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
-    const section = heading.parentElement!;
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '30.000.000');
+    const drawer = openCreateDrawer(container, 'Thêm thưởng');
+    typeInto(drawer.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
+    typeInto(drawer.querySelector('input[placeholder="Mốc doanh số"]'), '30.000.000');
     mocks.createDealerReward.mockResolvedValue({});
-    click(btn(section, 'Thêm'));
+    click(btn(drawer, 'Thêm thưởng'));
     await flush();
     expect(mocks.createDealerReward).toHaveBeenCalledWith(expect.objectContaining({ threshold: 30_000_000 }));
-    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà năm');
-    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '30.5');
-    expect(btn(section, 'Thêm').disabled).toBe(true);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const again = openCreateDrawer(container, 'Thêm thưởng');
+    typeInto(again.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà năm');
+    typeInto(again.querySelector('input[placeholder="Mốc doanh số"]'), '30.5');
+    expect(btn(again, 'Thêm thưởng').disabled).toBe(true);
   });
 });
 
@@ -2571,9 +2713,20 @@ const readDateTime = (root: ParentNode, label: string) => {
 const labelledInput = (root: ParentNode, label: string) =>
   [...root.querySelectorAll('label')].find((l) => l.textContent?.startsWith(label))?.querySelector('input') as HTMLInputElement;
 
-/** Danh sách Giờ vàng không kèm sản phẩm: bấm "Xem sản phẩm" của từng đợt để tải item. */
-async function openAllSaleItems(container: HTMLElement) {
-  for (const b of [...container.querySelectorAll('button')].filter((x) => x.textContent?.startsWith('Xem sản phẩm'))) click(b);
+/** Bấm "Sửa" của một đợt giờ vàng (mặc định đợt đầu danh sách), trả về ngăn sửa đã tải xong sản phẩm. */
+async function openSaleDrawer(page: HTMLElement, title = '') {
+  const row = [...page.querySelectorAll('[data-flash-sale-row]')].find((x) => x.textContent?.includes(title))!;
+  click(btn(row, 'Sửa'));
+  await flush();
+  return drawer()!;
+}
+async function openSaleCreate(page: HTMLElement) {
+  click(btn(page, 'Tạo đợt'));
+  await flush();
+  return drawer()!;
+}
+async function closeDrawer() {
+  click(drawer()!.querySelector('button[aria-label="Đóng"]'));
   await flush();
 }
 
@@ -2592,8 +2745,8 @@ describe('admin/page — tab Flash Sale', () => {
   };
 
   it('W9: tên đợt chỉ có ký tự vô hình giữ nút Tạo đợt khoá dù đã đủ hai mốc giờ', async () => {
-    const { container } = await openSales();
-    const create = btn(container, 'Tạo đợt');
+    const container = await openSaleCreate((await openSales()).container);
+    const create = btn(container, 'Tạo đợt giờ vàng');
     setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
     setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
     for (const junk of ['\u200b\u200b\u200b', '\ufeff\u2060']) {
@@ -2605,8 +2758,8 @@ describe('admin/page — tab Flash Sale', () => {
   });
 
   it('W13: giờ kết thúc không sau giờ bắt đầu thì báo ngay trên form tạo đợt, giữ nút Tạo đợt khoá và không gửi gì', async () => {
-    const { container } = await openSales();
-    const create = btn(container, 'Tạo đợt');
+    const container = await openSaleCreate((await openSales()).container);
+    const create = btn(container, 'Tạo đợt giờ vàng');
     const alertText = () => container.querySelector('[aria-live="polite"]')?.textContent ?? '';
     typeInto(labelledInput(container, 'Tên đợt'), 'Đợt mới');
     setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
@@ -2627,8 +2780,7 @@ describe('admin/page — tab Flash Sale', () => {
 
   it('W13: ô sửa đợt cũng báo và khoá nút Lưu thay đổi khi giờ kết thúc không sau giờ bắt đầu', async () => {
     mocks.flashSales = [{ ...SALE, startAt: new Date(Date.now() + 2 * 864e5).toISOString(), endAt: new Date(Date.now() + 3 * 864e5).toISOString() }];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const container = await openSaleDrawer((await openSales()).container);
     const save = btn(container, 'Lưu thay đổi');
     const alertText = () => container.querySelector('[aria-live="polite"]')?.textContent ?? '';
     typeInto(labelledInput(container, 'Tên đợt (sửa)'), 'Đợt đã đổi tên');
@@ -2641,10 +2793,9 @@ describe('admin/page — tab Flash Sale', () => {
   });
 
   it('form tạo đợt: ô nhập/nút 44px, khoá tới khi đủ tên + 2 mốc giờ, gửi mốc giờ ISO; báo success/danger', async () => {
-    const { container } = await openSales();
-    const heading = container.querySelector('h2')!;
-    expect(heading.className).toContain('font-display');
-    const inputs = [...container.querySelectorAll('input:not([type="date"]):not([aria-label="Tìm mục quản trị"])')];
+    const { container: page } = await openSales();
+    const container = await openSaleCreate(page);
+    const inputs = [...container.querySelectorAll('input:not([type="date"])')];
     const selects = [...container.querySelectorAll('select')].filter((el) => el.getAttribute('aria-label')?.startsWith('Giờ vàng'));
     expect(inputs).toHaveLength(3);
     expect(selects).toHaveLength(4);
@@ -2655,7 +2806,7 @@ describe('admin/page — tab Flash Sale', () => {
     expect(labelledInput(container, 'Tên đợt')).toBe(inputs[0]);
     expect(labelledInput(container, 'Bắt đầu lúc')).toBe(inputs[1]);
     expect(labelledInput(container, 'Kết thúc lúc')).toBe(inputs[2]);
-    const create = btn(container, 'Tạo đợt');
+    const create = btn(container, 'Tạo đợt giờ vàng');
     expect(create.className).toContain('bg-forest-600');
     expect(create.disabled).toBe(true);
     typeInto(inputs[0]!, 'Đợt mới');
@@ -2672,15 +2823,17 @@ describe('admin/page — tab Flash Sale', () => {
       startAt: '2026-10-20T01:00:00.000Z',
       endAt: '2026-10-21T01:00:00.000Z',
     });
-    expect(para(container, 'Đã tạo đợt giờ vàng!').className).toContain('text-success-fg');
+    expect(drawer(), 'tạo xong thì ngăn đóng').toBeNull();
+    expect(para(page, 'Đã tạo đợt giờ vàng!').className).toContain('text-success-fg');
 
-    typeInto(inputs[0]!, 'Đợt hai');
-    setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
-    setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
+    const again = await openSaleCreate(page);
+    typeInto(labelledInput(again, 'Tên đợt'), 'Đợt hai');
+    setDateTime(again, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
+    setDateTime(again, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
     mocks.createFlashSale.mockRejectedValueOnce(new Error('Trùng khung giờ'));
-    click(create);
+    click(btn(again, 'Tạo đợt giờ vàng'));
     await flush();
-    expect(para(container, 'Trùng khung giờ').className).toContain('text-danger-fg');
+    expect(para(again, 'Trùng khung giờ').className).toContain('text-danger-fg');
   });
 
   it('hàng đợt: huy hiệu bật/tắt theo tông success/trung tính, nút Tắt gọi đúng API, cao 44px', async () => {
@@ -2692,7 +2845,7 @@ describe('admin/page — tab Flash Sale', () => {
     await flush();
     const off = para(container, 'Đang tắt');
     expect(off.className).toContain('bg-warning-bg');
-    const toggle = btn(container, 'Tắt');
+    const toggle = btn(await openSaleDrawer(container, SALE.title), 'Tắt');
     expect(toggle.className).toContain('min-h-[44px]');
     expect(toggle.className).toContain('border-stone-450');
     mocks.updateFlashSale.mockResolvedValue({});
@@ -2700,18 +2853,20 @@ describe('admin/page — tab Flash Sale', () => {
     await flush();
     await answerDialog(true);
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s1', { isActive: false });
-    expect(btn(container, 'Bật')).toBeTruthy();
-    expect(container.textContent).toContain('Xem sản phẩm (0)');
-    click([...container.querySelectorAll('button')].find((x) => x.textContent === 'Xem sản phẩm (0)')!);
-    await flush();
-    expect(container.textContent).toContain('Chưa có sản phẩm nào trong đợt này.');
+    await closeDrawer();
+    expect(container.textContent).toContain('0 sản phẩm');
+    const off2 = await openSaleDrawer(container, 'Đợt tạm tắt');
+    expect(btn(off2, 'Bật')).toBeTruthy();
+    expect(off2.textContent).toContain('Sản phẩm trong đợt (0)');
+    expect(off2.textContent).toContain('Chưa có sản phẩm nào trong đợt này.');
   });
 
   it('tab Giờ vàng có nút tạo khung mặc định và ô Thứ tự cho từng món (Q14), nút Lưu khoá khi chưa đổi', async () => {
     mocks.flashSales = [SALE];
-    const { container } = await openSales();
-    await openAllSaleItems(container);
-    expect(btn(container, 'Tạo khung giờ 2 ngày tới').disabled).toBe(false);
+    const { container: page } = await openSales();
+    expect(btn(await openSaleCreate(page), 'Tạo khung giờ 2 ngày tới').disabled).toBe(false);
+    await closeDrawer();
+    const container = await openSaleDrawer(page);
     const order = container.querySelector<HTMLInputElement>('input[aria-label^="Thứ tự của"]');
     expect(order?.value).toBe('0');
     expect(order?.className).toContain('min-h-[44px]');
@@ -2720,8 +2875,7 @@ describe('admin/page — tab Flash Sale', () => {
 
   it('sản phẩm trong đợt: dòng ngắt chữ được, Xoá là nút chữ danger 44px, thêm SP khoá tới khi chọn biến thể', async () => {
     mocks.flashSales = [SALE];
-    const { container } = await openSales();
-    await openAllSaleItems(container);
+    const container = await openSaleDrawer((await openSales()).container);
     expect(container.textContent).toContain('đã bán 3/20 · giới hạn 2/khách');
     const del = btn(container, 'Xoá');
     expect(del.className).toContain('text-danger-fg');
@@ -2767,17 +2921,18 @@ describe('admin/page — tab Flash Sale: giờ Việt Nam khi tạo và sửa (Q
     const startAt = '2026-12-20T01:00:00.000Z';
     mocks.flashSales = [{ id: 'z1', title: 'Đợt VN', startAt, endAt: '2026-12-21T01:00:00.000Z', isActive: true, items: [] }];
     window.history.replaceState(null, '', '/admin?tab=flashSales');
-    const { container } = await mount();
-    setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
-    setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
-    typeInto(labelledInput(container, 'Tên đợt'), 'Đợt mới');
+    const { container: page } = await mount();
+    const create = await openSaleCreate(page);
+    setDateTime(create, 'Giờ vàng bắt đầu lúc', '2026-10-20T08:00');
+    setDateTime(create, 'Giờ vàng kết thúc lúc', '2026-10-21T08:00');
+    typeInto(labelledInput(create, 'Tên đợt'), 'Đợt mới');
     mocks.createFlashSale.mockResolvedValueOnce({});
-    click(btn(container, 'Tạo đợt'));
+    click(btn(create, 'Tạo đợt giờ vàng'));
     await flush();
     expect(mocks.createFlashSale).toHaveBeenCalledWith({ title: 'Đợt mới', startAt: '2026-10-20T01:00:00.000Z', endAt: '2026-10-21T01:00:00.000Z' });
-    click(btn(container, 'Sửa đợt'));
-    expect(readDateTime(container, 'Giờ vàng bắt đầu lúc (sửa)')).toBe('2026-12-20T08:00');
-    expect(readDateTime(container, 'Giờ vàng kết thúc lúc (sửa)')).toBe('2026-12-21T08:00');
+    const edit = await openSaleDrawer(page);
+    expect(readDateTime(edit, 'Giờ vàng bắt đầu lúc (sửa)')).toBe('2026-12-20T08:00');
+    expect(readDateTime(edit, 'Giờ vàng kết thúc lúc (sửa)')).toBe('2026-12-21T08:00');
   });
 });
 
@@ -2813,17 +2968,19 @@ describe('admin/page — tab Flash Sale: trạng thái theo thời gian (QTUI-04
     expect(para(container, 'Sắp chạy')).toBeTruthy();
     expect(para(container, 'Đang tắt')).toBeTruthy();
     expect(container.querySelectorAll('button[aria-pressed="true"]')[0]?.textContent).toBe('Chưa kết thúc');
-    await openAllSaleItems(container);
-    expect([...container.querySelectorAll('button')].filter((b) => b.textContent === 'Thêm SP')).toHaveLength(3);
+    for (const title of ['Đợt chạy', 'Đợt sắp', 'Đợt tắt']) {
+      expect(btn(await openSaleDrawer(container, title), 'Thêm SP'), title).toBeTruthy();
+      await closeDrawer();
+    }
 
     click(btn(container, 'Đã kết thúc'));
     await flush();
-    await openAllSaleItems(container);
     expect(text()).toContain('Đợt xong');
     expect(text()).not.toContain('Đợt chạy');
     expect(para(container, 'Đã kết thúc').className).toContain('bg-stone-100');
-    expect(text()).toContain('Đợt đã kết thúc, không thêm sản phẩm được nữa.');
-    expect([...container.querySelectorAll('button')].filter((b) => b.textContent === 'Thêm SP')).toHaveLength(0);
+    const ended = await openSaleDrawer(container, 'Đợt xong');
+    expect(ended.textContent).toContain('Đợt đã kết thúc, không thêm sản phẩm được nữa.');
+    expect(btn(ended, 'Thêm SP')).toBeFalsy();
   });
 
   it('nhiều đợt: API trả 20 đợt đầu, "Tải thêm" gửi con trỏ của trang trước; không tải item cho tới khi mở đợt (L4-06)', async () => {
@@ -2848,10 +3005,9 @@ describe('admin/page — tab Flash Sale: trạng thái theo thời gian (QTUI-04
     await flush();
     expect(mocks.flashSalePageCalls.map((c) => (c as { status: string }).status)).toEqual(['open', 'ended', 'all']);
     expect(mocks.flashSaleDetailCalls).toEqual([]);
-    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Xem sản phẩm (1)')!);
-    await flush();
+    const edit = await openSaleDrawer(container, 'Đợt chạy');
     expect(mocks.flashSaleDetailCalls).toEqual(['a']);
-    expect(container.textContent).toContain('đã bán 0/5');
+    expect(edit.textContent).toContain('đã bán 0/5');
   });
 });
 
@@ -2870,11 +3026,8 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
     return mount();
   };
   const localInput = isoToVnLocal;
-  const openSalesWithItems = async () => {
-    const r = await openSales();
-    await openAllSaleItems(r.container);
-    return r;
-  };
+  /** `container` là ngăn sửa của đợt đầu danh sách. */
+  const openSalesWithItems = async () => ({ container: await openSaleDrawer((await openSales()).container) });
   const pickVariation = async (container: HTMLElement) => {
     mocks.productSearch = [
       { id: 'p1', name: 'Nước rửa chén', brand: 'Tubu', isActive: true, variations: [{ id: 'v1', name: 'Chai 500ml', sku: 'NRC-500', price: 80_000, stock: 50, isActive: true }] },
@@ -2939,8 +3092,7 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
   it('Sửa đợt: điền sẵn tên + giờ, chỉ gửi trường đã đổi (sửa tên không đụng tới giờ)', async () => {
     const sale = upcoming();
     mocks.flashSales = [sale];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container } = await openSalesWithItems();
     const title = labelledInput(container, 'Tên đợt (sửa)');
     expect(title.value).toBe('Đợt sắp tới');
     expect(readDateTime(container, 'Giờ vàng bắt đầu lúc (sửa)')).toBe(localInput(sale.startAt));
@@ -2953,26 +3105,27 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s9', { title: 'Đợt sắp tới (đã sửa)' });
   });
 
-  it('Sửa đợt: đổi giờ bắt đầu gửi mốc ISO; Huỷ đóng form không gọi API', async () => {
+  it('Sửa đợt: đổi giờ bắt đầu gửi mốc ISO; mở lại rồi đóng ngăn không gọi API', async () => {
     mocks.flashSales = [upcoming({ endAt: '2031-06-01T00:00:00.000Z' })];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container: page } = await openSales();
+    const container = await openSaleDrawer(page);
     setDateTime(container, 'Giờ vàng bắt đầu lúc (sửa)', '2031-01-02T08:30');
     mocks.updateFlashSale.mockResolvedValue({});
     click(btn(container, 'Lưu thay đổi'));
     await flush();
     expect(mocks.updateFlashSale).toHaveBeenCalledWith('s9', { startAt: '2031-01-02T01:30:00.000Z' });
 
-    click(btn(container, 'Sửa đợt'));
-    click(btn(container, 'Huỷ sửa'));
-    expect(labelledInput(container, 'Tên đợt (sửa)')).toBeFalsy();
+    await closeDrawer();
+    expect(drawer(), 'đã lưu nên đóng không hỏi').toBeNull();
+    await openSaleDrawer(page);
+    await closeDrawer();
+    expect(drawer()).toBeNull();
     expect(mocks.updateFlashSale).toHaveBeenCalledTimes(1);
   });
 
   it('Sửa đợt đang chạy: khoá ô giờ bắt đầu (API từ chối), vẫn sửa được tên và giờ kết thúc (R3-UI-5)', async () => {
     mocks.flashSales = [upcoming({ id: 's1', title: 'Đợt đang chạy', startAt: new Date(Date.now() - 3600e3).toISOString() })];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container } = await openSalesWithItems();
     expect(labelledInput(container, 'Bắt đầu lúc (sửa)').disabled).toBe(true);
     expect(container.textContent).toContain('Đợt đã bắt đầu: không đổi được giờ bắt đầu');
     expect(labelledInput(container, 'Kết thúc lúc (sửa)').disabled).toBe(false);
@@ -2985,8 +3138,7 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
 
   it('Sửa đợt chưa bắt đầu: ô giờ bắt đầu mở, không có lời nhắc khoá', async () => {
     mocks.flashSales = [upcoming()];
-    const { container } = await openSales();
-    click(btn(container, 'Sửa đợt'));
+    const { container } = await openSalesWithItems();
     expect(labelledInput(container, 'Bắt đầu lúc (sửa)').disabled).toBe(false);
     expect(container.textContent).not.toContain('không đổi được giờ bắt đầu');
   });
@@ -2994,10 +3146,10 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
   it('Xoá đợt: chỉ có với đợt CHƯA bắt đầu, hỏi xác nhận rồi mới gọi API', async () => {
     mocks.flashSales = [upcoming(), upcoming({ id: 's1', title: 'Đợt đang chạy', startAt: new Date(Date.now() - 3600e3).toISOString() })];
     const { container } = await openSales();
-    const deletes = [...container.querySelectorAll('button')].filter((b) => b.textContent === 'Xoá đợt');
-    expect(deletes).toHaveLength(1);
+    expect(btn(await openSaleDrawer(container, 'Đợt đang chạy'), 'Xoá đợt')).toBeFalsy();
+    await closeDrawer();
     mocks.deleteFlashSale.mockResolvedValue({ ok: true });
-    click(deletes[0]!);
+    click(btn(await openSaleDrawer(container, 'Đợt sắp tới'), 'Xoá đợt'));
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     expect(dialog.textContent).toContain('Đợt sắp tới');
     expect(mocks.deleteFlashSale).not.toHaveBeenCalled();
@@ -3008,7 +3160,7 @@ describe('admin/page — tab Flash Sale: nhập liệu rõ ràng, sửa và xoá
 
   it('Xoá đợt: bấm Giữ lại ở hộp xác nhận thì không xoá', async () => {
     mocks.flashSales = [upcoming()];
-    const { container } = await openSales();
+    const { container } = await openSalesWithItems();
     click(btn(container, 'Xoá đợt'));
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     act(() => [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Giữ lại')!.click());
@@ -3682,25 +3834,28 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     expect(container.textContent).not.toContain('Tất cả tham số');
   });
 
-  it('nhân viên đủ mọi nhóm việc vẫn không thấy Nhân sự & quyền, Duyệt ca, Lương: chỉ ADMIN', async () => {
+  it.each(['staffRoster', 'shiftApproval', 'attendance', 'payroll'])('nhân viên đủ mọi nhóm việc không có mục Nhân sự, link ?tab=%s không mở được và không vẽ hàng tab: chỉ ADMIN', async (tab) => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
-    window.history.replaceState(null, '', '/admin?tab=payroll');
+    window.history.replaceState(null, '', `/admin?tab=${tab}`);
     const { container } = await mount();
     const items = navItems(container);
-    for (const k of ['Nhân sự & quyền', 'Duyệt ca', 'Lương', 'Chấm công']) expect(items).not.toContain(k);
+    for (const k of ['Nhân sự', 'Duyệt ca', 'Lương', 'Đang trong ca']) expect(items).not.toContain(k);
+    expect(container.querySelector('[role="tablist"][aria-label="Mục Nhân sự"]')).toBeNull();
     expect(container.textContent).not.toContain('Xuất CSV');
+    expect(container.textContent).not.toContain('Thêm người');
+    expect(window.location.search).not.toContain(tab);
   });
 
-  it('nhân viên đủ mọi nhóm việc không thấy Kiểm tra catalog (API kiểm tra, soạn, duyệt, thống kê AI chỉ ADMIN): link ?tab=catalogQuality rơi về mục đầu và không gọi gì', async () => {
+  it('nhân viên đủ mọi nhóm việc không thấy Kiểm tra sản phẩm (API kiểm tra, soạn, duyệt, thống kê AI chỉ ADMIN): link ?tab=catalogQuality rơi về mục đầu và không gọi gì', async () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
     window.history.replaceState(null, '', '/admin?tab=catalogQuality');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    expect(navItems(container)).not.toContain('Kiểm tra catalog');
-    expect(container.textContent).not.toContain('Kiểm tra chất lượng Catalog');
+    expect(navItems(container)).not.toContain('Kiểm tra sản phẩm');
+    expect(container.textContent).not.toContain('Kiểm tra giá, tồn kho và nội dung');
     expect(api.calls.some((c) => c.url.includes('/admin/catalog-quality') || c.url.includes('/admin/ai-advisor'))).toBe(false);
   });
 
@@ -3800,7 +3955,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     window.history.replaceState(null, '', '/admin?tab=supportChat');
     const kho = await mount();
     expect(navItems(kho.container)).not.toContain('Chat CSKH');
-    expect(kho.container.querySelector('#bridge-h')).toBeNull();
+    expect(kho.container.querySelector('#conv-h')).toBeNull();
     kho.unmount();
     mounted = [];
 
@@ -3808,20 +3963,31 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     window.history.replaceState(null, '', '/admin?tab=supportChat');
     const cskh = await mount();
     expect(navItems(cskh.container)).toContain('Chat CSKH');
-    expect(cskh.container.querySelector('#bridge-h')!.textContent).toBe('Cầu nối Zalo');
+    expect(cskh.container.querySelector('#conv-h')).not.toBeNull();
+    expect(cskh.container.querySelector('#bridge-h')).toBeNull();
     expect([...cskh.container.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Đăng nhập Zalo');
   });
 
-  it('thẻ Chat CSKH và cầu nối Zalo của Việc cần xử lý mở tab Chat CSKH', async () => {
-    for (const key of ['supportChatUnforwarded', 'zaloBridgeDown']) {
+  it('Việc cần xử lý: thẻ Chat CSKH mở tab Chat; thẻ cầu nối Zalo đưa ADMIN tới Cấu hình, mục Nối Zalo', async () => {
+    for (const [key, url] of [['supportChatUnforwarded', '?tab=supportChat'], ['zaloBridgeDown', '?tab=config#noi-zalo']]) {
       window.history.replaceState(null, '', '/admin');
       const { container, unmount } = await mount();
       click(container.querySelector(`[data-inbox="${key}"]`));
       await flush();
-      expect(window.location.search).toBe('?tab=supportChat');
+      expect(window.location.search + window.location.hash).toBe(url);
       unmount();
       mounted = [];
     }
+  });
+
+  it('thẻ cầu nối Zalo với nhân viên CSKH (không vào được Cấu hình) mở tab Chat', async () => {
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH'] };
+    window.history.replaceState(null, '', '/admin');
+    const { container } = await mount();
+    click(container.querySelector('[data-inbox="zaloBridgeDown"]'));
+    await flush();
+    expect(window.location.search + window.location.hash).toBe('?tab=supportChat');
   });
 
   it('CSKH ở tab Người dùng: xem chi tiết được, không có nút khoá, cấp quyền hay xuất CSV', async () => {
@@ -3970,12 +4136,102 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       'Hoàn tiền khách',
       'Tích điểm đơn sàn',
       'Đổi rác',
-      'Thưởng đại lý',
-      'Đại lý & công nợ',
-      'Thuế TNCN hoa hồng',
-      'Đơn đối tác & đối soát',
+      'Đại lý',
+      'Hoa hồng',
+      'Đối tác',
     ]);
     expect(mocks.refundsCalls).toBeGreaterThan(0);
+  });
+
+  it('KE_TOAN: mục Đại lý mở Công nợ, có tab Thưởng; link Hồ sơ và Lịch sử giá sang Công nợ, URL sửa theo, không gọi API chỉ dành cho ADMIN', async () => {
+    const api = mockFetch({
+      '/admin/dealer-credit-reports': { body: [] },
+      '/admin/dealers/accounts': { body: { data: [], meta: { page: 1, limit: 20, total: 0 }, month: '2026-10', summary: { totalDebt: 0, debtors: 0 } } },
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    asStaff(['KE_TOAN']);
+    try {
+      for (const from of ['dealers', 'dealerPrices']) {
+        window.history.replaceState(null, '', `/admin?tab=${from}`);
+        const { container } = await mount();
+        expect(window.location.search, from).toBe('?tab=dealerAccounts');
+        const row = [...container.querySelectorAll('[data-dealer-tabs] [role="tab"]')];
+        expect(row.map((t) => t.textContent!.replace(/\d+\+?$/, ''))).toEqual(['Công nợ', 'Thưởng']);
+        expect(container.querySelector('[data-dealer-accounts]')).not.toBeNull();
+      }
+      expect(api.calls.filter((c) => /dealer-applications|dealer-tiers|dealer-price/.test(c.url))).toEqual([]);
+      expect(mocks.dealerArgs).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  describe('mục "Hoa hồng" gộp Mức hoa hồng và Thuế', () => {
+    const strip = (c: HTMLElement) => c.querySelector('[role="tablist"][aria-label="Mục Hoa hồng"]');
+    const current = (c: HTMLElement) => c.querySelector('nav[aria-label="Mục quản trị"] button[aria-current="page"]')?.textContent;
+    const menuButton = (c: HTMLElement) => [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hoa hồng')!;
+    const clicked = (c: HTMLElement, label: string) => act(() => [...strip(c)!.querySelectorAll('button')].find((b) => b.textContent === label)!.click());
+
+    it('ADMIN: bấm mục mở Mức hoa hồng; đổi tab thì URL theo khoá cũ, mục menu vẫn sáng, tiêu điểm còn ở hàng tab', async () => {
+      const { container } = await mount();
+      act(() => (menuButton(container) as HTMLElement).click());
+      await flush();
+      expect(window.location.search).toBe('?tab=commissionRates');
+      expect([...strip(container)!.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Mức hoa hồng', 'Thuế']);
+      const row = strip(container);
+      const first = row!.querySelector<HTMLElement>('[role="tab"]')!;
+      act(() => first.focus());
+      act(() => void first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+      clicked(container, 'Thuế');
+      await flush();
+      expect(document.activeElement?.textContent).toBe('Thuế');
+      expect(window.location.search).toBe('?tab=payouts');
+      expect(current(container)).toBe('Hoa hồng');
+      expect(strip(container)).toBe(row);
+      expect(strip(container)!.querySelector('[aria-selected="true"]')!.textContent).toBe('Thuế');
+    });
+
+    it('ADMIN: link cũ ?tab=payouts mở thẳng tab Thuế', async () => {
+      window.history.replaceState(null, '', '/admin?tab=payouts');
+      const { container } = await mount();
+      expect(strip(container)!.querySelector('[aria-selected="true"]')!.textContent).toBe('Thuế');
+      expect(current(container)).toBe('Hoa hồng');
+    });
+
+    it('KE_TOAN: bấm mục vào thẳng Thuế, không có hàng tab, không lộ lối sang Mức hoa hồng', async () => {
+      asStaff(['KE_TOAN']);
+      const { container } = await mount();
+      act(() => (menuButton(container) as HTMLElement).click());
+      await flush();
+      expect(window.location.search).toBe('?tab=payouts');
+      expect(strip(container)).toBeNull();
+      expect(container.textContent).not.toContain('Mức hoa hồng');
+      expect([...container.querySelectorAll('h2')].map((h) => h.textContent)).toContain('Thuế');
+    });
+
+    it('KE_TOAN mở link ?tab=commissionRates của chủ gửi: sang tab Thuế, URL sửa theo, không gọi API mức hoa hồng', async () => {
+      asStaff(['KE_TOAN']);
+      const api = mockFetch({});
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      try {
+        window.history.replaceState(null, '', '/admin?tab=commissionRates');
+        await mount();
+        await flush();
+        expect(window.location.search).toBe('?tab=payouts');
+        expect(api.calls.some((c) => c.url.includes('/admin/commission-rates'))).toBe(false);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('MARKETING không có quyền cả hai: không thấy mục, link cũ rơi về mục đầu', async () => {
+      asStaff(['MARKETING']);
+      window.history.replaceState(null, '', '/admin?tab=commissionRates');
+      const { container } = await mount();
+      await flush();
+      expect(navItems(container)).not.toContain('Hoa hồng');
+      expect(window.location.search).toBe('');
+    });
   });
 
   it('tab Chiến dịch: ADMIN và nhân viên MARKETING mở được bằng ?tab=campaigns (tải danh sách /admin/campaigns); nhân viên CSKH thì không thấy mục và URL rơi về tab đầu', async () => {
@@ -4061,11 +4317,11 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
     window.history.replaceState(null, '', '/admin?tab=customerRefunds');
     asStaff(['KE_TOAN']);
     const masked = await mount();
-    expect(placeholder(masked.container)).toBe('Mã đơn hoặc đủ 10 số SĐT');
+    expect(placeholder(masked.container)).toBe('Mã đơn, đủ 10 số SĐT');
     masked.unmount();
     asStaff(['KE_TOAN', 'CSKH']);
     const full = await mount();
-    expect(placeholder(full.container)).toBe('Mã đơn hoặc SĐT khách');
+    expect(placeholder(full.container)).toBe('Mã đơn, SĐT');
   });
 
   it('ô tìm mục của nhân viên KE_TOAN: mục không có quyền không bao giờ hiện, gõ tên mục đó ra "Không có mục nào khớp"', async () => {
@@ -4109,7 +4365,7 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
 
   it('KE_TOAN mở link ?tab=config hay ?tab=coupons: rơi về mục đầu, không hiện cấu hình', async () => {
     asStaff(['KE_TOAN']);
-    for (const tab of ['config', 'coupons', 'users', 'commissionRates']) {
+    for (const tab of ['config', 'coupons', 'users']) {
       window.history.replaceState(null, '', `/admin?tab=${tab}`);
       const r = await mount();
       expect(r.container.textContent).not.toContain('Tất cả tham số');
@@ -4174,8 +4430,9 @@ describe('admin/page — Việc cần xử lý (ADMINOPS-13)', () => {
     await flush();
     expect(window.location.search).toBe('?tab=customerRefunds');
     expect(mocks.refundsArgs.some((a) => a[0] === 'OPEN' && a[2] === 20)).toBe(true);
-    const selected = container.querySelector('[role="tablist"][aria-label="Lọc theo trạng thái"] [aria-selected="true"]')!;
-    expect(selected.textContent).toBe('Đang mở');
+    const selected = container.querySelector<HTMLSelectElement>('select[aria-label="Lọc theo trạng thái"]')!;
+    expect(selected.value).toBe('OPEN');
+    expect(selected.selectedOptions[0]!.textContent).toBe('Đang mở');
   });
 });
 
@@ -4430,7 +4687,7 @@ describe('admin/page — chi tiết người dùng (ADMINOPS-11)', () => {
   it('Xuất CSV người dùng tải mọi người khớp tìm kiếm qua API', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     const { container } = await mount();
-    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV người dùng'))!);
+    pickFromAddMenu(container, 'Xuất CSV người dùng');
     await flush();
     expect(mocks.downloadUsers).toHaveBeenCalledWith(undefined, false);
     expect(container.textContent).toContain('mọi người dùng khớp tìm kiếm');
@@ -4538,7 +4795,7 @@ describe('admin/page — trạng thái hoàn tiền thật của đơn', () => {
 });
 
 describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần xử lý" (launch review D1-08, D1-17)', () => {
-  it('thẻ lệnh rút cũ đã duyệt chờ "Đã chi" mở tab Thuế TNCN hoa hồng', async () => {
+  it('thẻ lệnh rút cũ đã duyệt chờ "Đã chi" mở tab Thuế của mục Hoa hồng', async () => {
     const { container } = await mount();
     const card = container.querySelector('[data-inbox="payoutsToPay"]')!;
     expect(card.textContent).toContain('Lệnh rút ngân hàng cũ chờ chi');
@@ -4831,7 +5088,7 @@ describe('admin/page — UAT ui-admin-2', () => {
   describe('D7-12: nhãn tiếng Việt thay mã thô', () => {
     it('thông báo đổi vai trò dùng nhãn vai trò, không in STAFF → CUSTOMER', async () => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
+      const container = openGrantDrawer((await mount()).container);
       typeText(container.querySelector('input[placeholder^="SĐT"]'), '0955555555');
       selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), 'CUSTOMER');
       mocks.setUserRole.mockResolvedValueOnce({ id: 'u9', phone: '0955555555', previousRole: 'STAFF', role: 'CUSTOMER' });
@@ -4866,7 +5123,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('bấm "Tắt": mở hộp xác nhận, Giữ lại thì không gọi API, Xác nhận thì mới tắt', async () => {
       mocks.flashSales = [SALE];
       window.history.replaceState(null, '', '/admin?tab=flashSales');
-      const { container } = await mount();
+      const container = await openSaleDrawer((await mount()).container);
       mocks.updateFlashSale.mockResolvedValue({});
       click(btn(container, 'Tắt'));
       await flush();
@@ -4883,7 +5140,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('đợt đang tắt: bấm "Bật" chạy ngay, không hỏi', async () => {
       mocks.flashSales = [{ ...SALE, isActive: false }];
       window.history.replaceState(null, '', '/admin?tab=flashSales');
-      const { container } = await mount();
+      const container = await openSaleDrawer((await mount()).container);
       mocks.updateFlashSale.mockResolvedValue({});
       click(btn(container, 'Bật'));
       await flush();
@@ -4932,10 +5189,11 @@ describe('admin/page — UAT ui-admin-2', () => {
   });
 
   describe('D7-23: tên tab đúng chức năng', () => {
-    it('tab thuế và lệnh rút cũ tên là "Thuế TNCN hoa hồng", không "Rút tiền CTV"; "Nhiệm vụ & quà đổi điểm" đổi thành "Nhiệm vụ"', async () => {
+    it('thuế và lệnh rút cũ nằm trong mục "Hoa hồng", không "Rút tiền CTV"; "Nhiệm vụ & quà đổi điểm" đổi thành "Nhiệm vụ"', async () => {
       const { container } = await mount();
       const items = [...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].map((b) => b.textContent);
-      expect(items).toContain('Thuế TNCN hoa hồng');
+      expect(items).toContain('Hoa hồng');
+      expect(items.filter((i) => /thuế/i.test(i ?? ''))).toEqual([]);
       expect(items).not.toContain('Yêu cầu rút tiền');
       expect(items).not.toContain('Rút tiền CTV');
       expect(items).toContain('Nhiệm vụ');
@@ -4964,10 +5222,10 @@ describe('admin/page — UAT ui-admin-2', () => {
   describe('P3 GrantRoleForm: tra vai trò hiện tại của SĐT trước khi nêu hậu quả', () => {
     const grant = async (phone: string, role: string) => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const r = await mount();
-      typeText(r.container.querySelector('input[placeholder^="SĐT"]'), phone);
-      selectValue(r.container.querySelector('select[aria-label="Vai trò cần cấp"]'), role);
-      click(btn(r.container, 'Cấp quyền'));
+      const container = openGrantDrawer((await mount()).container);
+      typeText(container.querySelector('input[placeholder^="SĐT"]'), phone);
+      selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), role);
+      click(btn(container, 'Cấp quyền'));
       await flush();
       return (document.body.querySelector('[role="alertdialog"]')?.textContent ?? '');
     };
@@ -4981,8 +5239,8 @@ describe('admin/page — UAT ui-admin-2', () => {
     });
     it('khoá ô SĐT trong lúc tra vai trò để hộp xác nhận và lệnh đổi cùng một số', async () => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
-      const phoneInput = () => container.querySelector<HTMLInputElement>('input[placeholder^="SĐT"]')!;
+      const container = openGrantDrawer((await mount()).container);
+      const phoneInput =() => container.querySelector<HTMLInputElement>('input[placeholder^="SĐT"]')!;
       typeText(phoneInput(), '0966666666');
       selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), 'STAFF');
       let release!: () => void;
@@ -5003,7 +5261,7 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('SĐT hiện là CUSTOMER đổi sang DEALER: không nhắc mất nhóm việc hay quyền quản trị', async () => {
       mocks.users = [{ id: 'u8', fullName: 'An', phone: '0977777777', role: 'CUSTOMER', pointsBalance: 0, createdAt: '2026-09-01T00:00:00.000Z' }];
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
+      const container = openGrantDrawer((await mount()).container);
       typeText(container.querySelector('input[placeholder^="SĐT"]'), '0977777777');
       selectValue(container.querySelector('select[aria-label="Vai trò cần cấp"]'), 'DEALER');
       await flush();
@@ -5099,9 +5357,9 @@ describe('admin/page — UAT ui-admin-2', () => {
     it('voucher: mỗi ô số có nhãn "Đơn tối thiểu (đ)", "Giảm tối đa (đ)", "Tổng lượt dùng", "Lượt / khách", "Giá trị"', async () => {
       window.history.replaceState(null, '', '/admin?tab=coupons');
       const { container } = await mount();
-      click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+      click(btn(container, 'Tạo mã'));
       await flush();
-      const form = container.querySelector('[data-testid="coupon-create-form"]')!;
+      const form = drawer()!.querySelector('[data-testid="coupon-create-form"]')!;
       for (const t of ['Mã giảm giá', 'Giá trị', 'Đơn tối thiểu (đ)', 'Giảm tối đa (đ)', 'Tổng lượt dùng', 'Lượt / khách', 'Bắt đầu từ ngày', 'Hết hạn ngày']) {
         const l = labelOf(form, t);
         expect(l, t).toBeDefined();
@@ -5135,7 +5393,7 @@ describe('admin/page — UAT ui-admin-2', () => {
 
     it('form cấp quyền: ô SĐT có nhãn nhìn thấy, placeholder ngắn không bị cắt', async () => {
       window.history.replaceState(null, '', '/admin?tab=users');
-      const { container } = await mount();
+      const container = openGrantDrawer((await mount()).container);
       const l = labelOf(container, 'SĐT cần cấp quyền');
       expect(l).toBeDefined();
       expect(l!.querySelector('input')!.getAttribute('placeholder')!.length).toBeLessThanOrEqual(24);
@@ -5164,9 +5422,7 @@ describe('admin/page — UAT ui-admin-2', () => {
       }];
       window.history.replaceState(null, '', '/admin?tab=flashSales');
       const sale = await mount();
-      click(btn(sale.container, 'Sửa đợt'));
-      await flush();
-      expect(unnamedControls(sale.container).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
+      expect(unnamedControls(await openSaleDrawer(sale.container)).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
     });
 
     const FIELD_TABS = ['dealers', 'orders', 'returns', 'dashboard', 'users', 'coupons', 'brands', 'flashSales', 'faqs', 'quickReplies', 'contentKit', 'academy', 'config'];
@@ -5183,8 +5439,9 @@ describe('admin/page — UAT ui-admin-2', () => {
       }];
       window.history.replaceState(null, '', `/admin?tab=${tab}`);
       const { container } = await mount();
-      for (const label of ['Quản lý', 'Sửa']) for (const b of [...container.querySelectorAll('button')].filter((x) => x.textContent === label)) { click(b); await flush(); }
-      const unnamed = unnamedControls(container).filter((d) => /^<(input|select|textarea)/.test(d));
+      for (const label of ['Quản lý', 'Sửa', 'Tạo mã', 'Tạo đợt']) for (const b of [...container.querySelectorAll('button')].filter((x) => x.textContent === label)) { click(b); await flush(); }
+      if (tab === 'coupons' || tab === 'flashSales') expect(drawer(), 'ngăn tạo phải mở để được soát').not.toBeNull();
+      const unnamed = unnamedControls(document.body).filter((d) => /^<(input|select|textarea)/.test(d));
       expect(unnamed).toEqual([]);
     });
   });
@@ -5214,7 +5471,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const quick = container.querySelector('nav[aria-label="Mục quản trị"]')!;
     const badge =(label: string) => [...quick.querySelectorAll('button')].find((b) => navLabel(b) === label)!.querySelector('[data-inbox-badge]')?.textContent;
     expect(badge('Cộng đồng')).toContain('7');
-    expect(badge('Gian hàng')).toContain('2');
+    expect(badge('Đối tác')).toContain('2');
     expect(badge('Sản phẩm')).toContain('4');
     expect(badge('Đơn hàng')).toContain('10');
     expect(badge('Hôm nay')).toBeDefined();
@@ -5365,68 +5622,190 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(api.calls.some((c) => c.url.includes('/admin/reports/revenue') && c.url.includes(`from=${today}`) && c.url.includes(`to=${today}`))).toBe(true);
   });
 
-  it('mục "Kiểm tra catalog" nằm trong thanh điều hướng của quản trị viên và mở thẻ Kiểm tra chất lượng Catalog kèm thẻ AI tư vấn khách, chưa gọi lần kiểm cho tới khi bấm kiểm tra', async () => {
+  it('mục "Kiểm tra sản phẩm" nằm trong thanh điều hướng của quản trị viên và mở khối kiểm tra kèm thẻ AI tư vấn khách, chưa gọi lần kiểm cho tới khi bấm kiểm tra', async () => {
     window.history.replaceState(null, '', '/admin?tab=catalogQuality');
     const api = mockFetch({
       '/admin/ai-advisor/stats': { body: { since: '2026-11-12T01:04:00.000Z', total: 0, ok: 0, fallback: 0, latencyP95Ms: null, latencySamples: 0, topSkus: [] } },
     });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    await waitFor(() => (container.textContent ?? '').includes('Kiểm tra chất lượng Catalog'));
-    expect([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].some((b) => navLabel(b) === 'Kiểm tra catalog')).toBe(true);
+    await waitFor(() => (container.textContent ?? '').includes('Kiểm tra giá, tồn kho và nội dung'));
+    expect([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].some((b) => navLabel(b) === 'Kiểm tra sản phẩm')).toBe(true);
     expect(container.textContent).toContain('Kiểm tra ngay');
     await waitFor(() => (container.textContent ?? '').includes('AI tư vấn khách'));
     expect(api.calls.some((c) => c.url.includes('/admin/catalog-quality/audit') || c.url.includes('/products'))).toBe(false);
   });
 
-  it('quản trị viên có lối vào "Bổ sung ảnh hàng loạt" ngay dưới "Kiểm tra catalog" trong nhóm Bán hàng: liên kết sang /admin/catalog-wp-images, bấm không đổi tab', async () => {
-    window.history.replaceState(null, '', '/admin?tab=orders');
-    const api = mockFetch({});
-    vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = await mount();
-    const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Bán hàng"]')!;
-    const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    const at = rows.indexOf('Kiểm tra catalog');
-    expect(at).toBeGreaterThanOrEqual(0);
-    expect(rows[at + 1]).toBe('Bổ sung ảnh hàng loạt');
-    const a = group.querySelector<HTMLAnchorElement>('a[data-nav-item="catalogWpImages"]')!;
-    expect(a.getAttribute('href')).toBe('/admin/catalog-wp-images');
-    expect(a.className).toContain('min-h-[44px]');
-    a.addEventListener('click', (e) => e.preventDefault());
-    click(a);
-    await flush();
-    expect(window.location.search).toBe('?tab=orders');
-    expect(container.querySelector('nav[aria-label="Mục quản trị"] [aria-current="page"]')!.textContent).toContain('Đơn hàng');
+  describe('Sản phẩm và Kiểm tra sản phẩm: bốn mục menu cũ còn hai', () => {
+    const productApi = () => {
+      const api = mockFetch({
+        '/admin/product-categories/products': { body: { items: [], total: 0, nextCursor: null } },
+        '/admin/pancake/categories': { body: [] },
+        '/admin/categories': { body: { items: [], limits: { maxRoots: 8, maxChildren: 8 } } },
+        '/admin/refill-pairs': { body: { enabled: true, maxRatio: 3, rows: [], overrides: [], block: [], choices: { bottles: [], refills: [] } } },
+        '/admin/catalog-wp-images': { body: { items: [] } },
+      });
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      return api;
+    };
+    const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('main [role="tab"]')];
+    const selected = (c: HTMLElement) => tabs(c).find((t) => t.getAttribute('aria-selected') === 'true')?.textContent;
+    const current = (c: HTMLElement) => navLabel(c.querySelector('nav[aria-label="Mục quản trị"] [aria-current="page"]')!);
+    const here = () => `${window.location.search}${window.location.hash}`;
+
+    it.each([
+      ['?tab=productCategories', 'Món', 'Sản phẩm'],
+      ['?tab=productCategories#danh-muc', 'Danh mục', 'Sản phẩm'],
+      ['?tab=refillPairs', 'Cặp Refill', 'Sản phẩm'],
+      ['?tab=catalogQuality', 'Lỗi dữ liệu', 'Kiểm tra sản phẩm'],
+      ['?tab=catalogQuality#thieu-anh', 'Thiếu ảnh', 'Kiểm tra sản phẩm'],
+      ['?tab=catalogQuality#gia', 'Giá', 'Kiểm tra sản phẩm'],
+      ['?tab=catalogQuality#danh-muc', 'Danh mục', 'Kiểm tra sản phẩm'],
+    ])('link %s mở tab "%s", menu sáng mục "%s"', async (url, tab, item) => {
+      productApi();
+      window.history.replaceState(null, '', `/admin${url}`);
+      const { container } = await mount();
+      await waitFor(() => tabs(container).length > 0);
+      expect(selected(container)).toBe(tab);
+      expect(current(container)).toBe(item);
+      expect(tabs(container).map((t) => t.textContent)).toEqual(item === 'Sản phẩm' ? ['Món', 'Danh mục', 'Cặp Refill'] : ['Lỗi dữ liệu', 'Thiếu ảnh', 'Giá', 'Danh mục']);
+      expect(here()).toBe(url);
+    });
+
+    it('bấm qua lại các tab đổi URL theo; bấm lại mục menu thì về tab đầu', async () => {
+      productApi();
+      window.history.replaceState(null, '', '/admin?tab=productCategories');
+      const { container } = await mount();
+      const go = async (name: string) => {
+        click(tabs(container).find((t) => t.textContent === name)!);
+        await flush();
+      };
+      await go('Danh mục');
+      expect(here()).toBe('?tab=productCategories#danh-muc');
+      await go('Cặp Refill');
+      expect(here()).toBe('?tab=refillPairs');
+      await go('Danh mục');
+      expect(here()).toBe('?tab=productCategories#danh-muc');
+      expect(selected(container)).toBe('Danh mục');
+      click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Sản phẩm')!);
+      await flush();
+      expect(here()).toBe('?tab=productCategories');
+      expect(selected(container)).toBe('Món');
+    });
+
+    it('menu của quản trị viên không còn mục Cặp Refill và Bổ sung ảnh hàng loạt; gõ tên cũ ở ô tìm rồi Enter vẫn tới đúng tab', async () => {
+      productApi();
+      const { container } = await mount();
+      const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+      expect(nav.textContent).not.toContain('Cặp Refill');
+      expect(nav.textContent).not.toContain('Bổ sung ảnh hàng loạt');
+      const search = nav.querySelector<HTMLInputElement>('input[type="search"]')!;
+      for (const [name, url] of [
+        ['Cặp Refill', '?tab=refillPairs'],
+        ['cây danh mục', '?tab=productCategories#danh-muc'],
+        ['Sản phẩm', '?tab=productCategories'],
+        ['Bổ sung ảnh hàng loạt', '?tab=catalogQuality#thieu-anh'],
+        ['bảng giá', '?tab=catalogQuality#gia'],
+        ['gán danh mục hàng loạt', '?tab=catalogQuality#danh-muc'],
+        ['Kiểm tra catalog', '?tab=catalogQuality'],
+      ] as const) {
+        typeInto(search, name);
+        act(() => {
+          search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+        await flush();
+        expect(here(), name).toBe(url);
+      }
+    }, 20_000);
+
+    it('chữ gõ nằm ngay trong tên mục thì mở tab đầu của mục, không nhảy sang tab con có từ khoá trùng', () => {
+      expect(searchTarget('catalogQuality', 'sản phẩm')).toEqual({ tab: 'catalogQuality', section: null });
+      expect(searchTarget('catalogQuality', 'thiếu ảnh')).toEqual({ tab: 'catalogQuality', section: 'thieu-anh' });
+      expect(searchTarget('config', 'cấu hình')).toEqual({ tab: 'config', section: null });
+    });
+
+    it('nhân viên MARKETING: menu có Cặp Refill, vào thẳng tab đó, không thấy tab Món và Danh mục, không gọi API sản phẩm', async () => {
+      mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+      mocks.access = { role: 'STAFF', staffPermissions: ['MARKETING'] };
+      const api = productApi();
+      window.history.replaceState(null, '', '/admin?tab=refillPairs');
+      const { container } = await mount();
+      await waitFor(() => [...container.querySelectorAll('h2')].some((h) => h.textContent === 'Cặp Refill'));
+      expect(current(container)).toBe('Cặp Refill');
+      expect(tabs(container)).toEqual([]);
+      expect(api.calls.some((c) => c.url.includes('/admin/product-categories'))).toBe(false);
+    });
+
+    it('nhân viên đủ mọi nhóm việc mở link của quản trị viên: rơi về mục đầu, URL không giữ tab con, không gọi API ảnh', async () => {
+      mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+      mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
+      const api = productApi();
+      window.history.replaceState(null, '', '/admin?tab=catalogQuality#thieu-anh');
+      const { container } = await mount();
+      expect(current(container)).toBe('Hôm nay');
+      expect(here()).toBe('');
+      expect(api.calls.some((c) => c.url.includes('/admin/catalog-wp-images'))).toBe(false);
+    });
+
+    it('từ thẻ thiếu ảnh ở Hôm nay: "Thêm ảnh hàng loạt" sang tab Thiếu ảnh; quay lại Sản phẩm từ menu thì không còn lọc', async () => {
+      const api = productApi();
+      const { container } = await mount();
+      click(container.querySelector('[data-inbox="productsMissingImage"]')!);
+      await flush();
+      expect(container.querySelector('button[aria-label="Bỏ lọc: Đang bán, thiếu ảnh"]')).not.toBeNull();
+      click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Thêm ảnh hàng loạt')!);
+      await flush();
+      expect(here()).toBe('?tab=catalogQuality#thieu-anh');
+      await waitFor(() => selected(container) === 'Thiếu ảnh');
+      click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Sản phẩm')!);
+      await flush();
+      expect(api.calls.filter((c) => c.url.includes('/admin/product-categories/products')).at(-1)!.url).not.toContain('missingImage=1');
+    });
   });
 
-  it('nhân viên (kể cả đủ mọi nhóm việc) không thấy lối vào "Bổ sung ảnh hàng loạt": API ảnh WordPress chỉ nhận ADMIN', async () => {
-    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
-    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
-    const api = mockFetch({});
-    vi.stubGlobal('fetch', vi.fn(api.fn));
+  it('gõ tên cũ "Link rút gọn", "Link bán hàng" vào ô tìm vẫn ra mục "Link"; gõ "xem trước tin nhắc" rồi Enter mở Mẫu thông báo đúng tab Xem trước, gõ "zns" thì mở tab Mẫu tin', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/notification-templates': { body: [] }, '/admin/notifications/reminder-previews': { body: [] } }).fn));
     const { container } = await mount();
-    expect(container.querySelector('nav[aria-label="Mục quản trị"] a[href="/admin/catalog-wp-images"]')).toBeNull();
-    expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const search = nav.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const enter = async (term: string) => {
+      typeInto(search, term);
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await flush(6);
+    };
+    for (const term of ['Link rút gọn', 'link bán hàng']) {
+      typeInto(search, term);
+      expect([...nav.querySelectorAll('a[data-nav-item]')].map((a) => a.getAttribute('href'))).toEqual(['/admin/link-ban-hang']);
+    }
+    await enter('xem trước tin nhắc');
+    expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates#xem-truoc');
+    const view = () => container.querySelector('[role="group"][aria-label="Mục mẫu thông báo"] [aria-pressed="true"]')?.textContent;
+    expect(view()).toBe('Xem trước');
+    await enter('Đơn hàng');
+    await enter('zns');
+    expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates');
+    expect(view()).toBe('Mẫu tin');
+    await enter('xem trước');
+    expect(window.location.search + window.location.hash).toBe('?tab=notificationTemplates#xem-truoc');
+    await enter('báo giá');
+    expect(window.location.search + window.location.hash).toBe('?tab=b2bInquiries');
   });
 
-  it('quản trị viên có lối vào chín trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Chiến dịch vòng quay", "Hiệu quả khuyến mãi", "Xem trước tin nhắc", "Link bán hàng" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
+  it('quản trị viên có lối vào năm trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà" và "Link" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Nội dung"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-9)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Chiến dịch vòng quay', 'Hiệu quả khuyến mãi', 'Xem trước tin nhắc', 'Link bán hàng', 'Link rút gọn']);
+    expect(rows.slice(-6)).toEqual(['Mẫu thông báo', 'Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Link']);
+    expect(rows.filter((r) => /quay|khuyến mãi/i.test(r))).toEqual(['Sự kiện quay quà']);
     for (const [key, href] of [
       ['ecoFacts', '/admin/su-that-xanh'],
       ['searchTerms', '/admin/tu-khoa-tim'],
       ['guide', '/admin/cam-nang'],
       ['eventWheel', '/admin/su-kien-quay-qua'],
-      ['wheelCampaign', '/admin/chien-dich-vong-quay'],
-      ['promoRoi', '/admin/hieu-qua-khuyen-mai'],
-      ['reminderPreview', '/admin/xem-truoc-tin-nhac'],
       ['sellerLinks', '/admin/link-ban-hang'],
-      ['shortLinks', '/admin/link-ngan'],
     ] as const) {
       const a = group.querySelector<HTMLAnchorElement>(`a[data-nav-item="${key}"]`)!;
       expect(a.getAttribute('href')).toBe(href);
@@ -5526,6 +5905,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const pages = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, 'page.tsx')))
+      // Trang chỉ chuyển hướng là đường dẫn cũ của màn đã gộp, không cần mục menu.
+      .filter((d) => !fs.readFileSync(path.join(dir, d.name, 'page.tsx'), 'utf8').startsWith("import { redirect } from 'next/navigation';"))
       .map((d) => `/admin/${d.name}`);
     expect(pages.length).toBeGreaterThan(0);
     // Màn thu ngân không có mục menu riêng: quản trị viên mở nó từ tab "Tích điểm tại quầy".
@@ -5595,64 +5976,44 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(scroll).toHaveBeenCalled();
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Sức khoẻ hệ thống')!);
     await flush();
-    expect(cards()).toHaveLength(1);
-    expect(first()).not.toBe('Đơn ERP bị từ chối');
+    expect(cards()).toHaveLength(0);
+    expect(container.querySelector('[data-health-tabs] [role="tab"][aria-selected="true"]')?.textContent).toBe('Cần xem');
   });
 
-  it('thẻ yêu cầu xoá tài khoản mở tab Người dùng và cuộn tới khối yêu cầu xoá', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('thẻ yêu cầu xoá tài khoản mở tab Người dùng ở mục Yêu cầu xoá', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     click(container.querySelector('[data-inbox="accountDeletionPending"]')!);
     await flush();
-    expect(window.location.search).toBe('?tab=users');
+    expect(window.location.search + window.location.hash).toBe('?tab=users#account-deletions');
     expect(container.querySelector('#account-deletions')).not.toBeNull();
-    expect(scroll).toHaveBeenCalled();
+    expect(container.querySelector('table')).toBeNull();
   });
 
-  it('thẻ yêu cầu xoá tài khoản: khối yêu cầu xoá đứng trên danh sách người dùng (danh sách tải sau không đẩy nó ra khỏi màn hình)', async () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
-    vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = await mount();
-    click(container.querySelector('[data-inbox="accountDeletionPending"]')!);
-    await flush();
-    const block = container.querySelector('#account-deletions')!;
-    const usersHeading = [...container.querySelectorAll('h2')].find((h) => h.textContent === 'Quản lý người dùng & phân quyền')!;
-    expect(usersHeading).toBeTruthy();
-    expect(block.compareDocumentPosition(usersHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('vào Người dùng từ thanh menu (không qua thẻ): danh sách người dùng đứng trước khối yêu cầu xoá như thường', async () => {
+  it('vào Người dùng từ thanh menu (không qua thẻ): mở ở Danh sách, chưa dựng khối yêu cầu xoá', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     window.history.replaceState(null, '', '/admin?tab=users');
     const { container } = await mount();
     await flush();
-    const block = container.querySelector('#account-deletions')!;
-    const usersHeading = [...container.querySelectorAll('h2')].find((h) => h.textContent === 'Quản lý người dùng & phân quyền')!;
-    expect(block.compareDocumentPosition(usersHeading) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(container.querySelector('#account-deletions')).toBeNull();
   });
 
-  it('mở khối xoá tài khoản từ thẻ xong, lần sau vào Người dùng từ số "Khách mới hôm nay" thì không tự cuộn xuống khối đó', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+  it('mở mục Yêu cầu xoá từ thẻ xong, lần sau vào Người dùng từ số "Khách mới hôm nay" thì về Danh sách', async () => {
     const api = mockFetch({ '/admin/account-deletion-requests': { body: [] } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     click(container.querySelector('[data-inbox="accountDeletionPending"]')!);
     await flush();
-    expect(scroll).toHaveBeenCalled();
 
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hôm nay')!);
     await flush();
-    scroll.mockClear();
     click(container.querySelector<HTMLButtonElement>('[role="group"][aria-label="Khách mới hôm nay"] button')!);
     await flush();
-    expect(window.location.search).toBe('?tab=users');
-    expect(scroll).not.toHaveBeenCalled();
+    expect(window.location.search + window.location.hash).toBe('?tab=users');
+    expect(container.querySelector('table')).not.toBeNull();
   });
 
   it('bấm "Đã thu" mở Báo cáo ở mốc Hôm nay, nhưng lần sau vào Báo cáo từ thanh tab thì lại là 30 ngày mặc định', async () => {
@@ -5682,7 +6043,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(window.location.search).toBe('?tab=shiftApproval');
   });
 
-  it('thẻ đại lý báo đã chuyển khoản mở tab Đại lý & công nợ', async () => {
+  it('thẻ đại lý báo đã chuyển khoản mở mục Đại lý, tab Công nợ', async () => {
     const api = mockFetch({
       '/admin/dealer-credit-reports': { body: [] },
       '/admin/dealers/accounts': { body: { data: [], meta: { page: 1, limit: 20, total: 0 }, month: '2026-10', summary: { totalDebt: 0, debtors: 0 } } },
@@ -5726,7 +6087,10 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     click(container.querySelector('[data-inbox="productsUncategorized"]')!);
     await flush();
     expect(window.location.search).toBe('?tab=productCategories');
-    const chip = [...container.querySelectorAll('button[aria-pressed="true"]')].find((b) => b.textContent?.startsWith('Đang bán, chưa có danh mục'));
+    expect(container.querySelector('button[aria-label="Bỏ lọc: Đang bán, chưa có danh mục"]')).not.toBeNull();
+    click(container.querySelector('button[aria-controls="product-filters"]')!);
+    await flush();
+    const chip =[...container.querySelectorAll('button[aria-pressed="true"]')].find((b) => b.textContent?.startsWith('Đang bán, chưa có danh mục'));
     expect(chip?.textContent).toBe('Đang bán, chưa có danh mục (3)');
     const last = api.calls.filter((c) => c.url.includes('/admin/product-categories/products')).at(-1)!.url;
     expect(last).toContain('uncategorized=1');
@@ -5736,36 +6100,29 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(api.calls.some((c) => c.url.includes('/admin/refill-pairs'))).toBe(true);
   });
 
-  it('tab Người dùng: mặc định chỉ tài khoản thật, chip "Hiện cả khách vãng lai (n)" bật thì gửi guests', async () => {
+  it('tab Người dùng: mặc định chỉ tài khoản thật, chọn "Hiện khách vãng lai (n)" thì gửi guests', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     mocks.listUsersArgs = [];
     const { container } = await mount();
     expect(mocks.listUsersArgs.at(-1)).toEqual([1, undefined, false]);
-    const chip = [...container.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent === 'Hiện cả khách vãng lai (7)')!;
-    expect(chip.getAttribute('aria-pressed')).toBe('false');
-    click(chip);
+    pickFromAddMenu(container, 'Hiện khách vãng lai (7)');
     await flush();
     expect(mocks.listUsersArgs.at(-1)).toEqual([1, undefined, true]);
+    click([...container.querySelectorAll('button[aria-pressed="true"]')].find((b) => b.textContent === 'Khách vãng lai (7)')!);
+    await flush();
+    expect(container.querySelector('button[aria-pressed="true"]')).toBeNull();
     mocks.guestCount = 0;
   });
 
   it('tab Người dùng: bật chip khách vãng lai thì file CSV tải cùng tập với danh sách (guests)', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     const { container } = await mount();
-    click([...container.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent === 'Hiện cả khách vãng lai (7)')!);
+    pickFromAddMenu(container, 'Hiện khách vãng lai (7)');
     await flush();
-    click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Xuất CSV người dùng'))!);
+    pickFromAddMenu(container, 'Xuất CSV người dùng');
     await flush();
     expect(mocks.downloadUsers).toHaveBeenLastCalledWith(undefined, true);
     mocks.guestCount = 0;
-  });
-
-  it('tab Người dùng: form cấp vai trò nằm trong khối gập để danh sách lên đầu', async () => {
-    window.history.replaceState(null, '', '/admin?tab=users');
-    const { container } = await mount();
-    const details = container.querySelector('details')!;
-    expect(details.querySelector('summary')!.textContent).toBe('Cấp hoặc đổi vai trò theo SĐT');
-    expect(details.hasAttribute('open')).toBe(false);
   });
 
   it('Tổng quan: số người dùng ghi chú khách vãng lai không tính vào', async () => {
@@ -6307,9 +6664,9 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
 describe('admin/page — ô ngày giờ và ghi chú link video', () => {
   it('mã giảm giá: ngày hết hạn trước ngày bắt đầu báo lỗi và khoá nút; cùng ngày thì cho tạo', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const { container } = await mount();
-    click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    click(btn((await mount()).container, 'Tạo mã'));
     await flush();
+    const container = drawer()!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá') as HTMLButtonElement;
     typeInto(container.querySelector('input[aria-label="Mã giảm giá bắt đầu từ ngày"]'), '20102027');
@@ -6328,9 +6685,9 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
 
   it('mã giảm giá: Bắt đầu để trống mà Hết hạn đã qua thì khoá nút và báo ngày hết hạn đã qua; hôm nay thì cho tạo', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const { container } = await mount();
-    click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    click(btn((await mount()).container, 'Tạo mã'));
     await flush();
+    const container = drawer()!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá') as HTMLButtonElement;
     typeInto(container.querySelector('input[aria-label="Mã giảm giá hết hạn ngày"]'), '01012020');
@@ -6344,9 +6701,9 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
 
   it('mã giảm giá: Bắt đầu đã qua và Hết hạn cũng đã qua (sau Bắt đầu) thì vẫn khoá nút và báo ngày hết hạn đã qua', async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
-    const { container } = await mount();
-    click([...container.querySelectorAll('[role="group"][aria-label="Mục mã giảm giá"] button')].find((b) => b.textContent === 'Tạo mã mới')!);
+    click(btn((await mount()).container, 'Tạo mã'));
     await flush();
+    const container = drawer()!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'WELCOME30');
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá') as HTMLButtonElement;
     typeInto(container.querySelector('input[aria-label="Mã giảm giá bắt đầu từ ngày"]'), '01012019');
@@ -6357,15 +6714,15 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
 
   it('giờ vàng: chọn giờ kiểu 24 giờ, 20:00 gửi đúng mốc ISO (không còn AM/PM)', async () => {
     window.history.replaceState(null, '', '/admin?tab=flashSales');
-    const { container } = await mount();
-    const hours = [...container.querySelectorAll<HTMLSelectElement>('select[aria-label="Giờ vàng bắt đầu lúc: giờ"] option')].map((o) => o.value);
+    const container = await openSaleCreate((await mount()).container);
+    const hours =[...container.querySelectorAll<HTMLSelectElement>('select[aria-label="Giờ vàng bắt đầu lúc: giờ"] option')].map((o) => o.value);
     expect(hours).toHaveLength(24);
     expect(hours[20]).toBe('20');
     typeInto(labelledInput(container, 'Tên đợt'), 'Đợt tối');
     setDateTime(container, 'Giờ vàng bắt đầu lúc', '2026-10-20T20:00');
     setDateTime(container, 'Giờ vàng kết thúc lúc', '2026-10-20T23:45');
     mocks.createFlashSale.mockResolvedValueOnce({});
-    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo đợt')!);
+    click(btn(container, 'Tạo đợt giờ vàng'));
     await flush();
     expect(mocks.createFlashSale).toHaveBeenCalledWith({
       title: 'Đợt tối',
@@ -6412,13 +6769,14 @@ describe('admin/page — đối soát tồn Pancake và đổi trạng thái hà
     mocks.access = { role: 'STAFF', staffPermissions: perms };
   };
 
-  it('quản trị viên có lối vào "Đối soát tồn Pancake" ngay dưới "Đổi / Trả" trong nhóm Bán hàng: liên kết /admin/doi-soat-kho, đủ 44px', async () => {
+  it('quản trị viên có lối vào "Đối soát tồn Pancake" ngay dưới "Đổi trả và hoàn tiền" trong nhóm Bán hàng: liên kết /admin/doi-soat-kho, đủ 44px', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Bán hàng"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(rows.indexOf('Đổi / Trả'), rows.indexOf('Đổi / Trả') + 2)).toEqual(['Đổi / Trả', 'Đối soát tồn Pancake']);
+    const at = rows.indexOf('Đổi trả và hoàn tiền');
+    expect(rows.slice(at, at + 2)).toEqual(['Đổi trả và hoàn tiền', 'Đối soát tồn Pancake']);
     const a = group.querySelector<HTMLAnchorElement>('a[data-nav-item="stockReconcile"]')!;
     expect(a.getAttribute('href')).toBe('/admin/doi-soat-kho');
     expect(a.className).toContain('min-h-[44px]');

@@ -40,11 +40,6 @@ export function DealerCreditReportsSection({ onChanged }: { onChanged?: () => vo
   return (
     <section aria-label="Đại lý báo đã chuyển" data-dealer-credit-reports className="space-y-2 rounded-card border border-warning-fg bg-warning-bg p-3">
       <h2 className="font-display text-base font-semibold text-stone-900">Đại lý báo đã chuyển ({reports.length})</h2>
-      {reports.length > 0 && (
-        <p className="text-xs text-stone-700">
-          Đại lý bấm &quot;Báo đã chuyển khoản&quot; nhưng sổ công nợ chưa đổi. Đối chiếu sao kê rồi bấm &quot;Ghi nhận&quot;, hoặc &quot;Không thấy tiền&quot; kèm lý do.
-        </p>
-      )}
       {flash && (
         <p role="status" className="text-xs text-success-fg">
           {flash}
@@ -88,18 +83,15 @@ function ReportRow({ report: r, onDone }: { report: DealerCreditReport; onDone: 
   };
 
   return (
-    <li data-dealer-credit-report className="space-y-2 rounded-control border border-stone-200 bg-stone-0 p-3 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="break-words font-semibold text-stone-900">{who}</div>
-          {r.dealer.fullName && r.dealer.phone && <div className="text-xs text-stone-500">{r.dealer.phone}</div>}
-        </div>
-        <div className="text-right">
-          <div className="font-semibold text-stone-900">{formatVnd(r.amount)}</div>
-          <div className="text-xs text-stone-500">Báo lúc {formatDateTime(r.createdAt)}</div>
-        </div>
+    <li data-dealer-credit-report className="space-y-1.5 rounded-control border border-stone-200 bg-stone-0 p-3 text-sm">
+      <div className="flex justify-between gap-2 font-semibold text-stone-900">
+        <span className="min-w-0 break-words">{who}</span>
+        <span className="shrink-0 tabular-nums">{formatVnd(r.amount)}</span>
       </div>
-      {r.note && <p className="break-words text-xs text-stone-600">Đại lý ghi: {r.note}</p>}
+      <p className="break-words text-xs text-stone-600">
+        {r.dealer.fullName && r.dealer.phone ? `${r.dealer.phone} · ` : ''}Báo lúc {formatDateTime(r.createdAt)}
+        {r.note ? ` · Đại lý ghi: ${r.note}` : ''}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={BTN_SMALL}>
           Ghi nhận

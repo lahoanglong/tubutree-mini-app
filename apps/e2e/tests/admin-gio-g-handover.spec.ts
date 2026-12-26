@@ -91,6 +91,10 @@ const COCKPIT = {
 function mockAdmin(api: MockApi) {
   api.post('/auth/refresh', ADMIN_LOGIN);
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
+  // Địa chỉ cũ đưa sang tab "Mở bán" trong trang quản trị, nên khung trang gọi thêm sức khoẻ hệ thống và vài số đếm của menu.
+  api.get('/admin/ops/health', { generatedAt: COCKPIT.generatedAt, problems: [], cronJobs: [] });
+  api.get('/admin/partner-b2c/failed-orders', { orders: [] });
+  api.get('/admin/customer-refunds', { items: [], total: 0 });
   api.get('/admin/golive/cockpit', COCKPIT);
   api.get('/admin/golive/pilot-orders', { marker: '[TEST]', confirmText: 'XOA DON THU', windowDays: 14, truncated: false, orders: [], counts: { CANCEL: 0, ARCHIVE: 0, MANUAL: 0, DONE: 0 } });
 }

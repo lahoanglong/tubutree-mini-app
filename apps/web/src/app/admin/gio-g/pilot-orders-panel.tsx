@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
@@ -163,9 +162,9 @@ export function PilotOrdersPanel() {
               </button>
               {leftover > 0 ? <p className="w-full text-xs text-stone-600">Mỗi lượt tối đa {PILOT_CLEANUP_BATCH} đơn: còn {leftover} đơn cho lượt sau.</p> : null}
               {rows.some((r) => r.action === 'MANUAL') ? (
-                <Link href="/admin?tab=orders" className={`${BTN_SECONDARY} inline-flex items-center`}>
+                <a href="/admin?tab=orders" className={`${BTN_SECONDARY} inline-flex items-center`}>
                   Mở Đơn hàng để làm tay
-                </Link>
+                </a>
               ) : null}
             </div>
           </>

@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { createQueryClient } from '@/lib/query-client';
+import { BridgeCard } from './support-chat/bridge-card';
 import { SupportChatTab } from './support-chat-tab';
 import { answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
@@ -13,6 +14,7 @@ const mount = (ui: Parameters<typeof render>[0]) => {
   mounted.push(r);
   return r;
 };
+const mountBridge = () => mount(<BridgeCard />);
 
 interface Call {
   method: string;
@@ -121,7 +123,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
+describe('BridgeCard — thẻ trạng thái cầu nối', () => {
   it.each([
     ['CONNECTED', 'Đang kết nối'],
     ['NEED_QR', 'Cần quét QR'],
@@ -130,7 +132,7 @@ describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
     ['ERROR', 'Mất kết nối từ 10:05'],
   ])('%s hiện "%s"', async (state, copy) => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect(container.querySelector('[data-bridge-state]')!.textContent).toContain(copy);
     expect(container.querySelector('[data-bridge-state]')!.getAttribute('data-bridge-state')).toBe(state);
@@ -138,28 +140,28 @@ describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
 
   it('lỗi của cầu nối hiện ở mọi trạng thái, không chỉ ERROR (lưu phiên lỗi lúc đang kết nối)', async () => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'CONNECTED', lastError: 'Không lưu được phiên đăng nhập: ENOSPC' } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect(container.querySelector('[data-bridge-state]')!.textContent).toContain('Không lưu được phiên đăng nhập: ENOSPC');
   });
 
   it('CONNECTED mà deaf: hiện dòng lỗi dạng alert và cho admin Kết nối lại; không deaf thì không có', async () => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'CONNECTED', deaf: true } }) });
-    const a = mount(<SupportChatTab isAdmin />);
+    const a = mountBridge();
     await flush();
     const alert = a.container.querySelector('[data-bridge-deaf] [role=alert]');
     expect(alert?.getAttribute('role')).toBe('alert');
     expect(alert?.textContent).toContain('không nhận được tin');
     expect([...a.container.querySelectorAll('button')].some((b) => b.textContent === 'Kết nối lại')).toBe(true);
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'CONNECTED', deaf: false } }) });
-    const b = mount(<SupportChatTab isAdmin />);
+    const b = mountBridge();
     await flush();
     expect(b.container.querySelector('[data-bridge-deaf]')).toBeNull();
   });
 
   it('công tắc đang bật mà cầu nối mất kết nối: băng đỏ nói tin không tới nhóm, từ lúc nào, số chat chờ và cách nối lại', async () => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'UNREACHABLE', enabled: true, waitingCount: 4 } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     const banner = container.querySelector('[data-bridge-down]')!;
     expect(banner.querySelector('[role=alert]')).not.toBeNull();
@@ -173,11 +175,11 @@ describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
   it('mới mất kết nối chưa tới 10 phút: chưa hiện băng đỏ (cùng ngưỡng với cảnh báo của hệ thống)', async () => {
     const recent = new Date(Date.now() - 3 * 60_000).toISOString();
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'UNREACHABLE', enabled: true, since: recent } }) });
-    const a = mount(<SupportChatTab isAdmin />);
+    const a = mountBridge();
     await flush();
     expect(a.container.querySelector('[data-bridge-down]')).toBeNull();
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'UNREACHABLE', enabled: true, since: new Date(Date.now() - 11 * 60_000).toISOString() } }) });
-    const b = mount(<SupportChatTab isAdmin />);
+    const b = mountBridge();
     await flush();
     expect(b.container.querySelector('[data-bridge-down]')).not.toBeNull();
   });
@@ -188,25 +190,20 @@ describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
     ['CONNECTING', 'chờ vài phút'],
   ])('băng đỏ %s dặn đúng bước nối lại', async (state, copy) => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state, enabled: true } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect(container.querySelector('[data-bridge-down]')!.textContent).toContain(copy);
   });
 
-  it('không hiện băng đỏ khi công tắc tắt hay cầu nối đang nối; nhân viên không phải admin được dặn nhờ quản trị viên', async () => {
+  it('không hiện băng đỏ khi công tắc tắt hay cầu nối đang nối', async () => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'UNREACHABLE', enabled: false } }) });
-    const off = mount(<SupportChatTab isAdmin />);
+    const off = mountBridge();
     await flush();
     expect(off.container.querySelector('[data-bridge-down]')).toBeNull();
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'CONNECTED', enabled: true } }) });
-    const on = mount(<SupportChatTab isAdmin />);
+    const on = mountBridge();
     await flush();
     expect(on.container.querySelector('[data-bridge-down]')).toBeNull();
-    stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'UNREACHABLE', enabled: true } }) });
-    const staff = mount(<SupportChatTab isAdmin={false} />);
-    await flush();
-    expect(staff.container.querySelector('[data-bridge-down]')!.textContent).toContain('Nhờ quản trị viên nối lại');
-    expect(staff.container.querySelector('[data-bridge-down]')!.textContent).not.toContain('tắt công tắc');
   });
 
   it('chờ quét QR mà tệp phiên cũ chưa xoá được: hiện lỗi và vẫn có nút Đăng xuất để xoá lại', async () => {
@@ -215,7 +212,7 @@ describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
         body: { ...BRIDGE, state: 'NEED_QR', zaloUid: null, displayName: null, lastError: 'Không xoá được tệp phiên đăng nhập cũ (EACCES)' },
       }),
     });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect(container.querySelector('[data-bridge-state]')!.textContent).toContain('Không xoá được tệp phiên đăng nhập cũ (EACCES)');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Đăng xuất')).toBe(true);
@@ -227,47 +224,51 @@ describe('SupportChatTab — thẻ trạng thái cầu nối', () => {
         body: { ...BRIDGE, state: 'CONNECTED', lastError: 'Không lưu được phiên đăng nhập: EACCES. Không xoá được tệp phiên đăng nhập cũ (EACCES)' },
       }),
     });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Kết nối lại')).toBe(true);
   });
 
   it('đang kết nối bình thường thì không có nút Kết nối lại', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Kết nối lại')).toBe(false);
   });
 
   it('chờ quét QR bình thường (không lỗi) thì không có nút Đăng xuất', async () => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'NEED_QR', zaloUid: null, displayName: null } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Đăng xuất')).toBe(false);
   });
 
   it('hiện tên tài khoản cầu nối', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect(container.textContent).toContain('CSKH Tubu');
   });
 
   it('không tải được trạng thái: báo lỗi có nút thử lại', async () => {
     stub({ 'GET bridge': () => ({ status: 500, body: { message: 'hỏng' } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     expect(container.textContent).toContain('Không tải được trạng thái cầu nối Zalo.');
     expect(byText(container, 'button', 'Thử lại')).not.toBeNull();
   });
 });
 
-describe('SupportChatTab — quyền', () => {
-  it('nhân viên CSKH thấy thẻ trạng thái và hội thoại, không thấy đăng nhập, đăng xuất, kết nối lại, chọn nhóm, công tắc, gửi thử', async () => {
+describe('BridgeCard — quyền', () => {
+  it.each([
+    ['nhân viên CSKH', false],
+    ['admin', true],
+  ])('tab Chat không có thẻ cầu nối hay nút điều khiển cầu nối nào với %s; hội thoại vẫn hiện', async (_n, isAdmin) => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'KICKED' } }) });
-    const { container } = mount(<SupportChatTab isAdmin={false} />);
+    const { container } = mount(<SupportChatTab isAdmin={isAdmin} />);
     await flush();
-    expect(container.querySelector('[data-bridge-state]')).not.toBeNull();
+    expect(container.querySelector('#bridge-h')).toBeNull();
+    expect(container.querySelector('[data-bridge-state]')).toBeNull();
     expect(container.querySelector('[data-conv="c1"]')).not.toBeNull();
     const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
     for (const l of ['Đăng nhập Zalo', 'Đăng xuất', 'Kết nối lại', 'Lưu nhóm', 'Gửi tin thử']) expect(labels).not.toContain(l);
@@ -278,7 +279,7 @@ describe('SupportChatTab — quyền', () => {
 
   it('ADMIN thấy đủ nút điều khiển', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
     for (const l of ['Đăng nhập Zalo', 'Đăng xuất', 'Lưu nhóm', 'Gửi tin thử']) expect(labels).toContain(l);
@@ -287,7 +288,7 @@ describe('SupportChatTab — quyền', () => {
   });
 });
 
-describe('SupportChatTab — đăng nhập QR', () => {
+describe('BridgeCard — đăng nhập QR', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   });
@@ -304,7 +305,7 @@ describe('SupportChatTab — đăng nhập QR', () => {
   it('hỏi GET bridge/qr mỗi 2 giây, hiện ảnh QR, dừng khi SUCCESS rồi nạp lại trạng thái cầu nối', async () => {
     let n = 0;
     stub({ 'GET bridge/qr': () => ({ body: ++n >= 3 ? { status: 'SUCCESS', displayName: 'CSKH Tubu' } : { status: 'WAITING_SCAN', image: 'data:image/png;base64,AAA' } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     await open(container);
     expect(made('POST', 'bridge/qr')).toHaveLength(1);
@@ -329,7 +330,7 @@ describe('SupportChatTab — đăng nhập QR', () => {
 
   it.each(['EXPIRED', 'FAILED'])('dừng hỏi khi %s và cho lấy mã mới', async (status) => {
     stub({ 'GET bridge/qr': () => ({ body: { status } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     await open(container);
     await tick(2000);
@@ -346,7 +347,7 @@ describe('SupportChatTab — đăng nhập QR', () => {
 
   it('đóng hộp thì ngừng hỏi', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     await open(container);
     await tick(2000);
@@ -359,9 +360,9 @@ describe('SupportChatTab — đăng nhập QR', () => {
     expect(made('GET', 'bridge/qr')).toHaveLength(1);
   });
 
-  it('gỡ cả tab thì ngừng hỏi', async () => {
+  it('gỡ cả thẻ thì ngừng hỏi', async () => {
     stub();
-    const r = mount(<SupportChatTab isAdmin />);
+    const r = mountBridge();
     await flush();
     await open(r.container);
     r.unmount();
@@ -373,7 +374,7 @@ describe('SupportChatTab — đăng nhập QR', () => {
   it('không ghi ảnh QR ra console', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => {}));
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     await open(container);
     await tick(2000);
@@ -383,12 +384,12 @@ describe('SupportChatTab — đăng nhập QR', () => {
   });
 });
 
-describe('SupportChatTab — công tắc chat', () => {
+describe('BridgeCard — công tắc chat', () => {
   const sw = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[role="switch"]')!;
 
   it('bật chat hỏi xác nhận có nhắc rủi ro; Huỷ thì không gọi API', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     click(sw(container));
     const text = confirmDialog()!.textContent ?? '';
@@ -410,7 +411,7 @@ describe('SupportChatTab — công tắc chat', () => {
         return { body: { enabled, groupId: 'G1', bridgeSynced: true } };
       },
     });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     click(sw(container));
     answerConfirm(true);
@@ -421,7 +422,7 @@ describe('SupportChatTab — công tắc chat', () => {
 
   it('tắt chat cũng hỏi xác nhận', async () => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, enabled: true } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     click(sw(container));
     expect(confirmDialog()).not.toBeNull();
@@ -435,7 +436,7 @@ describe('SupportChatTab — công tắc chat', () => {
     ['chưa chọn nhóm', { groupId: '' }],
   ])('chặn bật khi %s: có thông báo, không hộp xác nhận, không gọi API', async (_n, patch) => {
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, ...patch } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     click(sw(container));
     await flush();
@@ -445,10 +446,10 @@ describe('SupportChatTab — công tắc chat', () => {
   });
 });
 
-describe('SupportChatTab — nhóm nhận tin', () => {
+describe('BridgeCard — nhóm nhận tin', () => {
   it('chọn nhóm rồi Lưu nhóm gọi PUT settings {groupId}', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     const select = container.querySelector<HTMLSelectElement>('select[name="groupId"]')!;
     expect([...select.options].map((o) => o.value)).toEqual(['', 'G1', 'G2']);
@@ -468,7 +469,7 @@ describe('SupportChatTab — nhóm nhận tin', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let checkedAt = '2026-10-23T03:06:00.000Z';
     stub({ 'GET bridge': () => ({ body: { ...BRIDGE, checkedAt } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     const select = container.querySelector<HTMLSelectElement>('select[name="groupId"]')!;
     act(() => {
@@ -487,7 +488,7 @@ describe('SupportChatTab — nhóm nhận tin', () => {
 
   it('Gửi tin thử gọi POST bridge/test và hiện kết quả; lỗi hiện nguyên văn', async () => {
     stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     click(byText(container, 'button', 'Gửi tin thử'));
     await flush();
@@ -510,7 +511,7 @@ describe('SupportChatTab — nhóm nhận tin', () => {
     });
     vi.stubGlobal('fetch', fetchSpy);
     const testPosts = () => fetchSpy.mock.calls.filter(([url, init]) => (init?.method ?? 'GET') === 'POST' && String(url).includes('bridge/test')).length;
-    const { container } = mount(<SupportChatTab isAdmin />);
+    const { container } = mountBridge();
     await flush();
     const btn = byText(container, 'button', 'Gửi tin thử') as HTMLButtonElement;
     click(btn);
@@ -825,40 +826,6 @@ describe('SupportChatTab: khổ hẹp (điện thoại)', () => {
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
-  it('thẻ cầu nối thu thành một dòng trạng thái; bấm thì mở chi tiết, bấm lại thì thu', async () => {
-    useScreen(true);
-    stub();
-    const { container } = mount(<SupportChatTab isAdmin />);
-    await flush();
-
-    const head = byText(container, 'button[aria-expanded]', 'Cầu nối Zalo')!;
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.textContent).toContain('Đang kết nối');
-    expect(byText(container, 'button', 'Đăng nhập Zalo')).toBeNull();
-    expect(container.querySelector('[role="switch"]')).toBeNull();
-    expect(container.querySelector('[data-conv="c1"]')).not.toBeNull();
-
-    click(head);
-    expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(byText(container, 'button', 'Đăng nhập Zalo')).not.toBeNull();
-    expect(container.querySelector('[role="switch"]')).not.toBeNull();
-
-    click(head);
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(byText(container, 'button', 'Đăng nhập Zalo')).toBeNull();
-  });
-
-  it('cầu nối mất kết nối: dòng thu gọn vẫn báo đỏ trạng thái, chi tiết (băng cảnh báo) chỉ hiện khi mở', async () => {
-    useScreen(true);
-    stub({ 'GET bridge': () => ({ body: { ...BRIDGE, state: 'UNREACHABLE', enabled: true } }) });
-    const { container } = mount(<SupportChatTab isAdmin />);
-    await flush();
-    expect(byText(container, 'button[aria-expanded]', 'Cầu nối Zalo')!.textContent).toContain('Mất kết nối từ 10:05');
-    expect(container.querySelector('[data-bridge-down]')).toBeNull();
-    click(byText(container, 'button[aria-expanded]', 'Cầu nối Zalo'));
-    expect(container.querySelector('[data-bridge-down]')).not.toBeNull();
-  });
-
   it('bấm hội thoại mở ngăn kéo toàn màn chứa tin và ô trả lời; đóng thì về danh sách', async () => {
     useScreen(true);
     stub();
@@ -895,13 +862,11 @@ describe('SupportChatTab: khổ hẹp (điện thoại)', () => {
     expect(made('POST', 'conversations/c1/reply')[0]!.body).toEqual({ body: 'Dạ em chào chị' });
   });
 
-  it('khổ máy tính giữ bố cục cũ: thẻ cầu nối đầy đủ, tin hiện cạnh danh sách, không có ngăn kéo', async () => {
+  it('khổ máy tính giữ bố cục cũ: tin hiện cạnh danh sách, không có ngăn kéo', async () => {
     useScreen(false);
     stub();
     const { container } = mount(<SupportChatTab isAdmin />);
     await flush();
-    expect(container.querySelector('button[aria-expanded]')).toBeNull();
-    expect(byText(container, 'button', 'Đăng nhập Zalo')).not.toBeNull();
     click(container.querySelector('[data-conv="c1"]'));
     await flush();
     expect(document.querySelector('[role="dialog"]')).toBeNull();

@@ -37,7 +37,8 @@ import {
   type RefundAction,
 } from '@/lib/customer-refunds-admin';
 import { CopyButton } from '@/components/copy-button';
-import { BTN_LINK, BTN_SECONDARY, BTN_SMALL, BTN_WARNING, FIELD_CLASS, FIELD_XS, Notice, TOUCH_H, ToneBadge, chipClass } from './ui';
+import { BTN_LINK, BTN_SECONDARY, BTN_SMALL, BTN_WARNING, FIELD_CLASS, FIELD_XS, Notice, TOUCH_H, ToneBadge } from './ui';
+import { usePhoneFilters } from './phone-filters';
 import { CustomerRefundPaidDialog, type MarkPaidOutcome } from './customer-refund-paid-dialog';
 
 export { CustomerRefundsPendingBadge } from './customer-refunds-badge';
@@ -102,6 +103,8 @@ const COD_END_CUSTOMER_NEXT = 'khách cuối không có tài khoản và không 
 
 const VERIFY_LABEL = 'Xác nhận tiền dư';
 const DISMISS_LABEL = 'Không phải tiền dư';
+/** Nút trên dòng của khoản trả hàng; hộp xác nhận mở ra nói rõ từng ca (COD, đã hoàn tay). */
+const RETURN_VERIFY_SHORT = 'Xác nhận hoàn';
 const COD_VERIFY_LABEL = 'Xác nhận đã thu COD, hoàn cho khách';
 const COD_DISMISS_LABEL = 'Không hoàn';
 const COD_HAND_VERIFY_LABEL = 'Xác nhận đã thu COD, hoàn số còn lại';
@@ -136,6 +139,10 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
   const search = useDebounced(searchInput.trim(), 300);
   useSearchPersistence('customerRefunds', search);
   useUrlParams({ status: filter === 'OPEN' ? '' : filter, kind, q: urlSearchValue(search), page: page > 1 ? String(page) : '' });
+  const phoneFilters = usePhoneFilters(
+    (filter === 'OPEN' ? 0 : 1) + (kind ? 1 : 0),
+    filter === 'OPEN' ? undefined : CUSTOMER_REFUND_FILTERS.find((f) => f.status === filter)?.label,
+  );
   const [target, setTarget] = useState<{ refund: AdminCustomerRefund; mode: RefundAction } | null>(null);
   const [flash, setFlash] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
   // Dòng vừa ghi xong: BE đã COMPLETED nhưng danh sách chưa tải lại xong, ẩn nút để không mở hộp lần hai.
@@ -215,7 +222,7 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
             ? `Đã xác nhận hoàn ${formatVnd(amount)} cho đơn ${r.orderCode}${isCodHand(r) ? ' (hãng đã thu COD, đã trừ phần nhân viên hoàn tay)' : ''}: ${refundNextStep(r, after)}.`
             : isCodReturn(r)
             ? `Đã xác nhận hoàn ${formatVnd(amount)} cho đơn COD ${r.orderCode}: ${refundNextStep(r, after)}.`
-            : `Đã xác nhận tiền trả dư ${formatVnd(amount)} (đơn ${r.orderCode}). Khách được báo để chọn nhận về Ví Tubu hay tài khoản ngân hàng; khoản chuyển sang "Chờ chuyển khoản".`,
+            : `Đã xác nhận tiền trả dư ${formatVnd(amount)} (đơn ${r.orderCode})${r.userId === null ? `: ${COD_END_CUSTOMER_NEXT}` : '. Khách được báo để chọn nhận về Ví Tubu hay tài khoản ngân hàng'}; khoản chuyển sang "Chờ chuyển khoản".`,
         });
         return settleWithin(refresh());
       },
@@ -292,8 +299,10 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
             title: 'Xác nhận tiền trả dư',
             message:
               `Sao kê có khoản khách chuyển dư ${formatVnd(amount)} cho đơn ${r.orderCode}?\n\n` +
-              'Khoản chuyển sang "Chờ chuyển khoản" và khách được báo để chọn nhận về Ví Tubu (cộng ngay, dùng trả đơn sau) hay tài khoản ' +
-              'ngân hàng. Chỉ bấm khi sao kê có khoản này.',
+              (r.userId === null
+                ? `Khoản chuyển sang "Chờ chuyển khoản": ${COD_END_CUSTOMER_NEXT}. `
+                : 'Khoản chuyển sang "Chờ chuyển khoản" và khách được báo để chọn nhận về Ví Tubu (cộng ngay, dùng trả đơn sau) hay tài khoản ngân hàng. ') +
+              'Cùng một lần chuyển hoặc nhân viên sửa đơn trên Pancake thì không phải tiền dư. Chỉ bấm khi sao kê có khoản này.',
             confirmLabel: VERIFY_LABEL,
             cancelLabel: 'Đóng',
           },
@@ -367,22 +376,39 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Hoàn tiền khách</h2>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input
-            type="search"
-            aria-label="Tìm khoản hoàn theo mã đơn hoặc SĐT khách"
-            placeholder={phoneMasked ? 'Mã đơn hoặc đủ 10 số SĐT' : 'Mã đơn hoặc SĐT khách'}
-            maxLength={100}
-            value={searchInput}
+    <>
+      <h2 className="sr-only">Hoàn tiền khách</h2>
+      {/* Khung flex đứng cạnh hàng tab `float-left` của trang khi đủ rộng, điện thoại thì xuống dưới. */}
+      <div className="flex flex-wrap items-center gap-2 max-md:clear-both max-md:pt-2 md:min-h-[50px]">
+        <input
+          type="search"
+          aria-label="Tìm khoản hoàn theo mã đơn hoặc SĐT khách"
+          placeholder={phoneMasked ? 'Mã đơn, đủ 10 số SĐT' : 'Mã đơn, SĐT'}
+          maxLength={100}
+          value={searchInput}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            setPage(1);
+          }}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 basis-24 md:max-w-56 md:basis-36`}
+        />
+        {phoneFilters.button}
+        <div className={phoneFilters.panelClass}>
+          <select
+            aria-label="Lọc theo trạng thái"
+            value={filter}
             onChange={(e) => {
-              setSearchInput(e.target.value);
+              setFilter(e.target.value as AdminCustomerRefundFilter);
               setPage(1);
             }}
-            className={`${FIELD_CLASS} ${TOUCH_H} w-full sm:w-56`}
-          />
+            className={`${FIELD_CLASS} ${TOUCH_H}`}
+          >
+            {CUSTOMER_REFUND_FILTERS.map((f) => (
+              <option key={f.status} value={f.status}>
+                {f.label}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Lọc theo loại khoản hoàn"
             value={kind}
@@ -398,33 +424,9 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
               </option>
             ))}
           </select>
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc theo trạng thái">
-            {CUSTOMER_REFUND_FILTERS.map((f) => (
-              <button
-                key={f.status}
-                type="button"
-                role="tab"
-                aria-selected={filter === f.status}
-                onClick={() => {
-                  setFilter(f.status);
-                  setPage(1);
-                }}
-                className={chipClass(filter === f.status)}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
-      <p className="text-xs text-stone-600">
-        Bấm &quot;Bắt đầu chuyển khoản&quot; để khoá nơi nhận (khách không đổi sang Ví được nữa), chuyển khoản tay về tài khoản
-        khách đã chọn (đơn CTV lên hộ: theo SĐT khách cuối), miễn phí và không giới hạn số tiền, rồi bấm &quot;Đã chuyển
-        khoản&quot; kèm mã giao dịch. Màn này chỉ ghi sổ, không tự chuyển tiền. Khoản &quot;Chờ đối soát&quot; là tiền dư Pancake
-        báo, đơn COD đã giao rồi bị hoàn mà chưa rõ hãng vận chuyển đã thu tiền, hoặc đơn đã trả hàng mà nhân viên có thể đã hoàn
-        tay một phần; khách chưa thấy: đối chiếu sao kê (hoặc với hãng vận chuyển, nhân viên) rồi xác nhận hoặc bỏ qua.
-      </p>
-
+      <div className="clear-both space-y-3 pt-3">
       {flash && (
         <Notice tone={flash.tone} role={flash.tone === 'success' ? 'status' : 'alert'}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -525,7 +527,8 @@ export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmi
         />
       )}
       {dialog}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -571,102 +574,65 @@ export function CustomerRefundRow({
   const manual = r.method === 'MANUAL_TRANSFER';
   const from = takeOverFrom(r, meId);
   const takeOverTag = from ? ' (tiếp quản)' : '';
+  // Kế toán nhận SĐT đã che (API), chép số che chỉ gây nhầm.
+  const copy = needsBankAccount(r)
+    ? r.bankAccountNo && { text: r.bankAccountNo, label: 'Chép STK' }
+    : r.phone && !r.phone.includes('*') && { text: r.phone, label: 'Chép SĐT' };
 
   return (
-    <div data-refund-id={r.id} className="min-w-0 rounded-card border border-stone-200 bg-stone-0 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-semibold tabular-nums text-stone-900">{formatVnd(r.amount)}</span>
-            <span data-refund-status={view}>
-              <ToneBadge tone={CUSTOMER_REFUND_VIEW_TONE[view]}>
-                {view === 'DISMISSED' && heldReturn
-                  ? HELD_DISMISSED_STATUS_LABEL
-                  : codReturn && view === 'DISMISSED'
-                  ? COD_DISMISSED_STATUS_LABEL
-                  : CUSTOMER_REFUND_VIEW_LABEL[view]}
-              </ToneBadge>
-            </span>
-            <ToneBadge tone="neutral">
-              {heldReturn ? (r.reason === 'CANCELLED' ? HELD_CANCEL_KIND_LABEL : HELD_KIND_LABEL) : codHand ? 'Trả hàng COD, có thể đã hoàn tay' : codReturn ? 'Trả hàng COD' : r.kind && r.kind !== 'END_CUSTOMER' ? refundKindLabel(r.kind) : refundReasonLabel(r.reason)}
-            </ToneBadge>
-          </div>
-          <div className="mt-1 text-sm text-stone-600">
-            Đơn <span className="break-all font-mono text-xs font-medium text-stone-800">{r.orderCode}</span>
-          </div>
-        </div>
-        <span className="text-xs tabular-nums text-stone-500">Tạo lúc: {fmtDate(r.createdAt)}</span>
+    <div data-refund-id={r.id} className="min-w-0 rounded-card border border-stone-200 bg-stone-0 p-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="text-base font-semibold tabular-nums text-stone-900">{formatVnd(r.amount)}</span>
+        <span data-refund-status={view}>
+          <ToneBadge tone={CUSTOMER_REFUND_VIEW_TONE[view]}>
+            {view === 'DISMISSED' && heldReturn
+              ? HELD_DISMISSED_STATUS_LABEL
+              : codReturn && view === 'DISMISSED'
+              ? COD_DISMISSED_STATUS_LABEL
+              : CUSTOMER_REFUND_VIEW_LABEL[view]}
+          </ToneBadge>
+        </span>
+        <span className="ml-auto text-xs tabular-nums text-stone-500">{fmtDate(r.createdAt)}</span>
+      </div>
+      <div className="mt-0.5 text-sm text-stone-600">
+        <span className="break-all font-mono text-xs font-medium text-stone-800">{r.orderCode}</span>
+        {' · '}
+        {heldReturn ? (r.reason === 'CANCELLED' ? HELD_CANCEL_KIND_LABEL : HELD_KIND_LABEL) : codHand ? 'Trả hàng COD, có thể đã hoàn tay' : codReturn ? 'Trả hàng COD' : r.kind && r.kind !== 'END_CUSTOMER' ? refundKindLabel(r.kind) : refundReasonLabel(r.reason)}
+        {!undecided && ` · ${manual ? 'Chuyển khoản tay' : 'Ví Tubu'}`}
+        {view === 'UNVERIFIED' && ' · Khách chưa thấy'}
       </div>
 
-      <div className="mt-2 space-y-1 text-sm text-stone-600">
-        {view === 'WALLET' || undecided ? null : needsBankAccount(r) ? (
-          <BankAccountLines refund={r} callContacts={callContacts} />
-        ) : (
-          <>
-            <div>
-              Người nhận:{' '}
-              {r.recipientName ? (
-                <span className="break-words font-medium text-stone-800">{r.recipientName}</span>
-              ) : (
-                <span className="text-stone-500">Chưa có tên</span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span>SĐT:</span>
-              {r.phone ? (
-                <>
-                  <span className="font-medium text-stone-800">{r.phone}</span>
-                  {/* Kế toán nhận SĐT đã che (API), chép số che chỉ gây nhầm. */}
-                  {!r.phone.includes('*') && <CopyButton text={r.phone} label="Chép SĐT" />}
-                </>
-              ) : (
-                <span className="text-warning-fg">Chưa có SĐT</span>
-              )}
-            </div>
-            {r.mustCall && r.phone?.includes('*') && <AskToCall refund={r} callContacts={callContacts} />}
-          </>
-        )}
-        {!undecided && <div>Phương thức: {manual ? 'Chuyển khoản thủ công' : 'Ví Tubu'}</div>}
-      </div>
+      {view !== 'WALLET' && !undecided && (
+        <div className="mt-0.5 text-sm text-stone-600">
+          {needsBankAccount(r) ? (
+            <BankAccountLines refund={r} callContacts={callContacts} />
+          ) : (
+            <>
+              <div>
+                {r.recipientName ? <span className="break-words font-medium text-stone-800">{r.recipientName}</span> : 'Chưa có tên'}
+                {' · '}
+                {r.phone ? <span className="font-medium text-stone-800">{r.phone}</span> : <span className="text-warning-fg">Chưa có SĐT</span>}
+              </div>
+              {r.mustCall && r.phone?.includes('*') && <AskToCall callContacts={callContacts} />}
+            </>
+          )}
+        </div>
+      )}
 
       {view === 'UNVERIFIED' && (
-        <div className="mt-3 space-y-2 border-t border-stone-200 pt-3">
-          {heldReturn ? (
-            <p className="text-xs text-warning-fg">
-              Pancake báo hoàn một phần rồi hoàn cả đơn, trong khi Tubu không có yêu cầu trả hàng nào, nên nhân viên có thể đã hoàn tay một
-              phần tiền. Hệ thống giữ lại cả khoản này; khách chưa thấy. Trừ phần nhân viên đã hoàn tay rồi nhập số còn phải hoàn (
-              {refundNextStep(r)}
-              ); đã hoàn đủ thì bấm &quot;{HELD_DISMISS_LABEL}&quot;.
-            </p>
-          ) : codHand ? (
-            <p className="text-xs text-warning-fg">
-              Đơn COD đã giao rồi bị hoàn, hệ thống chưa rõ hãng vận chuyển đã thu tiền chưa; Pancake còn báo hoàn một phần trong khi Tubu không có
-              yêu cầu trả hàng nào, nên nhân viên có thể đã hoàn tay một phần. Khách chưa thấy khoản này. Đối chiếu với hãng và nhân viên: đã thu COD thì
-              trừ phần đã hoàn tay rồi nhập số còn phải hoàn ({refundNextStep(r)}); hãng chưa thu hoặc đã hoàn tay đủ thì bấm &quot;{COD_DISMISS_LABEL}&quot;.
-            </p>
-          ) : codReturn ? (
-            <p className="text-xs text-warning-fg">
-              Đơn COD đã giao rồi bị hoàn, hệ thống chưa rõ hãng vận chuyển đã thu tiền của khách chưa. Khách chưa thấy khoản này. Đối
-              chiếu với hãng: đã thu COD thì xác nhận số hoàn (
-              {r.userId === null
-                ? `đơn CTV lên hộ: ${COD_END_CUSTOMER_NEXT}`
-                : 'khách chưa được báo, liên hệ khách để chọn nhận về Ví hay ngân hàng'}
-              ); hãng chưa thu thì bấm &quot;
-              {COD_DISMISS_LABEL}&quot;.
-            </p>
-          ) : (
-            <p className="text-xs text-warning-fg">
-              Pancake báo khách đã trả nhiều hơn tổng đơn. Khách chưa thấy khoản này. Đối chiếu sao kê: đúng là khách chuyển dư thì
-              xác nhận số dư thực nhận (
-              {r.userId === null
-                ? 'đơn CTV lên hộ: khách cuối không được báo, Tubu chuyển khoản tay theo SĐT'
-                : 'khách được báo để chọn nhận về Ví hay ngân hàng'}
-              ); cùng một lần chuyển hoặc nhân viên sửa đơn trên Pancake thì bấm &quot;{DISMISS_LABEL}&quot;.
-            </p>
-          )}
+        <div className="mt-1 space-y-2">
+          <p className="text-xs font-medium text-warning-fg">
+            {heldReturn
+              ? 'Trừ phần nhân viên đã hoàn tay'
+              : codHand
+              ? 'Đối chiếu hãng, trừ phần đã hoàn tay'
+              : codReturn
+              ? 'Hỏi hãng vận chuyển đã thu COD chưa'
+              : 'Đối chiếu sao kê trước khi xác nhận'}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex w-full items-center gap-1.5 text-xs text-stone-700 sm:w-auto">
-              <span className="shrink-0">{codReturn || heldReturn ? 'Số tiền hoàn cho khách' : 'Số tiền dư thực nhận'}</span>
+              <span className="shrink-0">{heldReturn || codHand ? 'Còn phải hoàn' : codReturn ? 'Số tiền hoàn' : 'Tiền dư thực nhận'}</span>
               <input
                 type="text"
                 name="overpaidAmount"
@@ -687,7 +653,7 @@ export function CustomerRefundRow({
               aria-disabled={deciding || undefined}
               onClick={() => onVerify?.(overpaid)}
             >
-              {heldReturn ? HELD_VERIFY_LABEL : codHand ? COD_HAND_VERIFY_LABEL : codReturn ? COD_VERIFY_LABEL : VERIFY_LABEL}
+              {heldReturn || codReturn ? RETURN_VERIFY_SHORT : VERIFY_LABEL}
             </button>
             <button
               type="button"
@@ -719,28 +685,19 @@ export function CustomerRefundRow({
       )}
 
       {(view === 'PENDING' || view === 'PROCESSING') && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-3">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {recorded ? (
             <span className="text-xs text-stone-500">Đã ghi nhận, đang cập nhật danh sách…</span>
           ) : view === 'PENDING' ? (
-            <>
-              <button type="button" className={BTN_WARNING} onClick={() => onAction('claim')}>
-                Bắt đầu chuyển khoản
-              </button>
-              <span className="text-xs text-stone-500">Khoá nơi nhận trước khi chuyển tiền.</span>
-            </>
+            <button type="button" className={BTN_WARNING} onClick={() => onAction('claim')}>
+              Bắt đầu chuyển khoản
+            </button>
           ) : (
             <>
-              {r.claimedAt && (
-                <span className="w-full text-xs text-stone-500">
-                  Bắt đầu chuyển lúc {fmtDate(r.claimedAt)}
-                  {claimHolderSuffix(r, meId)} — khách không đổi được nơi nhận.
-                </span>
-              )}
-              {from && (
-                <span className="w-full text-xs text-warning-fg">
-                  Chỉ {from.holder} được xác nhận hoặc trả về hàng chờ. Chắc chắn {from.holder} không chuyển nữa thì tiếp quản
-                  kèm lý do (lưu vào lịch sử đơn).
+              {(r.claimedAt || from) && (
+                <span className="w-full text-xs text-stone-600">
+                  {r.claimedAt && `Bắt đầu chuyển ${fmtDate(r.claimedAt)}${from ? '' : claimHolderSuffix(r, meId)}`}
+                  {from && <span className="font-medium text-warning-fg">{r.claimedAt ? ' · ' : ''}{from.holder} đang giữ</span>}
                 </span>
               )}
               <button type="button" className={BTN_WARNING} onClick={() => onAction('paid')}>
@@ -759,11 +716,17 @@ export function CustomerRefundRow({
               )}
             </>
           )}
+          {copy && <CopyButton text={copy.text} label={copy.label} />}
         </div>
       )}
 
+      {view === 'COMPLETED' && copy && (
+        <div className="mt-2">
+          <CopyButton text={copy.text} label={copy.label} />
+        </div>
+      )}
       {r.status === 'COMPLETED' && (
-        <div className="mt-2 space-y-0.5 border-t border-stone-200 pt-2 text-xs text-stone-500">
+        <div className="mt-1 space-y-0.5 text-xs text-stone-600">
           {r.completedAt && (
             <div>
               {manual ? 'Đã chuyển lúc' : 'Hoàn lúc'}: {fmtDate(r.completedAt)}
@@ -799,49 +762,31 @@ export function CustomerRefundRow({
 }
 
 /** Người bị che SĐT không tự gọi được: nói nhờ ai gọi (tra khách bằng mã đơn) và ai nhập tài khoản. */
-function AskToCall({ refund: r, callContacts = [] }: { refund: AdminCustomerRefund; callContacts?: string[] }) {
+function AskToCall({ callContacts = [] }: { callContacts?: string[] }) {
   const who = callContacts.length > 0 ? `${callContacts.join(', ')} (CSKH)` : 'quản trị viên';
-  return (
-    <div className="break-words text-stone-800">
-      Nhờ {who} gọi khách theo mã đơn {r.orderCode} để hỏi tài khoản nhận, rồi quản trị viên nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.
-    </div>
-  );
+  return <div className="break-words text-stone-800">Nhờ {who} gọi khách hỏi tài khoản nhận.</div>;
 }
 
 function BankAccountLines({ refund: r, callContacts }: { refund: AdminCustomerRefund; callContacts?: string[] }) {
   if (!r.bankAccountNo && r.mustCall) {
     return (
       <div className="text-warning-fg">
-        Khách đặt không đăng nhập nên không tự chọn nơi nhận được.
-        {r.phone?.includes('*') ? (
-          <AskToCall refund={r} callContacts={callContacts} />
-        ) : (
-          <div className="text-stone-800">Gọi {r.phone} để hỏi tài khoản nhận, nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.</div>
-        )}
+        Khách không đăng nhập, chưa có nơi nhận.
+        {r.phone?.includes('*') ? <AskToCall callContacts={callContacts} /> : <div className="text-stone-800">Gọi {r.phone} hỏi tài khoản nhận.</div>}
       </div>
     );
   }
   if (!r.bankAccountNo) {
     return (
       <div className="text-warning-fg">
-        Khách chưa chọn nơi nhận. Khách tự chọn ở chi tiết đơn; nếu khách gửi tài khoản qua hỗ trợ, nhập khi bấm &quot;Bắt đầu chuyển khoản&quot;.
-        {r.mustCall === undefined && r.phone && <div className="text-stone-800">Khách đặt không đăng nhập, gọi {r.phone} để hỏi tài khoản nhận.</div>}
+        Khách chưa chọn nơi nhận.
+        {r.mustCall === undefined && r.phone && <div className="text-stone-800">Khách không đăng nhập: gọi {r.phone} hỏi.</div>}
       </div>
     );
   }
   return (
-    <>
-      <div>
-        Ngân hàng: <span className="break-words font-medium text-stone-800">{r.bankName || 'Chưa ghi tên ngân hàng'}</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span>Số tài khoản:</span>
-        <span className="break-all font-medium text-stone-800">{r.bankAccountNo}</span>
-        <CopyButton text={r.bankAccountNo} label="Chép STK" />
-      </div>
-      <div>
-        Chủ tài khoản: <span className="break-words font-medium text-stone-800">{r.bankAccountName || 'Chưa có tên'}</span>
-      </div>
-    </>
+    <div className="break-words font-medium text-stone-800">
+      {r.bankName || 'Chưa ghi tên ngân hàng'} · <span className="break-all">{r.bankAccountNo}</span> · {r.bankAccountName || 'Chưa có tên'}
+    </div>
   );
 }

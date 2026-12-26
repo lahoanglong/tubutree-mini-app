@@ -106,7 +106,7 @@ const holdOverview = (g: { promise: Promise<void> }) => {
   };
 };
 
-describe('Lập phiếu đối soát', () => {
+describe('Lập phiếu', () => {
   it('chạm đúp cùng một khung hình chỉ lập một phiếu; nút của mọi gian hàng aria-disabled, không disabled', async () => {
     const g = gate();
     routes['/admin/merchant-fulfilment/payouts'] = async () => {
@@ -114,12 +114,12 @@ describe('Lập phiếu đối soát', () => {
       return json(200, { ...PAYOUT, id: 'mp2' });
     };
     const c = await mount();
-    const [first, second] = buttons(c, 'Lập phiếu đối soát');
+    const [first, second] = buttons(c, 'Lập phiếu');
     first!.focus();
     await tap(first!, first!);
     await flush(1);
     expect(creates()).toBe(1);
-    expect(aria(buttons(c, 'Lập phiếu đối soát')[0]!)).toEqual({ busy: 'true', disabled: 'true', dom: false });
+    expect(aria(buttons(c, 'Lập phiếu')[0]!)).toEqual({ busy: 'true', disabled: 'true', dom: false });
     expect(aria(second!).disabled).toBe('true');
     expect(aria(second!).dom).toBe(false);
     click(second!);
@@ -133,15 +133,15 @@ describe('Lập phiếu đối soát', () => {
     const g = gate();
     holdOverview(g);
     const c = await mount();
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    click(buttons(c, 'Lập phiếu')[0]!);
     await flush();
     expect(overviewGets()).toBe(2);
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    click(buttons(c, 'Lập phiếu')[0]!);
     await flush(2);
     expect(creates()).toBe(1);
     g.resolve();
     await flush();
-    expect(aria(buttons(c, 'Lập phiếu đối soát')[0]!).disabled).toBeNull();
+    expect(aria(buttons(c, 'Lập phiếu')[0]!).disabled).toBeNull();
   });
 
   it('tổng quan không bao giờ về: còn bận ở 3,5 giây, nhả sau hạn 4 giây', async () => {
@@ -149,12 +149,12 @@ describe('Lập phiếu đối soát', () => {
     let loads = 0;
     routes['/admin/merchant-fulfilment/overview'] = () => (++loads > 1 ? new Promise<Response>(() => {}) : json(200, OVERVIEW));
     const c = await mount();
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    click(buttons(c, 'Lập phiếu')[0]!);
     await advance(3_500);
-    expect(aria(buttons(c, 'Lập phiếu đối soát')[0]!).disabled).toBe('true');
+    expect(aria(buttons(c, 'Lập phiếu')[0]!).disabled).toBe('true');
     await advance(700);
-    expect(aria(buttons(c, 'Lập phiếu đối soát')[0]!).disabled).toBeNull();
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    expect(aria(buttons(c, 'Lập phiếu')[0]!).disabled).toBeNull();
+    click(buttons(c, 'Lập phiếu')[0]!);
     await advance(50);
     expect(creates()).toBe(2);
   });
@@ -165,12 +165,12 @@ describe('Lập phiếu đối soát', () => {
     routes['/admin/merchant-fulfilment/payouts'] = () => json(status, { message: 'Bảng kê vừa đổi, xem lại tổng tiền trước khi lập phiếu.' });
     const c = await mount();
     const before = payoutGets();
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    click(buttons(c, 'Lập phiếu')[0]!);
     await flush();
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Bảng kê vừa đổi');
     expect(overviewGets()).toBe(2);
     expect(payoutGets()).toBe(before + 1);
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    click(buttons(c, 'Lập phiếu')[0]!);
     await flush(2);
     expect(creates()).toBe(1);
     g.resolve();
@@ -181,12 +181,12 @@ describe('Lập phiếu đối soát', () => {
   it('lỗi 500: nhắc tải lại trang, màn không tự tải lại danh sách, nhả khoá ngay', async () => {
     routes['/admin/merchant-fulfilment/payouts'] = () => json(500, { message: 'Máy chủ đang bận' });
     const c = await mount();
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    click(buttons(c, 'Lập phiếu')[0]!);
     await flush();
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Tải lại trang để xem trạng thái hiện tại');
     expect(overviewGets()).toBe(1);
-    expect(aria(buttons(c, 'Lập phiếu đối soát')[0]!).disabled).toBeNull();
-    click(buttons(c, 'Lập phiếu đối soát')[0]!);
+    expect(aria(buttons(c, 'Lập phiếu')[0]!).disabled).toBeNull();
+    click(buttons(c, 'Lập phiếu')[0]!);
     await flush();
     expect(creates()).toBe(2);
   });

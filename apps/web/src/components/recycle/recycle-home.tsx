@@ -10,7 +10,8 @@ import { wasteCatalogueQuery, wasteMeQuery, wasteRequestsQuery } from '@tubutree
 import { wasteCollectGuideOn, wasteRepeatOn } from '@tubutree/app-core/refill/refill-api';
 import { wasteCollectGuide } from '@tubutree/app-core/waste-collect-guide';
 import { lastCompletedRequest } from '@tubutree/app-core/refill/repeat-waste';
-import { pendingPointsBalanceLine, timelineCaption, wasteGuestCopy, wasteIntroCopy, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
+import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
+import { pendingPointsBalanceLine, timelineCaption, wasteGiftLinks, wasteGuestCopy, wasteIntroCopy, wasteRulesSheetCopy } from '@tubutree/app-core/waste-copy';
 import { rewardsQuery } from '@tubutree/app-core/queries/loyalty';
 import { friendlyError as errText } from '@/lib/friendly-error';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -27,7 +28,6 @@ import { skin } from '@/components/pro-shared/mini-skin';
 import { AuthLoading, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { Badge } from '@/components/ui/badge';
-import { RecycleRewardsNavPills } from '@/components/ui/ecosystem-nav-pills';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -75,7 +75,6 @@ function Shell({ children, showHistory = false }: { children: ReactNode; showHis
           ) : undefined
         }
       />
-      <RecycleRewardsNavPills />
       {children}
       {footer}
     </main>
@@ -83,6 +82,17 @@ function Shell({ children, showHistory = false }: { children: ReactNode; showHis
 }
 
 const RULES_HREF = '/doi-rac/quy-dinh';
+
+/** Lối sang quà, kể cả khi chương trình tạm dừng hay phần Đổi rác lỗi (quà nằm ở API khác); `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản. */
+function GiftLinks({ giftNames, mine = true, children }: { giftNames?: string; mine?: boolean; children?: ReactNode }) {
+  return (
+    <div className={`divide-y divide-stone-200 ${skin.plain} max-md:divide-y-0`}>
+      <RecycleLinkRow bare href={offersTabHref('/uu-dai', 'rewards')} title={wasteGiftLinks.redeem} subtitle={giftNames || undefined} />
+      {mine && <RecycleLinkRow bare href="/kho-qua/cua-toi" title={wasteGiftLinks.mine} />}
+      {children}
+    </div>
+  );
+}
 
 /**
  * Khối "Cách đổi" (như Mini `HowTo`): tiêu đề + nút "ⓘ Thể lệ" mở sheet, dải 3 bước có biểu tượng, rồi nút chính (nếu có).
@@ -268,12 +278,20 @@ export function RecycleHome() {
     );
   }
   if (phase === 'guest') {
-    if (cfg.isLoaded && !cfg.waste.enabled) return <Shell><NoticeCard text={PAUSED_TEXT} /></Shell>;
+    if (cfg.isLoaded && !cfg.waste.enabled) {
+      return (
+        <Shell>
+          <NoticeCard text={PAUSED_TEXT} />
+          <GiftLinks mine={false} />
+        </Shell>
+      );
+    }
     const guestItems = catalogueQ.data?.filter((i) => i.status !== 'HIDDEN').sort((a, b) => a.sortOrder - b.sortOrder);
     return (
       <Shell>
         <GuestWhyNote />
         <GuestOverview items={catalogueQ.isError ? [] : guestItems} />
+        <GiftLinks mine={false} />
         <GuestLogin />
       </Shell>
     );
@@ -290,7 +308,14 @@ export function RecycleHome() {
       </Shell>
     );
   }
-  if (meQ.isError || !me) return <Shell><ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} /></Shell>;
+  if (meQ.isError || !me) {
+    return (
+      <Shell>
+        <ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} />
+        <GiftLinks />
+      </Shell>
+    );
+  }
 
   const openRequests = <RequestsBlock me={me} />;
   const openRequestsStacked = <RequestsBlock me={me} stacked />;
@@ -313,9 +338,7 @@ export function RecycleHome() {
         {deskRow && <div className={skin.card}>{deskRow}</div>}
         <NoticeCard text={PAUSED_TEXT} />
         {openRequests}
-        <div className={skin.plain}>
-          <RecycleLinkRow bare href="/kho-qua" title="Kho quà" />
-        </div>
+        <GiftLinks />
       </Shell>
     );
   }
@@ -326,6 +349,7 @@ export function RecycleHome() {
         {deskRow && <div className={skin.card}>{deskRow}</div>}
         <GuestWhyNote />
         <GuestOverview items={catalogueQ.isError ? [] : guestItems} />
+        <GiftLinks />
         <GuestLogin />
       </Shell>
     );
@@ -337,6 +361,7 @@ export function RecycleHome() {
         {deskRow && <div className={skin.card}>{deskRow}</div>}
         <WebRecyclePhoneCard />
         <GuestOverview items={catalogueQ.isError ? [] : publicItems} />
+        <GiftLinks />
       </Shell>
     );
   }
@@ -346,6 +371,7 @@ export function RecycleHome() {
         {deskRow && <div className={skin.card}>{deskRow}</div>}
         <NoticeCard text={BLOCKED_TEXT} />
         {openRequests}
+        <GiftLinks />
       </Shell>
     );
   }
@@ -410,10 +436,7 @@ export function RecycleHome() {
         <div data-recycle-col="side" className="contents lg:flex lg:flex-col lg:gap-4">
           <ItemList items={items} />
 
-          <div className={`divide-y divide-stone-200 ${skin.plain} max-md:divide-y-0`}>
-            <RecycleLinkRow bare href="/kho-qua" title="Kho quà" subtitle={giftNames || undefined} />
-            {methods.length === 0 && <RecycleLinkRow bare href={RULES_HREF} title="Thể lệ chương trình" />}
-          </div>
+          <GiftLinks giftNames={giftNames}>{methods.length === 0 && <RecycleLinkRow bare href={RULES_HREF} title="Thể lệ chương trình" />}</GiftLinks>
         </div>
       </div>
     </Shell>

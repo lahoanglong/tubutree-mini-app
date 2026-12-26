@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StaffRosterTab } from './staff-roster-tab';
 import { answerAsk, answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { rowAction } from '@/test-utils/row-action';
 
 let mounted: Rendered[] = [];
 const mount = (ui: Parameters<typeof render>[0]) => {
@@ -42,6 +43,16 @@ function stub(over: { list?: unknown; listStatus?: number; revoke?: unknown; gra
   };
 }
 
+/** Biểu mẫu nằm trong ngăn "Thêm người"; ngăn đang đóng thì mở. */
+const form = (c: HTMLElement) => {
+  if (!document.querySelector('form')) click(byText(c, 'button', 'Thêm người'));
+  return document.querySelector('form')!;
+};
+const permDrawer = (c: HTMLElement, name: string) => {
+  click(c.querySelector(`[aria-label="Nhóm việc · ${name}"]`));
+  return document.querySelector<HTMLElement>('[role=dialog]')!;
+};
+
 describe('StaffRosterTab (Nhân sự)', () => {
   it('liệt kê thành viên, vai trò và lời mời chờ mở app', async () => {
     stub();
@@ -59,18 +70,18 @@ describe('StaffRosterTab (Nhân sự)', () => {
     stub();
     const { container } = mount(<StaffRosterTab meId="u2" />);
     await flush();
-    expect(container.querySelector('[aria-label="Thu hồi · 0922222222"]')).toBeNull();
+    expect(rowAction(container, 'Thu hồi · 0922222222')).toBeNull();
     expect(container.textContent).toContain('(bạn)');
-    expect(container.querySelector('[aria-label="Thu hồi · Lan"]')).not.toBeNull();
+    expect(rowAction(container, 'Thu hồi · Lan')).not.toBeNull();
   });
 
   it('nút Lưu quyền khoá tới khi SĐT hợp lệ; cấp STAFF gửi đúng body, báo "sẽ áp khi họ mở app"', async () => {
     const api = stub();
     const { container } = mount(<StaffRosterTab />);
     await flush();
-    const save = byText(container, 'button', 'Lưu quyền') as HTMLButtonElement;
+    const save = byText(form(container), 'button', 'Lưu quyền') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    typeInto(container.querySelector('input[type=tel]'), '0944444444');
+    typeInto(form(container).querySelector('input[type=tel]'), '0944444444');
     expect(save.disabled).toBe(false);
     click(save);
     await flush();
@@ -85,15 +96,15 @@ describe('StaffRosterTab (Nhân sự)', () => {
     const api = stub();
     const { container } = mount(<StaffRosterTab />);
     await flush();
-    typeInto(container.querySelector('input[type=tel]'), '0944444444');
-    click(byText(container, 'button', 'Quản trị'));
-    click(byText(container, 'button', 'Lưu quyền'));
+    typeInto(form(container).querySelector('input[type=tel]'), '0944444444');
+    click(byText(form(container), 'button', 'Quản trị'));
+    click(byText(form(container), 'button', 'Lưu quyền'));
     await flush();
     expect(confirmDialog()?.textContent).toContain('cấp quyền ADMIN (toàn quyền quản trị) cho SĐT 0944444444');
     answerConfirm(false);
     await flush();
     expect(api.posts('/admin/staff/grant')).toHaveLength(0);
-    click(byText(container, 'button', 'Lưu quyền'));
+    click(byText(form(container), 'button', 'Lưu quyền'));
     await flush();
     expect(api.posts('/admin/staff/grant')).toHaveLength(0);
     answerAsk('Quản lý mới');
@@ -105,9 +116,12 @@ describe('StaffRosterTab (Nhân sự)', () => {
     const api = stub();
     const { container } = mount(<StaffRosterTab />);
     await flush();
-    const memberList = container.querySelector('ul')!;
+    // Nhóm đang có đọc được ngay trên thẻ, không phải mở ngăn.
+    expect(container.querySelector('li')!.textContent).toContain('0911111111 · Kho');
+    expect(container.querySelectorAll('ul:first-of-type [aria-label^="Nhóm việc · "]')).toHaveLength(2);
+    expect(container.querySelector('[aria-label="Nhóm việc · 0922222222"]')).toBeNull();
+    const memberList = permDrawer(container, 'Lan');
     expect(memberList.querySelectorAll('fieldset')).toHaveLength(1);
-    expect(container.textContent).toContain('Quản trị thấy và làm được mọi việc.');
     const boxes = [...memberList.querySelectorAll<HTMLInputElement>('fieldset input[type=checkbox]')];
     expect(boxes.map((b) => b.checked)).toEqual([false, true, false, false]);
     const save = byText(memberList, 'button', 'Lưu nhóm việc') as HTMLButtonElement;
@@ -116,6 +130,7 @@ describe('StaffRosterTab (Nhân sự)', () => {
     expect((byText(memberList, 'button', 'Lưu nhóm việc') as HTMLButtonElement).disabled).toBe(false);
     click(byText(memberList, 'button', 'Lưu nhóm việc'));
     await flush();
+    expect(confirmDialog()!.textContent).toContain('Thêm Chăm sóc khách: đơn, đổi trả');
     answerAsk('Chuyển sang chăm sóc khách');
     await flush();
     expect(JSON.parse(api.puts('/admin/users/u1/staff-permissions')[0]!.init!.body as string)).toEqual({ permissions: ['KHO', 'CSKH'], reason: 'Chuyển sang chăm sóc khách' });
@@ -125,12 +140,12 @@ describe('StaffRosterTab (Nhân sự)', () => {
     const api = stub();
     const { container } = mount(<StaffRosterTab />);
     await flush();
-    click(container.querySelector('[aria-label="Thu hồi · Lan"]'));
+    click(rowAction(container, 'Thu hồi · Lan'));
     await flush();
     answerConfirm(false);
     await flush();
     expect(api.posts('/admin/staff/revoke')).toHaveLength(0);
-    click(container.querySelector('[aria-label="Thu hồi · Lan"]'));
+    click(rowAction(container, 'Thu hồi · Lan'));
     await flush();
     answerConfirm(true);
     await flush();
@@ -138,15 +153,15 @@ describe('StaffRosterTab (Nhân sự)', () => {
     answerAsk('Nghỉ việc');
     await flush();
     expect(JSON.parse(api.posts('/admin/staff/revoke')[0]!.init!.body as string)).toEqual({ phone: '0911111111', reason: 'Nghỉ việc' });
-    expect(container.textContent).toContain('Đã thu hồi quyền.');
+    expect(container.textContent).toContain('Đã thu hồi quyền của Lan.');
     // D7-15: huỷ lời mời cũng hỏi lại (người được mời phải mời lại từ đầu).
-    click(container.querySelector('[aria-label="Thu hồi lời mời · 0933333333"]'));
+    click(rowAction(container, 'Thu hồi · 0933333333'));
     await flush();
     expect(confirmDialog()?.textContent).toContain('0933333333');
     answerConfirm(false);
     await flush();
     expect(api.posts('/admin/staff/revoke')).toHaveLength(1);
-    click(container.querySelector('[aria-label="Thu hồi lời mời · 0933333333"]'));
+    click(rowAction(container, 'Thu hồi · 0933333333'));
     await flush();
     answerAsk('Nhập nhầm số');
     await flush();
@@ -157,12 +172,13 @@ describe('StaffRosterTab (Nhân sự)', () => {
     stub({ revoke: { revoked: 1, downgraded: true, storeBlocked: true } });
     const { container } = mount(<StaffRosterTab />);
     await flush();
-    click(container.querySelector('[aria-label="Thu hồi · Lan"]'));
+    click(rowAction(container, 'Thu hồi · Lan'));
     await flush();
     answerAsk('Nghỉ việc');
     await flush();
     expect(container.textContent).toContain('gian hàng đối tác của người này còn việc dở');
-    expect(container.textContent).not.toContain('Đã thu hồi quyền.');
+    expect(container.textContent).toContain('Lan: Đã gỡ quyền');
+    expect(container.textContent).not.toContain('Đã thu hồi quyền');
   });
 
   it('rỗng và lỗi tải', async () => {
@@ -178,28 +194,31 @@ describe('StaffRosterTab (Nhân sự)', () => {
   });
 
   describe('thêm lại SĐT của người đã là nhân viên (máy chủ thay nhóm cũ bằng nhóm vừa chọn)', () => {
-    const hint = (container: HTMLElement) => container.querySelector('form')!.textContent ?? '';
+    const hint = (container: HTMLElement) => form(container).textContent ?? '';
 
     it('gõ SĐT của nhân viên đang có: hiện nhóm đang có và nói lưu sẽ thay; SĐT lạ thì giữ dòng gợi ý chung', async () => {
       stub();
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      expect(hint(container)).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân');
-      typeInto(container.querySelector('input[type=tel]'), '0911111111');
+      typeInto(form(container).querySelector('input[type=tel]'), '0911111111');
       expect(hint(container)).toContain('(nhóm: Kho)');
       expect(hint(container)).toContain('thay bằng nhóm đã chọn');
       expect(hint(container)).not.toContain('chỉ dùng quầy thu ngân');
-      typeInto(container.querySelector('input[type=tel]'), '0944444444');
-      expect(hint(container)).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân');
+      typeInto(form(container).querySelector('input[type=tel]'), '0944444444');
+      expect(hint(container)).not.toContain('nhóm: Kho');
+      click(byText(form(container), 'button', 'Lưu quyền'));
+      await flush();
+      expect(confirmDialog()!.textContent).toContain('Không chọn nhóm: chỉ dùng quầy thu ngân');
+      answerConfirm(false);
     });
 
     it('vai trò không đổi mà nhóm đã đổi ngay: báo "Đã đổi nhóm việc của <SĐT> thành ...", không hứa "sẽ áp khi họ mở app"', async () => {
       stub({ grant: { granted: 'STAFF', applied: false, permissionsChanged: true } });
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      typeInto(container.querySelector('input[type=tel]'), '0911111111');
-      click(byText(container.querySelector('[aria-label="Nhóm việc cho người mới"]') as HTMLElement, 'button', 'Chăm sóc khách'));
-      click(byText(container, 'button', 'Lưu quyền'));
+      typeInto(form(container).querySelector('input[type=tel]'), '0911111111');
+      click(byText(form(container).querySelector('[aria-label="Nhóm việc cho người mới"]') as HTMLElement, 'button', 'Chăm sóc khách'));
+      click(byText(form(container), 'button', 'Lưu quyền'));
       await flush();
       answerAsk('Cấp lại quyền');
       await flush();
@@ -211,8 +230,8 @@ describe('StaffRosterTab (Nhân sự)', () => {
       stub({ grant: { granted: 'STAFF', applied: false, permissionsChanged: false } });
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      typeInto(container.querySelector('input[type=tel]'), '0911111111');
-      click(byText(container, 'button', 'Lưu quyền'));
+      typeInto(form(container).querySelector('input[type=tel]'), '0911111111');
+      click(byText(form(container), 'button', 'Lưu quyền'));
       await flush();
       answerAsk('Cấp lại quyền');
       await flush();
@@ -224,8 +243,8 @@ describe('StaffRosterTab (Nhân sự)', () => {
       stub({ grant: { granted: 'STAFF', applied: false, permissionsChanged: false } });
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      typeInto(container.querySelector('input[type=tel]'), '0944444444');
-      click(byText(container, 'button', 'Lưu quyền'));
+      typeInto(form(container).querySelector('input[type=tel]'), '0944444444');
+      click(byText(form(container), 'button', 'Lưu quyền'));
       await flush();
       answerAsk('Cấp lại quyền');
       await flush();
@@ -236,7 +255,7 @@ describe('StaffRosterTab (Nhân sự)', () => {
       stub();
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      typeInto(container.querySelector('input[type=tel]'), '0933333333');
+      typeInto(form(container).querySelector('input[type=tel]'), '0933333333');
       expect(hint(container)).toContain('Lời mời đang chờ (nhóm: Kế toán)');
       expect(hint(container)).toContain('Không chọn: giữ nguyên');
       expect(hint(container)).not.toContain('chỉ dùng quầy thu ngân');
@@ -248,34 +267,34 @@ describe('StaffRosterTab (Nhân sự)', () => {
       const api = stub();
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      const form = container.querySelector('form')!;
-      const group = form.querySelector('[role=group][aria-label="Nhóm việc cho người mới"]')!;
+      const group = form(container).querySelector('[role=group][aria-label="Nhóm việc cho người mới"]')!;
       expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Chăm sóc khách', 'Kho', 'Nội dung và khuyến mãi', 'Kế toán']);
-      typeInto(container.querySelector('input[type=tel]'), '0944444444');
+      typeInto(form(container).querySelector('input[type=tel]'), '0944444444');
       click(byText(group, 'button', 'Kho'));
       click(byText(group, 'button', 'Chăm sóc khách'));
       expect(byText(group, 'button', 'Kho')!.getAttribute('aria-pressed')).toBe('true');
-      click(byText(container, 'button', 'Lưu quyền'));
+      click(byText(form(container), 'button', 'Lưu quyền'));
       await flush();
       answerAsk('Kho mới');
       await flush();
       expect(JSON.parse(api.posts('/admin/staff/grant')[0]!.init!.body as string)).toEqual({ phone: '0944444444', role: 'STAFF', permissions: ['KHO', 'CSKH'], reason: 'Kho mới' });
       // Gửi xong thì chọn lại từ đầu, không kéo nhóm của người trước sang người sau.
-      expect([...form.querySelectorAll('[aria-label="Nhóm việc cho người mới"] button[aria-pressed=true]')]).toHaveLength(0);
+      expect(document.querySelector('form')).toBeNull();
+      expect([...form(container).querySelectorAll('[aria-label="Nhóm việc cho người mới"] button[aria-pressed=true]')]).toHaveLength(0);
 
-      typeInto(container.querySelector('input[type=tel]'), '0955555555');
-      click(byText(form, 'button', 'Quản trị'));
-      expect(form.querySelector('[aria-label="Nhóm việc cho người mới"]')).toBeNull();
+      typeInto(form(container).querySelector('input[type=tel]'), '0955555555');
+      click(byText(form(container), 'button', 'Quản trị'));
+      expect(form(container).querySelector('[aria-label="Nhóm việc cho người mới"]')).toBeNull();
     });
 
     it('đã chọn nhóm rồi đổi sang Quản trị: nhóm không đi theo lời cấp ADMIN', async () => {
       const api = stub();
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      typeInto(container.querySelector('input[type=tel]'), '0944444444');
-      click(byText(container.querySelector('form')!, 'button', 'Kho'));
-      click(byText(container.querySelector('form')!, 'button', 'Quản trị'));
-      click(byText(container, 'button', 'Lưu quyền'));
+      typeInto(form(container).querySelector('input[type=tel]'), '0944444444');
+      click(byText(form(container), 'button', 'Kho'));
+      click(byText(form(container), 'button', 'Quản trị'));
+      click(byText(form(container), 'button', 'Lưu quyền'));
       await flush();
       answerAsk('Quản lý mới');
       await flush();
@@ -286,7 +305,8 @@ describe('StaffRosterTab (Nhân sự)', () => {
       const api = stub();
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      const invites = container.querySelector('section[aria-label="Chờ mở app"]')!;
+      expect(container.querySelector('section[aria-label="Chờ mở app"]')!.textContent).toContain('Kế toán');
+      const invites = permDrawer(container, '0933333333');
       const boxes = [...invites.querySelectorAll<HTMLInputElement>('fieldset input[type=checkbox]')];
       expect(boxes.map((b) => b.checked)).toEqual([false, false, false, true]);
       click(boxes[1]!);
@@ -295,7 +315,7 @@ describe('StaffRosterTab (Nhân sự)', () => {
       answerAsk('Đổi nhóm của lời mời');
       await flush();
       expect(JSON.parse(api.posts('/admin/staff/grant')[0]!.init!.body as string)).toEqual({ phone: '0933333333', role: 'STAFF', permissions: ['KE_TOAN', 'KHO'], reason: 'Đổi nhóm của lời mời' });
-      expect(invites.textContent).toContain('Họ nhận đúng nhóm này khi mở app');
+      expect(invites.textContent).toContain('Đã lưu nhóm việc của lời mời.');
     });
 
     it('lời mời hiện hạn (ngày giờ Việt Nam) và nút Thu hồi; lời mời cũ chưa có hạn thì không hiện dòng hạn', async () => {
@@ -309,14 +329,14 @@ describe('StaffRosterTab (Nhân sự)', () => {
       const items = [...container.querySelectorAll('section[aria-label="Chờ mở app"] > ul > li')];
       expect(items[0]!.textContent).toContain('Hết hạn 10/10/2026');
       expect(items[1]!.textContent).not.toContain('Hết hạn');
-      expect(byText(items[0] as HTMLElement, 'button', 'Thu hồi')).not.toBeNull();
+      expect(rowAction(container, 'Thu hồi · 0933333333')).not.toBeNull();
     });
 
     it('lời mời ADMIN không có ô chọn nhóm', async () => {
       stub({ list: { members: [], pendingInvites: [{ phone: '0966666666', role: 'ADMIN', staffPermissions: [], createdAt: '2026-10-02T00:00:00Z' }] } });
       const { container } = mount(<StaffRosterTab />);
       await flush();
-      expect(container.querySelector('section[aria-label="Chờ mở app"] fieldset')).toBeNull();
+      expect(container.querySelector('[aria-label^="Nhóm việc · "]')).toBeNull();
       expect(container.textContent).toContain('0966666666');
     });
   });

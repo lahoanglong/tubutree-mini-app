@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PayrollAdminTab } from './payroll-admin-tab';
 import { flush, render, type Rendered } from '@/test-utils/dom';
+import { menuItem } from '@/test-utils/row-action';
 import { currentVnYearMonth } from '@/lib/week';
 
 let mounted: Rendered[] = [];
@@ -32,8 +33,11 @@ function stub(caps: { restricted: boolean; isSuperAdmin: boolean }) {
 }
 
 const MONEY_LABELS = ['Đơn giá', 'Thưởng/phạt', 'Chốt', 'Ghi đã trả lương', 'Mở lại'];
+/** Mọi nút của một việc: trên thẻ lẫn trong menu "⋯" của từng người. */
 function buttons(container: HTMLElement, label: string) {
-  return [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.getAttribute('aria-label')?.startsWith(`${label} ·`));
+  const onCards = [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.getAttribute('aria-label')?.startsWith(`${label} ·`));
+  const inMenus = [...container.querySelectorAll('[aria-label^="Việc khác"]')].map((t) => menuItem(t, label)).filter((b) => b !== null);
+  return [...onCards, ...inMenus];
 }
 
 describe('PayrollAdminTab: nút tiền lương theo quyền super admin', () => {

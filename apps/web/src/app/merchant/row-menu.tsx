@@ -9,6 +9,12 @@ export interface RowMenuItem {
   onSelect: () => void;
   tone?: 'danger';
   disabled?: boolean;
+  /** Lý do khoá, hiện khi rê chuột vào mục `disabled`. */
+  hint?: string;
+  /** Lệnh của chính mục này đang chạy. */
+  busy?: boolean;
+  /** Tạm chưa bấm được vì có lệnh đang chạy: báo bằng aria-disabled, bấm không làm gì. */
+  blocked?: boolean;
 }
 
 const GAP = 4;
@@ -21,7 +27,7 @@ const GAP = 4;
  */
 export function RowMenu({ label, items, showLabel = false }: { label: string; items: RowMenuItem[]; /** Nút hiện chữ `label` thay cho "⋯" (thanh công cụ). */ showLabel?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -39,11 +45,13 @@ export function RowMenu({ label, items, showLabel = false }: { label: string; it
     }
     const rect = triggerRef.current.getBoundingClientRect();
     const height = menuRef.current?.offsetHeight ?? 0;
+    const { clientWidth } = document.documentElement;
     const roomBelow = window.innerHeight - rect.bottom;
-    const opensDown = roomBelow >= height + GAP || rect.top < height + GAP;
+    const opensDown = roomBelow >= height + GAP || (rect.top < height + GAP && roomBelow >= rect.top);
     setPos({
-      top: opensDown ? rect.bottom + GAP : rect.top - height - GAP,
-      right: document.documentElement.clientWidth - rect.right,
+      top: opensDown ? rect.bottom + GAP : Math.max(GAP, rect.top - height - GAP),
+      right: Math.min(clientWidth - rect.right, clientWidth - (menuRef.current?.offsetWidth ?? 0) - GAP),
+      maxHeight: (opensDown ? roomBelow : rect.top) - 2 * GAP,
     });
   }, [open]);
 
@@ -58,13 +66,16 @@ export function RowMenu({ label, items, showLabel = false }: { label: string; it
       const target = e.target as Node;
       if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) close();
     };
+    const onScroll = (e: Event) => {
+      if (e.target !== menuRef.current) close();
+    };
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [open]);
 
@@ -89,7 +100,7 @@ export function RowMenu({ label, items, showLabel = false }: { label: string; it
     else if (e.key === 'End') next = list.length - 1;
     if (next === null) return;
     e.preventDefault();
-    list[next]!.focus({ preventScroll: true });
+    list[next]!.focus();
   };
 
   return (
@@ -113,8 +124,8 @@ export function RowMenu({ label, items, showLabel = false }: { label: string; it
             id={menuId}
             role="menu"
             aria-label={label}
-            style={{ position: 'fixed', top: pos?.top ?? 0, right: pos?.right ?? 0, visibility: pos ? 'visible' : 'hidden' }}
-            className="z-50 min-w-40 rounded-card border border-stone-200 bg-stone-0 py-1 shadow-raised"
+            style={{ position: 'fixed', top: pos?.top ?? 0, right: pos?.right ?? 0, maxHeight: pos?.maxHeight, visibility: pos ? 'visible' : 'hidden' }}
+            className="z-50 min-w-40 overflow-y-auto overscroll-contain rounded-card border border-stone-200 bg-stone-0 py-1 shadow-raised"
           >
             {items.map((item) => (
               <button
@@ -122,12 +133,16 @@ export function RowMenu({ label, items, showLabel = false }: { label: string; it
                 type="button"
                 role="menuitem"
                 disabled={item.disabled}
+                title={item.disabled ? item.hint : undefined}
+                aria-busy={item.busy || undefined}
+                aria-disabled={item.blocked || undefined}
                 onClick={() => {
+                  if (item.blocked) return;
                   setOpen(false);
                   triggerRef.current?.focus();
                   item.onSelect();
                 }}
-                className={`flex min-h-[44px] w-full items-center px-3 text-left text-sm hover:bg-stone-50 disabled:opacity-50 sm:min-h-9 ${
+                className={`flex min-h-[44px] w-full items-center px-3 text-left text-sm hover:bg-stone-50 disabled:opacity-50 aria-disabled:opacity-50 sm:min-h-9 ${
                   item.tone === 'danger' ? 'text-danger-fg' : 'text-stone-800'
                 }`}
               >

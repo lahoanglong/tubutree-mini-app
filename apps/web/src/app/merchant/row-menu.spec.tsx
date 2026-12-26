@@ -96,6 +96,15 @@ describe('RowMenu', () => {
     expect(menu()!.style.right).toBe('56px');
   });
 
+  it('nút nằm sát trái: menu dịch sang phải để không bị cắt mép trái', () => {
+    const root = mount([{ label: 'Sửa', onSelect: vi.fn() }]);
+    stubValue(document.documentElement, 'clientWidth', 390);
+    stubValue(HTMLElement.prototype, 'offsetWidth', 160);
+    vi.spyOn(trigger(root), 'getBoundingClientRect').mockReturnValue({ ...rectOf(100, 144), left: 103, right: 147, x: 103 });
+    click(trigger(root));
+    expect(menu()!.style.right).toBe('226px');
+  });
+
   it('gần đáy màn hình: mở lên trên nút thay vì tràn khỏi màn hình', () => {
     const root = mount([{ label: 'Sửa', onSelect: vi.fn() }]);
     stubValue(window, 'innerHeight', 800);
@@ -181,6 +190,24 @@ describe('RowMenu', () => {
       root.querySelector('[data-scroll]')!.dispatchEvent(new Event('scroll'));
     });
     expect(menu()).toBeNull();
+  });
+
+  it('menu dài hơn chỗ trống: mở về phía rộng hơn, cao vừa chỗ và cuộn bên trong mà không tự đóng', () => {
+    const root = mount(Array.from({ length: 19 }, (_, i) => ({ label: `Mục ${i}`, onSelect: vi.fn() })));
+    stubValue(window, 'innerHeight', 800);
+    stubValue(HTMLElement.prototype, 'offsetHeight', 840);
+    const rect = vi.spyOn(trigger(root), 'getBoundingClientRect').mockReturnValue(rectOf(500, 544));
+    click(trigger(root));
+    expect([menu()!.style.top, menu()!.style.maxHeight]).toEqual(['4px', '492px']);
+    expect(menu()!.className).toContain('overflow-y-auto');
+    act(() => {
+      menu()!.dispatchEvent(new Event('scroll'));
+    });
+    expect(menu()).not.toBeNull();
+    click(trigger(root));
+    rect.mockReturnValue(rectOf(200, 244));
+    click(trigger(root));
+    expect([menu()!.style.top, menu()!.style.maxHeight]).toEqual(['248px', '548px']);
   });
 
   it('mục bị khoá (disabled) không gọi onSelect và bị bỏ qua khi di chuyển bằng mũi tên', () => {

@@ -14,6 +14,7 @@ vi.mock('@/components/evidence-upload', () => ({
 
 import { PayrollAdminTab } from './payroll-admin-tab';
 import { answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { rowAction } from '@/test-utils/row-action';
 import { currentVnYearMonth } from '@/lib/week';
 
 // W79B: khoá đồng bộ cho đơn giá, chốt, mở lại, đã trả lương và sửa giờ phiên (Mini ↔ web, W79A).
@@ -97,7 +98,7 @@ const tap = async (...els: HTMLElement[]) => {
     for (const el of els) el.click();
   });
 };
-const q = <T extends HTMLElement = HTMLButtonElement>(root: ParentNode, label: string) => root.querySelector<T>(`[aria-label="${label}"]`)!;
+const q = (root: ParentNode, label: string) => rowAction(root, label)!;
 const accept = () => confirmDialog()!.querySelector<HTMLButtonElement>('[data-confirm="accept"]')!;
 
 describe('PayrollAdminTab: chốt / mở lại / đã trả loại trừ nhau', () => {

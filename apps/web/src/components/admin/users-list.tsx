@@ -18,6 +18,11 @@ function UserPointsCell({ user }: { user: { pointsBalance: number; pointsConvert
   );
 }
 
+function pointsLine(u: AdminUser): string {
+  const pts = pointsSummary(u);
+  return `${formatCount(pts.total)} điểm${pts.convertedNote ? ` (${pts.convertedNote})` : ''}`;
+}
+
 const labelOf = (u: AdminUser) => u.fullName ?? u.phone ?? u.id;
 
 export interface UsersListProps {
@@ -106,26 +111,19 @@ export function UsersList(props: UsersListProps) {
     return (
       <ul aria-label="Danh sách người dùng" className="space-y-2">
         {users.map((u) => (
-          <li key={u.id} className={`rounded-card border bg-stone-0 p-3 text-sm ${u.isBlocked ? 'border-danger-fg' : 'border-stone-200'}`}>
+          <li key={u.id} className={`rounded-card border bg-stone-0 px-3 py-1.5 text-sm ${u.isBlocked ? 'border-danger-fg' : 'border-stone-200'}`}>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0 font-medium break-words">
                 <UserName user={u} onOpenDetail={onOpenDetail} card />
               </div>
-              <span className="shrink-0 text-xs text-stone-600">{USER_ROLE_LABELS[u.role] ?? u.role}</span>
-            </div>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-stone-600">
-              <dt className="text-stone-500">SĐT</dt>
-              <dd>{u.phone ?? '—'}</dd>
-              <dt className="text-stone-500">Điểm</dt>
-              <dd>
-                <UserPointsCell user={u} />
-              </dd>
-              <dt className="text-stone-500">Ngày</dt>
-              <dd>{formatDate(u.createdAt)}</dd>
-            </dl>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2">
-              <UserStatus user={u} {...status} />
               <UserActions user={u} {...status} />
+            </div>
+            <p className="text-xs text-stone-600">
+              {u.phone ?? 'Chưa có SĐT'} · {USER_ROLE_LABELS[u.role] ?? u.role} · {pointsLine(u)}
+            </p>
+            <div className="pb-1 text-xs text-stone-600">
+              Tạo {formatDate(u.createdAt)}
+              {u.isBlocked ? <UserStatus user={u} {...status} /> : ' · Đang hoạt động'}
             </div>
           </li>
         ))}

@@ -80,9 +80,10 @@ describe('ClaimRow / DealerClaimsTab — DS v2', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<DealerClaimsTab />);
     await flush();
-    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLElement[];
-    for (const t of tabs) expect(t.className).toContain('min-h-[44px]');
-    const selected = tabs.filter((t) => t.getAttribute('aria-selected') === 'true');
+    const chips = Array.from(container.querySelectorAll('[role="group"] button, [role="group"] select')) as HTMLElement[];
+    expect(chips.map((t) => (t.tagName === 'SELECT' ? t.getAttribute('aria-label') : t.textContent))).toEqual(['Chờ duyệt', 'Chờ trao', 'Đã trao', 'Trạng thái khác']);
+    for (const t of chips) expect(t.className).toContain('min-h-[44px]');
+    const selected = chips.filter((t) => t.getAttribute('aria-pressed') === 'true');
     expect(selected).toHaveLength(1);
     expect(selected[0]!.className).toContain('bg-forest-600');
     expect(api.calls[0]!.url).toContain('status=PENDING');
@@ -294,33 +295,40 @@ describe('ReviewsTab / SubscriptionsTab / CashbackTab — DS v2', () => {
     expect(groups[0]!.getAttribute('aria-label')).toBe('4 sao');
   });
 
-  it('đánh giá: chip lọc/ô chọn sao/nút ẩn/liên kết video đều 44px; nút "Ẩn đánh giá" viền danger', async () => {
+  it('đánh giá: chip lọc/ô chọn/nút menu/liên kết video đều 44px; mục "Ẩn đánh giá" trong menu chữ danger', async () => {
     const api = mockFetch({ '/admin/reviews': { body: page([REVIEW]) } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<ReviewsTab />);
     await flush();
     for (const t of Array.from(container.querySelectorAll('[role="tab"]'))) expect(t.className).toContain('min-h-[44px]');
-    expect(container.querySelector('select')?.className).toContain('min-h-[44px]');
-    const hide = byText(container, 'button', 'Ẩn đánh giá');
-    expect(hide?.className).toContain('border-danger-fg');
+    const selects = Array.from(container.querySelectorAll('select'));
+    expect(selects).toHaveLength(2);
+    for (const s of selects) expect(s.className).toContain('min-h-[44px]');
+    const trigger = container.querySelector('article button[aria-haspopup="menu"]')!;
+    expect(trigger.className).toContain('min-h-[44px]');
+    click(trigger);
+    const hide = byText(document.body, '[role="menuitem"]', 'Ẩn đánh giá');
+    expect(hide?.className).toContain('text-danger-fg');
     expect(hide?.className).toContain('min-h-[44px]');
     expect(container.querySelector('a[href="https://cdn.example.com/v.mp4"]')?.className).toContain('min-h-[44px]');
   });
 
-  it('gói định kỳ: chip trạng thái 44px, chip đang chọn nền forest', async () => {
+  it('gói định kỳ: chip trạng thái và ô lý do 44px, chip đang chọn nền forest', async () => {
     const api = mockFetch({ '/admin/subscriptions': { body: page([]) } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
     const statusRow = container.querySelector('[role="tablist"][aria-label="Lọc gói định kỳ theo trạng thái"]')!;
-    const reasonRow = container.querySelector('[role="tablist"][aria-label="Lọc gói định kỳ theo lý do tạm dừng"]')!;
-    expect(statusRow.querySelectorAll('[role="tab"]')).toHaveLength(4);
-    expect(reasonRow.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1);
-    for (const row of [statusRow, reasonRow]) {
-      const tabs = Array.from(row.querySelectorAll('[role="tab"]')) as HTMLElement[];
-      for (const t of tabs) expect(t.className).toContain('min-h-[44px]');
-      expect(tabs.filter((t) => t.getAttribute('aria-selected') === 'true')[0]!.className).toContain('bg-forest-600');
-    }
+    const tabs = Array.from(statusRow.querySelectorAll('[role="tab"]')) as HTMLElement[];
+    expect(tabs).toHaveLength(4);
+    for (const t of tabs) expect(t.className).toContain('min-h-[44px]');
+    expect(tabs.filter((t) => t.getAttribute('aria-selected') === 'true')[0]!.className).toContain('bg-forest-600');
+    click(byText(statusRow, '[role="tab"]', 'Tạm dừng'));
+    await flush();
+    const reason = container.querySelector<HTMLSelectElement>('select[aria-label="Lọc gói định kỳ theo lý do tạm dừng"]')!;
+    expect(reason.options.length).toBeGreaterThan(1);
+    expect(reason.className).toContain('min-h-[44px]');
+    expect(byText(statusRow, '[role="tab"]', 'Tạm dừng')!.className).toContain('bg-forest-600');
   });
 
   it('hoàn tiền sàn ngoài: "Duyệt hoàn tiền" forest, "Từ chối" viền danger, chip lọc đang chọn forest, tất cả 44px', async () => {

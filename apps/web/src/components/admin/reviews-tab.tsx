@@ -1,7 +1,7 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Star } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,7 +27,10 @@ import { safeEvidenceImage } from './evidence-images';
 import { PageNav } from './page-nav';
 import { ExternalReviewImport } from './external-review-import';
 import { ReviewFunnelCard } from './review-funnel-card';
-import { BTN_LINK, Notice, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
+import { usePhoneFilters } from './phone-filters';
+import { SideDrawer } from './side-drawer';
+import { RowMenu, type RowMenuItem } from '@/app/merchant/row-menu';
+import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, ListSkeleton, LoadError, Notice, TOUCH_H, ToneBadge, chipClass } from './ui';
 import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 
@@ -40,14 +43,14 @@ const VISIBILITY_CHIPS: { k: ReviewVisibilityFilter | ''; label: string }[] = [
 ];
 
 /** Lọc theo ảnh: nghi gắn sai sản phẩm (phân loại bằng chữ, không nhìn ảnh) và còn ảnh đã gỡ chưa khôi phục. */
-const PHOTO_CHIPS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'removed' | 'ai'> }[] = [
+const PHOTO_FILTERS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'removed' | 'ai'> }[] = [
   { k: '', label: 'Mọi ảnh', filter: {} },
   { k: 'suspect', label: 'Ảnh nghi sai', filter: { match: 'suspect' } },
   { k: 'multi', label: 'Tin gộp nhiều loại', filter: { match: 'multi' } },
   { k: 'removed', label: 'Có ảnh đã gỡ', filter: { removed: true } },
 ];
 /** Chỉ hiện khi máy chủ trả nhãn AI (cờ bật): một hàng chờ gộp nghi ngờ bằng chữ và nhãn AI. */
-const AI_CHIPS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'ai'> }[] = [
+const AI_FILTERS: { k: string; label: string; filter: Pick<ReviewListFilters, 'match' | 'ai'> }[] = [
   { k: 'ai_any', label: 'Nghi sai (chữ + AI)', filter: { match: 'suspect', ai: 'any' } },
   { k: 'ai_bad', label: 'AI: không phù hợp', filter: { ai: 'unsuitable' } },
 ];
@@ -90,19 +93,22 @@ export function ReviewsTab() {
   const [photo, setPhoto] = useState('');
   // Hàng chờ trả lời (W208): chỉ đánh giá trong app đang hiện mà shop chưa trả lời.
   const [unanswered, setUnanswered] = useState(false);
+  const phoneFilters = usePhoneFilters((unanswered ? 1 : 0) + (rating ? 1 : 0) + (photo ? 1 : 0));
+  const [importing, setImporting] = useState(false);
+  const [importDirty, setImportDirty] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // Trả lời hàng loạt (W225): các dòng đã chọn của trang đang xem; đổi bộ lọc hay trang thì bỏ chọn (không giữ lựa chọn của danh sách đã khác).
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setSelected(new Set()), [page, visibility, rating, photo, unanswered]);
-  const photoFilter = [...PHOTO_CHIPS, ...AI_CHIPS].find((c) => c.k === photo)?.filter ?? {};
+  const photoFilter = [...PHOTO_FILTERS, ...AI_FILTERS].find((c) => c.k === photo)?.filter ?? {};
   const q = useQuery({
     queryKey: ['admin-reviews', page, visibility, rating, photo, unanswered],
     queryFn: () => listAdminReviews(page, visibility || undefined, rating || undefined, PAGE_SIZE, { ...photoFilter, ...(unanswered ? { unanswered: true } : {}) }),
   });
   // Ẩn/hiện đánh giá cuối của một trang làm danh sách co lại (lọc "Đang hiện"/"Đã ẩn" thì dòng rời khỏi danh sách): trang đang xem rỗng mà các trang trước còn đánh giá.
   // Về trang cuối còn dữ liệu thay vì báo "không có đánh giá nào" trong khi bộ đếm ghi còn đánh giá.
-  // Cờ gợi ý ảnh bằng AI bật khi máy chủ trả khoá `aiImages`; đang đứng ở chip AI thì giữ chip dù trang rỗng.
-  const aiOn = AI_CHIPS.some((c) => c.k === photo) || !!q.data?.data.some((r) => r.aiImages !== undefined);
+  // Cờ gợi ý ảnh bằng AI bật khi máy chủ trả khoá `aiImages`; đang chọn mục AI thì giữ mục dù trang rỗng.
+  const aiOn = AI_FILTERS.some((c) => c.k === photo) || !!q.data?.data.some((r) => r.aiImages !== undefined);
   const lastPage = q.data ? Math.max(1, Math.ceil(q.data.meta.total / q.data.meta.limit)) : 1;
   // Ô chọn và thanh trả lời hàng loạt chỉ khi đang lọc "Chưa trả lời" và máy chủ báo cờ hàng loạt bật.
   const bulk = unanswered && q.data?.bulkReplyEnabled === true;
@@ -113,20 +119,14 @@ export function ReviewsTab() {
 
   return (
     <div className="space-y-3">
-      <h2 className="font-display text-lg font-semibold text-stone-900">Đánh giá</h2>
-      <Notice>
-        Đánh giá bị ẩn không hiện trên trang sản phẩm và không tính vào điểm sao; có thể hiện lại bất cứ lúc nào. Khi Góc Sống Xanh bật, đánh giá có ảnh nằm ở
-        &quot;Chờ duyệt&quot; cho tới khi được duyệt (ảnh không phù hợp thì bấm Ẩn đánh giá).
-      </Notice>
-      {notice && (
-        <Notice tone="success" role="status">
-          {notice}
-        </Notice>
-      )}
-      <ExternalReviewImport />
-      <ReviewFunnelCard />
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Lọc đánh giá theo trạng thái" className="flex flex-wrap gap-2">
+        <h2 className="flex-1 font-display text-lg font-semibold text-stone-900">Đánh giá</h2>
+        {phoneFilters.button}
+        <button type="button" aria-haspopup="dialog" onClick={() => setImporting(true)} className={BTN_PRIMARY}>
+          Thêm
+        </button>
+        <div className="w-full" />
+        <div role="tablist" aria-label="Lọc đánh giá theo trạng thái" className="flex flex-wrap gap-2 max-sm:gap-1.5">
           {VISIBILITY_CHIPS.map((c) => (
             <button
               key={c.k || 'all'}
@@ -143,51 +143,62 @@ export function ReviewsTab() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          aria-pressed={unanswered}
-          onClick={() => {
-            setPage(1);
-            setUnanswered((v) => !v);
-          }}
-          className={chipClass(unanswered)}
-        >
-          Chưa trả lời
-        </button>
-        <select
-          aria-label="Lọc theo số sao"
-          value={rating}
-          onChange={(e) => {
-            setPage(1);
-            setRating(Number(e.target.value));
-          }}
-          className="min-h-[44px] rounded-control border border-stone-450 bg-stone-0 px-2 py-1 text-sm text-stone-900 focus:border-forest-600 sm:min-h-[32px]"
-        >
-          <option value={0}>Mọi số sao</option>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <option key={n} value={n}>
-              {n} sao
-            </option>
-          ))}
-        </select>
-      </div>
-      <div role="tablist" aria-label="Lọc đánh giá theo ảnh" className="flex flex-wrap gap-2">
-        {[...PHOTO_CHIPS, ...(aiOn ? AI_CHIPS : [])].map((c) => (
+        <div className={phoneFilters.panelClass}>
           <button
-            key={c.k || 'all'}
             type="button"
-            role="tab"
-            aria-selected={photo === c.k}
+            aria-pressed={unanswered}
             onClick={() => {
               setPage(1);
-              setPhoto(c.k);
+              setUnanswered((v) => !v);
             }}
-            className={chipClass(photo === c.k)}
+            className={chipClass(unanswered)}
           >
-            {c.label}
+            Chưa trả lời
           </button>
-        ))}
+          <select
+            aria-label="Lọc theo số sao"
+            value={rating}
+            onChange={(e) => {
+              setPage(1);
+              setRating(Number(e.target.value));
+            }}
+            className={`${FIELD_CLASS} ${TOUCH_H}`}
+          >
+            <option value={0}>Mọi số sao</option>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n} sao
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Lọc đánh giá theo ảnh"
+            value={photo}
+            onChange={(e) => {
+              setPage(1);
+              setPhoto(e.target.value);
+            }}
+            className={`${FIELD_CLASS} ${TOUCH_H}`}
+          >
+            {[...PHOTO_FILTERS, ...(aiOn ? AI_FILTERS : [])].map((c) => (
+              <option key={c.k || 'all'} value={c.k}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
+      {notice && (
+        <Notice tone="success" role="status">
+          {notice}
+        </Notice>
+      )}
+      <ReviewFunnelCard />
+      {importing && (
+        <SideDrawer title="Nhập đánh giá từ sàn" onClose={() => setImporting(false)} dirty={importDirty}>
+          <ExternalReviewImport onDirty={setImportDirty} />
+        </SideDrawer>
+      )}
 
       {q.isError && (
         <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
@@ -199,7 +210,7 @@ export function ReviewsTab() {
       {bulk && q.data && q.data.data.length > 0 && (
         <ReviewBulkReplyBar rows={q.data.data} selected={selected} onSelect={(ids) => setSelected(new Set(ids))} onNotice={setNotice} />
       )}
-      <div className="space-y-3">
+      <div className="space-y-2">
         {q.data?.data.map((r) => (
           <ReviewRow
             key={r.id}
@@ -381,6 +392,31 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
     .map((raw) => (isAdminImageRef(raw) ? { admin: raw } : safeEvidenceImage(raw)))
     .filter((x): x is { admin: string } | { src: string; href: string | null } => x !== null);
   const video = safeHttpsLink(r.videoUrl);
+  const mainButtonSaying = pending ? approve.isPending : !r.isVisible && mut.isPending;
+  const numbered = (i: number, image: ReactNode) => (
+    <span key={i} className="relative">
+      {image}
+      {images.length > 1 && (
+        <span data-image-no aria-hidden="true" className="pointer-events-none absolute left-1 top-1 rounded-control bg-stone-0 px-1 text-xs font-semibold tabular-nums text-stone-900">
+          {i + 1}
+        </span>
+      )}
+    </span>
+  );
+  const moreItems: RowMenuItem[] = [
+    ...(r.isVisible || pending ? [{ label: 'Ẩn đánh giá', onSelect: () => void toggle(), disabled: busy, tone: 'danger' as const }] : []),
+    ...(canFeature ? [{ label: 'Đưa lên Trang chủ', onSelect: () => void runApprove(), disabled: busy }] : []),
+    ...(canRemoveImage
+      ? images.flatMap((_, i): RowMenuItem[] => {
+          const ai = aiLabelOf(i);
+          const suspect = ai && ai.decision === null && ai.aiVerdict !== null && ai.aiVerdict !== 'SUITABLE';
+          return [
+            ...(suspect ? [{ label: `Giữ ảnh ${i + 1}`, onSelect: () => runKeep(i), disabled: busy }] : []),
+            { label: `Gỡ ảnh ${i + 1}`, onSelect: () => void runRemove(i), disabled: busy, tone: 'danger' },
+          ];
+        })
+      : []),
+  ];
 
   return (
     <article className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
@@ -396,24 +432,24 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
         ) : (
           <ToneBadge tone={r.isVisible ? 'success' : 'neutral'}>{r.isVisible ? 'Đang hiện' : 'Đã ẩn'}</ToneBadge>
         )}
-        {(r.photoRewardPoints ?? 0) > 0 && <ToneBadge tone="info">Đã cộng +{(r.photoRewardPoints ?? 0).toLocaleString('vi-VN')} điểm</ToneBadge>}
-        {r.isVerified && <ToneBadge tone="info">Đã mua hàng</ToneBadge>}
         <span className="ml-auto text-xs text-stone-500">{formatDateTime(r.createdAt)}</span>
       </div>
       <div className="mt-1 font-medium">{r.product.name}</div>
-      <div className="text-xs text-stone-500">
+      <div className="text-xs text-stone-600">
         {r.user.fullName?.trim() || 'Chưa có tên'} · {r.user.phone || 'chưa có SĐT'}
+        {r.isVerified && ' · Đã mua hàng'}
+        {(r.photoRewardPoints ?? 0) > 0 && ` · Đã cộng +${(r.photoRewardPoints ?? 0).toLocaleString('vi-VN')} điểm`}
       </div>
-      {r.comment && <p className="mt-2 whitespace-pre-wrap break-words text-stone-800">{r.comment}</p>}
+      {r.comment && <p className="mt-1 whitespace-pre-wrap break-words text-stone-800">{r.comment}</p>}
       {ecoTagLine(r.ecoTags) && <p className="mt-1 text-xs font-medium text-forest-700">{ecoTagLine(r.ecoTags)}</p>}
       {r.match && r.match.level !== 'ok' && images.length > 0 && (
-        <p data-testid="review-match-note" className="mt-2 rounded-control bg-warning-bg px-2 py-1 text-xs text-warning-fg">
+        <p data-testid="review-match-note" className="mt-1 text-xs font-medium text-warning-fg">
           {MATCH_TEXT[r.match.level]}
-          {r.match.foreignOptions.length > 0 && <span className="block text-stone-700">Tin trên sàn còn có: {r.match.foreignOptions.join(', ')}</span>}
+          {r.match.foreignOptions.length > 0 && <span className="block font-normal text-stone-700">Tin trên sàn còn có: {r.match.foreignOptions.join(', ')}</span>}
         </p>
       )}
       {aiLabels.some((l) => l.aiVerdict !== null || l.decision !== null) && (
-        <ul data-testid="review-ai-note" className="mt-2 space-y-1 rounded-control bg-warning-bg px-2 py-1 text-xs text-warning-fg">
+        <ul data-testid="review-ai-note" className="mt-1 space-y-0.5 text-xs text-warning-fg">
           {aiLabels.map((l) => (
             <li key={l.index} className="break-words">
               Ảnh {l.index + 1}: {l.decision === 'APPROVED' ? 'Đã giữ ảnh' : l.decision === 'REJECTED' ? 'Đã từ chối ảnh' : l.aiVerdict ? AI_VERDICT_TEXT[l.aiVerdict] : ''}
@@ -425,38 +461,7 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
       {(images.length > 0 || video) && (
         <div className="mt-2 flex flex-wrap items-start gap-2">
           {images.map((img, i) => {
-            const ai = aiLabelOf(i);
-            const keepBtn = canRemoveImage && ai && ai.decision === null && ai.aiVerdict !== null && ai.aiVerdict !== 'SUITABLE' && (
-              <button
-                type="button"
-                onClick={() => runKeep(i)}
-                disabled={busy}
-                aria-label={`Giữ ảnh ${i + 1}`}
-                className="mt-1 min-h-[44px] w-16 rounded-control border border-forest-700 text-xs font-medium text-forest-700 hover:bg-stone-50 disabled:opacity-50 sm:min-h-[32px]"
-              >
-                Giữ ảnh
-              </button>
-            );
-            const removeBtn = canRemoveImage && (
-              <button
-                type="button"
-                onClick={() => void runRemove(i)}
-                disabled={busy}
-                aria-label={`Gỡ ảnh ${i + 1}`}
-                className="mt-1 min-h-[44px] w-16 rounded-control border border-danger-fg text-xs font-medium text-danger-fg hover:bg-danger-bg disabled:opacity-50 sm:min-h-[32px]"
-              >
-                Gỡ ảnh
-              </button>
-            );
-            if ('admin' in img) {
-              return (
-                <div key={i} className="flex flex-col items-center">
-                  <AdminImage src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />
-                  {keepBtn}
-                  {removeBtn}
-                </div>
-              );
-            }
+            if ('admin' in img) return numbered(i, <AdminImage src={img.admin} alt={`Ảnh đánh giá ${i + 1}`} className="h-16 w-16 rounded-control border border-stone-200 object-cover" />);
             const thumb = (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -467,18 +472,15 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
                 className="h-16 w-16 rounded-control border border-stone-200 object-cover"
               />
             );
-            return (
-              <div key={i} className="flex flex-col items-center">
-                {img.href ? (
-                  <a href={img.href} target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn ở tab mới">
-                    {thumb}
-                  </a>
-                ) : (
-                  <span>{thumb}</span>
-                )}
-                {keepBtn}
-                {removeBtn}
-              </div>
+            return numbered(
+              i,
+              img.href ? (
+                <a href={img.href} target="_blank" rel="noopener noreferrer" title="Mở ảnh lớn ở tab mới">
+                  {thumb}
+                </a>
+              ) : (
+                thumb
+              ),
             );
           })}
           {video && (
@@ -518,28 +520,30 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
           </ul>
         </div>
       )}
-      <ReviewReplyBox review={r} onNotice={onNotice} />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {(pending || canFeature) && (
-          <button
-            type="button"
-            onClick={runApprove}
-            disabled={busy}
-            className="min-h-[44px] rounded-control border border-forest-600 bg-forest-600 px-3 text-sm font-medium text-stone-0 hover:bg-forest-700 disabled:opacity-50 sm:min-h-[32px]"
-          >
-            {approve.isPending ? 'Đang duyệt…' : pending ? 'Duyệt' : 'Đưa lên Trang chủ'}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={toggle}
-          disabled={busy}
-          className={`min-h-[44px] rounded-control border px-3 text-sm font-medium disabled:opacity-50 sm:min-h-[32px] ${
-            r.isVisible ? 'border-danger-fg text-danger-fg hover:bg-danger-bg' : 'border-forest-600 text-forest-700 hover:bg-stone-50'
-          }`}
-        >
-          {mut.isPending ? 'Đang lưu…' : r.isVisible || pending ? 'Ẩn đánh giá' : 'Hiện lại'}
-        </button>
+      <ReviewReplyBox
+        review={r}
+        onNotice={onNotice}
+        actions={(replyItems) => {
+          const items = [...moreItems, ...replyItems];
+          return (
+            <>
+              {pending && (
+                <button type="button" onClick={runApprove} disabled={busy} className={BTN_PRIMARY}>
+                  {approve.isPending ? 'Đang duyệt…' : 'Duyệt'}
+                </button>
+              )}
+              {!pending && !r.isVisible && (
+                <button type="button" onClick={toggle} disabled={busy} className={BTN_SECONDARY}>
+                  {mut.isPending ? 'Đang lưu…' : 'Hiện lại'}
+                </button>
+              )}
+              {items.length > 0 && <RowMenu label={`Việc khác với đánh giá của ${who}`} items={items} />}
+              {busy && !mainButtonSaying && <span className="text-xs text-stone-600">Đang lưu…</span>}
+            </>
+          );
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2">
         {mut.isError && (
           <span role="alert" className="text-xs text-danger-fg">
             {actionErrorText(mut.error) || 'Không đổi được trạng thái đánh giá.'}

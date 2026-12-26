@@ -275,7 +275,7 @@ export const HOME_ECOSYSTEM_PILLARS: readonly HomeEcosystemPillarSpec[] = [
     webHref: '/san-pham?filter=subscription',
     miniRoute: '/subscriptions',
   },
-  { id: 'rewards', title: 'Kho quà 0đ', short: 'Kho quà', subtitle: 'Đổi Điểm Xanh lấy quà & mã giảm giá', tint: 'clay', webHref: '/kho-qua', miniRoute: '/offers?tab=rewards' },
+  { id: 'rewards', title: 'Kho quà 0đ', short: 'Kho quà', subtitle: 'Đổi Điểm Xanh lấy quà & mã giảm giá', tint: 'clay', webHref: '/uu-dai?tab=rewards', miniRoute: '/offers?tab=rewards' },
 ];
 
 export interface HomePillarOptions {

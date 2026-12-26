@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { importExternalReviews, type ExternalReviewImportItem } from '@/lib/admin-client';
 import { downloadCsvFile, generateSkippedReviewsCsv } from '@/lib/export-csv';
@@ -21,10 +21,11 @@ const BTN = 'min-h-[44px] rounded-control border px-3 text-sm font-medium disabl
  * Nhập đánh giá từ gian hàng sàn (dán JSON). Dòng bị chặn vì ảnh có thể không phải của sản phẩm hiện kèm lý do; admin xem ảnh rồi mới
  * bấm "Đã đối chiếu ảnh, nhập lại" (gửi `confirmProductMatch` cho đúng dòng đó, không bao giờ cho cả lô).
  */
-export function ExternalReviewImport() {
+export function ExternalReviewImport({ onDirty }: { /** Còn dữ liệu chưa nhập xong (chữ đã dán, lệnh đang chạy, dòng bị bỏ qua chưa xử lý): nơi chứa hỏi trước khi đóng. */ onDirty?: (dirty: boolean) => void } = {}) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [text, setText] = useState('');
+  const [importedText, setImportedText] = useState('');
   const [qualityOnly, setQualityOnly] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [totals, setTotals] = useState<Totals | null>(null);
@@ -38,6 +39,8 @@ export function ExternalReviewImport() {
     },
   });
   const busy = run.isPending;
+  const dirty = busy || rows.length > 0 || (text.trim() !== '' && text !== importedText);
+  useEffect(() => onDirty?.(dirty), [onDirty, dirty]);
 
   const submit = () => {
     if (inFlight.current) return;
@@ -50,6 +53,7 @@ export function ExternalReviewImport() {
     inFlight.current = true;
     run.mutate(parsed.items, {
       onSuccess: (res) => {
+        setImportedText(text);
         setTotals({ created: res.created, updated: res.updated, verified: res.verifiedBuyers ?? 0 });
         setRows(skippedRows(parsed.items, res.skipped));
         void qc.invalidateQueries({ queryKey: ['admin-reviews'] });
@@ -86,14 +90,9 @@ export function ExternalReviewImport() {
   };
 
   return (
-    <details data-testid="external-review-import" className="rounded-control border border-stone-200 bg-stone-0 p-3">
-      <summary className="min-h-[44px] cursor-pointer text-sm font-medium text-stone-900 sm:min-h-[32px]">Nhập đánh giá từ sàn</summary>
-      <div className="mt-2 space-y-2">
-        <Notice>
-          Chỉ nhập đánh giá thật của các gian hàng chính hãng, lấy từ Seller Centre. Dán JSON hoặc CSV (mỗi dòng cần productSlug hoặc sku). Trên trang sản phẩm các dòng này
-          luôn có nhãn nguồn &quot;Đánh giá từ … chính hãng&quot;. Nhập lại cùng mã đánh giá thì cập nhật, không tạo trùng. Tin sàn gộp nhiều loại hàng sẽ bị bỏ qua cho tới khi
-          bạn xem ảnh và xác nhận từng dòng.
-        </Notice>
+    <div data-testid="external-review-import">
+      <div className="space-y-2">
+        <p className="text-sm text-stone-700">Chỉ nhập đánh giá thật từ gian chính hãng.</p>
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-700 sm:min-h-[32px]">
           <input type="checkbox" checked={qualityOnly} onChange={(e) => setQualityOnly(e.target.checked)} />
           Chỉ nhận đánh giá có tâm (bình luận từ {QUALITY_MIN_COMMENT} ký tự)
@@ -155,6 +154,6 @@ export function ExternalReviewImport() {
         )}
       </div>
       {dialog}
-    </details>
+    </div>
   );
 }

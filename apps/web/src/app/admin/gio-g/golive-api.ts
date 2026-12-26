@@ -134,11 +134,11 @@ export interface FixLink {
 }
 
 const CARD_FIX: Record<CockpitCardKey, FixLink> = {
-  infra: { href: '/admin?tab=opsHealth', label: 'Sức khoẻ hệ thống' },
+  infra: { href: '/admin?tab=opsHealth#ket-noi', label: 'Sức khoẻ hệ thống' },
   zalo: { href: '/admin?tab=notificationTemplates', label: 'Mẫu thông báo' },
-  pancake: { href: '/admin?tab=opsHealth', label: 'Sức khoẻ hệ thống' },
+  pancake: { href: '/admin?tab=opsHealth#ket-noi', label: 'Sức khoẻ hệ thống' },
   waste: { href: '/admin?tab=waste', label: 'Đổi rác' },
-  catalog: { href: '/admin?tab=catalogQuality', label: 'Kiểm tra catalog' },
+  catalog: { href: '/admin?tab=catalogQuality', label: 'Kiểm tra sản phẩm' },
   legal: { href: '/admin?tab=config#thong-tin-cua-hang', label: 'Cấu hình' },
 };
 
@@ -160,7 +160,7 @@ const ROW_FIX: ReadonlyArray<readonly [prefix: string, link: FixLink]> = [
   ['cockpit.pancake.unlinked_variants', { href: '/admin/doi-soat-kho?flag=UNLINKED', label: 'Đối soát tồn kho' }],
   ['cockpit.catalog.refill_pairs', { href: '/admin?tab=refillPairs', label: 'Cặp Refill' }],
   // Mở thẳng bộ lọc "Thiếu thành phần" (`catalog-quality-tab.tsx` đọc `filter` và tự chạy lần kiểm), kèm chip thương hiệu và tin nhắn nhờ thương hiệu gửi INCI.
-  ['cockpit.catalog.inci', { href: '/admin?tab=catalogQuality&filter=missing_ingredients', label: 'Kiểm tra catalog' }],
+  ['cockpit.catalog.inci', { href: '/admin?tab=catalogQuality&filter=missing_ingredients', label: 'Kiểm tra sản phẩm' }],
   ['cockpit.catalog.active_skus', PRODUCTS],
   ['cockpit.catalog.story', PRODUCTS],
   ['db.demo_products', PRODUCTS],

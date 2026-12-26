@@ -33,11 +33,12 @@ const SECTIONS = [
   ['Chính sách', 'chinh-sach', '[data-legal-pages]'],
   ['Đối tác', 'luat-doi-tac', '[data-partner-rules]'],
   ['Điểm Xanh', 'diem-xanh', 'input[aria-label="Điểm ngày 1"]'],
+  ['Nối Zalo', 'noi-zalo', '#bridge-h'],
   ['Kỹ thuật', 'cai-dat-ky-thuat', '[data-config-params]'],
 ] as const;
 
 describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
-  it('sáu tab đúng thứ tự; mở không kèm mục thì vào Bật/tắt và chưa dựng tab nào khác', async () => {
+  it('bảy tab đúng thứ tự; mở không kèm mục thì vào Bật/tắt và chưa dựng tab nào khác', async () => {
     const c = await open();
     expect(tabs(c).map((t) => t.textContent)).toEqual(SECTIONS.map(([label]) => label));
     expect(shownPanels(c)).toEqual(['bat-tat-tinh-nang']);
@@ -59,6 +60,16 @@ describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
     expect(shownPanels(c)).toEqual([id]);
     expect(window.location.search).toBe('?tab=config');
     expect(window.location.hash).toBe(`#${id}`);
+  });
+
+  it('API cấu hình hỏng: mục Nối Zalo vẫn mở được để nối lại hay tắt chat; mục khác báo lỗi', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { status: 500, body: {} } }).fn));
+    const c = await open('#noi-zalo');
+    expect(c.querySelector('#noi-zalo #bridge-h')).not.toBeNull();
+    pick(c, 'Bật/tắt');
+    await flush();
+    expect(c.querySelector('[data-feature-flags]')).toBeNull();
+    expect(c.textContent).toContain('Không tải được danh sách cấu hình.');
   });
 
   it('mục lạ trên URL: rơi về Bật/tắt; đổi # khi đang xem thì đổi tab theo', async () => {
@@ -113,13 +124,13 @@ describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
     expect(area('gia').value).toBe('Giá đang gõ dở');
   });
 
-  it('mọi ô nhập ở cả sáu tab có tên truy cập thật', async () => {
+  it('mọi ô nhập ở cả bảy tab có tên truy cập thật', async () => {
     const c = await open();
     for (const [label] of SECTIONS) {
       pick(c, label);
       await flush();
     }
-    expect(c.querySelectorAll('[role="tabpanel"]')).toHaveLength(6);
+    expect(c.querySelectorAll('[role="tabpanel"]')).toHaveLength(7);
     expect(unnamedControls(c).filter((d) => /^<(input|select|textarea)/.test(d))).toEqual([]);
   });
 

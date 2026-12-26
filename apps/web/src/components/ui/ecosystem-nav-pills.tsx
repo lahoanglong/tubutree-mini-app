@@ -48,50 +48,6 @@ export function EcosystemNavPills({
   );
 }
 
-/** Thanh chuyển nhanh giữa Đổi rác tích điểm · Kho quà Điểm Xanh · Quà đã đổi của tôi. */
-export function RecycleRewardsNavPills() {
-  const pathname = useOptionalPathname() ?? '';
-  return (
-    <EcosystemNavPills
-      label="Đổi rác và Kho quà"
-      items={[
-        {
-          href: '/doi-rac',
-          label: (
-            <>
-              <span aria-hidden="true" className="hidden sm:inline">♻️ </span>
-              Đổi rác
-              <span className="hidden sm:inline">&nbsp;tích điểm</span>
-            </>
-          ),
-          active: pathname === '' || pathname === '/doi-rac' || pathname.startsWith('/doi-rac/'),
-        },
-        {
-          href: '/kho-qua',
-          label: (
-            <>
-              <span aria-hidden="true" className="hidden sm:inline">🎁 </span>
-              Kho quà
-              <span className="hidden sm:inline">&nbsp;Điểm Xanh</span>
-            </>
-          ),
-          active: pathname === '/kho-qua',
-        },
-        {
-          href: '/kho-qua/cua-toi',
-          label: (
-            <>
-              <span aria-hidden="true" className="hidden sm:inline">🎟️ </span>
-              Quà&nbsp;<span className="hidden sm:inline">đã đổi&nbsp;</span>của tôi
-            </>
-          ),
-          active: pathname === '/kho-qua/cua-toi' || pathname.startsWith('/kho-qua/cua-toi/'),
-        },
-      ]}
-    />
-  );
-}
-
 /** Thanh chuyển nhanh giữa Đại lý sỉ và Tiếp thị liên kết (CTV). */
 export function PartnerEarnNavPills() {
   const pathname = useOptionalPathname() ?? '';

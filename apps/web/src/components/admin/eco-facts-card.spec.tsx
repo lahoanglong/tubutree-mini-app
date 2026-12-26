@@ -61,6 +61,7 @@ const mount = async (items: AdminEcoFact[], extra: Parameters<typeof mockFetch>[
     '/admin/products/search': { body: PRODUCTS },
     '/admin/eco-facts/approve-batch': { body: { approved: [], skipped: [] } },
     '/admin/eco-facts/refill-drafts': { body: { refillProducts: 0, created: 0, skippedExisting: 0 } },
+    '/admin/eco-facts/import': { body: { created: 0, updated: 0, skippedApproved: 0, errors: [] } },
     '/admin/eco-facts/f2/approve': { body: row({ id: 'f2', status: 'APPROVED' }) },
     '/admin/eco-facts/f2/retire': { body: row({ id: 'f2', status: 'RETIRED' }) },
     '/admin/eco-facts': { body: { items } },
@@ -119,8 +120,9 @@ describe('EcoFactsCard', () => {
     const { c } = await mount([row({ id: 'f2' })]);
     click(byText(c, 'button', 'Sửa'));
     await flush(4);
-    const form = c.querySelector('[data-testid="eco-fact-form"]')!;
+    const form = document.querySelector('[data-testid="eco-fact-form"]')!;
     expect(form).not.toBeNull();
+    expect(document.querySelector('[role="group"][aria-label="Cách thêm"]')).toBeNull();
     const locked = [...form.querySelectorAll('input, select')].filter((el) => (el as HTMLInputElement).disabled || (el as HTMLInputElement).readOnly);
     expect(locked.length).toBeGreaterThanOrEqual(3);
   });
@@ -136,7 +138,7 @@ describe('EcoFactsCard: form chọn sản phẩm và phân loại', () => {
     const out = await mount([], extra);
     click(byText(out.c, 'button', 'Thêm sự thật'));
     await flush(4);
-    const form = out.c.querySelector('[data-testid="eco-fact-form"]') as HTMLElement;
+    const form = document.querySelector('[data-testid="eco-fact-form"]') as HTMLElement;
     return { ...out, form };
   };
   const find = async (form: HTMLElement, q: string) => {
@@ -205,7 +207,7 @@ describe('EcoFactsCard: form chọn sản phẩm và phân loại', () => {
     const { c } = await mount([row({ id: 'f2', variationId: 'v5', variationName: 'Can 5L', variationSku: 'RF-5L' })]);
     click(byText(c, 'button', 'Sửa'));
     await flush(4);
-    const form = c.querySelector('[data-testid="eco-fact-form"]') as HTMLElement;
+    const form = document.querySelector('[data-testid="eco-fact-form"]') as HTMLElement;
     expect(form.querySelector('input[type="search"]')).toBeNull();
     const product = form.querySelector('input[aria-label="Sản phẩm"]') as HTMLInputElement;
     expect(product.value).toBe('Nước giặt Refill 10L');
@@ -245,8 +247,9 @@ describe('EcoFactsCard: duyệt hàng loạt', () => {
     click(go);
     await flush(4);
     expect(confirmDialog()?.textContent).toContain('Duyệt 2 sự thật?');
-    expect(confirmDialog()?.textContent).toContain('eco.product_badges_enabled');
-    expect(confirmDialog()?.textContent).toContain('eco.passport_enabled');
+    expect(confirmDialog()?.textContent).toContain('"Nhãn xanh có nguồn"');
+    expect(confirmDialog()?.textContent).toContain('"Hộ chiếu Xanh"');
+    expect(confirmDialog()?.textContent).not.toContain('_enabled');
     answerConfirm(true);
     await flush(8);
     const call = calls.find((x) => x.url.includes('/approve-batch'));
@@ -339,12 +342,100 @@ describe('EcoFactsCard: duyệt hàng loạt', () => {
   });
 });
 
+const openAdd = async (c: HTMLElement, way: string) => {
+  click(byText(c, 'button', 'Thêm sự thật'));
+  await flush(3);
+  click(byText(document.querySelector('[role="group"][aria-label="Cách thêm"]')!, 'button', way));
+  await flush(2);
+};
+
+describe('EcoFactsCard: ba cách thêm nằm sau nút "Thêm sự thật"', () => {
+  const csv = (over: Record<string, unknown> = {}) => ({ '/admin/eco-facts/import': { body: { created: 2, updated: 1, skippedApproved: 0, errors: [], ...over } } });
+  const pickFile = async () => {
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(['productSlug\na'], 'a.csv', { type: 'text/csv' });
+    Object.defineProperty(file, 'text', { value: async () => 'productSlug\na' });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    act(() => {
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush(8);
+  };
+
+  it('màn chỉ còn bộ lọc và danh sách: chưa bấm thì không có ô chọn tệp, ô tạo nháp hay form', async () => {
+    const { c } = await mount([row()]);
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(document.querySelector('[data-testid="eco-refill-drafts"]')).toBeNull();
+    expect(document.querySelector('[data-testid="eco-fact-form"]')).toBeNull();
+    click(byText(c, 'button', 'Thêm sự thật'));
+    await flush(3);
+    expect(document.querySelector('[role="dialog"] [data-testid="eco-fact-form"]')).not.toBeNull();
+  });
+
+  it('nhập từ tệp: gửi nội dung tệp, báo số dòng ngay trong ngăn và tải lại danh sách', async () => {
+    const { c, calls } = await mount([], csv({ errors: [{ line: 4, message: 'Thiếu nguồn.' }] }));
+    await openAdd(c, 'Từ tệp');
+    await pickFile();
+    expect(calls.some((x) => x.url.includes('/admin/eco-facts/import') && x.init?.method === 'POST')).toBe(true);
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Thêm 2, sửa 1, bỏ qua 0 dòng đã duyệt, lỗi 1.');
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Dòng 4: Thiếu nguồn.');
+    expect(calls.filter((x) => x.url.includes('/admin/eco-facts?status=DRAFT'))).toHaveLength(2);
+  });
+
+  it('đổi cách thêm không mất chữ đang gõ; đóng ngăn khi còn chữ thì hỏi trước', async () => {
+    const { c } = await mount([]);
+    click(byText(c, 'button', 'Thêm sự thật'));
+    await flush(3);
+    const url = () => document.querySelector<HTMLInputElement>('[data-testid="eco-fact-form"] input[type="url"]')!;
+    typeInto(url(), 'https://tubutree.com/phieu-can/a');
+    const ways = document.querySelector('[role="group"][aria-label="Cách thêm"]')!;
+    click(byText(ways, 'button', 'Từ tệp'));
+    click(byText(ways, 'button', 'Nhập tay'));
+    expect(url().value).toBe('https://tubutree.com/phieu-can/a');
+    click(document.querySelector('[role="dialog"] [aria-label="Đóng"]'));
+    await flush(2);
+    expect(confirmDialog()?.textContent).toContain('Bỏ thay đổi chưa lưu?');
+    answerConfirm(true);
+    await flush(2);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe('EcoFactsCard: lưu một cách thêm khi cách khác còn dở', () => {
+  const submitForm = async () => {
+    const form = document.querySelector('[data-testid="eco-fact-form"]') as HTMLFormElement;
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flush(8);
+  };
+
+  it('Nhập tay lưu xong mà "Từ gói Refill" còn chữ: ngăn còn mở ở phần đó, chữ còn nguyên, form nhập tay đã trống', async () => {
+    const { c } = await mount([], { '/admin/eco-facts': (init) => ({ body: init?.method === 'POST' ? row() : { items: [] } }) });
+    await openAdd(c, 'Từ gói Refill');
+    const link = () => document.querySelector<HTMLInputElement>('[data-testid="eco-refill-drafts"] input[type="url"]');
+    typeInto(link(), 'https://tubutree.com/phieu-can/dang-do');
+    const ways = document.querySelector('[role="group"][aria-label="Cách thêm"]')!;
+    click(byText(ways, 'button', 'Nhập tay'));
+    typeInto(document.querySelector('[data-testid="eco-fact-form"] input[type="search"]'), 'refill');
+    await sleep(320);
+    await flush(4);
+    click(document.querySelector('[data-testid="eco-fact-form"] [role="option"]'));
+    await flush(4);
+    typeInto(document.querySelector('[data-testid="eco-fact-form"] input[type="url"]'), 'https://tubutree.com/a');
+    await submitForm();
+    expect(link()?.value).toBe('https://tubutree.com/phieu-can/dang-do');
+    expect(link()!.closest('[hidden]')).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('[data-testid="eco-fact-form"] input[type="url"]')!.value).toBe('');
+    expect(document.body.textContent).toContain('Đã lưu bản nháp.');
+  });
+});
+
 describe('EcoFactsCard: nháp từ danh sách Refill và nguồn nội bộ', () => {
-  it('hộp "Tạo nháp từ danh sách Refill" gập sẵn; gửi link phiếu cân + ghi chú rồi báo kết quả và về mục Nháp', async () => {
+  it('gửi link phiếu cân + ghi chú rồi báo kết quả và về mục Nháp', async () => {
     const { c, calls } = await mount([], { '/admin/eco-facts/refill-drafts': { body: { refillProducts: 11, created: 22, skippedExisting: 0 } } });
-    const panel = c.querySelector('[data-testid="eco-refill-drafts"]') as HTMLDetailsElement;
-    expect(panel.open).toBe(false);
-    expect(panel.querySelector('summary')!.textContent).toBe('Tạo nháp từ danh sách Refill');
+    await openAdd(c, 'Từ gói Refill');
+    const panel = document.querySelector('[data-testid="eco-refill-drafts"]') as HTMLElement;
     typeInto(panel.querySelector('input[type="url"]'), ' https://tubutree.com/phieu-can/refill-10l ');
     typeInto(panel.querySelector('input:not([type="url"])'), 'Dòng 3');
     click(byText(panel, 'button', 'Tạo nháp'));
@@ -357,7 +448,8 @@ describe('EcoFactsCard: nháp từ danh sách Refill và nguồn nội bộ', ()
 
   it('để trống link: gửi null (máy chủ để dòng thiếu nguồn); lỗi 400 hiện lời tiếng Việt của máy chủ', async () => {
     const { c, calls } = await mount([], { '/admin/eco-facts/refill-drafts': { status: 400, body: { message: 'Link phiếu cân phải là một trang https://tubutree.com/… (phiếu cân nội bộ).' } } });
-    const panel = c.querySelector('[data-testid="eco-refill-drafts"]') as HTMLElement;
+    await openAdd(c, 'Từ gói Refill');
+    const panel = document.querySelector('[data-testid="eco-refill-drafts"]') as HTMLElement;
     click(byText(panel, 'button', 'Tạo nháp'));
     await flush(8);
     expect(JSON.parse(String(calls.find((x) => x.url.includes('/refill-drafts'))?.init?.body))).toEqual({ sheetUrl: null, sourceNote: null });
@@ -366,7 +458,8 @@ describe('EcoFactsCard: nháp từ danh sách Refill và nguồn nội bộ', ()
 
   it('danh mục chưa có gói Refill: nói thẳng, không báo "Tạo 0 nháp"', async () => {
     const { c } = await mount([]);
-    const panel = c.querySelector('[data-testid="eco-refill-drafts"]') as HTMLElement;
+    await openAdd(c, 'Từ gói Refill');
+    const panel = document.querySelector('[data-testid="eco-refill-drafts"]') as HTMLElement;
     click(byText(panel, 'button', 'Tạo nháp'));
     await flush(8);
     expect(panel.textContent).toContain('Danh mục chưa có gói Refill nào.');

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ReviewsTab } from './reviews-tab';
-import { answerConfirm, byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, flush, pickRowMenu, render, typeInto, type Rendered } from '@/test-utils/dom';
 
 // W208: quản trị trả lời đánh giá khách viết trong app (hàng chờ "Chưa trả lời", hộp nhập, gỡ trả lời).
 
@@ -61,12 +61,14 @@ describe('ReviewsTab: trả lời của shop (W208)', () => {
     expect(c.textContent).toContain('Đã đăng câu trả lời. Khách nhận một thông báo trong app.');
   });
 
-  it('đã có câu trả lời: hiện khối "Phản hồi từ Tubu Tree", nút đổi thành "Sửa trả lời" + "Gỡ trả lời"; sửa điền sẵn chữ cũ', async () => {
+  it('đã có câu trả lời: hiện câu trả lời dưới tên Tubu Tree, nút "Sửa trả lời", "Gỡ trả lời" nằm trong menu; sửa điền sẵn chữ cũ', async () => {
     server(() => [row({ shopReplyText: 'Chữ cũ', shopReplyAt: '2026-12-02T03:00:00.000Z' })]);
     const c = await mount();
-    expect(c.querySelector('[data-testid="review-reply"]')!.textContent).toContain('Phản hồi từ Tubu Tree');
-    expect(c.textContent).toContain('Chữ cũ');
+    expect(c.querySelector('[data-testid="review-reply"]')!.textContent).toContain('Tubu Tree · 10:00 02/12/2026: Chữ cũ');
     expect(byText(c, 'button', 'Trả lời')).toBeNull();
+    click(c.querySelector('button[aria-haspopup="menu"]'));
+    expect(byText(document.body, '[role="menuitem"]', 'Gỡ trả lời')).not.toBeNull();
+    click(c.querySelector('button[aria-haspopup="menu"]'));
     click(byText(c, 'button', 'Sửa trả lời'));
     expect(c.querySelector<HTMLTextAreaElement>('textarea[id^="reply-"]')!.value).toBe('Chữ cũ');
     expect(c.textContent).toContain('5 / 1.000'.replace('5', '6'));
@@ -75,24 +77,24 @@ describe('ReviewsTab: trả lời của shop (W208)', () => {
   it('"Gỡ trả lời" có hộp xác nhận rồi gửi DELETE; không xác nhận thì không gửi', async () => {
     const calls = server(() => [row({ shopReplyText: 'Chữ cũ', shopReplyAt: '2026-12-02T03:00:00.000Z' })]);
     const c = await mount();
-    click(byText(c, 'button', 'Gỡ trả lời'));
+    pickRowMenu(c, 'Gỡ trả lời');
     await answerConfirm(false);
     await flush(2);
     expect(calls.some((x) => x.method === 'DELETE')).toBe(false);
-    click(byText(c, 'button', 'Gỡ trả lời'));
+    pickRowMenu(c, 'Gỡ trả lời');
     await answerConfirm(true);
     await flush(4);
     expect(calls.find((x) => x.method === 'DELETE')!.url).toContain('/reviews/r1/shop-reply');
     expect(c.textContent).toContain('Đã gỡ câu trả lời.');
   });
 
-  it('đánh giá sàn: không có nút Trả lời; đánh giá ẩn: nút vô hiệu kèm lý do', async () => {
-    server(() => [row({ id: 'm', source: 'SHOPEE' }), row({ id: 'h', isVisible: false })]);
+  it('đánh giá sàn, đang ẩn hay đang chờ duyệt: không có nút Trả lời', async () => {
+    server(() => [row({ id: 'm', source: 'SHOPEE' }), row({ id: 'h', isVisible: false }), row({ id: 'p', isVisible: false, awaitingApproval: true })]);
     const c = await mount();
-    const buttons = Array.from(c.querySelectorAll('button')).filter((b) => b.textContent === 'Trả lời');
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0]!.hasAttribute('disabled')).toBe(true);
-    expect(c.textContent).toContain('Hiện lại đánh giá trước khi trả lời.');
+    expect(c.querySelectorAll('article')).toHaveLength(3);
+    expect(Array.from(c.querySelectorAll('button')).filter((b) => b.textContent === 'Trả lời')).toHaveLength(0);
+    expect(c.querySelector('textarea')).toBeNull();
+    expect(byText(c.querySelectorAll('article')[1]!, 'button', 'Hiện lại')).not.toBeNull();
   });
 
   it('chip "Chưa trả lời" gửi reply=none và về trang 1', async () => {

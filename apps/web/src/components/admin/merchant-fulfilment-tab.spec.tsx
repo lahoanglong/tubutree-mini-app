@@ -127,18 +127,18 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     mounted.push(r);
     await flush();
     const root = r.container;
-    expect(root.textContent).toContain('Thời hạn xử lý: xác nhận 24 giờ, gửi hàng 48 giờ, giao xong 7 ngày');
+    expect(root.textContent).toContain('Hạn: xác nhận 24 giờ · gửi 48 giờ · giao 7 ngày');
     // Một dòng bảng kê có thể là dòng đảo (trả một phần) của đơn đã quyết toán — đếm "khoản", không phải "đơn".
     expect(root.textContent).toContain('2 khoản · 185.000');
     expect(root.textContent).toContain('Quá hạn xác nhận');
-    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.textContent === 'Lập phiếu đối soát');
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.textContent === 'Lập phiếu');
     expect(buttons.map((b) => b.disabled)).toEqual([false, true, false]);
     click(buttons[0]!);
     await flush();
     const post = api.calls.find((c) => c.url.endsWith('/admin/merchant-fulfilment/payouts') && c.init?.method === 'POST')!;
     // Tổng admin đang nhìn đi kèm: server tính lại khác số này thì từ chối lập phiếu.
     expect(JSON.parse(String(post.init!.body))).toEqual({ storefrontId: 'sf1', expectedTotal: 185_000 });
-    expect(Array.from(root.querySelectorAll('h2,h3,h4')).map((h) => h.tagName)).toEqual(['H2', 'H3', 'H3', 'H3']);
+    expect(Array.from(root.querySelectorAll('h2,h3,h4')).map((h) => h.tagName)).toEqual(['H3', 'H3', 'H3']);
     expect(scrollRegionProblems(root)).toEqual([]);
   });
 
@@ -485,7 +485,7 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     expect(first.textContent).toContain('Đang xử lý');
     expect(first.textContent).toContain('2 khoản · 185.000');
     expect(first.textContent).toContain('Quá hạn');
-    const buttons = cards.map((c) => byText(c, 'button', 'Lập phiếu đối soát') as HTMLButtonElement);
+    const buttons = cards.map((c) => byText(c, 'button', 'Lập phiếu') as HTMLButtonElement);
     expect(buttons.map((b) => b.disabled)).toEqual([false, true, false]);
     click(buttons[0]!);
     await flush();
@@ -540,7 +540,7 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     mounted.push(r);
     await flush();
     const root = r.container;
-    expect(root.textContent).toContain('Đang hiện 1/21 phiếu, còn 20 phiếu cũ hơn.');
+    expect(root.textContent).toContain('Đang hiện 1/21 phiếu');
     expect(root.textContent).not.toContain('321.000');
 
     click(byText(root, 'button', 'Tải thêm')!);
@@ -558,7 +558,7 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     const r = render(<MerchantFulfilmentTab />);
     mounted.push(r);
     await flush();
-    expect(r.container.textContent).toContain('Không có phiếu nào đang chờ chuyển hoặc chờ thu.');
+    expect(r.container.textContent).toContain('Không có phiếu chờ xử lý.');
   });
 
   it('R4-ADMIN-7: món chờ xác nhận hàng ký gửi có nút mở màn xác nhận; món đặt trước mốc đối soát thì không (không có gì để xác nhận)', async () => {
@@ -682,7 +682,7 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     const r = render(<MerchantFulfilmentTab />);
     mounted.push(r);
     await flush();
-    click(Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent === 'Lập phiếu đối soát')!);
+    click(Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent === 'Lập phiếu')!);
     await flush();
     expect(r.container.querySelector('[role="alert"]')!.textContent).toContain('Một phiếu đối soát khác');
   });
@@ -700,7 +700,7 @@ describe('MerchantFulfilmentTab — nhân viên kế toán (isAdmin=false)', () 
     const root = r.container;
     expect(root.textContent).toContain('TUBU DS ABCD1234');
     expect(byText(root, 'button', 'Đã thu')).toBeNull();
-    expect(root.textContent).toContain('Quản trị viên xác nhận "Đã thu"');
+    expect(root.textContent).toContain('Chờ quản trị viên xác nhận đã thu.');
     expect(byText(root, 'button', 'Huỷ phiếu')).not.toBeNull();
   });
 
@@ -725,7 +725,7 @@ describe('MerchantFulfilmentTab — nhân viên kế toán (isAdmin=false)', () 
     mounted.push(r);
     await flush();
     const root = r.container;
-    expect(byText(root, 'button', 'Lập phiếu đối soát')).not.toBeNull();
+    expect(byText(root, 'button', 'Lập phiếu')).not.toBeNull();
     expect(byText(root, 'button', 'Sửa phí')).toBeNull();
     expect(byText(root, 'button', 'Đã chuyển')).not.toBeNull();
     const row = Array.from(root.querySelectorAll('tr')).find((tr) => tr.textContent?.includes('Trà Shan giao hộ'))!;
@@ -811,7 +811,7 @@ describe('MerchantProductsTab: liên kết ký gửi chờ xác nhận (R4-ADMIN
     mounted.push(r);
     await flush();
     const root = r.container;
-    const pendingChip = byText(root, 'button', 'Chờ xác nhận ký gửi')!;
+    const pendingChip = byText(root, 'button', 'Chờ xác nhận')!;
     expect(pendingChip.textContent).toContain('(1)');
     expect(pendingChip.getAttribute('aria-pressed')).toBe('false');
     expect(root.textContent).toContain('Bột sắn dây');
@@ -831,7 +831,7 @@ describe('MerchantProductsTab: liên kết ký gửi chờ xác nhận (R4-ADMIN
     const r = render(<MerchantProductsTab focusConsignment />);
     mounted.push(r);
     await flush();
-    expect(byText(r.container, 'button', 'Chờ xác nhận ký gửi')!.getAttribute('aria-pressed')).toBe('true');
+    expect(byText(r.container, 'button', 'Chờ xác nhận')!.getAttribute('aria-pressed')).toBe('true');
     expect(r.container.textContent).not.toContain('Trà shan');
     expect(calls.some((u) => u.includes('/linked') && u.includes('consignment=PENDING'))).toBe(true);
   });
@@ -923,7 +923,7 @@ describe('Bật/tắt cờ đối tác (admin)', () => {
     const root = r.container;
     expect(root.textContent).toContain('Vườn mới');
     expect(root.textContent).toContain('Gian hàng đối tác (1)');
-    expect((byText(root, 'button', 'Lập phiếu đối soát') as HTMLButtonElement).disabled).toBe(true);
+    expect((byText(root, 'button', 'Lập phiếu') as HTMLButtonElement).disabled).toBe(true);
     expect((byText(root, 'button', 'Xem khoản') as HTMLButtonElement).disabled).toBe(true);
     click(byText(root, 'button', 'Tắt đối tác')!);
     await flush();
@@ -941,7 +941,7 @@ describe('Bật/tắt cờ đối tác (admin)', () => {
     mounted.push(r);
     await flush();
     const rowOf = (title: string) => Array.from(r.container.querySelectorAll('tr')).find((tr) => tr.textContent?.includes(title))!;
-    expect(byText(rowOf('Vườn đã tắt'), 'button', 'Lập phiếu đối soát')).not.toBeNull();
+    expect(byText(rowOf('Vườn đã tắt'), 'button', 'Lập phiếu')).not.toBeNull();
     expect(byText(rowOf('Vườn đã tắt'), 'button', 'Sửa phí')).toBeNull();
     expect(byText(rowOf('Xưởng cũ'), 'button', 'Sửa phí')).not.toBeNull();
   });

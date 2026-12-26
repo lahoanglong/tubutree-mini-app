@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { BridgeCard } from './support-chat/bridge-card';
 import { SupportChatTab } from './support-chat-tab';
 
 // Wave 96B: admin "Chat CSKH": cầu nối Zalo (Đăng nhập, Đăng xuất, Kết nối lại, Lưu nhóm, Gửi tin thử, công tắc Cho khách chat) và hội thoại (Gửi trả lời,
@@ -99,20 +100,25 @@ async function mountTab(isAdmin: boolean) {
   await flush();
   return mounted.container;
 }
+async function mountBridge() {
+  mounted = render(<BridgeCard />);
+  await flush();
+  return mounted.container;
+}
 async function openDetail(c: HTMLElement) {
   click(c.querySelector('[data-conv="c1"]'));
   await flush();
 }
 const switchEl = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('button[role="switch"]')!;
 
-describe('Cầu nối Zalo', () => {
+describe('BridgeCard — cầu nối Zalo', () => {
   it('Gửi tin thử: chạm đúp chỉ gửi một tin; nút aria-busy/aria-disabled, không disabled', async () => {
     const g = gate();
     routes['POST bridge/test'] = async () => {
       await g.promise;
       return json(200, { ok: true });
     };
-    const c = await mountTab(true);
+    const c = await mountBridge();
     const test = btn(c, 'Gửi tin thử');
     test.focus();
     await tap(test, test);
@@ -131,7 +137,7 @@ describe('Cầu nối Zalo', () => {
       await g.promise;
       return json(200, { status: 'WAITING_SCAN', image: 'data:image/png;base64,AAA' });
     };
-    const c = await mountTab(true);
+    const c = await mountBridge();
     const login = btn(c, 'Đăng nhập Zalo');
     await tap(login, login);
     await flush(1);
@@ -145,7 +151,7 @@ describe('Cầu nối Zalo', () => {
     routes['GET bridge'] = () => json(200, { ...BRIDGE, state: 'UNREACHABLE' });
     const g = gate();
     hold('GET bridge', g, { ...BRIDGE, state: 'UNREACHABLE' });
-    const c = await mountTab(true);
+    const c = await mountBridge();
     const reconnect = btn(c, 'Kết nối lại');
     await tap(reconnect, reconnect);
     await flush();
@@ -165,7 +171,7 @@ describe('Cầu nối Zalo', () => {
       if (++loads > 1) return hang.then(() => json(200, BRIDGE));
       return json(200, BRIDGE);
     };
-    const c = await mountTab(true);
+    const c = await mountBridge();
     const select = c.querySelector<HTMLSelectElement>('select[name="groupId"]')!;
     act(() => {
       select.value = 'G2';
@@ -188,7 +194,7 @@ describe('Cầu nối Zalo', () => {
       await g.promise;
       return json(200, { ok: true });
     };
-    const c = await mountTab(true);
+    const c = await mountBridge();
     click(btn(c, 'Đăng xuất'));
     await flush();
     answerConfirm(true);
@@ -206,7 +212,7 @@ describe('Cầu nối Zalo', () => {
   it('Đăng xuất xong mà trạng thái chưa làm mới về: nút vẫn bận, bấm lại không mở hộp xác nhận; về rồi mới nhả', async () => {
     const g = gate();
     hold('GET bridge', g, BRIDGE);
-    const c = await mountTab(true);
+    const c = await mountBridge();
     click(btn(c, 'Đăng xuất'));
     await flush();
     answerConfirm(true);
@@ -228,7 +234,7 @@ describe('Cầu nối Zalo', () => {
       await g.promise;
       return json(200, { enabled: true, groupId: 'G1', bridgeSynced: true });
     };
-    const c = await mountTab(true);
+    const c = await mountBridge();
     switchEl(c).focus();
     click(switchEl(c));
     await flush();
@@ -249,7 +255,7 @@ describe('Cầu nối Zalo', () => {
     const g = gate();
     hold('GET bridge', g, BRIDGE);
     routes['PUT settings'] = () => json(409, { statusCode: 409, message: 'Nhóm đã đổi.' });
-    const c = await mountTab(true);
+    const c = await mountBridge();
     click(switchEl(c));
     await flush();
     answerConfirm(true);

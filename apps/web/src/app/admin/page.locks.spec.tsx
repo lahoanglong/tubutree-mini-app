@@ -474,6 +474,12 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
     typeInto(c.querySelector('input[placeholder^="SĐT"]'), PHONE);
     selectValue(c.querySelector('select[aria-label="Vai trò cần cấp"]'), role);
   };
+  const openGrant = async () => {
+    const c = await mount('users');
+    click(c.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]'));
+    click(document.querySelector('[role="menuitem"]'));
+    return document.querySelector<HTMLElement>('[role="dialog"]')!;
+  };
   const grantBtn = (c: HTMLElement) => btnByText(c, /^(Cấp quyền|Đang lưu…)$/);
   const okRole = { id: 'u9', phone: PHONE, previousRole: 'CUSTOMER', role: 'STAFF' };
   /** Lần tải danh sách thứ 1 là lúc mở tab, lần 2 là tra vai trò theo SĐT, lần 3 là tải lại sau lệnh. */
@@ -490,7 +496,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
 
   it('chạm đúp "Cấp quyền" trong cùng khung hình: một lần tra vai trò, một hộp xác nhận, một lệnh', async () => {
     mocks.setUserRole.mockResolvedValue(okRole);
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     const before = reads('listUsers');
     const b = grantBtn(c);
@@ -506,7 +512,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it('đang tra vai trò theo SĐT (trước hộp lý do): nút đã báo bận, chạm tiếp không tra thêm', async () => {
     const g = gate();
     mocks.hold.listUsers = { after: 1, promise: g.promise };
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     click(grantBtn(c));
     await flush();
@@ -525,7 +531,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it('đang đổi vai trò: nút báo bận bằng aria-busy + aria-disabled, không disabled', async () => {
     const g = gate();
     mocks.setUserRole.mockReturnValue(g.promise);
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     expect(busy(grantBtn(c))).toEqual(BUSY);
@@ -537,7 +543,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it('lệnh xong mà danh sách chưa về: form đã xoá nhưng nút vẫn bận (không disabled); nhập lại và chạm không tra, không mở hộp; về rồi mới nhả', async () => {
     mocks.setUserRole.mockResolvedValue(okRole);
     const list = refreshGate();
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     expect(mocks.setUserRole).toHaveBeenCalledTimes(1);
@@ -563,7 +569,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
     useHangTimers();
     mocks.setUserRole.mockResolvedValue(okRole);
     mocks.hold.listUsers = { after: 2, promise: new Promise(() => {}) };
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     await advance(3_500);
@@ -582,7 +588,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it.each([404, 409])('bị từ chối %i: lời lỗi hiện ngay, tải lại danh sách, giữ khoá tới khi danh sách về', async (status) => {
     mocks.setUserRole.mockRejectedValue(new HttpError('Không tìm thấy người dùng với SĐT này.', status));
     const list = refreshGate();
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     const bad = [...c.querySelectorAll('p')].find((p) => p.textContent === 'Không tìm thấy người dùng với SĐT này.')!;
@@ -600,7 +606,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   // Lệnh có ô người dùng nhập (SĐT, vai trò, bậc, lý do): 400 là lỗi nhập, tải lại danh sách không sửa được và lời lỗi đã nằm ngay dưới form.
   it('bị từ chối 400 (SĐT không hợp lệ): lời lỗi hiện ngay dưới form, KHÔNG tải lại danh sách, nhả khoá ngay, form còn nguyên', async () => {
     mocks.setUserRole.mockRejectedValue(new HttpError('SĐT không hợp lệ.', 400));
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     const bad = [...c.querySelectorAll('p')].find((p) => p.textContent === 'SĐT không hợp lệ.')!;
@@ -612,7 +618,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
 
   it.each([401, 403, 500])('lỗi %i: hiện lỗi, lệnh KHÔNG tự tải lại danh sách (QueryClient trần không có MutationCache; production vẫn làm cũ khoá admin-* ở lỗi này), nhả khoá ngay (form còn nguyên)', async (status) => {
     mocks.setUserRole.mockRejectedValue(new HttpError('Máy chủ từ chối.', status));
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     expect([...c.querySelectorAll('p')].some((p) => p.textContent === 'Máy chủ từ chối.')).toBe(true);
@@ -624,7 +630,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
     useHangTimers();
     mocks.setUserRole.mockRejectedValue(new HttpError('Vai trò vừa đổi.', 409));
     mocks.hold.listUsers = { after: 2, promise: new Promise(() => {}) };
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     await advance(3_500);
@@ -634,7 +640,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   });
 
   it('huỷ hộp lý do thì nhả khoá: bấm lại tra vai trò và mở hộp mới', async () => {
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     click(grantBtn(c));
     await flush();
@@ -649,7 +655,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   });
 
   it('lý do quá ngắn thì nhả khoá và báo lỗi', async () => {
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     click(grantBtn(c));
     await flush();
@@ -662,7 +668,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   });
 
   it('form chưa hợp lệ vẫn disabled thật khi không bận', async () => {
-    const c = await mount('users');
+    const c = await openGrant();
     expect(grantBtn(c).disabled).toBe(true);
     typeInto(c.querySelector('input[placeholder^="SĐT"]'), PHONE);
     expect(grantBtn(c).disabled).toBe(true);
@@ -1045,14 +1051,15 @@ describe.each([
 });
 
 describe('Tạo mã giảm giá', () => {
-  const open = async () => {
-    const c = await mount('coupons');
-    click(btnByText(c, 'Tạo mã mới'));
+  /** Ngăn tạo mã vẽ thẳng vào body, còn câu "Đã tạo" nằm trên màn: soát cả body. */
+  const openForm = async (page: HTMLElement) => {
+    click(btnByText(page, 'Tạo mã'));
     await flush();
-    typeInto(c.querySelector('input[aria-label="Mã giảm giá"]'), 'WELCOME30');
-    return c;
+    typeInto(document.body.querySelector('input[aria-label="Mã giảm giá"]'), 'WELCOME30');
+    return document.body;
   };
-  const create = (c: HTMLElement) => btnByText(c, 'Tạo mã giảm giá');
+  const open = async () => openForm(await mount('coupons'));
+  const create = (c: HTMLElement) => btnByText(c, /^(Tạo mã giảm giá|Đang tạo…)$/);
   const msg = (c: HTMLElement, text: string) => [...c.querySelectorAll('p')].find((p) => p.textContent === text);
 
   it('chạm đúp trong cùng khung hình chỉ tạo một mã', async () => {
@@ -1065,7 +1072,7 @@ describe('Tạo mã giảm giá', () => {
     expect(msg(c, 'Đã tạo mã giảm giá!')?.className).toContain('text-success-fg');
   });
 
-  it('đang tạo: nút báo bận bằng aria-busy/aria-disabled (không disabled), chạm tiếp không gửi thêm; xong thì nhả', async () => {
+  it('đang tạo: nút báo bận bằng aria-busy/aria-disabled (không disabled), chạm tiếp không gửi thêm; xong thì đóng ngăn, mở lại tạo tiếp được', async () => {
     const g = gate();
     mocks.createCoupon.mockReturnValue(g.promise);
     const c = await open();
@@ -1077,6 +1084,8 @@ describe('Tạo mã giảm giá', () => {
     expect(mocks.createCoupon).toHaveBeenCalledTimes(1);
     g.resolve({});
     await flush();
+    expect(create(c)).toBeUndefined();
+    await openForm(c);
     expect(busy(create(c))).toEqual({ busy: null, disabled: null, real: false });
     click(create(c));
     await flush();
@@ -1112,39 +1121,29 @@ describe('Tạo mã giảm giá', () => {
     await flush();
   });
 
-  /** Danh sách mã chỉ hiện ở chip "Mã đã tạo" nên khi đang ở form nó không có người xem: làm mới chỉ đánh dấu cũ. staleTime dài làm dấu đó thấy được khi quay lại. */
+  /** Danh sách mã nằm sau ngăn tạo nên bị làm cũ là tải lại ngay. staleTime dài để chỉ lệnh làm cũ mới gây tải lại. */
   const openFresh = async () => {
     window.history.replaceState(null, '', '/admin?tab=coupons');
     client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } } });
     mounted = render(<AdminPage />, client);
     await flush();
-    const c = mounted.container;
-    click(btnByText(c, 'Tạo mã mới'));
-    await flush();
-    typeInto(c.querySelector('input[aria-label="Mã giảm giá"]'), 'WELCOME30');
-    return c;
-  };
-  const backToList = async (c: HTMLElement) => {
-    click(btnByText(c, 'Mã đã tạo'));
-    await flush();
+    return openForm(mounted.container);
   };
 
-  it('tạo xong: danh sách mã bị làm cũ nên quay lại chip "Mã đã tạo" thì tải lại', async () => {
+  it('tạo xong: danh sách mã tải lại', async () => {
     mocks.createCoupon.mockResolvedValue({});
     const c = await openFresh();
     expect(reads('listCoupons')).toBe(1);
     click(create(c));
     await flush();
-    await backToList(c);
     expect(reads('listCoupons')).toBe(2);
   });
 
-  it.each([404, 409])('bị từ chối %i: danh sách mã cũng bị làm cũ (quay lại thì tải lại)', async (status) => {
+  it.each([404, 409])('bị từ chối %i: danh sách mã cũng tải lại', async (status) => {
     mocks.createCoupon.mockRejectedValue(new HttpError('Mã đã tồn tại', status));
     const c = await openFresh();
     click(create(c));
     await flush();
-    await backToList(c);
     expect(reads('listCoupons')).toBe(2);
   });
 
@@ -1156,24 +1155,22 @@ describe('Tạo mã giảm giá', () => {
     await flush();
     expect(msg(c, 'Mã chỉ gồm chữ, số và dấu gạch ngang.')?.className).toContain('text-danger-fg');
     expect(busy(create(c))).toEqual({ busy: null, disabled: null, real: false });
-    await backToList(c);
     expect(reads('listCoupons')).toBe(1);
   });
 
-  it.each([401, 403, 500])('lỗi %i: lệnh KHÔNG làm cũ danh sách mã (quay lại vẫn dùng bản đã tải; production vẫn làm cũ khoá admin-* qua MutationCache)', async (status) => {
+  it.each([401, 403, 500])('lỗi %i: lệnh KHÔNG làm cũ danh sách mã (vẫn dùng bản đã tải; production vẫn làm cũ khoá admin-* qua MutationCache)', async (status) => {
     mocks.createCoupon.mockRejectedValue(new HttpError('Máy chủ từ chối', status));
     const c = await openFresh();
     click(create(c));
     await flush();
     expect(msg(c, 'Máy chủ từ chối')?.getAttribute('role')).toBe('alert');
-    await backToList(c);
     expect(reads('listCoupons')).toBe(1);
   });
 
   it('chưa có mã thì vẫn disabled thật (không phải bận)', async () => {
-    const c = await mount('coupons');
-    click(btnByText(c, 'Tạo mã mới'));
+    click(btnByText(await mount('coupons'), 'Tạo mã'));
     await flush();
+    const c = document.body;
     expect(create(c).disabled).toBe(true);
     expect(create(c).getAttribute('aria-busy')).toBeNull();
   });
@@ -1182,10 +1179,15 @@ describe('Tạo mã giảm giá', () => {
 describe('Nhãn hàng: tạo nhãn', () => {
   const open = async () => {
     const c = await mount('brands');
-    typeInto(c.querySelector('input[placeholder^="Tên nhãn"]'), 'Dừa Mới');
+    openDrawer(c);
+    typeInto(nameInput(), 'Dừa Mới');
     return c;
   };
-  const create = (c: HTMLElement) => btnByText(c, 'Tạo nhãn');
+  const openDrawer = (c: HTMLElement) => click(btnByText(c, 'Thêm nhãn'));
+  const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const nameInput = () => drawer().querySelector<HTMLInputElement>('input[placeholder^="Tên nhãn"]')!;
+  const drawerAlert = () => drawer().querySelector('[role="alert"]');
+  const create = () => btnByText(drawer(), /^(Thêm nhãn|Đang thêm…)$/);
   const listGate = () => {
     const g = gate();
     mocks.hold.listBrands = { after: 1, promise: g.promise };
@@ -1194,28 +1196,31 @@ describe('Nhãn hàng: tạo nhãn', () => {
 
   it('chạm đúp trong cùng khung hình chỉ tạo một nhãn', async () => {
     mocks.createBrand.mockResolvedValue({});
-    const c = await open();
-    const b = create(c);
+    await open();
+    const b = create();
     await tap(b, b);
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledTimes(1);
   });
 
-  it('tạo xong mà danh sách nhãn chưa về: form đã xoá nhưng nút vẫn bận (không disabled), gõ lại và chạm không gửi; về rồi mới nhả', async () => {
+  it('tạo xong mà danh sách nhãn chưa về: ngăn đã đóng, mở lại thì nút vẫn bận (không disabled) và chạm không gửi; về rồi mới nhả', async () => {
     mocks.createBrand.mockResolvedValue({});
     const list = listGate();
     const c = await open();
-    click(create(c));
+    click(create());
     await flush();
     expect(reads('listBrands')).toBe(2);
-    expect(busy(create(c))).toEqual(BUSY);
-    typeInto(c.querySelector('input[placeholder^="Tên nhãn"]'), 'Dừa Khác');
-    await tap(create(c));
+    expect(drawer()).toBeNull();
+    openDrawer(c);
+    expect(nameInput().value).toBe('');
+    expect(busy(create())).toEqual(BUSY);
+    await tap(create());
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledTimes(1);
     list.resolve();
     await flush();
-    expect(busy(create(c))).toEqual({ busy: null, disabled: null, real: false });
+    typeInto(nameInput(), 'Dừa Khác');
+    expect(busy(create())).toEqual({ busy: null, disabled: null, real: false });
   });
 
   it('danh sách không bao giờ về: nhả sau hạn 4 giây', async () => {
@@ -1223,66 +1228,69 @@ describe('Nhãn hàng: tạo nhãn', () => {
     mocks.createBrand.mockResolvedValue({});
     mocks.hold.listBrands = { after: 1, promise: new Promise(() => {}) };
     const c = await open();
-    click(create(c));
+    click(create());
     await flush();
+    openDrawer(c);
     await advance(3_500);
-    expect(busy(create(c)).busy).toBe('true');
+    expect(busy(create()).busy).toBe('true');
     await advance(600);
-    expect(busy(create(c)).busy).toBeNull();
+    expect(busy(create()).busy).toBeNull();
   });
 
   it('bị từ chối 409: lời lỗi hiện ngay (role alert), tải lại danh sách rồi mới nhả', async () => {
     mocks.createBrand.mockRejectedValue(new HttpError('Tên nhãn đã tồn tại.', 409));
     const list = listGate();
-    const c = await open();
-    click(create(c));
+    await open();
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Tên nhãn đã tồn tại.');
+    expect(drawerAlert()?.textContent).toBe('Tên nhãn đã tồn tại.');
     expect(reads('listBrands')).toBe(2);
-    expect(busy(create(c)).busy).toBe('true');
+    expect(busy(create()).busy).toBe('true');
     list.resolve();
     await flush();
-    expect(busy(create(c)).busy).toBeNull();
+    expect(busy(create()).busy).toBeNull();
   });
 
   it('bị từ chối 400 (tên nhãn không hợp lệ): lỗi nhập hiện ngay dưới form, KHÔNG tải lại danh sách, nhả ngay và giữ nguyên tên đã gõ', async () => {
     mocks.createBrand.mockRejectedValue(new HttpError('Tên nhãn tối đa 120 ký tự.', 400));
-    const c = await open();
-    click(create(c));
+    await open();
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Tên nhãn tối đa 120 ký tự.');
+    expect(drawerAlert()?.textContent).toBe('Tên nhãn tối đa 120 ký tự.');
     expect(reads('listBrands')).toBe(1);
-    expect(busy(create(c)).busy).toBeNull();
-    expect(c.querySelector<HTMLInputElement>('input[placeholder^="Tên nhãn"]')!.value).toBe('Dừa Mới');
+    expect(busy(create()).busy).toBeNull();
+    expect(nameInput().value).toBe('Dừa Mới');
   });
 
   it('lỗi 500: hiện lỗi, lệnh KHÔNG tự tải lại danh sách (QueryClient trần; production vẫn làm cũ khoá admin-* qua MutationCache), nhả ngay và giữ nguyên tên đã gõ', async () => {
     mocks.createBrand.mockRejectedValue(new HttpError('Máy chủ đang bận', 500));
-    const c = await open();
-    click(create(c));
+    await open();
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Máy chủ đang bận');
+    expect(drawerAlert()?.textContent).toBe('Máy chủ đang bận');
     expect(reads('listBrands')).toBe(1);
-    expect(busy(create(c)).busy).toBeNull();
-    expect(c.querySelector<HTMLInputElement>('input[placeholder^="Tên nhãn"]')!.value).toBe('Dừa Mới');
+    expect(busy(create()).busy).toBeNull();
+    expect(nameInput().value).toBe('Dừa Mới');
   });
 
   it('lỗi cũ biến mất khi lần tạo mới bắt đầu', async () => {
     mocks.createBrand.mockRejectedValueOnce(new HttpError('Máy chủ đang bận', 500));
     mocks.createBrand.mockResolvedValue({});
     const c = await open();
-    click(create(c));
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Máy chủ đang bận');
-    click(create(c));
+    expect(drawerAlert()?.textContent).toBe('Máy chủ đang bận');
+    click(create());
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledTimes(2);
     expect(c.querySelector('[role="alert"]')).toBeNull();
+    openDrawer(c);
+    expect(drawerAlert()).toBeNull();
   });
 
   it('chưa có tên thì vẫn disabled thật', async () => {
-    const c = await mount('brands');
-    expect(create(c).disabled).toBe(true);
+    openDrawer(await mount('brands'));
+    expect(create().disabled).toBe(true);
   });
 });
 

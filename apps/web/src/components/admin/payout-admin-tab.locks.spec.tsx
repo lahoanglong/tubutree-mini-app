@@ -44,7 +44,9 @@ let writeStatus = 200;
 let writeBody: unknown = {};
 const calls: { method: string; url: string }[] = [];
 const writes = (part: string) => calls.filter((c) => c.method === 'POST' && c.url.includes(part)).length;
-const lists = () => calls.filter((c) => c.method === 'GET' && c.url.includes('/admin/payouts?')).length;
+/** `limit=1` là lượt đếm lệnh còn chờ, không phải lượt tải danh sách. */
+const isCount = (url: string) => url.includes('limit=1&');
+const lists = () => calls.filter((c) => c.method === 'GET' && c.url.includes('/admin/payouts?') && !isCount(c.url)).length;
 
 let mounted: Rendered | null = null;
 beforeEach(() => {
@@ -63,6 +65,7 @@ beforeEach(() => {
       calls.push({ method, url });
       if (method === 'POST') return json(writeStatus, writeStatus === 200 ? payout({ status: 'APPROVED' }) : writeBody);
       if (url.includes('/pit-report')) return json(200, { month: '2026-10', rows: [], totals: { recipients: 0, withheldRecipients: 0, grossAmount: 0, taxWithheld: 0, netAmount: 0 } });
+      if (isCount(url)) return json(200, { data: rows.slice(0, 1), meta: { page: 1, limit: 1, total: rows.length } });
       listLoads += 1;
       if (listLoads > 1) await listGate;
       const data = listLoads > 1 && afterReload ? afterReload() : rows;

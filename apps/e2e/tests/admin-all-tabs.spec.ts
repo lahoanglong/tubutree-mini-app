@@ -31,8 +31,21 @@ function navLabelsFromSource(): string[] {
   const end = src.indexOf('const TABS = NAV_GROUPS', start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
+  // Tab gộp có `under` nên không khớp; mục chung mang tên `menu` nếu có.
+  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, menu: '([^']+)')?(?:, (?:keywords|total|solo): [^}]+)? \}/g)].map((m) => m[2] ?? m[1]!);
 }
+
+/** Mục gộp: bấm mục chỉ mở tab đầu; các tab còn lại gọi API riêng nên phải mở từng tab. */
+const MERGED: Record<string, { list: string; tabs: string[] }> = {
+  'Sản phẩm': { list: 'Mục Sản phẩm', tabs: ['Danh mục', 'Cặp Refill'] },
+  'Đổi trả và hoàn tiền': { list: 'Đổi trả và hoàn tiền', tabs: ['Hoàn tiền khách'] },
+  'Đại lý': { list: 'Mục Đại lý', tabs: ['Công nợ', 'Thưởng', 'Lịch sử giá'] },
+  'Hoa hồng': { list: 'Mục Hoa hồng', tabs: ['Thuế'] },
+  'Đối tác': { list: 'Mục Đối tác', tabs: ['Gian hàng', 'Đơn và đối soát', 'Nhãn hàng'] },
+  'Nhân sự': { list: 'Mục Nhân sự', tabs: ['Duyệt ca', 'Đang trong ca', 'Lương'] },
+};
+const subTabs = (label: string) => MERGED[label]?.tabs ?? [];
+const subTab = (page: Page, label: string, name: string) => page.getByRole('tablist', { name: MERGED[label]!.list }).getByRole('tab', { name });
 
 /** Phản hồi 4xx/5xx của /api/admin/* được chấp nhận khi mở tab. Mỗi dòng phải có lý do; để trống = mọi lỗi đều làm test đỏ. */
 const EXPECTED_ADMIN_ERRORS: { urlPart: string; status: number; reason: string }[] = [];
@@ -54,7 +67,8 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
   test.skip(!runnable, 'Cần web-gate.sh (API + DB tạm thật)');
   // Mục "Noel" chỉ có khi `theme.seasonal` = christmas (w58-02); đọc đúng DB tạm để biết menu phải có mục này hay không.
   let noelOn = false;
-  const expectedNavLabels = () => navLabelsFromSource().filter((label) => noelOn || label !== 'Noel');
+  // "Cặp Refill" là tab con của Sản phẩm; mục menu riêng chỉ có ở nhân viên không mở được Sản phẩm.
+  const expectedNavLabels = () => navLabelsFromSource().filter((label) => (noelOn || label !== 'Noel') && label !== 'Cặp Refill');
 
   test.beforeAll(async () => {
     const prisma = prismaClient();
@@ -121,12 +135,15 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     expect(labels.map(navText).sort()).toEqual([...expectedLabels].sort());
 
     const failures: string[] = [];
-    for (const raw of labels) {
-      const label = navText(raw);
+    const steps: { label: string; open: () => Promise<void> }[] = labels.map(navText).flatMap((label) => [
+      { label, open: () => nav.locator('button:not([aria-expanded])', { hasText: label }).first().click() },
+      ...subTabs(label).map((t) => ({ label: `${label}: ${t}`, open: () => subTab(page, label, t).click() })),
+    ]);
+    for (const { label, open } of steps) {
       pageErrors.length = 0;
       consoleErrors.length = 0;
       apiErrors.length = 0;
-      await nav.locator('button:not([aria-expanded])', { hasText: label }).first().click();
+      await open();
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForTimeout(250);
       const boundary = await page.locator('[data-tab-error]').count();
@@ -156,10 +173,13 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
       await drawer.getByRole('searchbox', { name: 'Tìm mục quản trị' }).fill(label);
       // Nút đầu nhóm (aria-expanded) có thể trùng tên mục ("Đổi rác" và "Đổi rác và game"), nên chỉ lấy nút mục.
       await drawer.locator('button:not([aria-expanded])').filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
-      await page.waitForLoadState('networkidle').catch(() => {});
-      await page.waitForTimeout(200);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      if (over > 1) wide.push(`${label}: tràn ${over}px`);
+      for (const tab of ['', ...subTabs(label)]) {
+        if (tab) await subTab(page, label, tab).click();
+        await page.waitForLoadState('networkidle').catch(() => {});
+        await page.waitForTimeout(200);
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (over > 1) wide.push(`${label} ${tab}: tràn ${over}px`);
+      }
     }
     expect(wide, wide.join('\n')).toEqual([]);
   });

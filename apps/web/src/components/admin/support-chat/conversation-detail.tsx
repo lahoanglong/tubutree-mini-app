@@ -1,7 +1,7 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   blockSupportConversation,
@@ -60,6 +60,9 @@ export function insertTemplate(current: string, template: string, start: number,
   return { text, caret: before.length + lead.length + template.length };
 }
 
+const DRAFT_KEY = 'support-reply-draft';
+const DRAFT_KEEP_MS = 30 * 60_000;
+
 /**
  * Toàn bộ tin của một hội thoại kèm người trả lời, trạng thái chuyển vào Zalo, ô trả lời (có bộ chọn mẫu), chặn/bỏ chặn.
  * `onOpenUser`: bấm tên/SĐT khách mở hồ sơ khách; `onOpenOrder`: bấm mã đơn trong ngữ cảnh tin mở dòng đơn ở tab Đơn hàng.
@@ -67,13 +70,29 @@ export function insertTemplate(current: string, template: string, start: number,
 export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string; onOpenUser?: (userId: string) => void; onOpenOrder?: (code: string) => void }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
-  const [reply, setReply] = useState('');
+  // Nháp giữ trong bộ nhớ của trang: sang Cấu hình nối lại Zalo hay xem hội thoại khác rồi quay về thì chữ gõ dở còn nguyên.
+  // Lúc đang gửi thì không giữ nháp: tin đã tới khách mà ô còn chữ cũ là dễ gửi hai lần. Gửi hỏng mới trả nháp lại.
+  const [reply, setReply] = useState(() => {
+    qc.setQueryDefaults([DRAFT_KEY], { gcTime: DRAFT_KEEP_MS });
+    return qc.getQueryData<string>([DRAFT_KEY, id]) ?? '';
+  });
+  const sending = useRef(false);
+  // Bỏ mục cũ rồi mới ghi: `setQueryData` trên mục đã có không tính lại `gcTime`, hạn giữ sẽ chạy từ lúc mở hội thoại thay vì từ lần gõ cuối.
+  const keepDraft = useCallback(
+    (text: string) => {
+      qc.removeQueries({ queryKey: [DRAFT_KEY, id], exact: true });
+      qc.setQueryData([DRAFT_KEY, id], text);
+    },
+    [qc, id],
+  );
+  useEffect(() => {
+    if (!sending.current) keepDraft(reply);
+  }, [keepDraft, reply]);
   const [error, setError] = useState<string | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const detailQ = useQuery({ queryKey: ['admin-support-conversation', id], queryFn: () => getSupportConversation(id), refetchInterval: 10_000 });
   const d = detailQ.data;
 
-  const sending = useRef(false);
   const resending = useRef(false);
   const blocking = useRef(false);
   const reload = () =>
@@ -89,7 +108,8 @@ export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string
       return settleWithin(reload());
     },
     // Nội dung do nhân viên gõ: 400 (chỉ có ký tự vô hình, quá 1000 ký tự) là lỗi nhập, hiện tại ô và giữ chữ để sửa; tải lại hội thoại không giúp gì.
-    onError: (e) => {
+    onError: (e, body) => {
+      if (!qc.getQueryData([DRAFT_KEY, id])) keepDraft(body);
       setError(errText(e, 'Không gửi được trả lời.'));
       return reloadWhenStale(e, reload, true);
     },
@@ -285,6 +305,7 @@ export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string
           const body = reply.trim();
           if (!body || sending.current) return;
           sending.current = true;
+          keepDraft('');
           setError(null);
           send.mutate(body);
         }}

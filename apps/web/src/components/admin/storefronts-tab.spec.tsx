@@ -40,11 +40,11 @@ describe('StorefrontsTab (D3-02)', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<StorefrontsTab />);
     await flush();
-    expect(container.textContent).toContain('Gian hàng (2)');
+    expect(container.textContent).toContain('Tất cả (2)');
     const first = container.querySelector('article[aria-label="Shop của Linh"]')!;
-    expect(first.textContent).toContain('Đang hiện với khách');
+    expect(first.textContent).toContain('Đang hiện');
     expect(first.textContent).toContain('Chưa duyệt');
-    expect(first.textContent).toContain('Chủ: Linh · 0900000001');
+    expect(first.textContent).toContain('Linh · 0900000001');
     expect(first.textContent).toContain('3 sản phẩm');
     expect(container.querySelector('article[aria-label="Shop nháp"]')!.textContent).toContain('Nháp');
   });
@@ -70,7 +70,7 @@ describe('StorefrontsTab (D3-02)', () => {
     const { container } = mount(<StorefrontsTab />);
     await flush();
     const a = container.querySelector('article[aria-label="Shop của Linh"]')!;
-    expect(a.textContent).toContain('Đã đăng nhưng đang ẩn');
+    expect(a.textContent).toContain('Đang ẩn');
     expect(a.textContent).toContain('đang bị khoá');
     const b = container.querySelector('article[aria-label="Shop bị gỡ"]')!;
     expect(b.textContent).toContain('Đã gỡ đăng');
@@ -404,10 +404,10 @@ describe('StorefrontsTab (D3-02)', () => {
       const { container } = mount(<StorefrontsTab />);
       await flush();
       const a = container.querySelector('article[aria-label="Shop đổi tên"]') as HTMLElement;
-      expect(a.textContent).toContain('Chủ đã đổi tên, lời giới thiệu hoặc ảnh sau khi duyệt');
+      expect(a.textContent).toContain('Đổi tên, giới thiệu hoặc ảnh sau duyệt');
       expect(byText(a, 'button', 'Đã xem')).not.toBeNull();
       const b = container.querySelector('article[aria-label="Shop yên"]') as HTMLElement;
-      expect(b.textContent).not.toContain('sau khi duyệt');
+      expect(b.textContent).not.toContain('sau duyệt');
       expect(byText(b, 'button', 'Đã xem')).toBeNull();
     });
 
@@ -415,7 +415,7 @@ describe('StorefrontsTab (D3-02)', () => {
       vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/storefronts?': page([changed({ approved: false, approvedAt: null })]) }).fn));
       const { container } = mount(<StorefrontsTab />);
       await flush();
-      expect(container.textContent).not.toContain('sau khi duyệt');
+      expect(container.querySelector('article')!.textContent).not.toContain('sau duyệt');
       expect(byText(container, 'button', 'Đã xem')).toBeNull();
     });
 
@@ -448,7 +448,7 @@ describe('StorefrontsTab (D3-02)', () => {
       click(byText(container.querySelector('article[aria-label="Shop đổi tên"]') as HTMLElement, 'button', 'Xem'));
       await flush();
       const drawer = document.body.querySelector('[role="dialog"]') as HTMLElement;
-      expect(drawer.textContent).toContain('Chủ đã đổi tên, lời giới thiệu hoặc ảnh sau khi duyệt');
+      expect(drawer.textContent).toContain('Đổi tên, giới thiệu hoặc ảnh sau duyệt');
       click(byText(drawer, 'button', 'Đã xem'));
       await flush();
       const seenCall = api.calls.find((c) => c.url.endsWith('/admin/storefronts/s9/content-seen') && c.init?.method === 'POST');
@@ -473,7 +473,7 @@ describe('StorefrontsTab (D3-02)', () => {
       await flush();
       const seenCall = api.calls.find((c) => c.url.endsWith('/content-seen'))!;
       expect(JSON.parse(String(seenCall.init?.body))).toEqual({ seenChangedAt: '2026-10-20T03:30:00.000Z' });
-      expect(drawer.textContent).toContain('Xem lại rồi bấm "Đã xem"');
+      expect(drawer.textContent).toContain('Đổi tên, giới thiệu hoặc ảnh sau duyệt');
       expect(byText(drawer, 'button', 'Đã xem')).not.toBeNull();
       const more = drawer.querySelector('[role="status"]')!;
       expect(more.textContent).toContain(`Chủ vừa đổi thêm lúc ${formatDateTime('2026-10-20T05:00:00.000Z')}`);
@@ -505,7 +505,7 @@ describe('StorefrontsTab (D3-02)', () => {
       await flush();
       const more = container.querySelector('[role="status"]')!;
       expect(more.closest('article')).toBe(article(container));
-      expect(more.textContent).toContain(`Chủ vừa đổi thêm lúc ${formatDateTime('2026-10-20T05:00:00.000Z')}. Xem lại rồi bấm "Đã xem".`);
+      expect(more.textContent).toContain(`Chủ vừa đổi thêm lúc ${formatDateTime('2026-10-20T05:00:00.000Z')}, cần xem lại.`);
     });
 
     it('lời báo chỉ ở dòng của gian hàng vừa đổi thêm, dòng khác không có', async () => {
@@ -604,7 +604,7 @@ describe('StorefrontsTab (D3-02)', () => {
       await flush();
       expect(container.querySelector('[role="status"]')).not.toBeNull();
       state.approvedAt = null;
-      click(byText(container, 'button', 'Làm mới'));
+      click(byText(container, 'button', 'Chờ duyệt'));
       await flush();
       expect(container.querySelector('[role="status"]')).toBeNull();
     });
