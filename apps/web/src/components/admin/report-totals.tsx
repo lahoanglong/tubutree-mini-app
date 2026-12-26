@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 /** Dòng tổng của kỳ đang xem, đứng trên bảng. */
 export function ReportTotals({ items }: { items: readonly (readonly [value: string | number, label: string])[] }) {
@@ -16,8 +17,11 @@ export function ReportTotals({ items }: { items: readonly (readonly [value: stri
 /** Cách tính của bảng: đóng sẵn dưới bảng để số liệu đứng trước. */
 export function ReportNotes({ children }: { children: ReactNode }) {
   return (
-    <details className="text-xs text-stone-600">
-      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Cách tính</summary>
+    <details className="group text-xs text-stone-600">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold">
+        Cách tính
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+      </summary>
       <div className="space-y-1 pb-2 leading-relaxed">{children}</div>
     </details>
   );

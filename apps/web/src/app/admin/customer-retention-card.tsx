@@ -103,7 +103,7 @@ export function CustomerRetentionCard({ days = RETENTION_DEFAULT_DAYS, onOpen }:
   return (
     <section aria-labelledby="customer-retention-title" className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card" aria-busy={q.isFetching || undefined}>
       <h2 id="customer-retention-title" className="m-0 mb-2 font-display text-lg font-semibold text-stone-900">
-        {`Giữ chân khách (${days} ngày)`}
+        {`Giữ chân khách (${q.isPlaceholderData && q.data ? q.data.days : days} ngày)`}
       </h2>
       {q.isLoading ? (
         <ListSkeleton label="Đang tải số liệu giữ chân khách" rows={3} className="h-12" />

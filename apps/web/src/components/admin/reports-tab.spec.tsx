@@ -194,6 +194,7 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
     await flush();
     expect(mocks.getSourceReport).toHaveBeenLastCalledWith({ from: '2026-09-19', to: '2026-10-18' }, 'campaign');
     expect(container.querySelector('thead')?.textContent).toContain('Chiến dịch');
+    expect(container.querySelector('details')?.textContent).toContain('gộp vào Nguồn khác');
   });
 
   it('bảng nguồn × tuần: khách mới, đơn đầu, đơn 2, doanh thu; tuần chưa đóng kỳ ghi "đang tăng"', async () => {

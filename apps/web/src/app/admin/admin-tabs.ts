@@ -137,8 +137,8 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
       { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
       { k: 'reports', label: 'Báo cáo: Doanh thu', menu: 'Báo cáo', keywords: 'tổng quan chỉ số doanh thu đã thu sẵn sàng mở bán chiến dịch' },
       { k: 'reportFunnel', label: 'Báo cáo: Phễu mua', under: 'reports', keywords: 'phễu mua theo khu phễu đơn theo mảng hàng' },
-      { k: 'analytics', label: 'Báo cáo: Khách quay lại', under: 'reports', keywords: 'giữ chân khách & chỉ số chính quay lại khách cũ voucher cohort' },
-      { k: 'reportSources', label: 'Báo cáo: Nguồn khách', under: 'reports', keywords: 'nguồn khách AI tư vấn khách thống kê AI' },
+      { k: 'analytics', label: 'Báo cáo: Khách quay lại', under: 'reports', keywords: 'giữ chân khách & chỉ số chính khách quay lại khách cũ voucher cohort' },
+      { k: 'reportSources', label: 'Báo cáo: Nguồn khách', under: 'reports', keywords: 'nguồn khách thống kê AI tư vấn khách' },
     ],
   },
   {
@@ -279,7 +279,7 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       k: 'weeklyReport',
       label: 'Báo cáo tuần',
       href: '/admin/bao-cao-tuan',
-      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu nguồn khách phễu rơi bài ra đơn tìm không ra chép tóm tắt',
+      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu phễu rơi bài ra đơn tìm không ra chép tóm tắt',
     },
   ],
   notificationTemplates: [

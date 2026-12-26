@@ -41,7 +41,7 @@ import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
 import { DealerTabs } from './_tabs/dealer-tabs';
 import { ReportTabs } from './_tabs/report-tabs';
-import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isReportTab, isTabKey,isWasteInboxKey, navItemOf } from './admin-tabs';
+import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isReportTab, isTabKey, isWasteInboxKey, navItemOf } from './admin-tabs';
 import { noelTabState, partnerTabsFor, searchTarget, staffTabs, tabsOf, type Tab, type WasteInboxKey } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { redirectLegacyReportLink, readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';

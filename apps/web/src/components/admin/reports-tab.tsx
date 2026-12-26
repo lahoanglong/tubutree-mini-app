@@ -61,8 +61,10 @@ export function ReportsTab({
   onOpen: (target: ReportsTarget) => void;
 }) {
   const [by, setBy] = useState<SourceReportBy>('source');
-  const { preset, from, to }: ReportPeriod = period ?? { preset: '30', ...lastDaysRange(30) };
-  const range = { from, to };
+  const preset = period?.preset ?? '30';
+  // Kỳ có tên tính lại theo ngày hiện tại: trang để qua đêm thì "Hôm nay" vẫn là hôm nay.
+  const range = PRESETS.find((p) => p.key === preset)?.range() ?? { from: period?.from ?? '', to: period?.to ?? '' };
+  const { from, to } = range;
 
   const retentionOnly = tab === 'analytics';
   const retentionDays = RETENTION_PRESETS[preset] ?? 30;

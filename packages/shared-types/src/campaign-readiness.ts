@@ -1,5 +1,5 @@
 /**
- * Hợp đồng thẻ "Sẵn sàng chiến dịch và AI" ở trang Tổng quan chỉ số của admin (W89-01). Chỉ kiểu; logic ở apps/api.
+ * Hợp đồng thẻ "Sẵn sàng chiến dịch và AI" ở mục Báo cáo của admin (W89-01). Chỉ kiểu; logic ở apps/api.
  *
  * - `GET /admin/campaign-readiness` → `CampaignReadinessDto` (ADMIN; chỉ đọc, không ghi DB, không trả giá trị khoá hay danh sách dòng lỗi)
  */

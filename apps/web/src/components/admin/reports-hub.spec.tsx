@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { AdminNav } from './admin-nav';
 import { TABS, adminNavGroups, adminTabs, fallbackTab, isReportTab, navItemOf, searchTarget, staffTabs, tabsOf, type ReportTab } from '@/app/admin/admin-tabs';
 import { redirectLegacyReportLink } from '@/app/admin/admin-url-state';
 import { click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
@@ -105,6 +107,25 @@ describe('Báo cáo: một mục, hàng tab', () => {
     const c = await mount(OWNER, 'reportSources');
     expect(has(c, 'Nguồn khách theo tuần')).toBe(true);
     expect(has(c, 'AI tư vấn khách')).toBe(true);
+  });
+
+  it('để trang qua nửa đêm rồi đổi tab: "Hôm nay" là ngày mới', async () => {
+    const c = await mount();
+    selectValue(period(c), 'today');
+    await flush();
+    vi.setSystemTime(new Date('2026-10-18T20:00:00Z'));
+    click(button(c, 'Phễu mua')!);
+    await flush();
+    expect(m.vertical).toHaveBeenLastCalledWith({ from: '2026-10-19', to: '2026-10-19' });
+  });
+
+  it('đổi kỳ ở Khách quay lại: tiêu đề giữ kỳ cũ tới khi có số mới', async () => {
+    const c = await mount(OWNER, 'analytics');
+    m.retention.mockReturnValue(new Promise(() => undefined));
+    selectValue(period(c), '90');
+    await flush();
+    expect(m.retention).toHaveBeenLastCalledWith(90);
+    expect(has(c, 'Giữ chân khách (30 ngày)')).toBe(true);
   });
 
   it('đổi tab giữ nguyên kỳ đã chọn', async () => {
@@ -253,6 +274,22 @@ describe('Menu và link cũ', () => {
     expect(open('phễu mua')).toEqual({ tab: 'reportFunnel', section: null });
     expect(open('Tổng quan chỉ số')).toEqual({ tab: 'reports', section: null });
     expect(open('Báo cáo')).toEqual({ tab: 'reports', section: null });
+  });
+
+  it.each([
+    ['Khách quay lại', 'analytics'],
+    ['thống kê AI tư vấn', 'reportSources'],
+    ['Phễu mua', 'reportFunnel'],
+    ['Nguồn khách', 'reportSources'],
+  ])('gõ "%s" ở ô Tìm mục rồi Enter: mở tab %s', (text, tab) => {
+    const onSearchSelect = vi.fn();
+    const r = render(<AdminNav groups={adminNavGroups(allowed, true)} active="orders" onSelect={vi.fn()} onSearchSelect={onSearchSelect} />);
+    mounted.push(r);
+    const box = r.container.querySelector<HTMLInputElement>('input')!;
+    typeInto(box, text);
+    act(() => void box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(onSearchSelect).toHaveBeenCalledWith('reports', text);
+    expect(searchTarget('reports', text, allowed)).toEqual({ tab, section: null });
   });
 
   it('bốn tab theo luật `under`: menu một mục, tab nào cũng sáng mục Báo cáo', () => {

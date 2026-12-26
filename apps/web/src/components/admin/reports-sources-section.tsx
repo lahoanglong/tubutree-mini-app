@@ -86,7 +86,8 @@ function SourcesBody({ report, by }: { report: SourceReport; by: SourceReportBy 
         <p>
           {by === 'campaign'
             ? 'Không thuộc chiến dịch nào: khách vào không qua link in trên thẻ.'
-            : 'Không rõ: tài khoản chưa ghi nguồn. Ngoài 40 nguồn đông khách nhất thì gộp vào Nguồn khác.'}
+            : 'Không rõ: tài khoản chưa ghi nguồn.'}{' '}
+          Ngoài 40 {dim.toLowerCase()} đông khách nhất thì gộp vào Nguồn khác.
         </p>
       </ReportNotes>
     </>
