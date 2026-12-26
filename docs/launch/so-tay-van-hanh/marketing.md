@@ -36,7 +36,7 @@ Bấm "Tạo mã giảm giá". Khách nhập mã ở ô "Nhập mã giảm giá"
 
 **Nhãn hàng.** **Đại lý và đối tác › Đối tác › Nhãn hàng** › "Thêm nhãn" (tên, tagline). Bấm "Quản lý": "Đăng" hoặc "Ẩn (chuyển nháp)", "Cấp chính hãng", logo, ảnh bìa, nguồn gốc, câu chuyện thương hiệu. "Gán SP theo tên nhãn" gắn sản phẩm có tên khớp. Chỉ gán được, không sửa được các trường khác của sản phẩm.
 
-**Nhiệm vụ Vườn Xanh.** **Đổi rác và game › Nhiệm vụ.** Sửa tiêu đề, mô tả, "Điểm thưởng" (0 đến mức tối đa), bấm "Lưu". Điểm mới chỉ áp cho lượt nhận sau khi lưu. Danh mục quà đổi điểm cố định: muốn thêm quà hoặc đổi giá điểm, nhờ kỹ thuật.
+**Nhiệm vụ Vườn Xanh.** **Đổi rác và game › Nhiệm vụ.** Bấm "Sửa" ở nhiệm vụ, đổi tiêu đề, mô tả, "Điểm thưởng" (0 đến mức tối đa), bấm "Lưu". Điểm mới chỉ áp cho lượt nhận sau khi lưu. Danh mục quà đổi điểm cố định: muốn thêm quà hoặc đổi giá điểm, nhờ kỹ thuật.
 
 **Sự kiện cộng đồng.** Màn "Kiểm duyệt cộng đồng" trên Mini App, tab "Sự kiện": nhập tên, mô tả, ảnh bìa, "Thưởng Điểm Xanh" (1 điểm = 1đ, tối đa 1.000.000 điểm), ngày, bấm "Tạo sự kiện". Hết hạn: "Chọn người thắng", "Đóng".
 
@@ -52,7 +52,7 @@ Bấm "Tạo mã giảm giá". Khách nhập mã ở ô "Nhập mã giảm giá"
 
 - Voucher: mã nào đã dùng, mã nào chưa ai dùng. Mã chưa ai dùng thì đổi cách quảng bá.
 - **Mẫu thông báo**: còn mẫu "Thiếu mã mẫu Zalo" không, đã xin duyệt chưa.
-- Xuất CSV khách để chọn nhóm gửi tin: **Người dùng › Xuất CSV người dùng** (cột Họ và tên, Số điện thoại, Vai trò, Điểm Xanh, Ngày tham gia). Lọc trong Excel, gửi bằng Zalo OA Manager.
+- Xuất CSV khách để chọn nhóm gửi tin: **Người dùng › Thêm › Xuất CSV người dùng** (cột Họ và tên, Số điện thoại, Vai trò, Điểm Xanh, Ngày tham gia). Lọc trong Excel, gửi bằng Zalo OA Manager.
 - Gom câu khách hỏi lặp lại (từ CSKH) vào "Câu hỏi thường gặp".
 - Content Kit và Academy: thêm cho sản phẩm hoặc bài học mới.
 

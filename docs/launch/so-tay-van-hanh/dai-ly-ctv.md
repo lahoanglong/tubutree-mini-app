@@ -59,7 +59,7 @@ Sau khi duyệt, nhắn đại lý: mở **Kênh đại lý**, xem bảng giá s
 - Hoa hồng chỉ chuyển vào **Ví Tubu**: có ngay. Ví Tubu chỉ dùng để trả tiền hàng, không rút về ngân hàng. Lệnh rút ngân hàng tạo từ trước vẫn đi qua "Chờ duyệt", "Đã duyệt · chờ chuyển", "Đã chuyển" (kế toán xử lý cho xong), không tạo lệnh mới.
 - Các lần chuyển hoa hồng vào Ví trong cùng một tháng (giờ Việt Nam) được cộng dồn. Khi tổng từ 5.000.000đ trở lên (Nghị định 253/2026/NĐ-CP), thuế TNCN 10% tính trên tổng tháng; thuế của các lần chuyển trước trong tháng chưa bị trừ sẽ được trừ bù vào lần chuyển sau (tối đa bằng số tiền lần chuyển đó, phần còn thiếu dồn sang lần kế tiếp). Nếu một lệnh rút trong tháng bị từ chối làm tổng tháng giảm, phần thuế đã giữ dư ở các lệnh khác được tự hoàn: lệnh đang chờ duyệt tăng số thực nhận, lệnh đã duyệt hoặc đã chi được cộng vào Ví Tubu (dòng "Hoàn thuế TNCN giữ dư"). CTV khai mã số thuế hoặc CCCD một lần.
 
-**Danh sách CTV và doanh số.** Chưa có màn "CTV" (**⏳ đang làm**). Đường tạm: **Khách hàng › Người dùng › Xuất CSV người dùng**, lọc cột "Vai trò". Doanh số từng CTV chưa có. Hỏi kỹ thuật khi cần.
+**Danh sách CTV và doanh số.** Chưa có màn "CTV" (**⏳ đang làm**). Đường tạm: **Khách hàng › Người dùng › Thêm › Xuất CSV người dùng**, lọc cột "Vai trò". Doanh số từng CTV chưa có. Hỏi kỹ thuật khi cần.
 
 **Gian hàng CTV.** CTV đăng ký xong có trang công khai ngay, có dấu tích xanh và "100% Chính hãng". Không ai duyệt, bạn không gỡ được, và khoá tài khoản không ẩn gian hàng (**⏳ đang làm**). Phát hiện gian hàng vi phạm: chụp màn hình, gửi kỹ thuật gỡ. Tên miền con `ten-ban.tubutree.com` chưa chạy: đừng hứa với CTV.
 

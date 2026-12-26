@@ -28,8 +28,8 @@ export function ConversationList({ selectedId, onSelect }: { selectedId: string 
   const more = usePressLock(() => (listQ.isFetchingNextPage ? undefined : listQ.fetchNextPage()));
 
   return (
-    <section aria-labelledby="conv-h" className="min-w-0 space-y-3">
-      <h2 id="conv-h" className="font-display text-lg font-semibold text-stone-900">Hội thoại</h2>
+    <section aria-labelledby="conv-h" className="flex min-w-0 flex-col gap-3">
+      <h2 id="conv-h" className="sr-only">Hội thoại</h2>
       <form
         role="search"
         className="flex gap-2"

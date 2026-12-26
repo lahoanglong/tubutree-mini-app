@@ -129,15 +129,17 @@ async function previewReady(root: HTMLElement) {
 }
 
 describe('AccountMergePanel: danh sách ca', () => {
-  it('danh sách rỗng: không vẽ gì', async () => {
+  it('danh sách rỗng: nói rõ không có ca nào', async () => {
     const root = await open(true, []);
-    expect(root.innerHTML).toBe('');
+    expect(root.textContent).toContain('Không có tài khoản nào cần gộp.');
+    expect(root.querySelector('article')).toBeNull();
   });
 
-  it('đang tải: không vẽ gì', () => {
+  it('đang tải: khung xương, chưa nói là không có ca nào', () => {
     mocks.list.mockReturnValue(new Promise(() => undefined));
     const r = mount(true);
-    expect(r.container.innerHTML).toBe('');
+    expect(r.container.querySelector('[role="status"][aria-busy="true"]')).not.toBeNull();
+    expect(r.container.textContent).not.toContain('Không có tài khoản nào cần gộp.');
   });
 
   it('lỗi tải: một dòng lỗi kèm nút Thử lại', async () => {
@@ -151,7 +153,7 @@ describe('AccountMergePanel: danh sách ca', () => {
   it('một ca: hiện cả hai bên với đơn, điểm, ví, voucher, địa chỉ, CTV', async () => {
     const root = await open();
     const text = root.textContent ?? '';
-    expect(text).toContain('Tài khoản cần gộp (Zalo đã thuộc tài khoản khác)');
+    expect(text).toContain('Zalo khách muốn gắn đã thuộc tài khoản khác.');
     expect(text).toContain('Khách bấm gắn Zalo 4 lần');
     expect(text).toContain('Tài khoản Email (sẽ gộp đi)');
     expect(text).toContain('Tài khoản Zalo (giữ lại)');

@@ -66,20 +66,20 @@ test.describe('Admin: Chat CSKH ở khổ điện thoại', () => {
     });
   });
 
-  test('thẻ cầu nối chỉ còn một dòng, bấm hội thoại mở ngăn kéo chứa tin và ô trả lời', async ({ page, api }) => {
+  test('mất kết nối chỉ hiện một dòng, "Nối lại" mở Cấu hình; bấm hội thoại mở ngăn kéo chứa tin và ô trả lời', async ({ page, api }) => {
     await page.goto('/admin?tab=supportChat');
 
-    const head = page.getByRole('button', { name: /Cầu nối Zalo/ });
-    await expect(head).toHaveAttribute('aria-expanded', 'false', { timeout: 20_000 });
-    await expect(head).toContainText('Mất kết nối');
-    const box = await head.boundingBox();
+    const alert = page.locator('[data-bridge-alert]');
+    await expect(alert).toContainText('Mất kết nối Zalo', { timeout: 20_000 });
+    const box = await alert.boundingBox();
     expect(box!.height).toBeLessThan(80);
     await expect(page.getByRole('button', { name: 'Đăng nhập Zalo' })).toHaveCount(0);
     await shot(page, 'chat375-list');
 
-    await head.click();
+    await alert.getByRole('button', { name: 'Nối lại' }).click();
+    await expect(page).toHaveURL(/\?tab=config#noi-zalo$/);
     await expect(page.getByRole('button', { name: 'Đăng nhập Zalo' })).toBeVisible();
-    await head.click();
+    await page.goto('/admin?tab=supportChat');
 
     await page.locator('[data-conv="c1"]').click();
     const drawer = page.getByRole('dialog', { name: 'Hội thoại với khách' });

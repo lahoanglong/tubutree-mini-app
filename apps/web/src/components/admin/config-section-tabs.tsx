@@ -10,6 +10,7 @@ export const CONFIG_SECTIONS = [
   { id: 'chinh-sach', label: 'Chính sách' },
   { id: 'luat-doi-tac', label: 'Đối tác' },
   { id: 'diem-xanh', label: 'Điểm Xanh' },
+  { id: 'noi-zalo', label: 'Nối Zalo' },
   { id: 'cai-dat-ky-thuat', label: 'Kỹ thuật' },
 ] as const;
 export type ConfigSectionId = (typeof CONFIG_SECTIONS)[number]['id'];

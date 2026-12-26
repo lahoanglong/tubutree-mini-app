@@ -32,7 +32,7 @@ Viết theo hệ thống ngày 17/10/2026, đối chiếu với mã nguồn. Hai
 - **Nhân viên nhóm Kho** thấy: Việc cần xử lý, Đơn hàng, Đổi / Trả.
 - **Mọi nhân viên** thấy thêm: Đổi rác, Màn thu ngân (tích điểm tại quầy), Ca làm & chấm công.
 - **Marketing, kế toán, quản lý đại lý–CTV** chưa có nhóm riêng. **⏳ đang làm.** Đường tạm: cấp vai trò "Quản trị" cho đúng người tin cậy. Admin cấp quyền được cho người khác, sửa mọi cấu hình, bấm "Đã chuyển khoản", nên đừng cấp rộng.
-- Cấp nhóm: **Quản trị › Khách hàng › Người dùng**, ô "Cấp / đổi vai trò theo SĐT", chọn "Nhân viên". Rồi bấm tên người đó, ô "Nhóm việc nhân viên", tick CSKH hoặc Kho, bấm "Lưu nhóm việc". Nên cho người đó mở Mini App một lần trước, để tìm thấy tên trong danh sách.
+- Cấp nhóm: **Quản trị › Khách hàng › Người dùng**, bấm "Thêm" › "Cấp vai trò theo SĐT", chọn "Nhân viên". Rồi bấm tên người đó, ô "Nhóm việc nhân viên", tick CSKH hoặc Kho, bấm "Lưu nhóm việc". Nên cho người đó mở Mini App một lần trước, để tìm thấy tên trong danh sách.
 
 ## 3. Ranh giới Tubu và Pancake
 

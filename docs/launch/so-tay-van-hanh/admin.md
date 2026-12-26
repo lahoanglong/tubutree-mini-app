@@ -24,7 +24,7 @@ Bạn dùng: web **Quản trị** (`app.tubutree.com/admin`), Mini App (**Cá nh
 ## Trong ca
 
 **Cấp quyền nhân viên**
-1. **Quản trị › Khách hàng › Người dùng**, ô "Cấp / đổi vai trò theo SĐT": nhập SĐT, chọn "Nhân viên", bấm "Cấp quyền".
+1. **Quản trị › Khách hàng › Người dùng**, bấm "Thêm" › "Cấp vai trò theo SĐT": nhập SĐT, chọn "Nhân viên", bấm "Cấp quyền".
 2. Bấm tên người đó, ô "Nhóm việc nhân viên": tick "CSKH" hoặc "Kho", bấm "Lưu nhóm việc". Không tick nhóm nào: người đó chỉ dùng quầy thu ngân, đổi rác, chấm công.
 3. Cấp "Quản trị" chỉ cho người thật sự tin cậy (hộp xác nhận sẽ hỏi lại). Marketing và kế toán hiện phải dùng vai trò này (**⏳ đang làm**: nhóm riêng).
 4. Cách khác, trên Mini App: **Quản trị nhân sự › Nhân sự › Thêm**, chọn "Nhân viên" hoặc "Quản trị", bấm "Lưu quyền".
@@ -74,7 +74,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 
 | Tình huống | Làm |
 |---|---|
-| Nhân viên nghỉ việc | Mini App: **Quản trị nhân sự › Nhân sự › Thu hồi** (hộp xác nhận hỏi lại). Hoặc web: ô "Cấp / đổi vai trò theo SĐT", chọn "Khách hàng". |
+| Nhân viên nghỉ việc | Mini App: **Quản trị nhân sự › Nhân sự › Thu hồi** (hộp xác nhận hỏi lại). Hoặc web: **Người dùng** › "Thêm" › "Cấp vai trò theo SĐT", chọn "Khách hàng". |
 | Khách chuyển khoản, sao kê đã có tiền, đơn vẫn "Chờ thanh toán" quá 15 phút | **Đơn hàng** › mở đơn › "Đã nhận tiền", ghi mã giao dịch. Chỉ bấm khi đã thấy tiền về tài khoản. Không hoàn tác được. |
 | Đơn đã giao nhưng khách không thấy điểm | Mở đơn › "Chạy lại việc sau giao" (nút chỉ hiện khi đơn đã giao mà chưa xong việc sau giao). Chạy lại an toàn, không cộng hai lần. |
 | Đã sửa giá trên Pancake, Tubu chưa đổi | Chờ 15 phút, hoặc "Đồng bộ danh mục Pancake". |
