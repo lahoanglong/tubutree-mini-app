@@ -1,21 +1,20 @@
 'use client';
 
 import type { CSSProperties, ReactNode } from 'react';
-import { LayoutGrid } from 'lucide-react';
-import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, hubHasMoreCategories, hubPlaceholderTiles } from '@tubutree/app-core/browse/hub';
+import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH, hubPlaceholderTiles } from '@tubutree/app-core/browse/hub';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { CategoryEntry } from '@/lib/browse-categories';
 import { fallBackToOriginal, sizedImage } from '@/lib/image-src';
 import { Icon, Section, SectionHeader, Skeleton, Text } from '@/components/mini';
 
-/** 4 cột ở điện thoại (như Mini App); màn rộng thêm cột để 9 ô (8 danh mục + "Tất cả") vừa một hàng ở lg. */
-const GRID = 'grid grid-cols-4 gap-2 md:grid-cols-5 lg:grid-cols-9';
+/** Một hàng vuốt ngang chạm hai mép màn hình; đệm dọc 4px chừa chỗ cho vòng focus vì hàng cuộn cắt phần tràn. */
+const ROW = 'scroll-x tubu-bleed gap-1 px-4 py-1';
 const MEDIA = 40;
 
 export interface CategoryTilesProps {
   entries: CategoryEntry[];
   isLoading: boolean;
-  /** Số ô của lần tải trước (khung chờ tự chặn ở `HUB_CATEGORY_MAX` rồi cộng ô "Tất cả"); biết trước số ô thật thì khung chờ khớp lưới thật. */
+  /** Số ô của lần tải trước (khung chờ tự chặn ở `HUB_CATEGORY_MAX`); biết trước số ô thật thì khung chờ khớp hàng thật. */
   placeholderCount: number;
   onSelect: (entry: CategoryEntry) => void;
   onSelectAll: () => void;
@@ -23,7 +22,8 @@ export interface CategoryTilesProps {
 
 const TILE_STYLE: CSSProperties = {
   minHeight: HUB_TILE_HEIGHT,
-  minWidth: 0,
+  width: HUB_TILE_WIDTH,
+  flex: '0 0 auto',
   padding: '8px 4px',
   boxSizing: 'border-box',
   display: 'flex',
@@ -58,26 +58,23 @@ function Tile({ label, onPress, children }: { label: string; onPress: () => void
 }
 
 /**
- * Ô danh mục ở hub (nguồn: apps/miniapp/src/components/catalog/category-tiles.tsx): tối đa `HUB_CATEGORY_MAX` ô rồi ô "Tất cả" (mở
- * danh sách không lọc); quá trần thì tiêu đề thêm "Xem tất cả" cùng đích (ẩn từ lg). Là `<button>` thật; tên truy cập là nhãn (ảnh/icon trang trí). Chưa có cây danh mục thì `entries` là 4 phân
- * khúc dự phòng, hub vẫn đủ lối vào.
+ * Ô danh mục ở hub (nguồn: apps/miniapp/src/components/catalog/category-tiles.tsx): một hàng vuốt ngang, tối đa `HUB_CATEGORY_MAX` ô.
+ * Lối mở danh sách không lọc là "Xem tất cả" ở tiêu đề, luôn hiện: đặt ở cuối hàng thì khách phải vuốt mới thấy. Là `<button>` thật; tên truy cập là nhãn
+ * (ảnh/icon trang trí). Chưa có cây danh mục thì `entries` là 4 phân khúc dự phòng, hub vẫn đủ lối vào.
  */
 export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, onSelectAll }: CategoryTilesProps) {
   const title = fillCopy('browse.categories');
   return (
     <Section id="browse-categories" label={title}>
-      {/* Từ lg trang đã có h1 "Danh mục" ngay trên: không lặp h2 cùng chữ; ô "Tất cả" cuối lưới (đủ 9 ô một hàng) đã là lối "xem tất cả". */}
-      <div className="lg:hidden">
-        <SectionHeader title={title} action={!isLoading && hubHasMoreCategories(entries.length) ? { onPress: onSelectAll } : undefined} />
-      </div>
+      <SectionHeader title={title} action={{ onPress: onSelectAll }} />
       {isLoading ? (
-        <div data-testid="category-grid-loading" aria-hidden="true" className={GRID}>
+        <div data-testid="category-grid-loading" aria-hidden="true" className={ROW}>
           {Array.from({ length: hubPlaceholderTiles(placeholderCount) }, (_, i) => (
-            <Skeleton key={i} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" />
+            <Skeleton key={i} width={HUB_TILE_WIDTH} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" style={{ flex: '0 0 auto' }} />
           ))}
         </div>
       ) : (
-        <div className={GRID}>
+        <div data-testid="category-row" className={ROW}>
           {entries.slice(0, HUB_CATEGORY_MAX).map((e) => (
             <Tile key={`${e.kind}:${e.key}`} label={e.label} onPress={() => onSelect(e)}>
               {e.image ? (
@@ -88,9 +85,6 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
               )}
             </Tile>
           ))}
-          <Tile label={fillCopy('browse.all')} onPress={onSelectAll}>
-            <Icon icon={LayoutGrid} size="md" tone="brand" />
-          </Tile>
         </div>
       )}
     </Section>

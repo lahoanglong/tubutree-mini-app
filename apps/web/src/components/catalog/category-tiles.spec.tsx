@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { click, render, type Rendered } from '@/test-utils/dom';
 import type { CategoryEntry } from '@/lib/browse-categories';
-import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT } from '@tubutree/app-core/browse/hub';
+import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH } from '@tubutree/app-core/browse/hub';
 import { CategoryTiles } from './category-tiles';
 
 const entry = (i: number, image: string | null = null): CategoryEntry => ({ kind: 'category', key: `c${i}`, label: `Danh mục ${i}`, icon: LayoutGrid, image });
@@ -17,6 +17,11 @@ const mount = (props: Partial<Parameters<typeof CategoryTiles>[0]> = {}) => {
   return { c: mounted.container, ...p };
 };
 const names = (c: ParentNode) => [...c.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+const tiles = (c: ParentNode) => {
+  const list = [...c.querySelectorAll<HTMLElement>('[data-testid="category-row"] > button')];
+  expect(list.length).toBeGreaterThan(0);
+  return list;
+};
 afterEach(() => {
   mounted?.unmount();
   mounted = null;
@@ -37,54 +42,38 @@ describe('CategoryTiles: ảnh', () => {
 });
 
 describe('CategoryTiles', () => {
-  it('vùng "Danh mục" có tiêu đề h2; 10 danh mục chỉ hiện 8 ô + ô "Tất cả" ở cuối', () => {
+  it('vùng "Danh mục" có tiêu đề h2; 10 danh mục chỉ hiện 8 ô, "Xem tất cả" chỉ có một chỗ ở tiêu đề', () => {
     const { c } = mount({ entries: many(10) });
     const region = c.querySelector('section[aria-label="Danh mục"]')!;
     expect(region.querySelector('h2')!.textContent).toBe('Danh mục');
-    expect(names(region)).toEqual(['Xem tất cả Danh mục', ...many(8).map((e) => e.label), 'Tất cả']);
+    expect(names(region)).toEqual(['Xem tất cả Danh mục', ...many(8).map((e) => e.label)]);
   });
 
-  it('quá 8 danh mục: tiêu đề có "Xem tất cả Danh mục" mở danh sách không lọc (như ô "Tất cả"); từ 8 trở xuống không có', () => {
-    const { c, onSelectAll } = mount({ entries: many(9) });
-    const action = c.querySelector<HTMLButtonElement>('[data-testid="section-header"] button[aria-label="Xem tất cả Danh mục"]');
-    expect(action).not.toBeNull();
-    click(action);
-    expect(onSelectAll).toHaveBeenCalledTimes(1);
-    mounted?.unmount();
-    expect(mount({ entries: many(8) }).c.querySelector('[data-testid="section-header"] button')).toBeNull();
-  });
-
-  it('lg: tiêu đề h2 "Danh mục" ẩn vì trang đã có h1 "Danh mục" (không lặp h1 rồi h2 cùng chữ); điện thoại vẫn có', () => {
-    const { c } = mount();
-    const h2 = c.querySelector('section[aria-label="Danh mục"] h2')!;
-    expect(h2.closest('.lg\\:hidden')).not.toBeNull();
-  });
-
-  it('chạm ô gọi onSelect(mục); "Tất cả" gọi onSelectAll', () => {
+  it('chạm ô gọi onSelect(mục); "Xem tất cả" ở tiêu đề gọi onSelectAll, kể cả khi ít danh mục', () => {
     const entries = many(3);
     const { c, onSelect, onSelectAll } = mount({ entries });
     click(c.querySelector('button[aria-label="Danh mục 2"]'));
     expect(onSelect).toHaveBeenCalledWith(entries[1]);
-    click(c.querySelector('button[aria-label="Tất cả"]'));
+    click(c.querySelector('[data-testid="section-header"] button[aria-label="Xem tất cả Danh mục"]'));
     expect(onSelectAll).toHaveBeenCalledTimes(1);
   });
 
-  it('danh sách rỗng vẫn có ô "Tất cả" (hub không bao giờ cụt)', () => {
-    const { c } = mount({ entries: [] });
-    expect(names(c)).toEqual(['Tất cả']);
+  it('danh sách rỗng hoặc đang tải vẫn có "Xem tất cả" (hub không bao giờ cụt)', () => {
+    expect(names(mount({ entries: [] }).c)).toEqual(['Xem tất cả Danh mục']);
+    mounted?.unmount();
+    expect(names(mount({ isLoading: true }).c)).toEqual(['Xem tất cả Danh mục']);
   });
 
-  it('đang tải: placeholderCount + 1 khung chờ ẩn khỏi trình đọc, không có nút', () => {
+  it('đang tải: placeholderCount khung chờ ẩn khỏi trình đọc', () => {
     const { c } = mount({ isLoading: true, placeholderCount: 6 });
     const loading = c.querySelector('[data-testid="category-grid-loading"]')!;
     expect(loading.getAttribute('aria-hidden')).toBe('true');
-    expect(loading.children).toHaveLength(7);
-    expect(c.querySelectorAll('button')).toHaveLength(0);
+    expect(loading.children).toHaveLength(6);
   });
 
-  it('đang tải với số ô của lần trước lớn hơn trần hub: khung chờ chặn ở 8 ô + "Tất cả", không co lại khi dữ liệu về', () => {
+  it('đang tải với số ô của lần trước lớn hơn trần hub: khung chờ chặn ở 8 ô, không co lại khi dữ liệu về', () => {
     const { c } = mount({ entries: many(12), isLoading: true, placeholderCount: 12 });
-    expect(c.querySelector('[data-testid="category-grid-loading"]')!.children).toHaveLength(HUB_CATEGORY_MAX + 1);
+    expect(c.querySelector('[data-testid="category-grid-loading"]')!.children).toHaveLength(HUB_CATEGORY_MAX);
   });
 
   it('khung chờ cao đúng bằng ô thật (đặt chỗ cho nhãn 2 dòng): hàng không nhảy khi dữ liệu về', () => {
@@ -93,7 +82,7 @@ describe('CategoryTiles', () => {
     expect(new Set(placeholderHeights)).toEqual(new Set([`${HUB_TILE_HEIGHT}px`]));
     mounted?.unmount();
     const { c } = mount({ isLoading: false, placeholderCount: 3 });
-    for (const b of c.querySelectorAll<HTMLElement>('button')) expect(b.style.minHeight).toBe(`${HUB_TILE_HEIGHT}px`);
+    for (const b of tiles(c)) expect(b.style.minHeight).toBe(`${HUB_TILE_HEIGHT}px`);
   });
 
   it('ảnh danh mục qua bộ đổi cỡ; bộ đổi cỡ lỗi thì lùi về ảnh gốc', () => {
@@ -107,7 +96,7 @@ describe('CategoryTiles', () => {
 
   it('ô cao tối thiểu 88px (vùng chạm); ảnh danh mục thay icon và chỉ để trang trí', () => {
     const { c } = mount({ entries: [entry(1, 'https://img.test/a.jpg'), entry(2)] });
-    for (const b of c.querySelectorAll<HTMLElement>('button')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(88);
+    for (const b of tiles(c)) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(88);
     const imgs = c.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
     expect(imgs[0]!.getAttribute('src')).toBe('https://img.test/a.jpg');
@@ -121,10 +110,16 @@ describe('CategoryTiles', () => {
     expect(label.style.overflow).toBe('hidden');
   });
 
-  it('lưới 4 cột ở điện thoại như Mini, rộng hơn khi màn rộng (một hàng ở lg)', () => {
-    const { c } = mount();
-    const grid = c.querySelector('button')!.parentElement!;
-    expect(grid.className).toContain('grid-cols-4');
-    expect(grid.className).toContain('lg:grid-cols-9');
+  it('một hàng vuốt ngang như Mini: ô rộng cố định, không co, không xuống hàng; khung chờ cùng khổ', () => {
+    const { c } = mount({ entries: many(8) });
+    expect(c.querySelector('[data-testid="category-row"]')!.className).toContain('scroll-x');
+    for (const b of tiles(c)) {
+      expect(b.style.width).toBe(`${HUB_TILE_WIDTH}px`);
+      expect(b.style.flex).toBe('0 0 auto');
+    }
+    mounted?.unmount();
+    const loading = mount({ isLoading: true }).c.querySelector('[data-testid="category-grid-loading"]')!;
+    expect(loading.className).toContain('scroll-x');
+    expect((loading.children[0] as HTMLElement).style.width).toBe(`${HUB_TILE_WIDTH}px`);
   });
 });

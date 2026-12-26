@@ -10,15 +10,13 @@ export const HUB_BRAND_MIN = 4;
  */
 export const HUB_TILE_HEIGHT = 102;
 
-/** Có nhiều danh mục gốc hơn số ô hub vẽ: tiêu đề khối hiện "Xem tất cả" (cùng đích với ô "Tất cả" cuối lưới) để khách thấy còn nữa. */
-export function hubHasMoreCategories(count: number): boolean {
-  return count > HUB_CATEGORY_MAX;
-}
+/** Chiều rộng ô trong hàng vuốt ngang: ở 360 đến 390px thấy đủ bốn ô và ló một phần ô thứ năm, để khách biết còn vuốt được. */
+export const HUB_TILE_WIDTH = 76;
 
-/** Số khung chờ của lưới ô danh mục: số ô thật sẽ có (trần `HUB_CATEGORY_MAX`) cộng ô "Tất cả"; số lần tải trước có thể lớn hơn trần. */
+/** Số khung chờ của hàng ô danh mục: số ô thật sẽ có (trần `HUB_CATEGORY_MAX`; số lần tải trước có thể lớn hơn), ít nhất một để hàng giữ chiều cao. */
 export function hubPlaceholderTiles(placeholderCount: number): number {
-  const n = Number.isFinite(placeholderCount) ? Math.max(0, Math.floor(placeholderCount)) : 0;
-  return Math.min(n, HUB_CATEGORY_MAX) + 1;
+  const n = Number.isFinite(placeholderCount) ? Math.floor(placeholderCount) : 0;
+  return Math.min(Math.max(1, n), HUB_CATEGORY_MAX);
 }
 
 /** Thương hiệu cho lưới logo ở hub: nhiều sản phẩm trước, tối đa 12; dưới 4 nhãn thì ẩn cả khối (không để tiêu đề trơ). */

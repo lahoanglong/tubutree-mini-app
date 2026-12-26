@@ -185,7 +185,7 @@ describe('BrowseView — hub ở gốc', () => {
     await flush();
     expect(container.querySelector('h1')!.textContent).toBe('Danh mục');
     expect(buttonByName(container, 'Dầu gội')).not.toBeNull();
-    expect(buttonByName(container, 'Tất cả')).not.toBeNull();
+    expect(buttonByName(container, 'Xem tất cả Danh mục')).not.toBeNull();
     expect(container.textContent).not.toContain('Danh mục trống');
     expect(container.querySelector('[data-testid="result-count"]')).toBeNull();
     expect(container.querySelector('[role="group"][aria-label="Sắp xếp"]')).toBeNull();
@@ -214,13 +214,13 @@ describe('BrowseView — hub ở gốc', () => {
     expect(productCalls()).toEqual([]);
   });
 
-  it('chạm ô danh mục ở hub là PUSH (Back về hub), ghi category vào URL; ô "Tất cả" và nút lớn mở ?all=1', async () => {
+  it('chạm ô danh mục ở hub là PUSH (Back về hub), ghi category vào URL; "Xem tất cả" ở tiêu đề và nút lớn mở ?all=1', async () => {
     routes['/brands'] = () => [...BRANDS, { brand: 'Xanh', count: 1 }, { brand: 'Lá', count: 1 }];
     const { container } = mount();
     await flush();
     click(buttonByName(container, 'Dầu gội'));
     expect(nav.pushes.at(-1)).toBe('/danh-muc/dau-goi');
-    click(buttonByName(container, 'Tất cả'));
+    click(buttonByName(container, 'Xem tất cả Danh mục'));
     expect(nav.pushes.at(-1)).toBe('/san-pham?all=1');
     click(buttonByName(container, 'Xem tất cả sản phẩm'));
     expect(nav.pushes.at(-1)).toBe('/san-pham?all=1');
@@ -1001,15 +1001,14 @@ describe('BrowseView — khung danh sách cho máy tính (tiêu đề, breadcrum
     expect(container.querySelector('nav[aria-label="Breadcrumb"] [aria-current="page"]')!.textContent).toBe('Chống nắng');
   });
 
-  it('hub: "Trang chủ › Danh mục"; danh sách tất cả và tìm kiếm có thêm mục cuối là tiêu đề của trang', async () => {
-    const hub = mount();
-    await flush();
-    expect(crumbs(hub.container)).toEqual(['Trang chủ', 'Danh mục']);
-    hub.unmount();
-    nav.search = 'q=nuoc';
-    const search = mount();
-    await flush();
-    expect(crumbs(search.container)).toEqual(['Trang chủ', 'Danh mục', 'Kết quả cho "nuoc"']);
+  it('không có breadcrumb ngoài trang danh mục: h1 và cột nhóm hàng đã nói đang ở đâu (hub, tất cả, tìm kiếm, một nhãn, Mua xoay vòng)', async () => {
+    for (const search of ['', 'all=1', 'q=nuoc', 'brand=Tubu', 'filter=subscription']) {
+      nav.search = search;
+      const view = mount({ brands: BRANDS });
+      await flush();
+      expect(view.container.querySelector('nav[aria-label="Breadcrumb"]'), search).toBeNull();
+      view.unmount();
+    }
   });
 
   it('có cột lọc ở danh sách (từ lg) và không có ở hub', async () => {
@@ -1506,6 +1505,18 @@ describe('BrowseView — kiểu Mini App ở điện thoại', () => {
     await flush(6);
     expect(noCfg.container.textContent).toContain('Đặt định kỳ · Tiết kiệm mỗi kỳ');
     expect(noCfg.container.textContent).not.toMatch(/tiết kiệm (tới )?\d+%/i);
+  });
+
+  it('filter=subscription: không còn hàng tab Mua chung / Mua xoay vòng / Ưu đãi; dải quyền lợi có nút lùi về Ưu đãi và lối tới lịch định kỳ', async () => {
+    nav.search = 'filter=subscription';
+    const { container } = mount();
+    await flush(6);
+    expect(container.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
+    const strip = container.querySelector('[data-testid="subscription-browse-banner"]')!;
+    const back = strip.querySelector('a[aria-label="Về Ưu đãi"]')!;
+    expect(back.getAttribute('href')).toBe('/uu-dai');
+    expect(back.className).toContain('tubu-hit-44');
+    expect(strip.querySelector('a[href="/tai-khoan/don-hang?tab=subscriptions"]')).not.toBeNull();
   });
 
   it('filter=subscription: ẩn sản phẩm đối tác tự gửi (MERCHANT / UNAVAILABLE) không hỗ trợ Đặt định kỳ, giữ sản phẩm kho Tubu', async () => {
