@@ -296,15 +296,18 @@ describe('PayrollAdminTab: thưởng/phạt và tính lại tháng', () => {
       expect(rowAction(container, `Thưởng/phạt · ${n}`)).toBeNull();
       expect(rowAction(container, `Tính lại tháng · ${n}`)).toBeNull();
     }
-    expect(rowAction(container, 'Thưởng/phạt: mở lại trước · Mai')!.disabled).toBe(true);
+    // Khoá bằng aria-disabled, không phải disabled: mũi tên và trình đọc màn hình vẫn tới được lời chỉ đường.
+    const locked = rowAction(container, 'Thưởng/phạt, tính lại: mở lại trước · Mai')!;
+    expect(locked.disabled).toBe(false);
+    expect(locked.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('tháng đã trả không bảo mở lại để thưởng/phạt (mở lại xoá dấu đã trả); chỉ sang ghi vào tháng sau', async () => {
     stubAdjust([row('3', 'Hoa', 'PAID')]);
     const { container } = mount(<PayrollAdminTab />);
     await flush();
-    expect(rowAction(container, 'Thưởng/phạt: ghi tháng sau · Hoa')!.disabled).toBe(true);
-    expect(rowAction(container, 'Thưởng/phạt: mở lại trước · Hoa')).toBeNull();
+    expect(rowAction(container, 'Thưởng/phạt: ghi tháng sau · Hoa')!.getAttribute('aria-disabled')).toBe('true');
+    expect(rowAction(container, 'Thưởng/phạt, tính lại: mở lại trước · Hoa')).toBeNull();
   });
 
   it('chưa chọn loại, số tiền không hợp lệ hoặc thiếu lý do thì nút ghi bị khoá và không gọi API', async () => {

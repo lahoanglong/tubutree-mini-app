@@ -385,6 +385,27 @@ describe('Lưu nhóm việc: khoá, hạn 4 giây, lời báo sống sót khi d�
     expect(alertText()).toContain('Lời mời đã hết hạn.');
   });
 
+  it('đóng ngăn rồi mở lại: lời "Đã lưu nhóm việc" của lần trước không còn', async () => {
+    const c = await mount();
+    await editPerms(c);
+    await flush();
+    expect(permDrawer(c, 'Lan').textContent).toContain('Đã lưu nhóm việc');
+    click(c.querySelector('[aria-label="Nhóm việc · Mai"]'));
+    click(c.querySelector('[aria-label="Nhóm việc · Lan"]'));
+    expect(permDrawer(c, 'Lan').textContent).not.toContain('Đã lưu nhóm việc');
+  });
+
+  it('hộp xác nhận bỏ nhóm việc nói rõ mất những việc gì', async () => {
+    const c = await mount();
+    const kho = [...permDrawer(c, 'Lan').querySelectorAll<HTMLInputElement>('fieldset input[type=checkbox]')].find((b) => b.checked)!;
+    click(kho);
+    click(pickerSave(permDrawer(c, 'Lan')));
+    await flush();
+    expect(confirmDialog()!.textContent).toContain('Bỏ Kho: trạng thái đơn');
+    expect(confirmDialog()!.textContent).toContain('Mất quyền ngay.');
+    answerConfirm(false);
+  });
+
   it('lời "Đã lưu nhóm việc" của lần trước biến mất khi bắt đầu lần lưu kế tiếp', async () => {
     const c = await mount();
     await editPerms(c);

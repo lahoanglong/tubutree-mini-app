@@ -283,7 +283,7 @@ describe('StaffRosterTab: Thu hồi và huỷ lời mời loại trừ nhau', ()
     answerAsk('Nghỉ việc');
     await flush();
     expect(api.posts('/admin/staff/revoke')).toHaveLength(1);
-    expect(c.textContent).toContain('Đã thu hồi quyền.');
+    expect(c.textContent).toContain('Đã thu hồi quyền của Lan.');
     expect(q(c, 'Thu hồi · Lan').getAttribute('aria-busy')).toBe('true');
     expect(q(c, 'Thu hồi · Mai').getAttribute('aria-disabled')).toBe('true');
     await tap(q(c, 'Thu hồi · Mai'));

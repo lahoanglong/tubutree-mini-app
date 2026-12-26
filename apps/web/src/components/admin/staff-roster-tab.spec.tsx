@@ -153,7 +153,7 @@ describe('StaffRosterTab (Nhân sự)', () => {
     answerAsk('Nghỉ việc');
     await flush();
     expect(JSON.parse(api.posts('/admin/staff/revoke')[0]!.init!.body as string)).toEqual({ phone: '0911111111', reason: 'Nghỉ việc' });
-    expect(container.textContent).toContain('Đã thu hồi quyền.');
+    expect(container.textContent).toContain('Đã thu hồi quyền của Lan.');
     // D7-15: huỷ lời mời cũng hỏi lại (người được mời phải mời lại từ đầu).
     click(rowAction(container, 'Thu hồi · 0933333333'));
     await flush();
@@ -177,7 +177,8 @@ describe('StaffRosterTab (Nhân sự)', () => {
     answerAsk('Nghỉ việc');
     await flush();
     expect(container.textContent).toContain('gian hàng đối tác của người này còn việc dở');
-    expect(container.textContent).not.toContain('Đã thu hồi quyền.');
+    expect(container.textContent).toContain('Lan: Đã gỡ quyền');
+    expect(container.textContent).not.toContain('Đã thu hồi quyền');
   });
 
   it('rỗng và lỗi tải', async () => {

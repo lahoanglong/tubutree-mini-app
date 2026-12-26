@@ -73,6 +73,7 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
   latestForm.current = { phone, newPerms };
   const show = (p: OpenPerson) => {
     setMsg(null);
+    setPickerNotes({});
     setOpenPerson(p);
   };
 
@@ -88,7 +89,10 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
     onSuccess: ({ r, to, names, alreadyStaff, sentPerms }) => {
       setMsg({ tone: 'success', text: grantDoneText(r, to, names, alreadyStaff) });
       // Đang gõ dở người kế tiếp thì ngăn ở lại, lời báo hiện ngay trong ngăn.
-      if (latestForm.current.phone.trim() === to && latestForm.current.newPerms === sentPerms) setAdding(false);
+      if (latestForm.current.phone.trim() === to && latestForm.current.newPerms === sentPerms) {
+        setAdding(false);
+        setRole('STAFF');
+      }
       setPhone((cur) => (cur.trim() === to ? '' : cur));
       setNewPerms((cur) => (cur === sentPerms ? [] : cur));
       return settleWithin(refresh());
@@ -101,20 +105,21 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
   });
 
   const revokeM = useLockedMutation({
-    mutationFn: (v: { phone: string; reason: string }) => revokeStaffRole(v.phone, v.reason),
-    onSuccess: (res) => {
+    // Lời báo về muộn có thể hiện trong ngăn của người khác nên luôn nói rõ là của ai.
+    mutationFn: (v: { phone: string; who: string; reason: string }) => revokeStaffRole(v.phone, v.reason),
+    onSuccess: (res, { who }) => {
       setMsg(
         res.storeBlocked
           ? {
               tone: 'warning',
-              text: 'Đã gỡ quyền, nhưng gian hàng đối tác của người này còn việc dở nên được giữ nguyên và họ có thể chưa dùng được Cổng người bán. Xử lý ở tab "Đơn đối tác & đối soát" trên web admin xong thì: gian hàng loại CTV tắt quyền đối tác; gian hàng loại MERCHANT không tắt bằng cờ được, hãy đặt lại vai trò cho người này. Hoặc đặt lại vai trò DEALER để giữ nguyên gian hàng.',
+              text: `${who}: Đã gỡ quyền, nhưng gian hàng đối tác của người này còn việc dở nên được giữ nguyên và họ có thể chưa dùng được Cổng người bán. Xử lý ở tab "Đơn đối tác & đối soát" trên web admin xong thì: gian hàng loại CTV tắt quyền đối tác; gian hàng loại MERCHANT không tắt bằng cờ được, hãy đặt lại vai trò cho người này. Hoặc đặt lại vai trò DEALER để giữ nguyên gian hàng.`,
             }
-          : { tone: 'success', text: 'Đã thu hồi quyền.' },
+          : { tone: 'success', text: `Đã thu hồi quyền của ${who}.` },
       );
       return settleWithin(refresh());
     },
-    onError: (e) => {
-      setMsg({ tone: 'danger', text: errText(e) });
+    onError: (e, { who }) => {
+      setMsg({ tone: 'danger', text: `${who}: ${errText(e)}` });
       return reloadWhenStale(e, refresh, true);
     },
   });
@@ -177,7 +182,7 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
       label: 'Lý do thu hồi',
       placeholder: 'VD: nhân viên đã nghỉ việc',
     });
-    if (reason !== null) revokeM.mutate({ phone: p, reason });
+    if (reason !== null) revokeM.mutate({ phone: p, who, reason });
   };
 
   const askCancelInvite = async (p: string) => {
@@ -192,7 +197,7 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
       label: 'Lý do huỷ lời mời',
       placeholder: 'VD: nhập nhầm số điện thoại',
     });
-    if (reason !== null) revokeM.mutate({ phone: p, reason });
+    if (reason !== null) revokeM.mutate({ phone: p, who: p, reason });
   };
 
   // Ngăn đang mở che trang nên lời báo hiện trong ngăn.
@@ -453,7 +458,7 @@ function PermissionPicker({
       title: 'Lưu nhóm việc',
       message: [
         ...PERMISSIONS.filter((p) => perms.includes(p) && !current.includes(p)).map((p) => `Thêm ${permGrants(p)}`),
-        ...PERMISSIONS.filter((p) => !perms.includes(p) && current.includes(p)).map((p) => `Bỏ ${STAFF_PERMISSION_SHORT[p]}: mất quyền ngay.`),
+        ...PERMISSIONS.filter((p) => !perms.includes(p) && current.includes(p)).map((p) => `Bỏ ${permGrants(p)} Mất quyền ngay.`),
         ...(perms.length ? [] : [grantPermissionsHint(null)]),
       ].join('\n'),
       confirmLabel: 'Lưu nhóm việc',

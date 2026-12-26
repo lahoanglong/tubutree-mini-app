@@ -241,7 +241,7 @@ export function PayrollAdminTab() {
       { ...money, label: 'Đơn giá', busy: rateM.isPending, blocked: rateM.isPending, onSelect: () => openRate(row) },
       status === 'OPEN'
         ? { ...money, label: 'Thưởng/phạt', onSelect: () => setAdjustRow(row) }
-        : { label: status === 'PAID' ? 'Thưởng/phạt: ghi tháng sau' : 'Thưởng/phạt: mở lại trước', disabled: true, onSelect: () => undefined },
+        : { label: status === 'PAID' ? 'Thưởng/phạt: ghi tháng sau' : 'Thưởng/phạt, tính lại: mở lại trước', blocked: true, onSelect: () => undefined },
       ...(row.qrImageUrl || row.profile?.qrImageUrl ? [{ label: 'QR chuyển', onSelect: () => setQrRow(row) }] : []),
       ...(status === 'OPEN'
         ? [
@@ -308,7 +308,7 @@ export function PayrollAdminTab() {
                 sub={
                   <>
                     {fmtHM(row.month.totalMinutes)} · {formatVnd(row.profile?.hourlyRate ?? 0)}/h · {running ?? PAY_STATUS[status]}
-                    {row.month.totalFines > 0 && ' '}
+                    {row.month.totalFines > 0 && ' · '}
                     {row.month.totalFines > 0 && <span className="inline-block text-danger-fg">Phạt −{formatVnd(row.month.totalFines)}</span>}
                   </>
                 }

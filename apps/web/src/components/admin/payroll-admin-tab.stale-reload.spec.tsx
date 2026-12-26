@@ -688,6 +688,8 @@ describe('số giờ và tiền dùng tabular-nums', () => {
     click(q(c, 'Ghi đã trả lương · Lan'));
     await flush();
     expect(tab(dialogEl()!, '480.000đ')).not.toBeNull();
+    expect(dialogEl()!.querySelector('img[alt="QR"]')?.getAttribute('src')).toBe('https://img.example/qr.png');
+    expect(dialogEl()!.textContent).toContain('LAN · 123');
   });
 
   it('tờ Giờ công: tổng, thực nhận, giờ từng ngày và giờ từng phiên', async () => {
