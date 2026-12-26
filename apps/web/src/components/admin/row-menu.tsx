@@ -68,7 +68,7 @@ export function RowMenu({ label, busy, children }: { label: string; busy?: boole
           // Nút vừa bấm bị ẩn theo menu: đưa tiêu điểm về "⋯" để hộp xác nhận đóng lại thì trả tiêu điểm đúng dòng.
           root.current?.querySelector('summary')?.focus();
         }}
-        className="fixed z-40 min-w-40 rounded-card border border-stone-200 bg-stone-0 p-1 shadow-raised"
+        className={open ? 'fixed z-40 min-w-40 rounded-card border border-stone-200 bg-stone-0 p-1 shadow-raised' : 'hidden'}
       >
         {children}
       </div>

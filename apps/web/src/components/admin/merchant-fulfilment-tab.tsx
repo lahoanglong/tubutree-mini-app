@@ -690,7 +690,7 @@ function PayoutRow({
                       maxLength={100}
                       aria-invalid={refMissing ? true : undefined}
                       aria-describedby={refMissing ? refErrorId : undefined}
-                      className={`mt-1 block w-48 ${FIELD_XS}`}
+                      className={`mt-1 block w-36 sm:w-48 ${FIELD_XS}`}
                     />
                   </label>
                   {refMissing && (

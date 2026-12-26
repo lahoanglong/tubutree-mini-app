@@ -121,12 +121,17 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     expect(labels.map(navText).sort()).toEqual([...expectedLabels].sort());
 
     const failures: string[] = [];
-    for (const raw of labels) {
-      const label = navText(raw);
+    // Mục "Đối tác" có bốn tab con, mỗi tab gọi API riêng: mở đủ cả bốn.
+    const partnerTab = (name: string) => page.locator('[data-partner-tabs]').getByRole('tab', { name });
+    const steps: { label: string; open: () => Promise<void> }[] = labels.map(navText).flatMap((label) => [
+      { label, open: () => nav.locator('button:not([aria-expanded])', { hasText: label }).first().click() },
+      ...(label === 'Đối tác' ? ['Gian hàng', 'Đơn và đối soát', 'Nhãn hàng'].map((t) => ({ label: `${label}: ${t}`, open: () => partnerTab(t).click() })) : []),
+    ]);
+    for (const { label, open } of steps) {
       pageErrors.length = 0;
       consoleErrors.length = 0;
       apiErrors.length = 0;
-      await nav.locator('button:not([aria-expanded])', { hasText: label }).first().click();
+      await open();
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForTimeout(250);
       const boundary = await page.locator('[data-tab-error]').count();

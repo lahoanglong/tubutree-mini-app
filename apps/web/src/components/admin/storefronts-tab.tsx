@@ -164,7 +164,7 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
 
   return (
     <div>
-      <div className="lg:flex lg:items-center lg:gap-3">
+      <div className="xl:flex xl:items-center xl:gap-3">
       <div className="flex min-w-0 items-center gap-2">
         <div role="group" aria-label="Lọc theo trạng thái" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
           {STOREFRONT_STATUS_FILTERS.filter((f) => !isRareStatus(f.k)).map((f) => (
@@ -208,12 +208,24 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
 
       <form
         id={searchId}
-        className={`mt-2 min-w-0 flex-1 items-center gap-2 max-lg:flex-wrap lg:mt-0 lg:flex ${showSearch ? 'flex' : 'hidden'}`}
+        className={`mt-2 min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex lg:flex-nowrap xl:mt-0 ${showSearch ? 'flex' : 'hidden'}`}
         onSubmit={(e) => {
           e.preventDefault();
           setQ(draft);
         }}
       >
+        <input
+          type="search"
+          aria-label="Tìm gian hàng"
+          placeholder="Tên, mã, SĐT chủ"
+          maxLength={100}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 basis-[calc(100%-5rem)] sm:basis-40`}
+        />
+        <button type="submit" className={BTN_SECONDARY}>
+          Tìm
+        </button>
         <select aria-label="Loại gian hàng" value={type} onChange={(e) => setType(e.target.value as StorefrontTypeFilter | '')} className={`${FIELD_CLASS} ${TOUCH_H}`}>
           <option value="">Mọi loại</option>
           {(Object.keys(STOREFRONT_TYPE_LABELS) as StorefrontTypeFilter[]).map((t) => (
@@ -238,18 +250,6 @@ export function StorefrontsTab({ initialStatus = '' }: { initialStatus?: Storefr
             </option>
           ))}
         </select>
-        <input
-          type="search"
-          aria-label="Tìm gian hàng"
-          placeholder="Tên, mã, SĐT chủ"
-          maxLength={100}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 sm:max-w-sm`}
-        />
-        <button type="submit" className={BTN_SECONDARY}>
-          Tìm
-        </button>
       </form>
       </div>
 
