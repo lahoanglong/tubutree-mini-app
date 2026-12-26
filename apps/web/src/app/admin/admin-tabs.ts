@@ -331,13 +331,30 @@ const SCREENS = [
 /** Mọi màn quản trị được đếm lượt mở: tab theo khoá, trang riêng theo đoạn đường dẫn (`screenOfPath`). Hai lối vào cùng một trang chỉ tính một màn. */
 export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.filter((s, i) => SCREENS.findIndex((x) => x.key === s.key) === i);
 
+/**
+ * Mục menu của tab: Hoàn tiền khách là tab thứ hai của mục Đổi trả khi người xem mở được cả hai. Người chỉ có một trong hai (kho, CSKH, kế toán)
+ * vẫn thấy mục riêng với tên cũ.
+ */
+export const navItemOf = (tab: Tab, allowed: ReadonlySet<Tab>): Tab => (tab === 'customerRefunds' && allowed.has('returns') ? 'returns' : tab);
+
+const REFUND_KEYWORDS = 'hoàn tiền khách chuyển khoản tiền dư tiền về muộn COD đối soát';
+const RETURNS_AND_REFUNDS: NavItem<NavKey> = { k: 'returns', label: 'Đổi trả và hoàn tiền', keywords: `đổi / trả trả hàng ${REFUND_KEYWORDS}` };
+
+/** Tab mở khi chọn mục `tab` từ ô "Tìm mục": tên mục menu cũ đã gộp vẫn ra đúng tab. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
+export function tabForQuery(tab: Tab, query: string, allowed: ReadonlySet<Tab>): Tab {
+  const q = fold(query.trim());
+  return tab === 'returns' && allowed.has('customerRefunds') && q.length >= 4 && fold(REFUND_KEYWORDS).includes(q) ? 'customerRefunds' : tab;
+}
+
 /** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items
+      .filter((i) => allowed.has(i.k) && navItemOf(i.k, allowed) === i.k)
+      .flatMap((i): NavItem<NavKey>[] => [i.k === 'returns' && allowed.has('customerRefunds') ? RETURNS_AND_REFUNDS : i, ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 

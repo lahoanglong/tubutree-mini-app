@@ -15,7 +15,7 @@ import { formatDateTime } from '@/lib/format-date';
 import { PAYMENT_METHOD_LABELS } from '@/lib/export-csv';
 import { useConfirm } from './confirm-dialog';
 import { EvidenceImages } from './evidence-images';
-import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, TOUCH_H, Field } from './ui';
+import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, TOUCH_H } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
@@ -179,43 +179,24 @@ export function ReturnRow({
   const paidMoney = (r.refundAmount ?? 0) + (r.shippingRefund ?? 0);
 
   return (
-    <div className="rounded-card border border-stone-200 bg-stone-0 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-stone-900">Đơn: {r.order?.code ?? r.orderId}</span>
-            {statusBadge}
-            {r.fullReturn && (
-              <span className="rounded bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">
-                Trả cả đơn
-              </span>
-            )}
-            {merchantStore && (
-              <span className="rounded bg-info-bg px-2 py-0.5 text-xs font-medium text-info-fg">
-                {merchantStore} tự giao
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 text-sm text-stone-600">
-            Khách:{' '}
-            <span className="font-medium text-stone-800">{r.user?.fullName ?? 'Khách hàng'}</span>
-            {r.user?.phone ? ` · SĐT: ${r.user.phone}` : ''}
-            {r.order ? ` · Tổng đơn: ${formatVnd(r.order.total)} (${PAYMENT_METHOD_LABELS[r.order.paymentMethod] ?? r.order.paymentMethod})` : ''}
-          </div>
-        </div>
-        <span className="text-xs text-stone-500">{formatDateTime(r.createdAt)}</span>
+    <div data-return-id={r.id} className="rounded-card border border-stone-200 bg-stone-0 p-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="font-semibold text-stone-900">{r.order?.code ?? r.orderId}</span>
+        {statusBadge}
+        <span className="ml-auto text-xs text-stone-500">{formatDateTime(r.createdAt)}</span>
+      </div>
+      <div className="mt-0.5 text-sm text-stone-600">
+        <span className="font-medium text-stone-800">{r.user?.fullName ?? 'Khách hàng'}</span>
+        {r.user?.phone ? ` · ${r.user.phone}` : ''}
+        {r.order ? ` · ${formatVnd(r.order.total)} · ${PAYMENT_METHOD_LABELS[r.order.paymentMethod] ?? r.order.paymentMethod}` : ''}
+        {r.fullReturn && ' · Trả cả đơn'}
+        {merchantStore && ` · ${merchantStore} tự giao`}
       </div>
 
       {!!r.items?.length && (
-        <ul
-          aria-label="Sản phẩm khách trả"
-          className="mt-2.5 divide-y divide-stone-200 rounded-control border border-stone-200 text-sm"
-        >
+        <ul aria-label="Sản phẩm khách trả" className="mt-0.5 text-sm">
           {r.items.map((it) => (
-            <li
-              key={it.orderItemId}
-              className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5"
-            >
+            <li key={it.orderItemId} className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="min-w-0 break-words text-stone-800">
                 {it.productName ?? 'Sản phẩm'}
                 {it.variationName ? ` · ${it.variationName}` : ''}
@@ -229,13 +210,12 @@ export function ReturnRow({
         </ul>
       )}
 
-      <div className="mt-2.5 break-words rounded-control bg-stone-50 p-2.5 text-sm text-stone-700">
-        <span className="font-medium text-stone-800">Lý do:</span>{' '}
-        {r.reasonLabel ? `${r.reasonLabel}. ` : ''}
+      <div className="mt-0.5 break-words text-sm text-stone-700">
+        Lý do: {r.reasonLabel ? `${r.reasonLabel}. ` : ''}
         {r.reason && r.reason !== r.reasonLabel ? r.reason : ''}
         {r.refundMethod === 'BANK' && r.bankAccountNo && (
-          <div className="mt-1 text-xs text-stone-600">
-            Khách muốn nhận: chuyển khoản{' '}
+          <div>
+            Nhận về:{' '}
             {bankText({
               bankName: r.bankName,
               accountNumber: r.bankAccountNo,
@@ -248,24 +228,22 @@ export function ReturnRow({
       <EvidenceImages images={r.images} />
 
       {r.status === 'REQUESTED' && !canReview && (
-        <p className="mt-3 border-t border-stone-200 pt-3 text-xs text-stone-500">Chờ CSKH hoặc admin duyệt.</p>
+        <p className="mt-0.5 text-xs text-stone-500">Chờ CSKH hoặc admin duyệt.</p>
       )}
       {r.status === 'REQUESTED' && canReview && (
-        <div className="mt-3 border-t border-stone-200 pt-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Ghi chú duyệt / lý do từ chối (bắt buộc khi từ chối)" className="grow basis-full sm:basis-60">
-              <input
-                aria-label="Ghi chú duyệt / lý do từ chối"
-                placeholder="Ghi chú duyệt hoặc lý do từ chối"
-                maxLength={500}
-                value={note}
-                onChange={(e) => {
-                  setNote(e.target.value);
-                  setNoteError(null);
-                }}
-                className={`${FIELD_CLASS} ${TOUCH_H} w-full`}
-              />
-            </Field>
+        <div className="mt-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Ghi chú duyệt / lý do từ chối"
+              placeholder="Ghi chú hoặc lý do từ chối"
+              maxLength={500}
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value);
+                setNoteError(null);
+              }}
+              className={`${FIELD_CLASS} ${TOUCH_H} grow basis-full sm:basis-60`}
+            />
             {!confirming && (
               <button
                 type="button"

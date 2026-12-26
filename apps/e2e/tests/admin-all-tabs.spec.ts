@@ -31,7 +31,10 @@ function navLabelsFromSource(): string[] {
   const end = src.indexOf('const TABS = NAV_GROUPS', start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
+  const labels = [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, (?:keywords|total): [^}]+)? \}/g)].map((m) => m[1]!);
+  // Quản trị viên mở được cả hai màn nên thấy một mục chung có hai tab (`RETURNS_AND_REFUNDS`).
+  expect(labels).toEqual(expect.arrayContaining(['Đổi / Trả', 'Hoàn tiền khách']));
+  return labels.filter((l) => l !== 'Hoàn tiền khách').map((l) => (l === 'Đổi / Trả' ? 'Đổi trả và hoàn tiền' : l));
 }
 
 /** Phản hồi 4xx/5xx của /api/admin/* được chấp nhận khi mở tab. Mỗi dòng phải có lý do; để trống = mọi lỗi đều làm test đỏ. */

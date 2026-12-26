@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getReviewFunnel, type ReviewFunnelStep } from '@/lib/admin-reports-client';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
-import { BTN_SECONDARY, Notice } from './ui';
+import { BTN_SECONDARY } from './ui';
 
 const WEEK_CHOICES = [4, 8, 12, 26] as const;
 const nf = (n: number) => formatVnNumber(n);
@@ -46,10 +46,7 @@ export function ReviewFunnelCard() {
         Phễu đánh giá: {pct(d.total.reviewedPct)} đơn đã giao có đánh giá ({d.windowWeeks} tuần)
       </summary>
       <div className="mt-2 space-y-3">
-        <Notice>
-          Đếm theo tuần giao. &quot;Đã mời&quot; là tin mời đánh giá đã gửi (tài khoản đã đăng nhập). Thẻ nhắc trong app tính khi khách mở nên không có số lần hiện.
-          Đánh giá nhập từ sàn không tính.
-        </Notice>
+        <p className="text-xs text-stone-600">Không tính đánh giá nhập từ sàn.</p>
         <div role="group" aria-label="Số tuần xem" className="flex flex-wrap gap-2">
           {WEEK_CHOICES.map((w) => (
             <button key={w} type="button" aria-pressed={weeks === w} onClick={() => setWeeks(w)} className={`${BTN_SECONDARY} ${weeks === w ? 'border-forest-600 text-forest-700' : ''}`}>
