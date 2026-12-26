@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { LoadError } from '@/components/admin/ui';
+import { SaveMessage, useSave, type EventRow, type PanelProps } from './shared';
 
 const KINDS = [
   ['ZALO_OA', 'Quan tâm Zalo OA của shop (xác minh khi được)'],
@@ -12,11 +14,6 @@ const KINDS = [
 ] as const;
 const PLATFORMS = ['zalo', 'facebook', 'tiktok', 'youtube', 'instagram', 'shopee', 'lazada', 'other'] as const;
 
-interface EventRow {
-  id: string;
-  slug: string;
-  title: string;
-}
 interface Quest {
   id: string;
   kind: string;
@@ -44,7 +41,6 @@ interface Settings {
   gameSeconds: number;
 }
 interface Detail {
-  event: EventRow;
   settings: Settings;
   quests: Quest[];
   stats: { ticketsTotal: number; quiz: { attempts: number; passed: number; tickets: number }; game: { runs: number; passed: number; tickets: number } };
@@ -54,7 +50,8 @@ interface Detail {
 const field = 'min-h-11 w-full rounded-lg border border-stone-450 bg-stone-0 px-3 text-sm';
 const btn = 'inline-flex min-h-11 items-center justify-center rounded-lg bg-forest-700 px-4 text-sm font-semibold text-stone-0 disabled:opacity-60';
 const btn2 = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-stone-450 bg-stone-0 px-4 text-sm font-semibold text-stone-800';
-const box = 'mt-4 rounded-xl border border-stone-200 bg-stone-0 p-4';
+const box = 'mt-3 rounded-xl border border-stone-200 bg-stone-0 px-3';
+const summaryLine = 'flex min-h-11 cursor-pointer items-center text-sm';
 
 type QuestDraft = Omit<Quest, 'id' | 'ticketsGranted' | 'unverifiedGranted'> & Partial<Pick<Quest, 'id' | 'ticketsGranted' | 'unverifiedGranted'>>;
 
@@ -71,45 +68,23 @@ const BLANK: QuestDraft = {
 };
 
 /** Bàn cấu hình lượt quay thêm theo từng sự kiện: trần mỗi ngày, đố vui, Phân loại rác, nhiệm vụ kênh. */
-export function EventQuestsDesk() {
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [eventId, setEventId] = useState('');
+export function EventQuestsDesk({ eventId, events, reloadKey, onSaved }: PanelProps & { events: EventRow[]; reloadKey: number }) {
   const [d, setD] = useState<Detail | null>(null);
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { busy, message: msg, save } = useSave(onSaved);
   const [source, setSource] = useState('');
 
-  useEffect(() => {
-    coreHttp
-      .get<EventRow[]>('/admin/event-wheel/events')
-      .then((rows) => {
-        setEvents(rows);
-        if (rows[0]) setEventId(rows[0].id);
-      })
-      .catch((e: unknown) => setMsg(actionErrorText(e)));
-  }, []);
-
-  const load = useCallback(() => {
-    if (!eventId) return;
-    coreHttp
-      .get<Detail>(`/admin/event-quests/events/${eventId}`)
-      .then(setD)
-      .catch((e: unknown) => setMsg(actionErrorText(e)));
-  }, [eventId]);
-  useEffect(load, [load]);
-
-  const run = async (fn: () => Promise<Detail>, ok: string) => {
-    setBusy(true);
-    setMsg('');
+  const load = useCallback(async () => {
+    setError('');
     try {
-      setD(await fn());
-      setMsg(ok);
+      setD(await coreHttp.get<Detail>(`/admin/event-quests/events/${eventId}`));
     } catch (e) {
-      setMsg(actionErrorText(e));
-    } finally {
-      setBusy(false);
+      setError(actionErrorText(e));
     }
-  };
+  }, [eventId]);
+  useEffect(() => void load(), [load, reloadKey]);
+
+  const run = (fn: () => Promise<Detail>, ok: string) => save(fn, setD, ok);
 
   const saveSettings = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -149,40 +124,29 @@ export function EventQuestsDesk() {
     );
 
   return (
-    <div>
-      <label className="block text-sm font-semibold">
-        Sự kiện
-        <select className={`${field} mt-1`} value={eventId} onChange={(e) => setEventId(e.target.value)}>
-          {events.map((ev) => (
-            <option key={ev.id} value={ev.id}>
-              {ev.title} ({ev.slug})
-            </option>
-          ))}
-        </select>
-      </label>
-      {msg && (
-        <p role="status" className="mt-3 text-sm text-stone-800">
-          {msg}
-        </p>
-      )}
+    <section aria-label="Lượt quay thêm">
+      <h2 className="text-sm font-semibold">Lượt quay thêm: kênh, chia sẻ, đố vui, Phân loại rác</h2>
+      <SaveMessage>{msg}</SaveMessage>
+      {error && <LoadError message={error} onRetry={load} />}
+      {!d && !error && <p role="status" className="text-sm text-stone-600">Đang tải…</p>}
       {d && (
         <>
           {d.overlapWarnings.length > 0 && (
-            <div role="alert" className={`${box} text-sm`}>
+            <div role="alert" className={`${box} py-3 text-sm`}>
               Sự kiện này còn bật nhiệm vụ kênh cũ của vòng quay. Khách sẽ nhận hai lần cho cùng một kênh nếu bật cả nhiệm vụ ở đây. Tắt các dòng sau ở
-              trang Sự kiện quay quà trước: {d.overlapWarnings.join(', ')}.
+              danh sách phía trên trước: {d.overlapWarnings.join(', ')}.
             </div>
           )}
-          <div className={box}>
-            <h2 className="font-semibold">Số liệu</h2>
+          {d.stats.ticketsTotal + d.stats.quiz.attempts + d.stats.game.runs > 0 && (
             <p className="mt-1 text-sm text-stone-700">
               Tổng lượt thêm đã cấp: {d.stats.ticketsTotal}. Đố vui: {d.stats.quiz.attempts} bài, {d.stats.quiz.passed} bài đạt, {d.stats.quiz.tickets} lượt.
               Phân loại rác: {d.stats.game.runs} ván, {d.stats.game.passed} ván đạt, {d.stats.game.tickets} lượt.
             </p>
-          </div>
+          )}
 
-          <form key={`s-${d.event.id}`} className={box} onSubmit={saveSettings}>
-            <h2 className="font-semibold">Trần lượt và trò chơi</h2>
+          <details className={box}>
+            <summary className={summaryLine}>Trần lượt mỗi ngày, đố vui, Phân loại rác</summary>
+          <form className="pb-4" onSubmit={saveSettings}>
             <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
               <Num name="dailyBonusCap" label="Trần lượt thêm mỗi ngày" v={d.settings.dailyBonusCap} min={0} max={20} />
               <Num name="unverifiedDailyCap" label="Trong đó chưa xác minh tối đa" v={d.settings.unverifiedDailyCap} min={0} max={20} />
@@ -199,11 +163,11 @@ export function EventQuestsDesk() {
               Lưu cài đặt
             </button>
           </form>
+          </details>
 
-          <div className={box}>
-            <h2 className="font-semibold">Nhiệm vụ</h2>
+          <div className={`${box} divide-y divide-stone-100`}>
             {d.quests.length === 0 && (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 py-3">
                 <button
                   type="button"
                   className={btn2}
@@ -233,14 +197,19 @@ export function EventQuestsDesk() {
               </div>
             )}
             {d.quests.map((q) => (
-              <QuestForm key={q.id} q={q} busy={busy} onSave={saveQuest} />
+              <details key={q.id} data-quest={q.id}>
+                <summary className={summaryLine}>{`${q.title} · +${q.ticketsReward} lượt${q.isActive ? '' : ' · tắt'}`}</summary>
+                <QuestForm q={q} busy={busy} onSave={saveQuest} />
+              </details>
             ))}
-            <h3 className="mt-4 text-sm font-semibold">Thêm nhiệm vụ</h3>
-            <QuestForm key={`new-${d.quests.length}`} q={BLANK} busy={busy} onSave={saveQuest} />
+            <details>
+              <summary className={summaryLine}>+ Thêm nhiệm vụ lượt quay thêm</summary>
+              <QuestForm key={d.quests.length} q={BLANK} busy={busy} onSave={saveQuest} />
+            </details>
           </div>
         </>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -268,7 +237,7 @@ function QuestForm({ q, busy, onSave }: { q: QuestDraft; busy: boolean; onSave: 
   const needsUrl = v.kind === 'ZALO_OA' || v.kind === 'SOCIAL';
   return (
     <form
-      className="mt-3 grid grid-cols-2 gap-2 border-t border-stone-200 pt-3 text-sm"
+      className="grid grid-cols-2 gap-2 pb-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         void onSave(v);
