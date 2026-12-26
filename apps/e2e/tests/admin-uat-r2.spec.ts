@@ -845,7 +845,8 @@ for (const frame of FRAMES) {
       test.setTimeout(120_000);
       const w = watch(page);
       await openAdmin(page);
-      await gotoNav(page, 'Nhãn hàng');
+      await gotoNav(page, 'Đối tác');
+      await page.getByRole('tab', { name: 'Nhãn hàng' }).click();
       const verified = page.locator('div.shadow-card, div.rounded-card').filter({ hasText: 'W11 Nhãn Chính Hãng' }).filter({ hasText: 'Quản lý' }).last();
       await expect(verified).toContainText('Chính hãng');
       await expect(verified, 'số người theo dõi có dấu chấm ngăn nghìn').toContainText('1.234 theo dõi');
@@ -853,10 +854,12 @@ for (const frame of FRAMES) {
       await expectCleanScreen(page, 'nhan-hang');
       await shot(page, 'nhan-hang', 'danh-sach');
 
-      const name = page.getByRole('textbox', { name: 'Tên nhãn', exact: false }).first();
-      const tagline = page.getByRole('textbox', { name: /^Tagline/ }).first();
-      const create = page.getByRole('button', { name: 'Tạo nhãn', exact: true });
-      await expect(create, 'ô trống: nút Tạo nhãn khoá').toBeDisabled();
+      await page.getByRole('button', { name: 'Thêm nhãn', exact: true }).click();
+      const form = page.getByRole('dialog', { name: 'Thêm nhãn' });
+      const name = form.getByRole('textbox', { name: 'Tên nhãn', exact: false });
+      const tagline = form.getByRole('textbox', { name: /^Tagline/ });
+      const create = form.getByRole('button', { name: 'Thêm nhãn', exact: true });
+      await expect(create, 'ô trống: nút Thêm nhãn khoá').toBeDisabled();
       await paste(name, SPACES);
       await expect(create).toBeDisabled();
       await paste(name, ZERO_WIDTH);
@@ -864,7 +867,7 @@ for (const frame of FRAMES) {
         const r = await submitAndRead(page, () => create.click(), /\/admin\/brands$/);
         note('nhan-hang', `tên nhãn toàn ký tự vô hình: ${r.status} ${r.body}`);
         expect(r.status).toBe(400);
-        const text = (await page.locator('p.text-danger-fg').last().innerText()).trim();
+        const text = (await form.locator('p.text-danger-fg').last().innerText()).trim();
         note('nhan-hang', `lời báo tên vô hình trên màn: "${text}"`);
         expect(text).not.toMatch(/should|must|empty|undefined|Bad Request|\[object|slug/);
       }
@@ -877,7 +880,7 @@ for (const frame of FRAMES) {
       const dup = await submitAndRead(page, () => create.click(), /\/admin\/brands$/);
       note('nhan-hang', `trùng tên nhãn: ${dup.status} ${dup.body}`);
       expect(dup.status, 'trùng tên nhãn là lỗi nhập, không phải lỗi máy chủ').toBeLessThan(500);
-      await expect(page.locator('p.text-danger-fg').last(), 'lời báo trùng tên nói rõ tên nhãn ngay trên màn').toHaveText('Đã có nhãn hàng trùng tên "W11 Nhãn Nháp". Hãy đặt tên khác.');
+      await expect(form.locator('p.text-danger-fg').last(), 'lời báo trùng tên nói rõ tên nhãn ngay trong ngăn').toHaveText('Đã có nhãn hàng trùng tên "W11 Nhãn Nháp". Hãy đặt tên khác.');
       await paste(name, 'W11 Nhãn Mới Tạo');
       await paste(tagline, 'Câu giới thiệu thử');
       await create.click();

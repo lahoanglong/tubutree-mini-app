@@ -1182,10 +1182,15 @@ describe('Tạo mã giảm giá', () => {
 describe('Nhãn hàng: tạo nhãn', () => {
   const open = async () => {
     const c = await mount('brands');
-    typeInto(c.querySelector('input[placeholder^="Tên nhãn"]'), 'Dừa Mới');
+    openDrawer(c);
+    typeInto(nameInput(), 'Dừa Mới');
     return c;
   };
-  const create = (c: HTMLElement) => btnByText(c, 'Tạo nhãn');
+  const openDrawer = (c: HTMLElement) => click(btnByText(c, 'Thêm nhãn'));
+  const drawer = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const nameInput = () => drawer().querySelector<HTMLInputElement>('input[placeholder^="Tên nhãn"]')!;
+  const drawerAlert = () => drawer().querySelector('[role="alert"]');
+  const create = () => btnByText(drawer(), /^(Thêm nhãn|Đang thêm…)$/);
   const listGate = () => {
     const g = gate();
     mocks.hold.listBrands = { after: 1, promise: g.promise };
@@ -1194,28 +1199,31 @@ describe('Nhãn hàng: tạo nhãn', () => {
 
   it('chạm đúp trong cùng khung hình chỉ tạo một nhãn', async () => {
     mocks.createBrand.mockResolvedValue({});
-    const c = await open();
-    const b = create(c);
+    await open();
+    const b = create();
     await tap(b, b);
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledTimes(1);
   });
 
-  it('tạo xong mà danh sách nhãn chưa về: form đã xoá nhưng nút vẫn bận (không disabled), gõ lại và chạm không gửi; về rồi mới nhả', async () => {
+  it('tạo xong mà danh sách nhãn chưa về: ngăn đã đóng, mở lại thì nút vẫn bận (không disabled) và chạm không gửi; về rồi mới nhả', async () => {
     mocks.createBrand.mockResolvedValue({});
     const list = listGate();
     const c = await open();
-    click(create(c));
+    click(create());
     await flush();
     expect(reads('listBrands')).toBe(2);
-    expect(busy(create(c))).toEqual(BUSY);
-    typeInto(c.querySelector('input[placeholder^="Tên nhãn"]'), 'Dừa Khác');
-    await tap(create(c));
+    expect(drawer()).toBeNull();
+    openDrawer(c);
+    expect(nameInput().value).toBe('');
+    expect(busy(create())).toEqual(BUSY);
+    await tap(create());
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledTimes(1);
     list.resolve();
     await flush();
-    expect(busy(create(c))).toEqual({ busy: null, disabled: null, real: false });
+    typeInto(nameInput(), 'Dừa Khác');
+    expect(busy(create())).toEqual({ busy: null, disabled: null, real: false });
   });
 
   it('danh sách không bao giờ về: nhả sau hạn 4 giây', async () => {
@@ -1223,66 +1231,69 @@ describe('Nhãn hàng: tạo nhãn', () => {
     mocks.createBrand.mockResolvedValue({});
     mocks.hold.listBrands = { after: 1, promise: new Promise(() => {}) };
     const c = await open();
-    click(create(c));
+    click(create());
     await flush();
+    openDrawer(c);
     await advance(3_500);
-    expect(busy(create(c)).busy).toBe('true');
+    expect(busy(create()).busy).toBe('true');
     await advance(600);
-    expect(busy(create(c)).busy).toBeNull();
+    expect(busy(create()).busy).toBeNull();
   });
 
   it('bị từ chối 409: lời lỗi hiện ngay (role alert), tải lại danh sách rồi mới nhả', async () => {
     mocks.createBrand.mockRejectedValue(new HttpError('Tên nhãn đã tồn tại.', 409));
     const list = listGate();
-    const c = await open();
-    click(create(c));
+    await open();
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Tên nhãn đã tồn tại.');
+    expect(drawerAlert()?.textContent).toBe('Tên nhãn đã tồn tại.');
     expect(reads('listBrands')).toBe(2);
-    expect(busy(create(c)).busy).toBe('true');
+    expect(busy(create()).busy).toBe('true');
     list.resolve();
     await flush();
-    expect(busy(create(c)).busy).toBeNull();
+    expect(busy(create()).busy).toBeNull();
   });
 
   it('bị từ chối 400 (tên nhãn không hợp lệ): lỗi nhập hiện ngay dưới form, KHÔNG tải lại danh sách, nhả ngay và giữ nguyên tên đã gõ', async () => {
     mocks.createBrand.mockRejectedValue(new HttpError('Tên nhãn tối đa 120 ký tự.', 400));
-    const c = await open();
-    click(create(c));
+    await open();
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Tên nhãn tối đa 120 ký tự.');
+    expect(drawerAlert()?.textContent).toBe('Tên nhãn tối đa 120 ký tự.');
     expect(reads('listBrands')).toBe(1);
-    expect(busy(create(c)).busy).toBeNull();
-    expect(c.querySelector<HTMLInputElement>('input[placeholder^="Tên nhãn"]')!.value).toBe('Dừa Mới');
+    expect(busy(create()).busy).toBeNull();
+    expect(nameInput().value).toBe('Dừa Mới');
   });
 
   it('lỗi 500: hiện lỗi, lệnh KHÔNG tự tải lại danh sách (QueryClient trần; production vẫn làm cũ khoá admin-* qua MutationCache), nhả ngay và giữ nguyên tên đã gõ', async () => {
     mocks.createBrand.mockRejectedValue(new HttpError('Máy chủ đang bận', 500));
-    const c = await open();
-    click(create(c));
+    await open();
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Máy chủ đang bận');
+    expect(drawerAlert()?.textContent).toBe('Máy chủ đang bận');
     expect(reads('listBrands')).toBe(1);
-    expect(busy(create(c)).busy).toBeNull();
-    expect(c.querySelector<HTMLInputElement>('input[placeholder^="Tên nhãn"]')!.value).toBe('Dừa Mới');
+    expect(busy(create()).busy).toBeNull();
+    expect(nameInput().value).toBe('Dừa Mới');
   });
 
   it('lỗi cũ biến mất khi lần tạo mới bắt đầu', async () => {
     mocks.createBrand.mockRejectedValueOnce(new HttpError('Máy chủ đang bận', 500));
     mocks.createBrand.mockResolvedValue({});
     const c = await open();
-    click(create(c));
+    click(create());
     await flush();
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Máy chủ đang bận');
-    click(create(c));
+    expect(drawerAlert()?.textContent).toBe('Máy chủ đang bận');
+    click(create());
     await flush();
     expect(mocks.createBrand).toHaveBeenCalledTimes(2);
     expect(c.querySelector('[role="alert"]')).toBeNull();
+    openDrawer(c);
+    expect(drawerAlert()).toBeNull();
   });
 
   it('chưa có tên thì vẫn disabled thật', async () => {
-    const c = await mount('brands');
-    expect(create(c).disabled).toBe(true);
+    openDrawer(await mount('brands'));
+    expect(create().disabled).toBe(true);
   });
 });
 

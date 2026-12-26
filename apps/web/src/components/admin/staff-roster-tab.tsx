@@ -75,7 +75,7 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
         res.storeBlocked
           ? {
               tone: 'warning',
-              text: 'Đã gỡ quyền, nhưng gian hàng đối tác của người này còn việc dở nên được giữ nguyên và họ có thể chưa dùng được Cổng người bán. Xử lý ở tab "Đơn đối tác & đối soát" trên web admin xong thì: gian hàng loại CTV tắt quyền đối tác; gian hàng loại MERCHANT không tắt bằng cờ được, hãy đặt lại vai trò cho người này. Hoặc đặt lại vai trò DEALER để giữ nguyên gian hàng.',
+              text: 'Đã gỡ quyền, nhưng gian hàng đối tác của người này còn việc dở nên được giữ nguyên và họ có thể chưa dùng được Cổng người bán. Xử lý ở mục Đối tác, tab "Đơn và đối soát" trên web admin xong thì: gian hàng loại CTV tắt quyền đối tác; gian hàng loại MERCHANT không tắt bằng cờ được, hãy đặt lại vai trò cho người này. Hoặc đặt lại vai trò DEALER để giữ nguyên gian hàng.',
             }
           : { tone: 'success', text: 'Đã thu hồi quyền.' },
       );

@@ -154,10 +154,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
       { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
       { k: 'commissionRates', label: 'Hoa hồng & giá sỉ' },
       { k: 'payouts', label: 'Thuế TNCN hoa hồng' },
-      { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
-      { k: 'merchantFulfilment', label: 'Đơn đối tác & đối soát' },
-      { k: 'storefronts', label: 'Gian hàng' },
-      { k: 'brands', label: 'Nhãn hàng' },
+      { k: 'merchantProducts', label: 'Đối tác' },
     ],
   },
   {
@@ -185,7 +182,33 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     ],
   },
 ];
-export const TABS = NAV_GROUPS.flatMap((g) => g.items);
+
+export interface PartnerTab {
+  k: Tab;
+  label: string;
+  /** Chữ gõ ở ô "Tìm mục" thì mở thẳng tab này, gồm cả tên cũ của nó trên menu. */
+  words: string;
+}
+/** Bốn tab của mục "Đối tác" (khoá đại diện trong NAV_GROUPS là `merchantProducts`). Mỗi tab vẫn là một `Tab` riêng: link `?tab=`, quyền nhân viên và số lượt mở màn theo khoá cũ. */
+const PARTNER_TABS: readonly PartnerTab[] = [
+  { k: 'merchantProducts', label: 'Chờ duyệt', words: 'duyệt sp đối tác, chờ duyệt, sản phẩm đối tác, ký gửi, liên kết mã pancake' },
+  { k: 'storefronts', label: 'Gian hàng', words: 'gian hàng đối tác, gian hàng ctv, giao gian hàng, gỡ đăng' },
+  { k: 'merchantFulfilment', label: 'Đơn và đối soát', words: 'đơn đối tác & đối soát, đơn đối tác và đối soát, phiếu đối soát, phí sàn' },
+  { k: 'brands', label: 'Nhãn hàng', words: 'nhãn hàng, thêm nhãn, chủ nhãn, chính hãng' },
+];
+export const isPartnerTab = (k: string) => PARTNER_TABS.some((t) => t.k === k);
+export const partnerTabsFor = (allowed: ReadonlySet<Tab>) => PARTNER_TABS.filter((t) => allowed.has(t.k));
+
+/** Tab của mục Đối tác ứng với chữ gõ ở ô "Tìm mục"; null thì mở tab đầu. */
+export function partnerTabForQuery(query: string, tabs: readonly PartnerTab[]): Tab | null {
+  const q = fold(query.trim());
+  if (q.length < 4) return null;
+  return tabs.find((t) => fold(t.words).includes(q))?.k ?? null;
+}
+
+export const TABS = NAV_GROUPS.flatMap((g): { k: Tab; label: string }[] =>
+  g.items.flatMap((i) => (isPartnerTab(i.k) ? PARTNER_TABS.map((t) => ({ k: t.k, label: `${i.label}: ${t.label}` })) : [i])),
+);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
@@ -335,9 +358,15 @@ export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
+  // Mục "Đối tác" mang khoá của tab đầu tiên người xem mở được: kế toán chỉ có "Đơn và đối soát" thì mục mở thẳng tab đó.
+  const partnerTabs = partnerTabsFor(allowed);
+  const entry = (i: NavItem<Tab>): NavItem<Tab>[] => {
+    if (!isPartnerTab(i.k)) return allowed.has(i.k) ? [i] : [];
+    return partnerTabs[0] ? [{ ...i, k: partnerTabs[0].k, keywords: partnerTabs.map((t) => t.words).join(', ') }] : [];
+  };
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items.flatMap(entry).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 

@@ -43,14 +43,14 @@ Sau khi duyệt, nhắn đại lý: mở **Kênh đại lý**, xem bảng giá s
 
 **Thưởng đại lý.** **Đại lý và đối tác › Thưởng đại lý.** Đại lý đạt mốc doanh số quý hoặc năm sẽ gửi yêu cầu (trong 30 ngày sau khi kỳ kết thúc). Mở yêu cầu "Đang chờ duyệt": bấm "Duyệt", hoặc "Từ chối" (bắt buộc ghi lý do, đại lý đọc được). Trao thưởng (tour, quà) ngoài hệ thống, rồi bấm "Đã trao thưởng". Từ chối nhầm: bấm "Mở lại". Lỗi doanh số tụt dưới mốc (có đơn huỷ/trả sau khi gửi) hiện nguyên văn: đọc, giải thích cho đại lý. Thưởng quý trừ thẳng vào công nợ.
 
-**Duyệt sản phẩm đối tác.** **Đại lý và đối tác › Duyệt SP đối tác.** Đọc tên, mô tả, thành phần, chứng nhận, tiêu chí xanh, ảnh. Bấm "Duyệt xuất bản" (sản phẩm mới) hoặc "Duyệt bản sửa". Không đạt thì ghi lý do rồi bấm "Từ chối". Khách vẫn thấy bản cũ cho tới khi bạn duyệt bản sửa.
+**Duyệt sản phẩm đối tác.** **Đại lý và đối tác › Đối tác › Chờ duyệt.** Đọc tên, mô tả, thành phần, chứng nhận, tiêu chí xanh, ảnh. Bấm "Duyệt xuất bản" (sản phẩm mới) hoặc "Duyệt bản sửa". Không đạt thì ghi lý do rồi bấm "Từ chối". Khách vẫn thấy bản cũ cho tới khi bạn duyệt bản sửa.
 - Sản phẩm "Tubu giao hộ" (đối tác dùng mã Pancake của Tubu): màn hiện hộp so sánh với sản phẩm đang bán. Đọc, tick "Tôi đã xem sản phẩm đang bán… đồng ý chuyển", rồi duyệt. Biến thể sẽ chuyển sang gian hàng đối tác.
-- Mở mục "Liên kết chờ xác nhận hàng ký gửi" (chip **"Chờ xác nhận ký gửi"**). Đối chiếu tồn trên Pancake trước. Chỉ bấm "Xác nhận ký gửi" khi đúng là hàng ký gửi của đối tác, không phải hàng Tubu đã mua. Đơn từ mốc đó mới vào đối soát.
-- Gỡ liên kết: bấm "Gỡ liên kết", ghi lý do gửi đối tác. Biến thể về sản phẩm gốc, sản phẩm đối tác ngừng bán.
+- Dưới danh sách chờ duyệt, ở "Đang liên kết mã Pancake", bấm chip **"Chờ xác nhận"**. Đối chiếu tồn trên Pancake trước. Chỉ bấm "Xác nhận ký gửi" khi đúng là hàng ký gửi của đối tác, không phải hàng Tubu đã mua. Đơn từ mốc đó mới vào đối soát.
+- Gỡ liên kết: bấm "⋯" › "Gỡ liên kết", ghi lý do gửi đối tác. Biến thể về sản phẩm gốc, sản phẩm đối tác ngừng bán.
 
-**Theo dõi đơn đối tác.** **Đại lý và đối tác › Đơn đối tác & đối soát.** Bảng "Gian hàng đối tác" và "Đơn quá hạn". Hạn mặc định: xác nhận 24 giờ, gửi hàng 48 giờ, giao xong 7 ngày. Hệ thống tự nhắc đối tác mỗi giờ. Đơn quá hạn: gọi đối tác. Quá hạn nhiều: báo chủ shop.
+**Theo dõi đơn đối tác.** **Đại lý và đối tác › Đối tác › Đơn và đối soát.** Bảng "Gian hàng đối tác" và "Đơn quá hạn". Hạn mặc định: xác nhận 24 giờ, gửi hàng 48 giờ, giao xong 7 ngày. Hệ thống tự nhắc đối tác mỗi giờ. Đơn quá hạn: gọi đối tác. Quá hạn nhiều: báo chủ shop.
 
-**Lập phiếu đối soát.** Cùng màn. Tiền chỉ vào bảng kê 7 ngày sau khi giao đơn (bằng hạn đổi/trả). Mỗi gian hàng: bấm "Xem khoản" để xem, "Lập phiếu đối soát" để tạo phiếu (nút mờ nghĩa là chưa có khoản). "Sửa phí" đổi "Phí sàn riêng (%)" hoặc phí Tubu giao hộ cho từng gian hàng. Nên lập phiếu mỗi tuần (gợi ý, chủ shop quyết). Kế toán chuyển tiền và bấm "Đã chuyển". Phiếu lập nhầm: "Huỷ phiếu", ghi lý do (đối tác đọc được). Đơn COD đối tác tự thu thì phiếu âm: đối tác nộp lại Tubu trong 7 ngày, kế toán bấm "Đã thu".
+**Lập phiếu đối soát.** Cùng màn. Tiền chỉ vào bảng kê 7 ngày sau khi giao đơn (bằng hạn đổi/trả). Mỗi gian hàng: bấm "⋯" › "Xem khoản" để xem, "Lập phiếu" để tạo phiếu (nút mờ nghĩa là chưa có khoản). "⋯" › "Sửa phí" đổi "Phí sàn riêng (%)" hoặc phí Tubu giao hộ cho từng gian hàng. Nên lập phiếu mỗi tuần (gợi ý, chủ shop quyết). Kế toán chuyển tiền và bấm "Đã chuyển". Phiếu lập nhầm: "Huỷ phiếu", ghi lý do (đối tác đọc được). Đơn COD đối tác tự thu thì phiếu âm: đối tác nộp lại Tubu trong 7 ngày, kế toán bấm "Đã thu".
 
 **CTV: luật hoa hồng (nói đúng với CTV).**
 - Hoa hồng tính theo từng sản phẩm. Hiện **chưa nhập được %** (**⏳ đang làm**) nên mọi sản phẩm thật cho 0đ. Xem "Xử lý tình huống".

@@ -102,13 +102,17 @@ const INBOX_TAB: Partial<Record<InboxKey, string>> = {
 
 const QUALITY_KEYS: ReadonlySet<InboxKey> = new Set<InboxKey>(['productsMissingImage', 'productsUncategorized']);
 
-/** Số việc chờ cạnh mục menu, lấy từ cùng truy vấn với trang "Hôm nay" (một request cho mọi mục). Mục `inbox` hiện tổng. */
-export function InboxBadge({ tab, enabled = true }: { tab: string; enabled?: boolean }) {
+const badgeItems = (inbox: OpsInbox | undefined) => (inbox?.items ?? []).filter((i) => i.key in INBOX_LABELS && !LEGACY_ONLY.has(i.key));
+/** Tổng số việc chờ của các hàng đợi dẫn tới những tab này. */
+export const inboxCount = (inbox: OpsInbox | undefined, tabs: readonly string[]) =>
+  badgeItems(inbox).reduce((sum, i) => (tabs.includes(INBOX_TAB[i.key] ?? '') ? sum + i.count : sum), 0);
+
+/** Số việc chờ cạnh mục menu, lấy từ cùng truy vấn với trang "Hôm nay" (một request cho mọi mục). Mục `inbox` hiện tổng; mục gộp nhiều tab truyền `tabs`. */
+export function InboxBadge({ tab, tabs = [tab], enabled = true }: { tab: string; tabs?: readonly string[]; enabled?: boolean }) {
   // Route hộp việc chỉ mở cho vài nhóm nhân viên; vai trò khác không gọi để khỏi nhận 403 mỗi phút.
   const q = useOpsInbox({ enabled });
-  const items = (q.data?.items ?? []).filter((i) => i.key in INBOX_LABELS && !LEGACY_ONLY.has(i.key));
   // Hàng đợi chất lượng danh mục (hàng chục sản phẩm thiếu ảnh) hiện ở mục Sản phẩm, không cộng vào tổng để việc gấp trong ngày không bị chìm.
-  const n = items.filter((i) => (tab === 'inbox' ? !QUALITY_KEYS.has(i.key) : INBOX_TAB[i.key] === tab)).reduce((sum, i) => sum + i.count, 0);
+  const n = tab === 'inbox' ? badgeItems(q.data).reduce((sum, i) => (QUALITY_KEYS.has(i.key) ? sum : sum + i.count), 0) : inboxCount(q.data, tabs);
   if (n <= 0) return null;
   return (
     <span data-inbox-badge={tab} className="ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-warning-bg px-1.5 text-[11px] font-semibold leading-5 text-warning-fg">
