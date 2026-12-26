@@ -68,7 +68,7 @@ describe('NotificationPreviewPanel', () => {
     expect(names).toEqual(['Thư mã đăng nhập', 'Đã nhận đơn']);
   });
 
-  it('không có vấn đề: nói rõ,không liệt kê tin nào ở chế độ "chỉ vấn đề"', async () => {
+  it('không có vấn đề: nói rõ, không liệt kê tin nào ở chế độ "chỉ vấn đề"', async () => {
     const { container } = setup({ items: [ok('A')], summary: { total: 1, withProblems: 0 } });
     click(byText(container, 'button', 'Xem trước & kiểm tra mọi tin gửi khách'));
     await flush(6);

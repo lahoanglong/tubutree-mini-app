@@ -124,6 +124,38 @@ describe('NotificationTemplatesTab (Mẫu thông báo)', () => {
     expect(row.querySelector('textarea')!.value).toBe('Tặng mã {{code}} nhé');
   });
 
+  it('người khác vừa sửa mẫu: danh sách tải lại thì dòng chưa đụng tới nhận chữ mới, không ghi "Chưa lưu"', async () => {
+    let list: typeof TEMPLATES = TEMPLATES;
+    const m = mockFetch({
+      '/admin/notification-templates/': () => {
+        list = TEMPLATES.map((t) => (t.code === 'WELCOME_VOUCHER' ? { ...t, bodyTemplate: 'Chữ người khác vừa sửa' } : t.code === 'GAME_STREAK_REMINDER' ? { ...t, bodyTemplate: 'Điểm danh đi nào!' } : t));
+        return { body: {} };
+      },
+      '/admin/notification-templates': () => ({ body: list }),
+    });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const { container } = mount(<NotificationTemplatesTab />);
+    await flush();
+    const saved = openRow(container, 'GAME_STREAK_REMINDER');
+    typeInto(saved.querySelector('textarea'), 'Điểm danh đi nào!');
+    click(byText(saved, 'button', 'Lưu'));
+    await flush(8);
+    expect(saved.querySelector('textarea')!.value).toBe('Điểm danh đi nào!');
+    expect(container.textContent).not.toContain('Chưa lưu');
+    expect(openRow(container, 'WELCOME_VOUCHER').querySelector('textarea')!.value).toBe('Chữ người khác vừa sửa');
+  });
+
+  it('nhân viên: số mẫu thiếu mã trên nút, trong ô lọc và trong lời hướng dẫn là một số', async () => {
+    const rows = TEMPLATES.slice(0, 1).flatMap((t) => [{ ...t, staffEditable: false }, { ...t, id: 'nt-cart', code: 'CART_ABANDONED', staffEditable: true }]);
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/notification-templates': { body: rows } }).fn));
+    const { container } = mount(<NotificationTemplatesTab canEditAll={false} />);
+    await flush();
+    const register = byText(container, 'button', 'Đăng ký mẫu Zalo')!;
+    expect(register.textContent).toBe('Đăng ký mẫu Zalo (1)');
+    click(register);
+    expect(container.textContent).toContain('1 mẫu gửi Zalo chưa có mã mẫu');
+  });
+
   it('ô tìm: ra theo tên (không cần dấu), theo nội dung và theo mã kỹ thuật', async () => {
     stub();
     const { container } = mount(<NotificationTemplatesTab />);

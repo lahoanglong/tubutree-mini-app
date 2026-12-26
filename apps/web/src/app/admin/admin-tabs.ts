@@ -201,9 +201,9 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' |'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'wheelCampaign', 'promoRoi','campaignWatch', 'weeklyReport', 'repurchaseCalls']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);

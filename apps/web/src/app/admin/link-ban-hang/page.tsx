@@ -25,10 +25,15 @@ export default function LinksPage() {
   const { user, status, initialized } = useAuth();
   // Đọc tab SAU khi mount: bấm Link từ menu thì Next chỉ đổi URL ở pha commit, lúc render đầu `window.location` còn là trang cũ.
   const [tab, setTab] = useState<LinkTab | null>(null);
-  useEffect(() => setTab(new URLSearchParams(window.location.search).get('tab') === 'rut-gon' ? 'rut-gon' : 'ban-hang'), []);
+  const [opened, setOpened] = useState<readonly LinkTab[]>([]);
+  const show = (next: LinkTab) => {
+    setTab(next);
+    setOpened((cur) => (cur.includes(next) ? cur : [...cur, next]));
+  };
+  useEffect(() => show(new URLSearchParams(window.location.search).get('tab') === 'rut-gon' ? 'rut-gon' : 'ban-hang'), []);
   const selectTab = (next: LinkTab) => {
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${next === 'rut-gon' ? '?tab=rut-gon' : ''}`);
-    setTab(next);
+    show(next);
   };
 
   if (!initialized || status === 'loading') return <Center>Đang tải…</Center>;
@@ -65,12 +70,18 @@ export default function LinksPage() {
         </div>
       </div>
       <div className="mt-2 md:mt-3">
-        {tab === 'rut-gon' ? (
-          <ShortLinksDesk />
-        ) : (
-          <div className="space-y-6">
-            <SellerLinkDesk />
-            <SellerLinkResults />
+        {/* Tab đã mở thì ở lại trong trang, chỉ ẩn đi: chữ đang gõ không mất. Tab chưa mở thì chưa gọi API. */}
+        {opened.includes('ban-hang') && (
+          <div hidden={tab !== 'ban-hang'}>
+            <div className="space-y-6">
+              <SellerLinkDesk />
+              <SellerLinkResults />
+            </div>
+          </div>
+        )}
+        {opened.includes('rut-gon') && (
+          <div hidden={tab !== 'rut-gon'}>
+            <ShortLinksDesk />
           </div>
         )}
       </div>

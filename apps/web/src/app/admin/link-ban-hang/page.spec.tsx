@@ -76,11 +76,18 @@ describe('Màn Link: hai tab', () => {
     expect(tabs(c)).toEqual([['Link bán hàng', 'false'], ['Link rút gọn', 'true']]);
     expect(window.location.pathname + window.location.search).toBe('/admin/link-ban-hang?tab=rut-gon');
     expect(c.querySelector('form[aria-label="Tạo link rút gọn"]')).not.toBeNull();
-    expect(link(c)).toBeUndefined();
+    const linkName = c.querySelector<HTMLInputElement>('input[name="link-name"]')!;
+    expect(linkName.closest('[hidden]')).not.toBeNull();
+    typeInto(c.querySelector('form[aria-label="Tạo link rút gọn"] input[type="url"]'), 'https://tubutree.com/dang-go');
 
     click(button(c, 'Link bán hàng'));
     await flush();
     expect(window.location.search).toBe('');
+    expect(linkName.closest('[hidden]')).toBeNull();
+    // Chữ đang gõ ở tab kia còn nguyên khi quay lại.
+    click(button(c, 'Link rút gọn'));
+    expect(c.querySelector<HTMLInputElement>('form[aria-label="Tạo link rút gọn"] input[type="url"]')!.value).toBe('https://tubutree.com/dang-go');
+    click(button(c, 'Link bán hàng'));
     expect(link(c)).toContain('ban-zalo');
   });
 

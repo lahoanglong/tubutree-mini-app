@@ -98,9 +98,8 @@ export function NotificationTemplatesTab({ canEditAll = true }: { canEditAll?: b
   const visible = canEditAll ? q.data : q.data?.filter((t) => t.staffEditable);
   const rows = visible ? filterTemplates(visible, filter).filter((t) => matchesQuery(t, query)) : undefined;
   const shown = new Set(rows?.map((t) => t.code));
-  const missing = q.data?.filter((t) => t.delivery === 'ZNS_MISSING_TEMPLATE_ID').length ?? 0;
-  // Số trên nút khớp với ô lọc: nhân viên chỉ đếm mẫu họ thấy.
-  const missingHere = filterTemplates(visible ?? [], 'ZNS_MISSING_TEMPLATE_ID').length;
+  // Khớp với ô lọc: nhân viên chỉ đếm mẫu họ thấy.
+  const missing = filterTemplates(visible ?? [], 'ZNS_MISSING_TEMPLATE_ID').length;
   const zns = q.data?.filter((t) => t.delivery === 'ZNS').length ?? 0;
   const summary = rows ? znsSubmissionSummary(rows) : '';
   const summaryCount = rows?.filter((t) => t.delivery !== 'ZNS').length ?? 0;
@@ -123,7 +122,7 @@ export function NotificationTemplatesTab({ canEditAll = true }: { canEditAll?: b
         {!preview && visible && (
           <>
             <button type="button" aria-expanded={registerOpen} onClick={() => setRegisterOpen((v) => !v)} className={`${BTN_XS_SECONDARY} ml-auto md:order-1`}>
-              Đăng ký mẫu Zalo{missingHere > 0 && ` (${missingHere})`}
+              Đăng ký mẫu Zalo{missing > 0 && ` (${missing})`}
             </button>
             <div className="flex w-full gap-2 md:w-auto md:flex-1">
               <input
@@ -226,11 +225,11 @@ export function NotificationTemplatesTab({ canEditAll = true }: { canEditAll?: b
 function TemplateRow({ item, canEditDelivery, hidden }: { item: AdminNotificationTemplate; canEditDelivery: boolean; hidden: boolean }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({
-    channel: item.channel === 'ZNS' ? 'ZNS' : 'INAPP',
-    zaloTemplateId: item.zaloTemplateId ?? '',
-    bodyTemplate: item.bodyTemplate,
-  });
+  const saved = { channel: item.channel === 'ZNS' ? 'ZNS' : 'INAPP', zaloTemplateId: item.zaloTemplateId ?? '', bodyTemplate: item.bodyTemplate };
+  // Chỉ giữ ô đã gõ: ô chưa đụng tới luôn theo bản mới tải, để lần lưu sau không đè chữ người khác vừa sửa.
+  const [edit, setEdit] = useState<Partial<typeof saved>>({});
+  const setF = (patch: Partial<typeof saved>) => setEdit((cur) => ({ ...cur, ...patch }));
+  const f = { ...saved, ...edit };
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const save = useMutation({
     mutationFn: () =>
@@ -246,15 +245,17 @@ function TemplateRow({ item, canEditDelivery, hidden }: { item: AdminNotificatio
     onError: (e) => setMsg({ ok: false, text: actionErrorText(e) }),
   });
   const name = templateName(item.code);
-  const savedChannel = item.channel === 'ZNS' ? 'ZNS' : 'INAPP';
   const missingId = f.channel === 'ZNS' && !f.zaloTemplateId.trim();
   // API chỉ chặn khi lần lưu đổi kênh hoặc mã mẫu: sửa chữ của mẫu ZNS đang thiếu mã sẵn thì vẫn lưu được.
-  const needsId = missingId && (f.channel !== savedChannel || f.zaloTemplateId.trim() !== (item.zaloTemplateId ?? ''));
+  const needsId = missingId && (f.channel !== saved.channel || f.zaloTemplateId.trim() !== saved.zaloTemplateId);
   const bodyProblem = templateVariableProblem(item.variables, f.bodyTemplate);
-  const dirty =
-    f.channel !== savedChannel ||
-    f.zaloTemplateId.trim() !== (item.zaloTemplateId ?? '') ||
-    f.bodyTemplate.trim() !== item.bodyTemplate;
+  const dirty = f.channel !== saved.channel || f.zaloTemplateId.trim() !== saved.zaloTemplateId || f.bodyTemplate.trim() !== saved.bodyTemplate;
+  // Bản tải lại đã khớp chữ vừa lưu thì bỏ phần nháp.
+  const [loaded, setLoaded] = useState(item);
+  if (loaded !== item) {
+    setLoaded(item);
+    if (!dirty) setEdit({});
+  }
   const d = DELIVERY[item.delivery];
   const sent = item.sent30d.INAPP + item.sent30d.ZNS;
   const failed = item.znsFailed30d ?? 0;
@@ -300,7 +301,7 @@ function TemplateRow({ item, canEditDelivery, hidden }: { item: AdminNotificatio
               <select
                 name="channel"
                 value={f.channel}
-                onChange={(e) => setF({ ...f, channel: e.target.value })}
+                onChange={(e) => setF({ channel: e.target.value })}
                 disabled={!canEditDelivery}
                 className={FIELD_XS}
               >
@@ -316,7 +317,7 @@ function TemplateRow({ item, canEditDelivery, hidden }: { item: AdminNotificatio
                 placeholder="vd 231570"
                 maxLength={20}
                 value={f.zaloTemplateId}
-                onChange={(e) => setF({ ...f, zaloTemplateId: e.target.value })}
+                onChange={(e) => setF({ zaloTemplateId: e.target.value })}
                 disabled={!canEditDelivery}
                 className={`${FIELD_XS} w-36`}
               />
@@ -334,7 +335,7 @@ function TemplateRow({ item, canEditDelivery, hidden }: { item: AdminNotificatio
               rows={2}
               maxLength={1000}
               value={f.bodyTemplate}
-              onChange={(e) => setF({ ...f, bodyTemplate: e.target.value })}
+              onChange={(e) => setF({ bodyTemplate: e.target.value })}
               aria-invalid={bodyProblem ? true : undefined}
               className={INPUT_CLASS}
             />
@@ -352,7 +353,7 @@ function TemplateRow({ item, canEditDelivery, hidden }: { item: AdminNotificatio
                         key={v.key}
                         type="button"
                         title={`Thêm {{${v.key}}}`}
-                        onClick={() => setF({ ...f, bodyTemplate: `${f.bodyTemplate}{{${v.key}}}` })}
+                        onClick={() => setF({ bodyTemplate: `${f.bodyTemplate}{{${v.key}}}` })}
                         className="min-h-[44px] rounded-control border border-stone-450 bg-stone-0 px-2 py-0.5 text-stone-700 hover:bg-stone-50 sm:min-h-0"
                       >
                         {v.label} <code>{`{{${v.key}}}`}</code>

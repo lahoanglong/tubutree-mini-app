@@ -20,6 +20,8 @@ describe('Tên thường ngày của mẫu thông báo', () => {
     const names = Object.values(TEMPLATE_NAMES);
     expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
     expect(names.filter((n) => /_|\b(?:ZNS|COD|OTP|TNCN|CSKH|CTV|slug|ID)\b/.test(n))).toEqual([]);
+    // Thiếu dấu cách sau dấu câu thì gõ đúng tên vào ô tìm cũng không ra.
+    expect(names.filter((n) => /[:,]\S|\s{2}|^\s|\s$/.test(n))).toEqual([]);
   });
 
   it('ORDER_CONFIRMED là "Đã nhận đơn"; mã lạ không lộ ra dòng danh sách', () => {
