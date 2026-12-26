@@ -74,7 +74,7 @@ describe('tắt cờ = tắt thật, không cần deploy (W269)', () => {
     expect((await readTetLanding(config, prisma)).enabled).toBe(true);
     await flip(TET_LANDING_ENABLED_KEY, false);
     coupon.findUnique.mockClear();
-    expect(await readTetLanding(config, prisma)).toEqual({ enabled: false, countdownTo: null, coupon: null });
+    expect(await readTetLanding(config, prisma)).toEqual({ enabled: false, countdownTo: null, coupon: null, orderBy: null });
     expect(coupon.findUnique).not.toHaveBeenCalled();
   });
 

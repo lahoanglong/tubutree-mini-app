@@ -436,6 +436,7 @@ export const FIELD_LABELS_BY_DTO: Record<string, Record<string, string>> = {
   ArticleQualityFaqDto: { q: 'Câu hỏi' },
   ArticleListQuery: { slugs: 'Danh sách bài viết' },
   ArticleCommentCountsQuery: { slugs: 'Danh sách bài viết' },
+  PlaceListQuery: { slugs: 'Danh sách địa điểm' },
   MergeAccountsDto: { confirm: 'Chữ xác nhận gộp' },
 };
 
