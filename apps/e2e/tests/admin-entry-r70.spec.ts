@@ -2,8 +2,8 @@ import { test, expect, type MockApi } from './support/mock-api';
 import type { Page as PwPage } from '@playwright/test';
 
 /**
- * R70 — lối vào các màn cài đặt của /admin: nút "Cài đặt" ở đầu trang, "Cấu hình" trong nhóm "Hay dùng", thẻ "Lối vào nhanh" ở
- * trang Hôm nay, mục lục + anchor URL của tab Cấu hình, ô lọc cờ. Mock mọi lệnh gọi /api, không cần API/DB.
+ * R70 — lối vào các màn cài đặt của /admin: nút "Cài đặt" ở đầu trang, "Cấu hình" trong nhóm "Hay dùng", ô "Tìm mục",
+ * mục lục + anchor URL của tab Cấu hình, ô lọc cờ. Mock mọi lệnh gọi /api, không cần API/DB.
  * Ảnh chỉ chụp khi đặt R70_SHOT_DIR.
  */
 
@@ -41,7 +41,7 @@ const VIEWPORTS = [
 
 test.describe('Admin — lối vào cài đặt (R70)', () => {
   for (const vp of VIEWPORTS) {
-    test(`nút Cài đặt, Lối vào nhanh và menu Hay dùng (${vp.tag} px)`, async ({ page: p, api }) => {
+    test(`nút Cài đặt, việc đang chờ lên đầu và menu Hay dùng (${vp.tag} px)`, async ({ page: p, api }) => {
       mockAdmin(api);
       await p.setViewportSize({ width: vp.width, height: vp.height });
       await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
@@ -52,7 +52,9 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
       // Cùng chuẩn với nút Đăng xuất bên cạnh: 44px ở màn cảm ứng, 36px từ sm trở lên (chuột).
       expect((await settings.boundingBox())!.height).toBeGreaterThanOrEqual(vp.width < 640 ? 44 : 36);
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
-      await expect(p.locator('[data-quick-entry]')).toBeVisible();
+      const heading = p.getByRole('heading', { name: /^Việc đang chờ/ });
+      await expect(heading).toBeVisible();
+      expect((await heading.boundingBox())!.y).toBeLessThan(vp.width < 640 ? 220 : 200);
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
       await shot(p, `hom-nay-${vp.tag}`);
       await shot(p, `hom-nay-${vp.tag}-full`, true);
@@ -149,12 +151,15 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
     await shot(p, 'cau-hinh-ky-thuat-390');
   });
 
-  test('thẻ Lối vào nhanh: "Bật/tắt tính năng" mở Cấu hình và cuộn tới thẻ cờ', async ({ page: p, api }) => {
+  test('gõ "Bật/tắt tính năng" vào ô tìm mục, rồi mục lục Cấu hình cuộn tới thẻ cờ', async ({ page: p, api }) => {
     mockAdmin(api);
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
     await p.goto('/admin');
-    await p.locator('[data-quick-entry]').getByRole('button', { name: 'Bật/tắt tính năng' }).click();
+    const search = p.getByRole('searchbox', { name: 'Tìm mục quản trị' });
+    await search.fill('Bật/tắt tính năng');
+    await search.press('Enter');
+    await p.getByRole('navigation', { name: 'Mục lục Cấu hình' }).getByRole('link', { name: /Bật.*tắt tính năng/ }).click();
     await expect(p).toHaveURL(/tab=config#bat-tat-tinh-nang$/);
     await expect(p.locator('[data-feature-flags]')).toBeVisible();
   });

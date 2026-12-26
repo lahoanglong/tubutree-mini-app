@@ -57,7 +57,7 @@ async function mount(staffPermissions: string[], inboxFails = false) {
 }
 
 describe('Hôm nay: khối "Hàng đã về, gọi báo khách" của CSKH', () => {
-  it('CSKH thấy khối ngay dưới tiêu đề, không gọi bảng kế hoạch nhập hàng', async () => {
+  it('CSKH thấy khối ngay dưới "Việc đang chờ", không gọi bảng kế hoạch nhập hàng', async () => {
     const { c, plannerCalls } = await mount(['CSKH']);
     const box = c.querySelector('[data-guest-ready]');
     expect(box?.textContent).toContain('Hàng đã về, gọi báo khách');
@@ -65,7 +65,7 @@ describe('Hôm nay: khối "Hàng đã về, gọi báo khách" của CSKH', () 
     expect(plannerCalls()).toHaveLength(1);
     expect(plannerCalls()[0]).toMatch(/\/guest-ready$/);
     const heads = [...c.querySelectorAll('h2, h3')].map((h) => h.textContent);
-    expect(heads.slice(0, 3)).toEqual(['Hôm nay', 'Hàng đã về, gọi báo khách', 'Việc đang chờ']);
+    expect(heads.slice(0, 2)).toEqual(['Việc đang chờ', 'Hàng đã về, gọi báo khách']);
   });
 
   it.each([['KHO'], ['MARKETING'], ['KE_TOAN']])('%s: không có khối và không gọi API', async (perm) => {

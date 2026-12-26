@@ -15,6 +15,9 @@ const stubInbox = (items: { key: string; count: number }[]) => {
   vi.stubGlobal('fetch', vi.fn(api.fn));
 };
 
+/** Mở dòng so sánh (hôm qua, 7 ngày, giá trị đơn đặt) của bốn số trong ngày. */
+const openCompare = (c: HTMLElement) => click(c.querySelector('button[aria-label="So với hôm qua và 7 ngày"]'));
+
 describe('OpsInboxTab — thẻ dẫn sang Sức khoẻ hệ thống (QTUI-01)', () => {
   const health = (over: Record<string, unknown>) => ({ problems: [], cronJobs: [], ...over });
   const stub = (h: unknown) =>
@@ -379,8 +382,9 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
     mounted.push(admin);
     await flush();
     const stat = (label: string) => admin.container.querySelector(`[role="group"][aria-label="${label}"]`)!.textContent ?? '';
-    expect(admin.container.querySelector('h2')!.textContent).toBe('Hôm nay');
     expect(stat('Đã thu từ đơn hôm nay')).toContain('1.500.000');
+    expect(stat('Đã thu từ đơn hôm nay'), 'số so sánh gập lại để bốn số nằm một dòng').not.toContain('so với hôm qua');
+    openCompare(admin.container);
     expect(stat('Đã thu từ đơn hôm nay')).toContain('so với hôm qua');
     expect(stat('Đã thu từ đơn hôm nay')).toContain('Giá trị đơn đặt 2.400.000');
     expect(admin.container.querySelector('[role="group"][aria-label="Doanh thu hôm nay"]')).toBeNull();
@@ -409,7 +413,8 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
       const r = render(<OpsInboxTab onOpen={vi.fn()} isAdmin />);
       mounted.push(r);
       await flush();
-      const line = [...r.container.querySelectorAll('[role="group"][aria-label="Khách mới hôm nay"] span')].find((e) => e.textContent === '7 ngày: 7 khách mới')!;
+      openCompare(r.container);
+      const line =[...r.container.querySelectorAll('[role="group"][aria-label="Khách mới hôm nay"] span')].find((e) => e.textContent === '7 ngày: 7 khách mới')!;
       expect(line.className).not.toContain('danger');
       expect(line.className).not.toContain('success');
       r.unmount();
@@ -425,6 +430,7 @@ describe('OpsInboxTab — trang "Hôm nay" (R-13, R-74, R-75, R-144)', () => {
     const r = render(<OpsInboxTab onOpen={vi.fn()} isAdmin />);
     mounted.push(r);
     await flush();
+    openCompare(r.container);
     const text = r.container.querySelector('[role="group"][aria-label="Đã thu từ đơn hôm nay"]')!.textContent ?? '';
     expect(text).toContain('100.000');
     expect(text).not.toContain('Giá trị đơn đặt');
@@ -571,60 +577,53 @@ describe('OpsInboxTab — khoản Pancake báo đã thanh toán chờ đối chi
   });
 });
 
-describe('OpsInboxTab — thẻ "Lối vào nhanh" cho ADMIN (R70)', () => {
-  const stubInbox = (over: Record<string, unknown> = {}) =>
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/inbox': { body: { generatedAt: '2026-10-14T03:00:00.000Z', items: [] } }, '/admin/ops/health': { body: { problems: [], cronJobs: [] } }, '/admin/analytics/retention': { body: [] }, ...over }).fn));
-  const mountQuick = async (isAdmin: boolean, onOpenQuick = vi.fn()) => {
-    const r = render(<OpsInboxTab onOpen={vi.fn()} onOpenQuick={onOpenQuick} isAdmin={isAdmin} />);
+describe('OpsInboxTab — việc phải làm lên đầu', () => {
+  const b = (count: number, amount: number) => ({ count, amount });
+  const HOURLY = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, amount: 0 }));
+  const all = (over: Record<string, { status?: number; body: unknown }> = {}) => {
+    const api = mockFetch({
+      '/admin/ops/inbox': { body: { generatedAt: '2026-12-26T03:00:00.000Z', items: [{ key: 'ordersToPack', count: 2 }] } },
+      '/admin/ops/health': { body: { problems: [{ key: 'k', message: 'm' }], cronJobs: [] } },
+      '/admin/dashboard/today': { body: { orders: { today: 1, yesterday: 1, week: 1 }, revenue: { today: 0, yesterday: 0, week: 0 }, newUsers: { today: 0, yesterday: 0, week: 0 } } },
+      '/admin/analytics/retention': { body: [] },
+      '/admin/dashboard/command-center': {
+        body: {
+          generatedAt: '2026-12-26T03:00:00.000Z',
+          ordersToday: { total: 0, paid: b(0, 0), bankTransferUnpaid: b(0, 0), cod: b(0, 0), merchantCod: b(0, 0), cancelled: b(0, 0), pilot: b(0, 0), other: b(0, 0) },
+          lowStock: { threshold: 5, count: 0, outOfStock: 0, items: [] },
+          ctvPayouts: { approvedAmount: 0, approvedCtvs: 0, holdingAmount: 0, pendingAmount: 0, withdrawingAmount: 0, autoWalletTransfer: true },
+        },
+      },
+      '/admin/campaigns': { body: [{ id: 'c1', title: 'Giáng sinh xanh', status: 'live' }] },
+      '/admin/dashboard/campaign-ops': {
+        body: { generatedAt: '2026-12-26T03:00:00.000Z', hourly: HOURLY, hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, combos: { total: 1, items: [] }, coupons: { monitored: 0, warnings: [] }, lowStockThreshold: 5 },
+      },
+      ...over,
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+  };
+  const mount = async () => {
+    const r = render(<OpsInboxTab onOpen={vi.fn()} onOpenHealth={vi.fn()} isAdmin />);
     mounted.push(r);
     await flush();
-    return { c: r.container, onOpenQuick };
+    return r.container;
   };
 
-  it('ADMIN: 8 lối vào đúng tên, mỗi nút cao 44px', async () => {
-    stubInbox();
-    const { c } = await mountQuick(true);
-    const buttons = [...c.querySelectorAll<HTMLButtonElement>('[data-quick-entry] button')];
-    expect(buttons.map((b) => b.textContent)).toEqual([
-      'Bật/tắt tính năng', 'Điểm Xanh', 'Tích điểm đơn sàn', 'Tích điểm tại quầy', 'Mã giảm giá', 'Nhân sự & quyền', 'Mẫu thông báo', 'Sức khoẻ hệ thống',
-    ]);
-    for (const b of buttons) expect(b.className).toContain('min-h-[44px]');
+  it('thứ tự: sự cố hệ thống, việc đang chờ, điều phối, bốn số, đợt đang chạy; không còn "Lối vào nhanh"', async () => {
+    all();
+    const c = await mount();
+    const marks = [...c.querySelectorAll('[data-inbox-health], [data-inbox], [data-command-center], [aria-label="Số bán hàng hôm nay"], [data-campaign-ops]')].map(
+      (e) => ['data-inbox-health', 'data-inbox', 'data-command-center', 'data-campaign-ops'].find((a) => e.hasAttribute(a)) ?? 'so-ban-hang',
+    );
+    expect(marks).toEqual(['data-inbox-health', 'data-inbox', 'data-command-center', 'so-ban-hang', 'data-campaign-ops']);
+    expect(c.querySelector('h2')!.textContent).toBe('Việc đang chờ (1)');
+    expect(c.textContent).not.toContain('Lối vào nhanh');
   });
 
-  it('bấm gửi đúng tab và anchor', async () => {
-    stubInbox();
-    const { c, onOpenQuick } = await mountQuick(true);
-    const press = (label: string) => click([...c.querySelectorAll('[data-quick-entry] button')].find((b) => b.textContent === label)!);
-    press('Bật/tắt tính năng');
-    press('Điểm Xanh');
-    press('Tích điểm đơn sàn');
-    press('Sức khoẻ hệ thống');
-    expect(onOpenQuick.mock.calls.map((a) => a[0])).toEqual([
-      { tab: 'config', anchor: 'bat-tat-tinh-nang' },
-      { tab: 'config', anchor: 'diem-xanh' },
-      { tab: 'externalClaims' },
-      { tab: 'opsHealth' },
-    ]);
-  });
-
-  it('không phải ADMIN: không có thẻ', async () => {
-    stubInbox();
-    const { c } = await mountQuick(false);
-    expect(c.querySelector('[data-quick-entry]')).toBeNull();
-  });
-
-  it('đang tải: thẻ nằm ngoài khung skeleton role=status (nút không bị đọc như vùng đang tải)', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
-    const { c } = await mountQuick(true);
-    const status = c.querySelector('[role="status"][aria-busy="true"]');
-    expect(status).not.toBeNull();
-    expect(c.querySelector('[data-quick-entry]')).not.toBeNull();
-    expect(status?.querySelector('[data-quick-entry]')).toBeNull();
-  });
-
-  it('hộp việc tải lỗi: ADMIN vẫn thấy lối vào nhanh', async () => {
-    stubInbox({ '/admin/ops/inbox': { status: 500, body: { message: 'lỗi' } } });
-    const { c } = await mountQuick(true);
-    expect(c.querySelector('[data-quick-entry]')).not.toBeNull();
+  it('không đọc được tình trạng hệ thống thì nói ra, không im như lúc bình thường', async () => {
+    all({ '/admin/ops/health': { status: 500, body: { message: 'lỗi' } } });
+    const c = await mount();
+    expect(c.querySelector('[data-inbox-health]')).toBeNull();
+    expect(c.textContent).toContain('Không đọc được tình trạng hệ thống.');
   });
 });

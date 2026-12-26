@@ -16,7 +16,6 @@ import { useOpsInbox } from './use-ops-inbox';
 import { CampaignOpsCard } from './campaign-ops-card';
 import { CommandCenterCard } from './command-center-card';
 import { LoadError } from './ui';
-import { QuickEntryCard, type QuickEntryTarget } from './quick-entry-card';
 
 export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   ordersToPack: { title: 'Đơn cần đóng gói', hint: 'Đã xác nhận, kho đóng gói được ngay' },
@@ -124,12 +123,12 @@ export function InboxBadge({ tab, enabled = true }: { tab: string; enabled?: boo
 export type TodayStatKey = 'orders' | 'revenue' | 'newUsers';
 
 /**
- * Thẻ dẫn sang Sức khoẻ hệ thống khi có sự cố vượt ngưỡng hoặc việc nền đang lỗi. Dùng cùng truy vấn với màn Sức khoẻ (chung
- * bộ nhớ đệm), chỉ ADMIN (API chỉ mở cho ADMIN); lỗi tải thì im lặng, không kéo sập trang Hôm nay.
+ * Dải dẫn sang Sức khoẻ hệ thống khi có sự cố vượt ngưỡng hoặc việc nền đang lỗi. Dùng cùng truy vấn với màn Sức khoẻ (chung
+ * bộ nhớ đệm), chỉ ADMIN (API chỉ mở cho ADMIN). Bình thường thì ẩn, nên không đọc được phải nói ra: im lặng sẽ bị hiểu là không có sự cố.
  */
 function HealthNotice({ onOpen }: { onOpen: () => void }) {
   const q = useQuery({ queryKey: ['admin-ops-health'], queryFn: getOpsHealth, refetchInterval: 5 * 60_000, staleTime: 60_000 });
-  if (!q.data) return null;
+  if (!q.data) return q.isError ? <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không đọc được tình trạng hệ thống.</LoadError> : null;
   const problems = q.data.problems.length;
   const crons = failingCronJobs(q.data).length;
   if (problems + crons === 0) return null;
@@ -139,20 +138,17 @@ function HealthNotice({ onOpen }: { onOpen: () => void }) {
       type="button"
       data-inbox-health
       onClick={onOpen}
-      className="flex min-h-[44px] w-full items-center gap-3 rounded-card border border-danger-fg bg-danger-bg p-4 text-left text-danger-fg shadow-card"
+      className="flex min-h-[44px] w-full items-center gap-3 rounded-card border border-danger-fg bg-danger-bg px-3 py-1 text-left text-sm text-danger-fg shadow-card"
     >
       <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium">Hệ thống cần xem: {parts.join(', ')}</span>
-        <span className="block text-xs">Mở Sức khoẻ hệ thống để xem chi tiết</span>
-      </span>
+      <span className="min-w-0 flex-1 font-medium">Hệ thống cần xem: {parts.join(', ')}</span>
       <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
     </button>
   );
 }
 
-/** Trang chủ quản trị "Hôm nay": số bán hàng trong ngày và thẻ điều phối (chỉ ADMIN), rồi các việc đang chờ; hàng đợi rỗng gom một dòng. */
-export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false, callsWaitingGuests = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean; callsWaitingGuests?: boolean }) {
+/** Trang chủ quản trị "Hôm nay": sự cố hệ thống (nếu có), các việc đang chờ, rồi mới tới phần chỉ để xem của ADMIN (điều phối, bốn số trong ngày, đợt đang chạy). */
+export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin = false, callsWaitingGuests = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; isAdmin?: boolean; callsWaitingGuests?: boolean }) {
   const onOpen = (key: TabInboxKey) => {
     seedPayoutFilter(PAYOUT_FILTER[key] ?? null);
     seedDealerClaimFilter(CLAIM_FILTER[key] ?? null);
@@ -160,18 +156,18 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
   };
   const [showEmpty, setShowEmpty] = useState(false);
   const q = useOpsInbox();
-  // Lối vào cài đặt không phụ thuộc hộp việc: hộp việc lỗi hay đang tải thì chủ vẫn thấy.
-  const quick = isAdmin && onOpenQuick ? <QuickEntryCard onOpen={onOpenQuick} /> : null;
+  // Hộp việc lỗi thường đi cùng sự cố hệ thống, nên dải này có mặt ở cả nhánh lỗi.
+  const health = isAdmin && onOpenHealth ? <HealthNotice key="health" onOpen={onOpenHealth} /> : null;
   // Hộp việc tự làm mới mỗi phút; dựng lại khối này thì mất nút Hoàn tác của dòng vừa báo. Vì vậy nó giữ cùng `key` ở nhánh lỗi lẫn nhánh thường, và
   // đã lỗi một lần thì lượt tải lại ở nguyên nhánh lỗi, không về khung chờ (chưa có dữ liệu thì `isLoading` bật lại ở mỗi lượt).
   // Chỉ bật cho CSKH: họ không vào được Kế hoạch nhập hàng, nơi ADMIN và KHO thấy khối này.
   const calls = callsWaitingGuests ? <GuestReady key="call-list" /> : null;
-  if (q.isLoading && q.errorUpdateCount === 0) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
+  if (q.isLoading && q.errorUpdateCount === 0) return <InboxSkeleton isAdmin={isAdmin} />;
   if (q.isError || !q.data) return (
     <div className="space-y-4">
-      {quick}
-      {calls}
+      {health}
       <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được danh sách việc cần xử lý.</LoadError>
+      {calls}
     </div>
   );
   // API mới hơn web (đang triển khai dở) có thể trả khoá web chưa biết: bỏ qua thay vì làm sập cả trang chủ.
@@ -181,17 +177,14 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
   const done = items.filter((i) => i.count === 0 && !LEGACY_ONLY.has(i.key));
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-stone-900">Hôm nay</h2>
-        <span className="text-xs text-stone-500">Cập nhật {formatDateTime(q.data.generatedAt)} · tự làm mới mỗi phút</span>
+      {health}
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="shrink-0 font-display text-lg font-semibold text-stone-900">Việc đang chờ{open.length > 0 ? ` (${open.length})` : ''}</h2>
+        <span className="min-w-0 truncate text-xs text-stone-500">
+          Cập nhật {formatDateTime(q.data.generatedAt)}
+          <span className="hidden sm:inline"> · tự làm mới mỗi phút</span>
+        </span>
       </div>
-      {isAdmin && onOpenHealth && <HealthNotice onOpen={onOpenHealth} />}
-      {quick}
-      {isAdmin && <TodayStats onOpenStat={onOpenStat} />}
-      {isAdmin && <CommandCenterCard />}
-      {isAdmin && <CampaignOpsCard />}
-      {calls}
-      <h3 className="text-sm font-semibold text-stone-900">Việc đang chờ{open.length > 0 ? ` (${open.length})` : ''}</h3>
       {open.length === 0 && (
         <p className="flex items-center gap-2 rounded-card border border-success-fg bg-success-bg px-4 py-3 text-sm text-success-fg">
           <CircleCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -231,25 +224,24 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
           )}
         </div>
       )}
+      {calls}
+      {isAdmin && <CommandCenterCard />}
+      {isAdmin && <TodayStats onOpenStat={onOpenStat} />}
+      {isAdmin && <CampaignOpsCard />}
     </div>
   );
 }
 
 const pulse = 'animate-pulse rounded-card bg-stone-100';
-function InboxSkeleton({ isAdmin, quick }: { isAdmin: boolean; quick?: ReactNode }) {
+function InboxSkeleton({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="space-y-4">
-      <div aria-hidden="true" className="h-6 w-24 animate-pulse rounded bg-stone-100" />
-      {quick}
+      <div aria-hidden="true" className="h-7 w-40 animate-pulse rounded bg-stone-100" />
       <div className="space-y-4" aria-busy="true" role="status" aria-label="Đang đếm việc cần xử lý">
-        {isAdmin && (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((n) => <div key={n} className={`${pulse} h-20`} />)}
-          </div>
-        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((n) => <div key={n} className={`${pulse} h-[74px]`} />)}
         </div>
+        {isAdmin && <div className={`${pulse} h-40`} />}
       </div>
     </div>
   );
@@ -261,26 +253,27 @@ function vsYesterday(today: number, yesterday: number, fmt: (n: number) => strin
   return `${today > yesterday ? '+' : '−'}${fmt(Math.abs(today - yesterday))} so với hôm qua`;
 }
 
-function TodayStat({ label, value, sub, note, tone, onPress }: { label: string; value: string; sub: string; note?: string; tone?: 'up' | 'down' | 'flat'; onPress?: () => void }) {
+/** Một số trong ngày. `short` là nhãn ở điện thoại, nơi bốn số chia nhau một dòng; `detail` mở dòng so sánh. */
+function TodayStat({ label, short, value, sub, note, tone, detail, onPress }: { label: string; short: string; value: string; sub: string; note?: string; tone?: 'up' | 'down' | 'flat'; detail: boolean; onPress?: () => void }) {
   const body = (
     <>
-      <span className="flex items-center justify-between gap-1 text-xs text-stone-600">
-        {label}
-        {onPress && <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-stone-500" />}
+      <span className="block truncate text-[11px] text-stone-600">
+        <span className="sm:hidden">{short}</span>
+        <span className="hidden sm:inline">{label}</span>
       </span>
-      <span className="mt-0.5 block text-xl font-bold text-stone-900">{value}</span>
-      {note && <span className="mt-0.5 block text-[11px] font-medium text-stone-700">{note}</span>}
-      <span className={`mt-0.5 block text-[11px] ${tone === 'up' ? 'text-success-fg' : tone === 'down' ? 'text-danger-fg' : 'text-stone-500'}`}>{sub}</span>
+      <span className="block break-words text-sm font-bold text-stone-900 sm:text-base">{value}</span>
+      {detail && note && <span className="mt-0.5 block text-[11px] font-medium text-stone-700">{note}</span>}
+      {detail && <span className={`mt-0.5 block text-[11px] ${tone === 'up' ? 'text-success-fg' : tone === 'down' ? 'text-danger-fg' : 'text-stone-500'}`}>{sub}</span>}
     </>
   );
   return (
-    <div role="group" aria-label={label} className="rounded-card border border-stone-200 bg-stone-0 shadow-card">
+    <div role="group" aria-label={label} className="min-w-0">
       {onPress ? (
-        <button type="button" onClick={onPress} className="block min-h-[44px] w-full rounded-card p-3 text-left hover:bg-stone-50">
+        <button type="button" onClick={onPress} className="block min-h-[44px] w-full rounded-control px-1.5 py-1.5 text-left sm:px-2 hover:bg-stone-50">
           {body}
         </button>
       ) : (
-        <div className="p-3">{body}</div>
+        <div className="px-1.5 py-1.5 sm:px-2">{body}</div>
       )}
     </div>
   );
@@ -294,20 +287,28 @@ function TodayStats({ onOpenStat }: { onOpenStat?: (stat: TodayStatKey) => void 
   const retention = useQuery({ queryKey: ['admin-analytics-retention'], queryFn: () => getRetentionDaily(30), staleTime: 5 * 60_000 });
   const t: TodaySummary | undefined = today.data;
   const ns1 = retention.data ? summarizeNs1(retention.data) : null;
-  if (today.isLoading) return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-busy="true">{[0, 1, 2, 3].map((n) => <div key={n} className={`${pulse} h-20`} />)}</div>;
+  const [detail, setDetail] = useState(false);
+  if (today.isLoading) return <div className={`${pulse} h-14`} aria-busy="true" />;
   return (
     <section aria-label="Số bán hàng hôm nay" className="space-y-1">
       {today.isError && <LoadError onRetry={() => void today.refetch()} retrying={today.isFetching}>Không tải được số bán hàng hôm nay.</LoadError>}
       {t && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <TodayStat label="Đã thu từ đơn hôm nay" value={formatVnd(t.revenue.today)} note={t.gmv ? `Giá trị đơn đặt ${formatVnd(t.gmv.today)}` : undefined} sub={`${vsYesterday(t.revenue.today, t.revenue.yesterday, formatVnd)} · 7 ngày ${formatVnd(t.revenue.week)}`} tone={toneOf(t.revenue.today, t.revenue.yesterday)} onPress={onOpenStat && (() => onOpenStat('revenue'))} />
-          <TodayStat label="Đơn hôm nay" value={String(t.orders.today)} sub={`${vsYesterday(t.orders.today, t.orders.yesterday, String)} · 7 ngày ${t.orders.week}`} tone={toneOf(t.orders.today, t.orders.yesterday)} onPress={onOpenStat && (() => onOpenStat('orders'))} />
-          <TodayStat label="Khách mới hôm nay" value={String(t.newUsers.today)} sub={`7 ngày: ${t.newUsers.week} khách mới`} onPress={onOpenStat && (() => onOpenStat('newUsers'))} />
+        <div className="flex items-start gap-1 rounded-card border border-stone-200 bg-stone-0 p-1 shadow-card">
+          <div className={`grid min-w-0 flex-1 ${detail ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-[minmax(max-content,1.6fr)_0.8fr_1.2fr_1fr] sm:grid-cols-4'}`}>
+          <TodayStat detail={detail} short="Đã thu" label="Đã thu từ đơn hôm nay" value={formatVnd(t.revenue.today)} note={t.gmv ? `Giá trị đơn đặt ${formatVnd(t.gmv.today)}` : undefined} sub={`${vsYesterday(t.revenue.today, t.revenue.yesterday, formatVnd)} · 7 ngày ${formatVnd(t.revenue.week)}`} tone={toneOf(t.revenue.today, t.revenue.yesterday)} onPress={onOpenStat && (() => onOpenStat('revenue'))} />
+          <TodayStat detail={detail} short="Đơn" label="Đơn hôm nay" value={String(t.orders.today)} sub={`${vsYesterday(t.orders.today, t.orders.yesterday, String)} · 7 ngày ${t.orders.week}`} tone={toneOf(t.orders.today, t.orders.yesterday)} onPress={onOpenStat && (() => onOpenStat('orders'))} />
+          <TodayStat detail={detail} short="Khách mới" label="Khách mới hôm nay" value={String(t.newUsers.today)} sub={`7 ngày: ${t.newUsers.week} khách mới`} onPress={onOpenStat && (() => onOpenStat('newUsers'))} />
           <TodayStat
+            detail={detail}
+            short="Mua lại"
             label="Khách mua lại (30 ngày)"
             value={ns1?.pct == null ? '—' : `${ns1.pct.toFixed(1).replace(/\.0$/, '').replace('.', ',')}%`}
             sub={ns1?.pct == null ? 'Chưa đủ nhóm khách 30 ngày' : `${ns1.repeat}/${ns1.cohort} khách mới có đơn thứ 2`}
           />
+          </div>
+          <button type="button" aria-expanded={detail} aria-label="So với hôm qua và 7 ngày" onClick={() => setDetail((v) => !v)} className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-control text-stone-500 hover:bg-stone-50">
+            <ChevronRight aria-hidden="true" className={`h-4 w-4 transition-transform ${detail ? '-rotate-90' : 'rotate-90'}`} />
+          </button>
         </div>
       )}
     </section>

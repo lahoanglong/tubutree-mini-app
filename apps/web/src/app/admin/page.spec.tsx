@@ -517,7 +517,7 @@ const answerDialog = async (accept: boolean, reason?: string) => {
 
 // C-097 (Q-25, Q-29): khung trang admin theo token DS v2, tối ưu máy tính nhưng dùng được ở 390px. Màu cụ thể
 // do bánh cóc ds-palette-pc11.spec.ts giữ; ở đây khoá bố cục/vùng chạm và ánh xạ màu trạng thái đơn.
-/** Nhãn các mục menu quản trị, bỏ huy hiệu số việc chờ và mục lặp lại ở nhóm "Hay dùng", theo thứ tự xuất hiện đầu tiên. */
+/** Nhãn các mục menu quản trị, bỏ huy hiệu số việc chờ, theo thứ tự menu. */
 const navLabel = (b: Element) => {
   const copy = b.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[data-inbox-badge], [data-refunds-pending]').forEach((e) => e.remove());
@@ -528,7 +528,7 @@ const openEmptyQueues = (c: HTMLElement) => {
   const toggle = [...c.querySelectorAll('button')].find((b) => /hàng đợi đang trống/.test(b.textContent ?? ''));
   if (toggle) act(() => toggle.click());
 };
-const navLabels = (c: HTMLElement) => [...new Set([...c.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].map(navLabel))];
+const navLabels = (c: HTMLElement) => [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].map(navLabel);
 
 describe('admin/page — khung, đăng nhập, thanh tab', () => {
   it('chưa đăng nhập: liên kết Đăng nhập dùng màu forest và vẫn trỏ /dang-nhap', async () => {
@@ -546,7 +546,12 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(mocks.getPosCreditEnabled).not.toHaveBeenCalled();
   });
 
-  it('W9: đã đăng nhập (nhân viên hay quản trị viên) thì hỏi công tắc tích điểm tại quầy đúng một lần', async () => {
+  it('W9: nhân viên đã đăng nhập thì hỏi công tắc tích điểm tại quầy đúng một lần; quản trị viên không có nút đó nên không hỏi', async () => {
+    const admin = await mount();
+    expect(mocks.getPosCreditEnabled).not.toHaveBeenCalled();
+    admin.unmount();
+    mounted = [];
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     await mount();
     expect(mocks.getPosCreditEnabled).toHaveBeenCalledTimes(1);
   });
@@ -576,18 +581,21 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(60);
+    expect(items).toHaveLength(49);
+    expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
     expect(group('Đại lý và đối tác')).toEqual(
       expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng & giá sỉ', 'Đại lý & công nợ', 'Gian hàng']),
     );
-    expect(group('Bán hàng')).toContain('Sản phẩm');
     expect(group('Bán hàng')).toContain('Kiểm tra catalog');
     expect(group('Bán hàng')).toContain('Xếp kệ');
     expect(group('Bán hàng')).toContain('Cặp Refill');
-    expect(group('Hay dùng')).toEqual(['Hôm nay', 'Cấu hình', 'Đơn hàng', 'Sản phẩm', 'Người dùng', 'Chat CSKH', 'Cộng đồng', 'Mã giảm giá', 'Đổi rác', 'Gian hàng', 'Duyệt SP đối tác', 'Đại lý']);
+    expect(group('Hay dùng')).toEqual(['Hôm nay', 'Đơn hàng', 'Sản phẩm', 'Cấu hình']);
+    expect(group('Khách hàng')).toContain('Người dùng');
+    expect(group('Đại lý và đối tác')).toEqual(expect.arrayContaining(['Đại lý', 'Duyệt SP đối tác']));
+    expect(group('Cài đặt')).toEqual(['Sức khoẻ hệ thống']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
     expect(group('Tổng quan')).toEqual(['Tổng quan chỉ số', 'Trung tâm tăng trưởng', 'Giữ chân khách & chỉ số chính', 'Theo dõi 72h sau launch', 'Báo cáo']);
@@ -677,15 +685,28 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(second.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(true);
   });
 
-  it('R70: trang Hôm nay (ADMIN) có "Lối vào nhanh"; bấm "Điểm Xanh" mở Cấu hình kèm #diem-xanh', async () => {
+  it('tám lối của khối "Lối vào nhanh" cũ: gõ đúng tên cũ vào ô tìm rồi Enter vẫn tới đúng màn', async () => {
     const { container } = await mount();
-    const press = (label: string) => click([...container.querySelectorAll('[data-quick-entry] button')].find((b) => b.textContent === label)!);
-    press('Điểm Xanh');
-    await flush();
-    expect(window.location.search).toBe('?tab=config');
-    expect(window.location.hash).toBe('#diem-xanh');
-    expect(container.querySelector('[data-config-toc]')).not.toBeNull();
-  });
+    expect(container.querySelector('[data-quick-entry]')).toBeNull();
+    const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+    for (const [name, tab] of [
+      ['Bật/tắt tính năng', 'config'],
+      ['Điểm Xanh', 'config'],
+      ['Tích điểm đơn sàn', 'externalClaims'],
+      ['Tích điểm tại quầy', 'posCredits'],
+      ['Mã giảm giá', 'coupons'],
+      ['Nhân sự & quyền', 'staffRoster'],
+      ['Mẫu thông báo', 'notificationTemplates'],
+      ['Sức khoẻ hệ thống', 'opsHealth'],
+    ] as const) {
+      typeInto(search, name);
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      });
+      await flush();
+      expect(window.location.search, name).toBe(`?tab=${tab}`);
+    }
+  }, 20_000);
 
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
     mocks.config = [{ key: 'waste.enabled', value: 'false', description: 'Bật đổi rác', category: 'waste' }];
@@ -699,8 +720,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
 
   it('trang chủ mặc định là "Hôm nay"; bấm một mục ghi ?tab= lên URL, link cũ ?tab=orders&pancake=attention vẫn mở đúng chỗ', async () => {
     const { container } = await mount();
-    expect(container.querySelector('h2')!.textContent).toBe('Hôm nay');
-    expect(container.textContent).toContain('Việc đang chờ');
+    expect(container.querySelector('h2')!.textContent).toMatch(/^Việc đang chờ/);
     expect(mocks.inbox).toHaveBeenCalled();
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Tổng quan chỉ số')!);
     await flush();
@@ -770,7 +790,16 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(head.querySelector('span[data-refunds-pending]')?.textContent).toContain('3');
   });
 
-  it('liên kết Màn thu ngân vẫn trỏ /admin/pos và cao 44px ở điện thoại', async () => {
+  it('quản trị viên: tên trang chỉ còn cho trình đọc màn hình, không còn hàng riêng trên nội dung', async () => {
+    const { container } = await mount();
+    expect(container.querySelector('h1')!.textContent).toBe('Quản trị Tubu Tree');
+    expect(container.querySelector('h1')!.className).toBe('sr-only');
+    expect(container.querySelector('a[href="/admin/pos"]')).toBeNull();
+  });
+
+  it('nhân viên: liên kết Màn thu ngân vẫn trỏ /admin/pos và cao 44px ở điện thoại', async () => {
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KHO'] };
     const { container } = await mount();
     const pos = [...container.querySelectorAll('a')].find((a) => a.getAttribute('href') === '/admin/pos')!;
     expect(pos.textContent).toContain('Màn thu ngân');
@@ -3394,7 +3423,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['KHO'] };
     const { container } = await mount();
-    expect(navItems(container)).toEqual(['Hôm nay', 'Đơn hàng', 'Đổi rác', 'Đổi / Trả']);
+    expect(navItems(container)).toEqual(['Hôm nay', 'Đơn hàng', 'Đổi / Trả', 'Đổi rác']);
     expect(mocks.refundsCalls).toBe(0);
     expect(mocks.inbox).toHaveBeenCalled();
   });
@@ -3659,15 +3688,15 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
     const { container } = await mount();
     expect(navItems(container)).toEqual([
       'Hôm nay',
-      'Cộng đồng',
-      'Mã giảm giá',
-      'Đổi rác',
       'Báo cáo',
       'Xếp kệ',
       'Cặp Refill',
+      'Cộng đồng',
+      'Mã giảm giá',
       'Giờ vàng',
       'Chiến dịch',
       'Combo và mua kèm',
+      'Đổi rác',
       'Câu hỏi thường gặp',
       'Bộ nội dung CTV',
       'Học viện CTV',
@@ -3682,10 +3711,10 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
     expect(navItems(container)).toEqual([
       'Hôm nay',
       'Đơn hàng',
-      'Đổi rác',
       'Báo cáo',
       'Hoàn tiền khách',
       'Tích điểm đơn sàn',
+      'Đổi rác',
       'Thưởng đại lý',
       'Đại lý & công nợ',
       'Thuế TNCN hoa hồng',
@@ -4915,8 +4944,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const { container } = await mount();
     const groups = [...container.querySelectorAll('nav[aria-label="Mục quản trị"] [role="group"]')].map((g) => g.getAttribute('aria-label'));
     expect(groups[0]).toBe('Hay dùng');
-    const quick = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Hay dùng"]')!;
-    const badge = (label: string) => [...quick.querySelectorAll('button')].find((b) => navLabel(b) === label)!.querySelector('[data-inbox-badge]')?.textContent;
+    const quick = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const badge =(label: string) => [...quick.querySelectorAll('button')].find((b) => navLabel(b) === label)!.querySelector('[data-inbox-badge]')?.textContent;
     expect(badge('Cộng đồng')).toContain('7');
     expect(badge('Gian hàng')).toContain('2');
     expect(badge('Sản phẩm')).toContain('4');
@@ -5227,7 +5256,8 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
       .filter((d) => d.isDirectory() && fs.existsSync(path.join(dir, d.name, 'page.tsx')))
       .map((d) => `/admin/${d.name}`);
     expect(pages.length).toBeGreaterThan(0);
-    window.history.replaceState(null, '', '/admin?tab=orders');
+    // Màn thu ngân không có mục menu riêng: quản trị viên mở nó từ tab "Tích điểm tại quầy".
+    window.history.replaceState(null, '', '/admin?tab=posCredits');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();

@@ -136,7 +136,7 @@ describe('restLine', () => {
 });
 
 describe('OpsInboxTab có thẻ điều phối', () => {
-  it('ADMIN thấy thẻ ngay dưới bốn số bán hàng; nhân viên không gọi API thẻ', async () => {
+  it('ADMIN thấy thẻ, bốn số bán hàng nằm ngay dưới; nhân viên không gọi API thẻ', async () => {
     const api = mockFetch({
       '/admin/ops/inbox': { body: { generatedAt: '2026-11-24T01:00:00.000Z', items: [] } },
       '/admin/dashboard/today': { body: { orders: { today: 14, yesterday: 3, week: 20 }, revenue: { today: 0, yesterday: 0, week: 0 }, newUsers: { today: 0, yesterday: 0, week: 0 } } },
@@ -151,7 +151,7 @@ describe('OpsInboxTab có thẻ điều phối', () => {
     const stats = admin.container.querySelector('section[aria-label="Số bán hàng hôm nay"]')!;
     const card = admin.container.querySelector('[data-command-center]')!;
     expect(card).not.toBeNull();
-    expect(stats.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.nextElementSibling).toBe(stats);
     admin.unmount();
     mounted = [];
     api.calls.length = 0;

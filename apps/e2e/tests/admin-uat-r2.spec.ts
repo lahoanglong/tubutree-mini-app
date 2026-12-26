@@ -721,10 +721,11 @@ for (const frame of FRAMES) {
 
     test('3. Hôm nay: số bán hàng so với hôm qua, 7 ngày, việc đang chờ', async ({ page }) => {
       const w = watch(page);
-      // "Hôm nay" là mục mở đầu của quản trị viên (không nằm trong ô tìm của menu, vì chỉ có ở nhóm Hay dùng).
+      // "Hôm nay" là mục mở đầu của quản trị viên.
       await openAdmin(page);
-      await expect(page.getByRole('heading', { name: 'Hôm nay', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /^Việc đang chờ/ })).toBeVisible();
       const stats = page.getByRole('region', { name: 'Số bán hàng hôm nay' });
+      await stats.getByRole('button', { name: 'So với hôm qua và 7 ngày' }).click();
       const revenue = stats.getByRole('group', { name: 'Đã thu từ đơn hôm nay', exact: true });
       const orders = stats.getByRole('group', { name: 'Đơn hôm nay', exact: true });
 

@@ -42,7 +42,7 @@ const stockText = (n: number) => (n <= 0 ? 'hết hàng' : `còn ${n}`);
 
 /**
  * Thẻ "Điều phối hôm nay" ở trang Hôm nay (chỉ ADMIN): tiền của đơn hôm nay theo cách trả, phân loại hàng kho Tubu sắp hết, hoa hồng CTV chưa chi.
- * Chỉ để xem: việc cần làm (xác nhận chuyển khoản, đơn Pancake...) đã có thẻ riêng ở "Việc đang chờ" ngay dưới, nên thẻ này không thêm nút dẫn
+ * Chỉ để xem: việc cần làm (xác nhận chuyển khoản, đơn Pancake...) đã có thẻ riêng ở "Việc đang chờ" ngay trên, nên thẻ này không thêm nút dẫn
  * đi cho cùng việc. Lỗi tải chỉ thẻ này báo, không kéo sập trang.
  */
 export function CommandCenterCard() {

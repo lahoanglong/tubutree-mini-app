@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
+import { listAdminCampaigns } from '@/lib/admin-campaigns-client';
 import { getCampaignOps, type CampaignOpsSummary } from '@/lib/admin-client';
 import { formatVnd } from '@/lib/shop-client';
 import { LoadError } from './ui';
@@ -42,17 +43,22 @@ export function visibleHours(hourly: Ops['hourly']): Ops['hourly'] {
 const LEVEL_TEXT = { warn: 'sắp hết lượt', critical: 'gần hết lượt', out: 'hết lượt' } as const;
 
 /**
- * Thẻ "Vận hành 12.12" ở trang Hôm nay (chỉ ADMIN, chỉ xem): đơn theo giờ, tồn món combo còn hạn, mã giảm giá sắp hết lượt, đơn chờ đóng gói quá hạn.
+ * Thẻ vận hành của đợt đang chạy ở trang Hôm nay (chỉ ADMIN, chỉ xem): đơn theo giờ, tồn món combo còn hạn, mã giảm giá sắp hết lượt, đơn chờ đóng gói
+ * quá hạn. "Đang chạy" theo đúng nhãn của tab Chiến dịch (đang bật, trong khung ngày); không có đợt nào thì không hiện và không hỏi số liệu.
  * Mỗi phần chỉ là một dòng tóm tắt, bấm mới mở chi tiết (không nhồi thêm nút). Việc xử lý nằm ở Voucher, Combo, Kho như cũ.
  * Lỗi tải chỉ thẻ này báo, không kéo sập trang.
  */
 export function CampaignOpsCard() {
-  const q = useQuery({ queryKey: ['admin-campaign-ops'], queryFn: getCampaignOps, refetchInterval: 60_000 });
+  const campaigns = useQuery({ queryKey: ['admin-campaigns', 'all'], queryFn: () => listAdminCampaigns(), refetchInterval: 5 * 60_000 });
+  const live = (campaigns.data ?? []).filter((c) => c.status === 'live');
+  const q = useQuery({ queryKey: ['admin-campaign-ops'], queryFn: getCampaignOps, refetchInterval: 60_000, enabled: live.length > 0 });
   const [open, setOpen] = useState<null | 'hours' | 'combos' | 'coupons' | 'stuck'>(null);
-  if (q.isLoading) return <div aria-busy="true" aria-label="Đang tải thẻ vận hành 12.12" className="h-28 animate-pulse rounded-card bg-stone-100" />;
-  if (q.isError || !q.data) return <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được thẻ vận hành 12.12.</LoadError>;
+  if (campaigns.isError && !campaigns.data) return <LoadError onRetry={() => void campaigns.refetch()} retrying={campaigns.isFetching}>Không đọc được đợt nào đang chạy.</LoadError>;
+  if (live.length === 0) return null;
+  if (q.isLoading) return <div aria-busy="true" aria-label="Đang tải thẻ vận hành của đợt đang chạy" className="h-28 animate-pulse rounded-card bg-stone-100" />;
+  if (q.isError || !q.data) return <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được thẻ vận hành của đợt đang chạy.</LoadError>;
   const d = q.data;
-  // Hết chiến dịch: không đơn, không combo còn hạn, không mã có giới hạn lượt, không đơn kẹt thì không còn gì để vận hành; bỏ thẻ thay vì để khung trống ở trang Hôm nay.
+  // Đợt đang chạy mà không đơn, không combo còn hạn, không mã có giới hạn lượt, không đơn kẹt thì chưa có gì để vận hành: bỏ thẻ thay vì để khung trống.
   if (d.hourlyTotal.orders === 0 && d.combos.total === 0 && d.coupons.monitored === 0 && d.coupons.warnings.length === 0 && (d.stuckOrders?.total ?? 0) === 0) return null;
   const hours = visibleHours(d.hourly);
   const peakOrders = Math.max(1, ...hours.map((h) => h.orders));
@@ -63,7 +69,8 @@ export function CampaignOpsCard() {
   return (
     <section aria-labelledby="campaign-ops-title" data-campaign-ops className="divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
       <h3 id="campaign-ops-title" className="p-3 pb-2 text-sm font-semibold text-stone-900">
-        Vận hành 12.12
+        Vận hành đợt {live[0]!.title}
+        {live.length > 1 && ` và ${live.length - 1} đợt khác`}
       </h3>
 
       <div className="px-3 py-1" role="group" aria-label="Đơn theo giờ">
