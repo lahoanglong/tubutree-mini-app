@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
-import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { flush, render, type Rendered } from '@/test-utils/dom';
 
 const getDealerAppImage = vi.fn();
 vi.mock('@/lib/admin-client', () => ({ getDealerAppImage: (...a: unknown[]) => getDealerAppImage(...a) }));
@@ -41,17 +41,11 @@ describe('resolveDealerImage', () => {
 });
 
 describe('DealerAppImage', () => {
-  it('chưa bấm xem → không gọi API, không có img', () => {
-    const m = render(<DealerAppImage appId="a1" field="cccdFront" label="CCCD trước" />);
-    mounted.push(m);
-    expect(getDealerAppImage).not.toHaveBeenCalled();
-    expect(m.container.querySelector('img')).toBeNull();
-  });
-  it('bấm xem → tải qua route admin rồi hiện img blob', async () => {
+  it('dựng ra → tải qua route admin rồi hiện img blob, có tên ảnh', async () => {
     getDealerAppImage.mockResolvedValue({ type: 'image/png', blob: new Blob(['x']) });
     const m = render(<DealerAppImage appId="a1" field="cccdFront" label="CCCD trước" />);
     mounted.push(m);
-    click(byText(m.container, 'button', /Xem CCCD trước/));
+    expect(m.container.querySelector('figcaption')?.textContent).toBe('CCCD trước');
     await flush();
     expect(getDealerAppImage).toHaveBeenCalledWith('a1', 'cccdFront');
     expect(m.container.querySelector('img')?.getAttribute('src')).toBe('blob:cccd');
@@ -60,7 +54,6 @@ describe('DealerAppImage', () => {
     getDealerAppImage.mockResolvedValue(jsonRes({ url: 'javascript:alert(1)' }));
     const m = render(<DealerAppImage appId="a1" field="cccdBack" label="CCCD sau" />);
     mounted.push(m);
-    click(byText(m.container, 'button', /Xem CCCD sau/));
     await flush();
     expect(m.container.querySelector('img')).toBeNull();
     expect(m.container.textContent).toContain('Không tải được ảnh');

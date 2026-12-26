@@ -719,7 +719,7 @@ function DealerPriceImport({ onClose }: { onClose: () => void }) {
       message:
         `Ghi giá sỉ mới cho ${preview.counts.OK} biến thể vào bậc đã chọn` +
         (preview.counts.NOT_FOUND ? `, bỏ qua ${preview.counts.NOT_FOUND} mã hàng không khớp` : '') +
-        '?\n\nĐơn đại lý đặt từ lúc này dùng giá mới; mỗi lần đổi giá được ghi vào "Lịch sử giá đại lý".',
+        '?\n\nĐơn đại lý đặt từ lúc này dùng giá mới; mỗi lần đổi giá được ghi vào mục Đại lý, tab Lịch sử giá.',
       confirmLabel: `Ghi ${preview.counts.OK} giá`,
     });
     if (ok && !busy) applyMut.mutate();

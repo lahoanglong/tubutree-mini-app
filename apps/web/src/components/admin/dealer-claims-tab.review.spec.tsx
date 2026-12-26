@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DealerClaimsTab } from './dealer-claims-tab';
-import { answerConfirm, byText, click, confirmDialog, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import type { AdminDealerRewardClaim } from '@/lib/admin-client';
 
 // Review W96B (A4): lời lỗi của lệnh ghi nằm ở danh sách (dòng có thể rời bộ lọc sau khi tải lại), mỗi yêu cầu giữ lời lỗi riêng, nêu đúng yêu cầu nào,
@@ -156,8 +156,9 @@ describe('DealerClaimsTab: lời lỗi theo từng yêu cầu (review A4)', () =
     const c = await mount();
     await approveRow(c, 'Đại lý Hoa A');
     expect(alerts(c)).toHaveLength(1);
-    click(byText(c, 'button', /^Tất cả$/));
+    selectValue(c.querySelector('select[aria-label="Trạng thái khác"]'), 'ALL');
     await flush();
+    expect(calls.filter((x) => x.method === 'GET').at(-1)!.url).not.toContain('status=');
     expect(alerts(c)).toHaveLength(0);
   });
 });

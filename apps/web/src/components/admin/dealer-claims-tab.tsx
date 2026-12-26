@@ -16,11 +16,10 @@ import { formatVnd } from '@/lib/shop-client';
 import {
   CLAIM_REWARD_TYPE_LABEL,
   CLAIM_STATUS_LABEL,
-  CLAIM_STATUS_ORDER,
   claimActions,
   rejectReasonError,
 } from '@/lib/dealer-claims';
-import { BTN_DANGER_OUTLINE, BTN_LINK, BTN_PRIMARY, BTN_SMALL, INPUT_CLASS, TOUCH_H, ToneBadge, chipClass, ListSkeleton } from './ui';
+import { BTN_DANGER_OUTLINE, BTN_LINK, BTN_PRIMARY, BTN_SMALL, FIELD_XS, INPUT_CLASS, TOUCH_H, ToneBadge, chipClass, ListSkeleton } from './ui';
 import { useConfirm } from './confirm-dialog';
 import type { Tone } from '@/lib/recycling';
 import { formatDateTime } from '@/lib/format-date';
@@ -35,6 +34,11 @@ const STATUS_TONE: Record<DealerRewardClaimStatus, Tone> = {
   PAID: 'success',
   REJECTED: 'danger',
 };
+const CHIPS: [DealerRewardClaimStatus, string][] = [
+  ['PENDING', 'Chờ duyệt'],
+  ['APPROVED', 'Chờ trao'],
+  ['PAID', 'Đã trao'],
+];
 
 /**
  * "Yêu cầu nhận thưởng đại lý": đại lý đạt mốc doanh số (tour/quà) gửi yêu cầu → admin duyệt / từ chối
@@ -69,28 +73,31 @@ export function DealerClaimsTab({ canReview = true }: { canReview?: boolean } = 
   // Lời lỗi của lệnh ghi nằm ở đây, ngoài dòng: tải lại làm dòng rời bộ lọc (yêu cầu đã được xử lý ở máy khác) thì lời lỗi vẫn còn.
   // Mỗi yêu cầu một lời: lệnh ở dòng khác (thành công hay lỗi) không được xoá hay thay lời của yêu cầu vừa lỗi.
   const [notices, setNotices] = useState<Record<string, string>>({});
+  const pick = (s: DealerRewardClaimStatus | '') => {
+    setFilter(s);
+    setPage(1);
+    setNotices({});
+  };
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Yêu cầu nhận thưởng đại lý</h2>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc theo trạng thái">
-          {[...CLAIM_STATUS_ORDER, ''].map((s) => (
-            <button
-              key={s || 'all'}
-              type="button"
-              role="tab"
-              aria-selected={filter === s}
-              onClick={() => {
-                setFilter(s as DealerRewardClaimStatus | '');
-                setPage(1);
-                setNotices({});
-              }}
-              className={chipClass(filter === s)}
-            >
-              {s ? CLAIM_STATUS_LABEL[s as DealerRewardClaimStatus] : 'Tất cả'}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-2">
+      <div role="group" aria-label="Lọc theo trạng thái" className="flex items-center gap-1.5">
+        {CHIPS.map(([s, label]) => (
+          <button key={s} type="button" aria-pressed={filter === s} onClick={() => pick(s)} className={`${chipClass(filter === s)} shrink-0`}>
+            {label}
+          </button>
+        ))}
+        <select
+          aria-label="Trạng thái khác"
+          value={filter === '' ? 'ALL' : filter === 'REJECTED' ? filter : ''}
+          onChange={(e) => pick(e.target.value === 'REJECTED' ? 'REJECTED' : '')}
+          className={FIELD_XS}
+        >
+          <option value="" disabled hidden>
+            Khác
+          </option>
+          <option value="REJECTED">{CLAIM_STATUS_LABEL.REJECTED}</option>
+          <option value="ALL">Tất cả</option>
+        </select>
       </div>
 
       {Object.entries(notices).map(([id, text]) => (
@@ -108,7 +115,7 @@ export function DealerClaimsTab({ canReview = true }: { canReview?: boolean } = 
         </p>
       )}
       <div className="space-y-2">
-        {q.data?.data.map((c) => <ClaimRow key={c.id} claim={c} canReview={canReview} onError={(message) => setNotices((all) => withNotice(all, c.id, message))} />)}
+        {q.data?.data.map((c) => <ClaimRow key={c.id} claim={c} canReview={canReview} showStatus={c.status !== filter} onError={(message) => setNotices((all) => withNotice(all, c.id, message))} />)}
         {q.data?.data.length === 0 && (
           <p className="rounded-card border border-stone-200 bg-stone-0 p-6 text-center text-sm text-stone-500">
             Không có yêu cầu nào{filter ? ` ở trạng thái "${CLAIM_STATUS_LABEL[filter]}"` : ''}.
@@ -155,7 +162,7 @@ type Action = 'approve' | 'reject' | 'markPaid' | 'reopen';
  * `onError` có thì lời lỗi của lệnh ghi (máy chủ từ chối) đi lên danh sách thay vì nằm trong dòng, vì tải lại có thể gỡ dòng khỏi bộ lọc;
  * ở đó nó đứng riêng cho từng yêu cầu nên phải nêu phần thưởng, đại lý, kỳ và mã yêu cầu. Lỗi nhập liệu (thiếu lý do) luôn hiện ngay trên dòng.
  */
-export function ClaimRow({ claim: c, canReview = true, onError }: { claim: AdminDealerRewardClaim; canReview?: boolean; onError?: (message: string | null) => void }) {
+export function ClaimRow({ claim: c, canReview = true, showStatus = true, onError }: { claim: AdminDealerRewardClaim; canReview?: boolean; /** Tắt khi danh sách đang lọc đúng một trạng thái: chip đã nói. */ showStatus?: boolean; onError?: (message: string | null) => void }) {
   const qc = useQueryClient();
   const [text, setText] = useState('');
   const [err, setErr] = useState<string | null>(null);
@@ -232,56 +239,41 @@ export function ClaimRow({ claim: c, canReview = true, onError }: { claim: Admin
   const actionable = acts.approve || acts.reject || acts.markPaid || acts.reopen;
 
   return (
-    <div className="rounded-card border border-stone-200 bg-stone-0 p-4 tabular-nums">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-stone-900">{c.rewardTitle}</span>
-            <span className="text-xs text-stone-500">
-              {CLAIM_REWARD_TYPE_LABEL[c.rewardType] ?? c.rewardType} · kỳ {c.periodKey}
-            </span>
-            <ToneBadge tone={STATUS_TONE[c.status]}>{CLAIM_STATUS_LABEL[c.status]}</ToneBadge>
-          </div>
-          <div className="mt-0.5 text-sm text-stone-600">
-            Đại lý: <span className="font-medium text-stone-800">{dealerName}</span>
-            {c.dealer?.phone && dealerName !== c.dealer.phone ? ` · ${c.dealer.phone}` : ''}
-          </div>
-          <div className="mt-0.5 text-xs text-stone-600">
-            Mốc {formatVnd(c.threshold)} · doanh số đã chốt lúc gửi <b>{formatVnd(c.volumeAtClaim)}</b>
-          </div>
-          {c.note && <div className="mt-1 text-xs text-stone-600">Đại lý ghi chú: {c.note}</div>}
+    <div className="space-y-0.5 break-words rounded-card border border-stone-200 bg-stone-0 p-3 text-xs text-stone-600 tabular-nums">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="min-w-0 text-sm font-semibold text-stone-900">{c.rewardTitle}</span>
+          {showStatus && <ToneBadge tone={STATUS_TONE[c.status]}>{CLAIM_STATUS_LABEL[c.status]}</ToneBadge>}
         </div>
-        <span className="text-xs text-stone-500">{formatDateTime(c.createdAt)}</span>
+        <span className="shrink-0 text-stone-500">{formatDateTime(c.createdAt)}</span>
       </div>
-
-      {(c.rejectionReason || c.adminNote || c.reviewedAt || c.paidAt) && (
-        <div className="mt-2 space-y-0.5 text-xs text-stone-500">
-          {c.rejectionReason && (
-            <div>
-              Lý do từ chối: <span className="font-medium text-danger-fg">{c.rejectionReason}</span>
-            </div>
-          )}
-          {c.adminNote && <div>Ghi chú admin: <span className="text-stone-700">{c.adminNote}</span></div>}
-          {c.reviewedAt && <div>Xử lý lúc: {formatDateTime(c.reviewedAt)}</div>}
-          {c.paidAt && <div>Trao thưởng lúc: {formatDateTime(c.paidAt)}</div>}
+      <div>
+        <span className="font-medium text-stone-800">{dealerName}</span>
+        {c.dealer?.phone && dealerName !== c.dealer.phone ? ` · ${c.dealer.phone}` : ''} · {CLAIM_REWARD_TYPE_LABEL[c.rewardType] ?? c.rewardType} · kỳ {c.periodKey}
+      </div>
+      <div>
+        Mốc {formatVnd(c.threshold)} · đã chốt lúc gửi <b>{formatVnd(c.volumeAtClaim)}</b>
+      </div>
+      {c.note && <div>Đại lý ghi chú: {c.note}</div>}
+      {c.rejectionReason && (
+        <div>
+          Lý do từ chối: <span className="font-medium text-danger-fg">{c.rejectionReason}</span>
         </div>
+      )}
+      {c.adminNote && <div>Ghi chú admin: <span className="text-stone-700">{c.adminNote}</span></div>}
+      {(c.reviewedAt || c.paidAt) && (
+        <div>{[c.reviewedAt && `Xử lý lúc: ${formatDateTime(c.reviewedAt)}`, c.paidAt && `Trao thưởng lúc: ${formatDateTime(c.paidAt)}`].filter(Boolean).join(' · ')}</div>
       )}
 
       {actionable && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-3">
+        <div className="flex flex-wrap items-center gap-2 pt-1.5">
           <input
             aria-label="Ghi chú / lý do"
-            placeholder={
-              acts.reject
-                ? 'Ghi chú duyệt (tuỳ chọn) — BẮT BUỘC khi từ chối'
-                : acts.reopen
-                  ? 'Lý do mở lại (tuỳ chọn)'
-                  : 'Ghi chú trao thưởng (tuỳ chọn)'
-            }
+            placeholder={acts.reject ? 'Ghi chú, lý do' : 'Ghi chú (tuỳ chọn)'}
             value={text}
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
-            className={`${INPUT_CLASS} min-w-[240px] flex-1`}
+            className={`${INPUT_CLASS} ${TOUCH_H} basis-28 flex-1`}
             disabled={mut.isPending}
           />
           {acts.approve && (

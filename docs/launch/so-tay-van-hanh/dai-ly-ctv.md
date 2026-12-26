@@ -23,12 +23,12 @@ Mini App chưa có nút dẫn tới Cổng người bán. Gửi link cho đối 
 
 ## Trong ca
 
-**Duyệt hồ sơ đại lý.** **Quản trị › Đại lý và đối tác › Đại lý** (mở sẵn bộ lọc chờ duyệt, hồ sơ cũ nhất trên cùng).
-1. Đọc tên doanh nghiệp, người đại diện, SĐT, địa chỉ. Mở ảnh "CCCD trước", "CCCD sau": đối chiếu tên với người đại diện. Hệ thống không tự kiểm, bạn kiểm bằng mắt.
+**Duyệt hồ sơ đại lý.** **Quản trị › Đại lý và đối tác › Đại lý**, tab **Hồ sơ** (mở sẵn bộ lọc chờ duyệt, hồ sơ cũ nhất trên cùng).
+1. Đọc tên doanh nghiệp, người đại diện, SĐT, địa chỉ. Bấm "Xem giấy tờ" để mở ảnh CCCD trước, CCCD sau, mặt tiền cửa hàng: đối chiếu tên với người đại diện. Hệ thống không tự kiểm, bạn kiểm bằng mắt.
 2. Chọn bậc ở ô bậc đại lý, bấm "Duyệt". Chưa chọn bậc thì nút bị mờ.
 3. Không duyệt thì bấm "Từ chối". Lý do ghi lại luôn là "Không đạt yêu cầu", chưa nhập lý do riêng được. Nên gọi đại lý giải thích.
 
-Bậc mặc định (đổi chiết khấu, hạn mức: nhờ kỹ thuật, **⏳ đang làm**):
+Bậc mặc định (quản trị viên đổi chiết khấu, hạn mức ở tab **Hồ sơ**, nút **Thêm › Bậc đại lý**):
 
 | Bậc | Giảm giá sỉ | Hạn mức nợ | Thanh toán |
 |---|---|---|---|
@@ -37,11 +37,11 @@ Bậc mặc định (đổi chiết khấu, hạn mức: nhờ kỹ thuật, **�
 | Đại lý Cấp 3 | 38% | 50 triệu | NET 30 |
 | Đại lý VIP | 45% | 150 triệu | NET 30 |
 
-Chưa có màn nhập bảng giá sỉ riêng cho từng đại lý và chưa có danh sách đại lý kèm công nợ từng người (**⏳ đang làm**). Màn **Đại lý và đối tác › Lịch sử giá đại lý** chỉ để xem. Hệ thống **không** tự kiểm đơn sỉ tối thiểu, **không** tự nhắc nợ quá hạn NET, và phí giao đơn sỉ luôn bằng 0 (**⏳ đang làm**, chờ chủ shop quyết). Đường tạm: ghi sổ riêng ngày đến hạn của từng đại lý, gọi nhắc trước hạn.
+Chưa có màn nhập bảng giá sỉ riêng cho từng đại lý (**⏳ đang làm**). Danh sách đại lý kèm công nợ từng người ở mục **Đại lý**, tab **Công nợ**; tab **Lịch sử giá** chỉ để xem. Hệ thống **không** tự kiểm đơn sỉ tối thiểu, **không** tự nhắc nợ quá hạn NET, và phí giao đơn sỉ luôn bằng 0 (**⏳ đang làm**, chờ chủ shop quyết). Đường tạm: ghi sổ riêng ngày đến hạn của từng đại lý, gọi nhắc trước hạn.
 
 Sau khi duyệt, nhắn đại lý: mở **Kênh đại lý**, xem bảng giá sỉ, đặt hàng, xem công nợ. Muốn bán online: vào Cổng người bán.
 
-**Thưởng đại lý.** **Đại lý và đối tác › Thưởng đại lý.** Đại lý đạt mốc doanh số quý hoặc năm sẽ gửi yêu cầu (trong 30 ngày sau khi kỳ kết thúc). Mở yêu cầu "Đang chờ duyệt": bấm "Duyệt", hoặc "Từ chối" (bắt buộc ghi lý do, đại lý đọc được). Trao thưởng (tour, quà) ngoài hệ thống, rồi bấm "Đã trao thưởng". Từ chối nhầm: bấm "Mở lại". Lỗi doanh số tụt dưới mốc (có đơn huỷ/trả sau khi gửi) hiện nguyên văn: đọc, giải thích cho đại lý. Thưởng quý trừ thẳng vào công nợ.
+**Thưởng đại lý.** **Đại lý và đối tác › Đại lý**, tab **Thưởng**. Đại lý đạt mốc doanh số quý hoặc năm sẽ gửi yêu cầu (trong 30 ngày sau khi kỳ kết thúc). Mở yêu cầu ở chip "Chờ duyệt": bấm "Duyệt", hoặc "Từ chối" (bắt buộc ghi lý do, đại lý đọc được). Trao thưởng (tour, quà) ngoài hệ thống, rồi bấm "Đã trao thưởng". Từ chối nhầm: bấm "Mở lại". Lỗi doanh số tụt dưới mốc (có đơn huỷ/trả sau khi gửi) hiện nguyên văn: đọc, giải thích cho đại lý. Thưởng quý trừ thẳng vào công nợ.
 
 **Duyệt sản phẩm đối tác.** **Đại lý và đối tác › Duyệt SP đối tác.** Đọc tên, mô tả, thành phần, chứng nhận, tiêu chí xanh, ảnh. Bấm "Duyệt xuất bản" (sản phẩm mới) hoặc "Duyệt bản sửa". Không đạt thì ghi lý do rồi bấm "Từ chối". Khách vẫn thấy bản cũ cho tới khi bạn duyệt bản sửa.
 - Sản phẩm "Tubu giao hộ" (đối tác dùng mã Pancake của Tubu): màn hiện hộp so sánh với sản phẩm đang bán. Đọc, tick "Tôi đã xem sản phẩm đang bán… đồng ý chuyển", rồi duyệt. Biến thể sẽ chuyển sang gian hàng đối tác.

@@ -11,7 +11,6 @@ import {
 import { formatVnd } from '@/lib/format-vnd';
 import { DealerCreditPanel } from './dealer-credit-panel';
 import { DealerCreditReportsSection } from './dealer-credit-reports';
-import { DealerTiersSection } from './dealer-tiers-section';
 import { useDebounced } from './search-picker';
 import { BTN_LINK, BTN_SMALL, FIELD_XS, ToneBadge, chipClass } from './ui';
 
@@ -23,7 +22,7 @@ const monthLabel = (ym: string) => {
 /**
  * Danh sách đại lý đã duyệt: bậc, dư nợ so với hạn mức, doanh số tháng này, và chỗ ghi nhận tiền đại lý trả nợ.
  * Ghi nhận tiền dùng đúng API và khối `DealerCreditPanel` đã có ở chi tiết đơn đại lý (không có đường ghi tiền thứ hai).
- * Bên dưới là phần quản lý bậc đại lý (chỉ ADMIN sửa được; API là chốt chặn quyền).
+ * Bậc đại lý sửa ở tab Hồ sơ; ở đây chỉ ADMIN có lọc theo bậc vì API danh sách bậc chặn vai trò khác.
  */
 export function DealerAccountsTab({ isAdmin = true }: { isAdmin?: boolean } = {}) {
   const [typed, setTyped] = useState('');
@@ -50,58 +49,25 @@ export function DealerAccountsTab({ isAdmin = true }: { isAdmin?: boolean } = {}
   const rows = q.data?.data ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <DealerCreditReportsSection onChanged={refetchList} />
-      <section aria-label="Đại lý đã duyệt" data-dealer-accounts className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-semibold text-stone-900">Đại lý đã duyệt</h2>
-          {q.data && (
-            <span className="text-xs text-stone-600">
-              {q.data.summary.debtors} đại lý còn nợ · tổng dư nợ <b className="text-stone-900">{formatVnd(q.data.summary.totalDebt)}</b>
-              <span className="text-stone-500"> · doanh số tháng {monthLabel(q.data.month)}</span>
-            </span>
-          )}
-        </div>
-
-        {q.data?.monthDiscounts && (
-          <dl data-dealer-discount-summary aria-label="Chiết khấu trong tháng" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="rounded-card border border-stone-200 bg-stone-0 p-3">
-              <dt className="text-xs text-stone-600">CK thương mại (trên hoá đơn) · tháng {monthLabel(q.data.month)}</dt>
-              <dd className="mt-0.5">
-                <span data-trade-discount className="block text-base font-semibold tabular-nums text-stone-900">
-                  {formatVnd(q.data.monthDiscounts.trade)}
-                </span>
-                <span className="block text-[11px] text-stone-500">Giảm thẳng trên hoá đơn, đơn giá hàng không đổi.</span>
-              </dd>
-            </div>
-            <div className="rounded-card border border-stone-200 bg-stone-0 p-3">
-              <dt className="text-xs text-stone-600">CK thanh toán (chi phí tài chính TK 635) · tháng {monthLabel(q.data.month)}</dt>
-              <dd className="mt-0.5">
-                <span data-payment-discount className="block text-base font-semibold tabular-nums text-stone-900">
-                  {formatVnd(q.data.monthDiscounts.payment)}
-                </span>
-                <span className="block text-[11px] text-stone-500">Hoá đơn vẫn đủ 100%, phần này xoá nợ lúc thu tiền.</span>
-              </dd>
-            </div>
-          </dl>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
+      <section aria-label="Đại lý đã duyệt" data-dealer-accounts className="space-y-2">
+        <div className="flex items-center gap-2">
           <input
             type="search"
             aria-label="Tìm đại lý theo tên hoặc SĐT"
-            placeholder="Tìm theo tên hoặc SĐT"
+            placeholder="Tên hoặc SĐT"
             maxLength={100}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            className={`${FIELD_XS} w-full sm:w-64`}
+            className={`${FIELD_XS} flex-1 sm:max-w-64`}
           />
           {isAdmin && (
             <select
               aria-label="Lọc đại lý theo bậc"
               value={tierId}
               onChange={(e) => setTierId(e.target.value)}
-              className={`${FIELD_XS} w-full sm:w-auto`}
+              className={`${FIELD_XS} w-28 sm:w-auto`}
             >
               <option value="">Tất cả bậc</option>
               {tiersQ.data?.tiers.map((t) => (
@@ -111,10 +77,34 @@ export function DealerAccountsTab({ isAdmin = true }: { isAdmin?: boolean } = {}
               ))}
             </select>
           )}
-          <button type="button" aria-pressed={debtOnly} onClick={() => setDebtOnly((v) => !v)} className={chipClass(debtOnly)}>
-            Chỉ đại lý còn nợ
+          <button type="button" aria-pressed={debtOnly} onClick={() => setDebtOnly((v) => !v)} className={`${chipClass(debtOnly)} shrink-0`}>
+            Còn nợ
           </button>
         </div>
+
+        {q.data && (
+          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-stone-600">
+            <p>
+              {q.data.summary.debtors} đại lý còn nợ · tổng dư nợ <b className="text-stone-900">{formatVnd(q.data.summary.totalDebt)}</b>
+            </p>
+            {q.data.monthDiscounts && (
+              <dl data-dealer-discount-summary aria-label="Chiết khấu trong tháng" className="flex flex-wrap gap-x-4 gap-y-0.5">
+                <div title="Giảm thẳng trên hoá đơn, đơn giá hàng không đổi.">
+                  <dt className="inline">CK thương mại (trên hoá đơn) {monthLabel(q.data.month)}: </dt>
+                  <dd data-trade-discount className="inline font-semibold tabular-nums text-stone-900">
+                    {formatVnd(q.data.monthDiscounts.trade)}
+                  </dd>
+                </div>
+                <div title="Hoá đơn vẫn đủ 100%, phần này xoá nợ lúc thu tiền.">
+                  <dt className="inline">CK thanh toán (chi phí tài chính TK 635) {monthLabel(q.data.month)}: </dt>
+                  <dd data-payment-discount className="inline font-semibold tabular-nums text-stone-900">
+                    {formatVnd(q.data.monthDiscounts.payment)}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </div>
+        )}
 
         {q.isLoading && <p className="text-sm text-stone-500">Đang tải danh sách đại lý…</p>}
         {q.isError && (
@@ -144,12 +134,7 @@ export function DealerAccountsTab({ isAdmin = true }: { isAdmin?: boolean } = {}
                 </button>
               </>
             ) : (
-              <>
-                <p className="font-medium text-stone-800">Chưa có đại lý nào được duyệt.</p>
-                <p className="mt-1 text-xs text-stone-500">
-                  Duyệt hồ sơ ở tab &quot;Đại lý&quot; (nhóm Đại lý và đối tác) thì đại lý sẽ hiện ở đây cùng bậc, dư nợ và doanh số tháng.
-                </p>
-              </>
+              <p className="font-medium text-stone-800">Chưa có đại lý nào được duyệt.</p>
             )}
           </div>
         )}
@@ -189,8 +174,6 @@ export function DealerAccountsTab({ isAdmin = true }: { isAdmin?: boolean } = {}
           </div>
         )}
       </section>
-
-      {isAdmin && <DealerTiersSection />}
     </div>
   );
 }
@@ -201,22 +184,31 @@ function AccountRow({ row: r, month, onPaid }: { row: DealerAccountRow; month: s
   const debtTone = r.overLimit ? 'text-danger-fg' : owes ? 'text-warning-fg' : 'text-stone-700';
 
   return (
-    <li data-dealer-account className="space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <li data-dealer-account className="space-y-1 rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="break-words font-semibold text-stone-900">{r.fullName ?? 'Chưa có tên'}</div>
-          <div className="text-xs text-stone-500">{r.phone ?? 'Chưa có SĐT'}</div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words font-semibold text-stone-900">{r.fullName ?? 'Chưa có tên'}</span>
+            {r.overLimit ? <ToneBadge tone="danger">Vượt hạn mức</ToneBadge> : r.roleRevoked && <ToneBadge tone="warning">Đã thu hồi vai trò</ToneBadge>}
+          </div>
+          <div className="break-words text-xs text-stone-600">
+            {r.phone ?? 'Chưa có SĐT'} · {r.tier ? (r.tier.name ?? r.tier.id) : 'Chưa gán bậc'}
+            {r.overLimit && r.roleRevoked ? ' · Đã thu hồi vai trò' : ''}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {r.roleRevoked && <ToneBadge tone="warning">Đã thu hồi vai trò</ToneBadge>}
-          {r.overLimit && <ToneBadge tone="danger">Vượt hạn mức</ToneBadge>}
-          <ToneBadge tone={r.tier ? 'info' : 'neutral'} wrap>
-            {r.tier ? (r.tier.name ?? r.tier.id) : 'Chưa gán bậc'}
-          </ToneBadge>
-        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          disabled={!owes && !open}
+          title={owes || open ? undefined : 'Đại lý không còn nợ, không có khoản nào để ghi nhận.'}
+          onClick={() => setOpen((v) => !v)}
+          className={`${BTN_SMALL} shrink-0`}
+        >
+          Ghi nhận thanh toán
+        </button>
       </div>
 
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-stone-600 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs text-stone-600 sm:grid-cols-2">
         <div>
           <dt className="inline">Dư nợ: </dt>
           <dd className="inline">
@@ -225,7 +217,7 @@ function AccountRow({ row: r, month, onPaid }: { row: DealerAccountRow; month: s
           </dd>
         </div>
         <div>
-          <dt className="inline">Doanh số tháng {month}: </dt>
+          <dt className="inline">Doanh số {month}: </dt>
           <dd className="inline">
             <span className="font-semibold text-stone-900">{formatVnd(r.monthSales)}</span>
             <span className="text-stone-500">
@@ -235,19 +227,6 @@ function AccountRow({ row: r, month, onPaid }: { row: DealerAccountRow; month: s
           </dd>
         </div>
       </dl>
-
-      <div>
-        <button
-          type="button"
-          aria-expanded={open}
-          disabled={!owes && !open}
-          title={owes || open ? undefined : 'Đại lý không còn nợ, không có khoản nào để ghi nhận.'}
-          onClick={() => setOpen((v) => !v)}
-          className={BTN_SMALL}
-        >
-          Ghi nhận thanh toán
-        </button>
-      </div>
 
       {open && <DealerCreditPanel order={{ type: 'DEALER', user: { id: r.userId, phone: r.phone, fullName: r.fullName } }} defaultOpen onPaid={onPaid} />}
     </li>

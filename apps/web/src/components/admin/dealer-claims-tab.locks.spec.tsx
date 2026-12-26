@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DealerClaimsTab } from './dealer-claims-tab';
-import { answerConfirm, byText, click, confirmDialog, flush, render, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, type Rendered } from '@/test-utils/dom';
 import type { AdminDealerRewardClaim } from '@/lib/admin-client';
 
 // W96B: duyệt / từ chối / đã trao thưởng / mở lại yêu cầu nhận thưởng đại lý giữ khoá tới khi danh sách làm mới về (tối đa 4 giây), nút báo bận
@@ -171,7 +171,7 @@ describe('DealerClaimsTab: Từ chối / Đã trao thưởng / Mở lại giữ 
   it('"Đã trao thưởng" (APPROVED): xong mà danh sách chưa về thì chạm lại không mở hộp hỏi, đúng một POST mark-paid', async () => {
     rows = [claim({ status: 'APPROVED' })];
     const c = await mount();
-    click(byText(c, 'button', /^Đã duyệt, chờ trao thưởng$/));
+    click(byText(c, 'button', /^Chờ trao$/));
     await flush();
     const paid = () => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Đã trao thưởng' && b.getAttribute('role') !== 'tab')!;
     const list = gate();
@@ -194,7 +194,7 @@ describe('DealerClaimsTab: Từ chối / Đã trao thưởng / Mở lại giữ 
   it('"Mở lại yêu cầu": xong mà danh sách chưa về thì không mở hộp hỏi lần hai, đúng một POST reopen', async () => {
     rows = [claim({ status: 'REJECTED', rejectionReason: 'Thiếu mốc' })];
     const c = await mount();
-    click(byText(c, 'button', /^Bị từ chối$/));
+    selectValue(c.querySelector('select[aria-label="Trạng thái khác"]'), 'REJECTED');
     await flush();
     const reopen = () => byText(c, 'button', /^Mở lại yêu cầu$/) as HTMLButtonElement;
     const list = gate();

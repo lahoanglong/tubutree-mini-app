@@ -80,9 +80,10 @@ describe('ClaimRow / DealerClaimsTab — DS v2', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<DealerClaimsTab />);
     await flush();
-    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLElement[];
-    for (const t of tabs) expect(t.className).toContain('min-h-[44px]');
-    const selected = tabs.filter((t) => t.getAttribute('aria-selected') === 'true');
+    const chips = Array.from(container.querySelectorAll('[role="group"] button, [role="group"] select')) as HTMLElement[];
+    expect(chips.map((t) => (t.tagName === 'SELECT' ? t.getAttribute('aria-label') : t.textContent))).toEqual(['Chờ duyệt', 'Chờ trao', 'Đã trao', 'Trạng thái khác']);
+    for (const t of chips) expect(t.className).toContain('min-h-[44px]');
+    const selected = chips.filter((t) => t.getAttribute('aria-pressed') === 'true');
     expect(selected).toHaveLength(1);
     expect(selected[0]!.className).toContain('bg-forest-600');
     expect(api.calls[0]!.url).toContain('status=PENDING');

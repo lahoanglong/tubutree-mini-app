@@ -45,7 +45,10 @@ Thời gian từ lúc đơn giao đến lúc CTV có tiền ngân hàng thườn
 - Phiếu âm (đối tác tự thu COD, phải nộp lại Tubu): đối chiếu sao kê, nhập "Mã giao dịch đối tác nộp", bấm "Đã thu". Phiếu quá hạn nộp (mặc định 7 ngày) hiện nhãn "Quá hạn nộp".
 - Phiếu lập nhầm: "Huỷ phiếu", ghi lý do. Đối tác đọc được.
 
-**Đại lý trả trước và công nợ.** Mở đơn của đại lý (**Đơn hàng**).
+**Đại lý trả trước và công nợ.** Mở đơn của đại lý (**Đơn hàng**), hoặc mục **Đại lý**, tab **Công nợ** để xem mọi đại lý.
+- Khối "Đại lý báo đã chuyển" ở tab Công nợ: đại lý bấm "Báo đã chuyển khoản" nhưng sổ công nợ chưa đổi. Đối chiếu sao kê rồi bấm "Ghi nhận", hoặc "Không thấy tiền" kèm lý do.
+- Hai số chiết khấu trong tháng ở tab Công nợ: CK thương mại giảm thẳng trên hoá đơn, đơn giá hàng không đổi; CK thanh toán là chi phí tài chính TK 635, hoá đơn vẫn đủ 100%, phần này xoá nợ lúc thu tiền.
+- Thưởng đại lý đã duyệt chờ trao: mục **Đại lý**, tab **Thưởng**, bấm "Đã trao thưởng".
 - Khối "Đơn đại lý trả trước — chờ chuyển khoản": đối chiếu sao kê, nhập mã giao dịch, bấm "Xác nhận đã nhận chuyển khoản". Đơn thành "Đã xác nhận", tính vào doanh số đại lý. Đơn đại lý có hàng đặt trước không lên Pancake, nên Pancake không tự đối chiếu: bạn bấm tay.
 - Khối "Công nợ đại lý": xem "Dư nợ hiện tại" và sổ phát sinh. Đại lý trả nợ: nhập "Số tiền đã nhận (đ)", mã giao dịch, bấm "Xác nhận đã nhận, giảm nợ". "Báo đã CK" của đại lý chỉ là thông báo, **không trừ nợ**.
 - Hệ thống không nhắc nợ đến hạn và không khoá mua chịu khi quá hạn (**⏳ đang làm**). Ghi sổ riêng ngày đến hạn theo bậc (NET 15, NET 30).

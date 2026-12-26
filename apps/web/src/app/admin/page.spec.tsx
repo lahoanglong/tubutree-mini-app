@@ -600,14 +600,15 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(44);
+    expect(items).toHaveLength(41);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
     expect(group('Đại lý và đối tác')).toEqual(
-      expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng', 'Đại lý & công nợ', 'Gian hàng']),
+      expect.arrayContaining(['Đại lý', 'Hoa hồng', 'Gian hàng']),
     );
+    expect(group('Đại lý và đối tác').filter((l) => l.toLowerCase().includes('đại lý'))).toEqual(['Đại lý']);
     expect(group('Bán hàng')).toContain('Kiểm tra sản phẩm');
     expect(group('Bán hàng')).toContain('Xếp kệ');
     expect(group('Bán hàng')).not.toContain('Cặp Refill');
@@ -1646,13 +1647,9 @@ describe('admin/page — tab Đại lý', () => {
     const { container } = await openDealers();
     const group = container.querySelector('[role="group"][aria-label="Lọc hồ sơ đại lý theo trạng thái"]')!;
     expect(container.querySelector('select[aria-label="Lọc hồ sơ đại lý theo trạng thái"]')).toBeNull();
-    // R-148: chip, số Chờ duyệt lấy từ khoá hộp việc dealerApplications.
-    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
-      'Chờ duyệt (5)',
-      'Đã duyệt',
-      'Đã từ chối',
-      'Tất cả trạng thái',
-    ]);
+    // R-148: số chờ lấy từ khoá hộp việc dealerApplications, nằm trên tab Hồ sơ nên chip không lặp lại.
+    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Chờ duyệt', 'Đã duyệt', 'Đã từ chối', 'Tất cả trạng thái']);
+    expect(container.querySelector('[data-dealer-tabs] [role="tab"][aria-selected="true"]')!.textContent).toBe('Hồ sơ5');
     const card = [...container.querySelectorAll('div')].find((d) => d.textContent?.startsWith('Cửa hàng Xanh') && d.className.includes('rounded-card'))!;
     expect(card.textContent).toContain('Chờ duyệt');
     expect(container.textContent).not.toMatch(/PENDING|APPROVED|REJECTED/);
@@ -1673,8 +1670,10 @@ describe('admin/page — tab Đại lý', () => {
     const card = [...container.querySelectorAll('div')].find((d) => d.textContent?.startsWith('Cửa hàng Xanh') && d.className.includes('rounded-card'))!;
     expect(card.querySelector('span.break-words')!.textContent).toBe('Cửa hàng Xanh');
     expect(card.querySelector('img')).toBeNull();
-    expect(card.textContent).toContain('Xem CCCD trước');
-    expect(card.textContent).not.toContain('Xem CCCD sau');
+    click([...card.querySelectorAll('button')].find((b) => b.textContent === 'Xem giấy tờ')!);
+    await flush();
+    expect(card.textContent).toContain('CCCD trước');
+    expect(card.textContent).not.toContain('CCCD sau');
   });
 });
 
@@ -4073,12 +4072,34 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       'Hoàn tiền khách',
       'Tích điểm đơn sàn',
       'Đổi rác',
-      'Thưởng đại lý',
-      'Đại lý & công nợ',
+      'Đại lý',
       'Hoa hồng',
       'Đơn đối tác & đối soát',
     ]);
     expect(mocks.refundsCalls).toBeGreaterThan(0);
+  });
+
+  it('KE_TOAN: mục Đại lý mở Công nợ, có tab Thưởng; link Hồ sơ và Lịch sử giá sang Công nợ, URL sửa theo, không gọi API chỉ dành cho ADMIN', async () => {
+    const api = mockFetch({
+      '/admin/dealer-credit-reports': { body: [] },
+      '/admin/dealers/accounts': { body: { data: [], meta: { page: 1, limit: 20, total: 0 }, month: '2026-10', summary: { totalDebt: 0, debtors: 0 } } },
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    asStaff(['KE_TOAN']);
+    try {
+      for (const from of ['dealers', 'dealerPrices']) {
+        window.history.replaceState(null, '', `/admin?tab=${from}`);
+        const { container } = await mount();
+        expect(window.location.search, from).toBe('?tab=dealerAccounts');
+        const row = [...container.querySelectorAll('[data-dealer-tabs] [role="tab"]')];
+        expect(row.map((t) => t.textContent!.replace(/\d+\+?$/, ''))).toEqual(['Công nợ', 'Thưởng']);
+        expect(container.querySelector('[data-dealer-accounts]')).not.toBeNull();
+      }
+      expect(api.calls.filter((c) => /dealer-applications|dealer-tiers|dealer-price/.test(c.url))).toEqual([]);
+      expect(mocks.dealerArgs).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   describe('mục "Hoa hồng" gộp Mức hoa hồng và Thuế', () => {
@@ -5977,7 +5998,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(window.location.search).toBe('?tab=shiftApproval');
   });
 
-  it('thẻ đại lý báo đã chuyển khoản mở tab Đại lý & công nợ', async () => {
+  it('thẻ đại lý báo đã chuyển khoản mở mục Đại lý, tab Công nợ', async () => {
     const api = mockFetch({
       '/admin/dealer-credit-reports': { body: [] },
       '/admin/dealers/accounts': { body: { data: [], meta: { page: 1, limit: 20, total: 0 }, month: '2026-10', summary: { totalDebt: 0, debtors: 0 } } },

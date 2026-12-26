@@ -39,6 +39,7 @@ import { ProductSectionTabs } from '@/components/admin/product-section-tabs';
 import { announceHash, writeSection } from '@/components/admin/section-hash';
 import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
+import { DealerTabs } from './_tabs/dealer-tabs';
 import {
   DEFAULT_TAB,
   noelTabState,
@@ -49,7 +50,7 @@ import {
   WASTE_INBOX_SEEDS,
   adminNavGroups,
   isTabKey,
-  TABS,
+  tabsOf, TABS,
   type Tab,
   type WasteInboxKey,
 } from './admin-tabs';
@@ -485,17 +486,18 @@ export default function AdminPage() {
           onSelect={(k) => { if (isTabKey(k)) setTab(k); }}
           onSearchSelect={(k, query) => {
             if (!isTabKey(k)) return;
-            const to = searchTarget(k, query);
+            const to = searchTarget(k, query, allowed);
             openSection(to.tab, to.section);
           }}
           onIntent={(k) => { if (isTabKey(k)) preloadTab(k); }}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
-          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
+          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} tabs={isTabKey(k) ? tabsOf(k, allowed) : undefined} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           {navItemOf(active, allowed) === 'productCategories' && <ProductSectionTabs tab={active} onOpen={openSection} />}
           <CommissionTabs active={active} allowed={allowed} onSelect={setTab} />
           {navItemOf(active, allowed) === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
+          <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
