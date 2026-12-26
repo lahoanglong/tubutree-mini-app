@@ -108,6 +108,9 @@ test.describe('Web khách: trang sản phẩm khổ máy tính', () => {
     const p = await richestProduct(request);
     test.skip(!p, 'DB e2e chưa có sản phẩm nào còn hàng');
     api.get(`/products/${p!.slug}`, { variations: p!.variations });
+    api.get(`/products/${p!.slug}/related`, []);
+    api.get(`/products/${p!.slug}/bought-together`, []);
+    api.get(`/products/${p!.slug}/reviews`, { average: 0, count: 0, videoCount: 0, distribution: {}, items: [] });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/san-pham/${p!.slug}`);
     const modes = page.getByTestId('pdp-buy-modes');
