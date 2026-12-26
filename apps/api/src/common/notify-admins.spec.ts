@@ -98,9 +98,18 @@ describe('notifyAdmins', () => {
       if (id === 'a1') throw new Error('zns down');
     });
     const { ctx, warn } = setup({ admins: [{ id: 'a1' }, { id: 'a2' }], notify });
-    await expect(notifyAdmins(ctx, { template: 'T', subject: 'yêu cầu X', data: () => ({}) })).resolves.toBeUndefined();
+    await expect(notifyAdmins(ctx, { template: 'T', subject: 'yêu cầu X', data: () => ({}) })).resolves.toBe(1);
     expect(notify).toHaveBeenCalledWith('a2', 'T', {});
     expect(warn).toHaveBeenCalledWith('Báo admin yêu cầu X: lỗi 1/2.');
+  });
+
+  it.each([
+    ['chưa wiring', { wired: false }],
+    ['không có admin', { admins: [] }],
+    ['mọi admin đều lỗi', { notify: jest.fn(async () => Promise.reject(new Error('db read-only'))) }],
+  ])('chưa ai nhận được (%s) -> trả 0', async (_name, opts) => {
+    const { ctx } = setup(opts);
+    await expect(notifyAdmins(ctx, { template: 'T', subject: 's', data: () => ({}) })).resolves.toBe(0);
   });
 
   it('truy vấn admin lỗi -> ném ra để nơi gọi bắt', async () => {

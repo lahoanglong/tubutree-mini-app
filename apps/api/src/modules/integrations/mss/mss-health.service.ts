@@ -8,6 +8,7 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { OPS_NOTICE_MAX, OPS_WHERE, opsAlertLine } from '../../ops/ops-alert-line';
 import { isMssConfigured, MSS_REQUIRED_ENV_KEYS, type MssEnvStatus } from './mss-config';
 import { MSS_SHARED_STORE, type MssCircuitSnapshot, type MssSharedStore } from './mss-circuit';
+import { MssFaultLedger } from './mss-fault-ledger';
 import { MSS_FLAG_CAPABILITY, MSS_FLAG_KEYS, MSS_FLAGS, MssFlagsService, type MssCatalogSource, type MssFlag } from './mss-flags';
 import { MssClient, MssRequestError } from './mss.client';
 import { safeErrorText } from '../../../common/prisma-log-safe';
@@ -16,15 +17,11 @@ import { safeErrorText } from '../../../common/prisma-log-safe';
 export const MSS_HEALTH_POLL_CRON = '0 */5 * * * *';
 /** Kết quả dò cũ hơn chừng này (3 lượt dò liên tiếp không có) coi như chưa biết năng lực: mọi cờ coi như tắt. */
 export const MSS_HEALTH_STALE_MS = 15 * 60_000;
-/** Cờ bật mà thiếu năng lực: báo Ops tối đa một lần mỗi giờ cho mỗi cờ. */
-export const MSS_CAPABILITY_WARN_MS = 60 * 60_000;
 /** Hỏi lại `/health` theo nhu cầu (khi chưa có kết quả) tối đa một lần mỗi chừng này. */
 const ON_DEMAND_REFRESH_MS = 60_000;
 const MSS_ALERT_TITLE = 'Kết nối MSS';
 
 const HEALTH_KEY = 'tubu:mss:health';
-const capWarnKey = (flag: MssFlag) => `tubu:mss:capwarn:${flag}`;
-const envWarnKey = (flag: MssFlag) => `tubu:mss:envwarn:${flag}`;
 
 export interface MssHealthState {
   checkedAt: string;
@@ -85,7 +82,7 @@ export class MssHealthService {
   private last: MssHealthState | null = null;
   private lastAttemptAt = 0;
   private inflight: Promise<MssHealthState> | null = null;
-  private readonly warnedAt = new Map<string, number>();
+  private readonly faults: MssFaultLedger;
 
   constructor(
     private readonly flags: MssFlagsService,
@@ -93,7 +90,9 @@ export class MssHealthService {
     private readonly prisma: PrismaService,
     @Optional() private readonly notifications?: NotificationsService,
     @Optional() @Inject(MSS_SHARED_STORE) private readonly store?: MssSharedStore,
-  ) {}
+  ) {
+    this.faults = new MssFaultLedger(store, (err) => this.warnStore('ghi', err));
+  }
 
   @Cron(MSS_HEALTH_POLL_CRON, { timeZone: CRON_TZ })
   @TrackCron({ alertAfter: 2 })
@@ -101,9 +100,11 @@ export class MssHealthService {
     try {
       if (!(await this.flags.anyRequested())) {
         markCronSkipped('NOT_CONFIGURED');
+        await this.settleFaults(null);
         return;
       }
       const state = await this.refresh();
+      await this.settleFaults(state);
       if (!state.ok) noteCronError(`MSS /health không đạt: ${state.error ?? 'không rõ'}`);
     } catch (err) {
       const msg = `Dò sức khoẻ MSS lỗi: ${safeErrorText(err)}`;
@@ -150,7 +151,7 @@ export class MssHealthService {
 
   /**
    * Cờ có hiệu lực cho đường chạy thật: bật, đủ biến VÀ MSS đã công bố năng lực tương ứng. Bật mà MSS chưa công bố (hoặc MSS không
-   * trả lời) thì coi như tắt và báo Ops một lần mỗi giờ. Cờ tắt thì trả false ngay, không gọi MSS.
+   * trả lời) thì coi như tắt và báo Ops (nhịp báo: MssFaultLedger). Cờ tắt thì trả false ngay, không gọi MSS.
    */
   async assertCapability(flag: MssFlag): Promise<boolean> {
     if (!(await this.flags.isEnabled(flag))) {
@@ -158,7 +159,8 @@ export class MssHealthService {
       return false;
     }
     let health = await this.current();
-    if (!health && Date.now() - this.lastAttemptAt >= ON_DEMAND_REFRESH_MS) health = await this.refresh();
+    // Đang có lượt dò (cờ khác vừa hỏi) thì chờ chung kết quả, không kết luận "chưa dò được" rồi báo nhầm.
+    if (!health && (this.inflight || Date.now() - this.lastAttemptAt >= ON_DEMAND_REFRESH_MS)) health = await this.refresh();
     const capability = MSS_FLAG_CAPABILITY[flag];
     if (health?.ok && health.capabilities.includes(capability)) return true;
     const why = !health ? 'chưa dò được trạng thái MSS' : !health.ok ? `MSS trả lời lỗi (${health.error ?? 'không rõ'})` : `MSS chưa có năng lực "${capability}"`;
@@ -168,7 +170,7 @@ export class MssHealthService {
 
   /**
    * Admin bật cờ mà thiếu hoặc sai biến `MSS_*` bắt buộc: `isEnabled` trả false nên cờ lặng lẽ coi như tắt. Báo Ops tên biến hỏng (không bao
-   * giờ in giá trị), một lần mỗi giờ mỗi cờ. Cờ tắt hoặc đủ biến thì không làm gì. Không ném.
+   * giờ in giá trị), cùng nhịp với thiếu năng lực. Cờ tắt hoặc đủ biến thì không làm gì. Không ném.
    */
   private async warnIfEnvMissing(flag: MssFlag): Promise<void> {
     const env = this.flags.env();
@@ -186,16 +188,8 @@ export class MssHealthService {
 
   private async warnMissingCapability(flag: MssFlag, kind: 'capability' | 'env', why: string): Promise<void> {
     try {
-      const now = Date.now();
-      // Khoá riêng cho thiếu biến: lần báo thiếu biến không được nuốt lần báo thiếu năng lực ngay sau khi Ops sửa biến và khởi động lại.
-      const dedupeKey = kind === 'env' ? envWarnKey(flag) : capWarnKey(flag);
-      let first: boolean;
-      if (this.store) {
-        first = await this.store.setIfAbsent(dedupeKey, String(now), MSS_CAPABILITY_WARN_MS).catch(() => this.memoryFirst(dedupeKey, now));
-      } else {
-        first = this.memoryFirst(dedupeKey, now);
-      }
-      if (!first) return;
+      const delivered = await this.faults.claim(flag, why);
+      if (!delivered) return;
       this.logger.warn(`Cờ ${MSS_FLAG_KEYS[flag]} đang bật nhưng ${why}. Tubu coi cờ này như tắt và đi đường cũ.`);
       const summary = opsAlertLine({
         name: 'Cờ MSS bật mà chưa dùng được',
@@ -203,7 +197,7 @@ export class MssHealthService {
         where: OPS_WHERE.mss,
         max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2,
       });
-      await notifyAdmins(
+      const reached = await notifyAdmins(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
         {
           template: 'OPS_HEALTH_ALERT',
@@ -211,16 +205,40 @@ export class MssHealthService {
           data: () => ({ title: MSS_ALERT_TITLE, summary }),
         },
       );
+      if (reached > 0) await delivered();
     } catch (err) {
       this.logger.warn(`Không báo được Ops về cờ MSS ${MSS_FLAG_KEYS[flag]}: ${safeErrorText(err)}`);
     }
   }
 
-  private memoryFirst(dedupeKey: string, now: number): boolean {
-    const at = this.warnedAt.get(dedupeKey);
-    if (at !== undefined && now - at < MSS_CAPABILITY_WARN_MS) return false;
-    this.warnedAt.set(dedupeKey, now);
-    return true;
+  /** Sau mỗi lượt dò: cờ đã báo lỗi mà nay dùng được ổn định thì báo "đã ổn" một lần; cờ đã tắt thì quên đợt lỗi. `health` null: không dò. Không ném. */
+  private async settleFaults(health: MssHealthState | null): Promise<void> {
+    // Song song: Redis treo thì mỗi lệnh chờ hết hạn 1 giây, xét lần lượt từng cờ sẽ cộng dồn.
+    await Promise.all(MSS_FLAGS.map((flag) => this.settleFault(flag, health)));
+  }
+
+  private async settleFault(flag: MssFlag, health: MssHealthState | null): Promise<void> {
+    try {
+      const requested = await this.flags.requested(flag);
+      if (requested && !health) return;
+      const usable = health?.ok === true && health.capabilities.includes(MSS_FLAG_CAPABILITY[flag]);
+      const delivered = await this.faults.observe(flag, !requested ? 'off' : usable ? 'usable' : 'faulty');
+      if (!delivered) return;
+      const summary = opsAlertLine({
+        tone: 'OK',
+        name: 'Cờ MSS đã dùng được',
+        detail: MSS_FLAG_KEYS[flag],
+        where: OPS_WHERE.mss,
+        max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2,
+      });
+      const reached = await notifyAdmins(
+        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+        { template: 'OPS_HEALTH_ALERT', subject: `cờ MSS ${MSS_FLAG_KEYS[flag]} đã dùng được`, data: () => ({ title: MSS_ALERT_TITLE, summary }) },
+      );
+      if (reached > 0) await delivered();
+    } catch (err) {
+      this.logger.warn(`Không báo được Ops cờ MSS ${MSS_FLAG_KEYS[flag]} đã ổn: ${safeErrorText(err)}`);
+    }
   }
 
   /** Dữ liệu thẻ "Kết nối MSS" ở màn Sức khoẻ hệ thống. Chỉ đọc trạng thái đã có: không gọi MSS, không in giá trị biến. */

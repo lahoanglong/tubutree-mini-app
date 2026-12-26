@@ -7,7 +7,8 @@ import type { SystemConfigService } from '../../system-config/system-config.serv
 import { readMssEnv, type MssEnv } from './mss-config';
 import type { MssSharedStore } from './mss-circuit';
 import { MSS_FLAG_KEYS, MSS_FLAGS, MssFlagsService } from './mss-flags';
-import { MSS_CAPABILITY_WARN_MS, MSS_HEALTH_STALE_MS, MssHealthService } from './mss-health.service';
+import { MSS_CAPABILITY_WARN_MS } from './mss-fault-ledger';
+import { MSS_HEALTH_STALE_MS, MssHealthService } from './mss-health.service';
 import { MssClient, type MssFetch } from './mss.client';
 
 const FIXTURES = join(__dirname, '../../../../test/fixtures/mss');
@@ -85,7 +86,7 @@ describe('MssHealthService', () => {
   describe('cờ bật nhưng thiếu hoặc sai biến MSS_*', () => {
     const summaryOf = (notify: jest.Mock, i = 0) => (notify.mock.calls[i] as unknown as [string, string, { title: string; summary: string }])[2];
 
-    it('coi như tắt, không gọi MSS; báo Ops một lần mỗi giờ, nêu tên biến thiếu, không lộ giá trị', async () => {
+    it('coi như tắt, không gọi MSS; báo Ops một lần mỗi ngày, nêu tên biến thiếu, không lộ giá trị', async () => {
       const env = readMssEnv({ NODE_ENV: 'test', MSS_BASE_URL: 'https://mss.example.test', MSS_OUTBOUND_SECRET: SECRETS.MSS_OUTBOUND_SECRET });
       const { svc, fetchImpl, notify } = setup({ configs: { [MSS_FLAG_KEYS.orderEvents]: true }, env });
       await svc.poll();
@@ -139,7 +140,7 @@ describe('MssHealthService', () => {
       expect(notify).not.toHaveBeenCalled();
     });
 
-    it('khoá chống lặp riêng với báo thiếu năng lực: sửa biến xong mà MSS chưa có năng lực thì báo ngay, không chờ hết giờ', async () => {
+    it('sửa biến xong mà MSS chưa có năng lực: lý do đổi nên báo ngay, không chờ hết ngày', async () => {
       const store = new MemoryStore();
       const { svc, notify, setEnv } = setup({ configs: { [MSS_FLAG_KEYS.orderEvents]: true }, env: readMssEnv({}), health: fixture('health.ok.json'), store });
       await svc.assertCapability('orderEvents');
@@ -150,7 +151,7 @@ describe('MssHealthService', () => {
       expect(summaryOf(notify, 1).summary).toMatch(/MSS chưa có năng lực .*order_events/);
     });
 
-    it('báo thiếu biến một lần mỗi giờ dùng chung qua kho Redis giữa các replica', async () => {
+    it('báo thiếu biến một lần mỗi ngày dùng chung qua kho Redis giữa các replica', async () => {
       const store = new MemoryStore();
       const a = setup({ configs: { [MSS_FLAG_KEYS.orderEvents]: true }, env: readMssEnv({}), store });
       const b = setup({ configs: { [MSS_FLAG_KEYS.orderEvents]: true }, env: readMssEnv({}), store });
@@ -169,7 +170,7 @@ describe('MssHealthService', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('cờ bật mà MSS chưa công bố năng lực (capabilities []): coi như tắt, báo Ops một lần mỗi giờ', async () => {
+  it('cờ bật mà MSS chưa công bố năng lực (capabilities []): coi như tắt, báo Ops một lần mỗi ngày', async () => {
     const { svc, notify } = setup({ configs: { [MSS_FLAG_KEYS.orderEvents]: true }, health: fixture('health.ok.json') });
     await svc.poll();
     await expect(svc.assertCapability('orderEvents')).resolves.toBe(false);
@@ -190,7 +191,7 @@ describe('MssHealthService', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
-  it('báo một lần mỗi giờ dùng chung qua kho Redis giữa các replica', async () => {
+  it('báo một lần mỗi ngày dùng chung qua kho Redis giữa các replica', async () => {
     const store = new MemoryStore();
     const a = setup({ configs: { [MSS_FLAG_KEYS.invoice]: true }, health: fixture('health.ok.json'), store });
     const b = setup({ configs: { [MSS_FLAG_KEYS.invoice]: true }, health: fixture('health.ok.json'), store });
