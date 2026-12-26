@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { RG_API, restoreFlags, rgFlags, rgRead, rgReady, seedRevenueWorld, setFlags, type RgWorld } from './support/revenue-guard-db';
+import { expectTierTapsClean, TIER_FIXTURE } from './support/tier-tap';
 
 /**
  * Trường API tính mà trang món đọc phải ra tới khách, trên API THẬT + DB tạm, không mock: điểm đánh giá cho Google (`appRating`) và lời mời Đặt định kỳ
@@ -43,6 +44,10 @@ async function productLd(page: Page): Promise<Record<string, unknown>> {
 
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
+async function setTiers(tiers: typeof TIER_FIXTURE | null) {
+  await rgRead((db) => db.$executeRawUnsafe('UPDATE "Product" SET "quantityTiers" = $1::jsonb WHERE "id" = $2', tiers && JSON.stringify(tiers), APP_ONLY.id));
+}
+
 async function clearReviews() {
   await rgRead(async (db) => {
     await db.review.deleteMany({ where: { id: { startsWith: REVIEW_PREFIX } } });
@@ -56,6 +61,7 @@ test.beforeAll(async ({ request }) => {
   test.skip(!rgReady(), 'Cần DB tạm (web-gate.sh hoặc job db của CI) và JWT_ACCESS_SECRET');
   const w: RgWorld = await seedRevenueWorld();
   await clearReviews();
+  await setTiers(TIER_FIXTURE);
   await rgRead(async (db) => {
     const app = (n: number, productId: string, userId: string, rating: number) => ({ id: `${REVIEW_PREFIX}${n}`, productId, userId, rating, comment: 'Dùng tốt' });
     await db.review.createMany({
@@ -80,16 +86,17 @@ test.beforeAll(async ({ request }) => {
           json(request, `/products/${APP_ONLY.slug}`),
           json(request, `/products/${MIXED.slug}`),
         ]);
-        return [config?.subscribePrograms?.food?.pct, food?.fulfiller?.kind, rated?.reviewCount, mixed?.reviewCount];
+        return [config?.subscribePrograms?.food?.pct, food?.fulfiller?.kind, rated?.reviewCount, mixed?.reviewCount, rated?.quantityTiers];
       },
       { timeout: 150_000, intervals: [2_000] },
     )
-    .toEqual([0.05, 'MERCHANT', APP_ONLY.reviewCount, MIXED.reviewCount]);
+    .toEqual([0.05, 'MERCHANT', APP_ONLY.reviewCount, MIXED.reviewCount, TIER_FIXTURE]);
 });
 
 test.afterAll(async ({ request }) => {
   if (!rgReady()) return;
   await clearReviews();
+  await setTiers(null);
   // `restoreFlags` xoá dòng cờ mới tạo ngay trong DB, API còn nhớ giá trị cũ tới 60 giây: tắt chương trình qua API trước.
   await setFlags(request, { 'subscribe.partner_programs': { food: { enabled: false, discountPct: 0.05 } } });
   await restoreFlags(request);
@@ -123,6 +130,12 @@ for (const size of SIZES) {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/dinh-ky-${size.name}.png` });
   });
 }
+
+test('390: chạm mép dưới nút bậc "Mua nhiều giảm sâu" thì chọn bậc, không mở bảng Điểm Xanh', async ({ page }) => {
+  await open(page, APP_ONLY.slug, { width: 390, height: 844 });
+  await expectTierTapsClean(page, 'Web 390px');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/bac-giam-390.png` });
+});
 
 test('GET /products/:slug trả hai trường khách cần, không lộ trường nội bộ', async ({ request }) => {
   const [rated, food] = await Promise.all([json(request, `/products/${APP_ONLY.slug}`), json(request, `/products/${FOOD_SLUG}`)]);

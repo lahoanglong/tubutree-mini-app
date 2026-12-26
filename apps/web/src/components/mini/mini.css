@@ -131,6 +131,16 @@
   padding-top: 20px;
   padding-bottom: 4px;
 }
+/* Ngay trên là dải bậc "Mua nhiều giảm sâu": dưới nút bậc chỉ trống 11px (đệm 10 + viền 1), dôi 20px thì đè 9px nút bậc và nuốt cú chạm. Chia phần dôi:
+   11px lên trên, 9px xuống đệm trống dưới dòng; vùng chạm vẫn 44px, chữ và khối dưới không dời chỗ. Cùng số đo với Mini App. */
+@media (max-width: 767.98px) {
+  .tubu-qty-tier + .tubu-points-earn {
+    margin-top: -11px;
+    margin-bottom: -9px;
+    padding-top: 11px;
+    padding-bottom: 13px;
+  }
+}
 
 /* Ô chọn đầu dòng giỏ (điện thoại): khung chạm 44px chỉ chiếm 24px bề ngang bố cục như `.tubu-hit-flush` của Mini App (đệm 10px + lề âm 10px hai phía,
    `min-width` thắng `w-9` mà không cần lớp `max-md:`), nên ô 24px cách ảnh đúng khoảng 12px của hàng; 44px chạm nhô lên đệm của thẻ và khe cột. Từ md giữ cột 36px cũ. */
