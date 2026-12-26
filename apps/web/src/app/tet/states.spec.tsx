@@ -34,8 +34,8 @@ vi.mock('@/lib/tet-landing-copy', async (orig) => {
 });
 
 import { TET_ARTICLE_SLUGS } from '@/lib/article-tet-combos';
-import { TET_COPY, TET_EVE } from '@/lib/tet-landing-copy';
-import TetPage from './page';
+import { TET_COPY, TET_EVE, TET_GIFT_COPY } from '@/lib/tet-landing-copy';
+import TetPage, { generateMetadata } from './page';
 
 const item = (id: string, name: string, price: number) => ({
   productId: id, variationId: `v-${id}`, maxQty: 1, addonPrice: null, inStock: true,
@@ -143,6 +143,19 @@ describe('/tet: ba trạng thái', () => {
 
     serve({ ...ON, coupon, countdownTo: '2027-01-20T16:59:59.000Z' }, COMBOS);
     expect((await page()).querySelector('[data-testid="tet-countdown"]')).toBeNull();
+  });
+
+  it('chưa có ưu đãi Tết, cờ bộ quà bật nhưng máy chủ ẩn kệ: trang còn tiêu đề và bài viết, không kệ, không chữ của kệ', async () => {
+    offers.on = false;
+    serve({ ...ON, giftSets: true }, COMBOS);
+    const base = mocks.get.getMockImplementation()!;
+    mocks.get.mockImplementation(async (path: string) => (path === '/bundles/tet-gift-sets' ? { enabled: false, sets: [] } : base(path)));
+    const box = await page();
+    expect(box.querySelector('h1')!.textContent).toBe(TET_COPY.h1);
+    expect(box.querySelector('[data-testid="tet-gift-sets"]')).toBeNull();
+    for (const s of [TET_GIFT_COPY.sub, TET_GIFT_COPY.priceNote, TET_GIFT_COPY.empty]) expect(box.textContent).not.toContain(s);
+    expect(box.querySelectorAll('[data-testid="tet-articles"] [data-testid="article-card"]')).toHaveLength(5);
+    expect((await generateMetadata()).title).toBe(TET_COPY.h1);
   });
 
   it('admin đặt mốc khác giao thừa: đếm ngược là hạn ưu đãi, không nói "đến Tết"', async () => {

@@ -3,7 +3,7 @@ import { TET_GIFT_SETS_ENABLED_KEY } from '../campaigns/tet-landing';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { comboTotal, type GiftBudget, type GiftRecipient } from './gift-ai-combo';
 import { GiftAiComboService, type GiftAiComboItemDTO } from './gift-ai-combo.service';
-import { buildTetGiftSets } from './tet-gift-sets';
+import { buildTetGiftSets, hasTetGiftShelf } from './tet-gift-sets';
 
 export interface TetGiftSetDTO {
   id: string;
@@ -15,6 +15,7 @@ export interface TetGiftSetDTO {
 }
 
 export interface TetGiftSetsDTO {
+  /** false khi cờ tắt, kho còn quá ít món hợp làm quà hoặc không lắp được bộ nào: trang không vẽ kệ. */
   enabled: boolean;
   sets: TetGiftSetDTO[];
 }
@@ -36,6 +37,7 @@ export class TetGiftSetsService {
       const card = cards.get(r.productId);
       return !card || (!!card.thumbnail && !card.illustrative);
     });
+    if (!hasTetGiftShelf(withPhoto)) return { enabled: false, sets: [] };
     const sets = buildTetGiftSets(withPhoto).flatMap(({ recipient, budget, lines }) => {
       const items = lines.flatMap((l) => {
         const product = cards.get(l.productId);
@@ -44,6 +46,6 @@ export class TetGiftSetsService {
       const total = comboTotal(lines, (v) => priceOf.get(v));
       return items.length === lines.length && total !== null ? [{ id: `${budget}-${recipient}`, recipient, budget, items, total }] : [];
     });
-    return { enabled: true, sets };
+    return { enabled: sets.length > 0, sets };
   }
 }
