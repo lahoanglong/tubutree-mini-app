@@ -9,11 +9,17 @@ const SEASON = { id: 's1', name: 'Mùa Xuân', theme: 'Hoa', region: 'Hà Nội'
 const QUIZ = { id: 'q1', question: 'Chai nhựa phân huỷ sau bao lâu?', options: ['5 năm', '450 năm', '10 ngày'], correct: 1, category: 'tai_che', difficulty: 2, explanation: 'Khoảng 450 năm.', waterReward: 10 };
 
 let mounted: Rendered[] = [];
+let patches: unknown[] = [];
 beforeEach(() => {
+  patches = [];
   const m = mockFetch({
     '/admin/engagement/seasons': { body: [SEASON] },
     '/admin/engagement/quiz': { body: { data: [QUIZ], meta: { page: 1, limit: 20, total: 1 } } },
-    '/admin/engagement/missions': (init) => (init?.method === 'PATCH' ? { body: MISSION } : { body: [MISSION] }),
+    '/admin/engagement/missions': (init) => {
+      if (init?.method !== 'PATCH') return { body: [MISSION] };
+      patches.push(JSON.parse(String(init.body)));
+      return { body: MISSION };
+    },
   });
   vi.stubGlobal('fetch', vi.fn(m.fn));
 });
@@ -99,5 +105,20 @@ describe('Nhiệm vụ: mỗi nhiệm vụ một dòng', () => {
     await flush();
     expect(drawer()).toBeNull();
     expect(row.textContent).toContain('Đã lưu');
+  });
+
+  it('sửa hai lần liền khi danh sách chưa tải mới: lần sau chỉ gửi ô đã đổi, không kéo điểm về số cũ', async () => {
+    const c = await open();
+    const row = c.querySelector<HTMLElement>('[data-mission="FIRST_ORDER"]')!;
+    const edit = async (field: string, value: string) => {
+      click(byText(row, 'button', 'Sửa'));
+      await flush();
+      typeInto(drawer()!.querySelector(`input[name="${field}"]`), value);
+      click(byText(drawer()!, 'button', 'Lưu'));
+      await flush();
+    };
+    await edit('rewardPoints', '40000');
+    await edit('title', 'Đơn đầu');
+    expect(patches).toEqual([{ rewardPoints: 40000 }, { title: 'Đơn đầu' }]);
   });
 });

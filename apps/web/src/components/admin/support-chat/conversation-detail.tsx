@@ -1,7 +1,7 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   blockSupportConversation,
@@ -60,6 +60,8 @@ export function insertTemplate(current: string, template: string, start: number,
   return { text, caret: before.length + lead.length + template.length };
 }
 
+const DRAFT_KEY = 'support-reply-draft';
+
 /**
  * Toàn bộ tin của một hội thoại kèm người trả lời, trạng thái chuyển vào Zalo, ô trả lời (có bộ chọn mẫu), chặn/bỏ chặn.
  * `onOpenUser`: bấm tên/SĐT khách mở hồ sơ khách; `onOpenOrder`: bấm mã đơn trong ngữ cảnh tin mở dòng đơn ở tab Đơn hàng.
@@ -67,7 +69,11 @@ export function insertTemplate(current: string, template: string, start: number,
 export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string; onOpenUser?: (userId: string) => void; onOpenOrder?: (code: string) => void }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
-  const [reply, setReply] = useState('');
+  // Nháp giữ trong bộ nhớ của trang: sang Cấu hình nối lại Zalo hay xem hội thoại khác rồi quay về thì chữ gõ dở còn nguyên.
+  const [reply, setReply] = useState(() => qc.getQueryData<string>([DRAFT_KEY, id]) ?? '');
+  useEffect(() => {
+    qc.setQueryData([DRAFT_KEY, id], reply);
+  }, [qc, id, reply]);
   const [error, setError] = useState<string | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const detailQ = useQuery({ queryKey: ['admin-support-conversation', id], queryFn: () => getSupportConversation(id), refetchInterval: 10_000 });

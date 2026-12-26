@@ -74,7 +74,7 @@ Tiền COD tối đa mỗi đơn là 5.000.000đ, nằm cứng trong hệ thốn
 
 | Tình huống | Làm |
 |---|---|
-| Nhân viên nghỉ việc | Mini App: **Quản trị nhân sự › Nhân sự › Thu hồi** (hộp xác nhận hỏi lại). Hoặc web: ô "Cấp / đổi vai trò theo SĐT", chọn "Khách hàng". |
+| Nhân viên nghỉ việc | Mini App: **Quản trị nhân sự › Nhân sự › Thu hồi** (hộp xác nhận hỏi lại). Hoặc web: **Người dùng** › "Thêm" › "Cấp vai trò theo SĐT", chọn "Khách hàng". |
 | Khách chuyển khoản, sao kê đã có tiền, đơn vẫn "Chờ thanh toán" quá 15 phút | **Đơn hàng** › mở đơn › "Đã nhận tiền", ghi mã giao dịch. Chỉ bấm khi đã thấy tiền về tài khoản. Không hoàn tác được. |
 | Đơn đã giao nhưng khách không thấy điểm | Mở đơn › "Chạy lại việc sau giao" (nút chỉ hiện khi đơn đã giao mà chưa xong việc sau giao). Chạy lại an toàn, không cộng hai lần. |
 | Đã sửa giá trên Pancake, Tubu chưa đổi | Chờ 15 phút, hoặc "Đồng bộ danh mục Pancake". |

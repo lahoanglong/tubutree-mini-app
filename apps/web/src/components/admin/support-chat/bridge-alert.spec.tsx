@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SupportChatTab } from '../support-chat-tab';
-import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 
 const BRIDGE = {
   state: 'CONNECTED',
@@ -30,11 +31,15 @@ const open = async (patch: Partial<typeof BRIDGE>, admin = true) => {
 };
 const alert = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-bridge-alert]');
 
+const CUSTOMER = { id: 'u1', fullName: 'Lan', phone: '0900000001' };
+let conversations: unknown[] = [];
 beforeEach(() => {
+  conversations = [];
   onOpenBridge.mockReset();
   const m = mockFetch({
     'support-chat/bridge': () => bridge,
-    'support-chat/conversations': { body: { items: [], nextCursor: null } },
+    'support-chat/conversations/c1': { body: { id: 'c1', code: 'K7Q2', blocked: false, blockedAt: null, blockedByUserId: null, user: CUSTOMER, truncated: false, messages: [] } },
+    'support-chat/conversations': () => ({ body: { items: conversations, nextCursor: null } }),
   });
   vi.stubGlobal('fetch', vi.fn(m.fn));
 });
@@ -63,6 +68,28 @@ describe('Chat CSKH: dòng báo cầu nối Zalo', () => {
     expect(onOpenBridge).toHaveBeenCalledTimes(1);
   });
 
+  it('đang gõ dở câu trả lời mà sang Cấu hình nối lại: quay về Chat thì chữ còn nguyên', async () => {
+    function Host() {
+      const [away, setAway] = useState(false);
+      return away ? <button type="button" onClick={() => setAway(false)}>Về Chat</button> : <SupportChatTab isAdmin onOpenBridge={() => setAway(true)} />;
+    }
+    bridge = { body: { ...BRIDGE, state: 'UNREACHABLE' } };
+    conversations = [{ id: 'c1', code: 'K7Q2', blocked: false, lastMessageAt: null, user: CUSTOMER, lastMessage: null, needsAttention: false }];
+    const r = render(<Host />);
+    mounted.push(r);
+    await flush();
+    const replyBox = async () => {
+      click(r.container.querySelector('[data-conv="c1"]'));
+      await flush();
+      return document.querySelector<HTMLTextAreaElement>('textarea[name="reply"]')!;
+    };
+    typeInto(await replyBox(), 'Dạ đơn mai giao');
+    click(byText(r.container, 'button', 'Nối lại'));
+    click(byText(r.container, 'button', 'Về Chat'));
+    await flush();
+    expect((await replyBox()).value).toBe('Dạ đơn mai giao');
+  });
+
   it('nhân viên không mở được Cấu hình: dòng báo nhờ quản trị viên, không có nút', async () => {
     const c = await open({ state: 'KICKED' }, false);
     expect(alert(c)!.textContent).toContain('Nhờ quản trị viên nối lại');
@@ -72,6 +99,26 @@ describe('Chat CSKH: dòng báo cầu nối Zalo', () => {
   it('chập chờn dưới 10 phút, hoặc chat với khách đang tắt: không báo động', async () => {
     expect(alert(await open({ state: 'CONNECTING', since: new Date(Date.now() - 60_000).toISOString() }))).toBeNull();
     expect(alert(await open({ state: 'NEED_QR', enabled: false }))).toBeNull();
+    expect(alert(await open({ deaf: true, enabled: false }))).toBeNull();
+    expect(alert(await open({ lastError: 'Không lưu được phiên', enabled: false }))).toBeNull();
+  });
+
+  it('đang báo mất kết nối mà lượt hỏi sau hỏng: giữ dòng báo và nút Nối lại', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    try {
+      bridge = { body: { ...BRIDGE, state: 'UNREACHABLE', waitingCount: 3 } };
+      const r = render(<SupportChatTab isAdmin onOpenBridge={onOpenBridge} />);
+      mounted.push(r);
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(alert(r.container)!.textContent).toContain('3 cuộc chat chờ chuyển');
+      bridge = { status: 500, body: {} };
+      await act(() => vi.advanceTimersByTimeAsync(40_000));
+      expect(alert(r.container)!.textContent).toContain('3 cuộc chat chờ chuyển');
+      expect(byText(alert(r.container)!, 'button', 'Nối lại')).not.toBeNull();
+      expect(r.container.textContent).toContain('Không tải được trạng thái cầu nối Zalo.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('báo đang kết nối mà không nhận được tin nhóm, hoặc còn lỗi: vẫn có dòng báo', async () => {

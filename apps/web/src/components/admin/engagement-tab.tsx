@@ -19,6 +19,7 @@ import { SideDrawer } from './side-drawer';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, INPUT_CLASS, LoadError, ToneBadge, ListSkeleton } from './ui';
 import { SeasonAdmin } from './season-admin';
 import { actionErrorText } from '@/lib/admin-error-text';
+import { settleWithin } from '@/lib/settle-within';
 
 // Tab Nhiệm vụ nằm trong First Load của /admin; màn Câu đố ít dùng nên nạp khi tab mở.
 const GameQuizAdmin = dynamic(() => import('./game-quiz-tab').then((m) => m.GameQuizAdmin), {
@@ -178,9 +179,15 @@ function EditMission({ item, onClose, onSaved }: { item: AdminMission; onClose: 
   const badPoints = pointsProblem(f.rewardPoints);
   const dirty = f.title.trim() !== item.title || f.description.trim() !== item.description || f.rewardPoints.trim() !== String(item.rewardPoints);
   const save = useMutation({
-    mutationFn: () => updateAdminMission(item.id, { title: f.title.trim(), description: f.description.trim(), rewardPoints: points }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['admin-missions'] });
+    // Chỉ gửi ô đã đổi: `item` có thể là bản cũ nếu danh sách chưa tải lại, gửi cả ba là kéo điểm thưởng về số cũ.
+    mutationFn: () =>
+      updateAdminMission(item.id, {
+        ...(f.title.trim() !== item.title && { title: f.title.trim() }),
+        ...(f.description.trim() !== item.description && { description: f.description.trim() }),
+        ...(f.rewardPoints.trim() !== String(item.rewardPoints) && { rewardPoints: points }),
+      }),
+    onSuccess: async () => {
+      await settleWithin(qc.invalidateQueries({ queryKey: ['admin-missions'] }));
       onSaved();
     },
     onError: (e) => setErr(actionErrorText(e)),

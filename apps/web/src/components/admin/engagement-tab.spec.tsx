@@ -96,7 +96,7 @@ describe('EngagementTab (nhiệm vụ, mùa, câu đố)', () => {
     await flush();
     const [call] = api.patches();
     expect(call!.url).toContain('/admin/engagement/missions/m-first');
-    expect(JSON.parse(String(call!.init!.body))).toEqual({ title: 'Đơn đầu tiên', description: 'Hoàn tất đơn đầu', rewardPoints: 40000 });
+    expect(JSON.parse(String(call!.init!.body))).toEqual({ rewardPoints: 40000 });
     expect(row.textContent).toContain('Đã lưu');
   });
 

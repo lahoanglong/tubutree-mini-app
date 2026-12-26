@@ -62,6 +62,16 @@ describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
     expect(window.location.hash).toBe(`#${id}`);
   });
 
+  it('API cấu hình hỏng: mục Nối Zalo vẫn mở được để nối lại hay tắt chat; mục khác báo lỗi', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { status: 500, body: {} } }).fn));
+    const c = await open('#noi-zalo');
+    expect(c.querySelector('#noi-zalo #bridge-h')).not.toBeNull();
+    pick(c, 'Bật/tắt');
+    await flush();
+    expect(c.querySelector('[data-feature-flags]')).toBeNull();
+    expect(c.textContent).toContain('Không tải được danh sách cấu hình.');
+  });
+
   it('mục lạ trên URL: rơi về Bật/tắt; đổi # khi đang xem thì đổi tab theo', async () => {
     const c = await open('#khong-co');
     expect(shownPanels(c)).toEqual(['bat-tat-tinh-nang']);

@@ -118,6 +118,19 @@ describe('Người dùng: một hàng tab con', () => {
     expect(byText(c, 'button', 'Xem trước gộp')).toBeNull();
   });
 
+  it('nhân viên CSKH vẫn bật và tắt được khách vãng lai', async () => {
+    const c = await open(false);
+    typeInto(c.querySelector('input[type="search"]'), '0944444444');
+    act(() => c.querySelector<HTMLFormElement>('form[role="search"]')!.requestSubmit());
+    await flush();
+    click(byText(c, 'button[aria-pressed="false"]', 'Khách vãng lai (7)'));
+    await flush();
+    expect(calls.at(-1)!.url).toMatch(/guests/);
+    click(byText(c, 'button[aria-pressed="true"]', 'Khách vãng lai (7)'));
+    await flush();
+    expect(byText(c, 'button[aria-pressed="false"]', 'Khách vãng lai (7)')).not.toBeNull();
+  });
+
   it('không có việc chờ thì tab không kèm số, khối Gộp nói rõ là trống', async () => {
     stub({ deletions: { body: [] }, cases: { body: [] } });
     const c = await open();

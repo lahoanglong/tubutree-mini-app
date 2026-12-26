@@ -10,7 +10,7 @@ import type {
 } from '../../web/src/lib/admin-client';
 import { test, expect, type MockApi } from './support/mock-api';
 
-/** Admin — tab "Chat CSKH": trạng thái cầu nối, mở hội thoại, trả lời. Mở thẳng `/admin?tab=supportChat`. */
+/** Admin: trạng thái cầu nối ở Cấu hình, mục Nối Zalo; mở hội thoại và trả lời ở tab "Chat CSKH". */
 
 const SCREENS = resolve(__dirname, '../../../docs/2026-10-23-q5/screens');
 
@@ -84,7 +84,7 @@ test.describe('Admin — Chat CSKH', () => {
       return m;
     });
 
-    await page.goto('/admin?tab=supportChat');
+    await page.goto('/admin?tab=config#noi-zalo');
 
     const state = page.locator('[data-bridge-state]');
     await expect(state).toHaveAttribute('data-bridge-state', 'CONNECTED', { timeout: 15_000 });
@@ -92,7 +92,9 @@ test.describe('Admin — Chat CSKH', () => {
     await expect(page.getByText('CSKH Tubu')).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Cho khách chat' })).toBeChecked();
 
+    await page.goto('/admin?tab=supportChat');
     await page.locator('[data-conv="c1"]').click();
+    await expect(page.locator('[data-bridge-alert], [data-bridge-state]')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: /#K7Q2 · Lan/ })).toBeVisible();
     await expect(page.locator('[data-msg="m1"]')).toContainText('cho mình hỏi đơn');
     await expect(page.locator('[data-msg="m1"] [data-forward="SENT"]')).toContainText('Đã chuyển vào Zalo');

@@ -218,7 +218,7 @@ function UsersPane({ isAdmin = true, onOpenOrder, onOpenUserOrders }: UsersTabPr
           maxLength={100}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1`}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-40 flex-1`}
         />
         <button type="submit" className={`${BTN_PRIMARY} whitespace-nowrap`}>
           Tìm
@@ -238,12 +238,12 @@ function UsersPane({ isAdmin = true, onOpenOrder, onOpenUserOrders }: UsersTabPr
         )}
         {isAdmin && <RowMenu label="Thêm" showLabel items={moreItems} />}
       </form>
-      {guests && (
+      {(guests || (!isAdmin && !!guestCount)) && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
-          <button type="button" aria-pressed onClick={() => showGuests(false)} className={chipClass(true)}>
+          <button type="button" aria-pressed={guests} onClick={() => showGuests(!guests)} className={chipClass(guests)}>
             Khách vãng lai{guestCount !== undefined && ` (${guestCount})`}
           </button>
-          <span>Lượt mở app chưa đăng nhập, không có SĐT; không tính vào số người dùng.</span>
+          {guests && <span>Lượt mở app chưa đăng nhập, không có SĐT; không tính vào số người dùng.</span>}
         </div>
       )}
       {exporting && <p role="status" className="text-sm text-stone-600">Đang xuất…</p>}
