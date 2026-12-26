@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { RETENTION_DEFAULT_DAYS, RETENTION_WINDOW_DAYS, type CustomerRetentionDto, type RetentionWindowDays } from '@tubutree/shared-types';
+import { RETENTION_DEFAULT_DAYS, type CustomerRetentionDto, type RetentionWindowDays } from '@tubutree/shared-types';
 import { BTN_LINK, ListSkeleton, LoadError, ToneBadge } from '@/components/admin/ui';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { formatVnd } from '@/lib/format-vnd';
@@ -97,30 +97,14 @@ function Body({ d, onOpenCoupons }: { d: CustomerRetentionDto; onOpenCoupons?: (
   );
 }
 
-/** Thẻ chỉ đọc "Giữ chân khách" ở trang Tổng quan chỉ số: khách cũ có dùng voucher không, Refill, đổi rác, voucher nào được dùng. Đổi kỳ 7/30/90 ngày bằng ba nút. */
-export function CustomerRetentionCard({ onOpen }: { onOpen?: (t: 'coupons') => void }) {
-  const [days, setDays] = useState<RetentionWindowDays>(RETENTION_DEFAULT_DAYS);
+/** Thẻ chỉ đọc "Giữ chân khách": khách cũ có dùng voucher không, Refill, đổi rác, voucher nào được dùng. Kỳ 7/30/90 ngày do nơi gọi chọn. */
+export function CustomerRetentionCard({ days = RETENTION_DEFAULT_DAYS, onOpen }: { days?: RetentionWindowDays; onOpen?: (t: 'coupons') => void }) {
   const q = useQuery({ queryKey: ['admin-customer-retention', days], queryFn: () => getCustomerRetention(days), placeholderData: keepPreviousData });
   return (
     <section aria-labelledby="customer-retention-title" className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card" aria-busy={q.isFetching || undefined}>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="customer-retention-title" className="m-0 font-display text-lg font-semibold text-stone-900">
-          Giữ chân khách
-        </h2>
-        <div role="group" aria-label="Kỳ xem" className="flex gap-1">
-          {RETENTION_WINDOW_DAYS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={days === n}
-              onClick={() => setDays(n)}
-              className={`min-h-11 min-w-11 rounded-full border px-3 text-xs font-medium ${days === n ? 'border-forest-700 bg-forest-700 text-white' : 'border-stone-300 bg-stone-0 text-stone-700'}`}
-            >
-              {n} ngày
-            </button>
-          ))}
-        </div>
-      </div>
+      <h2 id="customer-retention-title" className="m-0 mb-2 font-display text-lg font-semibold text-stone-900">
+        Giữ chân khách
+      </h2>
       {q.isLoading ? (
         <ListSkeleton label="Đang tải số liệu giữ chân khách" rows={3} className="h-12" />
       ) : q.isError || !q.data ? (

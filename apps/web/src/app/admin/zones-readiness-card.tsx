@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import type { ZoneLight, ZonesReadinessDto } from '@tubutree/shared-types';
-import { ListSkeleton, LoadError, NOTICE_CLASS, ToneBadge } from '@/components/admin/ui';
+import { LoadError, NOTICE_CLASS, ToneBadge } from '@/components/admin/ui';
+import { ReadinessRow } from './campaign-readiness-card';
 import { loadErrorText } from '@/lib/admin-error-text';
 import { setConfig } from '@/lib/admin-client';
 import { getZonesReadiness } from './zones-readiness-api';
@@ -107,25 +108,26 @@ function Body({ d }: { d: ZonesReadinessDto }) {
 }
 
 /**
- * Thẻ chỉ đọc "Sẵn sàng mở bán Thực phẩm và Hoa" ở trang Tổng quan: năm đèn Đạt/Chưa đạt (danh sách phường loại trừ, gian hàng food và flower, chủ gian hàng vào được Cổng người bán, từ 10 SKU mỗi khu, checkout đóng an toàn)
- * để chủ duyệt bật trong vài giây. Công tắc duy nhất là thử nghiệm nội bộ (không mở cho khách).
+ * Năm đèn mở bán Thực phẩm và Hoa (phường loại trừ, gian hàng, chủ gian hàng vào được Cổng người bán, từ 10 SKU mỗi khu, checkout đóng an toàn).
+ * Chỉ hiện khi còn đèn chưa đạt hoặc khu chưa mở cho khách. Công tắc duy nhất là thử nghiệm nội bộ (không mở cho khách).
  */
 export function ZonesReadinessCard() {
   const q = useQuery({ queryKey: ['admin-zones-readiness'], queryFn: getZonesReadiness });
+  if (q.isLoading) return null;
+  if (q.isError || !q.data) {
+    return (
+      <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
+        {`Không tải được điều kiện mở bán. ${loadErrorText(q.error)}`}
+      </LoadError>
+    );
+  }
+  const d = q.data;
+  const unmet = d.lights.filter((l) => !l.ok).length;
+  const open = d.flags.zonesEnabled && (d.flags.foodEnabled || d.flags.flowerEnabled);
+  if (d.ready && open) return null;
   return (
-    <section aria-labelledby="zones-readiness-title" className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card" aria-busy={q.isFetching || undefined}>
-      <h2 id="zones-readiness-title" className="m-0 mb-2 font-display text-lg font-semibold text-stone-900">
-        Sẵn sàng mở bán Thực phẩm và Hoa
-      </h2>
-      {q.isLoading ? (
-        <ListSkeleton label="Đang tải điều kiện mở bán" rows={5} className="h-12" />
-      ) : q.isError || !q.data ? (
-        <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
-          {`Không tải được điều kiện mở bán. ${loadErrorText(q.error)}`}
-        </LoadError>
-      ) : (
-        <Body d={q.data} />
-      )}
-    </section>
+    <ReadinessRow summary={`Mở bán Thực phẩm và Hoa: ${d.ready ? 'chưa mở cho khách' : `${unmet} mục chưa đạt`}`}>
+      <Body d={d} />
+    </ReadinessRow>
   );
 }

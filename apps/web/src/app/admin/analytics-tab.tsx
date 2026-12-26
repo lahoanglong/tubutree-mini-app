@@ -4,31 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import { getRetentionDaily } from '@/lib/admin-client';
 import { Ns1Card } from '@/components/admin/ns1-card';
 import { CohortRepeatCard, FunnelDailyCard } from '@/components/admin/analytics-snapshot-cards';
-import { BTN_SECONDARY, ScrollRegion } from '@/components/admin/ui';
+import { LoadError, ScrollRegion } from '@/components/admin/ui';
 import { formatDate } from '@/lib/format-date';
 
-export function AnalyticsTab({ onOpenReports }: { onOpenReports?: () => void } = {}) {
+/** Số giữ chân khách chốt mỗi đêm, trong tab "Khách quay lại" của Báo cáo. */
+export function AnalyticsTab() {
   const q = useQuery({ queryKey: ['admin-analytics-retention'], queryFn: () => getRetentionDaily(30) });
 
   if (q.isLoading) return <p className="text-sm text-stone-500">Đang tải…</p>;
-  if (q.isError) return <p className="text-sm text-danger-fg">Không tải được số liệu giữ chân khách.</p>;
+  if (q.isError) return <LoadError message="Không tải được số liệu giữ chân khách." onRetry={() => void q.refetch()} retrying={q.isFetching} />;
   const rows = q.data ?? [];
-  if (rows.length === 0) {
-    return (
-      <div>
-        <h2 className="font-display text-lg font-semibold text-stone-900">Giữ chân khách & chỉ số chính</h2>
-        <p className="mt-2 max-w-xl text-sm text-stone-500">
-          Chưa có số liệu. Hệ thống tính một lần mỗi đêm, sau 3 giờ sáng; từ lúc đó khách mới, khách quay lại và số đơn theo ngày sẽ hiện ở đây.
-          Trong lúc chờ, xem doanh thu và đơn hàng hiện có ở mục Báo cáo.
-        </p>
-        {onOpenReports && (
-          <button type="button" onClick={onOpenReports} className={`${BTN_SECONDARY} mt-3`}>
-            Mở Báo cáo
-          </button>
-        )}
-      </div>
-    );
-  }
+  if (rows.length === 0) return <p className="text-sm text-stone-500">Chưa có số liệu theo ngày. Tính mỗi đêm sau 3 giờ sáng.</p>;
   const latest = rows[rows.length - 1]!;
 
   return (

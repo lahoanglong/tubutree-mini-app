@@ -2,4 +2,3 @@
 // nên 13 tab gom thành 4 khối theo nghiệp vụ. Tab mở nhiều nhất (Đơn hàng) đi cùng hai tab nhẹ, không kéo theo mã Cấu hình.
 export { OrdersTab } from './orders-tab';
 export { ReturnsTab } from './returns-tab';
-export { DashboardTab } from './dashboard-tab';

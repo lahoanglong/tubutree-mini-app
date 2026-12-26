@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ZONE_FUNNEL_STEPS,
@@ -11,9 +10,8 @@ import {
   type ZoneFunnelStep,
 } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
-import { chipClass, ListSkeleton, LoadError, ScrollRegion } from '@/components/admin/ui';
+import { ListSkeleton, LoadError, ScrollRegion } from '@/components/admin/ui';
 import {
-  WINDOW_OPTIONS,
   formatCount,
   formatPct,
   ratioPct,
@@ -89,14 +87,14 @@ function ZoneRow({ row }: { row: ZoneFunnelRowDTO }) {
 }
 
 /**
- * Thẻ "Phễu mua theo khu" ở Tổng quan: số phiên tới từng bước (xem sản phẩm, thêm giỏ, chọn địa chỉ, đặt xong) của ba khu, kèm % đi tiếp từ
- * bước trước; bước rơi nhiều nhất của mỗi khu tô đỏ. Chỉ đọc, chỉ số đếm.
+ * Thẻ "Phễu mua theo khu": số phiên tới từng bước (xem sản phẩm, thêm giỏ, chọn địa chỉ, đặt xong) của ba khu, kèm % đi tiếp từ
+ * bước trước; bước rơi nhiều nhất của mỗi khu tô đỏ. Chỉ đọc, chỉ số đếm. `window` null = kỳ đang xem không có số theo khu.
  */
-export function ZoneCheckoutFunnelCard() {
-  const [win, setWin] = useState<LaunchWatchWindow>('d7');
+export function ZoneCheckoutFunnelCard({ window: win = 'd7' }: { window?: LaunchWatchWindow | null }) {
   const q = useQuery({
     queryKey: ['admin-zone-funnel', win],
-    queryFn: () => getZoneCheckoutFunnel(win),
+    queryFn: () => getZoneCheckoutFunnel(win!),
+    enabled: win !== null,
     staleTime: 60_000,
   });
   const rows = q.data?.rows ?? [];
@@ -107,34 +105,18 @@ export function ZoneCheckoutFunnelCard() {
       aria-busy={q.isFetching || undefined}
       className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="zone-funnel-title"
-          className="m-0 font-display text-lg font-semibold text-stone-900"
-        >
-          Phễu mua theo khu
-        </h2>
-        <div role="group" aria-label="Khoảng thời gian" className="flex gap-1.5">
-          {WINDOW_OPTIONS.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              aria-pressed={win === o.key}
-              onClick={() => setWin(o.key)}
-              className={chipClass(win === o.key)}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h2 id="zone-funnel-title" className="m-0 font-display text-lg font-semibold text-stone-900">
+        Phễu mua theo khu
+      </h2>
       <p className="m-0 mt-1 text-xs text-stone-500">
         Số phiên tới từng bước, % là tỉ lệ đi tiếp.
         {q.data?.hcmOnly === false ? '' : ' Thực phẩm, Hoa chỉ tính địa chỉ TP.HCM.'} Chưa gồm đơn khách
         không đăng nhập.
       </p>
       <div className="mt-2">
-        {q.isLoading ? (
+        {win === null ? (
+          <p className="m-0 text-sm text-stone-700">Chọn 72 giờ, 7 ngày hoặc 30 ngày để xem theo khu.</p>
+        ) : q.isLoading ? (
           <ListSkeleton label="Đang tải phễu theo khu" rows={3} className="h-12" />
         ) : q.isError || !q.data ? (
           <LoadError

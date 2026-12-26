@@ -985,7 +985,7 @@ for (const frame of FRAMES) {
       };
       await openReports();
       const tile = (label: string) => page.locator(`[data-kpi="${label}"] dd`);
-      const preset = (name: string) => page.getByRole('button', { name, exact: true });
+      const period = page.getByRole('combobox', { name: 'Kỳ xem' });
       const from = page.getByRole('textbox', { name: 'Từ ngày', exact: true });
       const to = page.getByRole('textbox', { name: 'Đến ngày', exact: true });
       /** Mọi ô số liệu của màn bằng số của API cho khoảng đó, đọc ngay lúc kiểm; lệch thì mở lại Báo cáo, chọn lại khoảng (`pick`) và đọc lại. */
@@ -1004,8 +1004,7 @@ for (const frame of FRAMES) {
       // Mặc định 30 ngày; các mốc nhanh 7, 30, 90 ngày: số bằng API và gồm đơn của spec (đọc từ DB theo mã E2EW13- và ngày giờ VN); dòng chú thích nói đúng ngày và số ngày.
       for (const [key, name, days] of [['r7', '7 ngày', 7], ['r30', '30 ngày', 30], ['r90', '90 ngày', 90]] as const) {
         const pickPreset = async () => {
-          await preset(name).click();
-          await expect(preset(name)).toHaveAttribute('aria-pressed', 'true');
+          await period.selectOption({ label: name });
         };
         await pickPreset();
         const fromKey = ymd(RANGES[key][0]);
@@ -1018,8 +1017,6 @@ for (const frame of FRAMES) {
         expect(t.orders, `${name}: số đơn gồm đơn của spec`).toBeGreaterThanOrEqual(mine.orders);
         expect(t.cancelled, `${name}: đơn huỷ gồm đơn của spec`).toBeGreaterThanOrEqual(mine.cancelled);
         await expect(page.getByText(new RegExp(`${escapeRe(dmy(RANGES[key][0]))} – ${escapeRe(dmy(0))} \\(${days} ngày\\)`))).toBeVisible();
-        await expect(from).toHaveValue(dmy(RANGES[key][0]));
-        await expect(to).toHaveValue(dmy(0));
         await expectCleanScreen(page, `bao-cao-${name}`);
         if (key === 'r7') await shot(page, 'bao-cao', '7-ngay');
       }
@@ -1027,11 +1024,12 @@ for (const frame of FRAMES) {
 
       // Tuỳ chọn: một ngày có đơn (đơn A, ngày -2) cho đúng số tiền của đơn.
       const pickDay = async () => {
+        await period.selectOption('custom');
         await paste(from, dmyDigits(-2));
         await paste(to, dmyDigits(-2));
         await expect(from).toHaveValue(dmy(-2));
         await expect(to).toHaveValue(dmy(-2));
-        await expect(preset('7 ngày')).toHaveAttribute('aria-pressed', 'false');
+        await expect(period).toHaveValue('custom');
       };
       await pickDay();
       const one = await expectTiles(ymd(-2), ymd(-2), 'một ngày tuỳ chọn', pickDay);
@@ -1070,6 +1068,7 @@ for (const frame of FRAMES) {
 
       // Kỳ trống: một tuần năm 2019 không có đơn nào. Mọi ô là 0, có câu "Không có đơn", không NaN, không chia cho 0.
       const pickEmpty = async () => {
+        await period.selectOption('custom');
         await paste(from, EMPTY.typedFrom);
         await paste(to, EMPTY.typedTo);
         await expect(from).toHaveValue('01/03/2019');
@@ -1079,7 +1078,9 @@ for (const frame of FRAMES) {
       expect([empty.revenue, empty.gmv, empty.orders, empty.cancelled, empty.partialRefund], 'kỳ trống: API trả toàn số 0').toEqual([0, 0, 0, 0, 0]);
       await expect(page.getByText('Không có đơn nào trong khoảng ngày này.')).toBeVisible();
       await expect(page.locator('tr[data-day]'), 'kỳ trống: không có dòng ngày nào').toHaveCount(0);
+      await page.getByRole('tab', { name: 'Nguồn khách' }).click();
       await expect(page.getByText('Không có khách mới nào trong khoảng ngày này.')).toBeVisible();
+      await page.getByRole('tab', { name: 'Doanh thu' }).click();
       await expectCleanScreen(page, 'bao-cao-ky-trong');
       await shot(page, 'bao-cao', 'ky-trong');
       const dl = page.waitForEvent('download', { timeout: 15_000 }).catch(() => null);
