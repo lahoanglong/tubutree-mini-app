@@ -17,7 +17,8 @@ interface ScreenViewsReport {
   screens: { screen: string; views: number; lastDay: string; roles: { role: string; views: number }[] }[];
 }
 
-const LABELS = new Map(ADMIN_SCREENS.map((s) => [s.key, s.label]));
+// Trang ảnh đã gộp vào Kiểm tra sản phẩm, nhưng lượt mở trước đó còn trong khoảng 30 ngày nên vẫn cần tên.
+const LABELS = new Map([...ADMIN_SCREENS.map((s) => [s.key, s.label] as const), ['catalog-wp-images', 'Bổ sung ảnh hàng loạt (trang cũ)'] as const]);
 const roleLabel = (role: string) => (role === 'ADMIN' ? 'Quản trị viên' : role === 'STAFF' ? 'Nhân viên' : role.replaceAll('_', ' ').replaceAll('+', ' + '));
 
 /** Màn quản trị nào được dùng, màn nào không: số lượt mở gộp theo vai, không có tên người. */

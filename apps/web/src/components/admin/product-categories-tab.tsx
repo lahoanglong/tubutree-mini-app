@@ -68,6 +68,8 @@ export function ProductCategoriesTab({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterBtn = useRef<HTMLButtonElement>(null);
   const [section] = useSection(PRODUCT_SECTIONS);
+  const [treeOpened, setTreeOpened] = useState(section === 'danh-muc');
+  if (section === 'danh-muc' && !treeOpened) setTreeOpened(true);
   const inbox = useOpsInbox().data;
   const inboxCount = (key: InboxKey) => inbox?.items.find((i) => i.key === key)?.count;
   const [editing, setEditing] = useState<string | null>(null);
@@ -160,24 +162,23 @@ export function ProductCategoriesTab({
     if (ok) mut.mutate({ mode });
   };
 
-  if (section === 'danh-muc') {
-    return (
-      <div className="space-y-4">
-        <h2 className="sr-only">Danh mục sản phẩm</h2>
-        <CategoryTreePanel
-          data={cats.data}
-          loading={cats.isLoading}
-          error={cats.isError ? catsErrorText : null}
-          onRetry={() => void cats.refetch()}
-          onChanged={refreshAfterTreeChange}
-        />
-        <PancakeCategoryHelper catName={catName} />
-        <p className="text-xs text-stone-600">Sản phẩm chưa có danh mục thì chưa hiện trong trang danh mục của Mini App.</p>
-      </div>
-    );
-  }
+  // Sang Món thì ẩn chứ không gỡ: tên đang gõ và lỗi máy chủ trả về muộn nằm trong panel, gỡ ra là mất.
+  const tree = treeOpened && (
+    <div hidden={section !== 'danh-muc'} className="space-y-4">
+      <h2 className="sr-only">Danh mục sản phẩm</h2>
+      <CategoryTreePanel
+        data={cats.data}
+        loading={cats.isLoading}
+        error={cats.isError ? catsErrorText : null}
+        onRetry={() => void cats.refetch()}
+        onChanged={refreshAfterTreeChange}
+      />
+      <PancakeCategoryHelper catName={catName} />
+      <p className="text-xs text-stone-600">Sản phẩm chưa có danh mục thì chưa hiện trong trang danh mục của Mini App.</p>
+    </div>
+  );
 
-  return (
+  const productList = section === 'mon' && (
     <div className="space-y-2">
       {dialog}
       <h2 className="sr-only">Sản phẩm</h2>
@@ -262,6 +263,7 @@ export function ProductCategoriesTab({
         <>
           {inlineMsg && <Notice tone={inlineMsg.ok ? 'success' : 'danger'} role={inlineMsg.ok ? 'status' : 'alert'}>{inlineMsg.text}</Notice>}
 
+          {cats.isError && !list.isError && <LoadError onRetry={() => void cats.refetch()}>{catsErrorText}</LoadError>}
           {list.isLoading && <ListSkeleton label="Đang tải danh sách sản phẩm" rows={5} className="h-14" />}
           {list.isError && (
             <p role="alert" className="text-sm text-danger-fg">
@@ -352,7 +354,6 @@ export function ProductCategoriesTab({
                   Mục này có mục con. Chọn một mục con để gán.
                 </p>
               )}
-              {cats.isError && <LoadError onRetry={() => void cats.refetch()}>{catsErrorText}</LoadError>}
             </div>
           )}
         </>
@@ -366,8 +367,14 @@ export function ProductCategoriesTab({
           onSaved={() => void refreshAfterTreeChange()}
         />
       )}
-
     </div>
+  );
+
+  return (
+    <>
+      {tree}
+      {productList}
+    </>
   );
 }
 

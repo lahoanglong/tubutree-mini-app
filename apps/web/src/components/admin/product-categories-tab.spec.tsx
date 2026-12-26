@@ -107,7 +107,23 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     expect(container.querySelector<HTMLInputElement>('input[aria-label="Chọn Xà phòng"]')!.checked).toBe(true);
   });
 
-  it('thanh gán danh mục chỉ hiện khi đã chọn món; danh mục tải lỗi thì nói ngay ở thanh đó kèm Thử lại', async () => {
+  it('đang gõ tên mục con ở Danh mục, sang Món rồi quay lại: ô nhập và chữ đang gõ còn nguyên, cây không lộ ra ở Món', async () => {
+    const { container } = setup();
+    await flush();
+    await openCategories();
+    click(container.querySelector('button[aria-label=\'Thêm mục con vào "Nhà bếp"\']'));
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label=\'Tên mục con mới của "Nhà bếp"\']');
+    typeInto(box(), 'Nồi chảo');
+    act(() => writeSection(null));
+    await flush();
+    expect(container.querySelector('input[type="search"]')).not.toBeNull();
+    expect(box()!.closest('[hidden]')).not.toBeNull();
+    await openCategories();
+    expect(box()!.value).toBe('Nồi chảo');
+    expect(box()!.closest('[hidden]')).toBeNull();
+  });
+
+  it('thanh gán danh mục chỉ hiện khi đã chọn món; danh mục tải lỗi thì báo ngay khi mở tab, một lần, kèm Thử lại', async () => {
     const m = mockFetch({
       '/admin/product-categories/products': { body: PAGE },
       '/admin/categories': { status: 503, body: { message: 'Máy chủ đang bận.' } },
@@ -118,9 +134,10 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     const { container } = r;
     await flush();
     expect(byText(container, 'button', 'Gán danh mục')).toBeNull();
+    expect(container.querySelector('[role="alert"]')!.textContent).toContain('Máy chủ đang bận.');
     click(container.querySelector('input[aria-label="Chọn Xà phòng"]'));
     expect(container.textContent).toContain('Đã chọn 1');
-    expect(container.querySelector('[role="alert"]')!.textContent).toContain('Máy chủ đang bận.');
+    expect(container.textContent!.split('Máy chủ đang bận.')).toHaveLength(2);
     const before = m.calls.filter((c) => c.url.endsWith('/admin/categories')).length;
     click(byText(container, 'button', 'Thử lại'));
     await flush();

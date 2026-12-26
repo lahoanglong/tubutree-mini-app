@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from '@/lib/query-client';
 import AdminPage from './page';
+import { searchTarget } from './admin-tabs';
 import { vnTodayKey } from '@/lib/admin-reports';
 import { isoToVnLocal } from '@/lib/admin-campaign-form';
 import { scopeAdminSearchesToUser } from '@/lib/admin-url-filters';
@@ -5460,6 +5461,12 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
         expect(here(), name).toBe(url);
       }
     }, 20_000);
+
+    it('chữ gõ nằm ngay trong tên mục thì mở tab đầu của mục, không nhảy sang tab con có từ khoá trùng', () => {
+      expect(searchTarget('catalogQuality', 'sản phẩm')).toEqual({ tab: 'catalogQuality', section: null });
+      expect(searchTarget('catalogQuality', 'thiếu ảnh')).toEqual({ tab: 'catalogQuality', section: 'thieu-anh' });
+      expect(searchTarget('config', 'cấu hình')).toEqual({ tab: 'config', section: null });
+    });
 
     it('nhân viên MARKETING: menu có Cặp Refill, vào thẳng tab đó, không thấy tab Món và Danh mục, không gọi API sản phẩm', async () => {
       mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };

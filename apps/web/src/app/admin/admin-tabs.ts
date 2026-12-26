@@ -94,10 +94,11 @@ const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: T
   ],
 };
 
-/** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
+/** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; chữ gõ nằm trong tên mục hoặc không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
 export function searchTarget(tab: Tab, query: string): { tab: Tab; section: string | null } {
   const q = fold(query.trim());
-  const hit = q.length < 4 ? undefined : SECTION_KEYWORDS[tab]?.find(([, words]) => fold(words).includes(q));
+  const isName = NAV_GROUPS.some((g) => g.items.some((i) => i.k === tab && fold(i.label).includes(q)));
+  const hit = q.length < 4 || isName ? undefined : SECTION_KEYWORDS[tab]?.find(([, words]) => fold(words).includes(q));
   return hit?.[0] ?? { tab, section: null };
 }
 
