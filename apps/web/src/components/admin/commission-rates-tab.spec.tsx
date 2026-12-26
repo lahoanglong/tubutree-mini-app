@@ -76,16 +76,96 @@ const bodyOf = (m: ReturnType<typeof mockFetch>, part: string) => {
   return c ? JSON.parse(String(c.init?.body)) : undefined;
 };
 
-describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
-  it('trạng thái tải → danh sách: tóm tắt thiếu %, biến thể chưa có %, giá sỉ theo tên bậc, nhãn đối tác/chặn CTV', async () => {
+/** Mở một mục trong nút "Thêm"; nội dung nằm trong ngăn kéo dựng ra `body`. */
+const openMore = async (container: HTMLElement, label: string) => {
+  click(container.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]'));
+  click([...document.body.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === label) ?? null);
+  await flush();
+  return document.body.querySelector<HTMLElement>('[role="dialog"]')!;
+};
+
+describe('Màn gọn: danh sách món lên đầu, việc hàng loạt vào nút "Thêm"', () => {
+  it('ngoài danh sách chỉ còn ô tìm, bộ lọc kèm số và nút "Thêm"; không form nào mở sẵn; giải thích một câu', async () => {
+    stub();
+    const { container } = mount(<CommissionRatesTab />);
+    await flush();
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('input[aria-label="% áp cho biến thể chưa có %"]')).toBeNull();
+    expect(byText(container, 'button', 'Chưa có % (2)')?.getAttribute('aria-pressed')).toBe('true');
+    expect(container.textContent).toContain('Để trống thì hưởng mức mặc định 8%, trần 50% (đổi ở Cấu hình, tab Đối tác).');
+    expect(container.textContent).not.toContain('10 nghĩa là 10%');
+    expect(container.textContent).not.toMatch(/CTV|CSV|SKU/);
+  });
+
+  it('"Thêm" có đủ bốn việc cũ; cách tính giữ đủ các ý của đoạn giải thích trước đây', async () => {
+    stub();
+    const { container } = mount(<CommissionRatesTab />);
+    await flush();
+    click(container.querySelector('button[aria-label="Thêm"]'));
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual([
+      'Áp một mức cho nhiều món',
+      'Nhập hoa hồng từ Excel',
+      'Nhập giá sỉ từ Excel',
+      'Cách tính hoa hồng',
+    ]);
+    click(container.querySelector('button[aria-label="Thêm"]'));
+    const text = (await openMore(container, 'Cách tính hoa hồng')).textContent!;
+    for (const part of ['số tiền khách trả', '10 nghĩa là 10%', 'mức mặc định 8%', 'gian hàng đối tác', '0%', 'Trần mỗi loại hàng là 50%']) expect(text).toContain(part);
+  });
+
+  it('không còn món Tubu nào thiếu %: mở "Áp một mức" thì nói rõ, không có ô nhập', async () => {
+    stub({}, { ...PAGE, summary: { missing: 0, missingTubu: 0 } });
+    const { container } = mount(<CommissionRatesTab />);
+    await flush();
+    const dialog = await openMore(container, 'Áp một mức cho nhiều món');
+    expect(dialog.textContent).toContain('Mọi loại hàng Tubu đang bán đã có % riêng.');
+    expect(dialog.querySelector('input')).toBeNull();
+  });
+
+  it('đang ghi thì không đóng được ngăn, để kết quả không mất và không gửi lại lần hai', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const m = stub();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('fill-missing')) {
+          await held;
+          return new Response(JSON.stringify({ updated: 1, affiliateRate: 10 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return m.fn(url, init);
+      }),
+    );
+    const { container } = mount(<CommissionRatesTab />);
+    await flush();
+    const dialog = await openMore(container, 'Áp một mức cho nhiều món');
+    typeInto(dialog.querySelector('input'), '10');
+    click(byText(dialog, 'button', 'Áp dụng'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    click(dialog.querySelector('button[aria-label="Đóng"]'));
+    await flush();
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    release();
+    await flush();
+    await flush();
+    expect(dialog.textContent).toContain('Đã đặt 10% cho 1 biến thể.');
+    click(dialog.querySelector('button[aria-label="Đóng"]'));
+    await flush();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe('CommissionRatesTab (Mức hoa hồng, D1-01)', () => {
+  it('trạng thái tải → danh sách: tóm tắt thiếu %, biến thể chưa có %, giá sỉ theo tên bậc, nhãn đối tác/chặn cộng tác viên', async () => {
     const m = stub();
     const { container } = mount(<CommissionRatesTab />);
     expect(container.textContent).toContain('Đang tải…');
     await flush();
     const t = container.textContent ?? '';
-    expect(t).toContain('2 biến thể đang bán chưa có % riêng');
-    expect(t).toContain('Mức mặc định khi để trống: 8%');
-    expect(t).toContain('10 nghĩa là 10%');
+    expect(t).toContain('Chưa có % (2)');
+    expect(t).toContain('mức mặc định 8%');
     expect(container.querySelectorAll('[data-commission-product]')).toHaveLength(2);
     const rows = container.querySelectorAll<HTMLElement>('[data-commission-variation]');
     // NULL hiện tỉ lệ hiệu lực: hàng Tubu theo mức mặc định 8%, hàng đối tác 0đ.
@@ -94,7 +174,7 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
     expect(rows[0]!.textContent).toContain('Giá sỉ: Vàng 80.000');
     expect(rows[1]!.textContent).toContain('7,5%');
     expect(t).toContain('Gian hàng đối tác');
-    expect(t).toContain('Chặn CTV — luôn 0đ');
+    expect(t).toContain('Chặn cộng tác viên: luôn 0đ');
     // Mặc định lọc "chỉ chưa có %".
     expect(m.calls.some((c) => c.url.includes('/admin/commission-rates?') && c.url.includes('missing=1'))).toBe(true);
   });
@@ -211,7 +291,7 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
     expect(card.textContent).toContain('≈ 10.000');
     expect(container.textContent).not.toContain('Không còn sản phẩm nào thiếu % hoa hồng.');
 
-    click(byText(container, 'button', 'Chỉ SP còn biến thể chưa có %'));
+    click(byText(container, 'button', /^Chưa có %/));
     await flush();
     expect(container.querySelector('[data-commission-product]')).toBeNull();
   });
@@ -221,7 +301,6 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
     const { container } = mount(<CommissionRatesTab />);
     await flush();
     expect(container.textContent).toContain('Không còn sản phẩm nào thiếu % hoa hồng.');
-    expect(container.textContent).toContain('Mọi biến thể đang bán đã có %');
     mounted.forEach((x) => x.unmount());
     mounted = [];
 
@@ -258,8 +337,9 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
 
   it('áp cho biến thể chưa có %: hỏi xác nhận kèm số biến thể, huỷ thì không gọi, đồng ý thì POST', async () => {
     const m = stub({ '/admin/commission-rates/fill-missing': { body: { updated: 1, affiliateRate: 10 } } });
-    const { container } = mount(<CommissionRatesTab />);
+    const view = mount(<CommissionRatesTab />);
     await flush();
+    const container = await openMore(view.container, 'Áp một mức cho nhiều món');
     typeInto(container.querySelector('input[aria-label="% áp cho biến thể chưa có %"]'), '10');
     click(byText(container, 'button', 'Áp dụng'));
     await flush();
@@ -281,8 +361,9 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
       '/import/preview': { body: PREVIEW },
       '/import/apply': { body: { updated: 1, unchanged: 0, notFound: ['ZZZ'] } },
     });
-    const { container } = mount(<CommissionRatesTab />);
+    const view = mount(<CommissionRatesTab />);
     await flush();
+    const container = await openMore(view.container, 'Nhập hoa hồng từ Excel');
     const ta = container.querySelector('textarea[aria-label="Nội dung CSV sku,% hoa hồng"]');
     typeInto(ta, 'NRC-500,10\nZZZ,5');
     click(byText(container, 'button', 'Xem trước'));
@@ -299,7 +380,7 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
     await flush();
     click(byText(container, 'button', 'Áp dụng 1 dòng'));
     await flush();
-    expect(confirmDialog()?.textContent).toContain('bỏ qua 1 SKU không khớp');
+    expect(confirmDialog()?.textContent).toContain('bỏ qua 1 mã hàng không khớp');
     answerConfirm(true);
     await flush();
     expect(bodyOf(m, '/import/apply')).toEqual({ csv: 'NRC-500,10\nZZZ,5' });
@@ -309,8 +390,9 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
 
   it('CSV còn dòng lỗi → nút áp dụng bị khoá, báo phải sửa file', async () => {
     stub({ '/import/preview': { body: { ...PREVIEW, blocking: 1, canApply: false, counts: { ...PREVIEW.counts, INVALID: 1 } } } });
-    const { container } = mount(<CommissionRatesTab />);
+    const view = mount(<CommissionRatesTab />);
     await flush();
+    const container = await openMore(view.container, 'Nhập hoa hồng từ Excel');
     typeInto(container.querySelector('textarea[aria-label="Nội dung CSV sku,% hoa hồng"]'), 'X,abc');
     click(byText(container, 'button', 'Xem trước'));
     await flush();
@@ -333,9 +415,10 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
       '/admin/dealer-prices/import/preview': { body: preview },
       '/admin/dealer-prices/import': { body: { tierId: 't_gold', updated: 1, unchanged: 0, skipped: 1, notFound: ['ZZZ'] } },
     });
-    const { container } = mount(<CommissionRatesTab />);
+    const view = mount(<CommissionRatesTab />);
     await flush();
-    const csv = 'NRC-500;185.000\nZZZ;100.000';
+    const container = await openMore(view.container, 'Nhập giá sỉ từ Excel');
+    const csv ='NRC-500;185.000\nZZZ;100.000';
     typeInto(container.querySelector('textarea[aria-label="Nội dung CSV sku,giá sỉ"]'), csv);
     click(byText(container, 'button', 'Xem trước giá sỉ'));
     expect(container.textContent).toContain('Chọn bậc đại lý trước.');
@@ -350,7 +433,7 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
 
     click(byText(container, 'button', 'Ghi 1 giá sỉ'));
     await flush();
-    expect(confirmDialog()?.textContent).toContain('bỏ qua 1 SKU không khớp');
+    expect(confirmDialog()?.textContent).toContain('bỏ qua 1 mã hàng không khớp');
     answerConfirm(true);
     await flush();
     const apply = m.calls.find((c) => c.url.endsWith('/admin/dealer-prices/import'));
@@ -370,8 +453,9 @@ describe('CommissionRatesTab (Hoa hồng & giá sỉ, D1-01)', () => {
         },
       },
     });
-    const { container } = mount(<CommissionRatesTab />);
+    const view = mount(<CommissionRatesTab />);
     await flush();
+    const container = await openMore(view.container, 'Nhập giá sỉ từ Excel');
     selectValue(container.querySelector('select[aria-label="Bậc đại lý"]'), 't_gold');
     typeInto(container.querySelector('textarea[aria-label="Nội dung CSV sku,giá sỉ"]'), 'NRC-500,185');
     click(byText(container, 'button', 'Xem trước giá sỉ'));

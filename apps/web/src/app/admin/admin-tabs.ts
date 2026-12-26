@@ -78,11 +78,14 @@ export function configSectionForQuery(query: string): ConfigSectionId | null {
   return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
 }
 
+/** `under`: tab nằm chung mục menu với tab kia (hàng tab ở đầu màn). Người xem không có quyền tab kia thì mục menu dẫn thẳng vào tab này. */
+type TabItem = NavItem<Tab> & { under?: Tab };
+
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
  * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ. Mỗi mục chỉ nằm ở một nhóm: "Hay dùng" không chép mục của nhóm khác.
  */
-const NAV_GROUPS: NavGroup<Tab>[] = [
+const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Hay dùng',
     items: [
@@ -152,8 +155,8 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
       { k: 'dealerClaims', label: 'Thưởng đại lý' },
       { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
       { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
-      { k: 'commissionRates', label: 'Hoa hồng & giá sỉ' },
-      { k: 'payouts', label: 'Thuế TNCN hoa hồng' },
+      { k: 'commissionRates', label: 'Hoa hồng', keywords: 'mức hoa hồng & giá sỉ đại lý phần trăm cộng tác viên ctv nhập excel csv' },
+      { k: 'payouts', label: 'Thuế hoa hồng', under: 'commissionRates', keywords: 'thuế tncn hoa hồng thuế thu nhập cá nhân khấu trừ mã số thuế mst cccd lệnh rút ngân hàng cũ lịch sử chi hoa hồng' },
       { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
       { k: 'merchantFulfilment', label: 'Đơn đối tác & đối soát' },
       { k: 'storefronts', label: 'Gian hàng' },
@@ -187,6 +190,22 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
 ];
 export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
+
+const tabItem = (k: string) => TABS.find((t) => t.k === k);
+const childrenOf = (k: string) => TABS.filter((t) => t.under === k);
+
+/** Mục menu sáng khi đang xem `tab`: tab gộp thì là mục chung, miễn người xem mở được mục đó. */
+export function menuKeyOf(tab: Tab, allowed: ReadonlySet<Tab>): Tab {
+  const parent = tabItem(tab)?.under;
+  return parent && allowed.has(parent) ? parent : tab;
+}
+
+/** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. */
+export function tabForQuery(k: Tab, query: string): Tab {
+  const q = fold(query.trim());
+  const has = (t: TabItem | undefined) => !!t && fold(`${t.label} ${t.keywords ?? ''}`).includes(q);
+  return has(tabItem(k)) ? k : (childrenOf(k).find(has)?.k ?? k);
+}
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
 type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
@@ -335,9 +354,14 @@ export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
+  // Mục chung mang thêm từ khoá của các tab gộp để ô "Tìm mục" vẫn ra; tab gộp đứng một mình thì mang tên mục chung.
+  const menuItem = ({ under, ...i }: TabItem): NavItem<Tab> =>
+    under
+      ? { ...i, label: tabItem(under)?.label ?? i.label }
+      : { ...i, keywords: [i.keywords, ...childrenOf(i.k).filter((c) => allowed.has(c.k)).map((c) => c.keywords)].filter(Boolean).join(' ') || undefined };
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items.filter((i) => allowed.has(i.k) && menuKeyOf(i.k, allowed) === i.k).flatMap((i): NavItem<NavKey>[] => [menuItem(i), ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -401,7 +425,12 @@ export function adminTabs(noel: NoelTabState, forMenu = false): ReadonlySet<Tab>
   return noel === 'on' || (noel === 'loading' && !forMenu) ? ALL_TABS : ALL_TABS_WITHOUT_NOEL;
 }
 
-/** Tab đầu tiên (theo thứ tự thanh bên) mà người xem được phép mở; nơi rơi về khi URL xin tab bị cấm. */
-export function firstAllowedTab(allowed: ReadonlySet<Tab>): Tab {
+/** Tab đầu tiên (theo thứ tự thanh bên) mà người xem được phép mở. */
+function firstAllowedTab(allowed: ReadonlySet<Tab>): Tab {
   return TABS.find((t) => allowed.has(t.k))?.k ?? DEFAULT_TAB;
+}
+
+/** Nơi mở khi `tab` bị cấm: tab gộp chung mục mà người xem mở được (kế toán nhận link Mức hoa hồng thì vào Thuế), không có thì tab đầu tiên. */
+export function fallbackTab(tab: Tab, allowed: ReadonlySet<Tab>): Tab {
+  return childrenOf(tab).find((t) => allowed.has(t.k))?.k ?? firstAllowedTab(allowed);
 }

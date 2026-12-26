@@ -20,6 +20,7 @@ import { firstAttentionPart } from '@/lib/external-claims';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
+import { CommissionTabs } from './_tabs/commission-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
@@ -40,7 +41,7 @@ import {
   noelTabState,
   adminTabs,
   staffTabs,
-  firstAllowedTab,
+  fallbackTab, menuKeyOf, tabForQuery,
   isWasteInboxKey,
   WASTE_INBOX_SEEDS,
   adminNavGroups,
@@ -244,7 +245,7 @@ export default function AdminPage() {
     if (role !== 'ADMIN' && !(role === 'STAFF' && accessQ.data)) return;
     const allowedTabs: ReadonlySet<Tab> = role === 'ADMIN' ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
     if (allowedTabs.has(tab) || readUrlState().tab !== tab) return;
-    writeUrlState(firstAllowedTab(allowedTabs), '', '');
+    writeUrlState(fallbackTab(tab, allowedTabs), '', '');
   }, [initialized, status, role, accessQ.data, noel, tab]);
 
   const setTab = (t: Tab) => {
@@ -455,7 +456,7 @@ export default function AdminPage() {
   const isAdmin = role === 'ADMIN';
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
   const groups = adminNavGroups(isAdmin ? adminTabs(noel, true) : allowed, isAdmin, accessQ.data?.staffPermissions ?? []);
-  const active: Tab = allowed.has(tab) ? tab : firstAllowedTab(allowed);
+  const active: Tab = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
@@ -477,14 +478,12 @@ export default function AdminPage() {
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
-          active={active}
-          onSelect={(k) => {
-            if (isTabKey(k)) setTab(k);
-          }}
+          active={menuKeyOf(active, allowed)}
+          onSelect={(k) => { if (isTabKey(k)) setTab(k); }}
           onSearchSelect={(k, query) => {
             const section = k === 'config' ? configSectionForQuery(query) : null;
             if (section) openConfig(section);
-            else if (isTabKey(k)) setTab(k);
+            else if (isTabKey(k)) setTab(tabForQuery(k, query));
           }}
           onIntent={(k) => {
             if (isTabKey(k)) preloadTab(k);
@@ -493,6 +492,7 @@ export default function AdminPage() {
           badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
+          <CommissionTabs active={active} allowed={allowed} onSelect={setTab} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
@@ -508,7 +508,7 @@ export default function AdminPage() {
           {active === 'externalClaims' && <ExternalClaimsTab key={externalSeed?.n ?? 0} seed={externalSeed} isAdmin={isAdmin} meId={user?.id} canAct={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH')} />}
           {active === 'supportChat' && <SupportChatTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
           {active === 'community' && <CommunityModerationTab key={communitySeed?.n ?? 0} initialView={communitySeed?.view} isAdmin={isAdmin} />}
-          {active === 'payouts' && <PayoutAdminTab canReview={isAdmin} />}
+          {active === 'payouts' && <PayoutAdminTab canReview={isAdmin} standalone={!allowed.has('commissionRates')} />}
           {active === 'customerRefunds' && <CustomerRefundsTab meId={user?.id} isAdmin={isAdmin} phoneMasked={!(isAdmin || (accessQ.data?.staffPermissions ?? []).some((p) => p === 'CSKH' || p === 'KHO'))} />}
           {active === 'orders' && <OrdersMssBanner url={publicCfg.adminOrdersMssUrl} />}
           {active === 'orders' && (

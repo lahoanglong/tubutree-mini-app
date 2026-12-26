@@ -74,7 +74,7 @@ const GUIDE_HREF: Record<GuideInboxKey, string> = {
 const isGuideKey = (k: InboxKey): k is GuideInboxKey => k in GUIDE_HREF;
 export type TabInboxKey = Exclude<InboxKey, GuideInboxKey>;
 
-/** Hai thẻ lệnh rút cũ cùng mở tab "Thuế TNCN hoa hồng": mỗi thẻ phải mở đúng hàng nó đếm, ADMIN mặc định đứng ở hàng chờ duyệt. */
+/** Hai thẻ lệnh rút cũ cùng mở tab Thuế của mục Hoa hồng: mỗi thẻ phải mở đúng hàng nó đếm, ADMIN mặc định đứng ở hàng chờ duyệt. */
 const PAYOUT_FILTER: Partial<Record<InboxKey, AdminPayoutStatus>> = { payouts: 'REQUESTED', payoutsToPay: 'APPROVED' };
 const LEGACY_ONLY: ReadonlySet<InboxKey> = new Set<InboxKey>(['payouts', 'payoutsToPay']);
 /** Cùng lý do với hai thẻ thưởng đại lý: thẻ chờ chi phải mở hàng đã duyệt, không phải hàng chờ duyệt. */

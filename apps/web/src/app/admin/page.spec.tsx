@@ -599,13 +599,13 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(49);
+    expect(items).toHaveLength(48);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
     expect(group('Đại lý và đối tác')).toEqual(
-      expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng & giá sỉ', 'Đại lý & công nợ', 'Gian hàng']),
+      expect.arrayContaining(['Lịch sử giá đại lý', 'Hoa hồng', 'Đại lý & công nợ', 'Gian hàng']),
     );
     expect(group('Bán hàng')).toContain('Kiểm tra catalog');
     expect(group('Bán hàng')).toContain('Xếp kệ');
@@ -720,6 +720,12 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       ['Sức khoẻ hệ thống', 'opsHealth'],
       // "Cấu hình" đứng nhóm đầu và có các chữ này trong từ khoá: mục mang đúng tên vẫn phải được chọn trước.
       ['hoa hồng', 'commissionRates'],
+      // Hai mục cũ nay là hai tab của mục "Hoa hồng": gõ tên cũ hay chữ riêng của tab nào thì mở đúng tab đó.
+      ['Hoa hồng & giá sỉ', 'commissionRates'],
+      ['giá sỉ', 'commissionRates'],
+      ['Thuế TNCN hoa hồng', 'payouts'],
+      ['thuế', 'payouts'],
+      ['thu nhập cá nhân', 'payouts'],
       ['đối tác', 'merchantProducts'],
     ] as const) {
       typeInto(search, name);
@@ -3972,10 +3978,74 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
       'Đổi rác',
       'Thưởng đại lý',
       'Đại lý & công nợ',
-      'Thuế TNCN hoa hồng',
+      'Hoa hồng',
       'Đơn đối tác & đối soát',
     ]);
     expect(mocks.refundsCalls).toBeGreaterThan(0);
+  });
+
+  describe('mục "Hoa hồng" gộp Mức hoa hồng và Thuế', () => {
+    const strip = (c: HTMLElement) => c.querySelector('[role="tablist"][aria-label="Mục Hoa hồng"]');
+    const current = (c: HTMLElement) => c.querySelector('nav[aria-label="Mục quản trị"] button[aria-current="page"]')?.textContent;
+    const menuButton = (c: HTMLElement) => [...c.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hoa hồng')!;
+    const clicked = (c: HTMLElement, label: string) => act(() => [...strip(c)!.querySelectorAll('button')].find((b) => b.textContent === label)!.click());
+
+    it('ADMIN: bấm mục mở Mức hoa hồng; đổi tab thì URL theo khoá cũ, mục menu vẫn sáng, tiêu điểm còn ở hàng tab', async () => {
+      const { container } = await mount();
+      act(() => (menuButton(container) as HTMLElement).click());
+      await flush();
+      expect(window.location.search).toBe('?tab=commissionRates');
+      expect([...strip(container)!.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Mức hoa hồng', 'Thuế']);
+      const row = strip(container);
+      clicked(container, 'Thuế');
+      await flush();
+      expect(window.location.search).toBe('?tab=payouts');
+      expect(current(container)).toBe('Hoa hồng');
+      expect(strip(container)).toBe(row);
+      expect(strip(container)!.querySelector('[aria-selected="true"]')!.textContent).toBe('Thuế');
+    });
+
+    it('ADMIN: link cũ ?tab=payouts mở thẳng tab Thuế', async () => {
+      window.history.replaceState(null, '', '/admin?tab=payouts');
+      const { container } = await mount();
+      expect(strip(container)!.querySelector('[aria-selected="true"]')!.textContent).toBe('Thuế');
+      expect(current(container)).toBe('Hoa hồng');
+    });
+
+    it('KE_TOAN: bấm mục vào thẳng Thuế, không có hàng tab, không lộ lối sang Mức hoa hồng', async () => {
+      asStaff(['KE_TOAN']);
+      const { container } = await mount();
+      act(() => (menuButton(container) as HTMLElement).click());
+      await flush();
+      expect(window.location.search).toBe('?tab=payouts');
+      expect(strip(container)).toBeNull();
+      expect(container.textContent).not.toContain('Mức hoa hồng');
+      expect([...container.querySelectorAll('h2')].map((h) => h.textContent)).toContain('Thuế');
+    });
+
+    it('KE_TOAN mở link ?tab=commissionRates của chủ gửi: sang tab Thuế, URL sửa theo, không gọi API mức hoa hồng', async () => {
+      asStaff(['KE_TOAN']);
+      const api = mockFetch({});
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      try {
+        window.history.replaceState(null, '', '/admin?tab=commissionRates');
+        await mount();
+        await flush();
+        expect(window.location.search).toBe('?tab=payouts');
+        expect(api.calls.some((c) => c.url.includes('/admin/commission-rates'))).toBe(false);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('MARKETING không có quyền cả hai: không thấy mục, link cũ rơi về mục đầu', async () => {
+      asStaff(['MARKETING']);
+      window.history.replaceState(null, '', '/admin?tab=commissionRates');
+      const { container } = await mount();
+      await flush();
+      expect(navItems(container)).not.toContain('Hoa hồng');
+      expect(window.location.search).toBe('');
+    });
   });
 
   it('tab Chiến dịch: ADMIN và nhân viên MARKETING mở được bằng ?tab=campaigns (tải danh sách /admin/campaigns); nhân viên CSKH thì không thấy mục và URL rơi về tab đầu', async () => {
@@ -4109,7 +4179,7 @@ describe('admin/page — nhóm việc MARKETING và KE_TOAN (D1-05)', () => {
 
   it('KE_TOAN mở link ?tab=config hay ?tab=coupons: rơi về mục đầu, không hiện cấu hình', async () => {
     asStaff(['KE_TOAN']);
-    for (const tab of ['config', 'coupons', 'users', 'commissionRates']) {
+    for (const tab of ['config', 'coupons', 'users']) {
       window.history.replaceState(null, '', `/admin?tab=${tab}`);
       const r = await mount();
       expect(r.container.textContent).not.toContain('Tất cả tham số');
@@ -4538,7 +4608,7 @@ describe('admin/page — trạng thái hoàn tiền thật của đơn', () => {
 });
 
 describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần xử lý" (launch review D1-08, D1-17)', () => {
-  it('thẻ lệnh rút cũ đã duyệt chờ "Đã chi" mở tab Thuế TNCN hoa hồng', async () => {
+  it('thẻ lệnh rút cũ đã duyệt chờ "Đã chi" mở tab Thuế của mục Hoa hồng', async () => {
     const { container } = await mount();
     const card = container.querySelector('[data-inbox="payoutsToPay"]')!;
     expect(card.textContent).toContain('Lệnh rút ngân hàng cũ chờ chi');
@@ -4932,10 +5002,11 @@ describe('admin/page — UAT ui-admin-2', () => {
   });
 
   describe('D7-23: tên tab đúng chức năng', () => {
-    it('tab thuế và lệnh rút cũ tên là "Thuế TNCN hoa hồng", không "Rút tiền CTV"; "Nhiệm vụ & quà đổi điểm" đổi thành "Nhiệm vụ"', async () => {
+    it('thuế và lệnh rút cũ nằm trong mục "Hoa hồng", không "Rút tiền CTV"; "Nhiệm vụ & quà đổi điểm" đổi thành "Nhiệm vụ"', async () => {
       const { container } = await mount();
       const items = [...container.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].map((b) => b.textContent);
-      expect(items).toContain('Thuế TNCN hoa hồng');
+      expect(items).toContain('Hoa hồng');
+      expect(items.filter((i) => /thuế/i.test(i ?? ''))).toEqual([]);
       expect(items).not.toContain('Yêu cầu rút tiền');
       expect(items).not.toContain('Rút tiền CTV');
       expect(items).toContain('Nhiệm vụ');

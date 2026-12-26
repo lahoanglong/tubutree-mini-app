@@ -47,7 +47,7 @@ const TABS: [string, () => ReactElement, string][] = [
   ['Nhiệm vụ', () => <EngagementTab />, 'Đang tải danh sách nhiệm vụ'],
   ['Đơn đối tác', () => <MerchantFulfilmentTab isAdmin />, 'Đang tải tổng quan đơn đối tác'],
   ['Báo cáo doanh thu', () => <ReportsRevenueSection range={{ from: '2026-11-01', to: '2026-11-07' }} />, 'Đang tải báo cáo doanh thu'],
-  ['Lệnh rút', () => <PayoutAdminTab />, 'Đang tải danh sách lệnh rút'],
+  ['Thuế hoa hồng', () => <PayoutAdminTab />, 'Đang tải báo cáo thuế'],
   ['Đánh giá', () => <ReviewsTab />, 'Đang tải đánh giá'],
   ['Sự kiện cộng đồng', () => <EventsPanel />, 'Đang tải danh sách sự kiện'],
   ['Chi tiết yêu cầu đổi rác', () => <WasteRequestDetail id="w1" isAdmin onClose={() => {}} />, 'Đang tải yêu cầu'],

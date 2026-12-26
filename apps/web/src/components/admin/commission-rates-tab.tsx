@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { importDealerPrices, listDealerTiers, previewDealerPrices, type DealerPriceImportStatus, type DealerPricePreview } from '@/lib/admin-client';
 import {
@@ -22,6 +22,8 @@ import { formatVnd } from '@/lib/shop-client';
 import { useConfirm } from './confirm-dialog';
 import { DealerTierSelect } from './dealer-tier-select';
 import { useDebounced } from './search-picker';
+import { SideDrawer } from './side-drawer';
+import { RowMenu } from '@/app/merchant/row-menu';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS, INPUT_CLASS, Notice, ToneBadge, chipClass } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { settleWithin } from '@/lib/settle-within';
@@ -31,30 +33,15 @@ import { useLockedMutation } from '@/components/game/use-locked-mutation';
 const LIST_KEY = ['admin-commission-rates'] as const;
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? actionErrorText(e) : fallback);
 
+type Panel = 'fill' | 'rateImport' | 'dealerImport' | 'help';
+
 /**
- * "Hoa hồng & giá sỉ" (D1-01, D3-01, D1-06): % hoa hồng CTV từng biến thể — nguồn duy nhất của hoa hồng, hàng đồng bộ từ
- * Pancake không mang % nên biến thể chưa đặt hưởng mức mặc định (affiliate.default_rate_pct) — và nhập giá sỉ theo bậc đại lý (API có sẵn, trước đây
- * không màn nào gọi). Không tự đặt mức nào: mọi mức do admin chọn.
+ * Tab "Mức hoa hồng" của mục Hoa hồng (D1-01, D3-01, D1-06): % hoa hồng cộng tác viên từng biến thể — nguồn duy nhất của hoa hồng, hàng đồng bộ từ
+ * Pancake không mang % nên biến thể chưa đặt hưởng mức mặc định (affiliate.default_rate_pct). Việc hàng loạt (áp một mức, nhập Excel, nhập giá sỉ theo
+ * bậc đại lý) nằm trong nút "Thêm". Không tự đặt mức nào: mọi mức do admin chọn.
  */
 export function CommissionRatesTab() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-display text-lg font-semibold text-stone-900">Hoa hồng & giá sỉ</h2>
-        <p className="mt-1 text-sm text-stone-600">
-          % hoa hồng CTV tính trên số tiền khách trả cho từng dòng hàng: <strong>10 nghĩa là 10%</strong>. Để trống % thì dòng đó hưởng
-          <strong> mức mặc định</strong> (đổi ở Cấu hình, tab Đối tác, thẻ &quot;Hoa hồng cộng tác viên và hạn xử lý của đối tác&quot;); hàng gian hàng đối tác để trống
-          thì 0đ. Đặt 0% khi cố ý không trả hoa hồng.
-        </p>
-      </div>
-      <RateList />
-      <RateCsvImport />
-      <DealerPriceImport />
-    </div>
-  );
-}
-
-function RateList() {
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [typed, setTyped] = useState('');
   const [missingOnly, setMissingOnly] = useState(true);
   const q = useDebounced(typed.trim(), 300);
@@ -96,41 +83,73 @@ function RateList() {
   }, [shownProducts]);
   const onSaved = (p: CommissionProduct) => setKept((m) => new Map(m).set(p.id, p));
 
-  return (
-    <section aria-label="% hoa hồng theo sản phẩm" className="space-y-3">
-      {first && (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-          <span className={first.summary.missing > 0 ? 'font-semibold text-warning-fg' : 'text-success-fg'}>
-            {first.summary.missing > 0
-              ? `${first.summary.missing} biến thể đang bán chưa có % riêng`
-              : 'Mọi biến thể đang bán đã có %'}
-          </span>
-          <span className="text-xs text-stone-600">Mức mặc định khi để trống: {formatRate(first.defaultRate)}</span>
-          <span className="text-xs text-stone-500">Trần mỗi biến thể: {formatRate(maxRate)} (đổi ở Cấu hình, tab Đối tác)</span>
-        </div>
-      )}
-      {first && <FillMissing missingTubu={first.summary.missingTubu} maxRate={maxRate} />}
+  const closePanel = () => setPanel(null);
 
-      <div className="flex flex-wrap items-center gap-2">
+  return (
+    <section aria-label="Mức hoa hồng theo sản phẩm" className="flex flex-col gap-2">
+      <h2 className="sr-only">Mức hoa hồng</h2>
+      <div className="flex items-center gap-2">
         <input
           type="search"
-          aria-label="Tìm theo tên sản phẩm hoặc SKU"
-          placeholder="Tìm tên sản phẩm hoặc SKU"
+          aria-label="Tìm theo tên sản phẩm hoặc mã hàng"
+          placeholder="Tìm món, mã hàng"
           maxLength={64}
           value={typed}
           onChange={(e) => {
             setTyped(e.target.value);
             resetKept();
           }}
-          className={`${FIELD_XS} w-full sm:w-72`}
+          className={`${FIELD_XS} flex-1 sm:max-w-72`}
         />
-        <button type="button" aria-pressed={missingOnly} onClick={() => {
+        <button
+          type="button"
+          aria-pressed={missingOnly}
+          title="Món còn loại hàng đang bán chưa có % riêng"
+          onClick={() => {
             setMissingOnly((v) => !v);
             resetKept();
-          }} className={chipClass(missingOnly)}>
-          Chỉ SP còn biến thể chưa có %
+          }}
+          className={`${chipClass(missingOnly)} shrink-0`}
+        >
+          Chưa có %{first ? ` (${first.summary.missing})` : ''}
         </button>
+        <div className="ml-auto shrink-0">
+          <RowMenu
+            label="Thêm"
+            showLabel
+            items={[
+              // Chưa tải được danh sách thì chưa biết còn bao nhiêu loại thiếu % để hỏi xác nhận.
+              { label: 'Áp một mức cho nhiều món', onSelect: () => setPanel('fill'), disabled: !first },
+              { label: 'Nhập hoa hồng từ Excel', onSelect: () => setPanel('rateImport') },
+              { label: 'Nhập giá sỉ từ Excel', onSelect: () => setPanel('dealerImport') },
+              { label: 'Cách tính hoa hồng', onSelect: () => setPanel('help') },
+            ]}
+          />
+        </div>
       </div>
+      {/* Điện thoại: câu này xuống cuối để món đầu tiên lên cao; mỗi dòng đã ghi mức mặc định của nó. */}
+      {first && (
+        <p className="order-last text-xs text-stone-600 sm:order-none">
+          Để trống thì hưởng mức mặc định {formatRate(first.defaultRate)}, trần {formatRate(maxRate)} (đổi ở Cấu hình, tab Đối tác).
+        </p>
+      )}
+      {panel === 'fill' && first && <FillMissing missingTubu={first.summary.missingTubu} maxRate={maxRate} onClose={closePanel} />}
+      {panel === 'rateImport' && <RateCsvImport onClose={closePanel} />}
+      {panel === 'dealerImport' && <DealerPriceImport onClose={closePanel} />}
+      {panel === 'help' && (
+        <SideDrawer title="Cách tính hoa hồng" onClose={closePanel}>
+          <ul className="list-disc space-y-2 pl-5 text-sm text-stone-700">
+            <li>Hoa hồng của cộng tác viên tính trên số tiền khách trả cho từng dòng hàng: 10 nghĩa là 10%.</li>
+            <li>
+              Để trống thì hưởng mức mặc định{first ? ` ${formatRate(first.defaultRate)}` : ''}, đổi ở Cấu hình, tab Đối tác, thẻ &quot;Hoa hồng cộng tác viên và hạn xử lý của
+              đối tác&quot;.
+            </li>
+            <li>Hàng của gian hàng đối tác để trống thì 0đ.</li>
+            <li>Đặt 0% khi cố ý không trả hoa hồng.</li>
+            {first && <li>Trần mỗi loại hàng là {formatRate(maxRate)}, đổi cùng chỗ với mức mặc định.</li>}
+          </ul>
+        </SideDrawer>
+      )}
 
       {list.isLoading && <p className="text-sm text-stone-500">Đang tải…</p>}
       {list.isError && (
@@ -163,7 +182,24 @@ function RateList() {
   );
 }
 
-function FillMissing({ missingTubu, maxRate }: { missingTubu: number; maxRate: number }) {
+/** Ngăn của một lệnh ghi hàng loạt. Đang ghi thì không đóng: đóng rồi mở lại là một form mới, không còn khoá và mất lời báo kết quả. */
+function BulkDrawer({ title, label, busy, dirty, onClose, children }: { title: string; label: string; busy: boolean; dirty: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <SideDrawer
+      title={title}
+      dirty={dirty && !busy}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <section aria-label={label} className="space-y-2">
+        {children}
+      </section>
+    </SideDrawer>
+  );
+}
+
+function FillMissing({ missingTubu, maxRate, onClose }: { missingTubu: number; maxRate: number; onClose: () => void }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [text, setText] = useState('');
@@ -182,8 +218,6 @@ function FillMissing({ missingTubu, maxRate }: { missingTubu: number; maxRate: n
       return reloadWhenStale(e, refresh, true);
     },
   });
-  if (missingTubu === 0 && !msg) return null;
-
   const onApply = async () => {
     if (mut.isPending) return;
     const parsed = parseRateInput(text, maxRate);
@@ -200,10 +234,11 @@ function FillMissing({ missingTubu, maxRate }: { missingTubu: number; maxRate: n
   };
 
   return (
-    <div className="rounded-card border border-warning-fg bg-warning-bg p-3">
+    <BulkDrawer title="Áp một mức cho nhiều món" label="Áp một mức cho nhiều món" busy={mut.isPending} dirty={text.trim() !== ''} onClose={onClose}>
+      {missingTubu === 0 && !msg && <p className="text-sm text-stone-700">Mọi loại hàng Tubu đang bán đã có % riêng.</p>}
       {missingTubu > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-stone-800">
-          <span className="min-w-0">Áp một mức cho {missingTubu} biến thể hàng Tubu chưa có %:</span>
+          <span className="basis-full">Áp cho {missingTubu} biến thể hàng Tubu chưa có %:</span>
           <input
             inputMode="numeric"
             aria-label="% áp cho biến thể chưa có %"
@@ -233,7 +268,7 @@ function FillMissing({ missingTubu, maxRate }: { missingTubu: number; maxRate: n
         </p>
       )}
       {dialog}
-    </div>
+    </BulkDrawer>
   );
 }
 
@@ -293,8 +328,8 @@ function ProductCard({
         {p.isPartner && <ToneBadge tone="info">Gian hàng đối tác</ToneBadge>}
         {p.approvalStatus !== 'APPROVED' && <ToneBadge tone="warning">Chưa duyệt</ToneBadge>}
         {p.affiliateBlocked && (
-          <ToneBadge tone="danger" title="Sản phẩm bị chặn CTV: hoa hồng luôn 0đ dù biến thể có %">
-            Chặn CTV — luôn 0đ
+          <ToneBadge tone="danger" title="Sản phẩm bị chặn cộng tác viên: hoa hồng luôn 0đ dù biến thể có %">
+            Chặn cộng tác viên: luôn 0đ
           </ToneBadge>
         )}
       </div>
@@ -389,7 +424,7 @@ function VariationRow({
   };
   const onClear = async () => {
     if (mut.isPending) return;
-    const after = blocked ? 'sản phẩm đang chặn CTV nên hoa hồng vẫn 0đ' : partner ? 'hàng đối tác nên hoa hồng 0đ' : `sẽ trả ${formatRate(defaultRate)} mặc định`;
+    const after = blocked ? 'sản phẩm đang chặn cộng tác viên nên hoa hồng vẫn 0đ' : partner ? 'hàng đối tác nên hoa hồng 0đ' : `sẽ trả ${formatRate(defaultRate)} mặc định`;
     const ok = await confirm({
       title: 'Về mức mặc định',
       message: `Xoá ${formatRate(v.affiliateRate)} riêng của ${v.sku}: ${after}.\n\nĐơn đặt từ lúc này tính theo mức mới; hoa hồng đơn cũ giữ nguyên.`,
@@ -494,7 +529,7 @@ function VariationRow({
 
 const STATUS_ORDER: RateImportStatus[] = ['INVALID', 'OVER_CAP', 'DUPLICATE', 'NOT_FOUND', 'OK', 'UNCHANGED'];
 
-function RateCsvImport() {
+function RateCsvImport({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [csv, setCsv] = useState('');
@@ -510,7 +545,7 @@ function RateCsvImport() {
   const applyMut = useLockedMutation({
     mutationFn: () => applyRateImport(csv),
     onSuccess: (r) => {
-      const notFound = r.notFound.length ? ` ${r.notFound.length} SKU không khớp, đã bỏ qua: ${r.notFound.slice(0, 20).join(', ')}${r.notFound.length > 20 ? '…' : ''}.` : '';
+      const notFound = r.notFound.length ? ` ${r.notFound.length} mã hàng không khớp, đã bỏ qua: ${r.notFound.slice(0, 20).join(', ')}${r.notFound.length > 20 ? '…' : ''}.` : '';
       setMsg({ ok: true, text: `Đã đổi % cho ${r.updated} biến thể, ${r.unchanged} dòng không đổi.${notFound}` });
       setPreview(null);
       setCsv('');
@@ -527,10 +562,10 @@ function RateCsvImport() {
   const onApply = async () => {
     if (!preview?.canApply || busy) return;
     const ok = await confirm({
-      title: 'Áp % hoa hồng từ CSV',
+      title: 'Áp % hoa hồng từ Excel',
       message:
         `Đổi % cho ${preview.counts.OK} biến thể` +
-        (preview.counts.NOT_FOUND ? `, bỏ qua ${preview.counts.NOT_FOUND} SKU không khớp` : '') +
+        (preview.counts.NOT_FOUND ? `, bỏ qua ${preview.counts.NOT_FOUND} mã hàng không khớp` : '') +
         '?\n\nĐơn đặt từ lúc này tính hoa hồng theo mức mới.',
       confirmLabel: `Áp ${preview.counts.OK} dòng`,
     });
@@ -538,16 +573,15 @@ function RateCsvImport() {
   };
 
   return (
-    <section aria-label="Nhập % hoa hồng từ CSV" className="space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3">
-      <h3 className="text-sm font-semibold text-stone-900">Nhập % hoa hồng từ Excel (CSV &ldquo;sku,%&rdquo;)</h3>
+    <BulkDrawer title="Nhập hoa hồng từ Excel" label="Nhập % hoa hồng từ CSV" busy={applyMut.isPending} dirty={csv.trim() !== ''} onClose={onClose}>
       <p className="text-xs text-stone-600">
-        Dán 2 cột SKU và % từ Excel, mỗi dòng một SKU; gõ &ldquo;mặc định&rdquo; ở cột % để xoá % riêng (về mức mặc định). Xem trước rồi mới áp; còn dòng lỗi (sai định dạng, vượt trần, SKU lặp) thì
-        không dòng nào được ghi.
+        Dán 2 cột mã hàng và % từ Excel, mỗi dòng một mã; gõ &ldquo;mặc định&rdquo; ở cột % để xoá % riêng (về mức mặc định). Xem trước rồi mới áp; còn dòng lỗi (sai định dạng, vượt
+        trần, mã hàng lặp) thì không dòng nào được ghi.
       </p>
       <textarea
         aria-label="Nội dung CSV sku,% hoa hồng"
         rows={6}
-        placeholder={'SKU,% hoa hồng\nNRC-500,10\nNG-1L;7'}
+        placeholder={'NRC-500,10\nNG-1L;7'}
         maxLength={300000}
         value={csv}
         onChange={(e) => {
@@ -620,17 +654,17 @@ function RateCsvImport() {
         </div>
       )}
       {dialog}
-    </section>
+    </BulkDrawer>
   );
 }
 
 const DEALER_STATUS: Record<DealerPriceImportStatus, { label: string; tone: 'success' | 'neutral' | 'warning' | 'danger' }> = {
   OK: { label: 'Khớp — sẽ đổi', tone: 'success' },
   UNCHANGED: { label: 'Không đổi', tone: 'neutral' },
-  NOT_FOUND: { label: 'Không khớp SKU', tone: 'warning' },
+  NOT_FOUND: { label: 'Không có mã hàng này', tone: 'warning' },
   INVALID: { label: 'Sai định dạng', tone: 'danger' },
   OUT_OF_RANGE: { label: 'Ngoài khoảng giá', tone: 'danger' },
-  DUPLICATE: { label: 'SKU lặp', tone: 'danger' },
+  DUPLICATE: { label: 'Mã hàng lặp', tone: 'danger' },
 };
 const DEALER_STATUS_ORDER: DealerPriceImportStatus[] = ['INVALID', 'OUT_OF_RANGE', 'DUPLICATE', 'NOT_FOUND', 'OK', 'UNCHANGED'];
 const vndOrDash = (n: number | null) => (n === null ? 'chưa có' : formatVnd(n));
@@ -639,7 +673,7 @@ const vndOrDash = (n: number | null) => (n === null ? 'chưa có' : formatVnd(n)
  * Nhập giá sỉ theo bậc (D1-06). Giá sỉ > 0 thắng mọi chiết khấu khi đại lý đặt hàng, nên đi như CSV hoa hồng: xem trước (BE đọc
  * 185.000 / 240,000 / 1.250.000 đúng số đồng, kiểm sàn chiết khấu đại lý và giá lẻ) rồi mới áp; còn dòng lỗi thì không ghi dòng nào.
  */
-function DealerPriceImport() {
+function DealerPriceImport({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [tierId, setTierId] = useState('');
@@ -656,7 +690,7 @@ function DealerPriceImport() {
   const applyMut = useLockedMutation({
     mutationFn: () => importDealerPrices(tierId, csv),
     onSuccess: (r) => {
-      const notFound = r.notFound.length ? ` ${r.notFound.length} SKU không khớp, đã bỏ qua: ${r.notFound.slice(0, 20).join(', ')}${r.notFound.length > 20 ? '…' : ''}.` : '';
+      const notFound = r.notFound.length ? ` ${r.notFound.length} mã hàng không khớp, đã bỏ qua: ${r.notFound.slice(0, 20).join(', ')}${r.notFound.length > 20 ? '…' : ''}.` : '';
       setMsg({ ok: true, text: `Đã cập nhật ${r.updated} giá sỉ, ${r.unchanged} dòng không đổi.${notFound}` });
       setPreview(null);
       setCsv('');
@@ -684,7 +718,7 @@ function DealerPriceImport() {
       title: 'Nhập giá sỉ đại lý',
       message:
         `Ghi giá sỉ mới cho ${preview.counts.OK} biến thể vào bậc đã chọn` +
-        (preview.counts.NOT_FOUND ? `, bỏ qua ${preview.counts.NOT_FOUND} SKU không khớp` : '') +
+        (preview.counts.NOT_FOUND ? `, bỏ qua ${preview.counts.NOT_FOUND} mã hàng không khớp` : '') +
         '?\n\nĐơn đại lý đặt từ lúc này dùng giá mới; mỗi lần đổi giá được ghi vào "Lịch sử giá đại lý".',
       confirmLabel: `Ghi ${preview.counts.OK} giá`,
     });
@@ -692,10 +726,9 @@ function DealerPriceImport() {
   };
 
   return (
-    <section aria-label="Giá sỉ đại lý" className="space-y-2 rounded-card border border-stone-200 bg-stone-0 p-3">
-      <h3 className="text-sm font-semibold text-stone-900">Giá sỉ đại lý theo bậc</h3>
+    <BulkDrawer title="Nhập giá sỉ đại lý từ Excel" label="Giá sỉ đại lý" busy={applyMut.isPending} dirty={csv.trim() !== ''} onClose={onClose}>
       <p className="text-xs text-stone-600">
-        Chọn bậc, dán 2 cột SKU và giá sỉ (đồng) từ Excel, mỗi dòng một SKU. Giá không được thấp hơn giá lẻ trừ chiết khấu đại lý tối đa, và không cao hơn giá lẻ. Xem trước rồi mới
+        Chọn bậc, dán 2 cột mã hàng và giá sỉ (đồng) từ Excel, mỗi dòng một mã. Giá không được thấp hơn giá lẻ trừ chiết khấu đại lý tối đa, và không cao hơn giá lẻ. Xem trước rồi mới
         ghi; còn dòng lỗi thì không dòng nào được ghi.
       </p>
       {/* Đổi bậc lúc xem trước/ghi còn chạy thì lệnh vẫn đi theo bậc cũ mà lời "Đã cập nhật" hiện cạnh bậc mới. Ô <select> không có readOnly nên khoá bằng fieldset
@@ -715,7 +748,7 @@ function DealerPriceImport() {
       <textarea
         aria-label="Nội dung CSV sku,giá sỉ"
         rows={5}
-        placeholder={'SKU;Giá sỉ\nNRC-500;185.000\nNG-1L;240.000'}
+        placeholder={'NRC-500;185.000\nNG-1L;240.000'}
         maxLength={300000}
         value={csv}
         onChange={(e) => {
@@ -785,6 +818,6 @@ function DealerPriceImport() {
         </div>
       )}
       {dialog}
-    </section>
+    </BulkDrawer>
   );
 }
