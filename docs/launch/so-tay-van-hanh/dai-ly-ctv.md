@@ -23,12 +23,12 @@ Mini App chưa có nút dẫn tới Cổng người bán. Gửi link cho đối 
 
 ## Trong ca
 
-**Duyệt hồ sơ đại lý.** **Quản trị › Đại lý và đối tác › Đại lý** (mở sẵn bộ lọc chờ duyệt, hồ sơ cũ nhất trên cùng).
-1. Đọc tên doanh nghiệp, người đại diện, SĐT, địa chỉ. Mở ảnh "CCCD trước", "CCCD sau": đối chiếu tên với người đại diện. Hệ thống không tự kiểm, bạn kiểm bằng mắt.
+**Duyệt hồ sơ đại lý.** **Quản trị › Đại lý và đối tác › Đại lý**, tab **Hồ sơ** (mở sẵn bộ lọc chờ duyệt, hồ sơ cũ nhất trên cùng).
+1. Đọc tên doanh nghiệp, người đại diện, SĐT, địa chỉ. Bấm "Xem giấy tờ" để mở ảnh CCCD trước, CCCD sau, mặt tiền cửa hàng: đối chiếu tên với người đại diện. Hệ thống không tự kiểm, bạn kiểm bằng mắt.
 2. Chọn bậc ở ô bậc đại lý, bấm "Duyệt". Chưa chọn bậc thì nút bị mờ.
 3. Không duyệt thì bấm "Từ chối". Lý do ghi lại luôn là "Không đạt yêu cầu", chưa nhập lý do riêng được. Nên gọi đại lý giải thích.
 
-Bậc mặc định (đổi chiết khấu, hạn mức: nhờ kỹ thuật, **⏳ đang làm**):
+Bậc mặc định (quản trị viên đổi chiết khấu, hạn mức ở tab **Hồ sơ**, nút **Thêm › Bậc đại lý**):
 
 | Bậc | Giảm giá sỉ | Hạn mức nợ | Thanh toán |
 |---|---|---|---|
@@ -37,20 +37,20 @@ Bậc mặc định (đổi chiết khấu, hạn mức: nhờ kỹ thuật, **�
 | Đại lý Cấp 3 | 38% | 50 triệu | NET 30 |
 | Đại lý VIP | 45% | 150 triệu | NET 30 |
 
-Chưa có màn nhập bảng giá sỉ riêng cho từng đại lý và chưa có danh sách đại lý kèm công nợ từng người (**⏳ đang làm**). Màn **Đại lý và đối tác › Lịch sử giá đại lý** chỉ để xem. Hệ thống **không** tự kiểm đơn sỉ tối thiểu, **không** tự nhắc nợ quá hạn NET, và phí giao đơn sỉ luôn bằng 0 (**⏳ đang làm**, chờ chủ shop quyết). Đường tạm: ghi sổ riêng ngày đến hạn của từng đại lý, gọi nhắc trước hạn.
+Chưa có màn nhập bảng giá sỉ riêng cho từng đại lý (**⏳ đang làm**). Danh sách đại lý kèm công nợ từng người ở mục **Đại lý**, tab **Công nợ**; tab **Lịch sử giá** chỉ để xem. Hệ thống **không** tự kiểm đơn sỉ tối thiểu, **không** tự nhắc nợ quá hạn NET, và phí giao đơn sỉ luôn bằng 0 (**⏳ đang làm**, chờ chủ shop quyết). Đường tạm: ghi sổ riêng ngày đến hạn của từng đại lý, gọi nhắc trước hạn.
 
 Sau khi duyệt, nhắn đại lý: mở **Kênh đại lý**, xem bảng giá sỉ, đặt hàng, xem công nợ. Muốn bán online: vào Cổng người bán.
 
-**Thưởng đại lý.** **Đại lý và đối tác › Thưởng đại lý.** Đại lý đạt mốc doanh số quý hoặc năm sẽ gửi yêu cầu (trong 30 ngày sau khi kỳ kết thúc). Mở yêu cầu "Đang chờ duyệt": bấm "Duyệt", hoặc "Từ chối" (bắt buộc ghi lý do, đại lý đọc được). Trao thưởng (tour, quà) ngoài hệ thống, rồi bấm "Đã trao thưởng". Từ chối nhầm: bấm "Mở lại". Lỗi doanh số tụt dưới mốc (có đơn huỷ/trả sau khi gửi) hiện nguyên văn: đọc, giải thích cho đại lý. Thưởng quý trừ thẳng vào công nợ.
+**Thưởng đại lý.** **Đại lý và đối tác › Đại lý**, tab **Thưởng**. Đại lý đạt mốc doanh số quý hoặc năm sẽ gửi yêu cầu (trong 30 ngày sau khi kỳ kết thúc). Mở yêu cầu ở chip "Chờ duyệt": bấm "Duyệt", hoặc "Từ chối" (bắt buộc ghi lý do, đại lý đọc được). Trao thưởng (tour, quà) ngoài hệ thống, rồi bấm "Đã trao thưởng". Từ chối nhầm: bấm "Mở lại". Lỗi doanh số tụt dưới mốc (có đơn huỷ/trả sau khi gửi) hiện nguyên văn: đọc, giải thích cho đại lý. Thưởng quý trừ thẳng vào công nợ.
 
-**Duyệt sản phẩm đối tác.** **Đại lý và đối tác › Duyệt SP đối tác.** Đọc tên, mô tả, thành phần, chứng nhận, tiêu chí xanh, ảnh. Bấm "Duyệt xuất bản" (sản phẩm mới) hoặc "Duyệt bản sửa". Không đạt thì ghi lý do rồi bấm "Từ chối". Khách vẫn thấy bản cũ cho tới khi bạn duyệt bản sửa.
+**Duyệt sản phẩm đối tác.** **Đại lý và đối tác › Đối tác › Chờ duyệt.** Đọc tên, mô tả, thành phần, chứng nhận, tiêu chí xanh, ảnh. Bấm "Duyệt xuất bản" (sản phẩm mới) hoặc "Duyệt bản sửa". Không đạt thì ghi lý do rồi bấm "Từ chối". Khách vẫn thấy bản cũ cho tới khi bạn duyệt bản sửa.
 - Sản phẩm "Tubu giao hộ" (đối tác dùng mã Pancake của Tubu): màn hiện hộp so sánh với sản phẩm đang bán. Đọc, tick "Tôi đã xem sản phẩm đang bán… đồng ý chuyển", rồi duyệt. Biến thể sẽ chuyển sang gian hàng đối tác.
-- Mở mục "Liên kết chờ xác nhận hàng ký gửi" (chip **"Chờ xác nhận ký gửi"**). Đối chiếu tồn trên Pancake trước. Chỉ bấm "Xác nhận ký gửi" khi đúng là hàng ký gửi của đối tác, không phải hàng Tubu đã mua. Đơn từ mốc đó mới vào đối soát.
-- Gỡ liên kết: bấm "Gỡ liên kết", ghi lý do gửi đối tác. Biến thể về sản phẩm gốc, sản phẩm đối tác ngừng bán.
+- Dưới danh sách chờ duyệt, ở "Đang liên kết mã Pancake", bấm chip **"Chờ xác nhận"**. Đối chiếu tồn trên Pancake trước. Chỉ bấm "Xác nhận ký gửi" khi đúng là hàng ký gửi của đối tác, không phải hàng Tubu đã mua. Đơn từ mốc đó mới vào đối soát.
+- Gỡ liên kết: bấm "⋯" › "Gỡ liên kết", ghi lý do gửi đối tác. Biến thể về sản phẩm gốc, sản phẩm đối tác ngừng bán.
 
-**Theo dõi đơn đối tác.** **Đại lý và đối tác › Đơn đối tác & đối soát.** Bảng "Gian hàng đối tác" và "Đơn quá hạn". Hạn mặc định: xác nhận 24 giờ, gửi hàng 48 giờ, giao xong 7 ngày. Hệ thống tự nhắc đối tác mỗi giờ. Đơn quá hạn: gọi đối tác. Quá hạn nhiều: báo chủ shop.
+**Theo dõi đơn đối tác.** **Đại lý và đối tác › Đối tác › Đơn và đối soát.** Bảng "Gian hàng đối tác" và "Đơn quá hạn". Hạn mặc định: xác nhận 24 giờ, gửi hàng 48 giờ, giao xong 7 ngày. Hệ thống tự nhắc đối tác mỗi giờ. Đơn quá hạn: gọi đối tác. Quá hạn nhiều: báo chủ shop.
 
-**Lập phiếu đối soát.** Cùng màn. Tiền chỉ vào bảng kê 7 ngày sau khi giao đơn (bằng hạn đổi/trả). Mỗi gian hàng: bấm "Xem khoản" để xem, "Lập phiếu đối soát" để tạo phiếu (nút mờ nghĩa là chưa có khoản). "Sửa phí" đổi "Phí sàn riêng (%)" hoặc phí Tubu giao hộ cho từng gian hàng. Nên lập phiếu mỗi tuần (gợi ý, chủ shop quyết). Kế toán chuyển tiền và bấm "Đã chuyển". Phiếu lập nhầm: "Huỷ phiếu", ghi lý do (đối tác đọc được). Đơn COD đối tác tự thu thì phiếu âm: đối tác nộp lại Tubu trong 7 ngày, kế toán bấm "Đã thu".
+**Lập phiếu đối soát.** Cùng màn. Tiền chỉ vào bảng kê 7 ngày sau khi giao đơn (bằng hạn đổi/trả). Mỗi gian hàng: bấm "⋯" › "Xem khoản" để xem, "Lập phiếu" để tạo phiếu (nút mờ nghĩa là chưa có khoản). "⋯" › "Sửa phí" đổi "Phí sàn riêng (%)" hoặc phí Tubu giao hộ cho từng gian hàng. Nên lập phiếu mỗi tuần (gợi ý, chủ shop quyết). Kế toán chuyển tiền và bấm "Đã chuyển". Phiếu lập nhầm: "Huỷ phiếu", ghi lý do (đối tác đọc được). Đơn COD đối tác tự thu thì phiếu âm: đối tác nộp lại Tubu trong 7 ngày, kế toán bấm "Đã thu".
 
 **CTV: luật hoa hồng (nói đúng với CTV).**
 - Hoa hồng tính theo từng sản phẩm. Hiện **chưa nhập được %** (**⏳ đang làm**) nên mọi sản phẩm thật cho 0đ. Xem "Xử lý tình huống".
@@ -59,7 +59,7 @@ Sau khi duyệt, nhắn đại lý: mở **Kênh đại lý**, xem bảng giá s
 - Hoa hồng chỉ chuyển vào **Ví Tubu**: có ngay. Ví Tubu chỉ dùng để trả tiền hàng, không rút về ngân hàng. Lệnh rút ngân hàng tạo từ trước vẫn đi qua "Chờ duyệt", "Đã duyệt · chờ chuyển", "Đã chuyển" (kế toán xử lý cho xong), không tạo lệnh mới.
 - Các lần chuyển hoa hồng vào Ví trong cùng một tháng (giờ Việt Nam) được cộng dồn. Khi tổng từ 5.000.000đ trở lên (Nghị định 253/2026/NĐ-CP), thuế TNCN 10% tính trên tổng tháng; thuế của các lần chuyển trước trong tháng chưa bị trừ sẽ được trừ bù vào lần chuyển sau (tối đa bằng số tiền lần chuyển đó, phần còn thiếu dồn sang lần kế tiếp). Nếu một lệnh rút trong tháng bị từ chối làm tổng tháng giảm, phần thuế đã giữ dư ở các lệnh khác được tự hoàn: lệnh đang chờ duyệt tăng số thực nhận, lệnh đã duyệt hoặc đã chi được cộng vào Ví Tubu (dòng "Hoàn thuế TNCN giữ dư"). CTV khai mã số thuế hoặc CCCD một lần.
 
-**Danh sách CTV và doanh số.** Chưa có màn "CTV" (**⏳ đang làm**). Đường tạm: **Khách hàng › Người dùng › Xuất CSV người dùng**, lọc cột "Vai trò". Doanh số từng CTV chưa có. Hỏi kỹ thuật khi cần.
+**Danh sách CTV và doanh số.** Chưa có màn "CTV" (**⏳ đang làm**). Đường tạm: **Khách hàng › Người dùng › Thêm › Xuất CSV người dùng**, lọc cột "Vai trò". Doanh số từng CTV chưa có. Hỏi kỹ thuật khi cần.
 
 **Gian hàng CTV.** CTV đăng ký xong có trang công khai ngay, có dấu tích xanh và "100% Chính hãng". Không ai duyệt, bạn không gỡ được, và khoá tài khoản không ẩn gian hàng (**⏳ đang làm**). Phát hiện gian hàng vi phạm: chụp màn hình, gửi kỹ thuật gỡ. Tên miền con `ten-ban.tubutree.com` chưa chạy: đừng hứa với CTV.
 

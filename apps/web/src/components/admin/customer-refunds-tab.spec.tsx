@@ -54,6 +54,10 @@ const page = (data: AdminCustomerRefund[], total = data.length, p = 1) => ({ dat
 const LIST = (data: AdminCustomerRefund[], total = data.length) => ({
   '/admin/customer-refunds': { body: page(data, total) },
 });
+const statusSelect = (c: HTMLElement) => c.querySelector('select[aria-label="Lọc theo trạng thái"]') as HTMLSelectElement;
+const pickStatus = (c: HTMLElement, status: string) => selectValue(statusSelect(c), status);
+/** Dòng thứ hai của thẻ: "mã đơn · loại · phương thức". */
+const kindOf = (card: Element) => card.children[1]!.textContent!.split(' · ')[1];
 // Giờ Việt Nam (UTC+7), dáng HH:mm dd/MM/yyyy của lib/format-date.
 
 // Q-01 (PA-1): khoản hoàn MANUAL_TRANSFER PENDING là tiền Tubu đang nợ khách cuối không có tài khoản. Màn này
@@ -85,7 +89,7 @@ describe('CustomerRefundsTab — danh sách', () => {
     expect(text).toContain('0912345678');
     expect(text).toContain('1.250.000đ');
     expect(text).toContain('Đơn bị huỷ');
-    expect(text).toContain('Chuyển khoản thủ công');
+    expect(text).toContain('Chuyển khoản tay');
     expect(text).toContain('10:00 01/10/2026');
     expect(container.querySelector('[data-refund-status="PENDING"]')?.textContent).toContain('Chờ chuyển khoản');
     const copy = container.querySelector('button[aria-label*="0912345678"]');
@@ -135,7 +139,7 @@ describe('CustomerRefundsTab — danh sách', () => {
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
     expect(card.querySelector('[data-refund-status="WALLET"]')?.textContent).toContain('Đã hoàn vào ví');
-    expect(card.textContent).not.toContain('Chuyển khoản thủ công');
+    expect(card.textContent).not.toContain('Chuyển khoản tay');
     expect(card.textContent).not.toContain('Chờ chuyển khoản');
     expect(byText(card, 'button', 'Đã chuyển khoản')).toBeNull();
   });
@@ -148,7 +152,7 @@ describe('CustomerRefundsTab — danh sách', () => {
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
-    expect(card.textContent).toContain('Phương thức: Ví Tubu');
+    expect(card.textContent).toContain('· Ví Tubu');
     expect(card.textContent).not.toContain('chưa chọn nơi nhận');
   });
 
@@ -235,7 +239,7 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
     const accountant = mount(<CustomerRefundsTab isAdmin={false} />);
     await flush();
     const input = accountant.container.querySelector('input[aria-label="Tìm khoản hoàn theo mã đơn hoặc SĐT khách"]') as HTMLInputElement;
-    expect(input.placeholder).toBe('Mã đơn hoặc đủ 10 số SĐT');
+    expect(input.placeholder).toBe('Mã đơn, đủ 10 số SĐT');
     typeInto(input, '0912');
     for (let i = 0; i < 40 && !accountant.container.textContent?.includes('Không có khoản hoàn nào khớp'); i += 1) {
       await act(async () => {
@@ -248,7 +252,7 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
     const admin = mount(<CustomerRefundsTab isAdmin />);
     await flush();
     const adminInput = admin.container.querySelector('input[aria-label="Tìm khoản hoàn theo mã đơn hoặc SĐT khách"]') as HTMLInputElement;
-    expect(adminInput.placeholder).toBe('Mã đơn hoặc SĐT khách');
+    expect(adminInput.placeholder).toBe('Mã đơn, SĐT');
     typeInto(adminInput, '0912');
     for (let i = 0; i < 40 && !admin.container.textContent?.includes('Không có khoản hoàn nào khớp'); i += 1) {
       await act(async () => {
@@ -265,7 +269,7 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
     const { container } = mount(<CustomerRefundsTab isAdmin={false} phoneMasked={false} />);
     await flush();
     const input = container.querySelector('input[aria-label="Tìm khoản hoàn theo mã đơn hoặc SĐT khách"]') as HTMLInputElement;
-    expect(input.placeholder).toBe('Mã đơn hoặc SĐT khách');
+    expect(input.placeholder).toBe('Mã đơn, SĐT');
     typeInto(input, '0912');
     for (let i = 0; i < 40 && !container.textContent?.includes('Không có khoản hoàn nào khớp'); i += 1) {
       await act(async () => {
@@ -276,13 +280,13 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
     expect(container.textContent).not.toContain('Gõ đủ 10 số SĐT');
   });
 
-  it('thanh lọc: "Đang mở" đứng đầu và đang chọn, chip 44px; bấm "Đã chuyển" gọi status=COMPLETED trang 1', async () => {
+  it('ô lọc trạng thái: "Đang mở" đứng đầu và đang chọn, cao 44px; chọn "Đã chuyển" gọi status=COMPLETED trang 1', async () => {
     const api = mockFetch(LIST([]));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLElement[];
-    expect(tabs.map((t) => t.textContent)).toEqual([
+    const select = statusSelect(container);
+    expect([...select.options].map((o) => o.textContent)).toEqual([
       'Đang mở',
       'Chờ đối soát',
       'Chờ chuyển khoản',
@@ -290,17 +294,15 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
       'Đã chuyển',
       'Không phải tiền dư',
     ]);
-    for (const t of tabs) expect(t.className).toContain('min-h-[44px]');
-    expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
-    expect(tabs[0]!.className).toContain('bg-forest-600');
-    expect(tabs[4]!.getAttribute('aria-selected')).toBe('false');
+    expect(select.className).toContain('min-h-[44px]');
+    expect(select.value).toBe('OPEN');
 
-    click(tabs[4]!);
+    selectValue(select, 'COMPLETED');
     await flush();
     const last = api.calls[api.calls.length - 1]!.url;
     expect(last).toContain('status=COMPLETED');
     expect(last).toContain('page=1');
-    expect(tabs[4]!.getAttribute('aria-selected')).toBe('true');
+    expect(select.value).toBe('COMPLETED');
   });
 
   it('trạng thái rỗng: nói rõ không còn khoản cần xử lý (OPEN), không có khoản chờ chuyển (PENDING), chưa có khoản đã xử lý', async () => {
@@ -309,10 +311,10 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     expect(container.textContent).toContain('Không còn khoản hoàn nào cần xử lý');
-    click(byText(container, '[role="tab"]', 'Chờ chuyển khoản'));
+    pickStatus(container, 'PENDING');
     await flush();
     expect(container.textContent).toContain('Không có khoản hoàn nào đang chờ');
-    click(byText(container, '[role="tab"]', 'Đã chuyển'));
+    pickStatus(container, 'COMPLETED');
     await flush();
     expect(container.textContent).toContain('Chưa có khoản hoàn nào đã xử lý');
     expect(container.textContent).not.toContain('Không có khoản hoàn nào đang chờ');
@@ -371,7 +373,7 @@ describe('CustomerRefundsTab — bộ lọc, phân trang, trạng thái', () => 
     expect(container.textContent).toContain('Trang 2/3');
     expect(container.textContent).toContain('TT-P2');
 
-    click(byText(container, '[role="tab"]', 'Đã chuyển'));
+    pickStatus(container, 'COMPLETED');
     await flush();
     expect(calls[calls.length - 1]).toContain('status=COMPLETED');
     expect(calls[calls.length - 1]).toContain('page=1');
@@ -414,7 +416,7 @@ describe('CustomerRefundsTab — an toàn dữ liệu', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    click(byText(container, '[role="tab"]', 'Đã chuyển'));
+    pickStatus(container, 'COMPLETED');
     await flush();
     for (const c of api.calls) {
       expect(c.url).toContain('/admin/customer-refunds');
@@ -723,7 +725,7 @@ describe('CustomerRefundsTab — Đã chuyển khoản', () => {
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
     expect(card.querySelector('[data-refund-status]')?.textContent).toBe('Đang chuyển khoản');
-    expect(card.textContent).toContain('Bắt đầu chuyển lúc 10:00 14/10/2026');
+    expect(card.textContent).toContain('Bắt đầu chuyển 10:00 14/10/2026');
     expect(byText(card, 'button', 'Bắt đầu chuyển khoản')).toBeNull();
 
     click(byText(card, 'button', 'Trả về hàng chờ'));
@@ -1220,7 +1222,7 @@ describe('CustomerRefundsTab — Đã chuyển khoản', () => {
       const { container } = mount(<CustomerRefundsTab meId="a1" />);
       await flush();
       const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
-      expect(card.textContent).toContain('Bắt đầu chuyển lúc 10:00 14/10/2026 bởi bạn');
+      expect(card.textContent).toContain('Bắt đầu chuyển 10:00 14/10/2026 bởi bạn');
       expect(byText(card, 'button', 'Đã chuyển khoản')).not.toBeNull();
       expect(byText(card, 'button', 'Trả về hàng chờ')).not.toBeNull();
     });
@@ -1230,9 +1232,9 @@ describe('CustomerRefundsTab — Đã chuyển khoản', () => {
       const { container } = mount(<CustomerRefundsTab meId="a2" />);
       await flush();
       const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
-      expect(card.textContent).toContain('Bắt đầu chuyển lúc 10:00 14/10/2026 bởi Admin An');
-      expect(card.textContent).toContain('Chỉ Admin An được xác nhận hoặc trả về hàng chờ');
-      expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Chép STK', 'Đã chuyển khoản (tiếp quản)', 'Trả về hàng chờ (tiếp quản)']);
+      expect(card.textContent).toContain('Bắt đầu chuyển 10:00 14/10/2026 · Admin An đang giữ');
+      expect(card.textContent!.split('Admin An')).toHaveLength(2);
+      expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Đã chuyển khoản (tiếp quản)', 'Trả về hàng chờ (tiếp quản)', 'Chép STK']);
 
       click(byText(card, 'button', 'Trả về hàng chờ (tiếp quản)'));
       await flush(1);
@@ -1341,7 +1343,7 @@ describe('CustomerRefundsTab — tiền trả dư Pancake chờ đối soát', (
     };
   }
   const openUnverified = async (container: HTMLElement) => {
-    click(byText(container, 'button', 'Chờ đối soát'));
+    pickStatus(container, 'UNVERIFIED');
     await flush();
     return container.querySelector('[data-refund-id="r1"]') as HTMLElement;
   };
@@ -1350,13 +1352,13 @@ describe('CustomerRefundsTab — tiền trả dư Pancake chờ đối soát', (
     const api = stub(() => []);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    const tabs = Array.from(container.querySelectorAll('[role="tab"]')).map((b) => b.textContent);
-    expect(tabs).toEqual(['Đang mở', 'Chờ đối soát', 'Chờ chuyển khoản', 'Đang chuyển khoản', 'Đã chuyển', 'Không phải tiền dư']);
-    click(byText(container, 'button', 'Chờ đối soát'));
+    const options = [...statusSelect(container).options].map((o) => o.value);
+    expect(options).toEqual(['OPEN', 'UNVERIFIED', 'PENDING', 'PROCESSING', 'COMPLETED', 'DISMISSED']);
+    pickStatus(container, 'UNVERIFIED');
     await flush();
     expect(api.calls.at(-1)!.url).toContain('status=UNVERIFIED');
     expect(container.textContent).toContain('Không có khoản tiền dư nào chờ đối soát.');
-    click(byText(container, 'button', 'Không phải tiền dư'));
+    pickStatus(container, 'DISMISSED');
     await flush();
     expect(api.calls.at(-1)!.url).toContain('status=DISMISSED');
   });
@@ -1368,7 +1370,7 @@ describe('CustomerRefundsTab — tiền trả dư Pancake chờ đối soát', (
     const card = await openUnverified(container);
     expect(card.querySelector('[data-refund-status]')?.textContent).toBe('Chờ đối soát');
     expect(card.textContent).toContain('Tiền trả dư');
-    expect(card.textContent).toContain('Khách chưa thấy khoản này');
+    expect(card.textContent).toContain('Đối chiếu sao kê trước khi xác nhận');
     expect(byText(card, 'button', 'Bắt đầu chuyển khoản')).toBeNull();
     expect(byText(card, 'button', 'Đã chuyển khoản')).toBeNull();
     expect((card.querySelector('input[name="overpaidAmount"]') as HTMLInputElement).value).toBe('114.000');
@@ -1457,7 +1459,7 @@ describe('CustomerRefundsTab — tiền trả dư Pancake chờ đối soát', (
     ]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    click(byText(container, 'button', 'Không phải tiền dư'));
+    pickStatus(container, 'DISMISSED');
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
     expect(card.querySelector('[data-refund-status]')?.textContent).toBe('Không phải tiền dư');
@@ -1493,17 +1495,17 @@ describe('CustomerRefundsTab — khoản COD trả hàng chờ đối soát', ()
     };
   }
   const open = async (container: HTMLElement) => {
-    click(byText(container, 'button', 'Chờ đối soát'));
+    pickStatus(container, 'UNVERIFIED');
     await flush();
     return container.querySelector('[data-refund-id="r1"]') as HTMLElement;
   };
 
-  it('nút ghi "Xác nhận đã thu COD, hoàn cho khách" và "Không hoàn"; không còn chữ "tiền dư"', async () => {
+  it('nút ghi "Xác nhận hoàn" và "Không hoàn"; không còn chữ "tiền dư"', async () => {
     stub(() => [cod()]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     const card = await open(container);
-    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận đã thu COD, hoàn cho khách', 'Không hoàn']);
+    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận hoàn', 'Không hoàn']);
     expect(card.textContent).not.toContain('tiền dư');
     expect(card.textContent).not.toContain('trả nhiều hơn tổng đơn');
     expect(card.textContent).toContain('COD');
@@ -1515,7 +1517,7 @@ describe('CustomerRefundsTab — khoản COD trả hàng chờ đối soát', ()
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     const card = await open(container);
-    click(byText(card, 'button', 'Xác nhận đã thu COD, hoàn cho khách'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     const d = confirmDialog()!;
     const text = d.textContent ?? '';
@@ -1539,7 +1541,7 @@ describe('CustomerRefundsTab — khoản COD trả hàng chờ đối soát', ()
     await flush();
     const card = await open(container);
     typeInto(card.querySelector('input[name="overpaidAmount"]'), '900.000');
-    click(byText(card, 'button', 'Xác nhận đã thu COD, hoàn cho khách'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     expect(confirmDialog()).toBeNull();
     expect(api.verifies()).toHaveLength(0);
@@ -1576,8 +1578,6 @@ describe('CustomerRefundsTab — khoản COD ở các trạng thái sau đối s
   const COD_REF = 'cod-return-unverified';
   const cod = (over: Partial<AdminCustomerRefund> = {}) =>
     refund({ kind: 'RETURN', refKey: COD_REF, userId: 'u1', reason: 'RETURNED', amount: 450_000, recipientName: null, phone: null, ...over });
-  const badges = (card: Element) => Array.from(card.querySelectorAll('span')).map((s) => s.textContent ?? '');
-
   function stub(list: () => AdminCustomerRefund[]) {
     vi.stubGlobal(
       'fetch',
@@ -1592,10 +1592,10 @@ describe('CustomerRefundsTab — khoản COD ở các trạng thái sau đối s
     stub(() => [cod({ status: 'DISMISSED', adminNote: 'Hãng chưa thu', completedAt: '2026-10-02T03:00:00.000Z' })]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    click(byText(container, 'button', /^Không phải tiền dư$/));
+    pickStatus(container, 'DISMISSED');
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]')!;
-    expect(badges(card)).toContain('Trả hàng COD');
+    expect(kindOf(card)).toBe('Trả hàng COD');
     expect(card.querySelector('[data-refund-status="DISMISSED"]')?.textContent).toBe('Không hoàn (COD)');
     expect(card.textContent).not.toContain('tiền dư');
   });
@@ -1604,10 +1604,10 @@ describe('CustomerRefundsTab — khoản COD ở các trạng thái sau đối s
     stub(() => [cod({ refKey: `${COD_REF}:rest`, status: 'DISMISSED', adminNote: 'Phần COD không hoàn (xác nhận hoàn 300.000đ/450.000đ).' })]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    click(byText(container, 'button', /^Không phải tiền dư$/));
+    pickStatus(container, 'DISMISSED');
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]')!;
-    expect(badges(card)).toContain('Trả hàng COD');
+    expect(kindOf(card)).toBe('Trả hàng COD');
     expect(card.querySelector('[data-refund-status="DISMISSED"]')?.textContent).toBe('Không hoàn (COD)');
   });
 
@@ -1615,21 +1615,19 @@ describe('CustomerRefundsTab — khoản COD ở các trạng thái sau đối s
     stub(() => [cod({ status: 'PENDING', userId: 'u1', bankName: 'MB Bank', bankAccountNo: '0123456789', bankAccountName: 'A' })]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    expect(badges(container.querySelector('[data-refund-id="r1"]')!)).toContain('Trả hàng COD');
+    expect(kindOf(container.querySelector('[data-refund-id="r1"]')!)).toBe('Trả hàng COD');
   });
 
   it('khoản trả hàng thường (refKey là mã yêu cầu trả) vẫn hiện "Trả hàng"', async () => {
     stub(() => [refund({ kind: 'RETURN', refKey: 'ret_abc123', status: 'PENDING', userId: 'u1', bankName: 'MB Bank', bankAccountNo: '0123456789', bankAccountName: 'A' })]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    const b = badges(container.querySelector('[data-refund-id="r1"]')!);
-    expect(b).toContain('Trả hàng');
-    expect(b).not.toContain('Trả hàng COD');
+    expect(kindOf(container.querySelector('[data-refund-id="r1"]')!)).toBe('Trả hàng');
   });
 
   describe('đơn CTV lên hộ (userId null): khách cuối không có tài khoản nên không có lựa chọn Ví Tubu', () => {
     const open = async (container: HTMLElement) => {
-      click(byText(container, 'button', 'Chờ đối soát'));
+      pickStatus(container, 'UNVERIFIED');
       await flush();
       return container.querySelector('[data-refund-id="r1"]') as HTMLElement;
     };
@@ -1640,10 +1638,11 @@ describe('CustomerRefundsTab — khoản COD ở các trạng thái sau đối s
       await flush();
       const card = await open(container);
       const row = card.textContent ?? '';
-      expect(row).toContain('chuyển khoản tay theo SĐT khách cuối');
+      expect(row).toContain('Hỏi hãng vận chuyển đã thu COD chưa');
       expect(row).not.toContain('Ví hay ngân hàng');
+      expect(row).not.toContain('Ví Tubu');
       expect(row).not.toContain('liên hệ khách để chọn');
-      click(byText(card, 'button', 'Xác nhận đã thu COD, hoàn cho khách'));
+      click(byText(card, 'button', 'Xác nhận hoàn'));
       await flush(1);
       const d = confirmDialog()!;
       expect(d.textContent).toContain('chuyển khoản tay theo SĐT khách cuối');
@@ -1660,7 +1659,7 @@ describe('CustomerRefundsTab — khoản COD ở các trạng thái sau đối s
       const { container } = mount(<CustomerRefundsTab />);
       await flush();
       const card = await open(container);
-      click(byText(card, 'button', 'Xác nhận đã thu COD, hoàn cho khách'));
+      click(byText(card, 'button', 'Xác nhận hoàn'));
       await flush(1);
       expect(confirmDialog()!.textContent).toContain('Ví Tubu');
     });
@@ -1693,17 +1692,17 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     };
   }
   const open = async (container: HTMLElement) => {
-    click(byText(container, 'button', 'Chờ đối soát'));
+    pickStatus(container, 'UNVERIFIED');
     await flush();
     return container.querySelector('[data-refund-id="r1"]') as HTMLElement;
   };
 
-  it('chữ không nhắc hãng/COD/tiền dư; nút "Xác nhận số còn phải hoàn" và "Không hoàn"; loại ghi có thể đã hoàn tay', async () => {
+  it('chữ không nhắc hãng/COD/tiền dư; nút "Xác nhận hoàn" và "Không hoàn"; loại ghi có thể đã hoàn tay', async () => {
     stub(() => [held()]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     const card = await open(container);
-    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận số còn phải hoàn', 'Không hoàn']);
+    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận hoàn', 'Không hoàn']);
     const text = card.textContent ?? '';
     expect(text).toContain('Trả hàng, có thể đã hoàn tay');
     expect(text).toContain('hoàn tay');
@@ -1717,13 +1716,14 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     await flush();
     const card = await open(container);
     typeInto(card.querySelector('input[name="overpaidAmount"]'), '200.000');
-    click(byText(card, 'button', 'Xác nhận số còn phải hoàn'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     const d = confirmDialog()!;
     const text = d.textContent ?? '';
     expect(text).toContain('200.000đ');
     expect(text).toContain('hoàn tay');
     expect(text).not.toMatch(/COD|hãng/);
+    expect(d.querySelector('[data-confirm="accept"]')?.textContent).toBe('Xác nhận số còn phải hoàn');
     click(d.querySelector('[data-confirm="accept"]') as HTMLButtonElement);
     await flush();
     expect(JSON.parse(String(api.verifies()[0]!.init?.body))).toEqual({ amount: 200_000 });
@@ -1738,7 +1738,7 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     const card = await open(container);
-    click(byText(card, 'button', 'Xác nhận số còn phải hoàn'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     const d = confirmDialog()!;
     expect(d.textContent).toMatch(expected);
@@ -1755,7 +1755,7 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     const card = await open(container);
-    click(byText(card, 'button', 'Xác nhận số còn phải hoàn'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     click(confirmDialog()!.querySelector('[data-confirm="accept"]') as HTMLButtonElement);
     await flush();
@@ -1771,7 +1771,7 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     const card = await open(container);
     expect(card.textContent).toContain('Huỷ đơn, có thể đã hoàn tay');
     expect(card.textContent).not.toContain('Trả hàng, có thể');
-    click(byText(card, 'button', 'Xác nhận số còn phải hoàn'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     expect(confirmDialog()!.textContent).toContain('đã huỷ');
     expect(confirmDialog()!.textContent).not.toContain('đã trả hàng');
@@ -1784,11 +1784,12 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     const card = await open(container);
     const text = card.textContent ?? '';
     expect(text).toContain('Trả hàng COD, có thể đã hoàn tay');
-    expect(text).toMatch(/hãng vận chuyển đã thu tiền chưa.*hoàn tay/);
-    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận đã thu COD, hoàn số còn lại', 'Không hoàn']);
-    click(byText(card, 'button', 'Xác nhận đã thu COD, hoàn số còn lại'));
+    expect(text).toContain('Đối chiếu hãng, trừ phần đã hoàn tay');
+    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận hoàn', 'Không hoàn']);
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     const d = confirmDialog()!;
+    expect(d.querySelector('[data-confirm="accept"]')?.textContent).toBe('Xác nhận đã thu COD, hoàn số còn lại');
     expect(d.textContent).toMatch(/Hãng vận chuyển đã thu COD.*trừ phần nhân viên đã hoàn tay/s);
     click(d.querySelector('[data-confirm="accept"]') as HTMLButtonElement);
     await flush();
@@ -1803,7 +1804,7 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     const card = await open(container);
     expect(card.textContent).toContain('Trả hàng COD');
     expect(card.textContent).not.toContain('hoàn tay');
-    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận đã thu COD, hoàn cho khách', 'Không hoàn']);
+    expect(Array.from(card.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Xác nhận hoàn', 'Không hoàn']);
   });
 
   it('số hoàn vượt khoản giữ lại → báo, không gửi', async () => {
@@ -1812,7 +1813,7 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     await flush();
     const card = await open(container);
     typeInto(card.querySelector('input[name="overpaidAmount"]'), '900.000');
-    click(byText(card, 'button', 'Xác nhận số còn phải hoàn'));
+    click(byText(card, 'button', 'Xác nhận hoàn'));
     await flush(1);
     expect(confirmDialog()).toBeNull();
     expect(api.verifies()).toHaveLength(0);
@@ -1840,7 +1841,7 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     stub(() => [held({ refKey: `${HELD_REF}:rest`, status: 'DISMISSED', adminNote: 'Phần nhân viên đã hoàn tay', completedAt: '2026-10-02T03:00:00.000Z' })]);
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    click(byText(container, 'button', /^Không phải tiền dư$/));
+    pickStatus(container, 'DISMISSED');
     await flush();
     const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
     expect(card.querySelector('[data-refund-status="DISMISSED"]')?.textContent).toBe('Không hoàn (đã hoàn tay)');

@@ -155,15 +155,15 @@ describe('FeatureFlagsCard', () => {
     expect(container.querySelector('[data-flag="waste.enabled"] [role="alert"]')!.textContent).toContain('Không lưu được cờ này.');
   });
 
-  it('cờ chat không có công tắc: hiện trạng thái và nút mở tab Chat CSKH', () => {
+  it('cờ chat không có công tắc: hiện trạng thái và nút mở mục Nối Zalo', () => {
     const onOpen = vi.fn();
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
-    const { container } = mount(<FeatureFlagsCard rows={rows({ 'chat.enabled': false })} onOpenSupportChat={onOpen} />);
+    const { container } = mount(<FeatureFlagsCard rows={rows({ 'chat.enabled': false })} onOpenBridge={onOpen} />);
     const li = container.querySelector('[data-flag="chat.enabled"]')!;
     expect(li.querySelector('[role="switch"]')).toBeNull();
     expect(li.textContent).toContain('Đang tắt');
-    click(byText(li, 'button', 'Bật/tắt ở Chat CSKH'));
+    click(byText(li, 'button', 'Bật/tắt ở Nối Zalo'));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 

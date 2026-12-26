@@ -359,10 +359,10 @@ describe('ReportsTab (D1-04: báo cáo theo khoảng ngày)', () => {
       expect(btn(container, 'Xuất CSV hoa hồng theo link').disabled).toBe(false);
     });
 
-    it('câu chỉ sang tab thuế dùng đúng tên mục trên thanh bên ("Thuế TNCN hoa hồng")', async () => {
+    it('câu chỉ sang tab thuế dùng đúng tên mục trên thanh bên ("Hoa hồng") và tên tab ("Thuế")', async () => {
       const { container } = mount(<ReportsTab />);
       await flush();
-      expect(container.textContent).toContain('mục Thuế TNCN hoa hồng');
+      expect(container.textContent).toContain('mục Hoa hồng, tab Thuế');
       expect(container.textContent).not.toContain('Duyệt yêu cầu rút tiền');
     });
 

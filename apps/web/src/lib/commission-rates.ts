@@ -144,10 +144,10 @@ export function formatRate(rate: number | null): string {
 export const RATE_IMPORT_STATUS: Record<RateImportStatus, { label: string; tone: Tone }> = {
   OK: { label: 'Khớp — sẽ đổi', tone: 'success' },
   UNCHANGED: { label: 'Không đổi', tone: 'neutral' },
-  NOT_FOUND: { label: 'Không khớp SKU', tone: 'warning' },
+  NOT_FOUND: { label: 'Không có mã hàng này', tone: 'warning' },
   INVALID: { label: 'Sai định dạng', tone: 'danger' },
   OVER_CAP: { label: 'Vượt trần', tone: 'danger' },
-  DUPLICATE: { label: 'SKU lặp', tone: 'danger' },
+  DUPLICATE: { label: 'Mã hàng lặp', tone: 'danger' },
 };
 
 /** Cùng chữ CTV thấy trong miniapp (pages/affiliate.tsx) để CSKH và CTV nói cùng một trạng thái. */

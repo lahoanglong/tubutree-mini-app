@@ -1,8 +1,8 @@
 'use client';
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
-import { useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { skipToken, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   blockSupportConversation,
   getSupportConversation,
@@ -19,6 +19,7 @@ import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_SECONDARY, INPUT
 import { CONVERSATIONS_KEY } from './conversation-list';
 import { QuickReplyPicker } from './quick-reply-picker';
 import { actionErrorText } from '@/lib/admin-error-text';
+import { useOptionalAuth } from '@/lib/auth-context';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
 
@@ -60,6 +61,16 @@ export function insertTemplate(current: string, template: string, start: number,
   return { text, caret: before.length + lead.length + template.length };
 }
 
+const DRAFT_KEY = 'support-reply-draft';
+const DRAFT_KEEP_MS = 30 * 60_000;
+
+/** Phần trong ô chưa nằm trong tin `sent`: đúng tin đó thì hết, gõ tiếp ở dòng dưới thì chỉ còn dòng dưới, sửa khác đi thì giữ cả. */
+function unsentPart(text: string, sent: string): string {
+  const t = text.trim();
+  if (t === sent) return '';
+  return t.startsWith(`${sent}\n`) ? t.slice(sent.length + 1) : text;
+}
+
 /**
  * Toàn bộ tin của một hội thoại kèm người trả lời, trạng thái chuyển vào Zalo, ô trả lời (có bộ chọn mẫu), chặn/bỏ chặn.
  * `onOpenUser`: bấm tên/SĐT khách mở hồ sơ khách; `onOpenOrder`: bấm mã đơn trong ngữ cảnh tin mở dòng đơn ở tab Đơn hàng.
@@ -67,13 +78,40 @@ export function insertTemplate(current: string, template: string, start: number,
 export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string; onOpenUser?: (userId: string) => void; onOpenOrder?: (code: string) => void }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
-  const [reply, setReply] = useState('');
+  // Nháp giữ trong bộ nhớ của trang: sang Cấu hình nối lại Zalo hay xem hội thoại khác rồi quay về thì chữ gõ dở còn nguyên.
+  // Khoá theo cả nhân viên, chốt lúc mở: lệnh gửi có thể báo hỏng sau khi đã đăng xuất, người đăng nhập kế tiếp không được thấy chữ của người trước.
+  const staffId = useOptionalAuth()?.user?.id ?? '';
+  const [draftKey] = useState(() => [DRAFT_KEY, staffId, id] as const);
+  const [reply, setReply] = useState(() => {
+    qc.setQueryDefaults([DRAFT_KEY], { gcTime: DRAFT_KEEP_MS });
+    return qc.getQueryData<string>(draftKey) ?? '';
+  });
+  // Bỏ mục cũ rồi mới ghi: `setQueryData` trên mục đã có không tính lại `gcTime`, hạn giữ sẽ chạy từ lúc mở hội thoại thay vì từ lần gõ cuối.
+  const keepDraft = useCallback(
+    (text: string) => {
+      qc.removeQueries({ queryKey: draftKey, exact: true });
+      qc.setQueryData(draftKey, text);
+    },
+    [qc, draftKey],
+  );
+  // Tin đang gửi từ ô này: nháp chỉ giữ phần gõ thêm, vì tin đã tới khách mà ô còn chữ cũ là dễ gửi hai lần.
+  const [outgoing, setOutgoing] = useState<string | null>(null);
+  useEffect(() => {
+    keepDraft(outgoing === null ? reply : unsentPart(reply, outgoing));
+  }, [keepDraft, reply, outgoing]);
+  // Lệnh gửi và lời báo hỏng nằm ở bộ nhớ chung, không ở state: rời hội thoại rồi quay lại là component mới, vẫn phải biết tin trước đang gửi hay đã hỏng.
+  const sendKey = [...draftKey, 'send'];
+  const failureKey = [...draftKey, 'failure'];
+  const isSending = useIsMutating({ mutationKey: sendKey }) > 0;
+  const { data: sendFailure } = useQuery<string | null>({ queryKey: failureKey, queryFn: skipToken });
+  useEffect(() => {
+    if (sendFailure) setReply((cur) => (cur.trim() ? cur : (qc.getQueryData<string>(draftKey) ?? '')));
+  }, [qc, draftKey, sendFailure]);
   const [error, setError] = useState<string | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const detailQ = useQuery({ queryKey: ['admin-support-conversation', id], queryFn: () => getSupportConversation(id), refetchInterval: 10_000 });
   const d = detailQ.data;
 
-  const sending = useRef(false);
   const resending = useRef(false);
   const blocking = useRef(false);
   const reload = () =>
@@ -82,19 +120,24 @@ export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string
       qc.invalidateQueries({ queryKey: [CONVERSATIONS_KEY] }),
     ]);
   const send = useMutation({
+    mutationKey: sendKey,
     mutationFn: (body: string) => replySupportConversation(id, body),
     meta: { skipAdminInvalidate: true },
-    onSuccess: () => {
-      setReply('');
+    onSuccess: (_r, body) => {
+      setReply((cur) => unsentPart(cur, body));
+      setOutgoing(null);
       return settleWithin(reload());
     },
     // Nội dung do nhân viên gõ: 400 (chỉ có ký tự vô hình, quá 1000 ký tự) là lỗi nhập, hiện tại ô và giữ chữ để sửa; tải lại hội thoại không giúp gì.
-    onError: (e) => {
-      setError(errText(e, 'Không gửi được trả lời.'));
+    onError: (e, body) => {
+      const message = errText(e, 'Không gửi được trả lời.');
+      // Ô đang có tin khác thì không chèn đè: tin hỏng ghi ngay trong dòng lỗi để chép lại.
+      const typedMore = !!qc.getQueryData<string>(draftKey)?.trim();
+      if (!typedMore) keepDraft(body);
+      qc.setQueryData(failureKey, typedMore ? `${message} Tin chưa gửi: “${body}”` : message);
+      setReply((cur) => (cur.trim() ? cur : body));
+      setOutgoing(null);
       return reloadWhenStale(e, reload, true);
-    },
-    onSettled: () => {
-      sending.current = false;
     },
   });
   const resend = useMutation({
@@ -278,13 +321,19 @@ export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string
           {error}
         </p>
       )}
+      {sendFailure && (
+        <p data-detail-error role="alert" className="whitespace-pre-wrap break-words text-xs text-danger-fg">
+          {sendFailure}
+        </p>
+      )}
       <form
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault();
           const body = reply.trim();
-          if (!body || sending.current) return;
-          sending.current = true;
+          if (!body || qc.isMutating({ mutationKey: sendKey }) > 0) return;
+          setOutgoing(body);
+          qc.setQueryData(failureKey, null);
           setError(null);
           send.mutate(body);
         }}
@@ -294,8 +343,8 @@ export function ConversationDetail({ id, onOpenUser, onOpenOrder }: { id: string
           <textarea ref={replyRef} name="reply" rows={3} maxLength={REPLY_MAX} value={reply} onChange={(e) => setReply(e.target.value)} className={`mt-1 ${INPUT_CLASS}`} />
         </label>
         <QuickReplyPicker onPick={pickTemplate} />
-        <button type="submit" className={`${BTN_PRIMARY} ${BUSY_CLASS}`} disabled={!reply.trim()} aria-busy={send.isPending || undefined} aria-disabled={send.isPending || undefined}>
-          {send.isPending ? 'Đang gửi…' : 'Gửi trả lời'}
+        <button type="submit" className={`${BTN_PRIMARY} ${BUSY_CLASS}`} disabled={!reply.trim()} aria-busy={isSending || undefined} aria-disabled={isSending || undefined}>
+          {isSending ? 'Đang gửi…' : 'Gửi trả lời'}
         </button>
       </form>
       {dialog}

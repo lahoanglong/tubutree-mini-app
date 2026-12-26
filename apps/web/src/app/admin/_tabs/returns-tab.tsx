@@ -60,44 +60,35 @@ export function ReturnsTab({
   const view = mergeQueuePages(q.data?.pages, pending);
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"
-            placeholder="Mã đơn hoặc SĐT khách"
-            maxLength={100}
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className={`${FIELD_CLASS} ${TOUCH_H} w-full sm:w-56`}
-          />
-          <select
-            aria-label="Lọc yêu cầu đổi/trả theo trạng thái"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as ReturnsFilter)}
-            className={`${FIELD_CLASS} ${TOUCH_H}`}
-          >
-            {(Object.keys(RETURNS_FILTER_LABELS) as ReturnsFilter[]).map((s) => (
-              <option key={s} value={s}>
-                {RETURNS_FILTER_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <span className="text-xs text-stone-500">
-          Khách trả theo dòng và số lượng. Duyệt: xem số tiền tính sẵn rồi xác nhận (hoàn tiền, đảo điểm/hoa hồng);
-          bấm &quot;Đã nhận hàng về&quot; khi hàng về kho (kiểm tồn trên Pancake đã cộng lại hàng trả chưa; chỉ nhập kho trên Pancake nếu phiếu hoàn không tự cộng. Tồn kho Tubu lấy theo Pancake).
-        </span>
+    <>
+      {/* Khung flex đứng cạnh hàng tab `float-left` của trang khi đủ rộng, điện thoại thì xuống dưới. */}
+      <div className="flex flex-wrap items-center gap-2 max-md:clear-both max-md:pt-2 md:min-h-[50px]">
+        <input
+          type="search"
+          aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"
+          placeholder="Mã đơn, SĐT"
+          maxLength={100}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1 basis-28 md:max-w-56 md:basis-36`}
+        />
+        <select
+          aria-label="Lọc yêu cầu đổi/trả theo trạng thái"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as ReturnsFilter)}
+          className={`${FIELD_CLASS} ${TOUCH_H}`}
+        >
+          {(Object.keys(RETURNS_FILTER_LABELS) as ReturnsFilter[]).map((s) => (
+            <option key={s} value={s}>
+              {RETURNS_FILTER_LABELS[s]}
+            </option>
+          ))}
+        </select>
       </div>
-      {q.data && (
-        <p className="mt-2 text-xs text-stone-500">
-          {view.label} yêu cầu{pending ? ' · cũ nhất trước' : ''}
-        </p>
-      )}
+      <div className="clear-both" />
       <QueueMoreNotice pending={pending} view={view} noun="yêu cầu" />
 
-      <div className="mt-3 space-y-3">
+      <div className="space-y-2 pt-3">
         {q.isError && <LoadError message="Không tải được danh sách yêu cầu đổi/trả." onRetry={() => q.refetch()} />}
         {actionError && <p role="alert" className="text-sm text-danger-fg">{actionError}</p>}
         {q.isLoading && <ListSkeleton label="Đang tải danh sách yêu cầu" rows={3} className="h-24" />}
@@ -110,6 +101,11 @@ export function ReturnsTab({
         onClick={() => q.fetchNextPage()}
         error={q.isFetchNextPageError}
       />
-    </div>
+      {view.items.length > 0 && (
+        <p className="mt-3 text-xs text-stone-500">
+          {view.label} yêu cầu{pending ? ' · cũ nhất trước' : ''}
+        </p>
+      )}
+    </>
   );
 }

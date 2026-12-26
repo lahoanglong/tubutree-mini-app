@@ -61,7 +61,8 @@ describe('MerchOrderPanel', () => {
     expect(badge(c, 'c')).toContain('Trong 2 mục đầu');
     expect(badge(c, 'c')).toContain('Khách mới');
     expect(badge(c, 'd')).toContain('Sau 2 mục đầu');
-    expect(btn(c, 'Lưu thứ tự')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu thứ tự')).toBeNull();
+    expect(btn(c, 'Bỏ thay đổi')).toBeNull();
     expect(unnamedControls(c)).toEqual([]);
     expect(unlabeledFields(c)).toEqual([]);
   });
@@ -104,7 +105,8 @@ describe('MerchOrderPanel', () => {
     await flush();
     expect(api.save).toHaveBeenCalledWith('home_banners', 'v1', ['b', 'a', 'c', 'd']);
     expect(c.textContent).toContain('Đã lưu thứ tự');
-    expect(btn(c, 'Lưu thứ tự')!.disabled).toBe(true);
+    expect(btn(c, 'Lưu thứ tự')).toBeNull();
+    expect(document.activeElement).toBe(c.querySelector('[data-testid="merch-order"]'));
   });
 
   it('đang lưu: khoá ↑/↓, kéo và phím mũi tên để thao tác không bị mất khi bản máy chủ về', async () => {

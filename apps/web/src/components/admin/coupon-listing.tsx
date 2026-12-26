@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AdminCoupon } from '@/lib/admin-client';
 import { BTN_XS_SECONDARY, FIELD_XS } from './ui';
 
@@ -12,13 +12,25 @@ const TITLE_MAX = 60;
  * khác khoá hộp chọn kèm lý do, vì nếu để bật thì API từ chối (và DB cũng chặn) sau khi admin đã bấm. API vẫn là hàng rào thật; khoá ở đây chỉ để khỏi
  * dẫn admin vào ngõ cụt. Nút Lưu chỉ sáng khi có thay đổi so với giá trị đã lưu; tên rỗng gửi `null` (quay về nhãn tự sinh).
  */
-export function CouponListing({ coupon: c, pending, onSave }: { coupon: AdminCoupon; pending: boolean; onSave: (patch: { listed: boolean; title: string | null }) => void }) {
+export function CouponListing({
+  coupon: c,
+  pending,
+  onSave,
+  onDirtyChange,
+}: {
+  coupon: AdminCoupon;
+  pending: boolean;
+  onSave: (patch: { listed: boolean; title: string | null }) => void;
+  /** Báo cho ngăn chứa form biết có chỗ sửa chưa lưu, để hỏi trước khi đóng. */
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const listable = c.scope === 'CLAIM' && !c.batch;
   const [listed, setListed] = useState(Boolean(c.listed));
   const [title, setTitle] = useState(c.title ?? '');
   const cleanTitle = title.trim() || null;
   const dirty = listed !== Boolean(c.listed) || cleanTitle !== (c.title ?? null);
   const disabled = pending || !dirty;
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   return (
     <form
       className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-100 pt-2 text-xs text-stone-600"

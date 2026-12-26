@@ -2,7 +2,7 @@
 
 import { type InboxKey, type StaffPermission } from '@/lib/admin-client';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
-import { fold, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
+import { fold, words, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 
@@ -60,7 +60,7 @@ export type Tab =
   | 'reports';
 
 /** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
-const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
+const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng cầu nối zalo nhóm nhận tin bật chat tham số json kỹ thuật cấu hình';
 
 const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] = [
   ['bat-tat-tinh-nang', 'bật tắt bật/tắt tính năng'],
@@ -68,27 +68,63 @@ const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] =
   ['thong-tin-cua-hang', 'thông tin cửa hàng'],
   ['chinh-sach', 'chính sách'],
   ['luat-doi-tac', 'luật đối tác hoa hồng'],
+  ['noi-zalo', 'cầu nối zalo nhóm nhận tin bật chat'],
   ['cai-dat-ky-thuat', 'tham số json kỹ thuật'],
 ];
 
-/** Tab con của Cấu hình ứng với chữ gõ ở ô "Tìm mục"; null thì mở Cấu hình như thường. Dưới 4 ký tự khớp quá rộng nên bỏ qua. */
-export function configSectionForQuery(query: string): ConfigSectionId | null {
+/** Phần sau dấu # của tab "Xem trước" trong Mẫu thông báo (`/admin?tab=notificationTemplates#xem-truoc`). */
+export const TEMPLATE_PREVIEW_HASH = 'xem-truoc';
+const TEMPLATE_PREVIEW_KEYWORDS = 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill báo giá món đã xem số khách nhận';
+
+const REFILL_KEYWORDS = 'cặp refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L';
+const CATEGORY_TREE_KEYWORDS = 'cây danh mục thêm danh mục nhóm hàng pancake';
+const IMAGE_KEYWORDS = 'bổ sung ảnh hàng loạt ảnh sản phẩm thiếu ảnh kéo thả dán ảnh duyệt ảnh wordpress tubutree.com tải ảnh đại diện';
+const PRICE_KEYWORDS = 'bảng giá sku pancake giá 0đ';
+const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục';
+/** Từ khoá của hai mục đã gộp: có cả từ khoá của từng tab con để gõ tên cũ vẫn ra mục. */
+const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;
+const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
+
+/** Tab con ứng với chữ gõ ở ô "Tìm mục": tên các mục menu cũ đã gộp vẫn mở đúng chỗ. */
+const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: Tab; section: string | null }, words: string])[]>> = {
+  config: CONFIG_SECTION_KEYWORDS.map(([section, words]) => [{ tab: 'config', section }, words] as const),
+  productCategories: [
+    [{ tab: 'refillPairs', section: null }, REFILL_KEYWORDS],
+    [{ tab: 'productCategories', section: 'danh-muc' }, CATEGORY_TREE_KEYWORDS],
+  ],
+  catalogQuality: [
+    [{ tab: 'catalogQuality', section: 'thieu-anh' }, IMAGE_KEYWORDS],
+    [{ tab: 'catalogQuality', section: 'gia' }, PRICE_KEYWORDS],
+    [{ tab: 'catalogQuality', section: 'danh-muc' }, CATEGORY_BULK_KEYWORDS],
+  ],
+  notificationTemplates: [[{ tab: 'notificationTemplates', section: TEMPLATE_PREVIEW_HASH }, TEMPLATE_PREVIEW_KEYWORDS]],
+};
+
+/** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; chữ gõ nằm trong tên mục hoặc không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên không dò tab con theo dấu #. */
+export function searchTarget(tab: Tab, query: string, allowed: ReadonlySet<Tab> = TAB_KEYS): { tab: Tab; section: string | null } {
   const q = fold(query.trim());
-  if (q.length < 4) return null;
-  return CONFIG_SECTION_KEYWORDS.find(([, words]) => fold(words).includes(q))?.[0] ?? null;
+  const isName = NAV_GROUPS.some((g) => g.items.some((i) => i.k === tab && fold(i.label).includes(q)));
+  const hit = q.length < 4 || isName ? undefined : SECTION_KEYWORDS[tab]?.find(([, words]) => fold(words).includes(q));
+  return hit?.[0] ?? { tab: tabForQuery(tab, query, allowed), section: null };
 }
+
+/**
+ * `under`: tab nằm chung mục menu với tab kia (hàng tab ở đầu màn). Người xem không có quyền tab kia thì mục menu dẫn vào tab đầu tiên họ mở được.
+ * `menu`: tên mục chung trên menu, khi khác tên màn của tab gốc. `solo`: ai chỉ mở được một tab trong mục thì thấy tên riêng của tab đó.
+ */
+type TabItem = NavItem<Tab> & { under?: Tab; menu?: string; solo?: boolean };
 
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
  * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ. Mỗi mục chỉ nằm ở một nhóm: "Hay dùng" không chép mục của nhóm khác.
  */
-const NAV_GROUPS: NavGroup<Tab>[] = [
+const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Hay dùng',
     items: [
       { k: 'inbox', label: 'Hôm nay', total: true },
       { k: 'orders', label: 'Đơn hàng' },
-      { k: 'productCategories', label: 'Sản phẩm', keywords: 'ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật' },
+      { k: 'productCategories', label: 'Sản phẩm', keywords: PRODUCT_KEYWORDS },
       { k: 'config', label: 'Cấu hình', keywords: CONFIG_KEYWORDS },
     ],
   },
@@ -106,12 +142,12 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Bán hàng',
     items: [
-      { k: 'catalogQuality', label: 'Kiểm tra catalog', keywords: 'dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa thiếu ảnh ảnh lệch tên mô tả trống pancake kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn' },
+      { k: 'catalogQuality', label: 'Kiểm tra sản phẩm', keywords: PRODUCT_CHECK_KEYWORDS },
       { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
-      { k: 'refillPairs', label: 'Cặp Refill', keywords: 'refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L' },
+      { k: 'refillPairs', label: 'Cặp Refill', keywords: REFILL_KEYWORDS },
       { k: 'externalOrders', label: 'Đơn ngoài app' },
-      { k: 'returns', label: 'Đổi / Trả' },
-      { k: 'customerRefunds', label: 'Hoàn tiền khách' },
+      { k: 'returns', label: 'Đổi / Trả', menu: 'Đổi trả và hoàn tiền', solo: true, keywords: 'đổi / trả đổi trả hàng' },
+      { k: 'customerRefunds', label: 'Hoàn tiền khách', under: 'returns', keywords: 'hoàn tiền khách chuyển khoản tiền dư tiền về muộn COD đối soát' },
       ...(CASHBACK_ENABLED ? [{ k: 'cashback' as const, label: 'Hoàn tiền sàn ngoài' }] : []),
       { k: 'subscriptions', label: 'Gói định kỳ' },
     ],
@@ -119,7 +155,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Khách hàng',
     items: [
-      { k: 'users', label: 'Người dùng' },
+      { k: 'users', label: 'Người dùng', keywords: 'khách khoá tài khoản cấp vai trò yêu cầu xoá tài khoản gộp tài khoản xuất csv' },
       { k: 'reviews', label: 'Đánh giá' },
       { k: 'community', label: 'Cộng đồng' },
       { k: 'supportChat', label: 'Chat CSKH' },
@@ -141,23 +177,24 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     label: 'Đổi rác và game',
     items: [
       { k: 'waste', label: 'Đổi rác' },
-      { k: 'engagement', label: 'Nhiệm vụ' },
+      { k: 'engagement', label: 'Nhiệm vụ', keywords: 'vườn xanh điểm thưởng mùa câu đố hằng ngày' },
     ],
   },
   {
     label: 'Đại lý và đối tác',
     items: [
-      { k: 'dealers', label: 'Đại lý' },
+      { k: 'dealers', label: 'Đại lý', keywords: 'hồ sơ đại lý duyệt hồ sơ giấy tờ bậc đại lý chiết khấu' },
+      { k: 'dealerAccounts', label: 'Công nợ đại lý', under: 'dealers', keywords: 'đại lý & công nợ đại lý dư nợ hạn mức ghi nhận thanh toán trả nợ báo đã chuyển' },
+      { k: 'dealerClaims', label: 'Thưởng đại lý', under: 'dealers', keywords: 'thưởng đại lý yêu cầu nhận thưởng trao thưởng mốc doanh số' },
+      // Không có "giá sỉ": chữ đó mở Mức hoa hồng (nơi nhập giá sỉ), đứng sau mục này trong menu.
+      { k: 'dealerPrices', label: 'Lịch sử giá đại lý', under: 'dealers', keywords: 'lịch sử giá đại lý đổi giá' },
       { k: 'b2bInquiries', label: 'Quà doanh nghiệp', keywords: 'báo giá quà tặng doanh nghiệp b2b công ty hộp quà tết hoa sự kiện' },
-      { k: 'dealerClaims', label: 'Thưởng đại lý' },
-      { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
-      { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
-      { k: 'commissionRates', label: 'Hoa hồng & giá sỉ' },
-      { k: 'payouts', label: 'Thuế TNCN hoa hồng' },
-      { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
-      { k: 'merchantFulfilment', label: 'Đơn đối tác & đối soát' },
-      { k: 'storefronts', label: 'Gian hàng' },
-      { k: 'brands', label: 'Nhãn hàng' },
+      { k: 'commissionRates', label: 'Hoa hồng', keywords: 'mức hoa hồng & giá sỉ đại lý phần trăm cộng tác viên ctv nhập excel csv' },
+      { k: 'payouts', label: 'Thuế hoa hồng', under: 'commissionRates', keywords: 'thuế hoa hồng thuế tncn hoa hồng thuế thu nhập cá nhân khấu trừ mã số thuế mst cccd lệnh rút ngân hàng cũ lịch sử chi hoa hồng' },
+      { k: 'merchantProducts', label: 'Đối tác: Chờ duyệt', menu: 'Đối tác', keywords: 'duyệt sp đối tác, chờ duyệt, sản phẩm đối tác, ký gửi, liên kết mã pancake' },
+      { k: 'storefronts', label: 'Đối tác: Gian hàng', under: 'merchantProducts', keywords: 'gian hàng đối tác, gian hàng ctv, giao gian hàng, gỡ đăng' },
+      { k: 'merchantFulfilment', label: 'Đối tác: Đơn và đối soát', under: 'merchantProducts', keywords: 'đơn đối tác & đối soát, đơn đối tác và đối soát, phiếu đối soát, phí sàn' },
+      { k: 'brands', label: 'Đối tác: Nhãn hàng', under: 'merchantProducts', keywords: 'nhãn hàng, thêm nhãn, chủ nhãn, chính hãng' },
     ],
   },
   {
@@ -166,16 +203,17 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
       { k: 'faqs', label: 'Câu hỏi thường gặp' },
       { k: 'contentKit', label: 'Bộ nội dung CTV' },
       { k: 'academy', label: 'Học viện CTV' },
-      { k: 'notificationTemplates', label: 'Mẫu thông báo', keywords: 'zns zalo mã mẫu tin nhắn thông báo template' },
+      { k: 'notificationTemplates', label: 'Mẫu thông báo', keywords: 'zns zalo mã mẫu tin nhắn thông báo template xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill báo giá món đã xem số khách nhận' },
     ],
   },
   {
     label: 'Nhân sự',
     items: [
-      { k: 'staffRoster', label: 'Nhân sự & quyền', keywords: 'nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
-      { k: 'shiftApproval', label: 'Duyệt ca' },
-      { k: 'payroll', label: 'Lương' },
-      { k: 'attendance', label: 'Chấm công' },
+      { k: 'staffRoster', label: 'Nhân sự', keywords: 'nhân sự & quyền nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
+      { k: 'shiftApproval', label: 'Duyệt ca', under: 'staffRoster', keywords: 'duyệt ca ca làm đăng ký ca ca chuẩn từ chối ca' },
+      { k: 'attendance', label: 'Đang trong ca', under: 'staffRoster', keywords: 'chấm công đang trong ca chốt ra ca đi trễ' },
+      // Có "luong" không dấu vì khớp nguyên từ mới hơn được "chất lượng" của mục Kiểm tra sản phẩm đứng trước trong menu.
+      { k: 'payroll', label: 'Lương', under: 'staffRoster', keywords: 'bảng lương chốt lương trả lương tính lại lương luong' },
     ],
   },
   {
@@ -188,16 +226,43 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
 export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
+const tabItem = (k: string) => TABS.find((t) => t.k === k);
+
+/** Các tab người xem mở được trong cùng mục menu với `k`, đúng thứ tự hàng tab; tab đứng riêng thì chỉ có chính nó. */
+export function tabsOf(k: string, allowed: ReadonlySet<Tab>): Tab[] {
+  const root = tabItem(k)?.under ?? k;
+  return TABS.filter((t) => (t.k === root || t.under === root) && allowed.has(t.k)).map((t) => t.k);
+}
+
+export interface PartnerTab {
+  k: Tab;
+  label: string;
+}
+/** Hàng tab của mục "Đối tác" theo quyền; tên tab là tên màn bỏ phần "Đối tác: ". */
+export const partnerTabsFor = (allowed: ReadonlySet<Tab>): PartnerTab[] =>
+  tabsOf('merchantProducts', allowed).map((k) => ({ k, label: tabItem(k)?.label.replace(/^Đối tác: /, '') ?? '' }));
+
+/** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp bỏ dấu quá rộng nên chỉ nhận nguyên từ có dấu ("nợ"). */
+function tabForQuery(k: Tab, query: string, allowed: ReadonlySet<Tab>): Tab {
+  const q = fold(query.trim());
+  const has = (tab: Tab) => {
+    const t = tabItem(tab);
+    const text = `${t?.label ?? ''} ${t?.keywords ?? ''}`;
+    return q.length < 4 ? words(text).includes(words(query)) : fold(text).includes(q);
+  };
+  return !q || has(k) ? k : (tabsOf(k, allowed).find(has) ?? k);
+}
+
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'promoRoi' | 'reminderPreview' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
+type AdminPageKey = 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'shortLinks', 'eventWheel', 'wheelCampaign', 'promoRoi', 'reminderPreview', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
 
 /**
- * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo: bổ sung ảnh dưới "Kiểm tra catalog" (API ảnh WordPress),
+ * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo:
  * Sự thật xanh, Từ khoá tìm kiếm và Cẩm nang cuối nhóm Nội dung (`admin/eco-facts`, `admin/search-synonyms`, `admin/articles`), Bảng kiểm Giờ G ngay sau "Sức khoẻ hệ thống" (`admin/golive`).
  * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
  */
@@ -208,14 +273,6 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       label: 'Báo cáo tuần',
       href: '/admin/bao-cao-tuan',
       keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu nguồn khách phễu rơi bài ra đơn tìm không ra chép tóm tắt',
-    },
-  ],
-  catalogQuality: [
-    {
-      k: 'catalogWpImages',
-      label: 'Bổ sung ảnh hàng loạt',
-      href: '/admin/catalog-wp-images',
-      keywords: 'ảnh sản phẩm thiếu ảnh kéo thả dán ảnh duyệt ảnh wordpress tubutree.com tải ảnh đại diện',
     },
   ],
   notificationTemplates: [
@@ -242,37 +299,15 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       k: 'eventWheel',
       label: 'Sự kiện quay quà',
       href: '/admin/su-kien-quay-qua',
-      keywords: 'sự kiện quay quà vòng quay giáng sinh noel tết 8/3 20/10 túi quà nhiệm vụ follow',
-    },
-    {
-      k: 'wheelCampaign',
-      label: 'Chiến dịch vòng quay',
-      href: '/admin/chien-dich-vong-quay',
-      keywords: 'chiến dịch vòng quay tỉ lệ trúng nhiệm vụ follow thống kê lượt quay nâng đơn 199k giáng sinh tết 8/3',
-    },
-    {
-      k: 'promoRoi',
-      label: 'Hiệu quả khuyến mãi',
-      href: '/admin/hieu-qua-khuyen-mai',
-      keywords: 'hiệu quả khuyến mãi roi lãi lỗ chi phí quà freeship miễn phí giao doanh thu tăng thêm vòng quay đơn 199k biên lãi giáng sinh tết',
-    },
-    {
-      k: 'reminderPreview',
-      label: 'Xem trước tin nhắc',
-      href: '/admin/xem-truoc-tin-nhac',
-      keywords: 'xem trước tin nhắc khách quay lại giỏ bỏ quên mua lại refill zalo zns báo giá món đã xem số khách nhận',
+      keywords:
+        'sự kiện quay quà chiến dịch vòng quay giáng sinh noel tết 8/3 20/10 túi quà nhiệm vụ follow lượt quay thêm đố vui tỉ lệ trúng thống kê lượt quay nâng đơn 199k hiệu quả khuyến mãi roi lãi lỗ chi phí quà freeship miễn phí giao doanh thu tăng thêm biên lãi nhật ký lịch sử thay đổi',
     },
     {
       k: 'sellerLinks',
-      label: 'Link bán hàng',
+      label: 'Link',
       href: '/admin/link-ban-hang',
-      keywords: 'link bán hàng gửi tay zalo nhóm khách quen facebook thẻ hộp hàng mã qr mẫu tin nguồn đơn kết quả theo link',
-    },
-    {
-      k: 'shortLinks',
-      label: 'Link rút gọn',
-      href: '/admin/link-ngan',
-      keywords: 'link rút gọn tubutree.com/t mã qr rút gọn đường dẫn gửi tin thu hồi link utm',
+      keywords:
+        'link bán hàng gửi tay zalo nhóm khách quen facebook thẻ hộp hàng mã qr mẫu tin nguồn đơn kết quả theo link link rút gọn tubutree.com/t mã qr rút gọn đường dẫn gửi tin thu hồi link utm',
     },
   ],
   quickReplies: [
@@ -331,13 +366,29 @@ const SCREENS = [
 /** Mọi màn quản trị được đếm lượt mở: tab theo khoá, trang riêng theo đoạn đường dẫn (`screenOfPath`). Hai lối vào cùng một trang chỉ tính một màn. */
 export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.filter((s, i) => SCREENS.findIndex((x) => x.key === s.key) === i);
 
+/**
+ * Mục menu của tab: các tab gộp dùng chung mục mang khoá của tab đầu tiên người xem mở được. Cặp Refill không khai `under`: ai không mở được
+ * Sản phẩm (nhân viên nhóm MARKETING) vẫn có mục mang đúng tên Cặp Refill.
+ */
+export function navItemOf(tab: Tab, allowed: ReadonlySet<Tab>): Tab {
+  if (tab === 'refillPairs' && allowed.has('productCategories')) return 'productCategories';
+  return tabsOf(tab, allowed)[0] ?? tab;
+}
+
 /** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
+  // Mục chung mang tên của tab gốc và từ khoá của mọi tab người xem mở được, để ô "Tìm mục" vẫn ra khi gõ tên cũ.
+  const menuItem = ({ k, label, total, under }: TabItem): NavItem<Tab> => {
+    const root = tabItem(under ?? k);
+    const tabs = tabsOf(k, allowed);
+    const keywords = tabs.map((t) => tabItem(t)?.keywords).filter(Boolean).join(' ') || undefined;
+    return { k, label: root?.solo && tabs.length === 1 ? label : (root?.menu ?? root?.label ?? label), total, keywords };
+  };
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+    items: g.items.filter((i) => allowed.has(i.k) && navItemOf(i.k, allowed) === i.k).flatMap((i): NavItem<NavKey>[] => [menuItem(i), ...pageLinks(i.k)]),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -401,7 +452,7 @@ export function adminTabs(noel: NoelTabState, forMenu = false): ReadonlySet<Tab>
   return noel === 'on' || (noel === 'loading' && !forMenu) ? ALL_TABS : ALL_TABS_WITHOUT_NOEL;
 }
 
-/** Tab đầu tiên (theo thứ tự thanh bên) mà người xem được phép mở; nơi rơi về khi URL xin tab bị cấm. */
-export function firstAllowedTab(allowed: ReadonlySet<Tab>): Tab {
-  return TABS.find((t) => allowed.has(t.k))?.k ?? DEFAULT_TAB;
+/** Nơi mở khi URL xin tab bị cấm: tab chung mục mà người xem mở được (kế toán nhận link Hồ sơ đại lý thì vào Công nợ), không có thì tab đầu tiên theo thứ tự thanh bên. */
+export function fallbackTab(tab: Tab, allowed: ReadonlySet<Tab>): Tab {
+  return tabsOf(tab, allowed)[0] ?? TABS.find((t) => allowed.has(t.k))?.k ?? DEFAULT_TAB;
 }

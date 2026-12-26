@@ -24,13 +24,11 @@ export async function resolveDealerImage(res: { type: string; blob: Blob }): Pro
   return null;
 }
 
-/** Ảnh CCCD/mặt tiền của hồ sơ đại lý: chỉ tải khi quản trị bấm xem, vì danh sách không còn mang nội dung ảnh. */
+/** Một ảnh CCCD/mặt tiền của hồ sơ đại lý. Vẽ ra là tải, nên chỉ dựng khi quản trị đã bấm "Xem giấy tờ" (danh sách không mang nội dung ảnh). */
 export function DealerAppImage({ appId, field, label }: { appId: string; field: DealerAppImageField; label: string }) {
-  const [open, setOpen] = useState(false);
-  const [state, setState] = useState<{ src: string } | 'loading' | 'error' | null>(null);
+  const [state, setState] = useState<{ src: string } | 'loading' | 'error'>('loading');
 
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
     let created: string | null = null;
     setState('loading');
@@ -49,19 +47,17 @@ export function DealerAppImage({ appId, field, label }: { appId: string; field: 
       cancelled = true;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [open, appId, field]);
+  }, [appId, field]);
 
   return (
-    <div className="min-w-0">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="text-xs font-medium text-forest-700 hover:underline">
-        {open ? `Ẩn ${label}` : `Xem ${label}`}
-      </button>
-      {open && state === 'loading' && <p className="text-xs text-stone-500">Đang tải ảnh...</p>}
-      {open && state === 'error' && <p className="text-xs text-danger-fg">Không tải được ảnh (ảnh không hợp lệ hoặc đã bị xoá).</p>}
-      {open && state && typeof state === 'object' && (
+    <figure className="min-w-0">
+      <figcaption className="text-xs text-stone-600">{label}</figcaption>
+      {state === 'loading' && <p className="text-xs text-stone-500">Đang tải ảnh...</p>}
+      {state === 'error' && <p className="text-xs text-danger-fg">Không tải được ảnh (ảnh không hợp lệ hoặc đã bị xoá).</p>}
+      {typeof state === 'object' && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={state.src} alt={label} referrerPolicy="no-referrer" className="mt-1 h-32 rounded-control border border-stone-200" />
       )}
-    </div>
+    </figure>
   );
 }

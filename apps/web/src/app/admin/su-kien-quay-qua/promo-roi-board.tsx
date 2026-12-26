@@ -78,7 +78,8 @@ function Row({ label, value, bar }: { label: string; value: string; bar?: number
   );
 }
 
-function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
+/** `children`: kỳ đo và ô biên lãi, đứng ngay dưới bốn số chính. */
+function WheelView({ w, marginSet, children }: { w: PromoRoiWheel; marginSet: boolean; children: ReactNode }) {
   const c = w.cost;
   const thr = formatVnd(w.freeshipThresholdVnd);
   const maxDay = Math.max(1, ...w.perDay.map((d) => Math.max(d.cost, d.revenue)));
@@ -102,6 +103,7 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
         )}
         <Kpi label={`Khách quay có đơn từ ${thr}`} value={pctText(w.overRatePct)} hint={`Trước sự kiện: ${pctText(w.overRatePrevPct)}`} />
       </div>
+      {children}
 
       <Section title="Chi phí">
         <ul className="divide-y divide-stone-100">
@@ -117,7 +119,7 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
           <Row label="Đã quay" value={w.players.toLocaleString('vi-VN')} />
           <Row label="Có đặt đơn" value={`${w.buyers.toLocaleString('vi-VN')} · ${pctText(w.players > 0 ? Math.round((w.buyers / w.players) * 1000) / 10 : null)}`} />
           <Row label={`Có đơn từ ${thr}`} value={`${w.buyersOver.toLocaleString('vi-VN')} · ${pctText(w.overRatePct)}`} />
-          <Row label="Đơn có quà đạt ngưỡng" value={`${w.giftOrdersOver}/${w.giftOrders}`} />
+          <Row label="Đơn có quà đạt ngưỡng" value={`${w.giftOrdersOver}/${w.giftOrders} · ${pctText(w.giftOrders > 0 ? Math.round((w.giftOrdersOver / w.giftOrders) * 1000) / 10 : null)}`} />
           <Row label="Giá trị hàng sau khi quay" value={formatVnd(w.revenue)} />
         </ul>
       </Section>
@@ -220,8 +222,7 @@ function Assumptions({ data }: { data: PromoRoiDTO }) {
   );
 }
 
-export function PromoRoiBoard() {
-  const [eventId, setEventId] = useState<string | null>(null);
+export function PromoRoiBoard({ eventId }: { eventId: string }) {
   const [marginRaw, setMarginRaw] = useState('');
   useEffect(() => {
     try {
@@ -249,50 +250,33 @@ export function PromoRoiBoard() {
   };
 
   if (q.isPending) return <ListSkeleton label="Đang tải hiệu quả khuyến mãi" rows={4} />;
-  if (!data) return <LoadError message="Chưa tải được số liệu." onRetry={() => q.refetch()} retrying={q.isFetching} />;
-  if (!data.window || data.events.length === 0)
-    return (
-      <p className="text-sm text-stone-600">
-        Chưa có sự kiện quay quà.{' '}
-        <a href="/admin/su-kien-quay-qua" className="inline-flex min-h-[44px] items-center font-semibold text-forest-700 underline">
-          Tạo sự kiện
-        </a>
-      </p>
-    );
+  // API không thấy sự kiện được hỏi thì trả số của sự kiện khác: không được hiện dưới tên sự kiện đang chọn.
+  if (!data?.window || data.wheel?.eventId !== eventId)
+    return <LoadError message="Chưa tải được số liệu của sự kiện này." onRetry={() => q.refetch()} retrying={q.isFetching} />;
 
   return (
     <div className="space-y-3" aria-busy={q.isFetching || undefined}>
-      <div className="grid grid-cols-[1fr_6.5rem] gap-2">
-        <label className="block min-w-0 text-xs font-semibold text-stone-600">
-          Sự kiện
-          <select className={`${INPUT_CLASS} mt-1 min-h-[44px]`} value={eventId ?? data.wheel?.eventId ?? ''} onChange={(e) => setEventId(e.target.value)}>
-            {data.events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs font-semibold text-stone-600">
-          Biên lãi %
-          <input
-            className={`${INPUT_CLASS} mt-1 min-h-[44px]`}
-            inputMode="numeric"
-            maxLength={2}
-            placeholder="vd 30"
-            value={marginRaw}
-            onChange={(e) => onMargin(e.target.value)}
-            aria-invalid={marginRaw.trim() !== '' && margin === null ? true : undefined}
-          />
-        </label>
-      </div>
       {q.isError && <LoadError message="Chưa tải được số mới, đang hiện số cũ." onRetry={() => q.refetch()} retrying={q.isFetching} />}
-      <p className="text-xs text-stone-500">
-        {data.window.days > 0 ? `${rangeText(data.window.from, data.window.to)} · ${data.window.days} ngày` : 'Sự kiện chưa bắt đầu'} · cập nhật{' '}
-        {formatUpdatedAt(data.generatedAt)}
-      </p>
-
-      {data.wheel && <WheelView w={data.wheel} marginSet={margin !== null} />}
+      <WheelView w={data.wheel} marginSet={margin !== null}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-stone-600">
+            Biên lãi %
+            <input
+              className={`${INPUT_CLASS} min-h-[44px] max-w-[5rem]`}
+              inputMode="numeric"
+              maxLength={2}
+              placeholder="vd 30"
+              value={marginRaw}
+              onChange={(e) => onMargin(e.target.value)}
+              aria-invalid={marginRaw.trim() !== '' && margin === null ? true : undefined}
+            />
+          </label>
+          <p className="text-xs text-stone-500">
+            {data.window.days > 0 ? `${rangeText(data.window.from, data.window.to)} · ${data.window.days} ngày` : 'Sự kiện chưa bắt đầu'} · cập nhật{' '}
+            {formatUpdatedAt(data.generatedAt)}
+          </p>
+        </div>
+      </WheelView>
       {data.shop && data.window.days > 0 && <ShopView now={data.shop.current} prev={data.shop.previous} thr={data.shop.thresholdVnd} />}
       <Assumptions data={data} />
     </div>

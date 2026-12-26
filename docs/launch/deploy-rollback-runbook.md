@@ -325,7 +325,7 @@ Các giá trị mặc định mới (hoa hồng giữ 10 ngày, freeship đơn �
 SELECT count(*) FROM storefronts WHERE type='CTV' AND "isPublished" AND "approvedAt" IS NULL AND "takenDownAt" IS NULL AND NOT "isPartner";
 ```
 
-Số khác 0 thì chọn một: (a) ngay sau deploy, vào Quản trị, tab "Gian hàng", lọc "Chờ duyệt" và duyệt từng gian hàng đáng tin; hoặc (b) tạm đặt `storefront.require_approval` = `false` ở tab Cấu hình để giữ nguyên hiện trạng, duyệt xong hàng loạt rồi bật lại `true`.
+Số khác 0 thì chọn một: (a) ngay sau deploy, vào Quản trị, mục Đối tác, tab "Gian hàng", lọc "Chờ duyệt" và duyệt từng gian hàng đáng tin; hoặc (b) tạm đặt `storefront.require_approval` = `false` ở tab Cấu hình để giữ nguyên hiện trạng, duyệt xong hàng loạt rồi bật lại `true`.
 
 #### 1.6.1 Đồng bộ TOÀN BỘ sản phẩm Pancake sang Tubu Tree (A5)
 
@@ -737,7 +737,7 @@ Job `zns-send` nằm ở hàng `notifications` như cũ nên bản cũ xử lý 
 
 - `GET /admin/merchant-products/pending` và `GET /admin/reviews` không còn trả ảnh base64. Ảnh ra dạng đường dẫn; ảnh nháp và ảnh của đánh giá đã ẩn đi qua hai route mới chỉ ADMIN (`/admin/merchant-products/:id/images/:source/:slot`, `/admin/reviews/:id/images/:index`, `Cache-Control: private, no-store`). Web mới tải các ảnh này bằng token.
 - `limit` của hàng chờ duyệt SP đối tác bị kẹp về 50 ở API (không trả 400), nên web cũ xin `limit=100` vẫn tải được danh sách.
-- Web cũ với API mới thì vỡ ảnh ở tab "Duyệt SP đối tác" và mất ảnh của đánh giá đã ẩn. Vì vậy web và API của bản này lên cùng một lần deploy (bước 8 và 9) và quay lại cùng cặp; không quay riêng web (mục 7.4).
+- Web cũ với API mới thì vỡ ảnh ở mục Đối tác, tab "Chờ duyệt" và mất ảnh của đánh giá đã ẩn. Vì vậy web và API của bản này lên cùng một lần deploy (bước 8 và 9) và quay lại cùng cặp; không quay riêng web (mục 7.4).
 
 ### 1.22 Cache ảnh đổi cỡ nằm trong volume `img_cache` (còn qua deploy)
 
@@ -1260,7 +1260,7 @@ Giao diện:
 - [ ] Quản trị, Sức khoẻ hệ thống: không có dòng đỏ; bấm "Gửi email thử" (nếu đã cấu hình SMTP): email tới hộp thư báo động trong vài phút.
 - [ ] Quản trị, Đơn hàng: ô tìm kiếm gõ tên người nhận (có dấu và không dấu) ra kết quả (migration `recipientSearch`).
 - [ ] Quản trị, Đổi rác và game, Đổi rác, Điểm nhận: mở được (danh sách trống ở lần đầu).
-- [ ] Quản trị, Duyệt SP đối tác: mở được; mở một sản phẩm chờ duyệt thấy hộp Pancake. KHÔNG bấm duyệt thật ở bước này.
+- [ ] Quản trị, Đối tác, tab "Chờ duyệt": mở được; mở một sản phẩm chờ duyệt thấy hộp Pancake. KHÔNG bấm duyệt thật ở bước này.
 - [ ] Web khách (đăng nhập bằng tài khoản thử): trang một sản phẩm đã mua hiện khối đánh giá (API trả dữ liệu `can-review` mới với `reviewableOrders` và `myReviews`).
 - [ ] Đăng nhập Zalo trên web hoạt động (xem [pilot-order-playbook.md](pilot-order-playbook.md) mục 1).
 

@@ -7,12 +7,20 @@ import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import { listDealerApps, reviewDealerApp, mergeQueuePages, nextPageParam, type DealerApp, invalidateInbox } from '@/lib/admin-client';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { DealerTierSelect } from '@/components/admin/dealer-tier-select';
-import { BTN_DANGER_OUTLINE, BTN_PRIMARY, chipClass, ListSkeleton, LoadError, Notice } from '@/components/admin/ui';
-import { useOpsInbox } from '@/components/admin/use-ops-inbox';
+import { BTN_DANGER_OUTLINE, BTN_LINK, BTN_PRIMARY, chipClass, ListSkeleton, LoadError, Notice } from '@/components/admin/ui';
 import { DealerAppImage } from '@/components/admin/dealer-app-image';
+import { DealerTiersSection } from '@/components/admin/dealer-tiers-section';
+import { SideDrawer } from '@/components/admin/side-drawer';
+import { RowMenu } from '@/app/merchant/row-menu';
 import { DEALER_APP_FILTERS, dealerAppStatusLabel } from '@/lib/dealer-applications';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { QueueMoreNotice, Empty, LoadMoreButton, BUSY_CLASS } from './shared';
+
+const PAPERS = [
+  { has: 'hasCccdFront', field: 'cccdFront', label: 'CCCD trước' },
+  { has: 'hasCccdBack', field: 'cccdBack', label: 'CCCD sau' },
+  { has: 'hasStoreFront', field: 'storeFront', label: 'Mặt tiền cửa hàng' },
+] as const;
 
 export function DealersTab() {
   const [filter, setFilter] = useState('PENDING');
@@ -29,38 +37,51 @@ export function DealersTab() {
   });
   const pending = filter === 'PENDING';
   const view = mergeQueuePages(q.data?.pages, pending);
-  // Dùng chung khoá và dữ liệu với hộp việc của tab Đơn hàng: không thêm request nặng.
-  const inboxQ = useOpsInbox();
-  const pendingCount = inboxQ.data?.items.find((i) => i.key === 'dealerApplications')?.count;
+  const [tiers, setTiers] = useState<{ create: boolean } | null>(null);
+  const [tierDirty, setTierDirty] = useState(false);
+  const [tierSaving, setTierSaving] = useState(false);
+  const closeTiers = () => {
+    if (tierSaving) return;
+    setTiers(null);
+    setTierDirty(false);
+  };
 
   return (
     <div>
-      <h2 className="mb-2 text-base font-semibold text-stone-900">Hồ sơ đại lý</h2>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="Lọc hồ sơ đại lý theo trạng thái" className="-mx-1 flex max-w-full gap-2 overflow-x-auto px-1 pb-1">
-          {DEALER_APP_FILTERS.map((f) => {
-            const n = f.value === 'PENDING' ? pendingCount : undefined;
-            return (
-              <button key={f.value || 'all'} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)} className={`${chipClass(filter === f.value)} shrink-0`}>
-                {f.label}
-                {n !== undefined && n > 0 && <span data-chip-count> ({n})</span>}
-              </button>
-            );
-          })}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div role="group" aria-label="Lọc hồ sơ đại lý theo trạng thái" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {DEALER_APP_FILTERS.map((f) => (
+            <button key={f.value || 'all'} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)} className={`${chipClass(filter === f.value)} shrink-0`}>
+              {f.label}
+            </button>
+          ))}
         </div>
-        {q.data && (
-          <span className="text-xs text-stone-500">
+        {q.data && view.items.length > 0 && (
+          <p className="order-last w-full text-xs text-stone-500 sm:order-none sm:w-auto">
             {view.label} hồ sơ{pending ? ' · cũ nhất trước' : ''}
-          </span>
+          </p>
         )}
+        <RowMenu
+          showLabel
+          label="Thêm"
+          items={[
+            { label: 'Bậc đại lý', onSelect: () => setTiers({ create: false }) },
+            { label: 'Thêm bậc', onSelect: () => setTiers({ create: true }) },
+          ]}
+        />
       </div>
+      {tiers && (
+        <SideDrawer title="Bậc đại lý" onClose={closeTiers} dirty={tierDirty && !tierSaving}>
+          <DealerTiersSection startCreating={tiers.create} onDirtyChange={setTierDirty} onSavingChange={setTierSaving} />
+        </SideDrawer>
+      )}
       <QueueMoreNotice pending={pending} view={view} noun="hồ sơ" />
-      <div className="mt-3 space-y-3">
+      <div className="mt-2 space-y-2">
         {q.isError && <LoadError message="Không tải được danh sách hồ sơ đại lý." onRetry={() => q.refetch()} />}
         {reviewError && <p role="alert" className="text-sm text-danger-fg">{reviewError}</p>}
         {q.isLoading && <ListSkeleton label="Đang tải danh sách hồ sơ" rows={3} className="h-24" />}
         {view.items.map((a) => <DealerRow key={a.id} app={a} onReviewError={setReviewError} />)}
-        {q.data && view.items.length === 0 && <Empty>{pending ? 'Chưa có hồ sơ nào chờ duyệt. Hồ sơ xuất hiện khi khách gửi đơn đăng ký làm đại lý trong ứng dụng.' : 'Không có hồ sơ ở trạng thái này.'}</Empty>}
+        {q.data && view.items.length === 0 && <Empty>{pending ? 'Chưa có hồ sơ nào chờ duyệt.' : 'Không có hồ sơ ở trạng thái này.'}</Empty>}
       </div>
       <LoadMoreButton
         hasMore={view.hasMore}
@@ -75,6 +96,8 @@ export function DealersTab() {
 function DealerRow({ app: a, onReviewError }: { app: DealerApp; onReviewError: (text: string | null) => void }) {
   const qc = useQueryClient();
   const [tierId, setTierId] = useState('');
+  const [papersOpen, setPapersOpen] = useState(false);
+  const papers = PAPERS.filter((p) => a[p.has]);
   const { ask, dialog } = useConfirm();
   // Ref vì `isPending` chỉ đúng sau lần vẽ kế: hai cú chạm sát nhau vẫn gửi cả hai lệnh. Giữ tới khi lệnh VÀ lần tải lại danh sách xong (`onSettled`).
   const acting = useRef(false);
@@ -141,25 +164,38 @@ function DealerRow({ app: a, onReviewError }: { app: DealerApp; onReviewError: (
   };
 
   return (
-    <div className="rounded-card border border-stone-200 bg-stone-0 p-4">
+    <div className="rounded-card border border-stone-200 bg-stone-0 p-3">
       <div className="flex justify-between gap-2">
-        <span className="min-w-0 break-words font-medium text-stone-900">{a.businessName}</span>
-        <span className="shrink-0 text-xs text-stone-500">{dealerAppStatusLabel(a.status)}</span>
+        <div className="min-w-0">
+          <span className="block break-words font-medium text-stone-900">{a.businessName}</span>
+          <div className="break-words text-sm text-stone-600">
+            {a.ownerName} · {a.phone} <span className="hidden sm:inline">· </span>
+            <span className="block sm:inline">{a.address}</span>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end text-xs text-stone-500">
+          {dealerAppStatusLabel(a.status)}
+          {papers.length > 0 && (
+            <button type="button" aria-expanded={papersOpen} onClick={() => setPapersOpen((v) => !v)} className={BTN_LINK}>
+              {papersOpen ? 'Ẩn giấy tờ' : 'Xem giấy tờ'}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="break-words text-sm text-stone-600">{a.ownerName} · {a.phone}</div>
-      <div className="break-words text-sm text-stone-600">{a.address}</div>
       {a.applicantAffiliateRevoked && (
-        <div className="mt-2">
+        <div className="mt-1">
           <Notice tone="warning">Người này từng bị thu hồi quyền CTV. Duyệt hồ sơ không mở lại quyền rút hoa hồng.</Notice>
         </div>
       )}
-      <div className="mt-2 flex flex-wrap gap-3">
-        {a.hasCccdFront && <DealerAppImage appId={a.id} field="cccdFront" label="CCCD trước" />}
-        {a.hasCccdBack && <DealerAppImage appId={a.id} field="cccdBack" label="CCCD sau" />}
-        {a.hasStoreFront && <DealerAppImage appId={a.id} field="storeFront" label="mặt tiền cửa hàng" />}
-      </div>
+      {papersOpen && (
+        <div className="mt-2 flex flex-wrap gap-3">
+          {papers.map((p) => (
+            <DealerAppImage key={p.field} appId={a.id} field={p.field} label={p.label} />
+          ))}
+        </div>
+      )}
       {a.status === 'PENDING' && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <DealerTierSelect value={tierId} onChange={setTierId} className="min-w-0 flex-1" />
           <button
             onClick={approve}

@@ -20,10 +20,11 @@ import { firstAttentionPart } from '@/lib/external-claims';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
+import { CommissionTabs } from './_tabs/commission-tabs';
+import { PartnerTabs } from '@/components/admin/partner-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
-import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
-import { AccountMergePanel } from '@/components/admin/account-merge-panel';
+import { ReturnsRefundsBadge, ReturnsRefundsTabs } from '@/components/admin/returns-refunds-tabs';
 import { reportSectionsFor } from '@/components/admin/report-sections';
 import { AdminNav } from '@/components/admin/admin-nav';
 import { InboxBadge, OpsInboxTab, type TabInboxKey, type TodayStatKey } from '@/components/admin/ops-inbox-tab';
@@ -34,24 +35,15 @@ import type { WasteSeed } from '@/components/admin/waste-tab';
 import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab';
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
 import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
+import { ProductSectionTabs } from '@/components/admin/product-section-tabs';
+import { announceHash, writeSection } from '@/components/admin/section-hash';
+import { StaffSectionTabs } from '@/components/admin/staff-section-tabs';
 import { lazyTab, Center } from './_tabs/shared';
-import {
-  DEFAULT_TAB,
-  noelTabState,
-  adminTabs,
-  staffTabs,
-  firstAllowedTab,
-  isWasteInboxKey,
-  WASTE_INBOX_SEEDS,
-  adminNavGroups,
-  configSectionForQuery,
-  isTabKey,
-  TABS,
-  type Tab,
-  type WasteInboxKey,
-} from './admin-tabs';
+import { DealerTabs } from './_tabs/dealer-tabs';
+import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isTabKey, isWasteInboxKey, navItemOf } from './admin-tabs';
+import { noelTabState, partnerTabsFor, searchTarget, staffTabs, tabsOf, type Tab, type WasteInboxKey } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
-import { readUrlState, queueSort, queueStatus, writeConfigSection, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
+import { readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
 const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
@@ -70,9 +62,6 @@ const PosCreditsTab = lazyTab(() => import('@/components/admin/pos-credits-tab')
 const ReviewsTab = lazyTab(() => import('@/components/admin/reviews-tab').then((m) => m.ReviewsTab));
 const SubscriptionsTab = lazyTab(() => import('@/components/admin/subscriptions-tab').then((m) => m.SubscriptionsTab));
 const OpsHealthTab = lazyTab(() => import('@/components/admin/ops-health-tab').then((m) => m.OpsHealthTab));
-const MssConnectionCard = dynamic(() => import('./mss-connection-card').then((m) => m.MssConnectionCard));
-const MssOrderEventsCard = dynamic(() => import('./mss-order-events-card').then((m) => m.MssOrderEventsCard));
-const MssCatalogCard = dynamic(() => import('./mss-catalog-card').then((m) => m.MssCatalogCard));
 const AttendanceTab = lazyTab(() => import('@/components/admin/attendance-tab').then((m) => m.AttendanceTab));
 const StaffRosterTab = lazyTab(() => import('@/components/admin/staff-roster-tab').then((m) => m.StaffRosterTab));
 const ShiftApprovalTab = lazyTab(() => import('@/components/admin/shift-approval-tab').then((m) => m.ShiftApprovalTab));
@@ -87,8 +76,6 @@ const AnalyticsTab = lazyTab(() => import('./analytics-tab').then((m) => m.Analy
 const LaunchWatchTab = lazyTab(() => import('@/components/admin/launch-watch-tab').then((m) => m.LaunchWatchTab));
 const NoelMetricsTab = lazyTab(() => import('@/components/admin/noel-metrics-tab').then((m) => m.NoelMetricsTab));
 const GrowthHubTab = lazyTab(() => import('./growth-hub/growth-hub-tab').then((m) => m.GrowthHubTab));
-const PricingPreviewCard = dynamic(() => import('./pricing-preview-card').then((m) => m.PricingPreviewCard));
-const CatalogPriceSheet = dynamic(() => import('./catalog-price-sheet').then((m) => m.CatalogPriceSheet));
 const CatalogQualityTab = lazyTab(() => import('./catalog-quality-tab').then((m) => m.CatalogQualityTab));
 const MerchShelvesTab = lazyTab(() => import('@/components/admin/merch-shelves/merch-shelves-tab').then((m) => m.MerchShelvesTab));
 const RefillPairsTab = lazyTab(() => import('@/components/admin/refill-pairs/refill-pairs-tab').then((m) => m.RefillPairsTab));
@@ -178,7 +165,6 @@ export default function AdminPage() {
   const [orderSeed, setOrderSeed] = useState<{ search: string; n: number; invoice?: InvoiceFilter; status?: string; extra?: OrderListExtra; from?: string; to?: string; userLabel?: string } | null>(null);
   const [productsSeed, setProductsSeed] = useState<{ n: number; view: 'missingImage' | 'uncategorized' } | null>(null);
   const [storefrontSeed, setStorefrontSeed] = useState(0);
-  const [deletionSeed, setDeletionSeed] = useState(0);
   const [partnerFailedSeed, setPartnerFailedSeed] = useState(0);
   const [reportsSeed, setReportsSeed] = useState(0);
   const [externalSeed, setExternalSeed] = useState<ExternalClaimsSeed | null>(null);
@@ -186,6 +172,7 @@ export default function AdminPage() {
   const [wasteSeed, setWasteSeed] = useState<WasteSeed | null>(null);
   const [returnsSeed, setReturnsSeed] = useState<{ filter: ReturnsFilter; n: number } | null>(null);
   const [consignmentSeed, setConsignmentSeed] = useState(0);
+  const [partnerRefreshes, setPartnerRefreshes] = useState(0);
   const role = user?.role;
   // Nhân viên: nhóm việc đọc lại từ API (JwtStrategy đọc DB) — gán/gỡ nhóm có hiệu lực mà không cần đăng nhập lại.
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
@@ -244,20 +231,21 @@ export default function AdminPage() {
     if (role !== 'ADMIN' && !(role === 'STAFF' && accessQ.data)) return;
     const allowedTabs: ReadonlySet<Tab> = role === 'ADMIN' ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
     if (allowedTabs.has(tab) || readUrlState().tab !== tab) return;
-    writeUrlState(firstAllowedTab(allowedTabs), '', '');
+    writeUrlState(fallbackTab(tab, allowedTabs), '', '');
   }, [initialized, status, role, accessQ.data, noel, tab]);
 
   const setTab = (t: Tab) => {
     setConsignmentSeed(0);
     setExternalSeed(null);
-    setDeletionSeed(0);
     setPartnerFailedSeed(0);
     setReportsSeed(0);
     // Tab Chi trả / Yêu cầu thưởng tải lười: đổi sang mục khác trước khi chúng nạp xong thì bộ lọc đã gieo không được kẹt tới lần mở sau.
     if (t !== 'payouts') seedPayoutFilter(null);
     if (t !== 'dealerClaims') seedDealerClaimFilter(null);
+    setProductsSeed(null);
     setTabState(t);
     writeUrlState(t, t === 'orders' ? ordersRecycling : '', t === 'orders' ? ordersPancake : '');
+    announceHash();
   };
   // Ba hàng đợi dưới đây bỏ `orderSeed` cũ: bộ lọc ngày hay ô tìm của lần mở trước mà còn thì danh sách thiếu đơn so với số trên thẻ.
   const openRecyclingQueue = () => {
@@ -267,10 +255,11 @@ export default function AdminPage() {
     setTabState('orders');
     writeUrlState('orders', 'attention');
   };
-  const openConfig = (section: ConfigSectionId) => {
-    setTab('config');
-    writeConfigSection(section);
+  const openSection = (t: Tab, section: string | null) => {
+    setTab(t);
+    if (section) writeSection(section);
   };
+  const openConfig = (section: ConfigSectionId) => openSection('config', section);
   const openPancakeQueue = () => {
     setOrderSeed(null);
     setOrdersRecycling('');
@@ -363,17 +352,16 @@ export default function AdminPage() {
       setTabState('orders');
       return writeUrlState('orders', '', '', { ...NO_ORDERS_URL_EXTRAS, paymentUnlinked: k === 'paymentUnlinked' ? 'open' : 'closed' });
     }
-    if (k === 'accountDeletionPending') {
-      setTab('users');
-      return setDeletionSeed(Date.now());
-    }
+    if (k === 'accountDeletionPending') return openSection('users', 'account-deletions');
+    // Nối lại Zalo nằm ở Cấu hình (chỉ ADMIN mở được); nhân viên thấy cùng thẻ thì về Chat, nơi có dòng nhờ quản trị viên.
+    if (k === 'zaloBridgeDown') return role === 'ADMIN' ? openConfig('noi-zalo') : setTab('supportChat');
     if (k === 'storefrontsPending') {
       setStorefrontSeed(Date.now());
       return setTab('storefronts');
     }
     if (k === 'productsMissingImage' || k === 'productsUncategorized') {
-      setProductsSeed({ n: Date.now(), view: k === 'productsMissingImage' ? 'missingImage' : 'uncategorized' });
-      return setTab('productCategories');
+      setTab('productCategories');
+      return setProductsSeed({ n: Date.now(), view: k === 'productsMissingImage' ? 'missingImage' : 'uncategorized' });
     }
     if (k === 'invoicePending') {
       setOrdersRecycling('');
@@ -404,6 +392,7 @@ export default function AdminPage() {
         | 'paymentUnlinkedClosed'
         | 'storefrontsPending'
         | 'accountDeletionPending'
+        | 'zaloBridgeDown'
         | 'externalPoints'
         | 'productsMissingImage'
         | 'productsUncategorized'
@@ -424,7 +413,6 @@ export default function AdminPage() {
       payouts: 'payouts',
       payoutsToPay: 'payouts',
       supportChatUnforwarded: 'supportChat',
-      zaloBridgeDown: 'supportChat',
       shiftsPending: 'shiftApproval',
     };
     setTab(target[k]);
@@ -455,12 +443,16 @@ export default function AdminPage() {
   const isAdmin = role === 'ADMIN';
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
   const groups = adminNavGroups(isAdmin ? adminTabs(noel, true) : allowed, isAdmin, accessQ.data?.staffPermissions ?? []);
-  const active: Tab = allowed.has(tab) ? tab : firstAllowedTab(allowed);
+  const active: Tab = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
+  const navItem = navItemOf(active, allowed);
+  const partnerTabs = partnerTabsFor(allowed);
   const canReviewReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH');
   const canReceiveReturns = isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO');
   const returnsDefault: ReturnsFilter = canReceiveReturns && !canReviewReturns ? 'TO_RECEIVE' : 'REQUESTED';
   // Quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu; nhân viên không có mục đó nên giữ nút này.
-  // Tab Đổi rác đặt nút vào hàng tab của nó để yêu cầu đầu tiên lên cao.
+  // Tab Đổi rác, Đổi trả và Hoàn tiền đặt nút vào hàng tab của mình để việc đầu tiên lên cao.
+  const inReturns = active === 'returns' || active === 'customerRefunds';
+  const returnsMerged = allowed.has('returns') && allowed.has('customerRefunds');
   const posLink = !isAdmin && posOffQ.data !== false && (
     <Link href="/admin/pos" className="inline-flex min-h-[44px] shrink-0 items-center rounded-control border border-stone-450 bg-stone-0 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 sm:min-h-[36px]">
       Màn thu ngân<span className="hidden sm:inline">&nbsp;(tích điểm tại quầy)</span>
@@ -473,26 +465,38 @@ export default function AdminPage() {
       <OpsInboxPoller enabled={allowed.has('inbox')} />
       <AdminScreenTracker screen={active} />
       <h1 className="sr-only">Quản trị Tubu Tree</h1>
-      {posLink && active !== 'waste' && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
+      {posLink && active !== 'waste' && !inReturns && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
-          active={active}
-          onSelect={(k) => {
-            if (isTabKey(k)) setTab(k);
-          }}
+          active={navItem}
+          onSelect={(k) => { if (isTabKey(k)) setTab(k); }}
           onSearchSelect={(k, query) => {
-            const section = k === 'config' ? configSectionForQuery(query) : null;
-            if (section) openConfig(section);
-            else if (isTabKey(k)) setTab(k);
+            if (!isTabKey(k)) return;
+            const to = searchTarget(k, query, allowed);
+            openSection(to.tab, to.section);
           }}
           onIntent={(k) => {
             if (isTabKey(k)) preloadTab(k);
+            if (k === 'returns' && returnsMerged) preloadTab('customerRefunds');
           }}
           summaryBadge={<InboxBadge tab="inbox" enabled={allowed.has('inbox')} />}
-          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : <InboxBadge tab={k} enabled={allowed.has('inbox')} />)}
+          badge={(k) => (!isTabKey(k) && k !== 'guide' ? null : k === 'customerRefunds' ? <CustomerRefundsPendingBadge /> : k === 'returns' && returnsMerged ? <ReturnsRefundsBadge /> : <InboxBadge tab={k} tabs={isTabKey(k) ? tabsOf(k, allowed) : undefined} enabled={allowed.has('inbox')} />)}
         />
-        <div className="mt-4 min-w-0 flex-1 lg:mt-0">
+        {/* Khối báo lỗi và khung chờ của tab không được chui xuống dưới hàng tab `float-left`. */}
+        <div className={`min-w-0 flex-1 lg:mt-0 ${inReturns ? 'mt-3 [&>[role]]:clear-both' : 'mt-4'}`}>
+          {/* Các hàng tab đứng ngoài TabErrorBoundary: một tab hỏng hay đang tải mã thì vẫn sang được tab khác. */}
+          {inReturns && returnsMerged && (
+            <div className="float-left mr-2 [&_[role=tab]]:flex-auto">
+              <ReturnsRefundsTabs value={active === 'returns' ? 'returns' : 'customerRefunds'} onChange={setTab} />
+            </div>
+          )}
+          {inReturns && posLink && <div className="float-right ml-2 flex min-h-[50px] items-center">{posLink}</div>}
+          {navItem === 'productCategories' && <ProductSectionTabs tab={active} onOpen={openSection} />}
+          <CommissionTabs active={active} allowed={allowed} onSelect={setTab} />
+          {navItem === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
+          {partnerTabs.some((t) => t.k === active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} onRefresh={() => setPartnerRefreshes((n) => n + 1)} inboxEnabled={allowed.has('inbox')} />}
+          <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
           {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
@@ -502,13 +506,13 @@ export default function AdminPage() {
           {active === 'dealerAccounts' && <DealerAccountsTab isAdmin={isAdmin} />}
           {active === 'dealerPrices' && <DealerPriceHistoryTab />}
           {active === 'commissionRates' && <CommissionRatesTab />}
-          {active === 'productCategories' && <ProductCategoriesTab key={productsSeed?.n ?? 0} initialMissingImage={productsSeed?.view === 'missingImage'} initialUncategorized={productsSeed?.view === 'uncategorized'} canPairRefill={allowed.has('refillPairs')} />}
+          {active === 'productCategories' && <ProductCategoriesTab key={productsSeed?.n ?? 0} initialMissingImage={productsSeed?.view === 'missingImage'} initialUncategorized={productsSeed?.view === 'uncategorized'} canPairRefill={allowed.has('refillPairs')} onOpenImages={allowed.has('catalogQuality') ? () => openSection('catalogQuality', 'thieu-anh') : undefined} />}
           {active === 'engagement' && <EngagementTab />}
           {active === 'externalOrders' && <ExternalOrdersTab isAdmin={isAdmin} ownerId={user?.id} />}
           {active === 'externalClaims' && <ExternalClaimsTab key={externalSeed?.n ?? 0} seed={externalSeed} isAdmin={isAdmin} meId={user?.id} canAct={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH')} />}
-          {active === 'supportChat' && <SupportChatTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
+          {active === 'supportChat' && <SupportChatTab isAdmin={isAdmin} onOpenBridge={allowed.has('config') ? () => openConfig('noi-zalo') : undefined} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
           {active === 'community' && <CommunityModerationTab key={communitySeed?.n ?? 0} initialView={communitySeed?.view} isAdmin={isAdmin} />}
-          {active === 'payouts' && <PayoutAdminTab canReview={isAdmin} />}
+          {active === 'payouts' && <PayoutAdminTab canReview={isAdmin} standalone={!allowed.has('commissionRates')} />}
           {active === 'customerRefunds' && <CustomerRefundsTab meId={user?.id} isAdmin={isAdmin} phoneMasked={!(isAdmin || (accessQ.data?.staffPermissions ?? []).some((p) => p === 'CSKH' || p === 'KHO'))} />}
           {active === 'orders' && <OrdersMssBanner url={publicCfg.adminOrdersMssUrl} />}
           {active === 'orders' && (
@@ -545,19 +549,12 @@ export default function AdminPage() {
           )}
           {active === 'cashback' && <CashbackTab canReviveRejected={isAdmin} />}
           {active === 'posCredits' && <PosCreditsTab />}
-          {/* Mở từ thẻ "Yêu cầu xoá tài khoản": khối này đứng trên danh sách, vì danh sách tải sau sẽ đẩy nó ra khỏi màn hình. */}
-          {active === 'users' && isAdmin && deletionSeed > 0 && <AccountDeletionPanel seed={deletionSeed} />}
-          {active === 'users' && <AccountMergePanel isAdmin={isAdmin} />}
           {active === 'users' && <UsersTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
-          {active === 'users' && isAdmin && deletionSeed === 0 && <AccountDeletionPanel seed={deletionSeed} />}
           {active === 'reviews' && <ReviewsTab />}
           {active === 'subscriptions' && <SubscriptionsTab />}
           {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} inboxEnabled={allowed.has('inbox')} trailing={posLink} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
-          {active === 'config' && <ConfigTab onOpenSupportChat={allowed.has('supportChat') ? () => setTab('supportChat') : undefined} />}
+          {active === 'config' && <ConfigTab />}
           {active === 'opsHealth' && <OpsHealthTab key={partnerFailedSeed} onOpenOrder={openOrderByCode} isAdmin={isAdmin} partnerFailedFirst={partnerFailedSeed > 0} />}
-          {active === 'opsHealth' && <MssConnectionCard />}
-          {active === 'opsHealth' && isAdmin && <MssOrderEventsCard />}
-          {active === 'opsHealth' && isAdmin && <MssCatalogCard />}
           {active === 'attendance' && <AttendanceTab />}
           {active === 'staffRoster' && <StaffRosterTab meId={user?.id} />}
           {active === 'shiftApproval' && <ShiftApprovalTab />}
@@ -566,7 +563,7 @@ export default function AdminPage() {
           {active === 'brands' && <BrandsTab />}
           {active === 'storefronts' && <StorefrontsTab key={storefrontSeed} initialStatus={storefrontSeed > 0 ? 'PENDING_APPROVAL' : ''} />}
           {active === 'merchantProducts' && <MerchantProductsTab key={consignmentSeed} focusConsignment={consignmentSeed > 0} />}
-          {active === 'merchantFulfilment' && <MerchantFulfilmentTab onOpenConsignmentConfirm={openConsignmentConfirm} isAdmin={isAdmin} />}
+          {active === 'merchantFulfilment' && <MerchantFulfilmentTab refreshes={partnerRefreshes} onOpenConsignmentConfirm={openConsignmentConfirm} isAdmin={isAdmin} />}
           {active === 'flashSales' && <FlashSalesTab />}
           {active === 'campaigns' && <CampaignsTab />}
           {active === 'bundles' && <BundlesTab isAdmin={isAdmin} />}
@@ -585,8 +582,6 @@ export default function AdminPage() {
             />
           )}
           {active === 'catalogQuality' && <CatalogQualityTab />}
-          {active === 'catalogQuality' && isAdmin && <PricingPreviewCard />}
-          {active === 'catalogQuality' && isAdmin && <CatalogPriceSheet />}
           {active === 'merchShelves' && <MerchShelvesTab />}
           {active === 'refillPairs' && <RefillPairsTab />}
           {active === 'reports' && <ReportsTab key={reportsSeed} initialPreset={reportsSeed > 0 ? 'today' : undefined} sections={reportSectionsFor(isAdmin, accessQ.data?.staffPermissions ?? [])} />}

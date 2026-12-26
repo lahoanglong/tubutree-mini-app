@@ -32,6 +32,11 @@ describe('FlashSlotGenerator (nút Tạo khung giờ của tab Giờ vàng)', ()
     expect(r.container.textContent).toContain('Mốc chồng giờ với một đợt đã có (kể cả đợt dài tạo tay hoặc đang tắt) thì bỏ qua');
   });
 
+  it('chữ hướng dẫn chỉ đúng tab của Cấu hình và chữ để tìm ra các mốc mặc định', () => {
+    const { r } = mount({});
+    expect(r.container.textContent).toContain('ở Cấu hình, tab Kỹ thuật (tìm "giờ vàng")');
+  });
+
   it('bấm nút: POST generate-slots với days=2, báo "Đã tạo n khung, bỏ qua m" và nạp lại danh sách đợt', async () => {
     const { r, api, onDone, button } = mount({ '/admin/flash-sales/generate-slots': { body: { created: 4, skipped: 0 } } });
     expect(button().disabled).toBe(false);

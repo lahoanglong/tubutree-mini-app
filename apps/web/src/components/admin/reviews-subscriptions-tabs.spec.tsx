@@ -2,7 +2,16 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ReviewsTab } from './reviews-tab';
 import { SubscriptionsTab } from './subscriptions-tab';
-import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, pickRowMenu, render, selectValue, type Rendered } from '@/test-utils/dom';
+
+const menuLabels = (article: Element) => {
+  const trigger = article.querySelector('button[aria-haspopup="menu"]');
+  if (!trigger) return [];
+  click(trigger);
+  const labels = Array.from(document.body.querySelectorAll('[role="menuitem"]'), (b) => b.textContent ?? '');
+  click(trigger);
+  return labels;
+};
 
 let mounted: Rendered[] = [];
 const mount = (ui: Parameters<typeof render>[0]) => {
@@ -95,7 +104,7 @@ describe('ReviewsTab', () => {
     const calls = stub((url) => (url.includes('/visibility') ? { body: { ok: true, isVisible: false } } : { body: page([REVIEW]) }));
     const { container } = mount(<ReviewsTab />);
     await flush();
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     expect(confirmDialog()?.textContent).toContain('Nước rửa chén Lá Sả');
     expect(calls.some((c) => c.url.includes('/visibility'))).toBe(false);
@@ -111,7 +120,7 @@ describe('ReviewsTab', () => {
     const calls = stub(() => ({ body: page([REVIEW]) }));
     const { container } = mount(<ReviewsTab />);
     await flush();
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     answerConfirm(false);
     await flush();
@@ -226,7 +235,7 @@ describe('ReviewsTab — duyệt đánh giá ảnh (Góc Sống Xanh)', () => {
     expect(badges).not.toContain('Đã ẩn');
     expect(t).toContain('Mềm mịn · An toàn cho bé');
     expect(byText(container, 'button', 'Duyệt')).toBeTruthy();
-    expect(byText(container, 'button', 'Ẩn đánh giá')).toBeTruthy();
+    expect(menuLabels(container.querySelector('article')!)).toContain('Ẩn đánh giá');
   });
 
   it('Duyệt: hỏi xác nhận, POST /reviews/:id/approve, báo số điểm đã cộng rồi tải lại', async () => {
@@ -265,7 +274,7 @@ describe('ReviewsTab — duyệt đánh giá ảnh (Góc Sống Xanh)', () => {
     const calls = stub((url) => (url.includes('/visibility') ? { body: { ok: true, isVisible: false } } : { body: page([PENDING]) }));
     const { container } = mount(<ReviewsTab />);
     await flush();
-    click(byText(container, 'button', 'Ẩn đánh giá'));
+    pickRowMenu(container, 'Ẩn đánh giá');
     await flush();
     const hideText = confirmDialog()?.textContent ?? '';
     expect(hideText).toContain('Khách chưa được cộng Điểm Xanh lúc này');
@@ -285,7 +294,7 @@ describe('ReviewsTab — duyệt đánh giá ảnh (Góc Sống Xanh)', () => {
       const calls = stub(() => ({ body: page([row]) }));
       const m = mount(<ReviewsTab />);
       await flush();
-      click(byText(m.container, 'button', 'Ẩn đánh giá'));
+      pickRowMenu(m.container, 'Ẩn đánh giá');
       await flush();
       const text = confirmDialog()?.textContent ?? '';
       answerConfirm(false);
@@ -329,8 +338,8 @@ describe('ReviewsTab — duyệt đánh giá ảnh (Góc Sống Xanh)', () => {
     stub(() => ({ body: page([old, { ...old, id: 'r4', approvedAt: '2026-11-18T03:00:00.000Z' }, { ...old, id: 'r5', images: [] }]) }));
     const { container } = mount(<ReviewsTab />);
     await flush();
-    const feature = Array.from(container.querySelectorAll('button')).filter((b) => b.textContent === 'Đưa lên Trang chủ');
-    expect(feature).toHaveLength(1);
+    const feature = Array.from(container.querySelectorAll('article'), (a) => menuLabels(a).includes('Đưa lên Trang chủ'));
+    expect(feature).toEqual([true, false, false]);
     expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent === 'Duyệt')).toBe(false);
   });
 
@@ -485,8 +494,9 @@ describe('SubscriptionsTab', () => {
     expect(t).toContain('Đang chạy');
     expect(t).toContain('Tạm dừng');
     expect(t).toContain('Đã huỷ');
-    expect(t).toMatch(/khách tự tạm dừng/i);
-    expect(container.querySelectorAll('button:not([role="tab"])').length).toBe(0);
+    expect(container.querySelectorAll('article button')).toHaveLength(0);
+    // Ngoài hàng lọc chỉ còn nút thử lại của dòng tiền định kỳ (đường đó mặc định lỗi).
+    expect(Array.from(container.querySelectorAll('button:not([role="tab"])'), (b) => b.textContent)).toEqual(['Thử lại']);
   });
 
   it('lọc theo trạng thái gửi status=PAUSED', async () => {
@@ -507,7 +517,7 @@ describe('SubscriptionsTab', () => {
     stub(() => ({ status: 500, body: { message: 'Lỗi máy chủ' } }));
     const b = mount(<SubscriptionsTab />);
     await flush();
-    expect(b.container.querySelector('[role="alert"]')?.textContent).toContain('Lỗi máy chủ');
+    expect(byText(b.container, '[role="alert"]', 'Lỗi máy chủ')).not.toBeNull();
   });
 });
 
@@ -523,7 +533,7 @@ describe('SubscriptionsTab — lý do tạm dừng (W142A)', () => {
     ['inactive_product', 'Ngừng bán'],
     ['cod_limit', 'Vượt hạn mức COD'],
     ['partner_goods', 'Hàng đối tác'],
-  ])('gói PAUSED lý do %s hiện huy hiệu "%s" cạnh trạng thái', async (code, label) => {
+  ])('gói PAUSED lý do %s hiện chữ "%s" trên dòng, cạnh trạng thái', async (code, label) => {
     stub(() => ({ body: page([paused('s2', code)]) }));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
@@ -532,16 +542,16 @@ describe('SubscriptionsTab — lý do tạm dừng (W142A)', () => {
     expect(badgeOf(row, label)).toBeTruthy();
   });
 
-  it('hệ thống tự dừng thì huy hiệu đỏ kèm chú thích, khách tự dừng thì trung tính', async () => {
+  it('hệ thống tự dừng thì chữ đỏ kèm chú thích, khách tự dừng thì trung tính', async () => {
     stub(() => ({ body: page([paused('s2', 'insufficient_wallet'), paused('s3', 'customer')]) }));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
     const [system, customer] = rows(container);
     const systemBadge = badgeOf(system!, 'Ví không đủ số dư')!;
-    expect(systemBadge.className).toContain('bg-danger-bg');
+    expect(systemBadge.className).toContain('text-danger-fg');
     expect(systemBadge.getAttribute('title')).toBe('Hệ thống tự tạm dừng gói này');
     const customerBadge = badgeOf(customer!, 'Khách tự dừng')!;
-    expect(customerBadge.className).toContain('bg-stone-100');
+    expect(customerBadge.className).not.toContain('danger');
     expect(customerBadge.hasAttribute('title')).toBe(false);
   });
 
@@ -552,7 +562,7 @@ describe('SubscriptionsTab — lý do tạm dừng (W142A)', () => {
     const row = rows(container)[0]!;
     const badge = badgeOf(row, 'Chưa rõ lý do')!;
     expect(badge).toBeTruthy();
-    expect(badge.className).toContain('bg-stone-100');
+    expect(badge.className).not.toContain('danger');
     if (reason) expect(row.textContent).not.toContain(reason);
   });
 
@@ -580,17 +590,31 @@ describe('SubscriptionsTab — lý do tạm dừng (W142A)', () => {
 });
 
 describe('SubscriptionsTab — lọc theo lý do tạm dừng (W144)', () => {
-  const REASON_ROW = 'div[aria-label="Lọc gói định kỳ theo lý do tạm dừng"]';
-  const reasonTab = (container: HTMLElement, label: string) => byText(container, `${REASON_ROW} button[role="tab"]`, label)!;
+  const REASON_ROW = 'select[aria-label="Lọc gói định kỳ theo lý do tạm dừng"]';
+  const reasonSelect = (container: HTMLElement) => container.querySelector<HTMLSelectElement>(REASON_ROW)!;
+  const pickReason = (container: HTMLElement, label: string) => {
+    const select = reasonSelect(container);
+    selectValue(select, Array.from(select.options).find((o) => o.textContent === label)!.value);
+  };
+  const statusChip = (container: HTMLElement, label: string) => byText(container, 'button[role="tab"]', label);
   const query = (calls: { url: string }[]) => new URL(calls.at(-1)!.url, 'http://localhost').searchParams;
   const pageOf = (url: string) => Number(new URL(url, 'http://localhost').searchParams.get('page') ?? 1);
+  const mountPaused = async () => {
+    const m = mount(<SubscriptionsTab />);
+    await flush();
+    click(statusChip(m.container, 'Tạm dừng'));
+    await flush();
+    return m.container;
+  };
 
-  it('hiện hàng 8 chip lý do ngay khi vào tab (đang ở Tất cả), "Mọi lý do" được chọn và chưa gửi pausedReason', async () => {
+  it('ô lý do chỉ có khi chọn "Tạm dừng": đủ 8 lựa chọn, đang ở "Mọi lý do" và chưa gửi pausedReason', async () => {
     const calls = stub(() => ({ body: page([SUB]) }));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
-    const tabs = Array.from(container.querySelectorAll<HTMLElement>(`${REASON_ROW} button[role="tab"]`));
-    expect(tabs.map((t) => t.textContent)).toEqual([
+    expect(container.querySelector(REASON_ROW)).toBeNull();
+    click(statusChip(container, 'Tạm dừng'));
+    await flush();
+    expect(Array.from(reasonSelect(container).options, (o) => o.textContent)).toEqual([
       'Mọi lý do',
       'Hệ thống tự dừng',
       'Khách tự dừng',
@@ -600,9 +624,9 @@ describe('SubscriptionsTab — lọc theo lý do tạm dừng (W144)', () => {
       'Ví không đủ số dư',
       'Vượt hạn mức COD',
     ]);
-    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', ...Array(7).fill('false')]);
+    expect(reasonSelect(container).value).toBe('');
+    expect(query(calls).get('status')).toBe('PAUSED');
     expect(query(calls).has('pausedReason')).toBe(false);
-    expect(container.querySelectorAll('button:not([role="tab"])').length).toBe(0);
   });
 
   it.each([
@@ -613,85 +637,65 @@ describe('SubscriptionsTab — lọc theo lý do tạm dừng (W144)', () => {
     ['Hàng đối tác', 'partner_goods'],
     ['Khách tự dừng', 'customer'],
     ['Hệ thống tự dừng', 'system'],
-  ])('bấm "%s" gửi pausedReason=%s, chip được chọn, không gửi status', async (label, code) => {
+  ])('chọn "%s" gửi pausedReason=%s cùng status=PAUSED', async (label, code) => {
     const calls = stub(() => ({ body: page([SUB]) }));
-    const { container } = mount(<SubscriptionsTab />);
-    await flush();
-    click(reasonTab(container, label));
+    const container = await mountPaused();
+    pickReason(container, label);
     await flush();
     const q = query(calls);
     expect(q.get('pausedReason')).toBe(code);
-    expect(q.has('status')).toBe(false);
+    expect(q.get('status')).toBe('PAUSED');
     expect(q.get('page')).toBe('1');
-    expect(reasonTab(container, label).getAttribute('aria-selected')).toBe('true');
-    expect(reasonTab(container, 'Mọi lý do').getAttribute('aria-selected')).toBe('false');
+    expect(reasonSelect(container).value).toBe(code);
   });
 
   it('"Mọi lý do" bỏ lọc lý do', async () => {
     const calls = stub(() => ({ body: page([SUB]) }));
-    const { container } = mount(<SubscriptionsTab />);
-    await flush();
-    click(reasonTab(container, 'Ví không đủ số dư'));
+    const container = await mountPaused();
+    pickReason(container, 'Ví không đủ số dư');
     await flush();
     expect(query(calls).get('pausedReason')).toBe('insufficient_wallet');
-    click(reasonTab(container, 'Mọi lý do'));
+    pickReason(container, 'Mọi lý do');
     await flush();
     expect(query(calls).has('pausedReason')).toBe(false);
+    expect(query(calls).get('status')).toBe('PAUSED');
   });
 
-  it('đang ở chip Tạm dừng: vẫn có hàng lý do và gửi cả status=PAUSED lẫn pausedReason', async () => {
+  it('sang Đang chạy, Đã huỷ hoặc Tất cả: ẩn ô lý do và bỏ lọc lý do; về Tạm dừng không dính lọc cũ', async () => {
     const calls = stub(() => ({ body: page([SUB]) }));
-    const { container } = mount(<SubscriptionsTab />);
-    await flush();
-    click(byText(container, 'button[role="tab"]', 'Tạm dừng'));
-    await flush();
-    expect(container.querySelector(REASON_ROW)).not.toBeNull();
-    click(reasonTab(container, 'Hệ thống tự dừng'));
-    await flush();
-    const q = query(calls);
-    expect(q.get('status')).toBe('PAUSED');
-    expect(q.get('pausedReason')).toBe('system');
-  });
-
-  it('sang Đang chạy hoặc Đã huỷ: ẩn hàng lý do và bỏ lọc lý do; về Tất cả không dính lọc cũ', async () => {
-    const calls = stub(() => ({ body: page([SUB]) }));
-    const { container } = mount(<SubscriptionsTab />);
-    await flush();
-    for (const target of ['Đang chạy', 'Đã huỷ']) {
-      click(reasonTab(container, 'Địa chỉ lỗi'));
+    const container = await mountPaused();
+    for (const [target, status] of [['Đang chạy', 'ACTIVE'], ['Đã huỷ', 'CANCELLED'], ['Tất cả', null]] as const) {
+      pickReason(container, 'Địa chỉ lỗi');
       await flush();
       expect(query(calls).get('pausedReason')).toBe('invalid_address');
-      click(byText(container, 'button[role="tab"]', target));
+      click(statusChip(container, target));
       await flush();
       expect(container.querySelector(REASON_ROW)).toBeNull();
-      const q = query(calls);
-      expect(q.get('status')).toBe(target === 'Đang chạy' ? 'ACTIVE' : 'CANCELLED');
-      expect(q.has('pausedReason')).toBe(false);
-      click(byText(container, 'button[role="tab"]', 'Tất cả'));
-      await flush();
+      expect(query(calls).get('status')).toBe(status);
       expect(query(calls).has('pausedReason')).toBe(false);
-      expect(reasonTab(container, 'Mọi lý do').getAttribute('aria-selected')).toBe('true');
+      click(statusChip(container, 'Tạm dừng'));
+      await flush();
+      expect(reasonSelect(container).value).toBe('');
+      expect(query(calls).has('pausedReason')).toBe(false);
     }
   });
 
   it('đổi lý do khi đang ở trang 2 thì về trang 1', async () => {
     const calls = stub((url) => ({ body: page([SUB], 45, pageOf(url)) }));
-    const { container } = mount(<SubscriptionsTab />);
-    await flush();
+    const container = await mountPaused();
     click(byText(container, 'button', 'Sau'));
     await flush();
     expect(query(calls).get('page')).toBe('2');
-    click(reasonTab(container, 'Hệ thống tự dừng'));
+    pickReason(container, 'Hệ thống tự dừng');
     await flush();
     expect(query(calls).get('page')).toBe('1');
     expect(query(calls).get('pausedReason')).toBe('system');
   });
 
-  it('lọc ra rỗng: báo chưa có gói khớp bộ lọc, hàng lý do vẫn còn để đổi lọc', async () => {
+  it('lọc ra rỗng: báo chưa có gói khớp bộ lọc, ô lý do vẫn còn để đổi lọc', async () => {
     stub((url) => ({ body: page(url.includes('pausedReason=cod_limit') ? [] : [SUB]) }));
-    const { container } = mount(<SubscriptionsTab />);
-    await flush();
-    click(reasonTab(container, 'Vượt hạn mức COD'));
+    const container = await mountPaused();
+    pickReason(container, 'Vượt hạn mức COD');
     await flush();
     expect(container.textContent).toMatch(/chưa có gói định kỳ nào khớp bộ lọc/i);
     expect(container.querySelector(REASON_ROW)).not.toBeNull();
@@ -729,38 +733,48 @@ describe('SubscriptionsTab: dải MRR', () => {
   const strip = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="subscriptions-mrr"]');
   const tile = (c: HTMLElement, group: string) => c.querySelector<HTMLElement>(`[data-group="${group}"]`)?.textContent ?? '';
 
-  it('một dải ở đầu tab, trước ghi chú và bộ lọc: "MRR tổng · n gói đang chạy" và ba ô Refill / Thực phẩm / Hoa', async () => {
+  it('một dòng ở đầu tab: tổng tiền định kỳ và số gói; bấm mới ra số theo Refill / Thực phẩm / Hoa', async () => {
     mrrReply = { body: REPORT };
     stub(() => ({ body: page([SUB]) }));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
     const s = strip(container)!;
-    expect(s.firstElementChild!.textContent).toBe('MRR 5.250.000đ · 41 gói đang chạy');
-    expect(Array.from(s.querySelectorAll('li')).map((li) => li.getAttribute('data-group'))).toEqual(['refill', 'food', 'flower']);
-    expect(tile(container, 'refill')).toBe('Refill3.600.000đ30 đang chạyMới 4 · Huỷ 1');
-    expect(tile(container, 'food')).toBe('Thực phẩm1.100.000đ8 đang chạyMới 3 · Huỷ 0');
-    expect(tile(container, 'flower')).toBe('Hoa550.000đ3 đang chạyMới 2 · Huỷ 1');
+    expect(s.textContent).toBe('Tiền định kỳ mỗi tháng5.250.000đ · 41 gói đang chạy');
     expect(container.querySelector('h2')!.nextElementSibling).toBe(s);
-    expect(s.querySelector('button')).toBeNull();
+    expect(s.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('[data-group]')).toBeNull();
+    click(s);
+    expect(s.getAttribute('aria-expanded')).toBe('true');
+    expect(Array.from(container.querySelectorAll('[data-group]'), (li) => li.getAttribute('data-group'))).toEqual(['refill', 'food', 'flower']);
+    expect(tile(container, 'refill')).toBe('Refill3.600.000đ30 đang chạy · 30 ngày: mới 4, huỷ 1');
+    expect(tile(container, 'food')).toBe('Thực phẩm1.100.000đ8 đang chạy · 30 ngày: mới 3, huỷ 0');
+    expect(tile(container, 'flower')).toBe('Hoa550.000đ3 đang chạy · 30 ngày: mới 2, huỷ 1');
   });
 
-  it('thiếu một nhóm trong báo cáo: ô đó hiện 0, vẫn đủ ba ô', async () => {
+  it('nhóm không có trong báo cáo (toàn 0) thì bỏ dòng', async () => {
     mrrReply = { body: { ...REPORT, rows: [REPORT.rows[0]] } };
     stub(() => ({ body: page([SUB]) }));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
-    expect(tile(container, 'flower')).toBe('Hoa0đ0 đang chạyMới 0 · Huỷ 0');
-    expect(container.querySelectorAll('[data-group]')).toHaveLength(3);
+    click(strip(container));
+    expect(Array.from(container.querySelectorAll('[data-group]'), (li) => li.getAttribute('data-group'))).toEqual(['refill']);
   });
 
-  it('tải MRR lỗi: ẩn dải, không có cảnh báo, danh sách vẫn hiện', async () => {
+  it('tải MRR lỗi: báo role=alert kèm "Thử lại", không tưởng là 0đ; danh sách vẫn hiện; thử lại được thì hiện số', async () => {
     mrrReply = { status: 500, body: { message: 'Lỗi máy chủ' } };
     stub(() => ({ body: page([SUB]) }));
     const { container } = mount(<SubscriptionsTab />);
     await flush();
     expect(strip(container)).toBeNull();
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+    const alert = container.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('Không tải được tiền định kỳ.');
+    expect(container.textContent).not.toContain('0đ');
     expect(container.textContent).toContain('Nguyễn An · 0900000001');
+    mrrReply = { body: REPORT };
+    click(byText(alert, 'button', 'Thử lại'));
+    await flush();
+    expect(strip(container)!.textContent).toContain('5.250.000đ');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('máy chủ trả sai dạng (API cũ): ẩn dải', async () => {

@@ -1,19 +1,23 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import { listUsers, blockUser, unblockUser, setUserRole, type UserRole, type AdminUser, downloadUsersCsv } from '@/lib/admin-client';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { DealerTierSelect } from '@/components/admin/dealer-tier-select';
-import { BTN_PRIMARY, BTN_SECONDARY, chipClass, FIELD_CLASS, ListSkeleton, LoadError, Notice, TableSkeleton, Field, TOUCH_H } from '@/components/admin/ui';
+import { AccountDeletionPanel, deletionsQuery } from '@/components/admin/account-deletion-panel';
+import { AccountMergePanel, mergeCasesQuery } from '@/components/admin/account-merge-panel';
+import { useSection } from '@/components/admin/section-hash';
+import { SegmentedTabs, type SegmentedTabItem } from '@/components/ui/segmented-tabs';
+import { RowMenu } from '@/app/merchant/row-menu';
+import { BTN_PRIMARY, BTN_SECONDARY, chipClass, FIELD_CLASS, INPUT_CLASS, ListSkeleton, LoadError, Notice, TableSkeleton, Field, TOUCH_H } from '@/components/admin/ui';
 import { AdminPagination } from '@/components/admin/admin-pagination';
 import { useToastedMessage } from '@/components/admin/admin-toast';
 import { UserDetailDrawer } from '@/components/admin/user-detail-drawer';
 import { UsersList, USER_ROLE_LABELS } from '@/components/admin/users-list';
-import { useNarrowScreen } from '@/components/admin/side-drawer';
+import { SideDrawer, useNarrowScreen } from '@/components/admin/side-drawer';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { isPhoneInput, stripInvisible } from '@/lib/admin-visible-text';
 import { STAFF_USER_MAX_PAGE, staffUserSearchProblem } from '@/lib/staff-user-search';
@@ -21,7 +25,49 @@ import { ADMIN_KEYS_EXCEPT_USERS, isInputRejection, BUSY_CLASS } from './shared'
 
 const ROLES: UserRole[] = ['CUSTOMER', 'AFFILIATE', 'DEALER', 'STAFF', 'ADMIN'];
 
-export function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { isAdmin?: boolean; onOpenOrder?: (code: string) => void; onOpenUserOrders?: (userId: string, label: string) => void }) {
+const SECTION_IDS = ['danh-sach', 'account-deletions', 'account-merge'] as const;
+type SectionId = (typeof SECTION_IDS)[number];
+
+/** Số việc chờ trên tab: 0 thì không hiện; tải hỏng thì hiện "!" để không trông như hết việc. */
+const waiting = (q: { data?: unknown[]; isError: boolean }) => (q.isError ? '!' : q.data?.length || undefined);
+
+type UsersTabProps = { isAdmin?: boolean; onOpenOrder?: (code: string) => void; onOpenUserOrders?: (userId: string, label: string) => void };
+
+/** Khung mục Người dùng: danh sách, yêu cầu xoá (chỉ ADMIN, API chỉ nhận ADMIN) và ca cần gộp, mỗi khối một tab con theo dấu # của URL. */
+export function UsersTab({ isAdmin = true, ...list }: UsersTabProps) {
+  const [picked, setSection] = useSection<SectionId>(SECTION_IDS);
+  const deletionsQ = useQuery({ ...deletionsQuery('PENDING'), enabled: isAdmin });
+  const casesQ = useQuery(mergeCasesQuery);
+  const items: (SegmentedTabItem & { key: SectionId })[] = [
+    { key: 'danh-sach', label: 'Danh sách' },
+    ...(isAdmin ? [{ key: 'account-deletions' as const, label: 'Yêu cầu xoá', count: waiting(deletionsQ) }] : []),
+    { key: 'account-merge', label: 'Gộp tài khoản', count: waiting(casesQ) },
+  ];
+  const section: SectionId = items.some((i) => i.key === picked) ? picked : 'danh-sach';
+  // Tab đã mở thì giữ trong cây (ẩn bằng hidden): chữ gõ dở và lời lỗi của lệnh không hoàn tác không mất khi sang tab khác.
+  const [opened, setOpened] = useState<ReadonlySet<SectionId>>(() => new Set([section]));
+  if (!opened.has(section)) setOpened(new Set([...opened, section]));
+  const body: Record<SectionId, () => ReactNode> = {
+    'danh-sach': () => <UsersPane isAdmin={isAdmin} {...list} />,
+    'account-deletions': () => <AccountDeletionPanel />,
+    'account-merge': () => <AccountMergePanel isAdmin={isAdmin} />,
+  };
+
+  return (
+    <div className="space-y-2">
+      <SegmentedTabs label="Mục Người dùng" items={items} value={section} onChange={(key) => setSection(key as SectionId)} scroll />
+      {items
+        .filter((i) => opened.has(i.key))
+        .map((i) => (
+          <div key={i.key} role="tabpanel" aria-label={i.label} hidden={i.key !== section}>
+            {body[i.key]()}
+          </div>
+        ))}
+    </div>
+  );
+}
+
+function UsersPane({ isAdmin = true, onOpenOrder, onOpenUserOrders }: UsersTabProps) {
   // Trước đây gọi listUsers(1) CỐ ĐỊNH trang 1, không có UI phân trang — hệ thống có hơn 20
   // người dùng (limit mặc định của BE) thì phần còn lại vĩnh viễn không xem/không cấp quyền
   // được. Thêm page state + nút chuyển trang, mirror đúng pattern OrdersTab cùng file.
@@ -42,6 +88,7 @@ export function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { is
   const inlineMsg = useToastedMessage(msg);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [granting, setGranting] = useState(false);
   const narrow = useNarrowScreen();
   const listTopRef = useRef<HTMLDivElement>(null);
   const { ask, dialog } = useConfirm();
@@ -140,29 +187,20 @@ export function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { is
     unblock.mutate({ id: u.id, label, reason });
   };
 
+  const guestCount = q.data?.guestCount;
+  const showGuests = (on: boolean) => {
+    setGuests(on);
+    setPage(1);
+  };
+  const moreItems = [
+    { label: 'Cấp vai trò theo SĐT', onSelect: () => setGranting(true) },
+    { label: 'Xuất CSV người dùng', onSelect: () => void exportAll(), disabled: exporting || !q.data || q.data.meta.total === 0 },
+    ...(guestCount && !guests ? [{ label: `Hiện khách vãng lai (${guestCount})`, onSelect: () => showGuests(true) }] : []),
+  ];
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-base font-semibold text-stone-900">Quản lý người dùng & phân quyền</h2>
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => void exportAll()}
-            disabled={exporting || !q.data || q.data.meta.total === 0}
-            className={`${BTN_SECONDARY} flex items-center gap-1.5`}
-            title="Xuất mọi người dùng khớp tìm kiếm ra file CSV"
-          >
-            <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
-            {exporting ? 'Đang xuất…' : 'Xuất CSV người dùng'}
-          </button>
-        )}
-      </div>
-      {isAdmin && (
-        <details className="rounded-card border border-stone-200 bg-stone-0 shadow-card">
-          <summary className="flex min-h-[44px] cursor-pointer items-center px-4 text-sm font-medium text-forest-800">Cấp hoặc đổi vai trò theo SĐT</summary>
-          <GrantRoleForm onDone={() => q.refetch()} />
-        </details>
-      )}
+    <div className="space-y-2">
+      <h2 className="sr-only">Danh sách người dùng</h2>
       <form
         role="search"
         aria-label="Tìm người dùng"
@@ -180,10 +218,10 @@ export function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { is
           maxLength={100}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          className={`${FIELD_CLASS} ${TOUCH_H} min-w-0 flex-1`}
+          className={`${FIELD_CLASS} ${TOUCH_H} min-w-40 flex-1`}
         />
         <button type="submit" className={`${BTN_PRIMARY} whitespace-nowrap`}>
-          Tìm kiếm
+          Tìm
         </button>
         {search && (
           <button
@@ -198,15 +236,17 @@ export function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { is
             Xoá lọc
           </button>
         )}
+        {isAdmin && <RowMenu label="Thêm" showLabel items={moreItems} />}
       </form>
-      {q.data?.guestCount !== undefined && (q.data.guestCount > 0 || guests) && (
+      {(guests || (!isAdmin && !!guestCount)) && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
-          <button type="button" aria-pressed={guests} onClick={() => { setGuests((v) => !v); setPage(1); }} className={chipClass(guests)}>
-            Hiện cả khách vãng lai ({q.data.guestCount})
+          <button type="button" aria-pressed={guests} onClick={() => showGuests(!guests)} className={chipClass(guests)}>
+            Khách vãng lai{guestCount !== undefined && ` (${guestCount})`}
           </button>
-          <span>Khách vãng lai là lượt mở app chưa đăng nhập, không có SĐT; không tính vào số người dùng.</span>
+          {guests && <span>Lượt mở app chưa đăng nhập, không có SĐT; không tính vào số người dùng.</span>}
         </div>
       )}
+      {exporting && <p role="status" className="text-sm text-stone-600">Đang xuất…</p>}
       {inlineMsg && (
         <p role="status" className={`text-sm ${inlineMsg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{inlineMsg.text}</p>
       )}
@@ -243,6 +283,7 @@ export function UsersTab({ isAdmin = true, onOpenOrder, onOpenUserOrders }: { is
         </>
       )}
       {dialog}
+      {granting && <GrantRoleDrawer onDone={() => q.refetch()} onClose={() => setGranting(false)} />}
       {detailId && <UserDetailDrawer userId={detailId} isAdmin={isAdmin} onClose={() => setDetailId(null)} onOpenOrder={onOpenOrder} onOpenUserOrders={onOpenUserOrders} />}
     </div>
   );
@@ -297,7 +338,7 @@ async function lookupRoleByPhone(phone: string): Promise<string | null> {
 }
 
 /** Cấp/đổi vai trò theo SĐT — thay script SSH grant-admin.js (có guard @Roles + log ai đổi). */
-function GrantRoleForm({ onDone }: { onDone: () => PromiseLike<unknown> | unknown }) {
+function GrantRoleDrawer({ onDone, onClose }: { onDone: () => PromiseLike<unknown> | unknown; onClose: () => void }) {
   const [phone, setPhone] = useState('');
   // Không đặt vai trò mặc định: bất kỳ giá trị nào cũng là một lần đổi vai trò, và CUSTOMER còn gỡ
   // nhóm việc của nhân viên, tắt cờ đối tác của đại lý. Admin phải chọn có chủ đích.
@@ -377,26 +418,31 @@ function GrantRoleForm({ onDone }: { onDone: () => PromiseLike<unknown> | unknow
   const busy = mut.isPending || checking;
   // Form được xoá ngay khi đổi xong nên điều kiện hợp lệ sụp trong lúc còn giữ khoá: chỉ disabled khi không bận, để nút đang giữ focus không bị thả.
   const incomplete = !isPhoneInput(phone) || !role || (needsTier && !tierId.trim());
+  // Lệnh đang chạy mà đóng ngăn thì lỗi trả về không còn chỗ hiện; đã báo xong thì đóng được dù danh sách còn đang tải lại.
+  const sending = checking || (mut.isPending && !msg?.ok);
   return (
-    <div className="rounded-card border border-stone-200 bg-stone-0 p-4">
-      <h3 className="mb-2 font-display text-sm font-semibold text-stone-900">Cấp / đổi vai trò theo SĐT</h3>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="w-full sm:w-auto">
-          <Field label="SĐT cần cấp quyền (đã mở Mini App)">
-            <input
-              className={`${FIELD_CLASS} ${TOUCH_H} w-full sm:w-auto`}
-              placeholder="SĐT, vd 0912345678"
-              maxLength={20}
-              value={phone}
-              disabled={checking}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </Field>
-        </div>
+    <SideDrawer
+      title="Cấp vai trò theo SĐT"
+      dirty={!sending && (phone !== '' || role !== '')}
+      onClose={() => {
+        if (!sending) onClose();
+      }}
+    >
+      <div className="space-y-3">
+        <Field label="SĐT cần cấp quyền (đã mở Mini App)">
+          <input
+            className={`${INPUT_CLASS} ${TOUCH_H}`}
+            placeholder="SĐT, vd 0912345678"
+            maxLength={20}
+            value={phone}
+            disabled={checking}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </Field>
         <Field label="Vai trò cần cấp">
           <select
             aria-label="Vai trò cần cấp"
-            className={`${FIELD_CLASS} ${TOUCH_H}`}
+            className={`${INPUT_CLASS} ${TOUCH_H}`}
             value={role}
             disabled={checking}
             onChange={(e) => setRole(e.target.value as UserRole | '')}
@@ -407,9 +453,10 @@ function GrantRoleForm({ onDone }: { onDone: () => PromiseLike<unknown> | unknow
             ))}
           </select>
         </Field>
-        {needsTier && <DealerTierSelect value={tierId} onChange={setTierId} className="min-w-0 flex-1" />}
+        {needsTier && <DealerTierSelect value={tierId} onChange={setTierId} className="w-full" />}
         <button
-          className={`${BTN_PRIMARY} ${BUSY_CLASS}`}
+          type="button"
+          className={`${BTN_PRIMARY} ${BUSY_CLASS} w-full`}
           disabled={incomplete && !busy}
           aria-busy={busy || undefined}
           aria-disabled={busy || undefined}
@@ -418,11 +465,11 @@ function GrantRoleForm({ onDone }: { onDone: () => PromiseLike<unknown> | unknow
         >
           {mut.isPending ? 'Đang lưu…' : 'Cấp quyền'}
         </button>
+        {msg && (
+          <p role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{msg.text}</p>
+        )}
       </div>
-      {msg && (
-        <p className={`mt-2 text-sm ${msg.ok ? 'text-success-fg' : 'text-danger-fg'}`}>{msg.text}</p>
-      )}
       {dialog}
-    </div>
+    </SideDrawer>
   );
 }

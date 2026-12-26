@@ -57,7 +57,7 @@ for (const group of GROUPS) {
             // không có localStorage: thẻ không mở được, ca sẽ đỏ ở bước tìm thẻ
           }
         });
-        await page.goto('/admin?tab=opsHealth');
+        await page.goto('/admin?tab=opsHealth#toc-do');
         const card = page.getByRole('region', { name: 'Tốc độ trên máy khách', exact: true });
         await expect(card).toBeVisible({ timeout: 20_000 });
         await expect(card.getByRole('table')).toBeVisible();

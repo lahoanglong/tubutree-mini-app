@@ -756,6 +756,7 @@ for (const frame of FRAMES) {
       const w = watch(page);
       await openAdmin(page);
       await gotoNav(page, 'Sản phẩm');
+      await page.getByRole('tab', { name: 'Danh mục', exact: true }).click();
       const tree = page.getByRole('region', { name: 'Quản lý cây danh mục' });
       await expect(tree.getByRole('heading', { name: 'Cây danh mục' })).toBeVisible();
       await expect(tree).toContainText('Tầng 1: 8/8 · tối đa 8 mục con mỗi mục');
@@ -845,7 +846,8 @@ for (const frame of FRAMES) {
       test.setTimeout(120_000);
       const w = watch(page);
       await openAdmin(page);
-      await gotoNav(page, 'Nhãn hàng');
+      await gotoNav(page, 'Đối tác');
+      await page.getByRole('tab', { name: 'Nhãn hàng' }).click();
       const verified = page.locator('div.shadow-card, div.rounded-card').filter({ hasText: 'W11 Nhãn Chính Hãng' }).filter({ hasText: 'Quản lý' }).last();
       await expect(verified).toContainText('Chính hãng');
       await expect(verified, 'số người theo dõi có dấu chấm ngăn nghìn').toContainText('1.234 theo dõi');
@@ -853,10 +855,12 @@ for (const frame of FRAMES) {
       await expectCleanScreen(page, 'nhan-hang');
       await shot(page, 'nhan-hang', 'danh-sach');
 
-      const name = page.getByRole('textbox', { name: 'Tên nhãn', exact: false }).first();
-      const tagline = page.getByRole('textbox', { name: /^Tagline/ }).first();
-      const create = page.getByRole('button', { name: 'Tạo nhãn', exact: true });
-      await expect(create, 'ô trống: nút Tạo nhãn khoá').toBeDisabled();
+      await page.getByRole('button', { name: 'Thêm nhãn', exact: true }).click();
+      const form = page.getByRole('dialog', { name: 'Thêm nhãn' });
+      const name = form.getByRole('textbox', { name: 'Tên nhãn', exact: false });
+      const tagline = form.getByRole('textbox', { name: /^Tagline/ });
+      const create = form.getByRole('button', { name: 'Thêm nhãn', exact: true });
+      await expect(create, 'ô trống: nút Thêm nhãn khoá').toBeDisabled();
       await paste(name, SPACES);
       await expect(create).toBeDisabled();
       await paste(name, ZERO_WIDTH);
@@ -864,7 +868,7 @@ for (const frame of FRAMES) {
         const r = await submitAndRead(page, () => create.click(), /\/admin\/brands$/);
         note('nhan-hang', `tên nhãn toàn ký tự vô hình: ${r.status} ${r.body}`);
         expect(r.status).toBe(400);
-        const text = (await page.locator('p.text-danger-fg').last().innerText()).trim();
+        const text = (await form.locator('p.text-danger-fg').last().innerText()).trim();
         note('nhan-hang', `lời báo tên vô hình trên màn: "${text}"`);
         expect(text).not.toMatch(/should|must|empty|undefined|Bad Request|\[object|slug/);
       }
@@ -877,7 +881,9 @@ for (const frame of FRAMES) {
       const dup = await submitAndRead(page, () => create.click(), /\/admin\/brands$/);
       note('nhan-hang', `trùng tên nhãn: ${dup.status} ${dup.body}`);
       expect(dup.status, 'trùng tên nhãn là lỗi nhập, không phải lỗi máy chủ').toBeLessThan(500);
-      await expect(page.locator('p.text-danger-fg').last(), 'lời báo trùng tên nói rõ tên nhãn ngay trên màn').toHaveText('Đã có nhãn hàng trùng tên "W11 Nhãn Nháp". Hãy đặt tên khác.');
+      await expect(form.locator('p.text-danger-fg').last(), 'lời báo trùng tên nói rõ tên nhãn ngay trong ngăn').toHaveText('Đã có nhãn hàng trùng tên "W11 Nhãn Nháp". Hãy đặt tên khác.');
+      // Sau 409 ô nhập còn khoá tới khi danh sách nhãn tải lại xong; dán lúc đó thì chữ rơi mất.
+      await expect(name).toBeEnabled();
       await paste(name, 'W11 Nhãn Mới Tạo');
       await paste(tagline, 'Câu giới thiệu thử');
       await create.click();
@@ -1107,17 +1113,18 @@ for (const frame of FRAMES) {
       await openAdmin(page);
       await gotoNav(page, 'Sức khoẻ hệ thống');
       await expect(page.getByRole('heading', { name: 'Sức khoẻ hệ thống', exact: true })).toBeVisible();
-      const failing = page.getByRole('alert', { name: 'Việc nền đang lỗi' });
+      const failing = page.locator('[data-health-line^="cron."]').filter({ hasText: 'Đóng tin ZNS kẹt chờ gửi' });
       await expect(failing).toBeVisible();
-      await expect(failing).toContainText('Đóng tin ZNS kẹt chờ gửi');
       await expect(failing).toContainText(`${vnClock(cronAgo(29))} · lỗi liên tiếp 4`);
 
+      await page.getByRole('tab', { name: 'Kết nối' }).click();
       const zns = page.getByRole('region', { name: 'Tin ZNS' });
       await expect(zns).toContainText('Tin gửi hỏng trong 24 giờ');
       await expect(zns).toContainText('Lỗi gặp nhiều nhất: Zalo từ chối: mẫu tin chưa được duyệt (-124)');
       await expect(page.getByRole('region', { name: 'Pancake' })).toContainText('Chưa cấu hình');
 
       // Việc tự chạy nền: bảng (từ 640) hoặc thẻ (dưới 640), mốc giờ VN.
+      await page.getByRole('tab', { name: 'Việc tự chạy' }).click();
       const cron = page.getByRole('region', { name: 'Tác vụ nền', exact: true });
       await expect(cron).toContainText('Việc tự chạy nền');
       await expect(cron).toContainText('Đồng bộ danh mục Pancake (15 phút một lần)');
@@ -1131,6 +1138,7 @@ for (const frame of FRAMES) {
       await shot(page, 'suc-khoe', 'viec-nen');
 
       // Tin báo Pancake lỗi và đơn kẹt: mốc nhận, mốc đặt theo giờ VN.
+      await page.getByRole('tab', { name: 'Đơn cần xử lý' }).click();
       const events = page.getByRole('region', { name: 'Tin báo lỗi cần xử lý' });
       await expect(events).toContainText('Pancake · E2EW11-A');
       await expect(events).toContainText(`nhận ${vnClock(SEED.ago(50))}`);
@@ -1145,6 +1153,7 @@ for (const frame of FRAMES) {
       await shot(page, 'suc-khoe', 'tin-bao-don-ket');
 
       // Công cụ vận hành: chưa cấu hình Pancake nên đồng bộ báo lỗi bằng tiếng Việt, không treo.
+      await page.getByRole('tab', { name: 'Kết nối' }).click();
       await page.getByRole('button', { name: 'Đồng bộ danh mục Pancake', exact: true }).click();
       const dialog = page.getByRole('alertdialog');
       await expect(dialog).toContainText('Đồng bộ danh mục Pancake ngay?');
@@ -1175,14 +1184,15 @@ for (const frame of FRAMES) {
       );
       expect(shown, 'lượt gửi 30 ngày: có số').toBeGreaterThanOrEqual(2);
       expect(shown, 'lượt gửi 30 ngày: 2 của spec + lượt của spec khác').toBeLessThanOrEqual(2 + othersNow);
-      await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt ZNS lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
+      await tpl.getByRole('button', { name: 'Sửa mẫu Đã nhận đơn' }).click();
+      await expect(tpl, 'lượt ZNS lỗi và lần lỗi gần nhất theo giờ VN').toContainText(`3 lượt gửi Zalo lỗi trong 30 ngày, khách chưa nhận tin Zalo. Lần gần nhất (${vnClock(SEED.ago(80))}): Zalo từ chối: mẫu tin chưa được duyệt (-124)`);
       await expectCleanScreen(page, 'mau-thong-bao');
       await tpl.scrollIntoViewIfNeeded();
       await shot(page, 'mau-thong-bao', 'mau-co-loi-zns');
 
       // Kênh ZNS không mã mẫu: cảnh báo, nút Lưu khoá; mã mẫu có chữ: máy chủ từ chối bằng tiếng Việt.
       await tpl.locator('select[name="channel"]').selectOption('ZNS');
-      await expect(tpl.getByText('Kênh ZNS cần mã mẫu Zalo đã duyệt.')).toBeVisible();
+      await expect(tpl.getByText('Kênh Zalo cần mã mẫu Zalo đã duyệt.')).toBeVisible();
       await expect(tpl.getByRole('button', { name: 'Lưu', exact: true })).toBeDisabled();
       await paste(tpl.locator('input[name="zaloTemplateId"]'), 'abc');
       await expect(tpl.getByRole('button', { name: 'Lưu', exact: true })).toBeEnabled();

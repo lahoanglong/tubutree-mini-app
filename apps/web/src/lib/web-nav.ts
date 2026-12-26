@@ -42,7 +42,7 @@ export const WEB_PROGRAM_LINKS: readonly { path: string; label: string }[] = [
   { path: '/gio-vang', label: 'Giờ vàng' },
   { path: '/uu-dai?codes=all', label: 'Mã giảm giá' },
   { path: '/doi-rac', label: 'Đổi rác lấy quà' },
-  { path: '/kho-qua', label: 'Kho quà' },
+  { path: '/uu-dai?tab=rewards', label: 'Đổi quà' },
   { path: '/mua-chung', label: 'Mua chung' },
   { path: '/cong-dong', label: 'Cộng đồng' },
 ];

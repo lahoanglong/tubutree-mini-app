@@ -34,7 +34,7 @@ export interface FeatureFlag {
   /** Hệ quả khi TẮT. Không có thì dùng câu chung "ngừng với khách ngay". */
   offWarning?: string;
   /** Cờ có điều kiện bật riêng ở một mục khác: thẻ chỉ hiện trạng thái và dẫn tới mục đó, không có công tắc. */
-  manageIn?: { tab: 'supportChat'; label: string };
+  manageIn?: { label: string };
 }
 
 export const DEFAULT_OFF_WARNING = 'Tính năng ngừng với khách ngay. Dữ liệu đã có được giữ nguyên.';
@@ -174,17 +174,17 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'chat.enabled',
     group: 'notify',
     label: 'Cho khách chat với cửa hàng',
-    description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Chat CSKH.',
+    description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Nối Zalo.',
     fallback: false,
-    manageIn: { tab: 'supportChat', label: 'Bật/tắt ở Chat CSKH' },
+    manageIn: { label: 'Bật/tắt ở Nối Zalo' },
   },
   {
     key: 'storefront.require_approval',
     group: 'ops',
     label: 'Bắt duyệt gian hàng CTV trước khi hiện',
-    description: 'Bật: gian hàng CTV mới chỉ hiện với khách sau khi bạn duyệt ở mục Gian hàng. Tắt: hiện ngay khi CTV đăng, chỉ gian hàng đã duyệt mới có dấu tick xanh.',
+    description: 'Bật: gian hàng CTV mới chỉ hiện với khách sau khi bạn duyệt ở Đối tác, tab Gian hàng. Tắt: hiện ngay khi CTV đăng, chỉ gian hàng đã duyệt mới có dấu tick xanh.',
     fallback: true,
-    onWarning: 'Gian hàng CTV chưa được duyệt sẽ bị ẩn khỏi khách ngay, kể cả gian hàng đang hiện. Gian hàng hiện lại sau khi bạn duyệt ở mục Gian hàng.',
+    onWarning: 'Gian hàng CTV chưa được duyệt sẽ bị ẩn khỏi khách ngay, kể cả gian hàng đang hiện. Gian hàng hiện lại sau khi bạn duyệt ở Đối tác, tab Gian hàng.',
     offWarning: 'Mọi gian hàng CTV đã đăng mà chưa duyệt sẽ hiện công khai ngay, không cần bạn duyệt. Chỉ gian hàng đã duyệt mới có dấu tick xanh.',
   },
   {
@@ -834,7 +834,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     group: 'ops',
     label: 'Quét dữ liệu sản phẩm mỗi đêm',
     description:
-      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở tab Kiểm tra catalog. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
+      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở mục Kiểm tra sản phẩm. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
     fallback: false,
     onWarning: 'Mỗi đêm máy chủ tải thử vài nghìn link ảnh của đối tác trong vài phút. Không sửa dữ liệu sản phẩm nào.',
     offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
@@ -880,7 +880,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'event_quests.enabled',
     group: 'events',
     label: 'Lượt quay thêm từ nhiệm vụ và trò chơi',
-    description: 'Dưới vòng quay (web và Mini App): khối "Thêm lượt quay" với nhiệm vụ theo dõi kênh, chia sẻ thẻ trúng, mời bạn; trên web thêm Đố vui môi trường và trò Phân loại rác. Chỉ chạy khi cờ vòng quay cũng bật. Cấu hình ở Sự kiện quay quà → Lượt quay thêm.',
+    description: 'Dưới vòng quay (web và Mini App): khối "Thêm lượt quay" với nhiệm vụ theo dõi kênh, chia sẻ thẻ trúng, mời bạn; trên web thêm Đố vui môi trường và trò Phân loại rác. Chỉ chạy khi cờ vòng quay cũng bật. Cấu hình ở Sự kiện quay quà, tab Nhiệm vụ.',
     fallback: false,
     onWarning: 'Khách nhận thêm lượt quay ngay, tối đa theo trần mỗi ngày của từng sự kiện. Tắt trước các nhiệm vụ cũ của sự kiện (FOLLOW_..., REFER_FRIEND), nếu không khách nhận hai lần cho cùng một kênh, cùng một bạn.',
     offWarning: 'Khối "Thêm lượt quay", Đố vui và Phân loại rác ẩn. Lượt đã cấp vẫn còn và vẫn quay được.',

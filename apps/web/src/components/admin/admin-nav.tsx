@@ -78,10 +78,12 @@ function useOpenGroups(firstGroup: string | undefined) {
   return { open: current, toggle };
 }
 
+/** Chữ thường giữ dấu, bọc hai đầu bằng dấu cách để `includes` chỉ khớp nguyên từ. */
+export const words = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
 /** Mục khớp tốt nhất với chữ đã gõ: 0 = khớp nguyên từ có dấu trong tên, 1 = trong từ khoá, 2 = khớp bỏ dấu trong tên, 3 = còn lại; hoà thì giữ thứ tự menu. */
 function bestMatch<K extends string>(items: NavItem<K>[], raw: string): NavItem<K> | undefined {
-  const words = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
-  const needle = ` ${raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const needle = words(raw);
   const folded = fold(raw);
   const rank = (i: NavItem<K>) => (words(i.label).includes(needle) ? 0 : words(i.keywords ?? '').includes(needle) ? 1 : fold(i.label).includes(folded) ? 2 : 3);
   let best: NavItem<K> | undefined;
@@ -255,7 +257,7 @@ export function AdminNav<K extends string>({
         >
           <Menu aria-hidden="true" className="h-5 w-5 shrink-0 text-stone-600" />
           <span className="min-w-0 flex-1 truncate">
-            <span className="text-stone-500">{current?.group ?? 'Mục'} · </span>
+            {current?.group !== current?.label && <span className="text-stone-500">{current?.group} · </span>}
             <span className="font-semibold text-stone-900">{current?.label ?? 'Chọn mục'}</span>
           </span>
           {/* Ngăn kéo đóng: số việc chờ vẫn hiện ở nút, không phải mở menu mới thấy. */}

@@ -121,7 +121,7 @@ describe('ReturnRow — duyệt đổi/trả theo dòng (ADMINOPS-6, D3)', () =>
     expect(text).toContain('Trả 1/3');
     expect(text).toContain('Sản phẩm lỗi, hỏng');
     expect(text).toContain('Vỏ chai bị nứt');
-    expect(text).toContain('Khách muốn nhận: chuyển khoản VCB 0071000123456 (LE VAN C)');
+    expect(text).toContain('Nhận về: VCB 0071000123456 (LE VAN C)');
   });
 
   it('bấm "Duyệt hoàn tiền" → xem số tiền BE tính sẵn từng dòng, phí ship, điểm; xác nhận gửi kèm số đã xem', async () => {
@@ -240,7 +240,7 @@ describe('ReturnRow — duyệt đổi/trả theo dòng (ADMINOPS-6, D3)', () =>
     expect(c.querySelector('[role="alert"]')?.textContent).toBe(
       'Ghi lý do từ chối để báo cho khách (tối thiểu 3 ký tự).',
     );
-    typeInto(c.querySelector('input[placeholder^="Ghi chú duyệt"]'), 'Ảnh không rõ');
+    typeInto(c.querySelector('input[placeholder^="Ghi chú hoặc lý do"]'), 'Ảnh không rõ');
     click(btn(c, 'Từ chối'));
     await flush();
     answerConfirm(true);
@@ -251,7 +251,7 @@ describe('ReturnRow — duyệt đổi/trả theo dòng (ADMINOPS-6, D3)', () =>
   // D7-14: ghi chú gõ sẵn cho yêu cầu khác từng khiến một cú bấm gửi thông báo từ chối cho khách.
   it('D7-14: "Từ chối" hỏi lại (danger) nhắc đúng lý do sẽ gửi cho khách; Huỷ thì không gọi API', async () => {
     const c = await mount(REQ());
-    typeInto(c.querySelector('input[placeholder^="Ghi chú duyệt"]'), 'Ảnh không rõ');
+    typeInto(c.querySelector('input[placeholder^="Ghi chú hoặc lý do"]'), 'Ảnh không rõ');
     click(btn(c, 'Từ chối'));
     await flush();
     const d = confirmDialog()!;
@@ -285,7 +285,7 @@ describe('ReturnRow — duyệt đổi/trả theo dòng (ADMINOPS-6, D3)', () =>
     ['BANK_TRANSFER', 'Chuyển khoản'],
   ])('D7-06: phương thức thanh toán %s hiện nhãn "%s", không lộ mã thô', async (code, label) => {
     const c = await mount(REQ({ order: { ...REQ().order!, paymentMethod: code } }));
-    expect(c.textContent).toContain(`(${label})`);
+    expect(c.textContent).toContain(`· ${label}`);
     expect(c.textContent).not.toContain(code);
   });
 

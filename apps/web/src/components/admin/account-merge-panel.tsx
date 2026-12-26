@@ -20,7 +20,7 @@ import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { settleWithin } from '@/lib/settle-within';
 import { useToastedMessage, type AdminMsg } from './admin-toast';
 import { useConfirm } from './confirm-dialog';
-import { DlRow, LoadError, Notice, ScrollRegion, ToneBadge } from './ui';
+import { DlRow, ListSkeleton, LoadError, Notice, ScrollRegion, ToneBadge } from './ui';
 import { USER_ROLE_LABELS } from './users-list';
 
 const CASES_KEY = 'admin-account-merge-cases';
@@ -45,39 +45,39 @@ const isMergeWord = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '
 
 const num = formatVnNumber;
 
-/** Gộp tài khoản Email vào tài khoản Zalo cho ca "Zalo đã thuộc tài khoản khác". Không có ca nào (hoặc đang tải) thì không vẽ gì. */
+/** Cũng là nguồn số chờ trên tab "Gộp tài khoản". */
+export const mergeCasesQuery = { queryKey: [CASES_KEY], queryFn: listAccountMergeCases };
+
+/** Gộp tài khoản Email vào tài khoản Zalo cho ca "Zalo đã thuộc tài khoản khác". */
 export function AccountMergePanel({ isAdmin }: { isAdmin: boolean }) {
-  const q = useQuery({ queryKey: [CASES_KEY], queryFn: listAccountMergeCases });
-  // Khối biến mất khi ca cuối được gộp nên lời báo thành công đứng ở đây, không ở thẻ; có thanh toast thì đẩy lên đó.
+  const q = useQuery(mergeCasesQuery);
+  // Thẻ biến mất khi ca của nó được gộp nên lời báo thành công đứng ở đây; có thanh toast thì đẩy lên đó.
   const [msg, setMsg] = useState<AdminMsg | null>(null);
   const inlineMsg = useToastedMessage(msg);
   const cases = q.data ?? [];
 
   if (q.isError) {
     return (
-      <section className="mb-6" aria-label="Tài khoản cần gộp">
+      <section aria-label="Tài khoản cần gộp">
         <LoadError onRetry={() => q.refetch()} retrying={q.isFetching}>
           {loadErrorText(q.error)}
         </LoadError>
       </section>
     );
   }
-  if (cases.length === 0 && !inlineMsg) return null;
+  if (q.isLoading) return <ListSkeleton label="Đang tải tài khoản cần gộp" rows={2} className="h-24" />;
 
   return (
-    <section className="mb-6 space-y-3" aria-labelledby="account-merge-heading" aria-busy={q.isFetching || undefined}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="account-merge-heading" className="text-base font-semibold text-stone-900">
-          Tài khoản cần gộp (Zalo đã thuộc tài khoản khác)
-        </h2>
-        {cases.length > 0 && <ToneBadge tone="warning">{cases.length}</ToneBadge>}
-      </div>
+    <section className="space-y-3" aria-labelledby="account-merge-heading" aria-busy={q.isFetching || undefined}>
+      <h2 id="account-merge-heading" className="sr-only">Tài khoản cần gộp</h2>
+      {cases.length > 0 && <p className="text-xs text-stone-600">Zalo khách muốn gắn đã thuộc tài khoản khác.</p>}
       {inlineMsg && (
         <Notice tone={inlineMsg.ok ? 'success' : 'danger'} role={inlineMsg.ok ? 'status' : 'alert'}>
           {inlineMsg.text}
         </Notice>
       )}
       {cases.length > 0 && !isAdmin && <p className="text-sm text-stone-600">Báo admin để gộp.</p>}
+      {cases.length === 0 && <p className="text-sm text-stone-500">Không có tài khoản nào cần gộp.</p>}
       <div className="space-y-3">
         {cases.map((c) => (
           <CaseCard key={`${c.sourceId}:${c.targetId}`} c={c} isAdmin={isAdmin} onMerged={(text) => setMsg({ ok: true, text })} />

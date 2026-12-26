@@ -4,6 +4,7 @@ import { act } from 'react';
 import { WpImageTriage } from './wp-image-triage';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { WpImageList, WpImageRow } from '@/lib/wp-image-candidates';
+import * as adminClient from '@/lib/admin-client';
 
 const compress = vi.hoisted(() => ({ readAndCompressImage: vi.fn() }));
 vi.mock('@/lib/image-compress', async (orig) => ({ ...(await orig<typeof import('@/lib/image-compress')>()), readAndCompressImage: compress.readAndCompressImage }));
@@ -146,6 +147,19 @@ describe('WpImageTriage (trang duyệt ảnh WordPress)', () => {
     expect(JSON.parse(String(sent[0]!.init!.body))).toEqual({ imageUrls: [wpUrl('a'), wpUrl('b'), wpUrl('c')] });
     expect(container.textContent).toContain('Đã lưu 3 ảnh vào "Mật cô đặc 250g".');
     expect(m.calls.filter((c) => c.url.includes('?live=1')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('duyệt ảnh xong thì số việc ở Hôm nay được đọc lại; bỏ qua thì không', async () => {
+    const inbox = vi.spyOn(adminClient, 'invalidateInbox');
+    const { container } = setup(list([row(), row({ productId: 'p2', productSlug: 'sp-hai', name: 'SP hai' })]));
+    await flush();
+    click(container.querySelector('button[aria-label="Bỏ qua SP hai"]'));
+    await flush();
+    expect(inbox).not.toHaveBeenCalled();
+    click(container.querySelector('button[aria-label="Duyệt dùng ảnh này cho Mật cô đặc 250g"]'));
+    await flush();
+    expect(inbox).toHaveBeenCalledTimes(1);
+    inbox.mockRestore();
   });
 
   it('cập nhật lạc quan: trong lúc chờ máy chủ thẻ đã sang "Đã duyệt" và số đếm đã đổi', async () => {
