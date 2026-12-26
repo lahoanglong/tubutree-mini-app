@@ -22,8 +22,6 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
-import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
-import { AccountMergePanel } from '@/components/admin/account-merge-panel';
 import { reportSectionsFor } from '@/components/admin/report-sections';
 import { AdminNav } from '@/components/admin/admin-nav';
 import { InboxBadge, OpsInboxTab, type TabInboxKey, type TodayStatKey } from '@/components/admin/ops-inbox-tab';
@@ -34,6 +32,7 @@ import type { WasteSeed } from '@/components/admin/waste-tab';
 import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab';
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
 import { AdminScreenTracker } from '@/components/admin/admin-screen-tracker';
+import { announceHash, writeSection } from '@/components/admin/section-hash';
 import { lazyTab, Center } from './_tabs/shared';
 import {
   DEFAULT_TAB,
@@ -51,7 +50,7 @@ import {
   type WasteInboxKey,
 } from './admin-tabs';
 import type { ReturnsFilter } from './_tabs/returns-tab';
-import { readUrlState, queueSort, queueStatus, writeConfigSection, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
+import { readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
 const B2bInquiriesTab = lazyTab(() => import('@/components/admin/b2b-inquiries-tab').then((m) => m.B2bInquiriesTab));
 const DealerClaimsTab = lazyTab(() => import('@/components/admin/dealer-claims-tab').then((m) => m.DealerClaimsTab));
@@ -178,7 +177,6 @@ export default function AdminPage() {
   const [orderSeed, setOrderSeed] = useState<{ search: string; n: number; invoice?: InvoiceFilter; status?: string; extra?: OrderListExtra; from?: string; to?: string; userLabel?: string } | null>(null);
   const [productsSeed, setProductsSeed] = useState<{ n: number; view: 'missingImage' | 'uncategorized' } | null>(null);
   const [storefrontSeed, setStorefrontSeed] = useState(0);
-  const [deletionSeed, setDeletionSeed] = useState(0);
   const [partnerFailedSeed, setPartnerFailedSeed] = useState(0);
   const [reportsSeed, setReportsSeed] = useState(0);
   const [externalSeed, setExternalSeed] = useState<ExternalClaimsSeed | null>(null);
@@ -250,7 +248,6 @@ export default function AdminPage() {
   const setTab = (t: Tab) => {
     setConsignmentSeed(0);
     setExternalSeed(null);
-    setDeletionSeed(0);
     setPartnerFailedSeed(0);
     setReportsSeed(0);
     // Tab Chi trả / Yêu cầu thưởng tải lười: đổi sang mục khác trước khi chúng nạp xong thì bộ lọc đã gieo không được kẹt tới lần mở sau.
@@ -258,6 +255,7 @@ export default function AdminPage() {
     if (t !== 'dealerClaims') seedDealerClaimFilter(null);
     setTabState(t);
     writeUrlState(t, t === 'orders' ? ordersRecycling : '', t === 'orders' ? ordersPancake : '');
+    announceHash();
   };
   // Ba hàng đợi dưới đây bỏ `orderSeed` cũ: bộ lọc ngày hay ô tìm của lần mở trước mà còn thì danh sách thiếu đơn so với số trên thẻ.
   const openRecyclingQueue = () => {
@@ -267,10 +265,11 @@ export default function AdminPage() {
     setTabState('orders');
     writeUrlState('orders', 'attention');
   };
-  const openConfig = (section: ConfigSectionId) => {
-    setTab('config');
-    writeConfigSection(section);
+  const openSection = (t: Tab, section: string | null) => {
+    setTab(t);
+    if (section) writeSection(section);
   };
+  const openConfig = (section: ConfigSectionId) => openSection('config', section);
   const openPancakeQueue = () => {
     setOrderSeed(null);
     setOrdersRecycling('');
@@ -363,10 +362,9 @@ export default function AdminPage() {
       setTabState('orders');
       return writeUrlState('orders', '', '', { ...NO_ORDERS_URL_EXTRAS, paymentUnlinked: k === 'paymentUnlinked' ? 'open' : 'closed' });
     }
-    if (k === 'accountDeletionPending') {
-      setTab('users');
-      return setDeletionSeed(Date.now());
-    }
+    if (k === 'accountDeletionPending') return openSection('users', 'account-deletions');
+    // Nối lại Zalo nằm ở Cấu hình (chỉ ADMIN mở được); nhân viên thấy cùng thẻ thì về Chat, nơi có dòng nhờ quản trị viên.
+    if (k === 'zaloBridgeDown') return role === 'ADMIN' ? openConfig('noi-zalo') : setTab('supportChat');
     if (k === 'storefrontsPending') {
       setStorefrontSeed(Date.now());
       return setTab('storefronts');
@@ -404,6 +402,7 @@ export default function AdminPage() {
         | 'paymentUnlinkedClosed'
         | 'storefrontsPending'
         | 'accountDeletionPending'
+        | 'zaloBridgeDown'
         | 'externalPoints'
         | 'productsMissingImage'
         | 'productsUncategorized'
@@ -424,7 +423,6 @@ export default function AdminPage() {
       payouts: 'payouts',
       payoutsToPay: 'payouts',
       supportChatUnforwarded: 'supportChat',
-      zaloBridgeDown: 'supportChat',
       shiftsPending: 'shiftApproval',
     };
     setTab(target[k]);
@@ -506,7 +504,7 @@ export default function AdminPage() {
           {active === 'engagement' && <EngagementTab />}
           {active === 'externalOrders' && <ExternalOrdersTab isAdmin={isAdmin} ownerId={user?.id} />}
           {active === 'externalClaims' && <ExternalClaimsTab key={externalSeed?.n ?? 0} seed={externalSeed} isAdmin={isAdmin} meId={user?.id} canAct={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH')} />}
-          {active === 'supportChat' && <SupportChatTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
+          {active === 'supportChat' && <SupportChatTab isAdmin={isAdmin} onOpenBridge={allowed.has('config') ? () => openConfig('noi-zalo') : undefined} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
           {active === 'community' && <CommunityModerationTab key={communitySeed?.n ?? 0} initialView={communitySeed?.view} isAdmin={isAdmin} />}
           {active === 'payouts' && <PayoutAdminTab canReview={isAdmin} />}
           {active === 'customerRefunds' && <CustomerRefundsTab meId={user?.id} isAdmin={isAdmin} phoneMasked={!(isAdmin || (accessQ.data?.staffPermissions ?? []).some((p) => p === 'CSKH' || p === 'KHO'))} />}
@@ -545,15 +543,11 @@ export default function AdminPage() {
           )}
           {active === 'cashback' && <CashbackTab canReviveRejected={isAdmin} />}
           {active === 'posCredits' && <PosCreditsTab />}
-          {/* Mở từ thẻ "Yêu cầu xoá tài khoản": khối này đứng trên danh sách, vì danh sách tải sau sẽ đẩy nó ra khỏi màn hình. */}
-          {active === 'users' && isAdmin && deletionSeed > 0 && <AccountDeletionPanel seed={deletionSeed} />}
-          {active === 'users' && <AccountMergePanel isAdmin={isAdmin} />}
           {active === 'users' && <UsersTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
-          {active === 'users' && isAdmin && deletionSeed === 0 && <AccountDeletionPanel seed={deletionSeed} />}
           {active === 'reviews' && <ReviewsTab />}
           {active === 'subscriptions' && <SubscriptionsTab />}
           {active === 'waste' && <WasteTab key={wasteSeed?.n ?? 0} isAdmin={isAdmin} seed={wasteSeed} inboxEnabled={allowed.has('inbox')} trailing={posLink} canFulfil={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('KHO')} />}
-          {active === 'config' && <ConfigTab onOpenSupportChat={allowed.has('supportChat') ? () => setTab('supportChat') : undefined} />}
+          {active === 'config' && <ConfigTab />}
           {active === 'opsHealth' && <OpsHealthTab key={partnerFailedSeed} onOpenOrder={openOrderByCode} isAdmin={isAdmin} partnerFailedFirst={partnerFailedSeed > 0} />}
           {active === 'opsHealth' && <MssConnectionCard />}
           {active === 'opsHealth' && isAdmin && <MssOrderEventsCard />}

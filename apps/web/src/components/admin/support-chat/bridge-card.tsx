@@ -2,10 +2,8 @@
 
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getSupportBridge,
   listSupportGroups,
   logoutSupportBridge,
   reconnectSupportBridge,
@@ -21,9 +19,8 @@ import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import type { Tone } from '@/lib/recycling';
 import { useConfirm } from '../confirm-dialog';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, LoadError, Notice, ToneBadge } from '../ui';
+import { bridgeIsDown, bridgeQuery, outageSince } from './bridge-status';
 import { QrModal } from './qr-modal';
-
-export const BRIDGE_QUERY_KEY = ['admin-support-bridge'];
 
 const BUSY_CLASS = 'aria-disabled:opacity-60';
 
@@ -45,27 +42,7 @@ function stateView(s: SupportBridgeStatus): { tone: Tone; text: string } {
   }
 }
 
-/** Cùng ngưỡng với bridgeIsDown của API (STALE_AFTER_MS): dưới mức này là chập chờn ngắn, chưa báo động. */
-const BRIDGE_DOWN_AFTER_MS = 10 * 60_000;
-
-function downLongEnough(since: string | null): boolean {
-  if (!since) return true;
-  const at = new Date(since).getTime();
-  return !Number.isFinite(at) || Date.now() - at > BRIDGE_DOWN_AFTER_MS;
-}
-
-/** "từ 10:05, cách đây 2 giờ": thời lượng thô theo phút/giờ/ngày để chủ cửa hàng biết tin đã nằm chờ bao lâu. */
-function outageSince(since: string | null): string {
-  if (!since) return '';
-  const ms = Date.now() - new Date(since).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return '';
-  const min = Math.floor(ms / 60_000);
-  const ago = min < 1 ? 'vừa mới' : min < 60 ? `${min} phút trước` : min < 1440 ? `${Math.floor(min / 60)} giờ trước` : `${Math.floor(min / 1440)} ngày trước`;
-  return ` từ ${isoToVnHHMM(since)} (${ago})`;
-}
-
-function reconnectSteps(state: SupportBridgeStatus['state'], isAdmin: boolean): string {
-  if (!isAdmin) return 'Nhờ quản trị viên nối lại cầu nối. Trong lúc đó hãy trả lời khách ngay ở tab này.';
+function reconnectSteps(state: SupportBridgeStatus['state']): string {
   switch (state) {
     case 'NEED_QR':
       return 'Bấm "Đăng nhập Zalo" rồi quét mã QR bằng Zalo của tài khoản cầu nối.';
@@ -80,23 +57,19 @@ function reconnectSteps(state: SupportBridgeStatus['state'], isAdmin: boolean): 
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
-/**
- * Trạng thái cầu nối Zalo; chỉ ADMIN có thêm đăng nhập, đăng xuất, nhóm nhận tin, công tắc chat. `compact` (khổ hẹp) thu thẻ
- * thành một dòng tên + trạng thái, bấm để mở chi tiết, để thẻ không chiếm cả màn trước danh sách hội thoại.
- */
-export function BridgeCard({ isAdmin, compact = false }: { isAdmin: boolean; compact?: boolean }) {
+/** Cầu nối Zalo của Chat CSKH: trạng thái, đăng nhập, đăng xuất, nhóm nhận tin, công tắc chat. Nằm ở Cấu hình nên chỉ ADMIN mở được. */
+export function BridgeCard() {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
-  const statusQ = useQuery({ queryKey: BRIDGE_QUERY_KEY, queryFn: getSupportBridge, refetchInterval: 30_000 });
+  const statusQ = useQuery(bridgeQuery);
   const status = statusQ.data;
   const connected = status?.state === 'CONNECTED';
-  const groupsQ = useQuery({ queryKey: ['admin-support-groups'], queryFn: listSupportGroups, enabled: isAdmin && connected });
+  const groupsQ = useQuery({ queryKey: ['admin-support-groups'], queryFn: listSupportGroups, enabled: connected });
 
   const [qr, setQr] = useState<SupportQrState | null>(null);
   const [groupId, setGroupId] = useState('');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const [expanded, setExpanded] = useState(false);
 
   // Chỉ theo groupId: mỗi lần poll trả đối tượng mới (checkedAt đổi) và sẽ xoá lựa chọn nhóm chưa lưu.
   const savedGroupId = status?.groupId;
@@ -104,7 +77,7 @@ export function BridgeCard({ isAdmin, compact = false }: { isAdmin: boolean; com
     if (savedGroupId !== undefined) setGroupId(savedGroupId);
   }, [savedGroupId]);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: BRIDGE_QUERY_KEY });
+  const refresh = () => qc.invalidateQueries({ queryKey: bridgeQuery.queryKey });
   const acting = useRef(false);
   const testing = useRef(false);
   const exclusive = (run: () => void) => {
@@ -207,28 +180,11 @@ export function BridgeCard({ isAdmin, compact = false }: { isAdmin: boolean; com
   const hasSession = status && (['CONNECTED', 'CONNECTING', 'KICKED', 'ERROR'].includes(status.state) || (status.state === 'NEED_QR' && !!status.lastError));
 
   return (
-    <section aria-labelledby="bridge-h" className={`space-y-3 rounded-card border border-stone-200 bg-stone-0 ${compact ? 'p-2' : 'p-4'}`}>
-      {compact ? (
-        <h2 id="bridge-h" className="font-display text-base font-semibold text-stone-900">
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((v) => !v)}
-            className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-control px-2 text-left"
-          >
-            <span>Cầu nối Zalo</span>
-            <span className="flex items-center gap-2">
-              {view && <ToneBadge tone={view.tone}>{view.text}</ToneBadge>}
-              <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-stone-600 transition-transform ${expanded ? 'rotate-180' : ''}`} />
-            </span>
-          </button>
-        </h2>
-      ) : (
-        <h2 id="bridge-h" className="font-display text-lg font-semibold text-stone-900">Cầu nối Zalo</h2>
-      )}
+    <section aria-labelledby="bridge-h" className="space-y-3 rounded-card border border-stone-200 bg-stone-0 p-4">
+      <h2 id="bridge-h" className="font-display text-base font-semibold text-stone-900">Cầu nối Zalo</h2>
       {statusQ.isLoading && <p className="text-sm text-stone-500">Đang tải…</p>}
       {statusQ.isError && <LoadError onRetry={() => statusQ.refetch({ cancelRefetch: false })} retrying={statusQ.isFetching}>Không tải được trạng thái cầu nối Zalo.</LoadError>}
-      {status && view && (!compact || expanded) && (
+      {status && view && (
         <>
           <div data-bridge-state={status.state} className="flex flex-wrap items-center gap-2 text-sm">
             <ToneBadge tone={view.tone}>{view.text}</ToneBadge>
@@ -240,13 +196,12 @@ export function BridgeCard({ isAdmin, compact = false }: { isAdmin: boolean; com
             {status.lastError && <span className="min-w-0 break-words text-xs text-stone-500">{status.lastError}</span>}
           </div>
 
-          {status.enabled && !connected && downLongEnough(status.since) && (
+          {bridgeIsDown(status) && (
             <div data-bridge-down>
               <Notice tone="danger" role="alert">
                 <strong>Tin khách đang không tới nhóm Zalo{outageSince(status.since)}.</strong> Khách vẫn gửi được tin và tin được giữ lại
                 {status.waitingCount ? ` (đang có ${status.waitingCount} cuộc chat chờ chuyển)` : ''}, nhưng nhân viên trong nhóm Zalo chưa thấy.{' '}
-                {reconnectSteps(status.state, isAdmin)}
-                {isAdmin && ' Chưa nối lại được thì tắt công tắc "Cho khách chat" bên dưới để khách thấy số điện thoại hỗ trợ thay vì chờ.'}
+                {reconnectSteps(status.state)} Chưa nối lại được thì tắt công tắc &quot;Cho khách chat&quot; bên dưới để khách thấy số điện thoại hỗ trợ thay vì chờ.
               </Notice>
             </div>
           )}
@@ -259,95 +214,91 @@ export function BridgeCard({ isAdmin, compact = false }: { isAdmin: boolean; com
             </div>
           )}
 
-          {isAdmin && (
-            <>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className={`${BTN_PRIMARY} ${BUSY_CLASS}`} {...busyAttrs(login.isPending)} onClick={() => exclusive(() => login.mutate())}>
-                  {login.isPending ? 'Đang lấy mã…' : 'Đăng nhập Zalo'}
-                </button>
-                {/* Đang kết nối mà còn lỗi (lưu phiên, tệp cũ): kết nối lại sẽ lưu lại phiên đang chạy, không phải đăng xuất. */}
-                {((status.state !== 'CONNECTED' && status.state !== 'NEED_QR') || (status.state === 'CONNECTED' && (!!status.lastError || !!status.deaf))) && (
-                  <button type="button" className={`${BTN_SECONDARY} ${BUSY_CLASS}`} {...busyAttrs(reconnect.isPending)} onClick={() => exclusive(() => reconnect.mutate())}>
-                    {reconnect.isPending ? 'Đang kết nối…' : 'Kết nối lại'}
-                  </button>
-                )}
-                {hasSession && (
-                  <button type="button" className={`${BTN_DANGER_OUTLINE} ${BUSY_CLASS}`} {...busyAttrs(logout.isPending)} onClick={() => void onLogout()}>
-                    {logout.isPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
-                  </button>
-                )}
-              </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${BTN_PRIMARY} ${BUSY_CLASS}`} {...busyAttrs(login.isPending)} onClick={() => exclusive(() => login.mutate())}>
+              {login.isPending ? 'Đang lấy mã…' : 'Đăng nhập Zalo'}
+            </button>
+            {/* Đang kết nối mà còn lỗi (lưu phiên, tệp cũ): kết nối lại sẽ lưu lại phiên đang chạy, không phải đăng xuất. */}
+            {((status.state !== 'CONNECTED' && status.state !== 'NEED_QR') || (status.state === 'CONNECTED' && (!!status.lastError || !!status.deaf))) && (
+              <button type="button" className={`${BTN_SECONDARY} ${BUSY_CLASS}`} {...busyAttrs(reconnect.isPending)} onClick={() => exclusive(() => reconnect.mutate())}>
+                {reconnect.isPending ? 'Đang kết nối…' : 'Kết nối lại'}
+              </button>
+            )}
+            {hasSession && (
+              <button type="button" className={`${BTN_DANGER_OUTLINE} ${BUSY_CLASS}`} {...busyAttrs(logout.isPending)} onClick={() => void onLogout()}>
+                {logout.isPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </button>
+            )}
+          </div>
 
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="block min-w-0 flex-1 basis-56 text-xs">
-                  <span className="font-medium text-stone-700">Nhóm nhận tin</span>
-                  <select
-                    name="groupId"
-                    value={groupId}
-                    onChange={(e) => setGroupId(e.target.value)}
-                    disabled={busy}
-                    className={`mt-1 min-h-[44px] w-full sm:min-h-[36px] ${FIELD_CLASS}`}
-                  >
-                    <option value="">Chưa chọn nhóm</option>
-                    {status.groupId && !groups.some((g) => g.id === status.groupId) && <option value={status.groupId}>Nhóm đang chọn ({status.groupId})</option>}
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name} · {g.memberCount} thành viên
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className={`${BTN_SECONDARY} ${BUSY_CLASS}`}
-                  disabled={groupId === status.groupId}
-                  {...busyAttrs(saveGroup.isPending)}
-                  onClick={() => exclusive(() => saveGroup.mutate())}
-                >
-                  {saveGroup.isPending ? 'Đang lưu…' : 'Lưu nhóm'}
-                </button>
-                <button
-                  type="button"
-                  className={`${BTN_SECONDARY} ${BUSY_CLASS}`}
-                  disabled={!status.groupId}
-                  aria-busy={test.isPending || undefined}
-                  aria-disabled={test.isPending || undefined}
-                  onClick={() => {
-                    if (testing.current) return;
-                    testing.current = true;
-                    test.mutate();
-                  }}
-                >
-                  {test.isPending ? 'Đang gửi…' : 'Gửi tin thử'}
-                </button>
-              </div>
-              {groupsQ.isError && <p className="text-xs text-danger-fg">Không lấy được danh sách nhóm của tài khoản cầu nối.</p>}
-              {testResult && (
-                <p data-test-result role={testResult.ok ? 'status' : 'alert'} className={`text-xs ${testResult.ok ? 'text-success-fg' : 'text-danger-fg'}`}>
-                  {testResult.text}
-                </p>
-              )}
-
-              <div className="flex items-center gap-3 border-t border-stone-200 pt-3">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={status.enabled}
-                  aria-label="Cho khách chat"
-                  aria-busy={toggle.isPending || undefined}
-                  aria-disabled={busy || undefined}
-                  onClick={() => void onToggle()}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${BUSY_CLASS} ${status.enabled ? 'bg-forest-600' : 'bg-stone-300'}`}
-                >
-                  <span className={`inline-block h-5 w-5 rounded-full bg-stone-0 shadow transition-transform ${status.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
-                </button>
-                <span className="text-sm text-stone-700">
-                  Cho khách chat: {status.enabled ? 'đang bật' : 'đang tắt'}
-                  {status.enabled && !connected && <span className="text-danger-fg"> (nhưng cầu nối đang mất kết nối)</span>}
-                </span>
-              </div>
-            </>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block min-w-0 flex-1 basis-56 text-xs">
+              <span className="font-medium text-stone-700">Nhóm nhận tin</span>
+              <select
+                name="groupId"
+                value={groupId}
+                onChange={(e) => setGroupId(e.target.value)}
+                disabled={busy}
+                className={`mt-1 min-h-[44px] w-full sm:min-h-[36px] ${FIELD_CLASS}`}
+              >
+                <option value="">Chưa chọn nhóm</option>
+                {status.groupId && !groups.some((g) => g.id === status.groupId) && <option value={status.groupId}>Nhóm đang chọn ({status.groupId})</option>}
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} · {g.memberCount} thành viên
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className={`${BTN_SECONDARY} ${BUSY_CLASS}`}
+              disabled={groupId === status.groupId}
+              {...busyAttrs(saveGroup.isPending)}
+              onClick={() => exclusive(() => saveGroup.mutate())}
+            >
+              {saveGroup.isPending ? 'Đang lưu…' : 'Lưu nhóm'}
+            </button>
+            <button
+              type="button"
+              className={`${BTN_SECONDARY} ${BUSY_CLASS}`}
+              disabled={!status.groupId}
+              aria-busy={test.isPending || undefined}
+              aria-disabled={test.isPending || undefined}
+              onClick={() => {
+                if (testing.current) return;
+                testing.current = true;
+                test.mutate();
+              }}
+            >
+              {test.isPending ? 'Đang gửi…' : 'Gửi tin thử'}
+            </button>
+          </div>
+          {groupsQ.isError && <p className="text-xs text-danger-fg">Không lấy được danh sách nhóm của tài khoản cầu nối.</p>}
+          {testResult && (
+            <p data-test-result role={testResult.ok ? 'status' : 'alert'} className={`text-xs ${testResult.ok ? 'text-success-fg' : 'text-danger-fg'}`}>
+              {testResult.text}
+            </p>
           )}
+
+          <div className="flex items-center gap-3 border-t border-stone-200 pt-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={status.enabled}
+              aria-label="Cho khách chat"
+              aria-busy={toggle.isPending || undefined}
+              aria-disabled={busy || undefined}
+              onClick={() => void onToggle()}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${BUSY_CLASS} ${status.enabled ? 'bg-forest-600' : 'bg-stone-300'}`}
+            >
+              <span className={`inline-block h-5 w-5 rounded-full bg-stone-0 shadow transition-transform ${status.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
+            <span className="text-sm text-stone-700">
+              Cho khách chat: {status.enabled ? 'đang bật' : 'đang tắt'}
+              {status.enabled && !connected && <span className="text-danger-fg"> (nhưng cầu nối đang mất kết nối)</span>}
+            </span>
+          </div>
           {note && (note.ok ? <Notice tone="success" role="status">{note.text}</Notice> : <Notice tone="danger" role="alert">{note.text}</Notice>)}
         </>
       )}

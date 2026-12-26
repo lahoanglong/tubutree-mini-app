@@ -474,6 +474,12 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
     typeInto(c.querySelector('input[placeholder^="SĐT"]'), PHONE);
     selectValue(c.querySelector('select[aria-label="Vai trò cần cấp"]'), role);
   };
+  const openGrant = async () => {
+    const c = await mount('users');
+    click(c.querySelector('button[aria-haspopup="menu"][aria-label="Thêm"]'));
+    click(document.querySelector('[role="menuitem"]'));
+    return document.querySelector<HTMLElement>('[role="dialog"]')!;
+  };
   const grantBtn = (c: HTMLElement) => btnByText(c, /^(Cấp quyền|Đang lưu…)$/);
   const okRole = { id: 'u9', phone: PHONE, previousRole: 'CUSTOMER', role: 'STAFF' };
   /** Lần tải danh sách thứ 1 là lúc mở tab, lần 2 là tra vai trò theo SĐT, lần 3 là tải lại sau lệnh. */
@@ -490,7 +496,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
 
   it('chạm đúp "Cấp quyền" trong cùng khung hình: một lần tra vai trò, một hộp xác nhận, một lệnh', async () => {
     mocks.setUserRole.mockResolvedValue(okRole);
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     const before = reads('listUsers');
     const b = grantBtn(c);
@@ -506,7 +512,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it('đang tra vai trò theo SĐT (trước hộp lý do): nút đã báo bận, chạm tiếp không tra thêm', async () => {
     const g = gate();
     mocks.hold.listUsers = { after: 1, promise: g.promise };
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     click(grantBtn(c));
     await flush();
@@ -525,7 +531,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it('đang đổi vai trò: nút báo bận bằng aria-busy + aria-disabled, không disabled', async () => {
     const g = gate();
     mocks.setUserRole.mockReturnValue(g.promise);
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     expect(busy(grantBtn(c))).toEqual(BUSY);
@@ -537,7 +543,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it('lệnh xong mà danh sách chưa về: form đã xoá nhưng nút vẫn bận (không disabled); nhập lại và chạm không tra, không mở hộp; về rồi mới nhả', async () => {
     mocks.setUserRole.mockResolvedValue(okRole);
     const list = refreshGate();
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     expect(mocks.setUserRole).toHaveBeenCalledTimes(1);
@@ -563,7 +569,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
     useHangTimers();
     mocks.setUserRole.mockResolvedValue(okRole);
     mocks.hold.listUsers = { after: 2, promise: new Promise(() => {}) };
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     await advance(3_500);
@@ -582,7 +588,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   it.each([404, 409])('bị từ chối %i: lời lỗi hiện ngay, tải lại danh sách, giữ khoá tới khi danh sách về', async (status) => {
     mocks.setUserRole.mockRejectedValue(new HttpError('Không tìm thấy người dùng với SĐT này.', status));
     const list = refreshGate();
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     const bad = [...c.querySelectorAll('p')].find((p) => p.textContent === 'Không tìm thấy người dùng với SĐT này.')!;
@@ -600,7 +606,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   // Lệnh có ô người dùng nhập (SĐT, vai trò, bậc, lý do): 400 là lỗi nhập, tải lại danh sách không sửa được và lời lỗi đã nằm ngay dưới form.
   it('bị từ chối 400 (SĐT không hợp lệ): lời lỗi hiện ngay dưới form, KHÔNG tải lại danh sách, nhả khoá ngay, form còn nguyên', async () => {
     mocks.setUserRole.mockRejectedValue(new HttpError('SĐT không hợp lệ.', 400));
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     const bad = [...c.querySelectorAll('p')].find((p) => p.textContent === 'SĐT không hợp lệ.')!;
@@ -612,7 +618,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
 
   it.each([401, 403, 500])('lỗi %i: hiện lỗi, lệnh KHÔNG tự tải lại danh sách (QueryClient trần không có MutationCache; production vẫn làm cũ khoá admin-* ở lỗi này), nhả khoá ngay (form còn nguyên)', async (status) => {
     mocks.setUserRole.mockRejectedValue(new HttpError('Máy chủ từ chối.', status));
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     expect([...c.querySelectorAll('p')].some((p) => p.textContent === 'Máy chủ từ chối.')).toBe(true);
@@ -624,7 +630,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
     useHangTimers();
     mocks.setUserRole.mockRejectedValue(new HttpError('Vai trò vừa đổi.', 409));
     mocks.hold.listUsers = { after: 2, promise: new Promise(() => {}) };
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     await submit(c);
     await advance(3_500);
@@ -634,7 +640,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   });
 
   it('huỷ hộp lý do thì nhả khoá: bấm lại tra vai trò và mở hộp mới', async () => {
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     click(grantBtn(c));
     await flush();
@@ -649,7 +655,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   });
 
   it('lý do quá ngắn thì nhả khoá và báo lỗi', async () => {
-    const c = await mount('users');
+    const c = await openGrant();
     fill(c);
     click(grantBtn(c));
     await flush();
@@ -662,7 +668,7 @@ describe('Cấp / đổi vai trò theo SĐT', () => {
   });
 
   it('form chưa hợp lệ vẫn disabled thật khi không bận', async () => {
-    const c = await mount('users');
+    const c = await openGrant();
     expect(grantBtn(c).disabled).toBe(true);
     typeInto(c.querySelector('input[placeholder^="SĐT"]'), PHONE);
     expect(grantBtn(c).disabled).toBe(true);

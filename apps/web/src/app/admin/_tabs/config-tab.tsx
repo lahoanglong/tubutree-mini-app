@@ -14,6 +14,7 @@ import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { LegalPagesCard } from '@/components/admin/legal-pages-card';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
+import { BridgeCard } from '@/components/admin/support-chat/bridge-card';
 import { CONFIG_SECTIONS, ConfigSectionTabs, useConfigSection, type ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { LoadError, INPUT_CLASS, TOUCH_H } from '@/components/admin/ui';
 
@@ -92,20 +93,20 @@ function ConfigParams({ data }: { data: ConfigRow[] | undefined }) {
   );
 }
 
-export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
+export function ConfigTab() {
   const q = useQuery({ queryKey: ['admin-config'], queryFn: () => getConfig() });
   const [section, setSection] = useConfigSection();
   // Tab đã mở thì giữ trong cây (ẩn bằng hidden): chữ gõ dở ở Cửa hàng hay Chính sách không mất khi sang tab khác.
   const [opened, setOpened] = useState<ReadonlySet<ConfigSectionId>>(() => new Set([section]));
   if (!opened.has(section)) setOpened(new Set([...opened, section]));
   const loadError = q.isError && <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
-  // Đã có dữ liệu mà lượt tải lại hỏng thì chỉ báo ở trên: gỡ cả màn là mất mọi chữ đang gõ dở.
-  if (loadError && !q.data) return loadError;
+  // Đã có dữ liệu mà lượt tải lại hỏng thì chỉ báo ở trên: gỡ cả màn là mất mọi chữ đang gõ dở. Chưa có dữ liệu thì chỉ còn Nối Zalo dùng được (thẻ đó có API riêng).
+  const usable = (id: ConfigSectionId) => !(loadError && !q.data) || id === 'noi-zalo';
 
   const body: Record<ConfigSectionId, () => ReactNode> = {
     'bat-tat-tinh-nang': () => (
       <>
-        <FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} />
+        <FeatureFlagsCard rows={q.data} onOpenBridge={() => setSection('noi-zalo')} />
         <PendingFeaturesCard rows={q.data} />
       </>
     ),
@@ -113,6 +114,7 @@ export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => voi
     'chinh-sach': () => <LegalPagesCard rows={q.data} />,
     'luat-doi-tac': () => <PartnerRulesCard rows={q.data} />,
     'diem-xanh': () => <LoyaltyConfigCard rows={q.data} />,
+    'noi-zalo': () => <BridgeCard />,
     'cai-dat-ky-thuat': () => (
       <>
         <GomdonConfigCard rows={q.data} />
@@ -129,7 +131,7 @@ export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => voi
       <ConfigSectionTabs value={section} onChange={setSection} />
       {CONFIG_SECTIONS.filter((s) => opened.has(s.id)).map((s) => (
         <div key={s.id} id={s.id} role="tabpanel" aria-label={s.label} hidden={s.id !== section} className="space-y-4">
-          {body[s.id]()}
+          {usable(s.id) && body[s.id]()}
         </div>
       ))}
     </div>

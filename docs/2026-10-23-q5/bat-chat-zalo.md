@@ -61,9 +61,9 @@ Chỉ ba biến cần người điền: `ZALO_BRIDGE_URL` (API), `ZALO_BRIDGE_SE
 4. Dựng service mới (lần đầu, làm tay vì `deploy.sh` không tự bật bridge): `docker compose -f <file compose của máy> up -d --build zalo-bridge`, rồi deploy API và web theo `docs/launch/deploy-rollback-runbook.md`. Service không có cổng ra ngoài; `/health` trả 200 cả khi đang chờ quét QR.
 5. Thứ tự với Mini App: deploy API TRƯỚC khi phát hành bất kỳ bản Mini App nào có thay đổi này. Bản Mini App mới luôn gửi `{ ids }` khi đánh dấu đã đọc; API cũ (chưa có `ReadDto`) trả 400 vì `forbidNonWhitelisted`. Đúng với ràng buộc 1 của `docs/launch/deploy-rollback-runbook.md` (bật API mới trước khi phát hành Mini App mới).
 
-## 4. Bật trong tab Chat CSKH (admin)
+## 4. Bật trong Cấu hình, mục Nối Zalo (admin)
 
-1. Mở `/admin?tab=supportChat`, thẻ **Cầu nối Zalo**, bấm **Đăng nhập Zalo** và quét QR bằng Zalo của tài khoản cầu nối. Trạng thái chuyển sang "Đang kết nối".
+1. Mở `/admin?tab=config#noi-zalo`, thẻ **Cầu nối Zalo**, bấm **Đăng nhập Zalo** và quét QR bằng Zalo của tài khoản cầu nối. Trạng thái chuyển sang "Đang kết nối".
 2. Chọn nhóm nhận tin trong danh sách, bấm **Lưu nhóm**.
 3. Bấm **Gửi tin thử**. Nhóm Zalo phải nhận một tin thử.
 4. Bật công tắc **Cho khách chat** (xác nhận hộp thoại). Công tắc chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm.
@@ -72,7 +72,7 @@ Chỉ ba biến cần người điền: `ZALO_BRIDGE_URL` (API), `ZALO_BRIDGE_SE
 
 1. Khách gửi chữ, gửi ảnh, gửi ngoài giờ làm việc: tin vào đúng nhóm, ngoài giờ khách thấy lời báo trả lời chậm.
 2. Nhân viên trả lời trong Zalo bằng trích tin, bằng `#MÃ`, gửi ảnh, thu hồi một tin: khách thấy tin Tubu Tree ở Mini App và web (cập nhật mỗi 5 giây).
-3. Tắt mạng của cầu nối rồi bật lại (`docker compose stop zalo-bridge`, rồi `up -d zalo-bridge`): tin khách gửi lúc đó nằm chờ, sau đó được chuyển; khi công tắc đang bật, tab admin hiện băng đỏ "Tin khách đang không tới nhóm Zalo" kèm số cuộc chat chờ và bước nối lại, rồi băng đỏ hết khi nối lại xong.
+3. Tắt mạng của cầu nối rồi bật lại (`docker compose stop zalo-bridge`, rồi `up -d zalo-bridge`): tin khách gửi lúc đó nằm chờ, sau đó được chuyển; khi công tắc đang bật, tab Chat CSKH hiện một dòng "Mất kết nối Zalo" kèm số cuộc chat chờ và nút "Nối lại" sang Cấu hình, mục Nối Zalo, rồi dòng đó hết khi nối lại xong.
 4. Mở Zalo PC bằng tài khoản cầu nối để thấy trạng thái "Đăng nhập nơi khác" (rồi đóng Zalo PC và bấm **Kết nối lại**). Chỉ làm một lần để biết, không để nhân viên làm.
 5. Bật cho khách. Hai tuần đầu xem tab Chat CSKH mỗi ngày: hội thoại có nhãn "Chưa chuyển được" cần xem ngay.
 
