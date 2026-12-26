@@ -163,9 +163,19 @@ describe('W181: gộp ảnh Pancake, không ghi đè', () => {
     const markStale = jest.fn();
     await new PancakeSyncService(store.prisma, makeClient([[product([variation('v1', { images: [A, B], videos: [V1] })])]]), lifecycle, undefined, undefined, { markStale } as never).syncProducts();
     expect(store.row().images).toEqual([A, ADMIN]);
-    expect(store.row().pancakeImages).toEqual([A, B]);
+    // Chưa ghi được ảnh thì chưa ghi nhớ B: ghi nhớ rồi thì lượt sau tưởng B đã bị gỡ trên Tubu Tree và B không bao giờ lên web.
+    expect(store.row().pancakeImages).toEqual([A]);
     expect(store.row().videos).toEqual([V1]);
     expect(markStale).not.toHaveBeenCalled();
+    await new PancakeSyncService(store.prisma, makeClient([[product([variation('v1', { images: [A, B] })])]]), lifecycle).syncProducts();
+    expect(store.row()).toMatchObject({ images: [A, B, ADMIN], pancakeImages: [A, B] });
+  });
+
+  it('ảnh Pancake đã gỡ và ảnh thay trên Tubu Tree giữ nguyên qua các lượt đồng bộ, kể cả ảnh đại diện', async () => {
+    const start = { ...EXISTING, images: [ADMIN, B], pancakeImages: [A, B], thumbnail: ADMIN };
+    const same = [product([variation('v1', { images: [A, B] })])];
+    const { row } = await sync(start, same, same);
+    expect(row()).toMatchObject({ images: [ADMIN, B], pancakeImages: [A, B], thumbnail: ADMIN });
   });
 
   it('ảnh đổi và không ai xen vào: ghi ảnh và đánh dấu nạp lại ảnh đúng một lần', async () => {

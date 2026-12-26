@@ -387,8 +387,9 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
       await flush();
       const save = byText(document.body, 'button', 'Lưu') as HTMLButtonElement;
       expect(save.disabled).toBe(true);
-      // Khớp `mergePancakeImages`: ảnh admin thêm được giữ, chỉ đứng sau ảnh Pancake.
-      expect(document.body.textContent).toContain('ảnh của Pancake đứng trước, ảnh bạn thêm ở đây vẫn giữ và xếp sau');
+      // Khớp `mergePancakeImages`: giữ ảnh đã sửa tới khi Pancake đổi ảnh.
+      expect(document.body.textContent).toContain('ảnh bạn gỡ, thêm hoặc xếp lại ở đây được giữ');
+      expect(document.body.textContent).toContain('Khi Pancake đổi ảnh, ảnh Pancake lên trước, ảnh bạn thêm xếp sau');
       expect(document.body.textContent).not.toContain('bị thay bằng ảnh của Pancake');
       click(Array.from(document.body.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="checkbox"]'))[1]!);
       await flush();
