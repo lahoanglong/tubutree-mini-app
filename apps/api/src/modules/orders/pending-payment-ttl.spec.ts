@@ -144,6 +144,21 @@ describe('đơn chuyển khoản mà lượt tự huỷ rơi từ 21:00: khách 
     expect(bad).toEqual([]);
   });
 
+  it('đúng nhịp cron (giây 30 mỗi phút, huỷ sau hạn 30 phút): không hạn giữ hàng nào, tính tới từng giây, bị huỷ từ 21:00 tới 08:00', () => {
+    const day = vn('2026-12-31T00:00').getTime();
+    const bad: string[] = [];
+    for (let s = 0; s < 86_400; s += 1) {
+      const deadline = day + s * 1_000;
+      const due = deadline + 30 * 60_000;
+      const firstRun = Math.ceil((due - 30_000) / 60_000) * 60_000 + 30_000;
+      const w = nightHoldWindow(new Date(firstRun - 30 * 60_000));
+      const held = !!w && deadline >= w.gte.getTime() && deadline < w.lt.getTime();
+      const hour = new Date(firstRun + 7 * 3_600_000).getUTCHours();
+      if (!held && (hour >= 21 || hour < 8)) bad.push(new Date(deadline).toISOString());
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('đơn ZaloPay giữ hạn gốc; đơn hoa giữ hạn gốc trước khung giao', async () => {
     const hold = vn('2027-01-01T06:00');
     const at = { createdAt: vn('2026-12-31T20:00'), paymentHoldUntil: hold };

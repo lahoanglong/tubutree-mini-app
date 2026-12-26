@@ -37,6 +37,11 @@ describe('partnerAutoCancelAt: lúc hệ thống tự huỷ đơn đối tác ch
     expect(partnerAutoCancelAt(order({ paymentUnlinkedAt: later, paymentUnlinkedFirstAt: null }), 24)?.toISOString()).toBe('2026-12-26T03:00:00.000Z');
   });
 
+  it('hết 48 giờ hoãn lúc 21:55 giờ Việt Nam: chờ tới 12:00 trưa hôm sau', () => {
+    const first = new Date('2026-12-29T21:55:00+07:00');
+    expect(partnerAutoCancelAt(order({ paymentUnlinkedAt: first, paymentUnlinkedFirstAt: first }), 24)).toEqual(new Date('2027-01-01T12:00:00+07:00'));
+  });
+
   it('hạn trả 06:00 sáng: chờ tới trưa, kể cả khi hạn chung rơi vào buổi sáng hoặc đã nhận một phần tiền', () => {
     const night = { createdAt: new Date('2026-12-24T09:30:00+07:00'), paymentHoldUntil: new Date('2026-12-25T06:00:00+07:00') };
     expect(partnerAutoCancelAt(order(night), 24)).toEqual(new Date('2026-12-25T12:00:00+07:00'));

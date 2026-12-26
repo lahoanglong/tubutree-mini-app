@@ -254,11 +254,13 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
   // PENDING_PAYMENT) bỏ qua mãi mãi, kho bị giữ vĩnh viễn.
   it('(m) đơn có cờ chờ đối chiếu: hoãn tự huỷ trong 48 giờ kể từ khoản đầu tiên (47 giờ → không huỷ); quá 48 giờ (49 giờ) → huỷ, cờ còn', async () => {
     const H = 3_600_000;
-    const at = (h: number) => new Date(Date.now() - h * H);
+    // 15:00 giờ Việt Nam: hết hoãn ban đêm thì được giữ tới trưa, có ca riêng bên dưới.
+    const now = new Date('2001-06-10T15:00:00+07:00');
+    const at = (h: number) => new Date(now.getTime() - h * H);
     const held = await staleOrder({ paymentUnlinkedAt: at(1), paymentUnlinkedFirstAt: at(47) });
     const expired = await staleOrder({ paymentUnlinkedAt: at(1), paymentUnlinkedFirstAt: at(49) });
-    const legacy = await staleOrder({ paymentUnlinkedAt: at(60), paymentUnlinkedFirstAt: null });
-    await newCron().expireStale();
+    const legacy = await staleOrder({ paymentUnlinkedAt: at(52), paymentUnlinkedFirstAt: null });
+    await newCron().expireStale(now);
     const a = await state(held.order.id, held.variationId, held.user.id);
     expect(a.order).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID' });
     expect(a.order.paymentUnlinkedAt).not.toBeNull();
@@ -489,6 +491,33 @@ describe('Pending-payment expiry cron vs payment race (real Postgres)', () => {
       }
       await sweep(vn(2, '12:31'));
       expect(await heldStatuses()).toEqual(held.map(() => 'CANCELLED'));
+    });
+
+    it('đơn Giá sốc đặt 20:14:45: lượt quét ở giây 30 chỉ kịp huỷ lúc 21:00:30 nên chờ tới trưa', async () => {
+      const second = (hhmm: string, s: number) => new Date(vn(1, hhmm).getTime() + s * 1_000);
+      const { order } = await staleOrder({ createdAt: second('20:14', 45), paymentHoldUntil: second('20:29', 45) });
+      for (const now of [second('20:59', 30), second('21:00', 30), vn(2, '12:29')]) {
+        await sweep(now);
+        expect([now.toISOString(), await statusOf(order.id)]).toEqual([now.toISOString(), 'PENDING_PAYMENT']);
+      }
+      await sweep(vn(2, '12:31'));
+      expect(await statusOf(order.id)).toBe('CANCELLED');
+    });
+
+    it('Pancake đã báo tiền mà chưa gắn được đơn: hết 48 giờ hoãn lúc 21:55 thì chờ tới trưa; hết hoãn lúc 09:00 thì huỷ từ 09:00', async () => {
+      const unlinkedFrom = (endsAt: Date) => new Date(endsAt.getTime() - 48 * 3_600_000);
+      const night = await staleOrder({ createdAt: vn(1, '10:00'), paymentUnlinkedAt: vn(1, '10:00'), paymentUnlinkedFirstAt: unlinkedFrom(vn(2, '21:55')) });
+      const legacy = await staleOrder({ createdAt: vn(1, '10:00'), paymentUnlinkedAt: unlinkedFrom(vn(2, '21:55')), paymentUnlinkedFirstAt: null });
+      const morning = await staleOrder({ createdAt: vn(1, '10:00'), paymentUnlinkedAt: vn(1, '10:00'), paymentUnlinkedFirstAt: unlinkedFrom(vn(3, '09:00')) });
+      const statuses = () => Promise.all([night, legacy, morning].map(({ order }) => statusOf(order.id)));
+      for (const now of [vn(2, '22:00'), vn(3, '07:50'), vn(3, '08:50')]) {
+        await sweep(now);
+        expect([now.toISOString(), await statuses()]).toEqual([now.toISOString(), ['PENDING_PAYMENT', 'PENDING_PAYMENT', 'PENDING_PAYMENT']]);
+      }
+      await sweep(vn(3, '09:10'));
+      expect(await statuses()).toEqual(['PENDING_PAYMENT', 'PENDING_PAYMENT', 'CANCELLED']);
+      await sweep(vn(3, '12:01'));
+      expect(await statuses()).toEqual(['CANCELLED', 'CANCELLED', 'CANCELLED']);
     });
 
     it('đơn thường hạn 20:55: lượt huỷ 10 phút kế tiếp là 21:00 nên chờ tới trưa', async () => {

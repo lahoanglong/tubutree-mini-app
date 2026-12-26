@@ -9,13 +9,15 @@ export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
 
 /**
  * Tiền chuyển khoản do nhân viên xác nhận, mà từ 21:00 tới 08:00 giờ VN thì không ai trực. Đơn chuyển khoản mà lượt tự huỷ rơi vào lúc đó
- * được giữ tới 12:00 trưa kế tiếp, để người trực buổi sáng kịp xác nhận. Lượt huỷ chạy sau hạn (tối đa bằng khoảng ân hạn), nên khung hạn được
- * giữ bắt đầu sớm hơn 21:00 đúng chừng đó: [20:30, 08:00). Tính từ hạn gốc lúc đọc, không ghi lại vào đơn: đơn đặt trước khi có luật này
- * cũng được giữ, và đơn đổi cách trả thì theo đúng cách trả hiện tại.
+ * được giữ tới 12:00 trưa kế tiếp, để người trực buổi sáng kịp xác nhận. Tính từ hạn gốc lúc đọc, không ghi lại vào đơn: đơn đặt trước khi có
+ * luật này cũng được giữ, và đơn đổi cách trả thì theo đúng cách trả hiện tại.
+ *
+ * Khung hạn được giữ là [20:29:30, 08:00): lượt cuối trước 21:00 của `orders.flash-hold-expiry` chạy lúc 20:59:30 và chỉ huỷ đơn đã qua hạn đủ
+ * khoảng ân hạn, nên hạn sau 20:29:30 sẽ bị huỷ từ 21:00:30. Đổi nhịp cron đó hay khoảng ân hạn thì phải xem lại mốc này.
  */
 const HOUR = 3_600_000;
-const STAFF_LEAVE_AT = 21 * HOUR;
-const NIGHT_FROM = STAFF_LEAVE_AT - FLASH_HOLD_BANK_TRANSFER_GRACE_MS;
+const LAST_SWEEP_BEFORE_STAFF_LEAVE = 21 * HOUR - 30_000;
+const NIGHT_FROM = LAST_SWEEP_BEFORE_STAFF_LEAVE - FLASH_HOLD_BANK_TRANSFER_GRACE_MS;
 const NIGHT_TO = 8 * HOUR;
 const RELEASE_AT = 12 * HOUR;
 const DAY = 24 * HOUR;
@@ -38,6 +40,13 @@ export function nightHoldWindow(now: Date): { gte: Date; lt: Date } | null {
   if (sinceMidnight >= RELEASE_AT && sinceMidnight < NIGHT_FROM) return null;
   const evening = sinceMidnight >= NIGHT_FROM ? day : day - DAY;
   return { gte: new Date(evening + NIGHT_FROM), lt: new Date(evening + DAY + NIGHT_TO) };
+}
+
+/** Các khoảng của một mốc bắt đầu (hạn gốc = mốc + `spanMs`) mà tại `now` đã hết hạn và không còn được giữ qua đêm. */
+export function startsPastDeadline(now: Date, spanMs: number): { gte?: Date; lt: Date }[] {
+  const at = (deadline: Date) => new Date(deadline.getTime() - spanMs);
+  const w = nightHoldWindow(now);
+  return w ? [{ lt: at(w.gte) }, { gte: at(w.lt), lt: at(now) }] : [{ lt: at(now) }];
 }
 
 /** Bỏ đơn chuyển khoản có hạn chung (`createdAt` + `ttlHours`) đang được giữ qua đêm tại `now`. Rỗng khi không có gì đang giữ. */
