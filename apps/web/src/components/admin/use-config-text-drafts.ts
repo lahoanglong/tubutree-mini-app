@@ -25,12 +25,14 @@ export function useConfigTextDrafts(rows: ConfigRow[] | undefined) {
 
   const save = useMutation({
     mutationFn: async (keys: string[]) => {
-      for (const key of keys) await setConfig(key, savedValueOf(key));
-      return keys;
+      const sent = new Map(keys.map((key) => [key, savedValueOf(key)]));
+      for (const [key, value] of sent) await setConfig(key, value);
+      return sent;
     },
-    onSuccess: (keys) => {
+    onSuccess: (sent, keys) => {
       setMsg({ key: keys[0]!, ok: true, text: 'Đã lưu.' });
-      setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !keys.includes(k))));
+      // Chỉ bỏ nháp trùng với chữ vừa gửi: gõ thêm trong lúc chờ lưu thì phần đó vẫn còn và vẫn lưu tiếp được.
+      setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k, v]) => sent.get(k) !== trimVisible(v))));
       void qc.invalidateQueries({ queryKey: ['admin-config'] });
     },
     onError: (e, keys) => setMsg({ key: keys[0]!, ok: false, text: actionErrorText(e) }),

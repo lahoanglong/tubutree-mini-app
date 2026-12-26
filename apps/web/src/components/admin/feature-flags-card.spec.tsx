@@ -237,6 +237,16 @@ describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
     expect(onlyOn(r.container).textContent).not.toBe(before);
   });
 
+  it('đang lọc "Đang bật" mà một cờ được bật ở tab khác: cờ đó vào danh sách luôn', () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const client = createQueryClient();
+    const r = mount(<FeatureFlagsCard rows={rows({ 'waste.enabled': false })} />, client);
+    click(onlyOn(r.container));
+    expect(flagKeys(r.container)).not.toContain('waste.enabled');
+    act(() => r.root.render(<QueryClientProvider client={client}><FeatureFlagsCard rows={rows({ 'waste.enabled': true })} /></QueryClientProvider>));
+    expect(flagKeys(r.container)).toContain('waste.enabled');
+  });
+
   it('chưa tải xong cấu hình: nút "Đang bật" khoá, không ghi số đoán', () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
     const { container } = mount(<FeatureFlagsCard rows={undefined} />);

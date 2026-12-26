@@ -28,7 +28,7 @@ export function LegalPagesCard({ rows }: { rows: ConfigRow[] | undefined }) {
           const isOpen = open[slug] === true;
           const shown = previewing[slug];
           const bodyId = `${baseId}-${slug}`;
-          const state = !rows ? '' : dirty(key) ? 'Chưa lưu' : configText(rows, key).trim() ? 'Đã soạn' : 'Bản có sẵn';
+          const state = !rows ? '' : dirty(key) ? 'Chưa lưu' : configText(rows, key).trim() ? 'Đã soạn' : 'Bản nháp';
           return (
             <div key={slug} data-legal={slug}>
               <h3>
@@ -48,14 +48,14 @@ export function LegalPagesCard({ rows }: { rows: ConfigRow[] | undefined }) {
               </h3>
               <div id={bodyId} hidden={!isOpen} className="pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
-                  <p className="text-xs text-stone-600">Viết dạng markdown: # cho tiêu đề, - cho gạch đầu dòng. Để trống thì khách thấy bản có sẵn.</p>
+                  <p className="text-xs text-stone-600">Viết dạng markdown: # cho tiêu đề, - cho gạch đầu dòng. Để trống thì khách thấy bản nháp có sẵn.</p>
                   <Link href={`/chinh-sach/${slug}`} target="_blank" className="inline-flex min-h-[44px] items-center text-xs font-medium text-forest-700 underline sm:min-h-[36px]">
                     Xem trang khách thấy
                   </Link>
                 </div>
                 {shown ? (
                   <div data-legal-preview={slug} className="mt-2 max-h-96 overflow-auto rounded-control border border-stone-200 bg-stone-50 p-3">
-                    {value.trim() ? <LegalMarkdown source={value} /> : <p className="text-sm text-stone-500">Đang để trống. Khách thấy bản có sẵn.</p>}
+                    {value.trim() ? <LegalMarkdown source={value} /> : <p className="text-sm text-stone-500">Đang để trống. Khách thấy bản nháp có sẵn.</p>}
                   </div>
                 ) : (
                   <textarea

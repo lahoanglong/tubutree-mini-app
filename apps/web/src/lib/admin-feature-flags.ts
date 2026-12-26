@@ -672,7 +672,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'admin.campaign_alert_enabled',
     group: 'events',
     label: 'Cảnh báo tự động 12.12 cho admin',
-    description: 'Mỗi 5 phút hệ thống đo đơn thanh toán cổng lỗi (15 phút), lỗi máy chủ (5 phút) và đơn 15 phút so với cùng giờ hôm qua. Vượt ngưỡng thì admin nhận một thông báo trong app, mỗi loại tối đa 30 phút một tin. Không gửi khách. Ngưỡng chỉnh ở Cấu hình, tab Kỹ thuật.',
+    description: 'Mỗi 5 phút hệ thống đo đơn thanh toán cổng lỗi (15 phút), lỗi máy chủ (5 phút) và đơn 15 phút so với cùng giờ hôm qua. Vượt ngưỡng thì admin nhận một thông báo trong app, mỗi loại tối đa 30 phút một tin. Không gửi khách. Chưa đặt ngưỡng riêng thì dùng ngưỡng mặc định.',
     relatedKeys: 'Ngưỡng: các khoá admin.campaign_alert_*.',
     fallback: false,
     onWarning: 'Admin bắt đầu nhận thông báo cảnh báo trong app khi số liệu vượt ngưỡng. Đơn nền hôm qua thấp thì cảnh báo "đơn tụt" có thể nhiễu: xem ngưỡng trước ngày chạy.',

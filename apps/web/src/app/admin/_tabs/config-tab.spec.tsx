@@ -93,6 +93,26 @@ describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
     expect(name().value).toBe('Công ty đang gõ dở');
   });
 
+  it('lưu xong mà lượt tải lại hỏng: báo lỗi nhưng giữ nguyên chữ gõ dở ở bài khác', async () => {
+    let gets = 0;
+    vi.stubGlobal('fetch', vi.fn(mockFetch({
+      '/admin/config': (init) => {
+        if (init?.method === 'PUT') return { body: { ok: true } };
+        gets += 1;
+        return gets === 1 ? { body: ADMIN_CONFIG_ROWS } : { status: 500, body: { message: 'hỏng' } };
+      },
+    }).fn));
+    const c = await open('#chinh-sach');
+    const area = (slug: string) => c.querySelector<HTMLTextAreaElement>(`[data-legal="${slug}"] textarea`)!;
+    typeInto(area('gia'), 'Giá đang gõ dở');
+    typeInto(area('doi-tra'), 'Đổi trả mới');
+    click([...c.querySelectorAll<HTMLButtonElement>('[data-legal="doi-tra"] button')].find((b) => b.textContent === 'Lưu')!);
+    await flush(10);
+    expect(gets).toBe(2);
+    expect(c.textContent).toContain('Không tải được danh sách cấu hình.');
+    expect(area('gia').value).toBe('Giá đang gõ dở');
+  });
+
   it('mọi ô nhập ở cả sáu tab có tên truy cập thật', async () => {
     const c = await open();
     for (const [label] of SECTIONS) {

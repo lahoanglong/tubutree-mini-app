@@ -272,10 +272,9 @@ export default function AdminPage() {
     setTabState('orders');
     writeUrlState('orders', 'attention');
   };
-  // Đặt #… trước khi tab Cấu hình dựng, để nó mở đúng tab con có chỗ sửa.
   const openConfig = (section: ConfigSectionId) => {
     setTab('config');
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${section}`);
+    window.history.replaceState(null, '', `#${section}`);
   };
   const openPancakeQueue = () => {
     setOrderSeed(null);

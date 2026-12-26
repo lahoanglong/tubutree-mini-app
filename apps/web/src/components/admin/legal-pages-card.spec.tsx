@@ -30,14 +30,35 @@ function setup(put: { status?: number; body: unknown } = { body: { ok: true } })
 }
 
 describe('LegalPagesCard', () => {
-  it('đủ tám chính sách, gập sẵn; tiêu đề nói bài nào đã soạn, bài nào còn dùng bản có sẵn', () => {
+  it('đủ tám chính sách, gập sẵn; tiêu đề nói bài nào đã soạn, bài nào khách còn thấy bản nháp', () => {
     const { c, doc, head } = setup();
     expect([...c.querySelectorAll('[data-legal]')].map((e) => e.getAttribute('data-legal'))).toEqual([...LEGAL_SLUGS]);
     for (const s of LEGAL_SLUGS) {
       expect(head(s).getAttribute('aria-expanded')).toBe('false');
       expect(doc(s).querySelector('textarea')!.closest('[hidden]')).not.toBeNull();
-      expect(head(s).textContent).toContain(s === 'doi-tra' ? 'Đã soạn' : 'Bản có sẵn');
+      expect(head(s).textContent).toContain(s === 'doi-tra' ? 'Đã soạn' : 'Bản nháp');
     }
+    expect(doc('gia').textContent).toContain('Để trống thì khách thấy bản nháp có sẵn');
+  });
+
+  it('gõ tiếp trong lúc đang lưu: lưu xong vẫn giữ phần gõ thêm', async () => {
+    let finish!: () => void;
+    const saved = new Promise<void>((r) => (finish = r));
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      await saved;
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    mounted = render(<LegalPagesCard rows={ROWS} />);
+    const d = mounted.container.querySelector<HTMLElement>('[data-legal="gia"]')!;
+    click(d.querySelector('button[aria-expanded]'));
+    typeInto(d.querySelector('textarea'), 'Giá');
+    click(byText(d, 'button', 'Lưu'));
+    await flush();
+    typeInto(d.querySelector('textarea'), 'Giá mới');
+    finish();
+    await flush();
+    expect(d.textContent).toContain('Đã lưu.');
+    expect(d.querySelector('textarea')!.value).toBe('Giá mới');
   });
 
   it('mở một bài: xem trước dựng markdown, link trang khách đúng đường dẫn, Lưu gửi đúng khoá', async () => {

@@ -98,7 +98,9 @@ export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => voi
   // Tab đã mở thì giữ trong cây (ẩn bằng hidden): chữ gõ dở ở Cửa hàng hay Chính sách không mất khi sang tab khác.
   const [opened, setOpened] = useState<ReadonlySet<ConfigSectionId>>(() => new Set([section]));
   if (!opened.has(section)) setOpened(new Set([...opened, section]));
-  if (q.isError) return <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
+  const loadError = q.isError && <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
+  // Đã có dữ liệu mà lượt tải lại hỏng thì chỉ báo ở trên: gỡ cả màn là mất mọi chữ đang gõ dở.
+  if (loadError && !q.data) return loadError;
 
   const body: Record<ConfigSectionId, () => ReactNode> = {
     'bat-tat-tinh-nang': () => (
@@ -123,6 +125,7 @@ export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => voi
 
   return (
     <div className="space-y-1.5">
+      {loadError}
       <ConfigSectionTabs value={section} onChange={setSection} />
       {CONFIG_SECTIONS.filter((s) => opened.has(s.id)).map((s) => (
         <div key={s.id} id={s.id} role="tabpanel" aria-label={s.label} hidden={s.id !== section} className="space-y-4">

@@ -47,7 +47,7 @@ export function FeatureFlagsCard({
   const isOn = (flag: FeatureFlag) => configValue<unknown>(rows, flag.key, flag.fallback) === true;
   const shown = FEATURE_FLAGS.filter(
     (f) =>
-      (!onlyOn || onlyOn.has(f.key)) && (!needle || inWords(f, needle) || inKeys(f, needle)),
+      (!onlyOn || onlyOn.has(f.key) || isOn(f)) && (!needle || inWords(f, needle) || inKeys(f, needle)),
   );
   const onCount = FEATURE_FLAGS.filter(isOn).length;
   const baseId = useId();
