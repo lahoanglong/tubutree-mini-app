@@ -1419,7 +1419,7 @@ Mọi dòng phải nằm trong các tên này (PROD đã ở bản gần đây t
 
 2. Chỉ áp khi `.pending-migrations` có `20261015150000_r8_multi_reviews_unique_per_order` (PROD còn chờ r8): không có đánh giá trùng. Khi r8 đã áp từ trước (PROD tháng 10 trở đi, danh sách chờ chỉ còn migration chỉ mục), BỎ QUA điều kiện này: image trước đó đã cho nhiều đánh giá mỗi sản phẩm, và dựng lại chỉ mục cũ sẽ chặn đánh giá thứ hai (hoặc dừng giữa chừng khi web và api đã tắt). Kiểm này làm trong khối lệnh dưới, SAU khi đã dừng API và web, vì nếu API mới còn phục vụ thì khách vẫn ghi thêm đánh giá giữa lúc kiểm và lúc dựng chỉ mục.
 
-Lùi từ bản đọc giờ Pancake theo UTC (có `scripts/backfill-pancake-time.ts`) về bản trước đó: gõ `export LUI_GIO_PANCAKE=1` trước khi dán khối.
+Lùi từ bản đọc giờ Pancake theo UTC (có `scripts/backfill-pancake-time.ts`) về bản trước đó: gõ `export LUI_GIO_PANCAKE=1` trước khi dán khối. Đã thấy dòng `Đã ghi` của bước giờ (kể cả khi phải dán lại khối vì lỗi sau đó) thì gõ `unset LUI_GIO_PANCAKE`: image cũ không có script này, và lần lùi sau không được dời giờ nữa.
 
 Các bước, dán nguyên cả khối (khối chạy trong một shell con có `set -e`: lệnh nào lỗi thì cả khối dừng ngay và API cũ KHÔNG được bật):
 
