@@ -91,6 +91,19 @@ describe('/admin/doi-soat-kho', () => {
     expect(chips).toEqual(['Tất cả (3)', 'Tồn âm (1)', 'Hết ở cửa hàng, Pancake còn (1)', 'Lệch tồn (1)', 'Chưa gắn Pancake (1)']);
   });
 
+  it('ô tìm, ngưỡng lệch, tải tệp và tải lại nằm chung một hàng; lời giải thích sau nút "?"', async () => {
+    const { c } = await mount();
+    const bar = c.querySelector('[data-reconcile-bar]')!;
+    expect(bar.querySelector('[data-reconcile-search]')).not.toBeNull();
+    expect(bar.querySelector('select[aria-label="Ngưỡng lệch"]')).not.toBeNull();
+    expect(bar.querySelector('[data-reconcile-csv]')!.textContent).toBe('Tải tệp');
+    expect(bar.querySelector('[data-reconcile-reload]')!.textContent).toBe('Tải lại');
+    expect(c.textContent).not.toContain('Tồn cửa hàng đúng ra');
+    click(c.querySelector('[data-help]'));
+    expect(c.textContent).toContain('Tồn cửa hàng đúng ra = số Pancake');
+    expect(c.textContent).toContain('hoặc chưa gắn Pancake.');
+  });
+
   it('chip lọc chỉ còn dòng có cờ đó; đổi ngưỡng thì gọi lại API với minDrift mới', async () => {
     const { c, calls } = await mount();
     click(byText(c, 'button', 'Chưa gắn Pancake (1)'));
@@ -201,7 +214,7 @@ describe('/admin/doi-soat-kho — tìm SKU/tên và tải CSV (W22-02)', () => {
     expect(byText(c, 'button', 'Tất cả (3)')!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('"Tải CSV" gọi file xuất với đúng ngưỡng, ô tìm, chip đang chọn; bảng bị cắt thì chỉ người dùng tới nút này', async () => {
+  it('"Tải tệp" gọi file xuất với đúng ngưỡng, ô tìm, chip đang chọn; bảng bị cắt thì chỉ người dùng tới nút này', async () => {
     const savedCreate = URL.createObjectURL;
     const savedRevoke = URL.revokeObjectURL;
     URL.createObjectURL = vi.fn(() => 'blob:csv');
@@ -217,7 +230,7 @@ describe('/admin/doi-soat-kho — tìm SKU/tên và tải CSV (W22-02)', () => {
       const r = render(<StockReconcilePage />);
       mounted.push(r);
       await flush(8);
-      expect(r.container.textContent).toContain('Bấm «Tải CSV» để có đủ mọi dòng');
+      expect(r.container.textContent).toContain('Bấm «Tải tệp» để có đủ mọi dòng');
       const btn = r.container.querySelector<HTMLButtonElement>('[data-reconcile-csv]')!;
       expect(btn.className).toContain('min-h-[44px]');
       click(btn);
@@ -243,7 +256,7 @@ describe('/admin/doi-soat-kho — tìm SKU/tên và tải CSV (W22-02)', () => {
     click(r.container.querySelector('[data-reconcile-csv]'));
     await flush(8);
     const alert = r.container.querySelector('[role="alert"]')!.textContent ?? '';
-    expect(alert).toContain('Không tải được file CSV');
+    expect(alert).toContain('Không tải được tệp');
     expect(alert).toContain('đợi vài giây rồi thử lại');
     expect(alert).not.toContain('Throttler');
     expect(r.container.querySelector('[data-sku="NEG"]')).not.toBeNull();
@@ -260,7 +273,7 @@ describe('/admin/doi-soat-kho — tìm SKU/tên và tải CSV (W22-02)', () => {
     await flush(8);
     click(r.container.querySelector('[data-reconcile-csv]'));
     await flush(8);
-    expect(r.container.querySelector('[role="alert"]')!.textContent).toContain('Không tải được file CSV');
+    expect(r.container.querySelector('[role="alert"]')!.textContent).toContain('Không tải được tệp');
     expect(r.container.querySelector('[data-sku="NEG"]')).not.toBeNull();
   });
 

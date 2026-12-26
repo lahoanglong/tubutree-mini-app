@@ -47,7 +47,7 @@ async function mountAt(search: string, report = REPORT) {
 describe('/admin/doi-soat-kho?tab=pancake-web (tubu-w129)', () => {
   it('ADMIN: tóm tắt, chip theo cờ, dòng lệch giá hiện giá web/Pancake, món thiếu trên web', async () => {
     const { r } = await mountAt('?tab=pancake-web');
-    expect(r.container.querySelector('h1')!.textContent).toBe('Đối soát Pancake ↔ web');
+    expect(r.container.querySelector('h1')!.textContent).toBe('Đối soát Pancake và web');
     expect(r.container.querySelector('[data-catalog-summary]')!.textContent).toContain('Pancake có 120 biến thể, web đã gắn 118');
     const p1 = r.container.querySelector('[data-sku="P1"]')!.textContent!;
     expect(p1).toContain('Lệch giá');
@@ -89,7 +89,7 @@ describe('/admin/doi-soat-kho?tab=pancake-web (tubu-w129)', () => {
     mounted.push(r);
     await flush(8);
     expect(r.container.querySelector('h1')!.textContent).toBe('Đối soát tồn Pancake');
-    expect(r.container.querySelector('[data-stock-tabs]')!.textContent).not.toContain('Pancake ↔ web');
+    expect(r.container.querySelector('[data-stock-tabs]')!.textContent).not.toContain('So với web');
     expect(m.calls.some((c) => c.url.includes('catalog-diff'))).toBe(false);
   });
 

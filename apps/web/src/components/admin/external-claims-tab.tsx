@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VOID_NOTICE_REASON_OPTIONS } from '@tubutree/shared-types';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import {
   approveExternalClaim,
   attachExternalClaimAttempt,
@@ -24,7 +25,6 @@ import { useOpsInbox } from './use-ops-inbox';
 import {
   ATTENTION_FILTER_LABEL,
   ATTENTION_PART_LABEL,
-  ATTENTION_PART_ORDER,
   attentionPartView,
   EVENT_ACTION_LABEL,
   attachDialogMessage,
@@ -65,6 +65,7 @@ import { ExternalPointsReadinessCard } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { ExternalO2oSettingsCard } from './external-o2o-settings-card';
 import { ExternalPhotoClaimsSection } from './external-photo-claims';
+import { HelpButton } from './help-button';
 import { settleWithin } from '@/lib/settle-within';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { useDebounced } from './search-picker';
@@ -72,8 +73,13 @@ import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, 
 
 type Who = ClaimActor;
 
-/** Pill lọc nhanh claim `REVIEW` (đơn bị giữ: vượt ngưỡng tiền, lệch SĐT...). */
-const REVIEW_PILL_LABEL = 'Đang kiểm duyệt';
+/** Việc cần xử lý theo thứ tự ở thẻ Hôm nay, kèm phần của số đếm; "Xác nhận yếu" không có số riêng (nằm trong "Chờ duyệt"). */
+const ATTENTION_OPTIONS: { attention: AdminExternalClaimAttentionFilter; part?: ExternalAttentionPart }[] = [
+  { attention: 'partial_refund', part: 'partial' },
+  { attention: 'closed_credited', part: 'closed' },
+  { attention: 'stale', part: 'stale' },
+  { attention: 'weak_confirm' },
+];
 
 /** Kết quả thao tác ở cấp danh sách: dòng có thể rời bộ lọc sau khi tải lại, lời báo đặt trong dòng sẽ mất theo. */
 type Outcome = { ok: boolean; text: string } | null;
@@ -105,18 +111,16 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
   // Cùng khoá với thẻ Hôm nay nên dùng chung bộ nhớ đệm; chỉ CSKH và ADMIN có thẻ này.
   const inbox = useOpsInbox({ enabled: isAdmin || canAct, retry: false });
   const parts = inbox.data?.items.find((i) => i.key === 'externalPoints')?.parts;
-  const openPart = (part: ExternalAttentionPart) => {
-    const view = attentionPartView(part);
-    if (!view) return attemptsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    setState(view.state);
-    setAttention(view.attention);
-    // Khối ảnh đơn ẩn khi ô tìm có chữ.
-    if (part === 'photos') setTyped('');
+  const filterRef = useRef<HTMLSelectElement>(null);
+  // Trạng thái và việc cần chú ý loại trừ nhau nên chung một ô chọn: `s:` là trạng thái, `a:` là việc cần chú ý.
+  const pickFilter = (value: string) => {
+    const key = value.slice(2);
+    setAttention(value.startsWith('a:') ? (key as AdminExternalClaimAttentionFilter) : '');
+    setState(value.startsWith('s:') ? (key as ExternalClaimState | '') : '');
+    // Khối ảnh đơn thuộc "Chờ duyệt" và ẩn khi ô tìm có chữ.
+    if (value === 's:REVIEW') setTyped('');
   };
-  const partActive = (part: ExternalAttentionPart) => {
-    const view = attentionPartView(part);
-    return view ? view.state === state && view.attention === attention : false;
-  };
+  const counted = (label: string, n: number | undefined) => (n ? `${label} (${n})` : label);
   const q = useDebounced(typed.trim(), 300);
   const claims = useInfiniteQuery({
     queryKey: ['admin-external-claims', state, q, attention],
@@ -134,16 +138,9 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
   const flagOff = isAdmin && flag.isSuccess && configValue<unknown>(flag.data, 'loyalty.marketplace_claim_enabled', false) !== true;
   // Khối lần gửi mã nằm dưới danh sách yêu cầu và hàng chip: cuộn khi những phần đó đã tải xong, kẻo chúng đẩy khối xuống ngoài màn hình.
   const settled = !claims.isLoading && !inbox.isLoading && !flag.isLoading;
-  // Số "Đang kiểm duyệt": hộp việc đếm đúng `state=REVIEW`; Kế toán không có hộp việc nên lấy tổng của danh sách khi đang xem đúng bộ lọc đó.
   const reviewActive = state === 'REVIEW' && !attention;
-  const reviewCount = parts?.review ?? (reviewActive && !q && claims.isSuccess ? total : undefined);
-  const openReview = () => {
-    setState('REVIEW');
-    setAttention('');
-    setTyped('');
-  };
-  // Chờ duyệt đã có pill riêng ở đầu thanh lọc: hàng "Cần xử lý" chỉ còn các phần khác, khỏi hai nút cùng việc. Ảnh đơn hiện sẵn ở màn đó nên cũng ẩn chip khi đang đứng ở đó.
-  const otherParts = ATTENTION_PART_ORDER.filter((p) => p !== 'review' && !(p === 'photos' && reviewActive) && (parts?.[p] ?? 0) > 0);
+  const [statsOpened, setStatsOpened] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
   const scrolledSeed = useRef<number | null>(null);
   useEffect(() => {
     if (seed?.part !== 'attempts' || !settled || scrolledSeed.current === seed.n) return;
@@ -152,96 +149,27 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
   }, [seed, settled]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-stone-900">Tích điểm đơn sàn</h2>
-        {total !== undefined && <span className="text-xs text-stone-500">{total} yêu cầu</span>}
-      </div>
-      {flagOff && <Notice tone="warning">Tính năng đang tắt với khách. Bật ở Bật/tắt tính năng.</Notice>}
-      <ExternalPointsReadinessCard />
-      <Notice>
-        Khách nhập mã vận đơn đơn sàn trong Mini App để tích Điểm Xanh. Điểm chỉ được cộng khi đơn giao thành công và qua thời gian đối soát.
-        Không ai xử lý được yêu cầu của chính mình, và người gắn đơn hoặc đưa yêu cầu vào chờ duyệt không tự duyệt được.
-        {!canAct && ' Bạn chỉ có quyền xem.'}
-      </Notice>
-      <ExternalClaimsFunnelCard
-        onShowWeak={() => {
-          setState('');
-          setTyped('');
-          setAttention('weak_confirm');
-        }}
-      />
-      <ExternalClaimsDailyFunnelCard />
-      {isAdmin && (
-        // Đóng sẵn, dựng thẻ từ lần mở đầu: tải tab không gọi /admin/config. Đã dựng thì giữ khi đóng lại, để chữ đang sửa và kết quả lưu
-        // (kể cả "Đã lưu: … Chưa lưu: …") không mất.
-        <details
-          data-external-setup
-          onToggle={(e) => {
-            if ((e.currentTarget as HTMLDetailsElement).open) setSetupOpened(true);
-          }}
-          className="rounded-card border border-stone-200 bg-stone-0"
-        >
-          <summary className="flex min-h-[44px] cursor-pointer items-center px-4 text-sm font-medium text-stone-900 sm:min-h-[36px]">Cài đặt và thẻ in mã QR</summary>
-          {setupOpened && (
-            <div className="space-y-3 border-t border-stone-200 p-3">
-              <ExternalO2oSettingsCard />
-              <ExternalInsertQrCard />
-            </div>
-          )}
-        </details>
-      )}
-      {parts && otherParts.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Việc cần xử lý">
-          <span className="text-xs font-medium text-stone-600">Cần xử lý:</span>
-          {otherParts.map((p) => (
-            <button key={p} type="button" data-attention-part={p} aria-pressed={partActive(p)} onClick={() => openPart(p)} className={chipClass(partActive(p))}>
-              {ATTENTION_PART_LABEL[p]} ({parts[p]})
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col gap-2 sm:gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-review-pill
-          aria-pressed={reviewActive}
-          onClick={openReview}
-          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${
-            reviewActive ? 'border-warning-fg bg-warning-fg text-stone-0' : 'border-warning-fg bg-warning-bg text-warning-fg hover:bg-stone-0'
-          }`}
-        >
-          {REVIEW_PILL_LABEL}
-          {reviewCount !== undefined && (
-            <span data-review-count className={`min-w-[1.5rem] rounded-full px-1.5 text-center text-xs tabular-nums ${reviewActive ? 'bg-stone-0 text-warning-fg' : 'bg-warning-fg text-stone-0'}`}>
-              {reviewCount}
-            </span>
-          )}
-        </button>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc theo trạng thái">
-          {[...CLAIM_STATE_ORDER, ''].map((s) => (
-            <button key={s || 'all'} type="button" role="tab" aria-selected={state === s} onClick={() => {
-                setState(s as ExternalClaimState | '');
-                setAttention('');
-              }} className={chipClass(state === s)}>
-              {s ? CLAIM_STATE_LABEL[s as ExternalClaimState] : 'Tất cả'}
-            </button>
-          ))}
-        </div>
-        <select
-          aria-label="Lọc việc cần chú ý"
-          value={attention}
-          onChange={(e) => {
-            const v = e.target.value as AdminExternalClaimAttentionFilter | '';
-            setAttention(v);
-            if (v) setState('');
-          }}
-          className={FIELD_XS}
-        >
-          <option value="">Mọi yêu cầu</option>
-          {(Object.keys(ATTENTION_FILTER_LABEL) as AdminExternalClaimAttentionFilter[]).map((k) => (
-            <option key={k} value={k}>{ATTENTION_FILTER_LABEL[k]}</option>
-          ))}
+        {/* Điện thoại: nút "Đổi mục" ngay trên đã ghi tên màn, tiêu đề chỉ còn cho trình đọc màn hình. */}
+        <h2 className="sr-only font-display text-lg font-semibold text-stone-900 sm:not-sr-only sm:mr-2">Tích điểm đơn sàn</h2>
+        <select ref={filterRef} aria-label="Lọc yêu cầu" value={attention ? `a:${attention}` : `s:${state}`} onChange={(e) => pickFilter(e.target.value)} className={`${FIELD_XS} w-36 scroll-mt-32 sm:w-auto`}>
+          <optgroup label="Cần xử lý">
+            <option value="s:REVIEW">{counted(ATTENTION_PART_LABEL.review, (parts?.review ?? 0) + (parts?.photos ?? 0))}</option>
+            {ATTENTION_OPTIONS.map((o) => (
+              <option key={o.attention} value={`a:${o.attention}`}>
+                {counted(ATTENTION_FILTER_LABEL[o.attention], o.part && parts?.[o.part])}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Trạng thái">
+            {CLAIM_STATE_ORDER.filter((s) => s !== 'REVIEW').map((s) => (
+              <option key={s} value={`s:${s}`}>
+                {CLAIM_STATE_LABEL[s]}
+              </option>
+            ))}
+            <option value="s:">Tất cả</option>
+          </optgroup>
         </select>
         <input
           type="search"
@@ -250,17 +178,44 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           maxLength={100}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className={`${FIELD_XS} w-full sm:w-96`}
+          className={`${FIELD_XS} w-0 flex-1`}
         />
+        <HelpButton>
+          <p>
+            Khách nhập mã vận đơn đơn sàn trong Mini App để tích Điểm Xanh. Điểm chỉ được cộng khi đơn giao thành công và qua thời gian đối soát. Không ai
+            xử lý được yêu cầu của chính mình, và người gắn đơn hoặc đưa yêu cầu vào chờ duyệt không tự duyệt được.
+          </p>
+          <p>
+            Ảnh đơn: sàn chưa nối Pancake nên khách gửi ảnh. Sao chép mã, tra trên trang quản lý sàn, nhập giá trị đơn và số điểm rồi duyệt. Khách chưa có
+            tài khoản thì điểm được giữ và cộng khi khách đăng nhập bằng đúng SĐT.
+          </p>
+        </HelpButton>
       </div>
-      {/* R52: đơn sàn chưa nối Pancake, khách gửi ảnh đơn: chờ duyệt cùng nhóm "Đang kiểm duyệt". */}
+      {flagOff && <Notice tone="warning">Tính năng đang tắt với khách. Bật ở Bật/tắt tính năng.</Notice>}
+      <ExternalPointsReadinessCard place="top" />
+      {/* R52: đơn sàn chưa nối Pancake, khách gửi ảnh đơn: chờ duyệt cùng nhóm "Chờ duyệt". */}
       {reviewActive && !q && <ExternalPhotoClaimsSection canAct={isAdmin || canAct} />}
-      {(isAdmin || canAct) && state === 'REVIEW' && (
-        <div className="flex flex-wrap items-start gap-2" data-batch-actions>
-          <ExternalClaimsNoPhoneBatch />
-          <ExternalClaimsStaleBatch />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {total !== undefined && <span className="text-xs text-stone-600">{total} yêu cầu</span>}
+        {!canAct && <span className="text-xs text-stone-600">Bạn chỉ có quyền xem.</span>}
+        {!!parts?.attempts && (
+          <button type="button" data-attention-part="attempts" onClick={() => attemptsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })} className={chipClass(false)}>
+            Mã chưa ghép ({parts.attempts})
+          </button>
+        )}
+        {(isAdmin || canAct) && state === 'REVIEW' && (
+          <>
+            <button type="button" aria-expanded={batchOpen} onClick={() => setBatchOpen((v) => !v)} className={`${BTN_SECONDARY} ml-auto sm:hidden`}>
+              Duyệt nhanh
+            </button>
+            {/* Điện thoại: hai nút dài chiếm hai hàng nên cất sau "Duyệt nhanh". */}
+            <div className={`${batchOpen ? 'flex' : 'hidden'} w-full flex-wrap items-start gap-2 sm:ml-auto sm:flex sm:w-auto`} data-batch-actions>
+              <ExternalClaimsNoPhoneBatch />
+              <ExternalClaimsStaleBatch />
+            </div>
+          </>
+        )}
+      </div>
       {claims.isLoading && <p className="text-sm text-stone-500">Đang tải…</p>}
       {claims.isError && <LoadError onRetry={() => void claims.refetch()} retrying={claims.isFetching}>Không tải được danh sách yêu cầu.</LoadError>}
       {claims.isSuccess && rows.length === 0 && <p className="text-sm text-stone-500">Không có yêu cầu nào khớp.</p>}
@@ -280,6 +235,55 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
       <div ref={attemptsRef} className="scroll-mt-20 lg:scroll-mt-4">
         <AttemptsSection who={who} />
       </div>
+      <ExternalPointsReadinessCard place="bottom" />
+      {/* Số liệu và cài đặt đóng sẵn, dựng từ lần mở đầu. Đã dựng thì giữ khi đóng lại, để chữ đang sửa và kết quả lưu (kể cả "Đã lưu: …
+          Chưa lưu: …") không mất. */}
+      <details
+        data-external-stats
+        onToggle={(e) => {
+          if (e.currentTarget.open) setStatsOpened(true);
+        }}
+        className="group rounded-card border border-stone-200 bg-stone-0"
+      >
+        <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-medium text-stone-900 sm:min-h-[36px]">
+          Số liệu tích điểm đơn sàn
+          <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 group-open:rotate-180" />
+        </summary>
+        {statsOpened && (
+          <div className="space-y-3 border-t border-stone-200 p-3">
+            <ExternalClaimsFunnelCard
+              onShowWeak={() => {
+                pickFilter('a:weak_confirm');
+                setTyped('');
+                // Danh sách nằm trên khối này: đưa người dùng về ô lọc vừa đổi.
+                filterRef.current?.scrollIntoView?.({ block: 'start' });
+                filterRef.current?.focus({ preventScroll: true });
+              }}
+            />
+            <ExternalClaimsDailyFunnelCard />
+          </div>
+        )}
+      </details>
+      {isAdmin && (
+        <details
+          data-external-setup
+          onToggle={(e) => {
+            if (e.currentTarget.open) setSetupOpened(true);
+          }}
+          className="group rounded-card border border-stone-200 bg-stone-0"
+        >
+          <summary className="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-medium text-stone-900 sm:min-h-[36px]">
+            Cài đặt và thẻ in mã QR
+            <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 group-open:rotate-180" />
+          </summary>
+          {setupOpened && (
+            <div className="space-y-3 border-t border-stone-200 p-3">
+              <ExternalO2oSettingsCard />
+              <ExternalInsertQrCard />
+            </div>
+          )}
+        </details>
+      )}
     </div>
   );
 }

@@ -15,7 +15,12 @@ export function UserPicker({
   label,
   debounceMs,
   className,
+  placeholder = 'Gõ SĐT hoặc tên…',
+  compact,
 }: {
+  placeholder?: string;
+  /** Xem `SearchPicker`. */
+  compact?: boolean;
   value: PickedItem | null;
   onChange: (v: PickedItem | null) => void;
   label: string;
@@ -29,7 +34,8 @@ export function UserPicker({
       value={value}
       onChange={onChange}
       label={label}
-      placeholder="Gõ SĐT hoặc tên…"
+      compact={compact}
+      placeholder={placeholder}
       queryKey="admin-user-search"
       debounceMs={debounceMs}
       queryProblem={isStaff ? staffUserSearchProblem : undefined}

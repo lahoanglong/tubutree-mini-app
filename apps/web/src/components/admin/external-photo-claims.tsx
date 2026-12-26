@@ -65,17 +65,13 @@ export function ExternalPhotoClaimsSection({ canAct }: { canAct: boolean }) {
   return (
     <section className="space-y-2 rounded-card border border-warning-fg bg-stone-0 p-3" data-photo-claims aria-label="Ảnh đơn chờ duyệt">
       <h3 className="text-sm font-semibold text-stone-900">
-        Ảnh đơn chờ duyệt (sàn chưa nối Pancake)
+        Ảnh đơn chờ duyệt
         {list.data && (
           <span data-photo-count className="ml-2 rounded-full bg-warning-fg px-1.5 text-xs tabular-nums text-stone-0">
             {list.data.reviewCount}
           </span>
         )}
       </h3>
-      <p className="text-xs text-stone-600">
-        Mã đơn không có trên Pancake nên khách gửi ảnh đơn. Sao chép mã, tra trên trang quản lý sàn, nhập giá trị đơn và số điểm rồi duyệt. Khách chưa có tài
-        khoản thì điểm được giữ và cộng khi khách đăng nhập bằng đúng SĐT.
-      </p>
       {list.isLoading && <p className="text-sm text-stone-500">Đang tải…</p>}
       {list.isError && (
         <LoadError onRetry={() => void list.refetch()} retrying={list.isFetching}>

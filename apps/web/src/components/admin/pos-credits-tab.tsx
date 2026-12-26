@@ -10,7 +10,7 @@ import { personLabel } from '@/lib/admin-pickers';
 import type { PickedItem } from './search-picker';
 import { UserPicker } from './user-picker';
 import { VnDateInput } from './vn-date-input';
-import { BTN_XS_SECONDARY, INPUT_CLASS, ScrollRegion, TOUCH_H, LoadError, TableSkeleton } from './ui';
+import { BTN_XS_SECONDARY, FIELD_CLASS, ScrollRegion, TOUCH_H, LoadError, TableSkeleton } from './ui';
 import { formatDateTime } from '@/lib/format-date';
 import { loadErrorText } from '@/lib/admin-error-text';
 
@@ -40,30 +40,16 @@ export function PosCreditsTab() {
   const filtered = !!(staffUserId || memberId);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Sổ tích điểm tại quầy</h2>
-        <Link
-          href="/admin/pos"
-          className={`inline-flex items-center ${TOUCH_H} rounded-control bg-forest-600 px-3 py-1.5 text-xs font-medium text-stone-0 hover:bg-forest-700`}
-        >
-          Mở màn thu ngân
-        </Link>
+    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      {/* Điện thoại: nút "Đổi mục" ngay trên đã ghi tên màn, tiêu đề chỉ còn cho trình đọc màn hình. */}
+      <h2 className="sr-only text-base font-semibold text-stone-900 sm:not-sr-only">Sổ tích điểm tại quầy</h2>
+      <div data-pos-filters className="relative flex w-full items-start gap-1.5 sm:w-auto sm:gap-2 sm:flex-1">
+        <VnDateInput ariaLabel="Ngày (giờ VN)" className={`${FIELD_CLASS} ${TOUCH_H}`} value={day} onChange={setDay} />
+        <UserPicker compact className="min-w-0 flex-1" placeholder="Nhân viên" label="Lọc theo nhân viên" value={staff} onChange={setStaff} />
+        <UserPicker compact className="min-w-0 flex-1" placeholder="Thành viên" label="Lọc theo thành viên" value={member} onChange={setMember} />
       </div>
-
-      <div className="flex flex-wrap items-end gap-3 rounded-card border border-stone-200 bg-stone-0 p-3">
-        <label className="text-xs">
-          <span className="font-medium text-stone-700">Ngày (giờ VN)</span>
-          <VnDateInput ariaLabel="Ngày (giờ VN)" className={`${INPUT_CLASS} mt-1`} value={day} onChange={setDay} />
-        </label>
-        <div className="w-full text-xs sm:w-64">
-          <span className="font-medium text-stone-700">Nhân viên</span>
-          <UserPicker className="mt-1 w-full" label="Lọc theo nhân viên" value={staff} onChange={setStaff} />
-        </div>
-        <div className="w-full text-xs sm:w-64">
-          <span className="font-medium text-stone-700">Thành viên</span>
-          <UserPicker className="mt-1 w-full" label="Lọc theo thành viên" value={member} onChange={setMember} />
-        </div>
+      {/* Điện thoại: hai nút xuống dưới bảng để hoá đơn đầu tiên lên cao. */}
+      <div className="order-last flex w-full flex-wrap items-center justify-end gap-2 sm:order-none sm:w-auto">
         {(filtered || day) && (
           <button
             type="button"
@@ -74,23 +60,34 @@ export function PosCreditsTab() {
             }}
             className={BTN_XS_SECONDARY}
           >
-            Xoá lọc (xem mọi ngày)
+            Xoá lọc<span className="lg:sr-only"> (xem mọi ngày)</span>
           </button>
         )}
+        <Link
+          href="/admin/pos"
+          className={`inline-flex items-center ${TOUCH_H} rounded-control bg-forest-600 px-3 py-1.5 text-xs font-medium text-stone-0 hover:bg-forest-700`}
+        >
+          Mở màn thu ngân
+        </Link>
       </div>
 
-      {q.isLoading && <TableSkeleton label="Đang tải điểm cộng tại quầy" rows={5} />}
+      {filtered && <p className="w-full text-xs text-stone-600 sm:hidden">Đang lọc: {[staff?.label, member?.label].filter(Boolean).join('; ')}</p>}
+      {q.isLoading && (
+        <div className="w-full">
+          <TableSkeleton label="Đang tải điểm cộng tại quầy" rows={5} />
+        </div>
+      )}
       {q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>{loadErrorText(q.error)}</LoadError>}
       {q.data && (
         <>
-          <p className="text-xs text-stone-600">
+          <p className="w-full text-xs text-stone-600">
             <b>{sum.count}</b> hoá đơn · <b>{sum.points.toLocaleString('vi-VN')}</b> điểm · doanh thu quầy{' '}
             <b>{formatVnd(sum.orderTotal)}</b>
             {sum.count >= 200 && ' · chỉ hiển thị 200 dòng mới nhất, lọc hẹp hơn để xem đủ'}
           </p>
-          <ScrollRegion label="Sổ tích điểm tại quầy" className="rounded-card border border-stone-200 bg-stone-0">
+          <ScrollRegion label="Sổ tích điểm tại quầy" className="w-full rounded-card border border-stone-200 bg-stone-0">
             <table className="w-full text-left text-sm">
-              <thead className="bg-stone-50 text-xs text-stone-500">
+              <thead className="whitespace-nowrap bg-stone-50 text-xs text-stone-500">
                 <tr>
                   <th className="px-3 py-2 font-medium">Thời gian</th>
                   <th className="px-3 py-2 font-medium">Hoá đơn</th>

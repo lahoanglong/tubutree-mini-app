@@ -32,17 +32,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mountWith(body: unknown, status = 200) {
+function mountWith(body: unknown, status = 200, place: 'top' | 'bottom' = 'top') {
   const m = mockFetch({ '/admin/external-claims/readiness': { status, body } });
   vi.stubGlobal('fetch', vi.fn(m.fn));
-  const r = render(<ExternalPointsReadinessCard />);
+  const r = render(<ExternalPointsReadinessCard place={place} />);
   mounted.push(r);
   return { r, m };
 }
 
 describe('ExternalPointsReadinessCard', () => {
   it('đủ điều kiện: kết luận xanh, đủ cờ, tỉ lệ, ngày giữ, số đơn, staff map, MSS; không có vùng chạm nhỏ', async () => {
-    const { r, m } = mountWith(READY);
+    const { r, m } = mountWith(READY, 200, 'bottom');
     await flush();
     const text = r.container.textContent ?? '';
     expect(m.calls.map((c) => c.url)).toEqual([expect.stringContaining('/admin/external-claims/readiness')]);
@@ -76,6 +76,24 @@ describe('ExternalPointsReadinessCard', () => {
     expect(text).toContain(readinessCheckText('staff_map', bad).fix);
     expect(text).toContain('Lưu ý');
     expect(text).toContain('Cờ bật nhưng máy chủ thiếu biến MSS');
+  });
+
+  it('chỉ thiếu cấu hình nhắn Zalo: vẫn hiện ở đầu, không ghi "Đủ điều kiện bật" cạnh "Chưa đạt"', async () => {
+    const { r } = mountWith({ ...READY, mssZaloEnabled: true });
+    await flush();
+    const summary = r.container.querySelector('summary')!.textContent;
+    expect(summary).toContain('Chưa đạt: Nhắn Zalo qua MSS');
+    expect(summary).not.toContain('Đủ điều kiện bật');
+  });
+
+  it('mỗi trạng thái chỉ hiện ở một chỗ: đạt hết thì chỗ trên trống, có mục hỏng hoặc lỗi tải thì chỗ dưới trống', async () => {
+    const bad = { ...READY, ready: false, checks: READY.checks.map((c) => (c.key === 'sync_fresh' ? { ...c, ok: false } : c)) };
+    for (const [body, status, place] of [[READY, 200, 'top'], [bad, 200, 'bottom'], [{ message: 'x' }, 500, 'bottom']] as const) {
+      const { r } = mountWith(body, status, place);
+      await flush();
+      await flush();
+      expect(r.container.textContent).toBe('');
+    }
   });
 
   it('lỗi tải: báo lỗi có nút thử lại', async () => {

@@ -280,6 +280,7 @@ test.describe('Web Admin - Tích điểm đơn sàn', () => {
     });
     await p.goto('/admin?tab=externalClaims');
 
+    await p.locator('details[data-external-stats] > summary').click({ timeout: 15_000 });
     const card = p.locator('[data-external-funnel]');
     await expect(card.getByRole('heading', { name: 'Phễu tích điểm đơn sàn' })).toBeVisible({ timeout: 15_000 });
     await expect(card.getByText('1.250 (quét 900, gõ tay 350)')).toBeVisible();

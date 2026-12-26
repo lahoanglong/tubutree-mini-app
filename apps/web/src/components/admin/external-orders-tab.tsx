@@ -17,8 +17,9 @@ import {
 } from '@/lib/admin-client';
 import { formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
+import { HelpButton } from './help-button';
 import { useDebounced } from './search-picker';
-import { BTN_SECONDARY, BTN_XS_SECONDARY, DlRow, FIELD_XS, Notice, ScrollRegion, ToneBadge, LoadError, ListSkeleton } from './ui';
+import { BTN_SECONDARY, BTN_XS_SECONDARY, DlRow, FIELD_XS, ScrollRegion, ToneBadge, LoadError, ListSkeleton } from './ui';
 
 const SOURCE_LABEL: Record<ExternalOrderSource, string> = {
   MARKETPLACE: 'Đơn sàn',
@@ -73,7 +74,7 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
     setTyped('');
     setSource('');
     setStatus('');
-    // Danh sách nằm dưới bảng nguồn: không cuộn tới thì trên điện thoại chỉ thấy ô đổi màu.
+    // Danh sách nằm dưới các gian: không cuộn tới thì trên điện thoại chỉ thấy ô đổi màu.
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     listRef.current?.scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
   };
@@ -92,17 +93,10 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
   const filtered = Boolean(q || source || status || shop || stalled);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-stone-900">Đơn ngoài app</h2>
-        {total !== undefined && <span className="text-xs text-stone-500">{total} đơn</span>}
-      </div>
-      <Notice>
-        Đơn Pancake không đặt trong Mini App/Web (đơn sàn, đơn chat, đơn gọi điện). Chỉ để xem và tra cứu, chưa cộng điểm cho khách. SĐT
-        khách luôn được che.
-      </Notice>
+    <div className="flex flex-col gap-2 sm:gap-3">
+      {/* Điện thoại: nút "Đổi mục" ngay trên đã ghi tên màn, tiêu đề chỉ còn cho trình đọc màn hình. */}
+      <h2 className="sr-only font-display text-lg font-semibold text-stone-900 sm:not-sr-only">Đơn ngoài app</h2>
       <StallsPanel shop={shop} stalled={stalled} onPick={pickStall} />
-      <SourcesTable />
       <div ref={listRef} className="flex scroll-mt-32 flex-wrap items-center gap-2 lg:scroll-mt-4">
         <input
           type="search"
@@ -111,20 +105,25 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
           maxLength={100}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className={`${FIELD_XS} w-full sm:w-96`}
+          className={`${FIELD_XS} min-w-[14rem] flex-1`}
         />
-        <select aria-label="Lọc theo nguồn" value={source} onChange={(e) => setSource(e.target.value as ExternalOrderSource | '')} className={FIELD_XS}>
+        <HelpButton>
+          Đơn Pancake không đặt trong Mini App/Web (đơn sàn, đơn chat, đơn gọi điện). Chỉ để xem và tra cứu, chưa cộng điểm cho khách. SĐT khách luôn được
+          che.
+        </HelpButton>
+        <select aria-label="Lọc theo nguồn" value={source} onChange={(e) => setSource(e.target.value as ExternalOrderSource | '')} className={`${FIELD_XS} min-w-[7.5rem] flex-1 sm:flex-none`}>
           <option value="">Mọi nguồn</option>
           {(Object.keys(SOURCE_LABEL) as ExternalOrderSource[]).map((s) => (
             <option key={s} value={s}>{SOURCE_LABEL[s]}</option>
           ))}
         </select>
-        <select aria-label="Lọc theo trạng thái" value={status} onChange={(e) => setStatus(e.target.value as ExternalOrderStatus | '')} className={FIELD_XS}>
+        <select aria-label="Lọc theo trạng thái" value={status} onChange={(e) => setStatus(e.target.value as ExternalOrderStatus | '')} className={`${FIELD_XS} min-w-[7.5rem] flex-1 sm:flex-none`}>
           <option value="">Mọi trạng thái</option>
           {(Object.keys(STATUS_LABEL) as ExternalOrderStatus[]).map((s) => (
             <option key={s} value={s}>{STATUS_LABEL[s]}</option>
           ))}
         </select>
+        {total !== undefined && <span className="text-xs text-stone-600">{total} đơn</span>}
         {(shop || stalled) && (
           <button type="button" onClick={() => pickStall('', '')} className={BTN_XS_SECONDARY}>Bỏ lọc gian</button>
         )}
@@ -144,6 +143,7 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
           </button>
         </div>
       )}
+      <SourcesTable />
     </div>
   );
 }
@@ -158,8 +158,10 @@ function StallsPanel({ shop, stalled, onPick }: { shop: string; stalled: Externa
   if (!d || d.shops.length === 0) return null;
   return (
     <section aria-label="Gian cần xem" data-stalls className="space-y-2">
-      <h3 className="text-sm font-semibold text-stone-900">Gian cần xem</h3>
-      <p className="text-xs text-stone-500">Đơn chưa giao quá {d.openDays} ngày, đơn hoàn đứng yên quá {d.returningDays} ngày.</p>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h3 className="text-sm font-semibold text-stone-900">Gian cần xem</h3>
+        <p className="text-xs text-stone-500">Đơn chưa giao quá {d.openDays} ngày, đơn hoàn đứng yên quá {d.returningDays} ngày.</p>
+      </div>
       <ul className="divide-y divide-stone-200 rounded-card border border-stone-200 bg-stone-0 px-3">
         {d.shops.map((s) => {
           const chips: { kind: ExternalStalledKind | ''; text: string }[] = [];
