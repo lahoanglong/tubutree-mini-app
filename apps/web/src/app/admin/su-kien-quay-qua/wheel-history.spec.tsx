@@ -67,7 +67,22 @@ describe('lịch sử thay đổi vòng quay', () => {
     const made = item({ changes: [{ kind: 'event', id: 'e1', label: 'X', before: null, after: { title: 'X' } }, { kind: 'mission', id: 'M', label: 'M', before: null, after: {} }, { kind: 'prize', id: 'p', label: 'P', before: null, after: {} }] });
     expect(historyLines(made)).toEqual([{ key: 'new', head: '', lines: ['1 giải, 1 nhiệm vụ'] }]);
     const added = item({ changes: [{ kind: 'prize', id: 'p', label: 'Ly tre', before: null, after: { label: 'Ly tre', type: 'POINTS', totalQuota: 5, sku: null, isActive: true, ratePct: 12.5 } }] });
-    expect(historyLines(added)).toEqual([{ key: 'prize:p', head: 'Ly tre (mới)', lines: ['Tỉ lệ trúng: 12,5%, Số suất: 5, Loại: Điểm Xanh, Trạng thái: bật'] }]);
+    expect(historyLines(added)[0]).toEqual({ key: 'prize:p', head: 'Ly tre (mới)', lines: ['Tỉ lệ trúng: 12,5%, Số suất: 5, Loại: Điểm Xanh, Trạng thái: bật'] });
+  });
+
+  it('lưu một giải làm lệch tỉ lệ các giải khác thì nói rõ; đổi số suất thì không', () => {
+    const note = 'Tỉ lệ các giải khác đổi theo.';
+    expect(historyLines(PRIZE).flatMap((g) => g.lines)).toContain(note);
+    expect(historyLines(item({ changes: [{ kind: 'prize', id: 'p', label: 'P', before: { totalQuota: 1 }, after: { totalQuota: 2 } }] })).flatMap((g) => g.lines)).not.toContain(note);
+    expect(historyLines(item({ action: 'EVENT_WHEEL_RATES', changes: PRIZE.changes })).flatMap((g) => g.lines)).not.toContain(note);
+  });
+
+  it('sự kiện tạo bằng lệnh trên máy chủ không bị hiểu là tài khoản lạ', async () => {
+    m.get.mockResolvedValue({ items: [item({ by: null, actorId: 'create-event.cli', action: 'EVENT_WHEEL_CREATE' })], nextCursor: null });
+    r = render(<WheelHistory eventId="e1" />);
+    await open();
+    expect(r.container.textContent).toContain('Lệnh tạo trên máy chủ');
+    expect(r.container.textContent).not.toContain('Không rõ tên');
   });
 
   it('trần điểm, trọng số theo hạng, thể lệ và ngày viết ra chữ nhân viên đọc được', () => {

@@ -131,7 +131,7 @@ describe('EventWheelCampaignService', () => {
     await expect(svc.overview('x')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('setRates ghi trọng số trong một giao dịch', async () => {
+  it('setRates ghi trọng số theo thang 10.000 cho từng giải',async () => {
     const { svc, prisma } = mk();
     await svc.setRates('ad1', 'e1',{ rates: [{ id: 'a', ratePct: 60 }, { id: 'b', ratePct: 40 }] });
     expect(prisma.seasonalEventPrize.update.mock.calls.map((c: any) => [c[0].where.id, c[0].data.weight])).toEqual([['a', 6000], ['b', 4000]]);

@@ -84,7 +84,8 @@ async function snapshot(tx: Tx, eventId: string): Promise<Snapshot> {
       id: p.id,
       label: p.label,
       fields: {
-        ...drop(p, ['id', 'eventId', 'claimedCount']),
+        // productId suy từ variationId; giải cũ còn trống và được điền khi lưu lại, không phải quản trị đổi quà.
+        ...drop(p, ['id', 'eventId', 'claimedCount', 'productId']),
         sku: p.variationId ? (sku.get(p.variationId) ?? null) : null,
         couponCode: p.couponId ? (code.get(p.couponId) ?? null) : null,
       },

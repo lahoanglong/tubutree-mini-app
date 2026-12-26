@@ -144,7 +144,9 @@ export function historyLines(item: HistoryItem): { key: string; head: string; li
     const n = (kind: HistoryChange['kind']) => item.changes.filter((c) => c.kind === kind).length;
     return [{ key: 'new', head: '', lines: [`${n('prize')} giải, ${n('mission')} nhiệm vụ`] }];
   }
-  return item.changes.map((c) => {
+  // Sổ chỉ ghi giải được lưu; % của các giải còn lại lệch theo nên phải nói, kẻo người tra tưởng chúng giữ nguyên.
+  const shifts = item.action === 'EVENT_WHEEL_PRIZE_SAVE' && item.changes.some((c) => (c.after.ratePct ?? 0) !== (c.before?.ratePct ?? 0));
+  const groups = item.changes.map((c) => {
     const keys = Object.keys(c.after).filter((k) => !HIDDEN.has(k)).sort((a, b) => rank(a) - rank(b));
     const name = (k: string) => FIELDS[k] ?? k;
     const { before } = c;
@@ -156,6 +158,7 @@ export function historyLines(item: HistoryItem): { key: string; head: string; li
         : [keys.filter((k) => c.after[k] !== null && !['label', 'title', 'sortOrder', 'isMilestoneReward'].includes(k)).map((k) => `${name(k)}: ${show(k, c.after[k])}`).join(', ')],
     };
   });
+  return shifts ? [...groups, { key: 'shift', head: '', lines: ['Tỉ lệ các giải khác đổi theo.'] }] : groups;
 }
 
 /** Ai đổi gì, lúc nào, của một sự kiện quay quà. Chỉ tải khi mở. */
@@ -189,7 +192,7 @@ export function WheelHistory({ eventId }: { eventId: string }) {
         {items?.map((it) => (
           <li key={it.id} className="py-2 text-sm">
             <p className="font-semibold">{`${ACTIONS[it.action] ?? it.action}${it.source ? ` từ “${it.source.title}”` : ''}`}</p>
-            <p className="text-xs text-stone-600">{`${it.by ?? `Không rõ tên (${it.actorId})`} · ${time(it.at)}`}</p>
+            <p className="text-xs text-stone-600">{`${it.by ?? (it.actorId === 'create-event.cli' ? 'Lệnh tạo trên máy chủ' : `Không rõ tên (${it.actorId})`)} · ${time(it.at)}`}</p>
             {historyLines(it).map((g) => (
               <div key={g.key} className="mt-1 break-words">
                 {g.head && <p>{g.head}</p>}

@@ -172,6 +172,27 @@ describe('Nhật ký thay đổi vòng quay (real Postgres)', () => {
     expect(await saved(id, 'PUT', `${WHEEL}/events/${id}/missions-active`, off)).toHaveLength(0);
   });
 
+  it('bấm Lưu mà không sửa thì không ghi: % giữ nguyên dù trọng số cũ chưa theo thang 10.000, giải quà cũ thiếu mã sản phẩm', async () => {
+    const id = await newEvent();
+    const a = await addPrize(id, points('Giải A', 30));
+    const b = await addPrize(id, points('Giải B', 70));
+    expect(await saved(id, 'PUT', `${WHEEL}/events/${id}/rates`, { rates: [{ id: a, ratePct: 30 }, { id: b, ratePct: 70 }] })).toHaveLength(0);
+    expect((await prisma.seasonalEventPrize.findMany({ where: { eventId: id }, orderBy: { weight: 'asc' } })).map((p) => p.weight)).toEqual([30, 70]);
+
+    const tag = randCode(8);
+    const p = await prisma.product.create({
+      data: {
+        pancakeId: `itewa-p-${tag}`, fulfilment: 'TUBU', brand: 'IT', slug: `it-ewa-${tag.toLowerCase()}`, name: 'Ly tre', description: 'IT', basePrice: 50_000, approvalStatus: 'APPROVED',
+        variations: { create: { pancakeId: `itewa-v-${tag}`, sku: `ITEWA-${tag}`, name: 'Mặc định', attributes: {}, retailPrice: 50_000, stock: 5000 } },
+      },
+    });
+    productIds.push(p.id);
+    const gift = { label: 'Ly tre', type: 'PHYSICAL_GIFT', sku: `ITEWA-${tag}`, weight: 0, totalQuota: 5, sortOrder: 3 };
+    const giftId = await addPrize(id, gift);
+    await prisma.seasonalEventPrize.update({ where: { id: giftId }, data: { productId: null } });
+    expect(await saved(id, 'PUT', `${WHEEL}/events/${id}/prizes`, { id: giftId, ...gift })).toHaveLength(0);
+  });
+
   it('nhân bản: dòng sổ nằm ở sự kiện mới và ghi rõ chép từ đâu', async () => {
     const src = await newEvent();
     await addPrize(src, points('Giải A', 10));
@@ -235,6 +256,12 @@ describe('Nhật ký thay đổi vòng quay (real Postgres)', () => {
   it('không ghi được sổ thì thay đổi cũng không được lưu', async () => {
     const id = await newEvent();
     const a = await addPrize(id, points('Giải A', 10));
+    const b = await addPrize(id, points('Giải B', 10));
+    const withQuest = await newEvent();
+    expect((await call('PUT', `${QUESTS}/events/${withQuest}/quests`, QUEST)).status).toBe(200);
+    const [slugNew, slugClone] = [`it-ewa-${randCode(8).toLowerCase()}`, `it-ewa-${randCode(8).toLowerCase()}`];
+    slugs.push(slugNew, slugClone);
+    const span = { startsAt: '2027-02-01T00:00:00Z', endsAt: '2027-03-01T00:00:00Z' };
     await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION it_ewa_block() RETURNS trigger AS $$ BEGIN IF NEW."actorId" = 'it-ewa-chan' THEN RAISE EXCEPTION 'it chan so'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`);
     await prisma.$executeRawUnsafe(`CREATE TRIGGER it_ewa_block BEFORE INSERT ON "admin_audit_logs" FOR EACH ROW EXECUTE FUNCTION it_ewa_block()`);
     try {
@@ -244,6 +271,12 @@ describe('Nhật ký thay đổi vòng quay (real Postgres)', () => {
         ['PUT', `${WHEEL}/events/${id}/missions-active`, { items: [{ code: 'LOGIN_BONUS', isActive: false }] }],
         ['PUT', `${QUESTS}/events/${id}/settings`, { ...SETTINGS, dailyBonusCap: 20 }],
         ['PUT', `${QUESTS}/events/${id}/quests`, QUEST],
+        ['POST', `${WHEEL}/events`, { slug: slugNew, title: 'IT', ...span }],
+        ['POST', `${WHEEL}/events/${id}/clone`, { slug: slugClone, title: 'IT', ...span }],
+        ['PUT', `${WHEEL}/events/${id}/missions`, { code: 'FOLLOW_CHAN', title: 'IT', url: 'https://it.vn', ticketsReward: 1 }],
+        ['PUT', `${WHEEL}/events/${id}/rates`, { rates: [{ id: a, ratePct: 90 }, { id: b, ratePct: 10 }] }],
+        ['POST', `${QUESTS}/events/${id}/preset`, {}],
+        ['POST', `${QUESTS}/events/${id}/copy-from/${withQuest}`, {}],
       ];
       for (const [m, p, b] of writes) expect((await call(m, p, b, 'it-ewa-chan')).status).toBe(500);
     } finally {
@@ -251,7 +284,10 @@ describe('Nhật ký thay đổi vòng quay (real Postgres)', () => {
       await prisma.$executeRawUnsafe('DROP FUNCTION it_ewa_block()');
     }
     const ev = await prisma.seasonalEvent.findUniqueOrThrow({ where: { id }, include: { prizes: true, missions: { where: { code: 'LOGIN_BONUS' } } } });
-    expect([ev.title, ev.prizes[0]!.weight, ev.missions[0]!.isActive]).toEqual(['IT nhật ký', 10, true]);
+    expect([ev.title, ev.prizes.map((p) => p.weight), ev.missions[0]!.isActive]).toEqual(['IT nhật ký', [10, 10], true]);
+    expect(await prisma.seasonalEvent.count({ where: { slug: { in: [slugNew, slugClone] } } })).toBe(0);
+    expect(await prisma.seasonalEventMission.count({ where: { eventId: id, code: 'FOLLOW_CHAN' } })).toBe(0);
+    expect(await prisma.seasonalEventQuest.count({ where: { eventId: id } })).toBe(0);
     expect(await prisma.seasonalEventQuestSettings.count({ where: { eventId: id } })).toBe(0);
     expect(await prisma.seasonalEventQuest.count({ where: { eventId: id } })).toBe(0);
   });
