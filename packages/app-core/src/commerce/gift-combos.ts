@@ -14,6 +14,9 @@ import { vnd } from './money';
 /** Trần số combo của trang, khớp `HOME_COMBOS_MAX` ở API. */
 export const GIFT_COMBOS_MAX = 8;
 
+/** Số combo đứng trước khối hỏi ("AI lắp combo", "Bộ khởi đầu"): khách thấy hàng và giá trước khi bị hỏi. */
+export const GIFT_COMBOS_LEAD = 3;
+
 /**
  * Combo vẽ được (`comboView`): bỏ bộ hết hạn theo giờ máy chủ, không giảm, thiếu phân loại. `liveAt` như `comboView` (mặc định `now`); trang web
  * truyền `now` là giờ dựng HTML ở lượt hydrate đầu để khớp HTML máy chủ và JSON-LD.
@@ -21,6 +24,16 @@ export const GIFT_COMBOS_MAX = 8;
 export function giftCombosViews(landing: GiftLanding | null | undefined, now: number, liveAt: number = now): ComboView[] {
   if (!landing) return [];
   return landing.combos.flatMap((b) => comboView(b, now, liveAt) ?? []).slice(0, GIFT_COMBOS_MAX);
+}
+
+/**
+ * Chia danh sách quanh khối hỏi: `lead` đứng trước, `rest` đứng sau. Combo bài hỏi chọn (`picked`) mở đầu `rest` để hiện ngay dưới câu hỏi khách
+ * vừa trả lời, các combo khác giữ thứ tự admin. Mọi combo đều được chọn thì vẫn để chúng ở `lead`, không cho khối hỏi lên đầu trang.
+ */
+export function giftCombosSplit(views: readonly ComboView[], picked: readonly ComboView[] = []): { lead: ComboView[]; rest: ComboView[] } {
+  const others = views.filter((v) => !picked.some((p) => p.id === v.id));
+  if (others.length === 0) return { lead: picked.slice(0, GIFT_COMBOS_LEAD), rest: picked.slice(GIFT_COMBOS_LEAD) };
+  return { lead: others.slice(0, GIFT_COMBOS_LEAD), rest: [...picked, ...others.slice(GIFT_COMBOS_LEAD)] };
 }
 
 export interface GiftCombosCallout {

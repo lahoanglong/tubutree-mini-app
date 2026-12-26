@@ -670,8 +670,8 @@ export const SHOP_COPY: Record<string, string> = {
   'giftCombos.intro': 'Combo xanh chọn sẵn, giá cả bộ đã giảm, thêm vào giỏ một chạm.',
   'giftCombos.metaDescription':
     'Bộ quà tặng và combo khởi đầu sống xanh của Tubu Tree: giá cả bộ đã giảm, thêm vào giỏ một chạm, kèm Miễn phí giao hàng và quà dùng thử theo mốc đơn.',
-  'giftCombos.freeship': 'Miễn phí giao hàng cho đơn từ {amount}',
-  'giftCombos.gift': 'Tặng quà dùng thử 0đ cho đơn từ {amount}',
+  'giftCombos.freeship': 'Miễn phí giao hàng từ {amount}',
+  'giftCombos.gift': 'Quà 0đ từ {amount}',
   'giftCombos.calloutsLabel': 'Ưu đãi kèm đơn',
   'giftCombos.listLabel': 'Danh sách combo, {n} bộ',
   'giftCombos.empty': 'Chưa có combo nào đang mở bán',

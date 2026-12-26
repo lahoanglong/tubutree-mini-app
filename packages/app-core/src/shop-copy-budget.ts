@@ -379,8 +379,9 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'giftCombos.title': 30,
   'giftCombos.intro': 90,
   'giftCombos.metaDescription': 160,
-  'giftCombos.freeship': 44,
-  'giftCombos.gift': 46,
+  // Hai câu nằm chung một dòng chữ caption từ khổ 375 trở lên.
+  'giftCombos.freeship': 32,
+  'giftCombos.gift': 20,
   'giftCombos.calloutsLabel': 16,
   'giftCombos.listLabel': 26,
   'giftCombos.empty': 32,
