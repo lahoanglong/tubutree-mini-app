@@ -75,8 +75,8 @@ describe('Nạp đơn ngoài app: song song cùng đơn Pancake (real Postgres)'
     expect(s.rejected).toHaveLength(0);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: 'DELIVERED', pancakeStatus: 3, source: 'MARKETPLACE', channel: 'shopee', goodsValue: 200_000 });
-    expect(rows[0]!.pancakeUpdatedAt!.toISOString()).toBe('2026-10-13T08:30:00.000Z');
-    expect(rows[0]!.deliveredAt!.toISOString()).toBe('2026-10-13T08:30:00.000Z');
+    expect(rows[0]!.pancakeUpdatedAt!.toISOString()).toBe('2026-10-13T15:30:00.000Z');
+    expect(rows[0]!.deliveredAt!.toISOString()).toBe('2026-10-13T15:30:00.000Z');
     expect(rows[0]!.phoneLast3).toBe('678');
     for (const r of s.fulfilled) expect(r.value.status).toBe('PROCESSED');
   });
