@@ -70,6 +70,7 @@ import { announceBankRefund, announceDeletedAccountRefund, receivedRefundNote, r
 import { SystemConfigService } from '../system-config/system-config.service';
 import { customerNoticesSilenced, isPastNoticeWindow, withLatePancakeSilence } from './late-pancake-silence';
 import { notifyMerchantOwner } from './merchant-order-notify';
+import { notifyStaffNewOrder } from './staff-order-notify';
 import { isPartnerAwaitingMoney, isPartnerPrepaid } from './partner-prepaid';
 import { sendReferralNotices } from '../wallet/referral-notify';
 import { WastePickupHooks } from '../waste-exchange/pickup/waste-pickup-hooks.service';
@@ -954,6 +955,10 @@ export class OrderStatusService {
           order_code: order.code,
           total: order.total.toLocaleString('vi-VN'),
         });
+      }
+      // Chỉ đơn vừa thoát "chờ tiền": đơn đã vào kho từ trước (đổi sang COD rồi tiền mới về) thì kho đã có tin.
+      if (order.status === 'PENDING_PAYMENT') {
+        await notifyStaffNewOrder({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order.id);
       }
 
       await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID);

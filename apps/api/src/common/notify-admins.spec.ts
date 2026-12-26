@@ -51,6 +51,18 @@ describe('notifyAdmins', () => {
     expect(findMany.mock.calls[0]![0]).toMatchObject({ orderBy: { role: 'desc' }, take: 20 });
   });
 
+  it("audience 'admins+kho': ADMIN hoặc STAFF có quyền KHO, bỏ tài khoản bị khoá, ADMIN đứng trước để mức trần 20 không cắt mất", async () => {
+    const { ctx, findMany, notify } = setup({ admins: [{ id: 'a1' }, { id: 'k1' }] });
+    await notifyAdmins(ctx, { template: 'T', subject: 's', audience: 'admins+kho', data: () => ({ k: 'v' }) });
+    expect(findMany).toHaveBeenCalledWith({
+      where: { isBlocked: false, OR: [{ role: 'ADMIN' }, { role: 'STAFF', staffPermissions: { has: 'KHO' } }] },
+      select: { id: true },
+      orderBy: { role: 'desc' },
+      take: 20,
+    });
+    expect(notify).toHaveBeenCalledWith('k1', 'T', { k: 'v' });
+  });
+
   it("nhóm 'admins' (mặc định) không thêm orderBy: truy vấn của các lời gọi cũ giữ nguyên", async () => {
     for (const audience of [undefined, 'admins'] as const) {
       const { ctx, findMany } = setup();

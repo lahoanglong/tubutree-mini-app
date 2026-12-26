@@ -10,6 +10,7 @@ import { GOMDON_STATE } from '../integrations/gomdon/gomdon-status';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
 import { COD_MAX_PER_ORDER } from '../checkout/checkout-split';
 import { OrderStatusService } from './order-status.service';
+import { notifyStaffNewOrder } from './staff-order-notify';
 import {
   COD_SWITCH_HISTORY_NOTE,
   COD_SWITCH_REFUSED,
@@ -118,11 +119,12 @@ export class OrderCodSwitchService {
 
   /**
    * Sau commit, mỗi việc tự bắt lỗi (đơn đã đổi xong, khách không được thấy lỗi): báo kho Pancake bỏ dấu "chờ chuyển khoản" và thu COD, đơn thu gom
-   * tái chế thì đặt bưu tá Gomdon (COD là điều kiện đủ như đã trả tiền), rồi báo khách đơn đã xác nhận.
+   * tái chế thì đặt bưu tá Gomdon (COD là điều kiện đủ như đã trả tiền), rồi báo khách đơn đã xác nhận và báo nhân viên có đơn cần chuẩn bị hàng.
    */
   private async afterSwitch(order: Order): Promise<void> {
     await this.pancakeHooks?.afterCodSwitch(order.id);
     await this.orderStatus.enqueueGomdonAfterPaid(order);
     await this.notifications.notifySafe(order.userId, 'ORDER_CONFIRMED', orderConfirmedData({ code: order.code, paymentStatus: 'UNPAID' }), undefined, `order=${order.code}`);
+    await notifyStaffNewOrder({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order.id);
   }
 }

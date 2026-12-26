@@ -55,6 +55,8 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   owner: 'Nguyễn Văn An',
   paid: '300.000đ',
   payment_note: ' Tubu Tree đã nhận đủ thanh toán.',
+  payment: 'trả khi nhận hàng (COD)',
+  stock_note: ' Có 1 món Pancake báo tồn 0, cần kiểm kho trước.',
   period: 'Quý 4/2026',
   pct: '12',
   phone: '09xx xxx 678',

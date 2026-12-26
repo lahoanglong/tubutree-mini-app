@@ -165,6 +165,7 @@ import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recor
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { GUEST_COD_OVER_MAX, guestCodOverMaxMessage } from './guest/guest-checkout.config';
 import { notifyRecipientZaloOf } from './notify-recipient';
+import { notifyStaffNewOrder } from '../orders/staff-order-notify';
 
 const DEFAULT_TTL_CONFIG: Pick<SystemConfigService, 'get'> = { get: async <T>(_key: string, fallback?: T) => fallback as T };
 
@@ -1260,6 +1261,8 @@ export class CheckoutService {
           this.logger.error(`Báo hoa hồng mới cho CTV lỗi, đơn ${order.code}: ${safeErrorText(err)}`);
         }
       }
+      // Đơn chờ tiền: OrderStatusService.markPaid, ZaloPay hoặc lượt đổi sang COD báo sau. Hàm này tự bắt lỗi.
+      await notifyStaffNewOrder({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order.id);
     }
 
     return this.findOrderResponse(orders[0]!.id);
