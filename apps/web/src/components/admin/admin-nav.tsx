@@ -17,9 +17,8 @@ export interface NavItem<K extends string> {
 }
 export interface NavGroup<K extends string> {
   label: string;
+  /** Mỗi mục chỉ nằm ở một nhóm. */
   items: NavItem<K>[];
-  /** Nhóm lối tắt (mục lặp lại từ nhóm khác): không hiện khi tìm kiếm để kết quả khỏi lặp. */
-  quick?: boolean;
 }
 
 const SKIP_TARGET_ID = 'admin-main';
@@ -79,14 +78,14 @@ function useOpenGroups(firstGroup: string | undefined) {
   return { open: current, toggle };
 }
 
-/** Mục khớp tốt nhất với chữ đã gõ: 0 = khớp nguyên từ có dấu trong tên hoặc từ khoá, 1 = khớp bỏ dấu trong tên, 2 = còn lại; hoà thì giữ thứ tự menu. */
+/** Mục khớp tốt nhất với chữ đã gõ: 0 = khớp nguyên từ có dấu trong tên, 1 = trong từ khoá, 2 = khớp bỏ dấu trong tên, 3 = còn lại; hoà thì giữ thứ tự menu. */
 function bestMatch<K extends string>(items: NavItem<K>[], raw: string): NavItem<K> | undefined {
   const words = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
   const needle = ` ${raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
   const folded = fold(raw);
-  const rank = (i: NavItem<K>) => (words(`${i.label} ${i.keywords ?? ''}`).includes(needle) ? 0 : fold(i.label).includes(folded) ? 1 : 2);
+  const rank = (i: NavItem<K>) => (words(i.label).includes(needle) ? 0 : words(i.keywords ?? '').includes(needle) ? 1 : fold(i.label).includes(folded) ? 2 : 3);
   let best: NavItem<K> | undefined;
-  let bestRank = 3;
+  let bestRank = 4;
   for (const i of items) {
     const r = rank(i);
     if (r < bestRank) {
@@ -118,15 +117,12 @@ function NavList<K extends string>({
   const q = fold(query.trim());
   const shown = q
     ? groups
-        .filter((g) => !g.quick)
         .map((g) => ({ ...g, items: g.items.filter((i) => fold(`${i.label} ${i.keywords ?? ''}`).includes(q) || fold(g.label).includes(q)) }))
         .filter((g) => g.items.length > 0)
     : groups;
   // Enter mở mục khớp tốt nhất, không phải mục đầu tiên theo thứ tự menu: khớp nguyên từ (giữ dấu, vd "cờ") hơn khớp bỏ dấu ("co" ra "Combo").
   const firstMatch = q ? bestMatch(shown.flatMap((g) => g.items), query.trim()) : undefined;
   const listRef = useRef<HTMLDivElement>(null);
-  // Mục lặp ở nhiều nhóm (lối tắt "Hay dùng" và nhóm gốc): chỉ nhóm đầu tiên chứa nó được sáng, để một route chỉ có một mục sáng.
-  const activeOwner = shown.find((g) => g.items.some((i) => i.k === active))?.label;
   return (
     <div ref={listRef} className="space-y-2">
       <div className="relative">
@@ -151,8 +147,7 @@ function NavList<K extends string>({
       {q && shown.length === 0 && <p className="px-3 py-2 text-sm text-stone-600">Không có mục nào khớp &quot;{query.trim()}&quot;.</p>}
       {shown.map((g) => {
         const expanded = !!q || open.includes(g.label);
-        const owns = g.label === activeOwner;
-        const items = expanded ? g.items : g.items.filter((i) => i.k === active && owns);
+        const items = expanded ? g.items : g.items.filter((i) => i.k === active);
         return (
           <div key={g.label} role="group" aria-label={g.label}>
             <button
@@ -181,11 +176,11 @@ function NavList<K extends string>({
                   ) : (
                     <button
                       type="button"
-                      aria-current={active === t.k && owns ? 'page' : undefined}
+                      aria-current={active === t.k ? 'page' : undefined}
                       onClick={() => onSelect(t.k)}
                       onPointerEnter={onIntent && (() => onIntent(t.k))}
                       onFocus={onIntent && (() => onIntent(t.k))}
-                      className={`${ITEM_CLASS} ${active === t.k && owns ? ITEM_ACTIVE : ITEM_IDLE}`}
+                      className={`${ITEM_CLASS} ${active === t.k ? ITEM_ACTIVE : ITEM_IDLE}`}
                     >
                       {t.label}
                       {badge?.(t.k)}

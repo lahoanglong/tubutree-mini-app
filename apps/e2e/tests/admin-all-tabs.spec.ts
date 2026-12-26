@@ -118,8 +118,7 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     const labels = await nav.locator('button:not([aria-expanded])').allInnerTexts();
     const expectedLabels = expectedNavLabels();
     expect(expectedLabels.length).toBeGreaterThan(30);
-    // ADMIN có thêm lối tắt "Cấu hình" trong nhóm "Hay dùng" (thêm lúc dựng menu, không nằm trong NAV_GROUPS của nhóm đó).
-    expect(labels.map(navText).sort()).toEqual([...expectedLabels, 'Cấu hình'].sort());
+    expect(labels.map(navText).sort()).toEqual([...expectedLabels].sort());
 
     const failures: string[] = [];
     for (const raw of labels) {
@@ -154,8 +153,7 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     for (const label of labels) {
       await page.getByRole('button', { name: /Đổi mục/ }).click();
       const drawer = page.getByRole('dialog', { name: 'Mục quản trị' });
-      // Tìm mục bỏ qua nhóm lối tắt "Hay dùng", nơi duy nhất có "Hôm nay": mục đó bấm thẳng, không tìm.
-      if (label !== 'Hôm nay') await drawer.getByRole('searchbox', { name: 'Tìm mục quản trị' }).fill(label);
+      await drawer.getByRole('searchbox', { name: 'Tìm mục quản trị' }).fill(label);
       // Nút đầu nhóm (aria-expanded) có thể trùng tên mục ("Đổi rác" và "Đổi rác và game"), nên chỉ lấy nút mục.
       await drawer.locator('button:not([aria-expanded])').filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
       await page.waitForLoadState('networkidle').catch(() => {});

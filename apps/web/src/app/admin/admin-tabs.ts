@@ -59,28 +59,20 @@ export type Tab =
   | 'reports';
 
 /** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
-const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
+const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
 
 /**
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
- * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ.
+ * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ. Mỗi mục chỉ nằm ở một nhóm: "Hay dùng" không chép mục của nhóm khác.
  */
 const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Hay dùng',
-    quick: true,
     items: [
       { k: 'inbox', label: 'Hôm nay', total: true },
       { k: 'orders', label: 'Đơn hàng' },
-      { k: 'productCategories', label: 'Sản phẩm' },
-      { k: 'users', label: 'Người dùng' },
-      { k: 'supportChat', label: 'Chat CSKH' },
-      { k: 'community', label: 'Cộng đồng' },
-      { k: 'coupons', label: 'Mã giảm giá' },
-      { k: 'waste', label: 'Đổi rác' },
-      { k: 'storefronts', label: 'Gian hàng' },
-      { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
-      { k: 'dealers', label: 'Đại lý' },
+      { k: 'productCategories', label: 'Sản phẩm', keywords: 'ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật' },
+      { k: 'config', label: 'Cấu hình', keywords: CONFIG_KEYWORDS },
     ],
   },
   {
@@ -97,11 +89,9 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Bán hàng',
     items: [
-      { k: 'productCategories', label: 'Sản phẩm', keywords: 'ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật' },
       { k: 'catalogQuality', label: 'Kiểm tra catalog', keywords: 'dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa thiếu ảnh ảnh lệch tên mô tả trống pancake kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn' },
       { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
       { k: 'refillPairs', label: 'Cặp Refill', keywords: 'refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L' },
-      { k: 'orders', label: 'Đơn hàng' },
       { k: 'externalOrders', label: 'Đơn ngoài app' },
       { k: 'returns', label: 'Đổi / Trả' },
       { k: 'customerRefunds', label: 'Hoàn tiền khách' },
@@ -174,7 +164,6 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Cài đặt',
     items: [
-      { k: 'config', label: 'Cấu hình', keywords: CONFIG_KEYWORDS },
       { k: 'opsHealth', label: 'Sức khoẻ hệ thống', keywords: 'sức khoẻ hệ thống lỗi cron zalo mss pancake kết nối chậm cảnh báo giám sát trạng thái' },
     ],
   },
@@ -329,13 +318,10 @@ export const ADMIN_SCREENS: readonly { key: string; label: string }[] = SCREENS.
 export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
-  // ADMIN: "Cấu hình" (Bật/tắt tính năng...) lên nhóm "Hay dùng" ngay sau "Hôm nay", để khỏi mở nhóm "Cài đặt" gập ở cuối menu. Nhân viên không đổi.
-  const configShortcut = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.k === 'config');
-  return NAV_GROUPS.map((g) => {
-    const items = g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]);
-    if (isAdmin && g.quick && configShortcut && allowed.has('config')) items.splice(Math.min(1, items.length), 0, configShortcut);
-    return { ...g, items };
-  }).filter((g) => g.items.length > 0);
+  return NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
+  })).filter((g) => g.items.length > 0);
 }
 
 /**

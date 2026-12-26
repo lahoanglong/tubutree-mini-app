@@ -46,8 +46,9 @@ const SUMMARY: CampaignOpsSummary = {
   lowStockThreshold: 5,
 };
 
-const stub = (body: unknown, status = 200) => {
-  const api = mockFetch({ '/admin/dashboard/campaign-ops': { status, body } });
+const LIVE = [{ id: 'c0', title: 'Tết xanh', status: 'scheduled' }, { id: 'c1', title: 'Giáng sinh xanh', status: 'live' }];
+const stub = (body: unknown, status = 200, campaigns: { status?: number; body: unknown } = { body: LIVE }) => {
+  const api = mockFetch({ '/admin/dashboard/campaign-ops': { status, body }, '/admin/campaigns': campaigns });
   vi.stubGlobal('fetch', vi.fn(api.fn));
   return api;
 };
@@ -73,11 +74,25 @@ describe('hourlySummary / visibleHours', () => {
   });
 });
 
-describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
+describe('CampaignOpsCard: chỉ hiện khi có đợt đang chạy', () => {
+  it.each(['ended', 'scheduled', 'off'])('chỉ có chiến dịch "%s": không hiện thẻ, không gọi số liệu vận hành dù hôm nay có đơn', async (status) => {
+    const api = stub(SUMMARY, 200, { body: [{ id: 'c1', title: '12.12', status }] });
+    const c = await mount();
+    expect(c.textContent).toBe('');
+    expect(api.calls.some((x) => x.url.includes('/admin/dashboard/campaign-ops'))).toBe(false);
+  });
+
+  it('không đọc được danh sách chiến dịch: báo lỗi, không im', async () => {
+    stub(SUMMARY, 200, { status: 500, body: { message: 'x' } });
+    expect((await mount()).textContent).toContain('Không đọc được đợt nào đang chạy.');
+  });
+});
+
+describe('CampaignOpsCard (thẻ vận hành của đợt đang chạy)', () => {
   it('bốn dòng tóm tắt, mặc định đóng; không có nút hành động nào ngoài các dòng mở/đóng', async () => {
     stub(SUMMARY);
     const c = await mount();
-    expect(c.querySelector('h3')!.textContent).toBe('Vận hành 12.12');
+    expect(c.querySelector('h2')!.textContent).toBe('Vận hành đợt Giáng sinh xanh');
     expect(group(c, 'Đơn theo giờ').textContent).toContain('13 đơn');
     expect(group(c, 'Tồn kho combo').textContent).toContain('3 combo còn hạn');
     expect(group(c, 'Tồn kho combo').textContent).toContain('1 có món còn từ 5 trở xuống');
@@ -149,7 +164,7 @@ describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
   it('lỗi tải: chỉ thẻ này báo lỗi, có nút thử lại', async () => {
     stub({ message: 'x' }, 500);
     const c = await mount();
-    expect(c.textContent).toContain('Không tải được thẻ vận hành 12.12.');
+    expect(c.textContent).toContain('Không tải được thẻ vận hành của đợt đang chạy.');
   });
 });
 
@@ -187,6 +202,6 @@ describe('đơn chờ xử lý quá hạn', () => {
     stub(old);
     const c = await mount();
     expect(c.querySelector('[role="group"][aria-label="Đơn chờ xử lý quá hạn"]')).toBeNull();
-    expect(c.textContent).toContain('Vận hành 12.12');
+    expect(c.textContent).toContain('Vận hành đợt Giáng sinh xanh');
   });
 });

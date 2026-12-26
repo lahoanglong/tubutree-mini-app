@@ -42,7 +42,7 @@ const stockText = (n: number) => (n <= 0 ? 'hết hàng' : `còn ${n}`);
 
 /**
  * Thẻ "Điều phối hôm nay" ở trang Hôm nay (chỉ ADMIN): tiền của đơn hôm nay theo cách trả, phân loại hàng kho Tubu sắp hết, hoa hồng CTV chưa chi.
- * Chỉ để xem: việc cần làm (xác nhận chuyển khoản, đơn Pancake...) đã có thẻ riêng ở "Việc đang chờ" ngay dưới, nên thẻ này không thêm nút dẫn
+ * Chỉ để xem: việc cần làm (xác nhận chuyển khoản, đơn Pancake...) đã có thẻ riêng ở "Việc đang chờ" ngay trên, nên thẻ này không thêm nút dẫn
  * đi cho cùng việc. Lỗi tải chỉ thẻ này báo, không kéo sập trang.
  */
 export function CommandCenterCard() {
@@ -56,9 +56,9 @@ export function CommandCenterCard() {
   return (
     <section aria-labelledby="command-center-title" data-command-center className="divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
       <div className="space-y-2 p-3">
-        <h3 id="command-center-title" className="text-sm font-semibold text-stone-900">
+        <h2 id="command-center-title"className="text-sm font-semibold text-stone-900">
           Điều phối hôm nay
-        </h3>
+        </h2>
         <div className="grid grid-cols-3 gap-2">
           {MONEY.map((m) => (
             <MoneyCell key={m.key} label={m.label} bucket={o[m.key]} />

@@ -470,7 +470,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Tab Đơn ngoài app (admin) đọc khối gian im và đơn đứng yên ở mọi lần mở; mặc định không có gì cần xem (khối tự ẩn).
       api.fallback('GET', '/admin/external-orders/stalls', { openDays: 3, returningDays: 10, open: 0, returning: 0, shops: [] });
       // Trang Hôm nay của ADMIN đọc thẻ "Điều phối hôm nay" ở mọi lần mở /admin; mặc định chưa có đơn, hàng sắp hết hay hoa hồng chờ chi.
-      // Thẻ "Vận hành 12.12" cùng trang: mặc định chưa có đơn, combo hay mã gần hết lượt.
+      // Thẻ vận hành cùng trang đọc danh sách chiến dịch trước, chỉ hỏi số liệu khi có đợt đang chạy; mặc định không có đợt nào.
+      api.fallback('GET', '/admin/campaigns', []);
       api.fallback('GET', '/admin/dashboard/campaign-ops', {
         generatedAt: '2026-11-24T01:00:00.000Z',
         hourly: Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, amount: 0 })),

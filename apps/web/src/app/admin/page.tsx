@@ -20,7 +20,6 @@ import { firstAttentionPart } from '@/lib/external-claims';
 import { OrdersMssBanner } from './orders-mss-banner';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
-import type { QuickEntryTarget } from '@/components/admin/quick-entry-card';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
 import { AccountMergePanel } from '@/components/admin/account-merge-panel';
@@ -189,7 +188,7 @@ export default function AdminPage() {
   // Nhân viên: nhóm việc đọc lại từ API (JwtStrategy đọc DB) — gán/gỡ nhóm có hiệu lực mà không cần đăng nhập lại.
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
   // Chỉ hỏi sau khi có phiên: trước đó /me/loyalty/member-card trả 401 ở mỗi lần mở /admin (token chưa được làm mới xong).
-  const posOffQ = useQuery({ queryKey: ['pos-credit-enabled'], queryFn: getPosCreditEnabled, staleTime: 60_000, enabled: status === 'authenticated' });
+  const posOffQ = useQuery({ queryKey: ['pos-credit-enabled'], queryFn: getPosCreditEnabled, staleTime: 60_000, enabled: status === 'authenticated' && role === 'STAFF' });
   // Cấu hình công khai được máy chủ giữ đệm tới 5 phút: vừa bật mùa Noel ở Trung tâm tăng trưởng thì tab Noel có thể hiện chậm tới chừng đó.
   const publicCfg = usePublicConfig(undefined, { enabled: status === 'authenticated' && role === 'ADMIN' });
   const noel = noelTabState(role === 'ADMIN', role === 'ADMIN' && publicCfg.isPending, publicCfg.seasonalTheme);
@@ -257,11 +256,6 @@ export default function AdminPage() {
     if (t !== 'dealerClaims') seedDealerClaimFilter(null);
     setTabState(t);
     writeUrlState(t, t === 'orders' ? ordersRecycling : '', t === 'orders' ? ordersPancake : '');
-  };
-  // Thẻ "Lối vào nhanh": mở tab, kèm #anchor (Cấu hình) đặt trước khi tab dựng để mục lục cuộn tới đúng thẻ.
-  const openQuick = ({ tab: t, anchor }: QuickEntryTarget) => {
-    setTab(t);
-    if (anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${anchor}`);
   };
   // Ba hàng đợi dưới đây bỏ `orderSeed` cũ: bộ lọc ngày hay ô tìm của lần mở trước mà còn thì danh sách thiếu đơn so với số trên thẻ.
   const openRecyclingQueue = () => {
@@ -465,16 +459,16 @@ export default function AdminPage() {
       {/* Nơi duy nhất giữ nhịp một phút cho hộp việc; các nơi khác chỉ đọc chung khoá. */}
       <OpsInboxPoller enabled={allowed.has('inbox')} />
       <AdminScreenTracker screen={active} />
-      <div className={`${isAdmin ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}>
-        <h1 className="hidden min-w-0 truncate font-display text-lg font-semibold text-stone-900 sm:block sm:text-xl">Quản trị Tubu Tree</h1>
-        {/* Điện thoại: bỏ tiêu đề; quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu, nhân viên quầy giữ nút này. */}
-        {posOffQ.data !== false && (
-          <Link href="/admin/pos" className={`${isAdmin ? 'hidden sm:inline-flex' : 'inline-flex'} min-h-[44px] shrink-0 items-center rounded-control border border-stone-450 bg-stone-0 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 sm:min-h-[36px]`}>
+      <h1 className="sr-only">Quản trị Tubu Tree</h1>
+      {/* Quản trị viên vào màn thu ngân từ mục "Tích điểm tại quầy" trong menu; nhân viên không có mục đó nên giữ nút này. */}
+      {!isAdmin && posOffQ.data !== false && (
+        <div className="mb-2 flex justify-end sm:mb-4">
+          <Link href="/admin/pos" className="inline-flex min-h-[44px] shrink-0 items-center rounded-control border border-stone-450 bg-stone-0 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 sm:min-h-[36px]">
             Màn thu ngân<span className="hidden sm:inline">&nbsp;(tích điểm tại quầy)</span>
           </Link>
-        )}
-      </div>
-      <div className="mt-2 sm:mt-4 lg:flex lg:items-start lg:gap-6">
+        </div>
+      )}
+      <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav
           groups={groups}
           active={active}
@@ -489,7 +483,7 @@ export default function AdminPage() {
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
-          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} onOpenQuick={openQuick} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
+          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
           {active === 'dealers' && <DealersTab />}
           {active === 'b2bInquiries' && <B2bInquiriesTab />}
