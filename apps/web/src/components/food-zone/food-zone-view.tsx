@@ -45,7 +45,7 @@ export function FoodZoneSearchView({ zone, q, now }: { zone: FoodZonePage; q: st
       <div className={`${PAGE_WIDE} pt-4`}>
         <h1 className="mb-2 text-lg font-bold text-[var(--fm-leaf)]">{fillCopy('zone.freshTitle')}</h1>
         <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
-        <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
+        <FoodCutoffCountdown cutoff={zone.cutoff} daysOff={zone.daysOff} serverNow={now.toISOString()} />
         <ZoneSearchResults zone="food" storefront={zone.slug} base="/thuc-pham" q={q} badge={zone.badge} />
       </div>
     </div>

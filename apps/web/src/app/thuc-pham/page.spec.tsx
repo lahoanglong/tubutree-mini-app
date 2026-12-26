@@ -277,6 +277,20 @@ describe('/thuc-pham', () => {
     expect(meta.alternates).toEqual({ canonical: '/thuc-pham' });
   });
 
+  it('?q= vào ngày khu nghỉ giao: dải giờ chốt nói cùng ngày giao với trang khu', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T10:00:00+07:00') });
+    try {
+      serve(5);
+      const strip = async (sp?: Record<string, string>) => (await render(sp)).querySelector('[data-zone-cutoff]')!.textContent!;
+      const usual = await strip({ q: 'thịt bò' });
+      mocks.getFoodZonePage.mockResolvedValue({ ...ZONE, daysOff: { weekdays: [], dates: ['2027-01-01'] } });
+      expect(await strip({ q: 'thịt bò' })).toBe(await strip());
+      expect(await strip({ q: 'thịt bò' })).not.toBe(usual);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('?q= quá ngắn bị bỏ: trang khu như thường', async () => {
     serve(5);
     const doc = await render({ q: 'a' });
