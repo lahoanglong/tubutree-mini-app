@@ -319,6 +319,15 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(await sender.deliverCancel('TT9')).toBe('nothing_to_cancel');
     });
 
+    it('món còn mã rút 8 ký tự: không gọi ERP, ghi REJECTED, báo Admin kèm mã', async () => {
+      const { doFetch, sender, prisma, alerts, row } = setup(ON, ORDER);
+      prisma.variation.findMany.mockResolvedValue([{ id: 'v1', sku: 'CDL-KJ3PAA2W' }]);
+      expect(await sender.deliver('TT9')).toBe('refused');
+      expect(doFetch).not.toHaveBeenCalled();
+      expect(row()).toMatchObject({ pushState: 'REJECTED', pushAttempts: 0 });
+      expect(alerts.alert).toHaveBeenCalledWith('TT9', 'short_code', '1 món (KJ3PAA2W)');
+    });
+
     it('đơn không do gian hàng Chợ Deli giao (dòng CDL- trong kiện Tubu, gian khác, chưa đặt gian): không gửi, không ghi DB', async () => {
       for (const [order, sf] of [
         [{ ...ORDER, fulfiller: 'TUBU', fulfillerStorefrontId: null }, SF],

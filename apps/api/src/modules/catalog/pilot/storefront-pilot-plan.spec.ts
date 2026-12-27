@@ -33,6 +33,10 @@ describe('validatePilotItems', () => {
     for (const k of ['RAU-1', 'trùng', 'CDL-B', 'CDL-C', 'CDL-D', 'CDL-E', 'CDL-F', 'CDL-G', 'CDL-H']) expect(text).toContain(k);
     expect(errs.length).toBeGreaterThanOrEqual(9);
   });
+  it('mã Chợ Deli rút còn 8 ký tự bị chặn, mã ERP đầy đủ thì qua', () => {
+    expect(validatePilotItems('food', [food({ sku: 'CDL-KJ3PAA2W' })]).join(' ')).toContain('mã ERP đầy đủ');
+    expect(validatePilotItems('food', [food({ sku: 'CDL-cmqcgoc9g0000qdk7svlsqwff' })])).toEqual([]);
+  });
   it('không lộ giá sỉ B2B: khoá giá sỉ/giá vốn/đại lý trong đầu vào bị từ chối', () => {
     for (const k of ['wholesalePrice', 'dealerPrices', 'costPrice', 'giaSi', 'b2bPrice']) {
       const errs = validatePilotItems('food', [{ ...food(), [k]: 1000 } as never]);
