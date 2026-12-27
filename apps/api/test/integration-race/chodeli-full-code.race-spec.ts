@@ -153,8 +153,9 @@ describe('Mã món Chợ Deli đầy đủ (real Postgres, ERP giả qua HTTP)',
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
     await warmPool(prisma);
+    const owner = await createUser(prisma, { role: 'DEALER' });
     storefrontId = (
-      await prisma.storefront.create({ data: { type: 'MERCHANT', isPartner: true, isPublished: true, slug: `it-fc-${tag}`, title: 'IT' }, select: { id: true } })
+      await prisma.storefront.create({ data: { type: 'MERCHANT', ownerUserId: owner.id, isPartner: true, isPublished: true, slug: `it-fc-${tag}`, title: 'IT' }, select: { id: true } })
     ).id;
     restores.push(await pinConfig(prisma, 'food.chodeli_storefront_id', storefrontId));
     restores.push(await pinConfig(prisma, 'zones.hcm_excluded_wards', ['84_VN7925747']));
