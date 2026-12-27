@@ -12,9 +12,9 @@ import {
   type FeatureFlag,
 } from '@/lib/admin-feature-flags';
 import { useConfirm } from './confirm-dialog';
-import { BTN_SECONDARY, INPUT_CLASS, Notice, TOUCH_H, ToneBadge } from './ui';
+import { BTN_LINK, BTN_SECONDARY, INPUT_CLASS, Notice, TOUCH_H, ToneBadge } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
-import { choiceValue, switchOn, type GrowthControl, type GrowthGroup } from '@/app/admin/growth-hub/growth-controls';
+import { choiceValue, POINT_GROUPS, switchOn, type GrowthControl, type GrowthGroup } from '@/app/admin/growth-hub/growth-controls';
 import { GrowthRows } from '@/app/admin/growth-hub/growth-hub-controls';
 
 /** Bỏ dấu và chữ hoa: gõ "tinh nang" hay "win-back" đều lọc ra cờ có chữ đó. */
@@ -73,9 +73,11 @@ export function FeatureFlagsCard({
       (!onlyOn || onlyOn.has(f.key) || isOn(f)) && (!needle || inWords(f, needle) || inKeys(f, needle)),
   );
   const extraItems = extraGroups.flatMap((g) => g.items);
-  const extraOn = (i: GrowthControl) => i.kind === 'switch' && switchOn(rows, i);
+  const extraOn = (i: GrowthControl) =>
+    i.kind === 'switch' ? switchOn(rows, i) : i.kind === 'choice' && !!rows && choiceValue(rows, i) !== i.fallback;
   const extraVisible = (i: GrowthControl) =>
     (!onlyOn || onlyOn.has(i.key) || extraOn(i)) && (!needle || fold(itemText(i)).includes(needle));
+  const elsewhere = filtering && onOpenPoints ? POINT_GROUPS.flatMap((g) => g.items).filter(extraVisible) : [];
   const shownCount = shown.length + extraItems.filter(extraVisible).length;
   const onKeys = [...FLAG_LIST.filter(isOn), ...extraItems.filter(extraOn)].map((f) => f.key);
   const baseId = useId();
@@ -159,7 +161,12 @@ export function FeatureFlagsCard({
           >{`${FEATURE_FLAGS.find((f) => f.key === failure.key)?.label ?? failure.key}: ${failure.text}`}</Notice>
         </div>
       )}
-      {filtering && shownCount === 0 && (
+      {elsewhere.length > 0 && (
+        <button type="button" data-flags-elsewhere onClick={onOpenPoints} className={`${BTN_LINK} mt-2 text-left text-xs`}>
+          Ở tab Điểm Xanh: {elsewhere.map((i) => i.label).join(', ')}
+        </button>
+      )}
+      {filtering && shownCount === 0 && elsewhere.length === 0 && (
         <p role="status" className="mt-3 text-sm text-stone-600">
           {needle
             ? `Không có tính năng nào khớp "${filter.trim()}"${onlyOn ? ' trong các tính năng đang bật' : ''}.`

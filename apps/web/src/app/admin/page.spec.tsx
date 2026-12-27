@@ -733,6 +733,10 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
   it('gõ tên khối cũ của Trung tâm tăng trưởng vào ô tìm rồi Enter: mở đúng tab của Cấu hình', async () => {
     const { container } = await mount();
     const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+    typeInto(search, 'phễu');
+    act(() => void search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await flush();
+    expect(window.location.search).toBe('?tab=reportFunnel');
     for (const [term, id] of [['miễn phí giao', 'diem-xanh'], ['trần điểm', 'diem-xanh'], ['hộ chiếu xanh', 'bat-tat-tinh-nang']] as const) {
       typeInto(search, term);
       act(() => void search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));

@@ -128,6 +128,27 @@ describe('các nhóm công tắc nằm trong Cấu hình', () => {
     expect(container.querySelector('[data-flags-count]')!.textContent).toBe(`Hiện ${on} tính năng`);
   });
 
+  it('công tắc nằm ở tab Điểm Xanh: tìm hoặc lọc "Đang bật" ở Bật/tắt có nút dẫn sang, không báo "không có tính năng"', async () => {
+    const { container } = setup(cfg({ 'commerce.gift_trial_enabled': true }));
+    await flush(8);
+    const link = () => container.querySelector<HTMLButtonElement>('[data-flags-elsewhere]');
+    expect(link()).toBeNull();
+    click([...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent!.startsWith('Đang bật ('))!);
+    expect(link()!.textContent).toContain('Quà tặng dùng thử 0đ');
+    typeInto(search(container), 'qua tang dung thu');
+    expect(container.textContent).not.toContain('Không có tính năng nào khớp');
+    click(link()!);
+    await flush();
+    expect(window.location.hash).toBe('#diem-xanh');
+  });
+
+  it('"Đang bật" giữ nhóm Giao diện theo mùa khi đang chạy mùa khác mặc định', async () => {
+    const { container } = setup(cfg({ 'theme.seasonal': 'tet' }));
+    await flush(8);
+    click([...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent!.startsWith('Đang bật ('))!);
+    expect(group(container, 'season').hidden).toBe(false);
+  });
+
   it('không tải được cấu hình: báo lỗi, không có công tắc nào để bấm', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { status: 500, body: {} } }).fn));
     const r = render(<ConfigTab />);

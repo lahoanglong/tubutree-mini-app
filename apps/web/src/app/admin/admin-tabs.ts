@@ -135,7 +135,7 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Tổng quan',
     items: [
-      { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch phễu đổi rác gian lận đơn thứ hai 72 giờ' },
+      { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch đổi rác gian lận đơn thứ hai 72 giờ' },
       { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
       { k: 'reports', label: 'Báo cáo: Doanh thu', menu: 'Báo cáo', keywords: 'tổng quan chỉ số doanh thu đã thu sẵn sàng mở bán chiến dịch' },
       { k: 'reportFunnel', label: 'Báo cáo: Phễu mua', under: 'reports', keywords: 'phễu mua theo khu phễu đơn theo mảng hàng trung tâm tăng trưởng phễu chuyển đổi mua lần 2 game dẫn tới đơn tin nào ra đơn' },

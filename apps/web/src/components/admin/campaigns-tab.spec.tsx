@@ -180,6 +180,16 @@ describe('CampaignsTab: bật tắt và xoá', () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
+  it('bật chiến dịch đã qua ngày: hộp nói rõ bật cũng không hiện', async () => {
+    mocks.list.mockResolvedValue([row('d', { status: 'off', isActive: false, endAt: '2026-11-04T16:59:00.000Z' })]);
+    const c = await mount();
+    click(c.querySelector('button[aria-label="Bật chiến dịch Chiến dịch d"]'));
+    await flush(2);
+    expect(confirmDialog()!.textContent).toContain('Khung ngày đã qua');
+    expect(confirmDialog()!.textContent).not.toContain('Banner hiện ở');
+    answerConfirm(false);
+  });
+
   it('danh sách tải lại lúc hộp đang mở: vẫn gửi đúng chiều đã hỏi', async () => {
     const client = createQueryClient();
     mounted = render(<CampaignsTab />, client);

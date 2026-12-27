@@ -100,7 +100,9 @@ function CampaignRow({
     const ok = await confirm({
       title: next ? `Bật chiến dịch "${row.title}"?` : `Tắt chiến dịch "${row.title}"?`,
       message: next
-        ? `Banner hiện ở ${PLACEMENT_LABELS[row.placement]} trong khung ${formatVnRange(row.startAt, row.endAt)}.`
+        ? new Date(row.endAt).getTime() < Date.now()
+          ? `Khung ngày đã qua (${formatVnRange(row.startAt, row.endAt)}): bật cũng không hiện. Sửa ngày trước.`
+          : `Banner hiện ở ${PLACEMENT_LABELS[row.placement]} trong khung ${formatVnRange(row.startAt, row.endAt)}.`
         : 'Banner và trang chiến dịch ẩn với khách ngay. Sản phẩm và mã giảm giá gắn kèm được giữ nguyên.',
       confirmLabel: next ? 'Bật' : 'Tắt',
       tone: next ? 'default' : 'danger',
