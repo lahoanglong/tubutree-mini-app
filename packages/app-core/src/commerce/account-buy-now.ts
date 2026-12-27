@@ -1,4 +1,4 @@
-import { isAddRejected } from '../api/cart-add-key';
+import { CART_KEY_HOLD_MS, isAddRejected } from '../api/cart-add-key';
 
 /**
  * "Mua ngay" của khách đã đăng nhập (web và Mini App), cùng luật với giỏ khách của web (`buyNowGuestLine`): Back từ thanh toán rồi bấm lại thì thay phần
@@ -10,8 +10,11 @@ interface Bought {
   before: number;
   /** Tổng của dòng sau lần mua. Có hai số khi lần đổi số chưa rõ kết quả (mất mạng): số nào cũng là do "Mua ngay" ghi. */
   totals: number[];
-  /** Đã gửi Hoàn tác mà chưa biết id dòng mới: nhận dòng theo số lượng. */
-  undoing?: boolean;
+  /**
+   * Giờ gửi Hoàn tác mà chưa biết id dòng mới: trong `CART_KEY_HOLD_MS` nhận dòng theo số lượng. Quá hạn thì so id như thường, vì dòng cùng số lượng lúc đó
+   * có thể là món khách mua lại hoặc thêm từ Yêu thích.
+   */
+  undoneAt?: number;
 }
 export interface AccountCartLine {
   id: string;
@@ -60,7 +63,8 @@ function save(variationId: string, bought: Bought | null): void {
   }
 }
 
-const matches = (l: AccountCartLine, b: Bought | undefined): b is Bought => b !== undefined && (b.line === l.id || b.undoing === true) && b.totals.includes(l.quantity) && l.quantity > b.before;
+const undoIsRecent = (b: Bought): boolean => b.undoneAt !== undefined && Math.abs(Date.now() - b.undoneAt) <= CART_KEY_HOLD_MS;
+const matches = (l: AccountCartLine, b: Bought | undefined): b is Bought => b !== undefined && (b.line === l.id || undoIsRecent(b)) && b.totals.includes(l.quantity) && l.quantity > b.before;
 const lineOf = (cart: AccountCart, variationId: string) => cart.items?.find((l) => l.variationId === variationId);
 
 /** Khách bấm "Thêm vào giỏ" hoặc đổi số ở giỏ: từ đây phần đang có là của khách, "Mua ngay" sau không được thay. */
@@ -95,9 +99,9 @@ async function addBackBought<C extends AccountCart>(removed: AccountCartLine, ad
   const id = removed.variationId;
   const bought = readAll().get(id);
   if (!matches(removed, bought)) return addBack();
-  save(id, { line: removed.id, before: bought.before, totals: [removed.quantity], undoing: true });
+  save(id, { line: removed.id, before: bought.before, totals: [removed.quantity], undoneAt: Date.now() });
   // Mất dấu nghĩa là trong lúc chờ khách đã tự thêm món: món là của khách.
-  const stillOurs = () => readAll().get(id)?.undoing === true;
+  const stillOurs = () => readAll().get(id)?.undoneAt !== undefined;
   try {
     const cart = await addBack();
     const line = lineOf(cart, id);

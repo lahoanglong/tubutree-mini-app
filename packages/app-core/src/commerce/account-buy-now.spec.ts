@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetCartAddKey, resetCartAddKeys, withCartAddKey } from '../api/cart-add-key';
+import { CART_KEY_HOLD_MS, forgetCartAddKey, resetCartAddKeys, withCartAddKey } from '../api/cart-add-key';
 import {
   accountBuyNow,
   forgetAccountBuyNow,
@@ -157,6 +157,24 @@ describe('xoá món rồi Hoàn tác', () => {
     expect(s.qty()).toBe(1);
     answer();
     await undo;
+  });
+
+  it('mất trả lời Hoàn tác, lâu sau khách mua lại đúng số cũ bằng lối khác: "Mua ngay" 1 cộng thêm, không ghi đè', async () => {
+    const s = server(0);
+    await accountBuyNow(s.api, 'v1', 3);
+    const removed = s.cart().items[0]!;
+    s.remove();
+    await expect(restoreAccountBuyNow(removed, () => Promise.reject(new Error('timeout')))).rejects.toThrow('timeout');
+    await s.api.addToCart('v1', 3);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + CART_KEY_HOLD_MS + 1);
+    try {
+      expect(own(s.cart())).toEqual([3]);
+      await accountBuyNow(s.api, 'v1', 1);
+      expect(s.qty()).toBe(4);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('khách tự thêm món khi Hoàn tác chưa trả lời: món là của khách', async () => {
