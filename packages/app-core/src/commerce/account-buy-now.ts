@@ -1,3 +1,5 @@
+import { isAddRejected } from '../api/cart-add-key';
+
 /**
  * "Mua ngay" của khách đã đăng nhập (web và Mini App), cùng luật với giỏ khách của web (`buyNowGuestLine`): Back từ thanh toán rồi bấm lại thì thay phần
  * lần trước đã thêm, không cộng nữa; phần khách tự thêm giữ nguyên. Máy chủ chỉ biết tổng của dòng nên máy khách nhớ dòng nào, trước khi mua có bao nhiêu,
@@ -8,6 +10,8 @@ interface Bought {
   before: number;
   /** Tổng của dòng sau lần mua. Có hai số khi lần đổi số chưa rõ kết quả (mất mạng): số nào cũng là do "Mua ngay" ghi. */
   totals: number[];
+  /** Đã gửi Hoàn tác mà chưa biết id dòng mới: nhận dòng theo số lượng. */
+  undoing?: boolean;
 }
 export interface AccountCartLine {
   id: string;
@@ -56,7 +60,7 @@ function save(variationId: string, bought: Bought | null): void {
   }
 }
 
-const matches = (l: AccountCartLine, b: Bought | undefined): b is Bought => b !== undefined && b.line === l.id && b.totals.includes(l.quantity) && l.quantity > b.before;
+const matches = (l: AccountCartLine, b: Bought | undefined): b is Bought => b !== undefined && (b.line === l.id || b.undoing === true) && b.totals.includes(l.quantity) && l.quantity > b.before;
 const lineOf = (cart: AccountCart, variationId: string) => cart.items?.find((l) => l.variationId === variationId);
 
 /** Khách bấm "Thêm vào giỏ" hoặc đổi số ở giỏ: từ đây phần đang có là của khách, "Mua ngay" sau không được thay. */
@@ -69,11 +73,44 @@ export function rememberAccountBuyNow(line: AccountCartLine, before: number): vo
   save(line.variationId, line.quantity > before ? { line: line.id, before, totals: [line.quantity] } : null);
 }
 
-/** Khách xoá món rồi Hoàn tác: máy chủ tạo dòng mới nên phần nhớ theo id cũ không khớp nữa. Món trở lại đúng số cũ thì nhớ tiếp theo dòng mới. */
-export function restoreAccountBuyNow(removed: AccountCartLine, cart: AccountCart): void {
-  const bought = readAll().get(removed.variationId);
-  const line = lineOf(cart, removed.variationId);
-  if (line && line.quantity === removed.quantity && matches(removed, bought)) rememberAccountBuyNow(line, bought.before);
+/** Lệnh Hoàn tác đang bay theo phân loại: "Mua ngay" chờ nó xong, không thì đọc giỏ lúc món chưa trở lại. */
+const undosInFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Khách xoá món rồi Hoàn tác (`addBack` gửi lệnh thêm lại): máy chủ tạo dòng mới nên phần nhớ theo id cũ không khớp nữa. Món trở lại đúng số cũ thì nhớ
+ * tiếp theo dòng mới. Đánh dấu trước khi gửi, vì khách có thể rời hoặc tải lại trang trước khi máy chủ trả lời.
+ */
+export async function restoreAccountBuyNow<C extends AccountCart>(removed: AccountCartLine, addBack: () => Promise<C>): Promise<C> {
+  const id = removed.variationId;
+  const undo = addBackBought(removed, addBack);
+  undosInFlight.set(id, undo);
+  try {
+    return await undo;
+  } finally {
+    if (undosInFlight.get(id) === undo) undosInFlight.delete(id);
+  }
+}
+
+async function addBackBought<C extends AccountCart>(removed: AccountCartLine, addBack: () => Promise<C>): Promise<C> {
+  const id = removed.variationId;
+  const bought = readAll().get(id);
+  if (!matches(removed, bought)) return addBack();
+  save(id, { line: removed.id, before: bought.before, totals: [removed.quantity], undoing: true });
+  // Mất dấu nghĩa là trong lúc chờ khách đã tự thêm món: món là của khách.
+  const stillOurs = () => readAll().get(id)?.undoing === true;
+  try {
+    const cart = await addBack();
+    const line = lineOf(cart, id);
+    if (stillOurs()) {
+      if (line?.quantity === removed.quantity) rememberAccountBuyNow(line, bought.before);
+      else forgetAccountBuyNow(id);
+    }
+    return cart;
+  } catch (err) {
+    // Mất mạng hay hết giờ chờ thì giữ dấu: máy chủ có thể đã thêm lại món.
+    if (isAddRejected(err) && stillOurs()) forgetAccountBuyNow(id);
+    throw err;
+  }
 }
 
 /** Giỏ như trước lần "Mua ngay" gần nhất của các phân loại `ids` (như `linesBeforeBuyNow` của giỏ khách): tiền và ghi chú của "Mua ngay" tính trên giỏ này. */
@@ -91,15 +128,17 @@ export function linesBeforeAccountBuyNow<T extends AccountCartLine>(lines: reado
 
 /** Đưa món "Mua ngay" vào giỏ và trả giỏ mới. Chỉ lần bấm lại mới tốn thêm một lần đọc giỏ: giỏ trong bộ nhớ trang có thể cũ, ghi theo nó là đè số khách vừa sửa. */
 export async function accountBuyNow<C extends AccountCart>(api: AccountCartApi<C>, variationId: string, quantity: number): Promise<C> {
+  await undosInFlight.get(variationId)?.catch(() => undefined);
   const bought = readAll().get(variationId);
   if (bought) {
     const cart = await api.getCart();
     const line = lineOf(cart, variationId);
     if (line && matches(line, bought)) {
+      const mine = { line: line.id, before: bought.before };
       const total = bought.before + quantity;
-      if (total !== line.quantity) save(variationId, { ...bought, totals: [line.quantity, total] });
+      if (total !== line.quantity) save(variationId, { ...mine, totals: [line.quantity, total] });
       const next = total === line.quantity ? cart : await api.updateCartItem(line.id, total);
-      save(variationId, { ...bought, totals: [total] });
+      save(variationId, { ...mine, totals: [total] });
       return next;
     }
   }

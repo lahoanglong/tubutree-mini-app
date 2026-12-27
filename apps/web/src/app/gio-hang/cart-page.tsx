@@ -539,10 +539,9 @@ export default function CartPage() {
     }
     setRemovedLine(null);
     const cmd = cartWrite.begin();
-    addToCart(line.variationId, line.quantity)
+    restoreAccountBuyNow(line, () => addToCart(line.variationId, line.quantity))
       .then((c) => {
         if (viaKeyboard) restoreFocus.current = { variationId: line.variationId };
-        restoreAccountBuyNow(line, c);
         cartWrite.write(cmd, c);
       })
       .catch((e: unknown) => {

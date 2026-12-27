@@ -47,12 +47,13 @@ const NO_ITEM = 'API chưa có sản phẩm một phân loại còn hàng';
 
 const guestCartConfig = (api: MockApi) => api.get('/config/public', { ...publicConfig(), webGuestCartEnabled: true, webGuestCheckoutEnabled: true });
 
-async function setup(api: MockApi, item: Item, detail: object | null): Promise<World> {
+/** `heldAnswer`: món đã vào giỏ máy chủ, trả lời của lệnh thêm chờ tới khi lời hứa này xong. */
+async function setup(api: MockApi, item: Item, detail: object | null, heldAnswer: () => Promise<void> | null = () => null): Promise<World> {
   const w = new World();
   install(api, w);
   const seen = new Set<string>();
   let nextId = 1;
-  api.post('/cart/items', ({ call }) => {
+  api.post('/cart/items', async ({ call }) => {
     const b = call.body as { variationId: string; quantity: number };
     if (b.variationId !== item.variationId) return reply(404, { statusCode: 404, message: 'Không tìm thấy biến thể.' });
     const key = call.headers['idempotency-key'];
@@ -61,6 +62,7 @@ async function setup(api: MockApi, item: Item, detail: object | null): Promise<W
     const line = w.lines.find((l) => l.variationId === b.variationId);
     if (line) line.qty += b.quantity;
     else w.lines.push({ id: `line-${nextId++}`, variationId: item.variationId, slug: item.slug, name: item.name, unit: item.unit, qty: b.quantity });
+    await heldAnswer();
     return w.cart();
   });
   api.delete('/cart/items/:id', ({ params }) => {
@@ -100,6 +102,17 @@ async function buyBackBuy(page: Page, button: ReturnType<typeof buyOnPdp>): Prom
   await buy(page, button);
 }
 
+const removeOnCart = (page: Page) => page.getByRole('button', { name: new RegExp(`^(Xo[áa]|Bỏ) .*${FLASH_ITEM.name}`) }).first();
+
+/** Mở giỏ, xoá món rồi Hoàn tác. Xong là máy chủ đã thêm lại món; trang có thể chưa nhận trả lời. */
+async function removeThenUndo(page: Page, w: World): Promise<void> {
+  await page.goto(routes().cart);
+  await removeOnCart(page).click();
+  await expect.poll(() => quantity(w, FLASH_ITEM)).toBe(0);
+  await page.getByRole('button', { name: 'Hoàn tác' }).first().click();
+  await expect.poll(() => quantity(w, FLASH_ITEM)).toBe(1);
+}
+
 const quantity = (w: World, item: Item) => w.lines.filter((l) => l.variationId === item.variationId).reduce((n, l) => n + l.qty, 0);
 const guestQuantity = (page: Page) => page.evaluate((k) => (JSON.parse(localStorage.getItem(k) ?? '[]') as { quantity: number }[]).map((l) => l.quantity), GUEST_CART_KEY);
 /** Phiên khôi phục xong mới bấm: chỉ khách đã đăng nhập mới gọi hai đường này. */
@@ -132,12 +145,26 @@ test.describe('Mua ngay, Back, Mua ngay lại', () => {
     await page.goto(routes().flash);
     await signedIn(api);
     await buy(page, buyOnFlash(page));
-    await page.goto(routes().cart);
-    await page.getByRole('button', { name: new RegExp(`^(Xo[áa]|Bỏ) .*${FLASH_ITEM.name}`) }).first().click();
-    await expect.poll(() => quantity(w, FLASH_ITEM)).toBe(0);
-    await page.getByRole('button', { name: 'Hoàn tác' }).first().click();
-    await expect.poll(() => quantity(w, FLASH_ITEM)).toBe(1);
+    await removeThenUndo(page, w);
+    await expect(removeOnCart(page)).toBeVisible();
     await page.goto(routes().flash);
+    await buy(page, buyOnFlash(page));
+    expect(quantity(w, FLASH_ITEM)).toBe(1);
+  });
+
+  test('Hoàn tác rồi rời giỏ trước khi máy chủ trả lời, Mua ngay lại: giỏ vẫn 1', async ({ page, api }) => {
+    let held: Promise<void> | null = null;
+    const w = await setup(api, FLASH_ITEM, null, () => held);
+    await webSession(page);
+    await page.goto(routes().flash);
+    await signedIn(api);
+    await buy(page, buyOnFlash(page));
+    let answer = () => {};
+    held = new Promise<void>((r) => (answer = r));
+    await removeThenUndo(page, w);
+    held = null;
+    await page.goto(routes().flash);
+    answer();
     await buy(page, buyOnFlash(page));
     expect(quantity(w, FLASH_ITEM)).toBe(1);
   });

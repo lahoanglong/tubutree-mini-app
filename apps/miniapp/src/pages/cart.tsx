@@ -568,9 +568,8 @@ export default function CartPage() {
     const line = removed;
     setRemoved(null);
     if (undoTimer.current) clearTimeout(undoTimer.current);
-    addToCart(line.variationId, line.quantity)
+    restoreAccountBuyNow(line, () => addToCart(line.variationId, line.quantity))
       .then((c) => {
-        restoreAccountBuyNow(line, c);
         queryClient.setQueryData(cartKey(), c);
       })
       .catch((e: unknown) => {

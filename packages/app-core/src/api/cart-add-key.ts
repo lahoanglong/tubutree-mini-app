@@ -13,6 +13,7 @@ export const CART_KEY_HOLD_MS = 2 * 60 * 1000;
 
 /** Máy chủ đã trả lời là không thêm. Lỗi khác (mất mạng, hết giờ, 401, 429, 5xx) thì lần trước có thể đã vào giỏ. */
 const REJECTED = new Set([400, 404, 409, 422]);
+export const isAddRejected = (err: unknown): boolean => REJECTED.has(errorStatus(err) ?? 0);
 
 const held = new Map<string, { key: string; at: number }>();
 
@@ -57,7 +58,7 @@ async function sendKeyed<T>(content: string, send: Send<T>, gone: (res: T) => bo
   try {
     res = await send({ 'Idempotency-Key': key });
   } catch (err) {
-    if (!REJECTED.has(errorStatus(err) ?? 0)) held.set(content, { key, at: Date.now() });
+    if (!isAddRejected(err)) held.set(content, { key, at: Date.now() });
     throw err;
   }
   // Lần trước đã vào giỏ, rồi khách xoá món hoặc đặt đơn xong: máy chủ thấy khoá cũ nên không thêm, mà khách đang muốn thêm.

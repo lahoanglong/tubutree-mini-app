@@ -105,18 +105,73 @@ describe('xoá món rồi Hoàn tác', () => {
     await accountBuyNow(s.api, 'v1', 1);
     const removed = s.cart().items[0]!;
     s.remove();
-    restoreAccountBuyNow(removed, await s.api.addToCart('v1', 1));
+    await restoreAccountBuyNow(removed, () => s.api.addToCart('v1', 1));
     await accountBuyNow(s.api, 'v1', 1);
     expect(s.qty()).toBe(1);
   });
 
-  it('dòng xoá không phải dòng đã nhớ, hoặc món trở lại với số khác: không nhận là phần "Mua ngay"', () => {
+  it('dòng xoá không phải dòng đã nhớ, hoặc món trở lại với số khác: không nhận là phần "Mua ngay"', async () => {
     rememberAccountBuyNow({ id: 'l1', variationId: 'v1', quantity: 1 }, 0);
     const back = (quantity: number): Cart => ({ items: [{ id: 'l2', variationId: 'v1', quantity }] });
-    restoreAccountBuyNow({ id: 'khac', variationId: 'v1', quantity: 1 }, back(1));
+    await restoreAccountBuyNow({ id: 'khac', variationId: 'v1', quantity: 1 }, async () => back(1));
     expect(own(back(1))).toEqual([1]);
-    restoreAccountBuyNow({ id: 'l1', variationId: 'v1', quantity: 1 }, back(2));
+    await restoreAccountBuyNow({ id: 'l1', variationId: 'v1', quantity: 1 }, async () => back(2));
     expect(own(back(2))).toEqual([2]);
+  });
+
+  /** "Mua ngay" rồi xoá, rồi Hoàn tác: máy chủ đã thêm lại món, trả lời chỉ về khi gọi `answer`. */
+  async function undoInFlight(had = 0) {
+    const s = server(had);
+    await accountBuyNow(s.api, 'v1', 1);
+    const removed = s.cart().items[0]!;
+    s.remove();
+    let answer = () => {};
+    const answered = new Promise<void>((r) => (answer = r));
+    const undo = restoreAccountBuyNow(removed, async () => {
+      const cart = await s.api.addToCart('v1', removed.quantity);
+      await answered;
+      return cart;
+    });
+    await vi.waitFor(() => expect(s.qty()).toBe(removed.quantity));
+    return { s, undo, answer };
+  }
+
+  it('"Mua ngay" khi Hoàn tác chưa trả lời: chờ rồi vẫn ra 1; khách có 2 từ trước thì vẫn 3', async () => {
+    for (const [had, want] of [[0, 1], [2, 3]] as const) {
+      stored.clear();
+      const { s, undo, answer } = await undoInFlight(had);
+      const buy = accountBuyNow(s.api, 'v1', 1);
+      answer();
+      await Promise.all([undo, buy]);
+      expect(s.qty()).toBe(want);
+    }
+  });
+
+  it('tải lại trang khi Hoàn tác chưa trả lời: "Mua ngay" sau đó vẫn ra 1, bấm thêm nữa vẫn 1', async () => {
+    const { s, undo, answer } = await undoInFlight();
+    vi.resetModules();
+    const reloaded = await import('./account-buy-now');
+    await reloaded.accountBuyNow(s.api, 'v1', 1);
+    expect(s.qty()).toBe(1);
+    await reloaded.accountBuyNow(s.api, 'v1', 1);
+    expect(s.qty()).toBe(1);
+    answer();
+    await undo;
+  });
+
+  it('khách tự thêm món khi Hoàn tác chưa trả lời: món là của khách', async () => {
+    const { s, undo, answer } = await undoInFlight();
+    forgetAccountBuyNow('v1');
+    answer();
+    await undo;
+    expect(own(s.cart())).toEqual([1]);
+  });
+
+  it('máy chủ từ chối Hoàn tác: lỗi về tới nơi gọi, món khách thêm sau đó là của khách', async () => {
+    rememberAccountBuyNow({ id: 'l1', variationId: 'v1', quantity: 1 }, 0);
+    const refused = Object.assign(new Error('hết hàng'), { status: 409 });
+    await expect(restoreAccountBuyNow({ id: 'l1', variationId: 'v1', quantity: 1 }, () => Promise.reject(refused))).rejects.toBe(refused);
+    expect(own({ items: [{ id: 'l2', variationId: 'v1', quantity: 1 }] })).toEqual([1]);
   });
 });
 
