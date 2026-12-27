@@ -35,6 +35,10 @@ const AI_OK = { enabled: true, providerInUse: 'x', selectedProvider: null, model
 const PRICE_OK = { thresholdVnd: 1000, scanned: 10, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 };
 const CAMPAIGN_OK = { coupons: [{ code: 'MAU', status: 'expired', startAt: '2026-12-01T00:00:00Z', endAt: '2026-12-13T00:00:00Z', usedCount: 1, usageLimit: null }], combos: [{ title: 'Combo mẫu', pct: 10, status: 'active' }], priceAnomalies: PRICE_OK, ai: AI_OK };
 const ZONES_OK = { ready: true, internalPreviewUserCount: 1, flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: true, internalPreviewEnabled: false }, lights: [{ key: 'a', label: 'Đèn mẫu', ok: true, detail: 'ổn' }] };
+const GROWTH = {
+  generatedAt: '2026-10-18T00:00:00Z', days: 30, sinceDay: '2026-09-19', funnel: { rows: [], sessions: { web: 0, miniapp: 0, total: 0 } }, repeat: { newBuyers: 0, newBuyersWithSecond: 0, buyers: 0, returningBuyers: 0 },
+  games: { players: 0, buyers: 0, byGame: [] }, daily: [], referralFirstOrder: { rewarded: 0, blocked: { SELF: 0, PHONE: 0, ZALO: 0, ADDRESS: 0, IP: 0 } }, referralShares: { share: 0, copy: 0 }, remarketing: null,
+};
 
 const OWNER = null;
 
@@ -64,7 +68,7 @@ beforeEach(() => {
   m.retention.mockResolvedValue({ generatedAt: '2026-10-18T00:00:00Z', days: 30, orders: { orders: 0, customers: 0, returningCustomers: 0, returningOrders: 0, returningOrdersWithVoucher: 0, newOrders: 0, newOrdersWithVoucher: 0, couponDiscountTotal: 0, truncated: false }, memberPricing: { enabled: false, cartsWithAutoCoupon: 0 }, refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 }, topVouchers: [] });
   m.advisor.mockResolvedValue({ total: 0, ok: 0, fallback: 0, latencyP95Ms: null, latencySamples: 0, since: '2026-10-18T00:00:00Z', topSkus: [] });
   m.retentionDaily.mockResolvedValue([]);
-  m.apiFetch.mockImplementation((path: string) => Promise.resolve(path.includes('zone-funnel') ? { hcmOnly: true, rows: [] } : []));
+  m.apiFetch.mockImplementation((path: string) => Promise.resolve(path.includes('zone-funnel') ? { hcmOnly: true, rows: [] } : path.includes('growth/overview') ? GROWTH : []));
 });
 afterEach(() => {
   mounted.forEach((r) => r.unmount());
@@ -101,6 +105,13 @@ describe('Báo cáo: một mục, hàng tab', () => {
     for (const t of ['Khách mới hôm qua', 'Khách quay lại theo tháng mua đầu', 'Phễu mua theo ngày', 'Khách cũ và voucher']) expect(has(c, t), t).toBe(true);
     click(button(c, 'Mở Mã giảm giá')!);
     expect(onOpen).toHaveBeenCalledWith('coupons');
+  });
+
+  it('Khách quay lại: thẻ "Khách lâu không mua nhận mã" kèm cảnh báo vượt trần', async () => {
+    m.apiFetch.mockImplementation((path: string) => Promise.resolve(path.includes('winback-preview') ? { enabled: true, cap: 500, eligible: 1200, blockedByCap: true, days: 60, amount: 50000 } : []));
+    const c = await mount(OWNER, 'analytics');
+    expect(c.querySelector('[data-growth-winback]')!.textContent).toContain('trần 500 khách mỗi lượt');
+    expect(c.querySelector('[data-growth-winback] [role="alert"]')!.textContent).toContain('KHÔNG cấp mã nào');
   });
 
   it('Nguồn khách: bảng nguồn và AI tư vấn khách', async () => {
@@ -173,6 +184,20 @@ describe('Báo cáo: kỳ xem chọn một chỗ', () => {
     selectValue(period(c), '90');
     await flush();
     expect(m.retention).toHaveBeenLastCalledWith(90);
+  });
+
+  it('Phễu mua: phễu chuyển đổi theo kỳ 7, 30 ngày ở đầu trang; kỳ khác nói rõ, không gọi', async () => {
+    const c = await mount(OWNER, 'reportFunnel');
+    const calls = () => m.apiFetch.mock.calls.map((x) => x[0] as string).filter((u) => u.includes('growth/overview'));
+    expect(has(c, 'Phễu chuyển đổi và giữ chân')).toBe(true);
+    expect(calls()).toEqual(['/admin/growth/overview?days=30']);
+    selectValue(period(c), '7');
+    await flush();
+    expect(calls().at(-1)).toBe('/admin/growth/overview?days=7');
+    selectValue(period(c), '90');
+    await flush();
+    expect(has(c, 'Chọn 7 ngày hoặc 30 ngày')).toBe(true);
+    expect(calls()).toHaveLength(2);
   });
 
   it('Phễu mua: phễu theo khu theo kỳ 72 giờ, 7, 30 ngày; kỳ khác nói rõ, không hiện số của kỳ khác', async () => {
@@ -264,6 +289,10 @@ describe('Menu và link cũ', () => {
     expect(items).toContain('Báo cáo');
     expect(items).not.toContain('Tổng quan chỉ số');
     expect(items).not.toContain('Giữ chân khách & chỉ số chính');
+    expect(items).not.toContain('Trung tâm tăng trưởng');
+    expect(items[items.indexOf('Báo cáo') + 1]).toBe('Báo cáo tuần');
+    expect(searchTarget('reports', 'Trung tâm tăng trưởng', allowed)).toEqual({ tab: 'reportFunnel', section: null });
+    expect(searchTarget('reports', 'khách lâu không mua', allowed)).toEqual({ tab: 'analytics', section: null });
   });
 
   it('tên mục cũ gõ ở ô Tìm mục mở đúng tab', () => {
@@ -316,6 +345,7 @@ describe('Menu và link cũ', () => {
 
   it.each([
     ['?tab=dashboard', '?tab=reports'],
+    ['?tab=growth', '?tab=reportFunnel'],
     ['?tab=analytics', '?tab=analytics'],
     ['?tab=orders', '?tab=orders'],
   ])('%s mở %s', (from, search) => {

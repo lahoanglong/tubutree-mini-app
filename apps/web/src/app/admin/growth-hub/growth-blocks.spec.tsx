@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PURCHASE_FUNNEL_STEPS, type AdminGrowthOverviewDTO } from '@tubutree/shared-types';
 import { answerConfirm, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { ConfigRow } from '@/lib/admin-client';
-import type { AdminCampaignRow } from '@/lib/admin-campaigns-client';
-import { GrowthHubTab } from './growth-hub-tab';
+import { ConfigTab } from '../_tabs/config-tab';
+import { GrowthFunnel } from './growth-funnel';
 import { capLine, remarketingTable } from './growth-remarketing';
 
 let mounted: Rendered[] = [];
@@ -47,30 +47,10 @@ const overview = (days: 7 | 30): AdminGrowthOverviewDTO => ({
   },
 });
 
-const campaign = (o: Partial<AdminCampaignRow>): AdminCampaignRow => ({
-  id: 'c1',
-  slug: 'c1',
-  title: 'Tuần lễ xanh',
-  subtitle: null,
-  placement: 'HOME_TOP',
-  image: null,
-  linkType: 'CAMPAIGN_PAGE',
-  linkValue: null,
-  audience: 'ALL',
-  startAt: '2026-11-10T00:00:00.000Z',
-  endAt: '2026-11-30T00:00:00.000Z',
-  sortOrder: 0,
-  isActive: true,
-  productCount: 2,
-  couponCount: 0,
-  status: 'live',
-  health: { blockers: 0, warnings: 0 },
-  ...o,
-});
-
-function setup(configRows: ConfigRow[], campaigns: AdminCampaignRow[] = [], week: AdminGrowthOverviewDTO = overview(7)) {
+/** Phễu ở tab Phễu mua (Báo cáo) và các nhóm công tắc ở tab Cấu hình, dựng cạnh nhau; `section` là tab của Cấu hình. */
+function setup(configRows: ConfigRow[], { week = overview(7), days = 7, section = '' }: { week?: AdminGrowthOverviewDTO; days?: 7 | 30 | null; section?: string } = {}) {
+  window.history.replaceState(null, '', `/admin?tab=config${section}`);
   const puts: { key: string; value: unknown }[] = [];
-  const patches: unknown[] = [];
   const api = mockFetch({
     '/admin/config': (init) => {
       if (init?.method === 'PUT') {
@@ -81,28 +61,84 @@ function setup(configRows: ConfigRow[], campaigns: AdminCampaignRow[] = [], week
     },
     '/admin/growth/overview?days=30': { body: overview(30) },
     '/admin/growth/overview': { body: week },
-    '/admin/campaigns': (init) => {
-      if (init?.method === 'PATCH') {
-        patches.push(JSON.parse(String(init.body)));
-        return { body: {} };
-      }
-      return { body: campaigns };
-    },
   });
   vi.stubGlobal('fetch', vi.fn(api.fn));
-  const onOpenConfig = vi.fn();
-  const onOpenCampaigns = vi.fn();
-  const r = render(<GrowthHubTab onOpenConfig={onOpenConfig} onOpenCampaigns={onOpenCampaigns} />);
+  const r = render(
+    <>
+      <GrowthFunnel days={days} />
+      <ConfigTab />
+    </>,
+  );
   mounted.push(r);
-  return { ...r, puts, patches, calls: api.calls, onOpenConfig, onOpenCampaigns };
+  return { ...r, puts, calls: api.calls };
 }
+const POINTS = { section: '#diem-xanh' };
 
 const sw = (root: ParentNode, label: string) => root.querySelector<HTMLButtonElement>(`button[role="switch"][aria-label="${label}"]`)!;
 const row = (root: ParentNode, key: string) => root.querySelector<HTMLElement>(`[data-growth-key="${key}"]`)!;
 const input = (root: ParentNode, label: string) => root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
 const saveBtn = (root: ParentNode, key: string) => row(root, key).querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
-describe('GrowthHubTab', () => {
+const group = (root: ParentNode, id: string) => root.querySelector<HTMLElement>(`[data-growth-group="${id}"]`)!;
+const search = (root: ParentNode) => root.querySelector<HTMLInputElement>('input[aria-label="Lọc tính năng"]');
+
+describe('các nhóm công tắc nằm trong Cấu hình', () => {
+  it('Bật/tắt có ba nhóm gập sẵn như các nhóm cờ khác; Điểm Xanh có trần điểm và kinh tế đơn hàng', async () => {
+    const { container } = setup(cfg({ 'game.mini.enabled': true, 'game.mini.match.enabled': true, 'theme.seasonal': 'tet' }));
+    await flush(8);
+    const heads = [...container.querySelectorAll('[data-growth-group]')].map((g) => g.querySelector('h3 button')!);
+    expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
+    expect(heads[0]!.textContent).toContain('Game và Vườn Xanh');
+    expect(heads[0]!.textContent).toContain('Đang bật 2/11');
+    expect(heads[1]!.textContent).toContain('Tết');
+    expect(row(container, 'game.mini.match.enabled').closest('[hidden]')).not.toBeNull();
+    click(heads[0]!);
+    expect(row(container, 'game.mini.match.enabled').closest('[hidden]')).toBeNull();
+
+    const points = setup([], POINTS);
+    await flush(8);
+    expect([...points.container.querySelectorAll('#diem-xanh [data-growth-group]')].map((g) => g.getAttribute('data-growth-group'))).toEqual(['caps', 'economy']);
+  });
+
+  it('ô tìm công tắc lọc cả ba nhóm; số đang gõ dở không mất khi lọc rồi xoá lọc', async () => {
+    const { container } = setup([]);
+    await flush(8);
+    const field = input(container, 'Thưởng người mời khi bạn được mời mua đơn thứ 2');
+    typeInto(field, '7000');
+    typeInto(search(container), 'ghep san pham voi cong dung');
+    expect(group(container, 'games').hidden).toBe(false);
+    expect(row(container, 'game.mini.match.enabled').closest('[hidden]')).toBeNull();
+    expect(row(container, 'game.mini.origin.enabled').hidden).toBe(true);
+    expect(group(container, 'growth').hidden).toBe(true);
+    expect(container.querySelector('[data-flags-count]')!.textContent).toBe('Hiện 1 tính năng');
+    typeInto(search(container), '');
+    expect(input(container, 'Thưởng người mời khi bạn được mời mua đơn thứ 2').value).toBe('7000');
+  });
+
+  it('"Đang bật (n)" tính cả công tắc của ba nhóm và chỉ giữ công tắc đang bật', async () => {
+    const { container } = setup(cfg({ 'game.mini.enabled': true }));
+    await flush(8);
+    const btn = [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent!.startsWith('Đang bật ('))!;
+    const on = Number(/\d+/.exec(btn.textContent!)![0]);
+    expect(on).toBe([...container.querySelectorAll('[role="switch"][aria-checked="true"]')].length);
+    click(btn);
+    expect(row(container, 'game.mini.enabled').closest('[hidden]')).toBeNull();
+    expect(row(container, 'game.mini.match.enabled').hidden).toBe(true);
+    expect(group(container, 'season').hidden).toBe(true);
+    expect(container.querySelector('[data-flags-count]')!.textContent).toBe(`Hiện ${on} tính năng`);
+  });
+
+  it('không tải được cấu hình: báo lỗi, không có công tắc nào để bấm', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { status: 500, body: {} } }).fn));
+    const r = render(<ConfigTab />);
+    mounted.push(r);
+    await flush(8);
+    expect(r.container.textContent).toContain('Không tải được danh sách cấu hình.');
+    expect(r.container.querySelectorAll('[role="switch"]')).toHaveLength(0);
+  });
+});
+
+describe('phễu và từng công tắc', () => {
   it('phễu 7 ngày: thẻ số theo bước, % so với bước trước, mua lần 2, người chơi đặt đơn và bảng theo game', async () => {
     const { container, calls } = setup([]);
     await flush(8);
@@ -145,7 +181,7 @@ describe('GrowthHubTab', () => {
 
   it('đặt hàng không đăng nhập: số đơn đặt được, lượt chặn vì chung mạng và vì lý do khác; API cũ hoặc lỗi thì không có khối', async () => {
     const guestOrders = { placed: 1200, blocked: { NETWORK: 7, PHONE_OPEN: 2, PHONE_WINDOW: 0, DEVICE: 1, FILTER: 4 } };
-    const { container } = setup([], [], { ...overview(7), guestOrders });
+    const { container } = setup([], { week: { ...overview(7), guestOrders } });
     await flush(8);
     const box = container.querySelector<HTMLElement>('[data-guest-orders]')!;
     expect(box.querySelector('[data-guard="guest-placed"]')!.textContent).toBe('1.200');
@@ -156,7 +192,7 @@ describe('GrowthHubTab', () => {
 
     for (const week of [overview(7), { ...overview(7), guestOrders: null }]) {
       vi.unstubAllGlobals();
-      const old = setup([], [], week);
+      const old = setup([], { week });
       await flush(8);
       expect(old.container.textContent).toContain('Quay lại mua lần 2');
       expect(old.container.querySelector('[data-guest-orders]')).toBeNull();
@@ -182,7 +218,7 @@ describe('GrowthHubTab', () => {
   });
 
   it('Tin nào ra đơn: API báo null thì ghi chưa đọc được, phễu vẫn hiện; API cũ không trả khối thì không có bảng', async () => {
-    const failed = setup([], [], { ...overview(7), remarketing: null });
+    const failed = setup([], { week: { ...overview(7), remarketing: null } });
     await flush(8);
     expect(failed.container.querySelector('[data-remarketing-error]')!.textContent).toContain('Chưa đọc được số liệu tin nhắc');
     expect(failed.container.querySelector('[data-remarketing-row]')).toBeNull();
@@ -192,7 +228,7 @@ describe('GrowthHubTab', () => {
     vi.unstubAllGlobals();
 
     const { remarketing: _omit, ...old } = overview(7);
-    const legacy = setup([], [], old);
+    const legacy = setup([], { week: old });
     await flush(8);
     expect(legacy.container.textContent).toContain('Quay lại mua lần 2');
     expect(legacy.container.querySelector('[data-remarketing]')).toBeNull();
@@ -206,16 +242,19 @@ describe('GrowthHubTab', () => {
     expect(capLine(null)).toContain('đang tắt');
   });
 
-  it('chọn 30 ngày thì gọi lại với days=30 và vẽ 30 cột mỗi biểu đồ', async () => {
-    const { container, calls } = setup([]);
+  it('kỳ 30 ngày thì gọi days=30 và vẽ 30 cột mỗi biểu đồ', async () => {
+    const { container, calls } = setup([], { days: 30 });
     await flush(8);
-    const btn30 = [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent === '30 ngày')!;
-    click(btn30);
-    await flush(8);
-    expect(btn30.getAttribute('aria-pressed')).toBe('true');
     expect(calls.some((c) => c.url.includes('/admin/growth/overview?days=30'))).toBe(true);
     expect(container.querySelector('svg[role="img"]')!.querySelectorAll('title')).toHaveLength(30);
     expect(container.textContent).not.toContain('Kỳ 7 ngày còn ngắn');
+  });
+
+  it('kỳ không có số (null): nói rõ, không gọi API', async () => {
+    const { container, calls } = setup([], { days: null });
+    await flush(8);
+    expect(container.textContent).toContain('Chọn 7 ngày hoặc 30 ngày');
+    expect(calls.some((c) => c.url.includes('/admin/growth/overview'))).toBe(false);
   });
 
   it('bật một game hỏi xác nhận rồi PUT đúng khoá; game bật mà công tắc chung tắt thì báo "Chờ công tắc chung"', async () => {
@@ -277,12 +316,14 @@ describe('GrowthHubTab', () => {
   });
 
   it('khoá chưa có trên hệ thống (Căn Bếp Xanh, quà 0đ, thưởng đánh giá ảnh) bị khoá, không gửi ghi', async () => {
+    const points = setup(cfg({ 'game.mini.enabled': true }), POINTS);
+    await flush(8);
+    expect(input(points.container, 'Mốc mở quà tặng dùng thử 0đ').disabled).toBe(true);
+    expect(input(points.container, 'Thưởng đánh giá có ảnh thật (Góc Sống Xanh)').disabled).toBe(true);
     const { container, puts } = setup(cfg({ 'game.mini.enabled': true }));
     await flush(8);
     expect(sw(container, 'Căn Bếp Xanh').disabled).toBe(true);
     expect(row(container, 'game.mini.kitchen_swap.enabled').textContent).toContain('Chưa có trên hệ thống');
-    expect(input(container, 'Mốc mở quà tặng dùng thử 0đ').disabled).toBe(true);
-    expect(input(container, 'Thưởng đánh giá có ảnh thật (Góc Sống Xanh)').disabled).toBe(true);
     click(sw(container, 'Căn Bếp Xanh'));
     await flush();
     expect(confirmDialog()).toBeNull();
@@ -290,7 +331,7 @@ describe('GrowthHubTab', () => {
   });
 
   it('khoá đã có dòng thì mở: quà 0đ đang 299.000đ không báo lệch chuẩn', async () => {
-    const { container } = setup(cfg({ 'commerce.gift_trial_min_order': 299_000, 'reviews.photo_reward_points': 100 }));
+    const { container } = setup(cfg({ 'commerce.gift_trial_min_order': 299_000, 'reviews.photo_reward_points': 100 }), POINTS);
     await flush(8);
     expect(input(container, 'Mốc mở quà tặng dùng thử 0đ').disabled).toBe(false);
     expect(input(container, 'Mốc mở quà tặng dùng thử 0đ').value).toBe('299000');
@@ -299,7 +340,7 @@ describe('GrowthHubTab', () => {
   });
 
   it('mốc miễn phí giao lệch chuẩn: báo, điền mức chuẩn, xác nhận cũ → mới rồi PUT số nguyên', async () => {
-    const { container, puts } = setup(cfg({ 'shipping.free_threshold': 150_000 }));
+    const { container, puts } = setup(cfg({ 'shipping.free_threshold': 150_000 }), POINTS);
     await flush(8);
     const r = row(container, 'shipping.free_threshold');
     expect(r.textContent).toContain('Khác mức chuẩn 199.000đ');
@@ -317,7 +358,7 @@ describe('GrowthHubTab', () => {
   });
 
   it('trần dùng Điểm Xanh: hiện 20, chặn trên 20%, lưu 15% thành 0,15', async () => {
-    const { container, puts } = setup(cfg({ 'loyalty.max_redeem_pct': 0.2 }));
+    const { container, puts } = setup(cfg({ 'loyalty.max_redeem_pct': 0.2 }), POINTS);
     await flush(8);
     const field = input(container, 'Trần giảm voucher + Điểm Xanh mỗi đơn');
     expect(field.value).toBe('20');
@@ -344,12 +385,11 @@ describe('GrowthHubTab', () => {
             init?.method === 'PUT'
               ? { status: 400, body: { message: '"game.mini.points_daily_cap": phải là số nguyên 0–500 Điểm Xanh/ngày.' } }
               : { body: cfg({ 'game.mini.points_daily_cap': 100 }) },
-          '/admin/growth/overview': { body: overview(7) },
-          '/admin/campaigns': { body: [] },
         }).fn,
       ),
     );
-    const r = render(<GrowthHubTab />);
+    window.history.replaceState(null, '', '/admin?tab=config#diem-xanh');
+    const r = render(<ConfigTab />);
     mounted.push(r);
     const { container } = r;
     await flush(8);
@@ -364,37 +404,17 @@ describe('GrowthHubTab', () => {
     expect(rowEl.textContent).not.toContain('Đã lưu.');
   });
 
-  it('điểm danh ngày luôn bật, hiện tổng tuần và mở tab Cấu hình', async () => {
-    const { container, onOpenConfig } = setup(cfg({ 'loyalty.checkin_points': [10, 10, 10, 20, 20, 20, 50] }));
+  it('điểm danh ngày luôn bật, hiện tổng tuần và mở tab Điểm Xanh', async () => {
+    const { container } = setup(cfg({ 'loyalty.checkin_points': [10, 10, 10, 20, 20, 20, 50] }));
     await flush(8);
     const r = row(container, 'loyalty.checkin_points');
     expect(r.textContent).toContain('Luôn bật');
     expect(r.textContent).toContain('tổng 340 Điểm Xanh mỗi tuần');
     expect(r.textContent).toContain('Ngày 7 cộng thêm 200 Điểm Xanh và 1 lượt Vòng quay sự kiện');
     click([...r.querySelectorAll('button')].find((b) => b.textContent?.includes('Sửa bảng điểm'))!);
-    expect(onOpenConfig).toHaveBeenCalledTimes(1);
-  });
-
-  it('banner: chỉ hiện đang chạy, sắp chạy và đang tắt; tắt banner hỏi rồi PATCH isActive false; còn lỗi chặn thì không bật được', async () => {
-    const { container, patches, onOpenCampaigns } = setup([], [
-      campaign({ id: 'off1', title: 'Banner tắt', isActive: false, status: 'off', health: { blockers: 2, warnings: 0 } }),
-      campaign({ id: 'end1', title: 'Banner cũ', status: 'ended' }),
-      campaign({ id: 'live1', title: 'Tuần lễ xanh' }),
-    ]);
-    await flush(8);
-    const section = container.querySelector<HTMLElement>('[aria-labelledby="growth-banners-title"]')!;
-    const items = [...section.querySelectorAll('li')];
-    expect(items.map((li) => (li.textContent?.includes('Tuần lễ xanh') ? 'live' : li.textContent?.includes('Banner tắt') ? 'off' : '?'))).toEqual(['live', 'off']);
-    expect(section.textContent).not.toContain('Banner cũ');
-    const onBtn = [...items[1]!.querySelectorAll('button')].find((b) => b.textContent === 'Bật')!;
-    expect(onBtn.disabled).toBe(true);
-    click([...items[0]!.querySelectorAll('button')].find((b) => b.textContent === 'Tắt')!);
     await flush();
-    expect(confirmDialog()!.textContent).toContain('Tắt banner "Tuần lễ xanh"?');
-    answerConfirm(true);
-    await flush(8);
-    expect(patches).toEqual([{ isActive: false }]);
-    click([...section.querySelectorAll('button')].find((b) => b.textContent === 'Quản lý banner và chiến dịch')!);
-    expect(onOpenCampaigns).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#diem-xanh');
+    expect(container.querySelector<HTMLElement>('#diem-xanh')!.hidden).toBe(false);
+    expect(input(container, 'Điểm ngày 1').value).toBe('10');
   });
 });

@@ -75,7 +75,6 @@ const BundlesTab = lazyTab(() => import('@/components/admin/bundles-tab').then((
 const NotificationTemplatesTab = lazyTab(() => import('@/components/admin/notification-templates-tab').then((m) => m.NotificationTemplatesTab));
 const LaunchWatchTab = lazyTab(() => import('@/components/admin/launch-watch-tab').then((m) => m.LaunchWatchTab));
 const NoelMetricsTab = lazyTab(() => import('@/components/admin/noel-metrics-tab').then((m) => m.NoelMetricsTab));
-const GrowthHubTab = lazyTab(() => import('./growth-hub/growth-hub-tab').then((m) => m.GrowthHubTab));
 const CatalogQualityTab = lazyTab(() => import('./catalog-quality-tab').then((m) => m.CatalogQualityTab));
 const MerchShelvesTab = lazyTab(() => import('@/components/admin/merch-shelves/merch-shelves-tab').then((m) => m.MerchShelvesTab));
 const RefillPairsTab = lazyTab(() => import('@/components/admin/refill-pairs/refill-pairs-tab').then((m) => m.RefillPairsTab));
@@ -142,7 +141,6 @@ const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown>
   notificationTemplates: NotificationTemplatesTab,
   launchWatch: LaunchWatchTab,
   noel: NoelMetricsTab,
-  growth: GrowthHubTab,
   catalogQuality: CatalogQualityTab,
   merchShelves: MerchShelvesTab,
   refillPairs: RefillPairsTab,
@@ -178,7 +176,7 @@ export default function AdminPage() {
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
   // Chỉ hỏi sau khi có phiên: trước đó /me/loyalty/member-card trả 401 ở mỗi lần mở /admin (token chưa được làm mới xong).
   const posOffQ = useQuery({ queryKey: ['pos-credit-enabled'], queryFn: getPosCreditEnabled, staleTime: 60_000, enabled: status === 'authenticated' && role === 'STAFF' });
-  // Cấu hình công khai được máy chủ giữ đệm tới 5 phút: vừa bật mùa Noel ở Trung tâm tăng trưởng thì tab Noel có thể hiện chậm tới chừng đó.
+  // Cấu hình công khai được máy chủ giữ đệm tới 5 phút: vừa bật mùa Noel ở Cấu hình thì tab Noel có thể hiện chậm tới chừng đó.
   const publicCfg = usePublicConfig(undefined, { enabled: status === 'authenticated' && role === 'ADMIN' });
   const noel = noelTabState(role === 'ADMIN', role === 'ADMIN' && publicCfg.isPending, publicCfg.seasonalTheme);
   const accessQ = useQuery({
@@ -575,12 +573,6 @@ export default function AdminPage() {
           {active === 'notificationTemplates' && <NotificationTemplatesTab canEditAll={isAdmin} />}
           {active === 'launchWatch' && <LaunchWatchTab />}
           {active === 'noel' && noel === 'on' && <NoelMetricsTab />}
-          {active === 'growth' && (
-            <GrowthHubTab
-              onOpenConfig={allowed.has('config') ? () => openConfig('diem-xanh') : undefined}
-              onOpenCampaigns={allowed.has('campaigns') ? () => setTab('campaigns') : undefined}
-            />
-          )}
           {active === 'catalogQuality' && <CatalogQualityTab />}
           {active === 'merchShelves' && <MerchShelvesTab />}
           {active === 'refillPairs' && <RefillPairsTab />}

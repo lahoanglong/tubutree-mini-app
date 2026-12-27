@@ -31,7 +31,7 @@ export default function EcoFactsAdminPage() {
             <p>Mỗi dòng là một sự thật về bao bì hay giấy tờ của một sản phẩm, kèm link nguồn. Không ghi số khi chưa có nguồn.</p>
             <p>
               Chỉ dòng đã duyệt mới hiện cho khách. Trên thẻ và trang sản phẩm: khi công tắc &quot;Nhãn xanh có nguồn&quot; bật ở Cấu hình. Trong Hộ chiếu Xanh: khi công tắc
-              &quot;Hộ chiếu Xanh&quot; bật ở Trung tâm tăng trưởng.
+              &quot;Hộ chiếu Xanh&quot; cũng bật ở đó.
             </p>
           </HelpDrawerButton>
         </div>

@@ -611,7 +611,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(35);
+    expect(items).toHaveLength(34);
     expect(items.map(navLabel)).toContain('Đổi trả và hoàn tiền');
     for (const merged of ['Đổi / Trả', 'Hoàn tiền khách']) expect(items.map(navLabel)).not.toContain(merged);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
@@ -631,7 +631,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Cài đặt')).toEqual(['Sức khoẻ hệ thống']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
-    expect(group('Tổng quan')).toEqual(['Trung tâm tăng trưởng', 'Theo dõi 72h sau launch', 'Báo cáo']);
+    expect(group('Tổng quan')).toEqual(['Theo dõi 72h sau launch', 'Báo cáo']);
     expect(group('Nhân sự')).toEqual(['Nhân sự']);
     expect(group('Tổng quan')).toContain('Báo cáo');
     expect(group('Tổng quan')).toContain('Theo dõi 72h sau launch');
@@ -668,7 +668,10 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(labelsFor('phân quyền')).toContain('Nhân sự');
     expect(labelsFor('pos')).toContain('Tích điểm tại quầy');
     expect(labelsFor('cron')).toContain('Sức khoẻ hệ thống');
-    expect(labelsFor('phễu')).toContain('Trung tâm tăng trưởng');
+    expect(labelsFor('phễu')).toContain('Báo cáo');
+    expect(labelsFor('trung tâm tăng trưởng')).toContain('Báo cáo');
+    expect(labelsFor('banner')).toContain('Chiến dịch');
+    for (const term of ['giao diện theo mùa', 'hộ chiếu xanh', 'miễn phí giao', 'trần điểm']) expect(labelsFor(term), term).toContain('Cấu hình');
   });
 
   it('R70: gõ "cài đặt", "cờ", "bật tắt" hay "tính năng" rồi Enter mở Cấu hình (mục khớp đầu tiên), không mở mục khác', async () => {
@@ -709,15 +712,33 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(window.location.hash).toBe(`#${id}`);
   });
 
-  it('Trung tâm tăng trưởng: "Sửa bảng điểm 7 ngày ở Cấu hình" mở thẳng tab Điểm Xanh', async () => {
+  it('link cũ ?tab=growth mở Báo cáo, tab Phễu mua; kế toán không có tab đó thì về Doanh thu', async () => {
     window.history.replaceState(null, '', '/admin?tab=growth');
+    const { container, unmount } = await mount();
+    const selected = (c: HTMLElement) => c.querySelector('[role="tablist"][aria-label="Mục Báo cáo"] [aria-selected="true"]')?.textContent;
+    await waitFor(() => !!selected(container));
+    expect(selected(container)).toBe('Phễu mua');
+    expect(window.location.search).toBe('?tab=reportFunnel');
+    unmount();
+    mounted = mounted.filter((m) => m.container !== container);
+
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KE_TOAN'] };
+    window.history.replaceState(null, '', '/admin?tab=growth');
+    await mount();
+    await waitFor(() => window.location.search === '?tab=reports');
+    expect(window.location.search).toBe('?tab=reports');
+  });
+
+  it('gõ tên khối cũ của Trung tâm tăng trưởng vào ô tìm rồi Enter: mở đúng tab của Cấu hình', async () => {
     const { container } = await mount();
-    const find = () => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sửa bảng điểm 7 ngày ở Cấu hình');
-    await waitFor(() => !!find());
-    click(find()!);
-    await flush();
-    expect(window.location.search).toBe('?tab=config');
-    expect([...container.querySelectorAll('[role="tabpanel"]')].map((p) => p.id)).toEqual(['diem-xanh']);
+    const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+    for (const [term, id] of [['miễn phí giao', 'diem-xanh'], ['trần điểm', 'diem-xanh'], ['hộ chiếu xanh', 'bat-tat-tinh-nang']] as const) {
+      typeInto(search, term);
+      act(() => void search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+      await flush();
+      expect(window.location.search + window.location.hash, term).toBe(`?tab=config#${id}`);
+    }
   });
 
   it('tám lối của khối "Lối vào nhanh" cũ: gõ đúng tên cũ vào ô tìm rồi Enter vẫn tới đúng màn', async () => {
@@ -5767,12 +5788,12 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     }
   });
 
-  it('quản trị viên có lối vào "Báo cáo tuần" ngay sau "Trung tâm tăng trưởng"; nhân viên đủ mọi nhóm việc thì không', async () => {
+  it('quản trị viên có lối vào "Báo cáo tuần" ngay sau "Báo cáo"; nhân viên đủ mọi nhóm việc thì không', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Tổng quan"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows[rows.indexOf('Trung tâm tăng trưởng') + 1]).toBe('Báo cáo tuần');
+    expect(rows[rows.indexOf('Báo cáo') + 1]).toBe('Báo cáo tuần');
     expect(group.querySelector('a[data-nav-item="weeklyReport"]')!.getAttribute('href')).toBe('/admin/bao-cao-tuan');
 
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };

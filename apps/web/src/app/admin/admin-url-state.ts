@@ -53,12 +53,19 @@ export function readUrlState(userId?: string): { tab: Tab | null; recycling: Rec
   };
 }
 
-/** "Tổng quan chỉ số" (`?tab=dashboard`) đã gộp vào Báo cáo: link cũ đổi sang `reports` trước khi đọc URL. */
+/** Mục cũ đã gộp vào Báo cáo: "Tổng quan chỉ số" và "Trung tâm tăng trưởng" (màn đó mở đầu bằng phễu). */
+const LEGACY_REPORT_TABS = new Map<string | null, Tab>([
+  ['dashboard', 'reports'],
+  ['growth', 'reportFunnel'],
+]);
+
+/** Link cũ đổi sang tab mới trước khi đọc URL. */
 export function redirectLegacyReportLink() {
   if (typeof window === 'undefined') return;
   const sp = new URLSearchParams(window.location.search);
-  if (sp.get('tab') !== 'dashboard') return;
-  sp.set('tab', 'reports');
+  const to = LEGACY_REPORT_TABS.get(sp.get('tab'));
+  if (!to) return;
+  sp.set('tab', to);
   window.history.replaceState(null, '', `${window.location.pathname}?${sp.toString()}`);
 }
 

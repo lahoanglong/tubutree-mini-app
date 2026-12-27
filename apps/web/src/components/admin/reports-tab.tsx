@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { RetentionWindowDays, LaunchWatchWindow } from '@tubutree/shared-types';
+import type { GrowthWindowDays, RetentionWindowDays, LaunchWatchWindow } from '@tubutree/shared-types';
 import { addDaysKey, lastDaysRange, rangeError, vnMonthRange, vnTodayKey } from '@/lib/admin-reports';
 import type { SourceReportBy } from '@/lib/admin-reports-client';
 import type { ReportTab } from '@/app/admin/admin-tabs';
@@ -9,6 +9,8 @@ import { AdvisorStatsCard } from '@/app/admin/advisor-stats-card';
 import { AnalyticsTab } from '@/app/admin/analytics-tab';
 import { CampaignReadinessCard, type ReadinessTarget } from '@/app/admin/campaign-readiness-card';
 import { CustomerRetentionCard } from '@/app/admin/customer-retention-card';
+import { GrowthFunnel } from '@/app/admin/growth-hub/growth-funnel';
+import { GrowthWinback } from '@/app/admin/growth-hub/growth-winback';
 import { ZoneCheckoutFunnelCard } from '@/app/admin/zone-checkout-funnel-card';
 import { ZonesReadinessCard } from '@/app/admin/zones-readiness-card';
 import { ReportsRevenueSection } from './reports-revenue-section';
@@ -40,6 +42,7 @@ export interface ReportPeriod {
 
 const RETENTION_PRESETS: Partial<Record<PresetKey, RetentionWindowDays>> = { '7': 7, '30': 30, '90': 90 };
 const ZONE_WINDOWS: Partial<Record<PresetKey, LaunchWatchWindow>> = { '72h': 'h72', '7': 'd7', '30': 'd30' };
+const GROWTH_WINDOWS: Partial<Record<PresetKey, GrowthWindowDays>> = { '7': 7, '30': 30 };
 
 export type ReportsTarget = 'orders' | 'returns' | ReadinessTarget;
 
@@ -130,10 +133,20 @@ export function ReportsTab({
           <div hidden={!!orderError}>
             <ReportsVerticalSection range={range} />
           </div>
+          {isAdmin && <GrowthFunnel days={GROWTH_WINDOWS[preset] ?? null} />}
           {isAdmin && <ZoneCheckoutFunnelCard window={ZONE_WINDOWS[preset] ?? null} />}
         </>
       )}
-      {tab === 'analytics' && <AnalyticsTab periodCard={<CustomerRetentionCard days={retentionDays} onOpen={onOpen} />} />}
+      {tab === 'analytics' && (
+        <AnalyticsTab
+          periodCard={
+            <div className="space-y-4">
+              <GrowthWinback />
+              <CustomerRetentionCard days={retentionDays} onOpen={onOpen} />
+            </div>
+          }
+        />
+      )}
       {tab === 'reportSources' && (
         <>
           <div hidden={!!orderError}>
