@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeUrlState } from '@/app/admin/admin-url-state';
 import { OpsHealthTab } from './ops-health-tab';
 import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { launchWatchSample, launchWatchWithFraud, webhookReject } from '@/test-utils/fixtures/launch-watch';
 
 vi.mock('@/app/admin/gio-g/cockpit-board', () => ({ CockpitBoard: () => <div>bảng kiểm mở bán</div> }));
 vi.mock('@/app/admin/gio-g/pilot-orders-panel', () => ({ PilotOrdersPanel: () => <div>dọn đơn thử</div> }));
@@ -37,6 +38,7 @@ const mount = async (over: Record<string, unknown> = {}, props: { isAdmin?: bool
         '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
         '/admin/mss/order-events': { body: EVENTS },
         '/admin/mss/catalog': { body: CATALOG },
+        '/admin/analytics/launch-watch': { body: launchWatchSample() },
         ...over,
       }).fn,
     ),
@@ -56,7 +58,52 @@ describe('Sức khoẻ hệ thống: chỉ hiện chỗ lệch', () => {
     expect(c.textContent).toMatch(/Mọi thứ bình thường · kiểm lúc 10:00 26\/12\/2026/);
     expect(c.querySelector('table')).toBeNull();
     expect(c.querySelector('section')).toBeNull();
-    expect(tabNames(c)).toEqual(['Cần xem', 'Kết nối', 'Việc tự chạy', 'Đơn cần xử lý', 'Tốc độ', 'Mở bán']);
+    expect(tabNames(c)).toEqual(['Cần xem', 'Kết nối', 'Việc tự chạy', 'Đơn cần xử lý', 'Gian lận', 'Tốc độ', 'Mở bán']);
+  });
+
+  it('ô đỏ chống gian lận trong 72 giờ thành dòng ở Cần xem, bấm sang tab Gian lận; ô vàng và ô đỏ của kỳ dài hơn thì không', async () => {
+    const c = await mount({ '/admin/analytics/launch-watch': { body: launchWatchWithFraud() } });
+    const rows = [...c.querySelectorAll('[data-health-line]')];
+    expect(rows.map((r) => r.getAttribute('data-health-line'))).toEqual(['fraud.giftOrdersOverOne', 'fraud.giftOrdersBelowMin']);
+    expect(rows[0]!.textContent).toContain('1 đơn mang hơn 1 quà 0đ');
+    expect(rows[0]!.textContent).toContain('72 giờ qua');
+    await click(rows[0]!.querySelector('button')!);
+    expect(window.location.hash).toBe('#gian-lan');
+    expect(c.querySelectorAll('[data-level="red"]')).toHaveLength(2);
+    window.history.replaceState(null, '', '/admin');
+    const old = await mount({ '/admin/analytics/launch-watch': { body: launchWatchWithFraud('d30') } });
+    expect(old.textContent).toContain('Mọi thứ bình thường');
+  });
+
+  it('không đọc được số chống gian lận thì là dòng lỗi, không báo bình thường', async () => {
+    const c = await mount({ '/admin/analytics/launch-watch': { status: 500, body: { message: 'lỗi' } } });
+    expect(c.textContent).not.toContain('bình thường');
+    expect(c.querySelector('[data-health-line="fraud.read"]')!.textContent).toContain('Không đọc được số chống gian lận và webhook bị từ chối');
+  });
+
+  it('webhook bị từ chối: một dòng ở Cần xem dù API báo ở một hay cả hai nơi; chi tiết đứng đầu tab Kết nối', async () => {
+    const rejects = { '/admin/analytics/launch-watch': { body: launchWatchSample({ webhookRejects: { thresholdPerHour: 10, sources: [webhookReject('pancake', 52, 1234, true)] } }) } };
+    const both = await mount({ ...rejects, '/admin/ops/health': { body: { ...HEALTH, problems: [{ key: 'webhook_rejected.pancake', message: 'Webhook Pancake bị từ chối 52 lần' }] } } });
+    expect(both.querySelectorAll('[data-health-line="webhook_rejected.pancake"]')).toHaveLength(1);
+    const c = await mount(rejects);
+    const line = c.querySelector('[data-health-line="webhook_rejected.pancake"]')!;
+    await click(line.querySelector('button')!);
+    expect(window.location.hash).toBe('#ket-noi');
+    const block = c.querySelector('section[aria-label="Cảnh báo webhook"]')!;
+    expect(block.textContent).toContain('52 lần trong 1 giờ qua (24 giờ: 1.234)');
+    const next = [...c.querySelectorAll('section')].find((s) => s !== block)!;
+    expect(block.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Làm mới đọc lại cả số chống gian lận; không phải quản trị viên thì không gọi API đó', async () => {
+    const calls = () => vi.mocked(fetch).mock.calls.filter(([u]) => String(u).includes('launch-watch')).length;
+    const c = await mount();
+    expect(calls()).toBe(1);
+    await click(byText(c, 'button', 'Làm mới')!);
+    await flush();
+    expect(calls()).toBe(2);
+    await mount({}, { isAdmin: false });
+    expect(calls()).toBe(0);
   });
 
   it('có sự cố và việc tự chạy lỗi: mỗi thứ một dòng, bấm nút trên dòng sang đúng tab', async () => {

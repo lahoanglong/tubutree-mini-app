@@ -30,7 +30,7 @@ import { AdminNav } from '@/components/admin/admin-nav';
 import { InboxBadge, OpsInboxTab, type TabInboxKey, type TodayStatKey } from '@/components/admin/ops-inbox-tab';
 import { seedDealerClaimFilter, seedPayoutFilter } from '@/components/admin/inbox-filter-seeds';
 import { OpsInboxPoller } from '@/components/admin/use-ops-inbox';
-import { vnTodayKey } from '@/lib/admin-reports';
+import { lastDaysRange, vnTodayKey } from '@/lib/admin-reports';
 import type { WasteSeed } from '@/components/admin/waste-tab';
 import type { ExternalClaimsSeed } from '@/components/admin/external-claims-tab';
 import type { CommunityView } from '@/components/admin/community-moderation-tab';
@@ -73,8 +73,6 @@ const MerchantFulfilmentTab = lazyTab(() => import('@/components/admin/merchant-
 const CampaignsTab = lazyTab(() => import('@/components/admin/campaigns-tab').then((m) => m.CampaignsTab));
 const BundlesTab = lazyTab(() => import('@/components/admin/bundles-tab').then((m) => m.BundlesTab));
 const NotificationTemplatesTab = lazyTab(() => import('@/components/admin/notification-templates-tab').then((m) => m.NotificationTemplatesTab));
-const LaunchWatchTab = lazyTab(() => import('@/components/admin/launch-watch-tab').then((m) => m.LaunchWatchTab));
-const NoelMetricsTab = lazyTab(() => import('@/components/admin/noel-metrics-tab').then((m) => m.NoelMetricsTab));
 const CatalogQualityTab = lazyTab(() => import('./catalog-quality-tab').then((m) => m.CatalogQualityTab));
 const MerchShelvesTab = lazyTab(() => import('@/components/admin/merch-shelves/merch-shelves-tab').then((m) => m.MerchShelvesTab));
 const RefillPairsTab = lazyTab(() => import('@/components/admin/refill-pairs/refill-pairs-tab').then((m) => m.RefillPairsTab));
@@ -139,8 +137,6 @@ const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown>
   academy: AcademyTab,
   quickReplies: QuickReplyTab,
   notificationTemplates: NotificationTemplatesTab,
-  launchWatch: LaunchWatchTab,
-  noel: NoelMetricsTab,
   catalogQuality: CatalogQualityTab,
   merchShelves: MerchShelvesTab,
   refillPairs: RefillPairsTab,
@@ -148,6 +144,8 @@ const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown>
   reportFunnel: ReportsTab,
   analytics: ReportsTab,
   reportSources: ReportsTab,
+  reportWeekly: ReportsTab,
+  noel: ReportsTab,
 };
 const preloadTab = (k: Tab) => {
   // Tải trước hỏng (mất mạng) thì thôi: lúc bấm, tab tự tải lại và báo lỗi ở đúng chỗ.
@@ -185,7 +183,7 @@ export default function AdminPage() {
     enabled: status === 'authenticated' && role === 'STAFF',
   });
   useEffect(() => {
-    redirectLegacyReportLink();
+    if (redirectLegacyReportLink() === '72h') setReportPeriod({ preset: '72h', ...lastDaysRange(3) });
     const u = readUrlState();
     if (u.tab) setTabState(u.tab);
     if (u.recycling) setOrdersRecycling(u.recycling);
@@ -441,7 +439,8 @@ export default function AdminPage() {
 
   const isAdmin = role === 'ADMIN';
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
-  const groups = adminNavGroups(isAdmin ? adminTabs(noel, true) : allowed, isAdmin, accessQ.data?.staffPermissions ?? []);
+  const menuTabs = isAdmin ? adminTabs(noel, true) : allowed;
+  const groups = adminNavGroups(menuTabs, isAdmin,accessQ.data?.staffPermissions ?? []);
   const active: Tab = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
   const navItem = navItemOf(active, allowed);
   const partnerTabs = partnerTabsFor(allowed);
@@ -496,9 +495,9 @@ export default function AdminPage() {
           {navItem === 'staffRoster' && <StaffSectionTabs tab={active} onOpen={setTab} />}
           {partnerTabs.some((t) => t.k === active) && <PartnerTabs tabs={partnerTabs} active={active} onSelect={setTab} onRefresh={() => setPartnerRefreshes((n) => n + 1)} inboxEnabled={allowed.has('inbox')} />}
           <DealerTabs active={active} allowed={allowed} onSelect={setTab} inboxEnabled={allowed.has('inbox')} />
-          <ReportTabs active={active} allowed={allowed} onSelect={setTab} />
+          <ReportTabs active={active} allowed={menuTabs} onSelect={setTab} />
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
-          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
+          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={(section) => openSection('opsHealth', section ?? null)} isAdmin={isAdmin} callsWaitingGuests={!isAdmin && canReviewReturns}/>}
           {active === 'dealers' && <DealersTab />}
           {active === 'b2bInquiries' && <B2bInquiriesTab />}
           {active === 'dealerClaims' && <DealerClaimsTab canReview={isAdmin} />}
@@ -571,12 +570,10 @@ export default function AdminPage() {
           {active === 'academy' && <AcademyTab />}
           {active === 'quickReplies' && <QuickReplyTab />}
           {active === 'notificationTemplates' && <NotificationTemplatesTab canEditAll={isAdmin} />}
-          {active === 'launchWatch' && <LaunchWatchTab />}
-          {active === 'noel' && noel === 'on' && <NoelMetricsTab />}
           {active === 'catalogQuality' && <CatalogQualityTab />}
           {active === 'merchShelves' && <MerchShelvesTab />}
           {active === 'refillPairs' && <RefillPairsTab />}
-          {isReportTab(active) && <ReportsTab tab={active} period={reportPeriod} onPeriodChange={setReportPeriod} isAdmin={isAdmin} onOpen={setTab} />}
+          {isReportTab(active) && (active !== 'noel' || noel === 'on') && <ReportsTab tab={active} period={reportPeriod} onPeriodChange={setReportPeriod} isAdmin={isAdmin} onOpen={setTab} />}
           </TabErrorBoundary>
         </div>
       </div>

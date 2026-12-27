@@ -20,7 +20,7 @@ import { RemarketingAttribution } from './growth-remarketing';
 
 export const getGrowthOverview = (days: GrowthWindowDays) => apiFetch<AdminGrowthOverviewDTO>(`/admin/growth/overview?days=${days}`);
 
-/** Bốn bước của phễu chuyển đổi; bước "Bấm Đặt hàng" chỉ nằm ở bảng Theo dõi 72h. */
+/** Bốn bước của phễu chuyển đổi; bước "Bấm Đặt hàng" chỉ nằm ở bảng "Phễu mua" cùng tab. */
 export const GROWTH_FUNNEL_STEPS: ReadonlyArray<{ step: PurchaseFunnelStep; label: string }> = [
   { step: 'product_viewed', label: 'Xem sản phẩm' },
   { step: 'add_or_buy', label: 'Thêm giỏ' },

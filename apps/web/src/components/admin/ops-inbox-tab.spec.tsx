@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { INBOX_LABELS, InboxBadge, OpsInboxTab } from './ops-inbox-tab';
 import { click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { launchWatchSample, launchWatchWithFraud } from '@/test-utils/fixtures/launch-watch';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -20,9 +21,9 @@ const openCompare = (c: HTMLElement) => click(c.querySelector('button[aria-label
 
 describe('OpsInboxTab — thẻ dẫn sang Sức khoẻ hệ thống (QTUI-01)', () => {
   const health = (over: Record<string, unknown>) => ({ problems: [], cronJobs: [], ...over });
-  const stub = (h: unknown) =>
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/inbox': { body: { generatedAt: '2026-10-14T03:00:00.000Z', items: [] } }, '/admin/ops/health': { body: h }, '/admin/analytics/retention': { body: [] } }).fn));
-  const mount = async (onOpenHealth: () => void, isAdmin = true) => {
+  const stub = (h: unknown, launchWatch: { status?: number; body: unknown } = { body: launchWatchSample() }) =>
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/inbox': { body: { generatedAt: '2026-10-14T03:00:00.000Z', items: [] } }, '/admin/ops/health': { body: h }, '/admin/analytics/retention': { body: [] }, '/admin/analytics/launch-watch': launchWatch }).fn));
+  const mount = async (onOpenHealth: (section?: string) => void, isAdmin = true) => {
     const r = render(<OpsInboxTab onOpen={vi.fn()} onOpenHealth={onOpenHealth} isAdmin={isAdmin} />);
     mounted.push(r);
     await flush();
@@ -36,7 +37,27 @@ describe('OpsInboxTab — thẻ dẫn sang Sức khoẻ hệ thống (QTUI-01)',
     const card = c.querySelector<HTMLButtonElement>('[data-inbox-health]')!;
     expect(card.textContent).toContain('1 việc nền đang lỗi');
     click(card);
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls).toEqual([[]]);
+  });
+
+  it('có ô đỏ chống gian lận trong 72 giờ → thêm một dòng riêng, bấm vào thẳng tab Gian lận', async () => {
+    stub(health({ problems: [{ key: 'k', message: 'm' }] }), { body: launchWatchWithFraud() });
+    const open = vi.fn();
+    const c = await mount(open);
+    expect(c.querySelector('[data-inbox-health]')!.textContent).toBe('Hệ thống cần xem: 1 sự cố vượt ngưỡng');
+    const row = c.querySelector<HTMLButtonElement>('[data-inbox-fraud]')!;
+    expect(row.textContent).toBe('Chống gian lận: 2 ô đỏ trong 72 giờ qua');
+    click(row);
+    expect(open.mock.calls).toEqual([['gian-lan']]);
+  });
+
+  it('ô đỏ chống gian lận vẫn hiện khi không đọc được sức khoẻ; không đọc được số chống gian lận thì nói ra', async () => {
+    stub(null, { body: launchWatchWithFraud() });
+    expect((await mount(vi.fn())).querySelector('[data-inbox-fraud]')).not.toBeNull();
+    stub(health({}), { status: 500, body: { message: 'lỗi' } });
+    const c = await mount(vi.fn());
+    expect(c.querySelector('[data-inbox-fraud]')).toBeNull();
+    expect(c.textContent).toContain('Không đọc được số chống gian lận.');
   });
 
   it('có sự cố vượt ngưỡng → thẻ hiện số sự cố', async () => {
@@ -46,10 +67,12 @@ describe('OpsInboxTab — thẻ dẫn sang Sức khoẻ hệ thống (QTUI-01)',
   });
 
   it('mọi thứ ổn, hoặc không phải ADMIN → không có thẻ', async () => {
+    const any = '[data-inbox-health], [data-inbox-fraud]';
     stub(health({ cronJobs: [{ job: 'a', consecutiveFailures: 0 }] }));
-    expect((await mount(vi.fn())).querySelector('[data-inbox-health]')).toBeNull();
-    stub(health({ problems: [{ key: 'k', message: 'm' }] }));
-    expect((await mount(vi.fn(), false)).querySelector('[data-inbox-health]')).toBeNull();
+    expect((await mount(vi.fn())).querySelector(any)).toBeNull();
+    stub(health({ problems: [{ key: 'k', message: 'm' }] }), { body: launchWatchWithFraud() });
+    expect((await mount(vi.fn(), false)).querySelector(any)).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('launch-watch'))).toBe(false);
   });
 });
 
@@ -586,6 +609,7 @@ describe('OpsInboxTab — việc phải làm lên đầu', () => {
       '/admin/ops/health': { body: { problems: [{ key: 'k', message: 'm' }], cronJobs: [] } },
       '/admin/dashboard/today': { body: { orders: { today: 1, yesterday: 1, week: 1 }, revenue: { today: 0, yesterday: 0, week: 0 }, newUsers: { today: 0, yesterday: 0, week: 0 } } },
       '/admin/analytics/retention': { body: [] },
+      '/admin/analytics/launch-watch': { body: launchWatchSample() },
       '/admin/dashboard/command-center': {
         body: {
           generatedAt: '2026-12-26T03:00:00.000Z',

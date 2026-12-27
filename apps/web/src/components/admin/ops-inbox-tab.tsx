@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, CircleCheck } from 'lucide-react';
@@ -12,6 +12,8 @@ import { formatDateTime } from '@/lib/format-date';
 import { useRemaining } from '@/lib/use-remaining';
 import { seedDealerClaimFilter, seedPayoutFilter } from './inbox-filter-seeds';
 import { failingCronJobs } from './ops-health-crons';
+import type { HealthTab } from './ops-health-lines';
+import { redFraudAlerts, useLaunchWatch } from './use-launch-watch';
 import { useOpsInbox } from './use-ops-inbox';
 import { CampaignOpsCard } from './campaign-ops-card';
 import { CommandCenterCard } from './command-center-card';
@@ -130,6 +132,21 @@ export function PendingCount({ tab, n }: { tab: string; n: number }) {
 /** Số bán hàng trong ngày bấm được: mỗi số mở đúng màn xem chi tiết của nó. */
 export type TodayStatKey = 'orders' | 'revenue' | 'newUsers';
 
+function AlertRow({ onClick, children, ...mark }: { onClick: () => void; children: ReactNode; 'data-inbox-health'?: boolean; 'data-inbox-fraud'?: boolean }) {
+  return (
+    <button
+      type="button"
+      {...mark}
+      onClick={() => onClick()}
+      className="flex min-h-[44px] w-full items-center gap-3 rounded-card border border-danger-fg bg-danger-bg px-3 py-1 text-left text-sm text-danger-fg shadow-card"
+    >
+      <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />
+      <span className="min-w-0 flex-1 font-medium">{children}</span>
+      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+    </button>
+  );
+}
+
 /**
  * Dải dẫn sang Sức khoẻ hệ thống khi có sự cố vượt ngưỡng hoặc việc nền đang lỗi. Dùng cùng truy vấn với màn Sức khoẻ (chung
  * bộ nhớ đệm), chỉ ADMIN (API chỉ mở cho ADMIN). Bình thường thì ẩn, nên không đọc được phải nói ra: im lặng sẽ bị hiểu là không có sự cố.
@@ -143,21 +160,27 @@ function HealthNotice({ onOpen }: { onOpen: () => void }) {
   if (problems + crons === 0) return null;
   const parts = [problems > 0 ? `${problems} sự cố vượt ngưỡng` : '', crons > 0 ? `${crons} việc nền đang lỗi` : ''].filter(Boolean);
   return (
-    <button
-      type="button"
-      data-inbox-health
-      onClick={onOpen}
-      className="flex min-h-[44px] w-full items-center gap-3 rounded-card border border-danger-fg bg-danger-bg px-3 py-1 text-left text-sm text-danger-fg shadow-card"
-    >
-      <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />
-      <span className="min-w-0 flex-1 font-medium">Hệ thống cần xem: {parts.join(', ')}</span>
-      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
-    </button>
+    <AlertRow data-inbox-health onClick={onOpen}>
+      Hệ thống cần xem: {parts.join(', ')}
+    </AlertRow>
+  );
+}
+
+/** Dòng riêng khi có ô đỏ chống gian lận; bình thường ẩn, không đọc được thì nói ra như dòng trên. */
+function FraudNotice({ onOpen }: { onOpen: () => void }) {
+  const q = useLaunchWatch({ refetchInterval: 5 * 60_000 });
+  if (!q.data) return q.errorUpdateCount > 0 ? <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không đọc được số chống gian lận.</LoadError> : null;
+  const red = redFraudAlerts(q.data).length;
+  if (red === 0) return null;
+  return (
+    <AlertRow data-inbox-fraud onClick={onOpen}>
+      Chống gian lận: {red} ô đỏ trong 72 giờ qua
+    </AlertRow>
   );
 }
 
 /** Trang chủ quản trị "Hôm nay": sự cố hệ thống (nếu có), các việc đang chờ, rồi mới tới phần chỉ để xem của ADMIN (điều phối, bốn số trong ngày, đợt đang chạy). */
-export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin = false, callsWaitingGuests = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; isAdmin?: boolean; callsWaitingGuests?: boolean }) {
+export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin = false, callsWaitingGuests = false }: { onOpen: (key: TabInboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: (section?: HealthTab) => void; isAdmin?: boolean; callsWaitingGuests?: boolean }) {
   const onOpen = (key: TabInboxKey) => {
     seedPayoutFilter(PAYOUT_FILTER[key] ?? null);
     seedDealerClaimFilter(CLAIM_FILTER[key] ?? null);
@@ -166,7 +189,12 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin
   const [showEmpty, setShowEmpty] = useState(false);
   const q = useOpsInbox();
   // Hộp việc lỗi thường đi cùng sự cố hệ thống, nên dải này có mặt ở cả nhánh lỗi.
-  const health = isAdmin && onOpenHealth ? <HealthNotice key="health" onOpen={onOpenHealth} /> : null;
+  const health = isAdmin && onOpenHealth ? (
+    <Fragment key="health">
+      <HealthNotice onOpen={() => onOpenHealth()} />
+      <FraudNotice onOpen={() => onOpenHealth('gian-lan')} />
+    </Fragment>
+  ) : null;
   // Hộp việc tự làm mới mỗi phút; dựng lại khối này thì mất nút Hoàn tác của dòng vừa báo. Vì vậy nó giữ cùng `key` ở nhánh lỗi lẫn nhánh thường, và
   // đã lỗi một lần thì lượt tải lại ở nguyên nhánh lỗi, không về khung chờ (chưa có dữ liệu thì `isLoading` bật lại ở mỗi lượt).
   // Chỉ bật cho CSKH: họ không vào được Kế hoạch nhập hàng, nơi ADMIN và KHO thấy khối này.

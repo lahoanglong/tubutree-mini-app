@@ -8,8 +8,10 @@ export function ReportsHarness({
   tab: first = 'reports',
   perms = null,
   initialPeriod = null,
+  noel = 'off',
   onOpen = () => undefined,
 }: {
+  noel?: 'on' | 'off';
   tab?: ReportTab;
   perms?: readonly string[] | null;
   initialPeriod?: ReportPeriod | null;
@@ -17,7 +19,7 @@ export function ReportsHarness({
 }) {
   const [tab, setTab] = useState<Tab>(first);
   const [period, setPeriod] = useState(initialPeriod);
-  const allowed = perms === null ? adminTabs('off') : staffTabs(perms);
+  const allowed = perms === null ? adminTabs(noel) : staffTabs(perms);
   const active = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
   return (
     <>

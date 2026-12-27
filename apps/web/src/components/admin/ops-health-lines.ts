@@ -1,7 +1,7 @@
 import type { OpsHealth } from '@/lib/admin-client';
 import type { MssOpsCard } from '@/app/admin/mss-connection-card';
 
-export type HealthTab = 'can-xem' | 'ket-noi' | 'viec-tu-chay' | 'don-dang-ket' | 'toc-do' | 'mo-ban';
+export type HealthTab = 'can-xem' | 'ket-noi' | 'viec-tu-chay' | 'don-dang-ket' | 'gian-lan' | 'toc-do' | 'mo-ban';
 
 /** Một dòng lệch: `id` trùng khoá sự cố của API khi là cùng một chuyện, để không hiện hai lần. */
 export interface HealthLine {

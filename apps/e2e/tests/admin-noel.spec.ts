@@ -2,7 +2,7 @@ import { test, expect, publicConfig, type MockApi } from './support/mock-api';
 import type { NoelEconomyPeriod, NoelMetricsDTO } from '@tubutree/shared-types';
 
 /**
- * Admin: tab "Noel" (chỉ khi `theme.seasonal` = christmas, đọc qua `seasonalTheme` của /config/public). Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
+ * Admin: Báo cáo, tab "Theo mùa" (chỉ khi `theme.seasonal` = christmas, đọc qua `seasonalTheme` của /config/public). Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
  * Mở thẳng `/admin?tab=noel`; ảnh chụp 375px và 1280px nằm ở test-results (hoặc đường dẫn NOEL_SHOT_DIR).
  */
 
@@ -93,7 +93,8 @@ test.describe('Admin: tab Noel', () => {
     await page.goto('/admin?tab=noel');
 
     await expect(page.getByRole('heading', { name: 'Noel Xanh', level: 2 })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('navigation', { name: 'Mục quản trị' }).getByRole('button', { name: 'Noel' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Mục Báo cáo' }).getByRole('tab', { name: 'Theo mùa' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('navigation', { name: 'Mục quản trị' }).getByRole('button', { name: 'Noel' })).toHaveCount(0);
     const summary = page.getByLabel('Tóm tắt Noel');
     await expect(summary).toContainText('140 lượt · TB 20/ngày');
     await expect(summary).toContainText('8/40 khách');
@@ -127,7 +128,7 @@ test.describe('Admin: tab Noel', () => {
     await page.screenshot({ path: shotPath('noel-375.png'), fullPage: true });
   });
 
-  test('mùa Noel tắt: menu không có Noel, ?tab=noel rơi về tab đầu và không hiện tab Noel', async ({ page, api }) => {
+  test('mùa Noel tắt: Báo cáo không có tab Theo mùa, ?tab=noel rơi về tab đầu', async ({ page, api }) => {
     api.get('/config/public', publicConfig({ seasonalTheme: 'none' }));
     // Rơi về tab đầu (Hôm nay): các lời gọi của tab đó không thuộc phạm vi ca này.
     api.allowUnmocked('GET /admin/dashboard/today', 'GET /admin/analytics/retention-daily');
@@ -138,8 +139,12 @@ test.describe('Admin: tab Noel', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin?tab=noel');
     await expect(page.getByRole('navigation', { name: 'Mục quản trị' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('navigation', { name: 'Mục quản trị' }).getByRole('button', { name: 'Noel', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Noel Xanh', level: 2 })).toHaveCount(0);
+    api.allowUnmocked('GET /admin/reports/:a', 'GET /admin/growth/overview');
+    await page.goto('/admin?tab=reports');
+    const tabs = page.getByRole('tablist', { name: 'Mục Báo cáo' });
+    await expect(tabs.getByRole('tab', { name: 'Tuần' })).toBeVisible({ timeout: 15_000 });
+    await expect(tabs.getByRole('tab', { name: 'Theo mùa' })).toHaveCount(0);
     expect(noelCalls).toEqual([]);
   });
 });

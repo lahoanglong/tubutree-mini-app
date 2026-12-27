@@ -38,14 +38,13 @@ function navLabelsFromSource(): string[] {
 /** Mục gộp: bấm mục chỉ mở tab đầu; các tab còn lại gọi API riêng nên phải mở từng tab. */
 const MERGED: Record<string, { list: string; tabs: string[] }> = {
   'Sản phẩm': { list: 'Mục Sản phẩm', tabs: ['Danh mục', 'Cặp Refill'] },
-  'Báo cáo': { list: 'Mục Báo cáo', tabs: ['Phễu mua', 'Khách quay lại', 'Nguồn khách'] },
+  'Báo cáo': { list: 'Mục Báo cáo', tabs: ['Phễu mua', 'Khách quay lại', 'Nguồn khách', 'Tuần'] },
   'Đổi trả và hoàn tiền': { list: 'Đổi trả và hoàn tiền', tabs: ['Hoàn tiền khách'] },
   'Đại lý': { list: 'Mục Đại lý', tabs: ['Công nợ', 'Thưởng', 'Lịch sử giá'] },
   'Hoa hồng': { list: 'Mục Hoa hồng', tabs: ['Thuế'] },
   'Đối tác': { list: 'Mục Đối tác', tabs: ['Gian hàng', 'Đơn và đối soát', 'Nhãn hàng'] },
   'Nhân sự': { list: 'Mục Nhân sự', tabs: ['Duyệt ca', 'Đang trong ca', 'Lương'] },
 };
-const subTabs = (label: string) => MERGED[label]?.tabs ?? [];
 const subTab = (page: Page, label: string, name: string) => page.getByRole('tablist', { name: MERGED[label]!.list }).getByRole('tab', { name });
 
 /** Phản hồi 4xx/5xx của /api/admin/* được chấp nhận khi mở tab. Mỗi dòng phải có lý do; để trống = mọi lỗi đều làm test đỏ. */
@@ -66,10 +65,11 @@ function adminToken(): string {
 
 test.describe('Admin: mở mọi mục menu với API thật', () => {
   test.skip(!runnable, 'Cần web-gate.sh (API + DB tạm thật)');
-  // Mục "Noel" chỉ có khi `theme.seasonal` = christmas (w58-02); đọc đúng DB tạm để biết menu phải có mục này hay không.
+  // Tab "Theo mùa" của Báo cáo chỉ có khi `theme.seasonal` = christmas (w58-02); đọc đúng DB tạm để biết có phải mở tab này hay không.
   let noelOn = false;
+  const subTabs = (label: string) => [...(MERGED[label]?.tabs ?? []), ...(noelOn && label === 'Báo cáo' ? ['Theo mùa'] : [])];
   // "Cặp Refill" là tab con của Sản phẩm; mục menu riêng chỉ có ở nhân viên không mở được Sản phẩm.
-  const expectedNavLabels = () => navLabelsFromSource().filter((label) => (noelOn || label !== 'Noel') && label !== 'Cặp Refill');
+  const expectedNavLabels = () => navLabelsFromSource().filter((label) => label !== 'Cặp Refill');
 
   test.beforeAll(async () => {
     const prisma = prismaClient();

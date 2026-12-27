@@ -7,6 +7,8 @@ import { RefreshCw } from 'lucide-react';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { HealthOverview, HEALTH_TABS, useHealthTab } from './ops-health-overview';
 import type { HealthTab } from './ops-health-lines';
+import { FraudSection, WebhookRejectNotices } from './launch-watch-blocks';
+import { LAUNCH_WATCH_KEY } from './use-launch-watch';
 import { isPancakeForbiddenError } from '@tubutree/shared-types';
 import {
   dismissOpsWebhookEvent,
@@ -401,7 +403,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
   const healthTab = tab === 'ket-noi' || tab === 'viec-tu-chay' || tab === 'don-dang-ket' ? tab : null;
   const refresh = () => {
     void q.refetch();
-    for (const queryKey of [['admin', 'partner-b2c-failed-orders'], ['admin-mss-order-events'], ['admin-mss-catalog']]) {
+    for (const queryKey of [['admin', 'partner-b2c-failed-orders'], ['admin-mss-order-events'], ['admin-mss-catalog'], LAUNCH_WATCH_KEY]) {
       void qc.invalidateQueries({ queryKey });
     }
   };
@@ -543,7 +545,9 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
           onGo={setTab}
         />
       )}
-      {tab === 'don-dang-ket' && isAdmin && <PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
+      {tab === 'gian-lan' && <FraudSection />}
+      {tab === 'ket-noi' && isAdmin && <WebhookRejectNotices />}
+      {tab === 'don-dang-ket' && isAdmin &&<PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
       {q.data && healthTab && (
         <HealthBody
           section={healthTab}

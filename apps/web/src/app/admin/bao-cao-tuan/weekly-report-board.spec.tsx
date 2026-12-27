@@ -161,6 +161,23 @@ describe('WeeklyReportBoard', () => {
     expect(c.textContent).not.toContain('%');
   });
 
+  it('khối trống gộp vào một dòng, không dựng thẻ rỗng; số 0 cả hai tuần không chiếm ô', async () => {
+    const c = await mount(EMPTY);
+    expect(c.querySelectorAll('section')).toHaveLength(0);
+    expect(c.querySelector('[data-weekly-empty]')!.textContent).toBe(
+      'Chưa có số: Phiên, Xem sản phẩm, Thêm giỏ, Bắt đầu thanh toán, Đơn đã thu tiền, Đơn của khách mua lại, Rơi nhiều nhất, Khách từ đâu tới, Bài được bấm sản phẩm nhiều, Khách tìm không ra, Đơn huỷ theo lý do.',
+    );
+    const full = await mount();
+    expect(full.querySelector('[data-weekly-empty]')).toBeNull();
+    expect(full.querySelectorAll('section')).toHaveLength(5);
+  });
+
+  it('chưa có đơn đã thu tiền nhưng còn đơn chờ thu: ô đơn vẫn hiện', async () => {
+    const c = await mount({ ...EMPTY, pendingOrders: 2 });
+    expect(c.textContent).toContain('Còn 2 đơn chưa thu tiền');
+    expect(c.querySelector('[data-weekly-empty]')!.textContent).not.toContain('Đơn đã thu tiền');
+  });
+
   it('API lỗi: báo lỗi có nút Thử lại', async () => {
     const c = await mount({ message: 'x' }, 500);
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Thử lại');

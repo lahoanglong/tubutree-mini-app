@@ -31,8 +31,8 @@ export function PurchaseFunnelBlock({ win }: { win: keyof PurchaseFunnelDTO['win
   const q = useQuery({ queryKey: ['admin-purchase-funnel'], queryFn: getPurchaseFunnel });
   const w = q.data?.windows[win];
   return (
-    <section aria-label="Phễu mua">
-      <h3 className="text-base font-semibold text-stone-900">Phễu mua</h3>
+    <section aria-label="Phễu mua" className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
+      <h2 className="text-base font-semibold text-stone-900">Phễu mua</h2>
       <p className="mt-0.5 text-xs text-stone-500">
         Số phiên có từng bước (phiên đổi sau 30 phút không thao tác). Một phiên có thể bỏ qua bước trước, ví dụ Mua ngay ở Giờ vàng không qua trang sản phẩm.
         Khách bật Do Not Track trên web không được đếm. Cột Mini App chỉ có số từ bản Mini App có mã phiên; bản cũ còn trên Zalo không được đếm.

@@ -1,7 +1,7 @@
 import { test, expect, type MockApi } from './support/mock-api';
 
 /**
- * Admin `/admin/bao-cao-tuan` (chỉ đọc): sáu số so tuần trước, bước rơi nhiều nhất, nguồn, bài, cụm tìm không ra, nút chép tóm tắt. Kiểm ở 375px
+ * Admin: Báo cáo, tab "Tuần" (chỉ đọc), mở bằng link cũ `/admin/bao-cao-tuan`: sáu số so tuần trước, bước rơi nhiều nhất, nguồn, bài, cụm tìm không ra, nút chép tóm tắt. Kiểm ở 375px
  * và 1440px: không tràn ngang. Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB. Có VISUAL_DIR thì chụp cả trang.
  */
 const LOGIN = (role: 'ADMIN' | 'STAFF') => ({
@@ -68,6 +68,8 @@ for (const vp of [
     await page.goto('/admin/bao-cao-tuan');
     const main = page.locator('main');
     await expect(main).toContainText('28/12/2026 – 03/01/2027', { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/admin\?tab=reportWeekly$/);
+    await expect(page.getByRole('tab', { name: 'Tuần' })).toHaveAttribute('aria-selected', 'true');
     await expect(main.locator('section')).toHaveCount(5);
     await expect(main.getByRole('region', { name: 'Đơn huỷ theo lý do' }).getByRole('listitem')).toHaveText(['Hết hàng9 đơn', 'Sai giá hoặc sai thông tin món4 đơn', 'Không rõ2 đơn']);
     await expect(main).toContainText('mất 5.568 trên 6.310 phiên (88,2%)');
@@ -88,10 +90,14 @@ for (const vp of [
   });
 }
 
-test('bao-cao-tuan: nhân viên không xem được và trang không gọi số liệu', async ({ page, api }) => {
+test('bao-cao-tuan: nhân viên mở link cũ thì về tab của mình, không gọi số liệu tuần', async ({ page, api }) => {
   mockAdmin(api, 'STAFF');
+  api.get('/admin/ops/access', { staffPermissions: ['MARKETING'] });
+  api.allowUnmocked();
   await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
   await page.goto('/admin/bao-cao-tuan');
-  await expect(page.locator('main')).toContainText('Chỉ quản trị viên xem được trang này.', { timeout: 15_000 });
+  await expect(page.getByRole('navigation', { name: 'Mục quản trị' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Chép tóm tắt' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Tuần' })).toHaveCount(0);
   expect(api.calls.some((c) => c.path === '/admin/growth/weekly')).toBe(false);
 });
