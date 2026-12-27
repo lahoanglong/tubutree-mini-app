@@ -91,6 +91,20 @@ for (const vp of [
   });
 }
 
+for (const [link, tab, url] of [
+  ['/admin?tab=dashboard', 'Doanh thu', /\/admin\?tab=reports$/],
+  ['/admin?tab=growth', 'Phễu mua', /\/admin\?tab=reportFunnel$/],
+  ['/admin?tab=launchWatch', 'Phễu mua', /\/admin\?tab=reportFunnel$/],
+] as const) {
+  test(`link cũ ${link} mở Báo cáo, tab ${tab}`, async ({ page, api }) => {
+    mockAdmin(api);
+    await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+    await page.goto(link);
+    await expect(page.getByRole('tablist', { name: 'Mục Báo cáo' }).getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+    await expect(page).toHaveURL(url);
+  });
+}
+
 test('bao-cao-tuan: nhân viên mở link cũ thì về tab của mình, không gọi số liệu tuần', async ({ page, api }) => {
   mockAdmin(api, 'STAFF');
   api.get('/admin/ops/access', { staffPermissions: ['MARKETING'] });
