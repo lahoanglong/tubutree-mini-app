@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { miniPathForWebHref } from './article-link';
 
 describe('miniPathForWebHref', () => {
+  it('Chọn Chuẩn Xanh trên web mở thẳng /game/matcher, không qua đường cũ /eco-quiz', () => {
+    expect(miniPathForWebHref('/vuon-xanh/chon-chuan-xanh')).toBe('/game/matcher');
+  });
+
   it('đường dẫn gốc và link tubutree.com đổi sang route Mini theo route-map', () => {
     expect(miniPathForWebHref('/san-pham/nuoc-rua-chen')).toBe('/product/nuoc-rua-chen');
     expect(miniPathForWebHref('https://tubutree.com/san-pham/nuoc-rua-chen')).toBe('/product/nuoc-rua-chen');

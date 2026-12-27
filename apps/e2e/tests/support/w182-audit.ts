@@ -13,7 +13,7 @@ export const SHOTS = process.env.W182_SHOTS;
 export const PHASE = process.env.W182_PHASE ?? 'before';
 
 /** Màn quản trị/nhân sự/đối tác nặng và bí danh chuyển hướng: không phải màn mua sắm của khách. */
-const SKIPPED = new Set(['/admin', '/admin/community', '/staff', '/my-payroll', '/brand-owner', '/recycle/desk', '/feed/leaderboard', '/refill']);
+const SKIPPED = new Set(['/admin', '/admin/community', '/staff', '/my-payroll', '/brand-owner', '/recycle/desk', '/feed/leaderboard', '/refill', '/eco-quiz']);
 
 /** Màn chính của hành trình mua: guard chạy trên các màn này. */
 export const MAIN = new Set([

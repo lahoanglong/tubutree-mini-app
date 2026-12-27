@@ -114,7 +114,7 @@ export class CampaignAlertService {
       const lease = await RunLease.tryAcquire(this.prisma, `alert:campaign-watch:${alert.kind}`, CAMPAIGN_ALERT_COOLDOWN_MS);
       if (!lease) return;
       this.logger.warn(`[CẢNH BÁO 12.12] ${alert.detail}`);
-      const summary = opsAlertLine({ name: ALERT_TITLE, detail: alert.detail, where: OPS_WHERE.health, max: OPS_NOTICE_MAX - ALERT_TITLE.length - 2 });
+      const summary = opsAlertLine({ name: ALERT_TITLE, detail: alert.detail, where: alert.kind === 'SERVER_ERRORS' ? OPS_WHERE.tech : OPS_WHERE.orders, max: OPS_NOTICE_MAX - ALERT_TITLE.length - 2 });
       await notifyAdmins(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
         { template: 'OPS_HEALTH_ALERT', subject: `cảnh báo 12.12 (${alert.kind})`, data: () => ({ title: ALERT_TITLE, summary }) },
