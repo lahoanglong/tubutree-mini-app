@@ -161,12 +161,13 @@ describe('WeeklyReportBoard', () => {
     expect(c.textContent).not.toContain('%');
   });
 
-  it('khối trống gộp vào một dòng, không dựng thẻ rỗng; số 0 cả hai tuần không chiếm ô', async () => {
+  it('số 0 cả hai tuần và khối trống gộp thành hai câu, không dựng thẻ rỗng; số 0 không bị nói là chưa có số', async () => {
     const c = await mount(EMPTY);
     expect(c.querySelectorAll('section')).toHaveLength(0);
-    expect(c.querySelector('[data-weekly-empty]')!.textContent).toBe(
-      'Chưa có số: Phiên, Xem sản phẩm, Thêm giỏ, Bắt đầu thanh toán, Đơn đã thu tiền, Đơn của khách mua lại, Rơi nhiều nhất, Khách từ đâu tới, Bài được bấm sản phẩm nhiều, Khách tìm không ra, Đơn huỷ theo lý do.',
-    );
+    expect([...c.querySelectorAll('[data-weekly-empty] p')].map((p) => p.textContent)).toEqual([
+      'Bằng 0 cả hai tuần: Phiên, Xem sản phẩm, Thêm giỏ, Bắt đầu thanh toán, Đơn đã thu tiền, Đơn của khách mua lại.',
+      'Tuần này không có: bước rơi đủ dữ liệu để so, nguồn khách, lượt bấm sản phẩm từ bài viết, cụm tìm không ra, đơn bị huỷ.',
+    ]);
     const full = await mount();
     expect(full.querySelector('[data-weekly-empty]')).toBeNull();
     expect(full.querySelectorAll('section')).toHaveLength(5);

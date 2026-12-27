@@ -83,7 +83,7 @@ const TITLES = {
   cancelReasons: 'Đơn huỷ theo lý do',
 };
 
-/** Tab "Tuần" của Báo cáo: tuần đã đóng so với tuần trước. Khối và số bằng 0 ở cả hai tuần gộp vào một dòng cuối. */
+/** Tab "Tuần" của Báo cáo: tuần đã đóng so với tuần trước. Số bằng 0 cả hai tuần và khối trống gộp thành hai câu cuối. */
 export function WeeklyReportBoard() {
   const q = useQuery({ queryKey: ['admin-weekly-growth'], queryFn: getWeeklyGrowth, staleTime: 60_000 });
   const d = q.data;
@@ -93,13 +93,13 @@ export function WeeklyReportBoard() {
   const quiet = (m: WeeklyGrowthMetric) => m.current === 0 && m.previous === 0 && !(m.key === 'orders' && d.pendingOrders > 0);
   const kpis = d.metrics.filter((m) => !quiet(m));
   const hasSources = d.sources.length > 0 || d.unknownSourceSessions > 0;
-  const empty = [
-    ...d.metrics.filter(quiet).map((m) => METRIC_LABELS[m.key]),
-    !d.worstDrop && TITLES.drop,
-    !hasSources && TITLES.sources,
-    d.articles.length === 0 && TITLES.articles,
-    d.zeroResults.length === 0 && TITLES.zeroResults,
-    d.cancelReasons?.length === 0 && TITLES.cancelReasons,
+  const zeros = d.metrics.filter(quiet).map((m) => METRIC_LABELS[m.key]);
+  const none = [
+    !d.worstDrop && 'bước rơi đủ dữ liệu để so',
+    !hasSources && 'nguồn khách',
+    d.articles.length === 0 && 'lượt bấm sản phẩm từ bài viết',
+    d.zeroResults.length === 0 && 'cụm tìm không ra',
+    d.cancelReasons?.length === 0 && 'đơn bị huỷ',
   ].filter((t): t is string => !!t);
 
   return (
@@ -180,10 +180,11 @@ export function WeeklyReportBoard() {
         )}
       </div>
 
-      {empty.length > 0 && (
-        <p data-weekly-empty className="text-sm text-stone-600">
-          Chưa có số: {empty.join(', ')}.
-        </p>
+      {zeros.length + none.length > 0 && (
+        <div data-weekly-empty className="space-y-1 text-sm text-stone-600">
+          {zeros.length > 0 && <p>Bằng 0 cả hai tuần: {zeros.join(', ')}.</p>}
+          {none.length > 0 && <p>Tuần này không có: {none.join(', ')}.</p>}
+        </div>
       )}
     </div>
   );

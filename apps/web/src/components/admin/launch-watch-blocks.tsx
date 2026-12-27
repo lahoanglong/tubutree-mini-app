@@ -71,7 +71,7 @@ function RecycleTable({ window: w }: { window: LaunchWatchWindowDTO }) {
   return (
     <>
       <ScrollRegion label="Phễu Đổi rác theo bước">
-        <table className="w-full min-w-[460px] text-sm tabular-nums">
+        <table className="w-full text-sm sm:min-w-[460px] tabular-nums">
           <thead>
             <tr className="text-left text-stone-500">
               <th scope="col" className="py-1 pr-2 font-medium">Bước</th>

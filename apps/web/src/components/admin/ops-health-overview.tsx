@@ -63,7 +63,8 @@ function useSideLines(isAdmin: boolean): { lines: HealthLine[]; pending: boolean
   const partner = useQuery({ queryKey: ['admin', 'partner-b2c-failed-orders'], queryFn: getPartnerB2cFailedOrders, refetchInterval: 60_000, enabled: isAdmin });
   const events = useQuery({ queryKey: ['admin-mss-order-events'], queryFn: getMssOrderEvents, refetchInterval: 60_000, enabled: isAdmin });
   const catalog = useQuery({ queryKey: ['admin-mss-catalog'], queryFn: getMssCatalog, refetchInterval: 60_000, enabled: isAdmin });
-  const watch = useLaunchWatch({ refetchInterval: 60_000, enabled: isAdmin });
+  // API này quét nhiều bảng nên hỏi thưa hơn; webhook bị từ chối đã có trong /admin/ops/health mỗi phút.
+  const watch = useLaunchWatch({ refetchInterval: 5 * 60_000, enabled: isAdmin });
   const lines: HealthLine[] = [];
   const add = (id: string, text: string, go: HealthTab, detail?: string | null) => lines.push({ id, tone: 'warning', text, go, detail: detail ?? undefined });
   const rejected = partner.data?.orders?.length ?? 0;

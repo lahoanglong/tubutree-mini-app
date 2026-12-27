@@ -284,6 +284,9 @@ describe('Báo cáo: kỳ xem chọn một chỗ', () => {
     selectValue(period(c), '72h');
     await flush();
     expect(zoneCalls().at(-1)).toContain('window=h72');
+    // Phễu chuyển đổi và giữ chân không có số 72 giờ: một câu thay cho thẻ rỗng.
+    expect(c.querySelector('#growth-funnel-title')).toBeNull();
+    expect(c.textContent).toContain('Phễu chuyển đổi và giữ chân chỉ có ở kỳ 7 và 30 ngày.');
     selectValue(period(c), '90');
     await flush();
     expect(c.textContent!.match(/Chọn 72 giờ, 7 ngày hoặc 30 ngày/g)).toHaveLength(1);

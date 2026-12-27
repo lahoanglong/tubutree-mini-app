@@ -1,4 +1,4 @@
-import { test, expect, type MockApi } from './support/mock-api';
+import { EMPTY_LAUNCH_WATCH, test, expect, type MockApi } from './support/mock-api';
 
 /**
  * Tab Sức khoẻ hệ thống: mở ra chỉ có chỗ lệch; bình thường thì một câu và giờ kiểm, gọn trong một màn. Phần còn lại sau hàng tab;
@@ -128,6 +128,29 @@ for (const vp of SIZES) {
     await expect(page.getByRole('tab', { name: 'Kết nối' })).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
   });
 }
+
+test('webhook bị từ chối: một dòng ở Cần xem, bấm sang Kết nối thấy chi tiết ở đầu tab', async ({ page, api }) => {
+  await page.setViewportSize(SIZES[0]!);
+  mock(api);
+  api.get('/admin/analytics/launch-watch', {
+    ...EMPTY_LAUNCH_WATCH,
+    webhookRejects: {
+      thresholdPerHour: 10,
+      sources: [
+        { source: 'pancake', lastHour: 52, last24h: 600, peakPerHour: 52, lastAt: T, alert: true },
+        { source: 'gomdon', lastHour: 0, last24h: 0, peakPerHour: 0, lastAt: null, alert: false },
+      ],
+    },
+  });
+  await session(page);
+  await page.goto('/admin?tab=opsHealth');
+  await page.locator('[data-health-line="webhook_rejected.pancake"] button').click({ timeout: 60_000 });
+  const webhook = page.getByRole('region', { name: 'Cảnh báo webhook' });
+  await expect(webhook).toContainText('Webhook Pancake đang bị từ chối');
+  await expect(webhook).toContainText('52 lần trong 1 giờ qua (24 giờ: 600)');
+  await expect(webhook).not.toContainText('Gomdon');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
 
 test('nhân viên CSKH: không có mục Sức khoẻ hệ thống, link cũ Giờ G vẫn từ chối', async ({ page, api }) => {
   mock(api, { staff: true });

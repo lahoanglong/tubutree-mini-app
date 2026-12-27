@@ -48,7 +48,7 @@ const overview = (days: 7 | 30): AdminGrowthOverviewDTO => ({
 });
 
 /** Phễu ở tab Phễu mua (Báo cáo) và các nhóm công tắc ở tab Cấu hình, dựng cạnh nhau; `section` là tab của Cấu hình. */
-function setup(configRows: ConfigRow[], { week = overview(7), days = 7, section = '' }: { week?: AdminGrowthOverviewDTO; days?: 7 | 30 | null; section?: string } = {}) {
+function setup(configRows: ConfigRow[], { week = overview(7), days = 7, section = '' }: { week?: AdminGrowthOverviewDTO; days?: 7 | 30; section?: string } = {}) {
   window.history.replaceState(null, '', `/admin?tab=config${section}`);
   const puts: { key: string; value: unknown }[] = [];
   const api = mockFetch({
@@ -160,17 +160,18 @@ describe('các nhóm công tắc nằm trong Cấu hình', () => {
 });
 
 describe('phễu và từng công tắc', () => {
-  it('phễu 7 ngày: thẻ số theo bước, % so với bước trước, mua lần 2, người chơi đặt đơn và bảng theo game', async () => {
+  it('phễu 7 ngày: mỗi bước một thanh kèm % so với bước trước (không lặp thành thẻ), mua lần 2, người chơi đặt đơn và bảng theo game', async () => {
     const { container, calls } = setup([]);
     await flush(8);
     const text = container.textContent!;
     expect(calls.some((c) => c.url.includes('/admin/growth/overview?days=7'))).toBe(true);
-    expect(text).toContain('Xem sản phẩm');
-    expect(text).toContain('Thêm giỏ');
-    expect(text).toContain('Bắt đầu thanh toán');
-    expect(text).toContain('Đặt đơn thành công');
-    expect(text).toContain('25% so với bước trước');
-    expect(text).toContain('50% so với bước trước');
+    const bars = [...container.querySelectorAll('ol[aria-label="Phễu theo bước"] li')].map((li) => li.textContent!);
+    expect(bars).toHaveLength(4);
+    ['Xem sản phẩm', 'Thêm giỏ', 'Bắt đầu thanh toán', 'Đặt đơn thành công'].forEach((label, i) => expect(bars[i]).toContain(label));
+    expect(bars[1]).toContain('· 25%');
+    expect(bars[2]).toContain('· 40%');
+    expect(bars[3]).toContain('· 50%');
+    expect(text.split('Bắt đầu thanh toán')).toHaveLength(2);
     // Mua lần 2: 4/8 khách mua lần đầu; người chơi đặt đơn: 5/20.
     expect(text).toContain('Quay lại mua lần 2');
     expect(text).toContain('4/8 khách mua lần đầu');
@@ -269,13 +270,6 @@ describe('phễu và từng công tắc', () => {
     expect(calls.some((c) => c.url.includes('/admin/growth/overview?days=30'))).toBe(true);
     expect(container.querySelector('svg[role="img"]')!.querySelectorAll('title')).toHaveLength(30);
     expect(container.textContent).not.toContain('Kỳ 7 ngày còn ngắn');
-  });
-
-  it('kỳ không có số (null): nói rõ, không gọi API', async () => {
-    const { container, calls } = setup([], { days: null });
-    await flush(8);
-    expect(container.textContent).toContain('Chọn 7 ngày hoặc 30 ngày');
-    expect(calls.some((c) => c.url.includes('/admin/growth/overview'))).toBe(false);
   });
 
   it('bật một game hỏi xác nhận rồi PUT đúng khoá; game bật mà công tắc chung tắt thì báo "Chờ công tắc chung"', async () => {

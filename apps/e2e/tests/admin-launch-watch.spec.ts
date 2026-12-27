@@ -4,7 +4,7 @@ import { PURCHASE_FUNNEL_STEPS, RECYCLE_FUNNEL_STEPS, type LaunchWatchDTO, type 
 
 /**
  * Admin: sáu khối của màn "Theo dõi 72h" cũ ở chỗ mới. Hai phễu mua và Phễu Đổi rác ở Báo cáo, tab Phễu mua (link cũ `?tab=launchWatch` mở đúng kỳ
- * 72 giờ); đơn thứ hai ở tab Khách quay lại; chống gian lận và webhook bị từ chối ở Sức khoẻ hệ thống, có ô đỏ thì Hôm nay thêm một dòng.
+ * 72 giờ); đơn thứ hai ở tab Khách quay lại; chống gian lận ở Sức khoẻ hệ thống, có ô đỏ thì Hôm nay thêm một dòng; webhook bị từ chối kiểm ở admin-health-compact.
  * Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
  */
 
@@ -103,7 +103,7 @@ test.describe('Admin: sáu khối của màn 72 giờ cũ', () => {
     await expect(page.getByRole('region', { name: 'Khách đặt đơn thứ 2 trong 14 ngày' })).toContainText('3 / 8 khách', { timeout: 15_000 });
   });
 
-  test('có ô đỏ: Hôm nay thêm một dòng, bấm sang tab Gian lận; webhook bị từ chối ở tab Kết nối', async ({ page, api }) => {
+  test('có ô đỏ: Hôm nay thêm một dòng, bấm sang tab Gian lận', async ({ page, api }) => {
     api.get('/admin/analytics/launch-watch', RED);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin');
@@ -111,12 +111,6 @@ test.describe('Admin: sáu khối của màn 72 giờ cũ', () => {
     await expect(page).toHaveURL(/tab=opsHealth#gian-lan$/);
     await expect(page.getByRole('tab', { name: 'Gian lận' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('group', { name: 'Quà 0đ gắn đơn' })).toContainText('1 đơn mang hơn 1 quà 0đ');
-
-    await page.getByRole('tab', { name: 'Kết nối' }).click();
-    const webhook = page.getByRole('region', { name: 'Cảnh báo webhook' });
-    await expect(webhook).toContainText('Webhook Pancake đang bị từ chối');
-    await expect(webhook).toContainText('52 lần trong 1 giờ qua (24 giờ: 600)');
-    await expect(webhook).not.toContainText('Gomdon');
   });
 
   test('không có ô đỏ: Hôm nay không có dòng gian lận', async ({ page }) => {

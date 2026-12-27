@@ -86,7 +86,7 @@ function OwnerFunnels({ win, days }: { win: LaunchWatchWindow | null; days: Grow
   return (
     <div className="space-y-4">
       <PurchaseFunnelBlock win={win} />
-      <GrowthFunnel days={days} />
+      {days !== null && <GrowthFunnel days={days} />}
       <PurchaseFunnelSourceBlock win={win} />
       <ZoneCheckoutFunnelCard window={win} />
       <RecycleFunnel win={win} />
@@ -187,7 +187,7 @@ export function ReportsTab({
         <>
           <div hidden={!!orderError}>
             <ReportsVerticalSection range={range} />
-            {ownerFunnels && preset === '72h' && <p className="text-xs text-stone-600">Phễu đơn theo mảng đếm 3 ngày theo lịch, kể cả hôm nay.</p>}
+            {ownerFunnels && preset === '72h' && <p className="text-xs text-stone-600">Phễu đơn theo mảng đếm 3 ngày theo lịch, kể cả hôm nay. Phễu chuyển đổi và giữ chân chỉ có ở kỳ 7 và 30 ngày.</p>}
           </div>
           {ownerFunnels && <OwnerFunnels win={win} days={GROWTH_WINDOWS[preset] ?? null} />}
         </>

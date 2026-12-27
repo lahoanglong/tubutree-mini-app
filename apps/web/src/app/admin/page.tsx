@@ -440,7 +440,7 @@ export default function AdminPage() {
   const isAdmin = role === 'ADMIN';
   const allowed: ReadonlySet<Tab> = isAdmin ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
   const menuTabs = isAdmin ? adminTabs(noel, true) : allowed;
-  const groups = adminNavGroups(menuTabs, isAdmin,accessQ.data?.staffPermissions ?? []);
+  const groups = adminNavGroups(menuTabs, isAdmin, accessQ.data?.staffPermissions ?? []);
   const active: Tab = allowed.has(tab) ? tab : fallbackTab(tab, allowed);
   const navItem = navItemOf(active, allowed);
   const partnerTabs = partnerTabsFor(allowed);

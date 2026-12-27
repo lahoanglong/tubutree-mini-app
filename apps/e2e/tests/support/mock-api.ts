@@ -925,7 +925,7 @@ const EMPTY_LAUNCH_WINDOW: LaunchWatchWindowDTO = {
     freeShipRecycle: { orders: 0, users: 0, totalOrders: 0, shareOfOrdersPct: 0, withConfirmedWaste: 0 },
   },
 };
-const EMPTY_LAUNCH_WATCH: LaunchWatchDTO = {
+export const EMPTY_LAUNCH_WATCH: LaunchWatchDTO = {
   generatedAt: '2026-10-28T03:00:00.000Z',
   windows: { h72: EMPTY_LAUNCH_WINDOW, d7: EMPTY_LAUNCH_WINDOW, d30: EMPTY_LAUNCH_WINDOW },
   secondOrder: { windowDays: 14, matured: { customers: 0, withSecond: 0 }, pending: { customers: 0, withSecond: 0 } },

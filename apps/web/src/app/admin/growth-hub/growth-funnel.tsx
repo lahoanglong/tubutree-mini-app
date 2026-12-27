@@ -210,15 +210,7 @@ function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
   const viewToOrder = steps[3]!.pctOfFirst;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {steps.map((s, i) => (
-          <KpiCard
-            key={s.step}
-            label={s.label}
-            value={formatCount(s.total)}
-            sub={i === 0 ? `phiên, trên ${formatCount(data.funnel.sessions.total)} phiên` : `phiên, ${formatPct(s.pctOfPrev)} so với bước trước`}
-          />
-        ))}
+      <div className="grid grid-cols-2 gap-2">
         <KpiCard
           label="Quay lại mua lần 2"
           value={formatPct(secondPct)}
@@ -312,19 +304,17 @@ function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
   );
 }
 
-/** `days` lấy từ kỳ xem ở đầu mục Báo cáo; null = kỳ đang xem không có số của phễu này. */
-export function GrowthFunnel({ days }: { days: GrowthWindowDays | null }) {
-  const q = useQuery({ queryKey: ['admin-growth-overview', days], queryFn: () => getGrowthOverview(days!), enabled: days !== null });
+/** `days` lấy từ kỳ xem ở đầu mục Báo cáo. */
+export function GrowthFunnel({ days }: { days: GrowthWindowDays }) {
+  const q = useQuery({ queryKey: ['admin-growth-overview', days], queryFn: () => getGrowthOverview(days) });
   return (
     <section aria-labelledby="growth-funnel-title" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
       <h2 id="growth-funnel-title" className="font-display text-base font-semibold text-stone-900">Phễu chuyển đổi và giữ chân</h2>
       <p className="mt-0.5 text-xs text-stone-600">Không đếm khách bật Do Not Track. Đơn bỏ đơn huỷ, trả hàng và chờ thanh toán.</p>
       <div className="mt-3">
-        {days === null ? (
-          <p className="text-sm text-stone-700">Chọn 7 ngày hoặc 30 ngày để xem phễu này.</p>
-        ) : q.isLoading ? (
+        {q.isLoading ? (
           <>
-            <StatCardsSkeleton label="Đang tải chỉ số tăng trưởng" count={6} />
+            <StatCardsSkeleton label="Đang tải chỉ số tăng trưởng" count={2} />
             <div className="mt-3"><ListSkeleton label="Đang tải phễu" rows={2} className="h-24" /></div>
           </>
         ) : q.isError || !q.data ? (

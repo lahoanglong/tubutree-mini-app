@@ -53,6 +53,7 @@ const DATA = {
 function mockAdmin(api: MockApi, role: 'ADMIN' | 'STAFF' = 'ADMIN') {
   api.post('/auth/refresh', LOGIN(role));
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
+  api.get('/admin/customer-refunds', { data: [], meta: { page: 1, limit: 1, total: 0 } });
   api.get('/admin/growth/weekly', DATA);
 }
 
@@ -93,10 +94,11 @@ for (const vp of [
 test('bao-cao-tuan: nhân viên mở link cũ thì về tab của mình, không gọi số liệu tuần', async ({ page, api }) => {
   mockAdmin(api, 'STAFF');
   api.get('/admin/ops/access', { staffPermissions: ['MARKETING'] });
-  api.allowUnmocked();
+  api.get('/admin/reports/vertical-funnel', { range: { from: '2026-12-05', to: '2027-01-03', days: 30 }, verticals: [] });
   await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
   await page.goto('/admin/bao-cao-tuan');
-  await expect(page.getByRole('navigation', { name: 'Mục quản trị' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Phễu đơn theo mảng' })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => api.calls.some((c) => c.path === '/admin/reports/vertical-funnel')).toBe(true);
   await expect(page.getByRole('button', { name: 'Chép tóm tắt' })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Tuần' })).toHaveCount(0);
   expect(api.calls.some((c) => c.path === '/admin/growth/weekly')).toBe(false);

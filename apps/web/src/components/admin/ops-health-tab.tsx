@@ -547,7 +547,7 @@ export function OpsHealthTab({ onOpenOrder, isAdmin = true, partnerFailedFirst =
       )}
       {tab === 'gian-lan' && <FraudSection />}
       {tab === 'ket-noi' && isAdmin && <WebhookRejectNotices />}
-      {tab === 'don-dang-ket' && isAdmin &&<PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
+      {tab === 'don-dang-ket' && isAdmin && <PartnerB2cFailedOrdersCard focus={partnerFailedFirst} />}
       {q.data && healthTab && (
         <HealthBody
           section={healthTab}
