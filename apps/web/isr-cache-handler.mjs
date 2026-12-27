@@ -64,6 +64,17 @@ export const notFoundStore = {
   },
 };
 
+const PRODUCT_KEY = /\/san-pham\/([^/]+)$/;
+
+/**
+ * Trang món dựng xong sau khi phải chờ API khởi động lại (src/lib/api-restart.ts ghi slug). Trong lúc món chờ, chân trang, cấu hình công khai và các
+ * dải gợi ý đã gọi API, hỏng và rơi về giá trị dự phòng: trả cho khách đó thì được, lưu lại thì khách sau và Google nhận bản thiếu. Đọc xong thì xoá dấu.
+ */
+export function takeRenderedDuringRestart(key) {
+  const slug = PRODUCT_KEY.exec(key)?.[1];
+  return slug !== undefined && (globalThis.__tubuRenderedDuringRestart?.delete(slug) ?? false);
+}
+
 export default class IsrCacheHandler extends FileSystemCache {
   async get(key, ctx) {
     if (ctx?.kind === 'APP_PAGE') {
@@ -79,6 +90,7 @@ export default class IsrCacheHandler extends FileSystemCache {
       return;
     }
     notFoundStore.delete(key);
+    if (data?.kind === 'APP_PAGE' && data.status !== 404 && takeRenderedDuringRestart(key)) return;
     return super.set(key, data, ctx);
   }
 
