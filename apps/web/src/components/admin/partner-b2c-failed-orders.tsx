@@ -32,6 +32,7 @@ function reasonText(reason: string): string {
     return 'Khách đã huỷ: từ chối nháp đơn này trên ERP rồi bấm Đã kiểm tay';
   if (reason.startsWith('400_validation'))
     return 'ERP báo thiếu hoặc sai ngày giao, người nhận, địa chỉ';
+  if (reason === 'short_code') return 'Có món chưa mang mã ERP đầy đủ: đổi mã món rồi thử lại';
   if (reason.startsWith('409_item_unavailable')) return 'Có món không còn trong bảng giá ERP';
   if (reason.startsWith('409_payload_mismatch')) return 'ERP đã có đơn này nhưng nội dung khác';
   if (reason.startsWith('404')) return 'ERP không có chi nhánh hoặc sai đường dẫn';

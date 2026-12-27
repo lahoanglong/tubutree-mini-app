@@ -319,13 +319,19 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(await sender.deliverCancel('TT9')).toBe('nothing_to_cancel');
     });
 
-    it('món còn mã rút 8 ký tự: không gọi ERP, ghi REJECTED, báo Admin kèm mã', async () => {
-      const { doFetch, sender, prisma, alerts, row } = setup(ON, ORDER);
+    it('món còn mã rút 8 ký tự: không gọi ERP, job hỏng để Admin thấy; đổi mã xong thử lại thì gửi được', async () => {
+      const { doFetch, sender, prisma, row } = setup(ON, ORDER);
+      const full = await prisma.variation.findMany();
       prisma.variation.findMany.mockResolvedValue([{ id: 'v1', sku: 'CDL-KJ3PAA2W' }]);
-      expect(await sender.deliver('TT9')).toBe('refused');
+      const err = await sender.deliver('TT9').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(UnrecoverableError);
+      expect((err as Error).message).toBe('chodeli_short_code');
       expect(doFetch).not.toHaveBeenCalled();
       expect(row()).toMatchObject({ pushState: 'REJECTED', pushAttempts: 0 });
-      expect(alerts.alert).toHaveBeenCalledWith('TT9', 'short_code', '1 món (KJ3PAA2W)');
+
+      prisma.variation.findMany.mockResolvedValue(full);
+      expect(await sender.deliver('TT9')).toBe('sent');
+      expect(doFetch).toHaveBeenCalledTimes(1);
     });
 
     it('đơn không do gian hàng Chợ Deli giao (dòng CDL- trong kiện Tubu, gian khác, chưa đặt gian): không gửi, không ghi DB', async () => {

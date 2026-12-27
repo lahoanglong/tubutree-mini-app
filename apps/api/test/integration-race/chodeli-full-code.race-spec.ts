@@ -164,6 +164,8 @@ describe('Mã món Chợ Deli đầy đủ (real Postgres, ERP giả qua HTTP)',
   });
 
   afterAll(async () => {
+    // Bảng đổi mã đọc mọi mã CDL- của DB: để lại món mã rút thì lượt chạy sau trên cùng DB đếm cả nó.
+    for (const id of Object.values(variationOf)) await prisma.variation.update({ where: { id }, data: { sku: `IT-${id}` } });
     for (const restore of restores.reverse()) await restore();
     await moduleRef?.close();
     await new Promise((done) => server.close(done));
@@ -171,7 +173,7 @@ describe('Mã món Chợ Deli đầy đủ (real Postgres, ERP giả qua HTTP)',
 
   it('món còn mã rút: đơn không về ERP, không có lời gọi nào bằng mã rút', async () => {
     const code = await order(rau);
-    expect(await sender().deliver(code)).toBe('refused');
+    await expect(sender().deliver(code)).rejects.toThrow('chodeli_short_code');
     expect([calls, drafts.length]).toEqual([0, 0]);
   });
 

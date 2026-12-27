@@ -4,7 +4,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
 import { legacyChodeliSuffix } from '../partner-catalog-sync/partner-sync.plan';
-import { ChodeliPartnerOrderAlertService, type PartnerAlertKind } from './chodeli-partner-order.alert.service';
+import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CHODELI_STOREFRONT_ID_KEY } from './chodeli-flags';
 import {
@@ -196,11 +196,7 @@ export class ChodeliPartnerOrderSender {
       return 'nothing_to_send';
     }
     const foreign = order.items.filter((i) => !isChodeliSku(i.sku)).length;
-    if (foreign > 0 && order.status !== 'CANCELLED')
-      return this.refuse(code, 'mixed_lines', `${foreign} món không có mã Chợ Deli, không gửi nửa đơn`);
-    const shortCodes = order.items.filter((i) => legacyChodeliSuffix(i.sku) !== null);
-    if (shortCodes.length > 0 && order.status !== 'CANCELLED')
-      return this.refuse(code, 'short_code', muaHoDetail(shortCodes));
+    if (foreign > 0 && order.status !== 'CANCELLED') return this.refuseMixed(code, foreign);
     const body = buildPartnerInboundOrderBody(order);
     if (!body) {
       this.logger.warn(
@@ -220,6 +216,18 @@ export class ChodeliPartnerOrderSender {
         });
       this.logger.warn(`Chợ Deli ${code}: đơn đã huỷ trước khi gửi xong, không gửi lệnh tạo.`);
       return 'cancelled_before_send';
+    }
+
+    // Mã rút 8 ký tự: ERP chắc chắn từ chối cả đơn. Job hỏng để đơn nằm trong danh sách bị từ chối và thử lại được sau khi đổi mã.
+    const shortCodes = order.items.filter((i) => legacyChodeliSuffix(i.sku) !== null);
+    if (shortCodes.length > 0) {
+      await this.store.upsert({
+        where: { orderCode: code },
+        create: { orderCode: code, pushState: 'REJECTED' },
+        update: {},
+      });
+      this.logger.error(`Chợ Deli ${code}: chưa gửi, còn mã rút: ${muaHoDetail(shortCodes)}.`);
+      throw new UnrecoverableError('chodeli_short_code');
     }
 
     // Ghi bền TRƯỚC khi POST và nhận lượt có điều kiện (chưa CONFIRMED, chưa có ý định huỷ): huỷ ghi xen giữa thì không POST, từ đây "chưa rõ" khác "chưa từng gửi".
@@ -379,21 +387,23 @@ export class ChodeliPartnerOrderSender {
   }
 
   /**
-   * Đơn không gửi được trọn: lẫn món không mang mã Chợ Deli (gửi nửa đơn thì ERP thu thiếu tiền, mất món), hoặc có món còn mã rút (ERP từ chối cả đơn).
-   * Ghi REJECTED để bộ quét thôi xếp lại và việc huỷ biết ERP chưa từng nhận; dòng đã có (từng thử gửi) thì giữ nguyên. Báo Admin xử lý tay.
+   * Đơn gian hàng Chợ Deli lẫn món không mang mã Chợ Deli: không gửi nửa đơn (ERP thu thiếu tiền, mất món). Ghi REJECTED để bộ quét thôi xếp lại
+   * và việc huỷ biết ERP chưa từng nhận; dòng đã có (từng thử gửi) thì giữ nguyên. Báo Admin xử lý tay.
    */
-  private async refuse(
-    code: string,
-    kind: Extract<PartnerAlertKind, 'mixed_lines' | 'short_code'>,
-    detail: string,
-  ): Promise<ChodeliPartnerOrderOutcome> {
+  private async refuseMixed(code: string, foreign: number): Promise<ChodeliPartnerOrderOutcome> {
     await this.store.upsert({
       where: { orderCode: code },
       create: { orderCode: code, pushState: 'REJECTED' },
       update: {},
     });
-    this.logger.error(`Chợ Deli ${code}: không gửi đơn (${kind}: ${detail}), cần xử lý tay.`);
-    await this.alerts?.alert(code, kind, detail);
+    this.logger.error(
+      `Chợ Deli ${code}: đơn gian hàng Chợ Deli có ${foreign} món không mang mã Chợ Deli, không gửi nửa đơn, cần xử lý tay.`,
+    );
+    await this.alerts?.alert(
+      code,
+      'mixed_lines',
+      `${foreign} món không có mã Chợ Deli, không gửi nửa đơn`,
+    );
     return 'refused';
   }
 

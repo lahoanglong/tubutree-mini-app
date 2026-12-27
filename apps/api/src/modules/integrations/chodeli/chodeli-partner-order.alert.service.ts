@@ -12,15 +12,13 @@ const MAX_RECIPIENTS = 20;
 /** muaho_manual: đơn có món Mua hộ, route ERP v2.0 chưa nhận loại hàng này nên KAM đặt tay phần đó với Chợ Deli. */
 /** muaho_cancel: khách huỷ đơn mà KAM đã được báo đặt tay phần Mua hộ. */
 /** mixed_lines: đơn của gian hàng Chợ Deli có món không mang mã Chợ Deli; không gửi nửa đơn sang ERP. */
-/** short_code: món còn mã rút 8 ký tự, ERP chỉ tra được mã đầy đủ; không gửi đơn. */
 export type PartnerAlertKind =
   | 'rejected'
   | 'stuck'
   | 'cancel_manual'
   | 'muaho_manual'
   | 'muaho_cancel'
-  | 'mixed_lines'
-  | 'short_code';
+  | 'mixed_lines';
 
 const LEAD: Record<PartnerAlertKind, string> = {
   rejected: 'ERP Chợ Deli từ chối',
@@ -29,7 +27,6 @@ const LEAD: Record<PartnerAlertKind, string> = {
   muaho_manual: 'Hàng Mua hộ chưa gửi được sang ERP Chợ Deli, KAM đặt tay',
   muaho_cancel: 'Khách đã huỷ đơn có hàng Mua hộ, KAM huỷ phần đã đặt tay',
   mixed_lines: 'Đơn Chợ Deli có món không thuộc Chợ Deli, chưa gửi ERP',
-  short_code: 'Món Chợ Deli chưa có mã ERP đầy đủ, chưa gửi ERP, nhập đơn tay',
 };
 
 /**
