@@ -3,7 +3,7 @@ import { StrictMode, act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, flushUntil, render, settleAct, type Rendered } from '@/test-utils/dom';
 import { newTestClient } from '@/test-utils/render-hook';
 import { ApiError } from '@/lib/client-api';
 import { __resetDeferForTest } from './defer-until-near';
@@ -31,6 +31,9 @@ import { resetFlashSales } from '@/lib/use-flash-sales';
 import { HOME_KIND_KEY } from './use-home-customer-kind';
 import { BANNER_HINT_KEY, HOME_BEST_SELLER_LIMIT } from '@tubutree/app-core/home-layout';
 import type { CampaignBanner } from '@tubutree/app-core/api/campaign';
+
+// Cả trang dựng lại nhiều lần mỗi ca: máy CI bận đã tới 2 giây một ca, sát hạn 5 giây mặc định.
+vi.setConfig({ testTimeout: 20_000 });
 
 // Kệ Mua lại của Trang chủ chỉ lấy đơn trong 90 ngày: ngày mua tính theo đồng hồ lúc chạy (hôm qua), không ghim ngày cố định sẽ trôi ra ngoài cửa sổ.
 const RECENT_PURCHASE = new Date(Date.now() - 86_400_000).toISOString();
@@ -120,7 +123,8 @@ beforeEach(() => {
     return h(opts?.query);
   });
 });
-afterEach(() => {
+afterEach(async () => {
+  await settleAct();
   mounted?.unmount();
   mounted = null;
 });
@@ -129,10 +133,8 @@ describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', 
   it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần)', async () => {
     const container = await mount();
     // Ca đầu tệp nạp mã các khối `dynamic()` lần đầu: máy CI chậm cần lâu hơn số nhịp cố định của mount().
-    await vi.waitFor(async () => {
-      await flush();
-      expect(calls('/articles').length).toBeGreaterThan(0);
-    }, 4_000);
+    await flushUntil(() => calls('/articles').length > 0);
+    expect(calls('/articles').length).toBeGreaterThan(0);
     expect(shelfCalls()).toContainEqual({ q: 'enzyme', limit: 8 });
     expect(container.querySelector('[data-testid="home-more-shelves"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="home-more-shelves"]')!.hasAttribute('data-home-block')).toBe(false);
@@ -840,8 +842,7 @@ describe('HomeView — đầu trang theo ý chủ: Giá sốc, vòng quay, bán 
     qc.setDefaultOptions({ queries: { retry: 1, retryDelay: 30 } });
     mounted = render(<QueryClientProvider client={qc}><HomeView initial={{ flash: [], campaigns: [], brandRails }} /></QueryClientProvider>);
     const c = mounted.container;
-    // Đếm lượt chứ không đếm giờ: `vi.waitFor` hết hạn giữa một `act()` trên máy chậm thì bỏ dở nó và làm hỏng mọi ca sau trong tệp.
-    for (let i = 0; i < 100 && !(railSlugs(c).includes('g1') && gridSlugs(c).length === SUGGEST_HOME_CAP); i++) await flush(5);
+    await flushUntil(() => railSlugs(c).includes('g1') && gridSlugs(c).length === SUGGEST_HOME_CAP);
     expect(railSlugs(c)).toContain('g1');
     expect(gridSlugs(c)).toHaveLength(SUGGEST_HOME_CAP);
     expect(gridSlugs(c)).not.toContain('g1');
