@@ -2,6 +2,7 @@ import { resolveServedMedia } from '@tubutree/app-core/served-media';
 import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-copy-fallback';
 import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone';
 import type { PublicQuickSpecs } from '@tubutree/shared-types';
+import { isApiRestarting, markApiDown, retryWhileRestarting } from './api-restart';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
 import type { WheelState } from '@tubutree/app-core/api/event-wheel';
@@ -249,8 +250,14 @@ export async function getOpenWheel(now = Date.now()): Promise<WheelState | null>
 
 /** Chi tiết sản phẩm; mô tả và thành phần PROD để trống thì bù chữ dự phòng theo bao bì/tên (trang, meta, JSON-LD cùng đọc một nguồn). */
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
-  const product = await fetchDetail<ProductDetail>(`/products/${slug}`, 300);
-  return product && withProductCopyFallback(product);
+  const restarting = (err: unknown) => err instanceof ApiUnavailableError && isApiRestarting(err.status);
+  try {
+    const product = await retryWhileRestarting((signal) => fetchDetail<ProductDetail>(`/products/${slug}`, 300, signal), restarting);
+    return product && withProductCopyFallback(product);
+  } catch (err) {
+    if (restarting(err)) markApiDown();
+    throw err;
+  }
 }
 
 /** Kết quả trang xem trước nội dung nháp MSS: `expired` (token sai/hết hạn), `missing` (sản phẩm chưa có trên Tubu), `unavailable` (MSS hay API chưa trả được). */

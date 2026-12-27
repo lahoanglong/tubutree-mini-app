@@ -9,6 +9,7 @@ import {
   getStorefront,
   getStorefrontList,
 } from './api';
+import { API_RESTART_WAIT_MS } from './api-restart';
 import { productMetaDescription } from './product-seo';
 
 function res(status: number, body: unknown = {}): Response {
@@ -19,6 +20,7 @@ function res(status: number, body: unknown = {}): Response {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -41,20 +43,26 @@ describe.each([
   });
 
   it.each([429, 500, 502, 503])('%i → ném lỗi, KHÔNG trả null', async (status) => {
+    vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res(status)));
-    await expect(fn('x')).rejects.toThrow(String(status));
+    const thrown = expect(fn('x')).rejects.toThrow(String(status));
+    await vi.advanceTimersByTimeAsync(API_RESTART_WAIT_MS);
+    await thrown;
   });
 
   it('mất kết nối tới API → ném lỗi, KHÔNG trả null', async () => {
+    vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
-    await expect(fn('x')).rejects.toThrow();
+    const thrown = expect(fn('x')).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(API_RESTART_WAIT_MS);
+    await thrown;
   });
 });
 
 describe('header miễn throttle khi SSR', () => {
   it('có THROTTLE_BYPASS_TOKEN → gửi x-throttle-bypass', async () => {
     vi.stubEnv('THROTTLE_BYPASS_TOKEN', 'a'.repeat(40));
-    const f = vi.fn().mockResolvedValue(res(200, { data: [] }));
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => res(200, { data: [] }));
     vi.stubGlobal('fetch', f);
     await getProducts();
     await getProduct('x').catch(() => undefined);
