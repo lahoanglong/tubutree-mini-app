@@ -1064,11 +1064,11 @@ describe('/ctv — bậc, thưởng mốc, phân tích', () => {
 });
 
 describe('/ctv — kiểu Mini App ở điện thoại (trạng thái rỗng, mã giới thiệu, điều khoản)', () => {
-  it('đang khôi phục phiên: khung chờ có đủ thẻ hoa hồng, 4 lối tắt, 2 ô số liệu', async () => {
+  it('đang khôi phục phiên: khung chờ có đủ thẻ hoa hồng, 3 lối tắt, 2 ô số liệu', async () => {
     state.phase = 'loading';
     const { container } = mount();
     await flush();
-    expect(container.querySelectorAll('[data-testid="ctv-skeleton"] [data-skeleton]')).toHaveLength(7);
+    expect(container.querySelectorAll('[data-testid="ctv-skeleton"] [data-skeleton]')).toHaveLength(6);
     state.phase = 'authenticated';
   });
 
