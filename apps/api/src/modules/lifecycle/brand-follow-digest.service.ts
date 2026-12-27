@@ -10,6 +10,7 @@ import { SIGNED_IN_USER_SQL } from '../../common/real-user';
 import { vnDateKey } from '../../common/vn-time';
 import { mergedFamilies } from '../../common/merged-family';
 import { MINIAPP_HIDE_RESTRICTED_KEY, RESTRICTION_FACTS_SELECT, isMiniappRestricted } from '../catalog/miniapp-restricted';
+import { BRAND_BACKFILL_ACTION } from '../brand/brand-link';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 
@@ -45,6 +46,8 @@ export interface DigestCandidate {
   slug: string;
   createdAt: Date;
   discountPct: number;
+  /** Món cũ vừa được script nối bù vào thương hiệu: không gọi là "món mới" (kẻo người theo dõi nhận tin về cả loạt món một lúc). */
+  backfilled?: boolean;
 }
 interface Follower {
   userId: string;
@@ -180,7 +183,8 @@ export class BrandFollowDigestService {
     const rows = await this.prisma.$queryRaw<DigestCandidate[]>`
       SELECT p.id, p."brandId", b.name AS "brandName", b.slug AS "brandSlug", p.slug, p."createdAt",
              CASE WHEN rep."salePrice" IS NOT NULL AND rep."salePrice" < rep."retailPrice"
-                  THEN (100.0 * (rep."retailPrice" - rep."salePrice") / rep."retailPrice")::float ELSE 0::float END AS "discountPct"
+                  THEN (100.0 * (rep."retailPrice" - rep."salePrice") / rep."retailPrice")::float ELSE 0::float END AS "discountPct",
+             late.backfilled
       FROM products p
       JOIN brands b ON b.id = p."brandId" AND b."isPublished" = true
       JOIN LATERAL (
@@ -191,10 +195,15 @@ export class BrandFollowDigestService {
         ORDER BY COALESCE(v."salePrice", v."retailPrice") ASC, v.sku ASC, v.id ASC
         LIMIT 1
       ) rep ON true
+      -- Chỉ tra sổ cho món còn trong hạn "mới"; món cũ hơn không cần biết.
+      CROSS JOIN LATERAL (
+        SELECT p."createdAt" >= ${newSince}
+          AND EXISTS (SELECT 1 FROM admin_audit_logs a WHERE a.action = ${BRAND_BACKFILL_ACTION} AND a."targetIds" @> ARRAY[p.id]) AS backfilled
+      ) late
       WHERE p."isActive" = true AND p."approvalStatus"::text = 'APPROVED'
         AND EXISTS (SELECT 1 FROM brand_follows bf WHERE bf."brandId" = p."brandId")
         AND (
-          p."createdAt" >= ${newSince}
+          (p."createdAt" >= ${newSince} AND NOT late.backfilled)
           OR (rep."salePrice" IS NOT NULL AND rep."salePrice" < rep."retailPrice"
               AND 100.0 * (rep."retailPrice" - rep."salePrice") / rep."retailPrice" >= ${BRAND_DIGEST_MIN_DISCOUNT_PCT})
         )
@@ -319,7 +328,7 @@ export class BrandFollowDigestService {
     for (const brandId of f.brandIds) {
       for (const c of byBrand.get(brandId) ?? []) {
         if (seen.has(c.id)) continue;
-        if (c.createdAt.getTime() >= newSince) fresh.push(c);
+        if (c.createdAt.getTime() >= newSince && !c.backfilled) fresh.push(c);
         else if (c.discountPct >= BRAND_DIGEST_MIN_DISCOUNT_PCT) onSale.push(c);
       }
     }

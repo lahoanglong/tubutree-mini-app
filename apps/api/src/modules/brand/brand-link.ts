@@ -1,0 +1,42 @@
+import type { Prisma } from '@prisma/client';
+import { canonicalCatalogBrand, isGenericCatalogBrand } from '@tubutree/shared-types';
+
+/** `admin_audit_logs.action` khi admin gỡ món khỏi thương hiệu: món có trong sổ này không bao giờ được máy tự nối lại. */
+export const BRAND_DETACH_ACTION = 'BRAND_PRODUCT_DETACH';
+/** `admin_audit_logs.action` khi script nối bù món cũ: bản tin người theo dõi không gọi các món này là "món mới". */
+export const BRAND_BACKFILL_ACTION = 'PRODUCT_BRAND_BACKFILL';
+
+export interface BrandRow {
+  id: string;
+  name: string;
+}
+/** Các dòng thương hiệu khớp chữ `products.brand`; chỉ được nối khi có đúng một dòng. Chữ chung thì luôn rỗng. */
+export type BrandMatcher = (brand: string) => readonly BrandRow[];
+
+const keyOf = (name: string): string => canonicalCatalogBrand(name.normalize('NFC').trim()).toLowerCase();
+
+export function brandMatcher(rows: readonly BrandRow[]): BrandMatcher {
+  const byKey = new Map<string, BrandRow[]>();
+  for (const row of rows) byKey.set(keyOf(row.name), [...(byKey.get(keyOf(row.name)) ?? []), row]);
+  return (brand) => (isGenericCatalogBrand(brand) ? [] : (byKey.get(keyOf(brand)) ?? []));
+}
+
+/** Tra `brandId` theo tên cho cả một lượt đồng bộ: bảng thương hiệu chỉ đọc một lần, ở món đầu tiên cần tới. Đọc lỗi thì món sau đọc lại. */
+export function brandIdLookup(db: Pick<Prisma.TransactionClient, 'brand'>): (brand: string) => Promise<string | null> {
+  let loading: Promise<BrandMatcher> | null = null;
+  return async (brand) => {
+    if (isGenericCatalogBrand(brand)) return null;
+    loading ??= db.brand.findMany({ select: { id: true, name: true } }).then(brandMatcher);
+    try {
+      const rows = (await loading)(brand);
+      return rows.length === 1 ? rows[0]!.id : null;
+    } catch (err) {
+      loading = null;
+      throw err;
+    }
+  };
+}
+
+export async function wasDetachedByAdmin(db: Pick<Prisma.TransactionClient, 'adminAuditLog'>, productId: string): Promise<boolean> {
+  return (await db.adminAuditLog.findFirst({ where: { action: BRAND_DETACH_ACTION, targetIds: { has: productId } }, select: { id: true } })) !== null;
+}

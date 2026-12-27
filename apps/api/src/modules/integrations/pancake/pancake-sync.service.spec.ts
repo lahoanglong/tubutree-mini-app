@@ -53,6 +53,7 @@ function makePrisma(over: Record<string, unknown> = {}) {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+    brand: { findMany: jest.fn().mockResolvedValue([]) },
     wishlist: { findMany: jest.fn().mockResolvedValue([]) },
     // Tồn kho đi bằng SQL thô (catalog/variation-stock.ts) — mock nhận (strings, ...values).
     $executeRaw: jest.fn().mockResolvedValue(1),

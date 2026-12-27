@@ -11,6 +11,7 @@ import { ImageRegistryStale } from '../../catalog/image-registry-stale';
 import { keepExistingDescription } from '../../catalog/catalog-copy-enrichment.core';
 import { PANCAKE_IGNORE_ZERO_STOCK_KEY, applyPancakeStock, forcePancakeStock, readKeepPositiveOnZero, type PancakeZeroStockOpts } from '../../catalog/variation-stock';
 import { markCardPricesChanged } from '../../catalog/card-price-signal';
+import { brandIdLookup, wasDetachedByAdmin } from '../../brand/brand-link';
 import type { PancakeProductDTO, PancakeProductsResponse, PancakeVariationDTO } from './pancake.types';
 import { CRON_TZ } from '../../../common/cron-tz';
 import { LEGACY_FAKE_PANCAKE_PREFIX } from './pancake-fulfilment';
@@ -305,6 +306,7 @@ export class PancakeSyncService implements OnModuleInit {
     const expected: SweepExpected = {};
     const seen: SweepSeen = { products: new Set(), variations: new Set() };
     const zero = new ZeroPriceCollector();
+    const brandIdOf = brandIdLookup(this.prisma);
     // Cờ giữ tồn khi Pancake báo 0: đọc một lần cho cả lượt (kể cả lượt ghi đè tồn kho của admin) để mọi trang áp cùng một luật.
     let keptZero = 0;
     const zeroStock: PancakeZeroStockOpts = { keepPositiveOnZero: await readKeepPositiveOnZero(this.systemConfig), onKept: () => keptZero++ };
@@ -346,7 +348,7 @@ export class PancakeSyncService implements OnModuleInit {
         // Cô lập lỗi từng sản phẩm — 1 SP hỏng (vd slug trùng) không làm hỏng cả batch.
         try {
           // Sản phẩm thiếu mã/tên (nháp trên Pancake) là "bỏ qua", không phải lỗi: không được làm màn sức khoẻ báo lỗi mỗi lượt.
-          if (await this.upsertProduct(p, { ...opts, stockReadAt, zero, zeroStock })) count++;
+          if (await this.upsertProduct(p, { ...opts, stockReadAt, zero, zeroStock, brandIdOf })) count++;
           else skipped++;
         } catch (err) {
           failed++;
@@ -546,7 +548,10 @@ export class PancakeSyncService implements OnModuleInit {
   }
 
   /** `false` = bỏ qua vì thiếu mã/tên đọc được (dữ liệu hỏng của Pancake), không ghi gì. */
-  private async upsertProduct(p: PancakeProductDTO, opts: { forceStock?: boolean; stockReadAt?: Date; zero?: ZeroPriceCollector; zeroStock?: PancakeZeroStockOpts } = {}): Promise<boolean> {
+  private async upsertProduct(
+    p: PancakeProductDTO,
+    opts: { forceStock?: boolean; stockReadAt?: Date; zero?: ZeroPriceCollector; zeroStock?: PancakeZeroStockOpts; brandIdOf?: ReturnType<typeof brandIdLookup> } = {},
+  ): Promise<boolean> {
     // Pancake POS dùng `id` cho sản phẩm (product_id là của variation) — lấy id thật.
     const pancakeId = payloadId(p.id) ?? payloadId(p.product_id);
     const name = payloadText(p.name);
@@ -624,6 +629,8 @@ export class PancakeSyncService implements OnModuleInit {
     // Pancake không có cột thương hiệu: nhãn đọc từ tên. Chỉ khi sản phẩm chưa có nhãn thật (rỗng hoặc "Tubu Tree"); nhãn Admin đã gán thì giữ.
     const slug = existing?.slug ?? this.slugify(name, pancakeId);
     const inferredBrand = inferCatalogBrandFromTitle(name, slug, existing?.brand ?? GENERIC_CATALOG_BRAND);
+    // Chỉ nối thương hiệu đúng lúc chữ `brand` vừa có tên thật. Món đã có tên thật mà `brandId` trống là do admin gỡ hoặc chờ admin nối, đồng bộ không đụng tới.
+    const brandIdOf = opts.brandIdOf ?? brandIdLookup(this.prisma);
 
     // Mọi lệnh ghi lên CÙNG một hàng sản phẩm của sản phẩm đã có đi chung một giao dịch: lỗi DB tạm giữa chừng thì hàng này hoặc đổi trọn hoặc giữ nguyên,
     // không còn cảnh tên/giá đã ghi mà mô tả, danh mục hay nhãn chưa tới. Biến thể ở dưới cố ý KHÔNG vào giao dịch này: mỗi biến thể được cô lập lỗi riêng.
@@ -635,6 +642,7 @@ export class PancakeSyncService implements OnModuleInit {
     let productError: unknown = null;
     if (existing) {
       try {
+        const brandId = inferredBrand ? await brandIdOf(inferredBrand) : null;
         ({ product, descriptionSkipped, mediaSkipped } = await this.prisma.$transaction(async (tx) => {
           // Lệnh đầu tiên của giao dịch, trước `update` (vì `update` đổi `updatedAt`): ảnh chỉ ghi khi hàng vẫn đúng bản đã đọc. Admin lưu ảnh xen giữa thì lệnh
           // không khớp dòng nào, ảnh của admin còn nguyên và lượt đồng bộ sau tính lại.
@@ -674,7 +682,10 @@ export class PancakeSyncService implements OnModuleInit {
           }
           // Nhãn cũng ghi có điều kiện "vẫn chưa có nhãn thật", cùng lý do: Admin vừa gán nhãn trong lúc đồng bộ thì nhãn đó còn nguyên.
           if (inferredBrand) {
-            await tx.product.updateMany({ where: { id: existing.id, brand: { in: [...GENERIC_CATALOG_BRANDS] } }, data: { brand: inferredBrand } });
+            const named = await tx.product.updateMany({ where: { id: existing.id, brand: { in: [...GENERIC_CATALOG_BRANDS] } }, data: { brand: inferredBrand } });
+            if (named.count > 0 && brandId && !(await wasDetachedByAdmin(tx, existing.id))) {
+              await tx.product.updateMany({ where: { id: existing.id, brandId: null }, data: { brandId } });
+            }
           }
           return { product: updated, descriptionSkipped: skipped, mediaSkipped: mediaMissed };
         }));
@@ -684,6 +695,7 @@ export class PancakeSyncService implements OnModuleInit {
         this.logger.error(`Ghi hàng sản phẩm Pancake ${pancakeId} lỗi, vẫn đồng bộ biến thể của nó: ${safeErrorText(err)}`);
       }
     } else {
+      const brand = effectiveCatalogBrand(name, slug, GENERIC_CATALOG_BRAND);
       product = await this.prisma.product.create({
         data: {
           ...baseData,
@@ -692,7 +704,8 @@ export class PancakeSyncService implements OnModuleInit {
           description: description ?? '',
           ...productHold,
           pancakeId,
-          brand: effectiveCatalogBrand(name, slug, GENERIC_CATALOG_BRAND),
+          brand,
+          brandId: await brandIdOf(brand),
           slug,
           forSegment: inferred,
           categoryIds: mappedCats,
