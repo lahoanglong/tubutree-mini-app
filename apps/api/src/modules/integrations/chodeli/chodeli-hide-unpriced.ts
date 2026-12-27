@@ -7,7 +7,7 @@ import { ProductListEditService } from '../../catalog/list-edit/product-list-edi
 import { PUBLIC_PRODUCT_WHERE } from '../../catalog/public-product';
 import { ZONE_STOREFRONT_REFS } from '../../catalog/zone-storefront-owner';
 import { validPrice } from '../partner-catalog-sync/partner-sync.plan';
-import { CHODELI_ID } from './chodeli-feed.schema';
+import { CHODELI_ID, chodeliFeedSchema } from './chodeli-feed.schema';
 import { CHODELI_STOREFRONT_ID_KEY } from './chodeli-flags';
 import { b2cCatalogSchema } from './chodeli-muaho-plan';
 
@@ -35,23 +35,44 @@ export function parseHideList(raw: unknown): HideItem[] {
   return items;
 }
 
-/** ERP trả 603 món ngày 27/12. Ít hơn hẳn mức đó là câu trả lời cụt: món có giá sẽ bị đọc thành không có giá. */
-export const MIN_RETAIL_ROWS = 540;
+const BRANCH = 'HCM';
+/** Ngày 27/12 ERP trả 603 món bán lẻ và 676 món có giá ngày. Ít hơn hẳn là câu trả lời cụt: món có giá sẽ bị đọc thành không có giá. */
+const MIN_RETAIL_ROWS = 540;
+const MIN_DAILY_ROWS = 600;
 
-const retailRowSchema = z.object({ sku: z.string().regex(CHODELI_ID).min(9), price: z.unknown() });
+const erpId = z.string().regex(CHODELI_ID).min(9);
+const retailRowSchema = z.object({ sku: erpId, price: z.unknown() });
+const dailyRowSchema = z.object({ id: erpId, price: z.unknown() });
 
 const tailOf = (code: string): string => code.slice(-8).toUpperCase();
 
-/** 8 ký tự cuối của mã ERP → giá bán lẻ. Câu trả lời cụt hay có dòng không đọc được mã thì ném, không coi là "món không có giá". */
-export function parseRetailPrices(raw: unknown, minRows = MIN_RETAIL_ROWS): Map<string, number> {
-  const rows = z.array(retailRowSchema).parse(b2cCatalogSchema.parse(raw).items);
-  if (rows.length < minRows) throw new Error(`Bảng giá bán lẻ của ERP chỉ có ${rows.length} món, cần ít nhất ${minRows}. Dừng, chưa ghi gì.`);
-  const prices = new Map<string, number>();
-  for (const r of rows) {
-    const price = validPrice(r.price);
-    if (price !== null) prices.set(tailOf(r.sku), price);
-  }
-  return prices;
+/** Khoá là 8 ký tự cuối của mã ERP, viết hoa. */
+export interface ErpPrices {
+  /** Có giá ngày hoặc giá bán lẻ. */
+  priced: ReadonlyMap<string, number>;
+  /** Đang bán lẻ ở ERP. */
+  retail: ReadonlyMap<string, number>;
+  /** Có dòng ở ERP mà giá không đọc được: không biết là có giá hay không. */
+  unreadable: ReadonlySet<string>;
+}
+
+/**
+ * Đọc hai GET công khai của ERP: `b2c-catalog` chỉ có món đã bật bán lẻ và có ảnh, nên giá ngày phải hỏi thêm `storefront-menu`.
+ * Câu trả lời cụt, sai chi nhánh hay có dòng thiếu mã thì ném, không coi là "món không có giá".
+ */
+export function readErpPrices(catalog: unknown, menu: unknown): ErpPrices {
+  const c = b2cCatalogSchema.parse(catalog);
+  const m = chodeliFeedSchema.parse(menu);
+  if (c.branch !== BRANCH || m.branch.code !== BRANCH) throw new Error(`ERP trả bảng giá của chi nhánh ${c.branch}, ${m.branch.code}, cần ${BRANCH}. Dừng, chưa ghi gì.`);
+  const retailRows = z.array(retailRowSchema).parse(c.items).map((r) => ({ tail: tailOf(r.sku), price: validPrice(r.price) }));
+  const dailyRows = z.array(dailyRowSchema).parse(m.items).map((r) => ({ tail: tailOf(r.id), price: validPrice(r.price) }));
+  if (retailRows.length < MIN_RETAIL_ROWS || dailyRows.length < MIN_DAILY_ROWS)
+    throw new Error(`ERP chỉ trả ${retailRows.length} món bán lẻ và ${dailyRows.length} món giá ngày, cần ít nhất ${MIN_RETAIL_ROWS} và ${MIN_DAILY_ROWS}. Dừng, chưa ghi gì.`);
+  const readable = (rows: typeof dailyRows) => rows.flatMap((r): [string, number][] => (r.price === null ? [] : [[r.tail, r.price]]));
+  const retail = new Map(readable(retailRows));
+  const priced = new Map([...readable(dailyRows), ...retail]);
+  const unreadable = new Set([...retailRows, ...dailyRows].filter((r) => !priced.has(r.tail)).map((r) => r.tail));
+  return { priced, retail, unreadable };
 }
 
 /** Món tươi thay được: tên bắt đầu bằng đúng loại hàng, không phải hàng chế biến. */
@@ -100,7 +121,7 @@ function isLooseHold(attributes: Prisma.JsonValue): boolean {
   return a?.chodeliHold === 'MISSING_FROM_FEED' && typeof a.chodeliHoldStamp !== 'string';
 }
 
-async function buildPlan(tx: Prisma.TransactionClient, list: readonly HideItem[], wave: HideWave, prices: ReadonlyMap<string, number>): Promise<HidePlan> {
+async function buildPlan(tx: Prisma.TransactionClient, list: readonly HideItem[], wave: HideWave, erp: ErpPrices): Promise<HidePlan> {
   const plan: HidePlan = { change: [], done: [], priced: [], reopened: [], replacements: [], problems: [], approval: null };
   const storefrontId = await chodeliStorefront(tx);
   const items = list.filter((i) => i.wave === wave);
@@ -119,14 +140,15 @@ async function buildPlan(tx: Prisma.TransactionClient, list: readonly HideItem[]
     else if (p.storefrontId !== storefrontId || p.fulfilment !== 'MERCHANT') stop('không thuộc gian Chợ Deli');
     else if (p.approvalStatus !== 'APPROVED') stop(`trạng thái duyệt là ${p.approvalStatus}`);
     else if (p.variations.length !== 1 || tailOf(p.variations[0]!.sku) !== item.erpTail) stop(`mã món không còn khớp món ERP ${item.erpTail}`);
-    else if (!item.pack500g && prices.has(item.erpTail)) plan.priced.push({ item, price: prices.get(item.erpTail)!, hidden: !p.isActive });
+    else if (!item.pack500g && erp.priced.has(item.erpTail)) plan.priced.push({ item, price: erp.priced.get(item.erpTail)!, hidden: !p.isActive });
+    else if (!item.pack500g && erp.unreadable.has(item.erpTail)) stop('ERP có dòng món này nhưng giá không đọc được');
     else if (!p.isActive && ours.has(p.id)) plan.done.push(item);
     else if (!p.isActive) stop('đã bị ẩn ở nơi khác');
     else if (ours.has(p.id)) plan.reopened.push(item);
     else if (isLooseHold(p.variations[0]!.attributes)) stop('còn dấu giữ cũ của bộ đồng bộ, bộ đó có thể tự mở lại món');
     else plan.change.push(item);
   }
-  if (wave === 2) await checkReplacements(tx, plan, storefrontId, new Set(list.map((i) => i.slug)), prices);
+  if (wave === 2) await checkReplacements(tx, plan, storefrontId, new Set(list.map((i) => i.slug)), erp);
   if (plan.change.length === 0) return plan;
 
   const preview = await listEdit(tx).preview('VISIBILITY', pasteText(plan.change));
@@ -135,7 +157,7 @@ async function buildPlan(tx: Prisma.TransactionClient, list: readonly HideItem[]
   return plan;
 }
 
-async function checkReplacements(tx: Prisma.TransactionClient, plan: HidePlan, storefrontId: string, hiding: ReadonlySet<string>, prices: ReadonlyMap<string, number>): Promise<void> {
+async function checkReplacements(tx: Prisma.TransactionClient, plan: HidePlan, storefrontId: string, hiding: ReadonlySet<string>, erp: ErpPrices): Promise<void> {
   const inStock = { isActive: true, stock: { gt: 0 } };
   const selling = await tx.product.findMany({
     where: { ...PUBLIC_PRODUCT_WHERE, storefrontId, variations: { some: inStock } },
@@ -143,26 +165,26 @@ async function checkReplacements(tx: Prisma.TransactionClient, plan: HidePlan, s
     select: { slug: true, name: true, variations: { where: inStock, select: { sku: true } } },
   });
   for (const need of REPLACEMENTS) {
-    const found = selling.filter((p) => !hiding.has(p.slug) && need.is(p.name.normalize('NFC').trim().toLowerCase()) && p.variations.some((v) => prices.has(tailOf(v.sku))));
-    if (found.length === 0) plan.problems.push(`Web chưa có món ${need.label} nào khác đang bán và có giá ở ERP. Thêm món thay trước rồi mới ẩn.`);
+    const found = selling.filter((p) => !hiding.has(p.slug) && need.is(p.name.normalize('NFC').trim().toLowerCase()) && p.variations.some((v) => erp.retail.has(tailOf(v.sku))));
+    if (found.length === 0) plan.problems.push(`Web chưa có món ${need.label} nào khác đang bán và có giá bán lẻ ở ERP. Thêm món thay trước rồi mới ẩn.`);
     plan.replacements.push(...found.map((p) => p.name));
   }
 }
 
 /** Chỉ đọc: cả giao dịch bị khoá ở chế độ READ ONLY. */
-export function planHide(db: PrismaClient, list: readonly HideItem[], wave: HideWave, prices: ReadonlyMap<string, number>): Promise<HidePlan> {
+export function planHide(db: PrismaClient, list: readonly HideItem[], wave: HideWave, erp: ErpPrices): Promise<HidePlan> {
   return db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      return buildPlan(tx, list, wave, prices);
+      return buildPlan(tx, list, wave, erp);
     },
     { timeout: 30_000, maxWait: 10_000 },
   );
 }
 
 /** Ghi đúng bảng đã xem: có chỗ lệch, hoặc bảng đã khác lúc xem thử, thì không ghi món nào. */
-export async function applyHide(db: PrismaClient, list: readonly HideItem[], wave: HideWave, prices: ReadonlyMap<string, number>, approve: string | undefined) {
-  const plan = await planHide(db, list, wave, prices);
+export async function applyHide(db: PrismaClient, list: readonly HideItem[], wave: HideWave, erp: ErpPrices, approve: string | undefined) {
+  const plan = await planHide(db, list, wave, erp);
   if (plan.problems.length > 0) throw new Error(`Có ${plan.problems.length} chỗ lệch, chưa ghi gì:\n${plan.problems.join('\n')}`);
   if (plan.approval === null) return { plan, applied: 0, conflicts: [] as string[] };
   if (approve !== plan.approval) throw new Error(`Bảng đã khác bảng đã xem (mã duyệt ${approve ?? 'trống'}, mã hiện tại ${plan.approval}). Chưa ghi gì, chạy thử lại.`);

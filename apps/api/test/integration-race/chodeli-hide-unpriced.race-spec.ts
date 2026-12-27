@@ -6,7 +6,7 @@ import { CatalogService } from '../../src/modules/catalog/catalog.service';
 import type { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import { ChodeliMenuClient } from '../../src/modules/integrations/chodeli/chodeli-client';
-import { applyHide, hideActor, parseHideList, parseRetailPrices, planHide, undoHide, type HideItem, type HideWave } from '../../src/modules/integrations/chodeli/chodeli-hide-unpriced';
+import { applyHide, hideActor, parseHideList, planHide, undoHide, type ErpPrices, type HideItem, type HideWave } from '../../src/modules/integrations/chodeli/chodeli-hide-unpriced';
 import { ChodeliSyncService } from '../../src/modules/integrations/chodeli/chodeli-sync.service';
 import type { FeedItem, PartnerFeed } from '../../src/modules/integrations/partner-catalog-sync/partner-sync.plan';
 import { PartnerSyncService } from '../../src/modules/integrations/partner-catalog-sync/partner-sync.service';
@@ -20,7 +20,8 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
   const items = parseHideList(list);
   const wave1 = items.filter((i) => i.wave === 1);
   const wave2 = items.filter((i) => i.wave === 2);
-  const NO_PRICE = new Map<string, number>();
+  const erpOf = (rows: Iterable<readonly [string, number]>, over: Partial<ErpPrices> = {}): ErpPrices => ({ priced: new Map(rows), retail: new Map(rows), unreadable: new Set(), ...over });
+  const NO_PRICE = erpOf([]);
   const tag = randCode(8).toUpperCase();
   let prisma: PrismaService;
   let storefrontId = '';
@@ -113,7 +114,7 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
 
   it('bảng đã khác lúc xem thử thì không ghi món nào', async () => {
     const seen = await planHide(prisma, items, 1, NO_PRICE);
-    const prices = new Map([[wave1.find((i) => !i.pack500g)!.erpTail, 45_000]]);
+    const prices = erpOf([[wave1.find((i) => !i.pack500g)!.erpTail, 45_000]]);
     await expect(applyHide(prisma, items, 1, prices, seen.approval!)).rejects.toThrow('Bảng đã khác');
     await expect(applyHide(prisma, items, 1, NO_PRICE, undefined)).rejects.toThrow('Bảng đã khác');
     expect(await activeOf(wave1)).toBe(144);
@@ -122,10 +123,15 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
   it('ERP nay có giá: bỏ khỏi đợt và liệt kê; gói 500g vẫn ẩn vì giá ERP là giá theo kg', async () => {
     const normal = wave1.find((i) => !i.pack500g)!;
     const pack = wave1.find((i) => i.pack500g)!;
-    const res = await run(1, new Map([[normal.erpTail, 45_000], [pack.erpTail, 110_000]]));
+    const res = await run(1, erpOf([[normal.erpTail, 45_000], [pack.erpTail, 110_000]], { retail: new Map() }));
     expect(res.applied).toBe(143);
     expect(res.plan.priced).toEqual([{ item: normal, price: 45_000, hidden: false }]);
     expect([(await bySlug(normal.slug)).isActive, (await bySlug(pack.slug)).isActive]).toEqual([true, false]);
+  });
+
+  it('ERP có dòng của món mà giá không đọc được: dừng, không ẩn món nào', async () => {
+    await expect(run(1, erpOf([], { unreadable: new Set([wave1.find((i) => !i.pack500g)!.erpTail]) }))).rejects.toThrow('giá không đọc được');
+    expect(await activeOf(wave1)).toBe(144);
   });
 
   it.each<[string, (slug: string) => Promise<unknown>, string]>([
@@ -159,7 +165,8 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
   describe('đợt 2', () => {
     const potato = 'CDL-cmitan149khoaitay1';
     const onion = 'CDL-cmitan149hanhlaaa2';
-    const priced = new Map([potato, onion].map((s) => [s.slice(-8).toUpperCase(), 30_000]));
+    const priceRows = [potato, onion].map((s) => [s.slice(-8).toUpperCase(), 30_000] as const);
+    const priced = erpOf(priceRows);
 
     it('chưa có đủ món thay: từ chối', async () => {
       await expect(run(2, priced)).rejects.toThrow(/khoai tây[\s\S]*hành lá/);
@@ -171,12 +178,12 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
     it.each([
       ['đang ẩn', { isActive: false }, {}, 'Hành lá lột (kg)', true],
       ['hết hàng', {}, { stock: 0 }, 'Hành lá lột (kg)', true],
-      ['không có giá ở ERP', {}, {}, 'Hành lá lột (kg)', false],
+      ['chỉ có giá ngày, ERP chưa bán lẻ', {}, {}, 'Hành lá lột (kg)', false],
       ['là hàng sấy', {}, {}, 'Hành lá sấy (kg)', true],
-    ])('món thay %s thì không tính', async (_name, over, variation, name, hasPrice) => {
+    ])('món thay %s thì không tính', async (_name, over, variation, name, onRetail) => {
       await food('it-an149-khoai', 'Khoai tây ĐL củ to (kg)', potato);
       await food('it-an149-hanh', name, onion, over, variation);
-      const prices = hasPrice ? priced : new Map([...priced].slice(0, 1));
+      const prices = onRetail ? priced : erpOf(priceRows, { retail: new Map(priceRows.slice(0, 1)) });
       await expect(run(2, prices)).rejects.toThrow('Web chưa có món hành lá');
       expect(await activeOf(wave2)).toBe(5);
     });
@@ -248,21 +255,5 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
 
     await undoHide(prisma, 1);
     expect((await cart.getCart(user.id)).items).toHaveLength(2);
-  });
-
-  describe('đọc bảng giá bán lẻ ERP', () => {
-    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ sku: `cmitan149${String(i).padStart(8, '0')}`, price: 10_000 + i }));
-    it('đọc được giá theo 8 ký tự cuối; giá hỏng không tính là có giá', () => {
-      const prices = parseRetailPrices({ branch: 'HCM', items: [...rows(540), { sku: 'cmitan149abcdefgh', price: 0 }] });
-      expect([prices.size, prices.get('00000003'), prices.has('ABCDEFGH')]).toEqual([540, 10_003, false]);
-    });
-    it.each([
-      ['trống', { branch: 'HCM', items: [] }],
-      ['cụt', { branch: 'HCM', items: rows(300) }],
-      ['có dòng thiếu mã', { branch: 'HCM', items: [...rows(600), { price: 5_000 }] }],
-      ['là câu báo lỗi', { error: 'x' }],
-    ])('câu trả lời %s: ném, không coi là không có giá', (_name, raw) => {
-      expect(() => parseRetailPrices(raw)).toThrow();
-    });
   });
 });

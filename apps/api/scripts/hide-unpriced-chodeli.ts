@@ -12,7 +12,7 @@ import { DbTargetError, dbFingerprint, exitCodeFor, formatFingerprint, guardDbTa
 import { PUBLIC_PRODUCT_WHERE } from '../src/modules/catalog/public-product';
 import { ZONE_STOREFRONT_REFS } from '../src/modules/catalog/zone-storefront-owner';
 import { ChodeliMenuClient } from '../src/modules/integrations/chodeli/chodeli-client';
-import { applyHide, parseHideList, parseRetailPrices, planHide, undoableRuns, undoHide, type HidePlan, type HideWave } from '../src/modules/integrations/chodeli/chodeli-hide-unpriced';
+import { applyHide, parseHideList, planHide, readErpPrices,undoableRuns, undoHide, type HidePlan, type HideWave } from '../src/modules/integrations/chodeli/chodeli-hide-unpriced';
 
 const FEW = 4;
 const FLAGS = ['--apply', '--undo', '--allow-remote'];
@@ -53,7 +53,8 @@ async function undo(db: PrismaClient, wave: HideWave, apply: boolean): Promise<v
 }
 
 async function hide(db: PrismaClient, wave: HideWave, apply: boolean): Promise<void> {
-  const prices = parseRetailPrices(await new ChodeliMenuClient(value('erp-url') ?? 'https://erp.chodeli.com').fetchB2cCatalog('HCM'));
+  const client = new ChodeliMenuClient(value('erp-url') ?? 'https://erp.chodeli.com');
+  const prices = readErpPrices(...(await Promise.all([client.fetchB2cCatalog('HCM'), client.fetchMenu('HCM')])));
   const items = parseHideList(list);
   if (!apply) {
     const plan = await planHide(db, items, wave, prices);
