@@ -385,8 +385,19 @@ describe('/ctv — bảng điều khiển', () => {
     const { container } = mount();
     await flush();
     const group = container.querySelector('[role="group"]')!;
-    expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Chia sẻ', 'Lên đơn hộ', 'Chuyển vào Ví']);
+    expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Chia sẻ', 'Lên đơn hộ']);
     expect(group.querySelector('a[href="/ctv/gian-hang"]')?.textContent).toContain('Gian hàng');
+  });
+
+  it('một thẻ đầu gồm số dư Ví và nút Chuyển vào Ví; lối sang đại lý là dòng cuối trang, không còn hàng tab trên', async () => {
+    const { container } = mount();
+    await flush();
+    const hero = container.querySelector('section[aria-label="Hoa hồng có thể chuyển vào Ví"]')!;
+    expect(hero.querySelector('a[href="/tai-khoan/vi-tubu"]')?.textContent).toContain('Số dư Ví: 50.000đ');
+    expect(hero.querySelector('button[aria-label="Chuyển vào Ví Tubu"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
+    const links = Array.from(container.querySelectorAll('main a'));
+    expect(links[links.length - 1]!.getAttribute('href')).toBe('/dai-ly');
   });
 
   it('đại lý chưa có gian hàng và chưa được lên đơn hộ: chỉ còn Chia sẻ và Chuyển vào Ví', async () => {
@@ -395,7 +406,9 @@ describe('/ctv — bảng điều khiển', () => {
     await flush();
     const group = container.querySelector('[role="group"]')!;
     expect(group.querySelector('a')).toBeNull();
-    expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Chia sẻ', 'Chuyển vào Ví']);
+    expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Chia sẻ']);
+    const transfer = container.querySelector('button[aria-label="Chuyển vào Ví Tubu"]')!;
+    expect(transfer.closest('section')!.getAttribute('data-surface')).toBe('inverse');
   });
 
   it('trang Gian hàng web chưa làm xong thì không có lối tắt Gian hàng', async () => {
@@ -409,7 +422,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.dash = { ...DASH, withdrawableCommission: 0 };
     const { container } = mount();
     await flush();
-    const btn = byText(container, '[role="group"] button', 'Chuyển vào Ví') as HTMLButtonElement;
+    const btn = byText(container, 'section button', 'Chuyển vào Ví') as HTMLButtonElement;
     expect(btn.disabled).toBe(false);
     click(btn);
     await flush();
@@ -425,7 +438,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.dash = { ...DASH, withdrawableCommission: 0, autoWalletTransfer: false };
     const { container } = mount();
     await flush();
-    click(byText(container, '[role="group"] button', 'Chuyển vào Ví'));
+    click(byText(container, 'section button', 'Chuyển vào Ví'));
     await flush();
     const text = document.querySelector('[role="dialog"]')?.textContent ?? '';
     expect(text).toContain('Hoa hồng chuyển được vào Ví Tubu khi đơn đã giao');
@@ -515,7 +528,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.dashGate = new Promise<void>((r) => (release = r));
     const { container } = mount();
     await flush();
-    click(byText(container, '[role="group"] button', 'Chuyển vào Ví'));
+    click(byText(container, 'section button', 'Chuyển vào Ví'));
     await flush();
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute('aria-busy') ?? dialog?.querySelector('[aria-busy="true"]')?.getAttribute('aria-busy')).toBe('true');
@@ -527,7 +540,7 @@ describe('/ctv — bảng điều khiển', () => {
   it('Chuyển vào Ví mở sheet "Chuyển hoa hồng vào Ví" với số chuyển được của dashboard, không có lựa chọn ngân hàng', async () => {
     const { container } = mount();
     await flush();
-    click(byText(container, '[role="group"] button', 'Chuyển vào Ví'));
+    click(byText(container, 'section button', 'Chuyển vào Ví'));
     await flush();
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain('Chuyển hoa hồng vào Ví');
@@ -539,7 +552,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.tab = 'commission';
     const { container } = mount();
     await flush();
-    click(byText(container, '[role="group"] button', 'Chuyển vào Ví'));
+    click(byText(container, 'section button', 'Chuyển vào Ví'));
     await flush();
     const before = (path: string) => state.calls.filter((c) => c.method === 'get' && c.path === path).length;
     const dashBefore = before('/affiliate/dashboard');
@@ -556,7 +569,7 @@ describe('/ctv — bảng điều khiển', () => {
   it('sau khi chuyển vào Ví: số to không nhảy qua số dư Ví cũ, đợi Ví mới về rồi mới đổi sang số dư mới', async () => {
     const { container } = mount();
     await flush();
-    click(byText(container, '[role="group"] button', 'Chuyển vào Ví'));
+    click(byText(container, 'section button', 'Chuyển vào Ví'));
     await flush();
     let release!: () => void;
     state.walletGate = new Promise<void>((r) => (release = r));
@@ -570,7 +583,7 @@ describe('/ctv — bảng điều khiển', () => {
   });
 
   describe('khoá nút Chuyển vào Ví trong lúc làm mới sau khi chuyển', () => {
-    const transferBtn = (container: HTMLElement) => byText(container, '[role="group"] button', 'Chuyển vào Ví') as HTMLButtonElement;
+    const transferBtn = (container: HTMLElement) => byText(container, 'section button', 'Chuyển vào Ví') as HTMLButtonElement;
     const startTransfer = async (client: QueryClient) => {
       const m = mount(client);
       await flush();
@@ -619,18 +632,18 @@ describe('/ctv — bảng điều khiển', () => {
   it('vừa chuyển vào Ví: nút Chuyển vào Ví mờ tới khi dashboard tải lại, rồi bấm lại được', async () => {
     const { container } = mount();
     await flush();
-    click(byText(container, '[role="group"] button', 'Chuyển vào Ví'));
+    click(byText(container, 'section button', 'Chuyển vào Ví'));
     await flush();
     let release!: () => void;
     state.walletGate = new Promise<void>((r) => (release = r));
     state.dash = { ...DASH, withdrawableCommission: 0 };
     click(byText(document.body, '[role="dialog"] button', 'vào Ví'));
     await flush();
-    const btn = byText(container, '[role="group"] button', 'Chuyển vào Ví') as HTMLButtonElement;
+    const btn = byText(container, 'section button', 'Chuyển vào Ví') as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     release();
     await flush();
-    expect((byText(container, '[role="group"] button', 'Chuyển vào Ví') as HTMLButtonElement).disabled).toBe(false);
+    expect((byText(container, 'section button', 'Chuyển vào Ví') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('Lên đơn hộ mở sheet "Lên đơn hộ khách", chưa gọi API nào khi chưa điền gì', async () => {
@@ -1172,14 +1185,14 @@ describe('/ctv — khuôn máy tính: cùng trục với tiêu đề', () => {
     expect(right.querySelector('[role="group"][aria-label="Lối tắt của CTV"]')).toBeNull();
   });
 
-  it('thứ tự DOM không đổi (thẻ hoa hồng → lối tắt → Ví → tab) nên thứ tự Tab khớp thứ tự nhìn; dưới lg vẫn một cột với số đo như Mini App', async () => {
+  it('thứ tự DOM (thẻ hoa hồng kèm dòng Ví → lối tắt → tab) nên thứ tự Tab khớp thứ tự nhìn; dưới lg vẫn một cột với số đo như Mini App', async () => {
     const { container, hero, tabs } = await open();
     const shortcuts = container.querySelector('[role="group"][aria-label="Lối tắt của CTV"]')!;
     const wallet = container.querySelector('a[href="/tai-khoan/vi-tubu"]')!;
     const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(hero, shortcuts)).toBe(true);
-    expect(follows(shortcuts, wallet)).toBe(true);
-    expect(follows(wallet, tabs)).toBe(true);
+    expect(hero.contains(wallet)).toBe(true);
+    expect(follows(shortcuts, tabs)).toBe(true);
     expect(cls(hero.parentElement)).toEqual(expect.arrayContaining(['max-md:space-y-3', 'max-md:[&>:first-child]:mb-4']));
     expect(cls(tabs.parentElement)).toEqual(expect.arrayContaining(['space-y-3', 'md:space-y-4']));
     expect(cls(hero.parentElement!.parentElement)).toEqual(expect.arrayContaining(['space-y-3', 'md:space-y-4']));

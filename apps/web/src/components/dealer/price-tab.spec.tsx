@@ -158,21 +158,27 @@ describe('PriceTab: lọc thương hiệu, còn hàng, tải CSV và chép báo 
     expect(chip('Mọi thương hiệu')).toBeNull();
   });
 
-  it('lọc hết dòng: báo không tìm thấy, ẩn dòng Tải CSV / Chép báo giá', async () => {
+  const fromMore = async (label: string) => {
+    click(byText(mounted!.container, 'button', 'Thêm'));
+    await flush();
+    click(byText(document.querySelector<HTMLElement>('[role="dialog"]')!, 'button', label));
+  };
+
+  it('lọc hết dòng: báo không tìm thấy, ẩn nút Thêm', async () => {
     const { fn } = mockFetch({ '/dealer/pricelist': { body: [ROWS[1]] }, '/dealer/templates': { body: [] } });
     vi.stubGlobal('fetch', fn);
     mounted = render(<PriceTab creditLimit={50_000_000} debt={0} />);
     await flush();
     const text = () => mounted!.container.textContent ?? '';
-    expect(text()).toContain('Tải CSV');
+    expect(byText(mounted.container, 'button', 'Thêm')).not.toBeNull();
+    expect(text()).not.toContain('Chép báo giá');
     click(chip('Còn hàng sẵn'));
     await flush();
     expect(text()).toContain('Không tìm thấy sản phẩm');
-    expect(text()).not.toContain('Tải CSV');
-    expect(text()).not.toContain('Chép báo giá');
+    expect(byText(mounted.container, 'button', 'Thêm')).toBeNull();
   });
 
-  it('Tải CSV: tệp theo ngày, chỉ các dòng đang lọc, ô bắt đầu bằng "=" được chặn công thức', async () => {
+  it('Tải tệp Excel: tệp theo ngày, chỉ các dòng đang lọc, ô bắt đầu bằng "=" được chặn công thức', async () => {
     const blobs: Blob[] = [];
     const origCreate = URL.createObjectURL;
     const origRevoke = URL.revokeObjectURL;
@@ -188,7 +194,7 @@ describe('PriceTab: lọc thương hiệu, còn hàng, tải CSV và chép báo 
       await show();
       click(chip('Fuwa'));
       await flush();
-      click(byText(mounted!.container, 'button', 'Tải CSV'));
+      await fromMore('Tải tệp Excel');
       expect(clickSpy).toHaveBeenCalledTimes(1);
       expect(blobs).toHaveLength(1);
       const csv = await new Promise<string>((resolve) => {
@@ -216,7 +222,7 @@ describe('PriceTab: lọc thương hiệu, còn hàng, tải CSV và chép báo 
       await show();
       click(chip('Tubu'));
       await flush();
-      click(byText(mounted!.container, 'button', 'Chép báo giá'));
+      await fromMore('Chép báo giá');
       await flush();
       expect(writeText).toHaveBeenCalledTimes(1);
       const quote = writeText.mock.calls[0]![0] as string;
@@ -225,9 +231,9 @@ describe('PriceTab: lọc thương hiệu, còn hàng, tải CSV và chép báo 
       expect(mounted!.container.textContent).toContain('Đã chép báo giá 1 mặt hàng');
       writeText.mockRejectedValueOnce(new Error('bị chặn'));
       document.execCommand = vi.fn(() => false);
-      click(byText(mounted!.container, 'button', 'Chép báo giá'));
+      await fromMore('Chép báo giá');
       await flush();
-      expect(mounted!.container.querySelector('[role="alert"]')?.textContent).toBe('Chưa chép được báo giá, hãy thử lại hoặc tải file CSV.');
+      expect(mounted!.container.querySelector('[role="alert"]')?.textContent).toBe('Chưa chép được báo giá, hãy thử lại hoặc tải tệp Excel.');
     } finally {
       Reflect.deleteProperty(navigator, 'clipboard');
     }

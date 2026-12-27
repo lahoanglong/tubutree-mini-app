@@ -59,7 +59,10 @@ export function ctvHeroAmount(
   return { label: 'Có thể chuyển vào Ví', amount: transferable, waiting: false };
 }
 
-/** Hero đang hiện số dư Ví thì dòng "Số dư Ví" bên dưới trùng số: màn bỏ số ở dòng đó. */
+/** Dòng cuối trang dẫn sang kênh còn lại, cùng chữ ở web và Mini App. */
+export const PARTNER_SWITCH = { toDealer: 'Kênh đại lý sỉ', toCtv: 'Trang cộng tác viên' } as const;
+
+/** Hero đang hiện số dư Ví thì dòng "Số dư Ví" cùng thẻ trùng số: màn bỏ số ở dòng đó. */
 export function heroShowsWalletBalance(hero: { label: string; waiting: boolean }): boolean {
   return !hero.waiting && hero.label === 'Số dư Ví Tubu';
 }

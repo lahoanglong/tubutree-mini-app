@@ -14,11 +14,8 @@ export function StorefrontPreview({ sf }: { sf: StorefrontEdit }) {
 
   return (
     <div data-testid="storefront-preview" inert className="overflow-hidden rounded-card border border-stone-200 bg-stone-50">
-      <div
-        className="h-[72px] bg-forest-700 bg-cover bg-center"
-        style={sf.coverUrl ? { backgroundImage: cssUrl(sf.coverUrl) } : undefined}
-      />
-      <div className="-mt-6 px-4 pb-3">
+      {sf.coverUrl && <div className="h-[72px] bg-forest-700 bg-cover bg-center" style={{ backgroundImage: cssUrl(sf.coverUrl) }} />}
+      <div className={`${sf.coverUrl ? '-mt-6' : 'pt-3'} px-4 pb-3`}>
         <div
           className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[3px] border-stone-0 bg-forest-600 bg-cover bg-center"
           style={sf.avatarUrl ? { backgroundImage: cssUrl(sf.avatarUrl) } : undefined}
