@@ -13,6 +13,7 @@ import { RefillPairsService } from '../catalog/refill/refill-pairs.service';
 import { refillPairProductIds } from '../catalog/refill/refill-pair-table';
 import { isStorefrontImageValue } from '../../common/uploaded-image';
 import { brandCatalogHealth, type BrandCatalogHealthView } from './brand-catalog-health';
+import { BRAND_DETACH_ACTION } from './brand-link';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 import { couponProductIds } from '../coupons/coupons.service';
 
@@ -576,15 +577,18 @@ export class BrandService {
   }
 
   /** Gỡ SP khỏi nhãn — CHỈ gỡ SP đang thuộc đúng nhãn này (tránh gỡ nhầm của nhãn khác). */
-  async detachProducts(brandId: string, productIds: string[]) {
+  async detachProducts(brandId: string, productIds: string[], actorId: string) {
     if (!Array.isArray(productIds) || productIds.length === 0) {
       throw new BadRequestException('Cần ít nhất một sản phẩm để gỡ.');
     }
-    const res = await this.prisma.product.updateMany({
-      where: { id: { in: productIds }, brandId },
-      data: { brandId: null },
+    return this.prisma.$transaction(async (tx) => {
+      const targetIds = (await tx.product.findMany({ where: { id: { in: productIds }, brandId }, select: { id: true } })).map((p) => p.id);
+      if (targetIds.length === 0) return { detached: 0 };
+      const { count } = await tx.product.updateMany({ where: { id: { in: targetIds }, brandId }, data: { brandId: null } });
+      // Sổ này là chỗ duy nhất phân biệt "admin đã gỡ" với "chưa từng nối": đồng bộ Pancake và script nối bù đọc nó để không nối lại.
+      await tx.adminAuditLog.create({ data: { actorId, action: BRAND_DETACH_ACTION, targetType: 'PRODUCT', targetIds, payload: { brandId } } });
+      return { detached: count };
     });
-    return { detached: res.count };
   }
 
   /** Tự động gán tất cả SP có chuỗi `Product.brand` trùng tên nhãn (tận dụng dữ liệu cũ). */

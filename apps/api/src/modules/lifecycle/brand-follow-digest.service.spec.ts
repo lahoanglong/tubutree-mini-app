@@ -177,6 +177,16 @@ describe('BrandFollowDigestService: bản tin nhãn đã theo dõi (chỉ trong 
     expect((notify.mock.calls[0]![2] as Record<string, string>).product_ids).toBe('edge');
   });
 
+  it('món vừa được nối bù không tính là món mới; đang giảm giá thì vẫn nêu là đang giảm', async () => {
+    const { svc, notify } = setup({
+      flag: true,
+      candidates: [{ ...fresh('p1'), backfilled: true }, { ...fresh('p2'), backfilled: true, discountPct: 20 }],
+      followerPages: [[{ userId: 'u1', brandIds: ['brandA'] }]],
+    });
+    await svc.processAll(NOW);
+    expect(notify.mock.calls[0]![2]).toMatchObject({ summary: 'Visante có 1 món đang giảm giá', product_ids: 'p2' });
+  });
+
   it('nhiều nhãn: nêu tối đa hai tên + "và N thương hiệu khác", không có brand_slug (tin về Trang chủ, không chọn thay khách)', async () => {
     const c = [fresh('p1', 'A'), fresh('p2', 'B'), { ...fresh('p3', 'A'), brandId: 'brandC', brandName: 'Third', brandSlug: 'third' }];
     const { svc, notify } = setup({ flag: true, candidates: c, followerPages: [[{ userId: 'u1', brandIds: ['brandA', 'brandB', 'brandC'] }]] });

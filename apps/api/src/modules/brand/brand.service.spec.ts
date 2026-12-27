@@ -482,12 +482,17 @@ describe('BrandService gán sản phẩm vào nhãn', () => {
     expect(prisma.product.updateMany).not.toHaveBeenCalled();
   });
 
-  it('detachProducts chỉ gỡ SP đang thuộc đúng nhãn này (where brandId)', async () => {
-    const prisma = makePrisma();
+  it('detachProducts chỉ gỡ SP đang thuộc đúng nhãn này và ghi sổ người gỡ', async () => {
+    const prisma = makePrisma({ adminAuditLog: { create: jest.fn() } });
+    prisma.$transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma));
+    prisma.product.findMany.mockResolvedValue([{ id: 'p1' }]);
     prisma.product.updateMany.mockResolvedValue({ count: 1 });
     const svc = new BrandService(prisma, brandConfig, noPairs);
-    const out = await svc.detachProducts('b1', ['p1']);
+    const out = await svc.detachProducts('b1', ['p1', 'p-khac'], 'admin1');
     expect(prisma.product.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['p1'] }, brandId: 'b1' }, data: { brandId: null } });
+    expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({
+      data: { actorId: 'admin1', action: 'BRAND_PRODUCT_DETACH', targetType: 'PRODUCT', targetIds: ['p1'], payload: { brandId: 'b1' } },
+    });
     expect(out).toEqual({ detached: 1 });
   });
 

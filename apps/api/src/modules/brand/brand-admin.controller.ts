@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { BrandService } from './brand.service';
 import {
@@ -38,8 +39,8 @@ export class BrandAdminController {
   @Post('brands/:id/products') attachProducts(@Param('id') id: string, @Body() dto: ProductIdsDto) {
     return this.svc.attachProducts(id, dto.productIds);
   }
-  @Delete('brands/:id/products') detachProducts(@Param('id') id: string, @Body() dto: ProductIdsDto) {
-    return this.svc.detachProducts(id, dto.productIds);
+  @Delete('brands/:id/products') detachProducts(@Param('id') id: string, @Body() dto: ProductIdsDto, @CurrentUser('sub') adminId: string) {
+    return this.svc.detachProducts(id, dto.productIds, adminId);
   }
   @Post('brands/:id/link-by-name') linkByName(@Param('id') id: string) {
     return this.svc.linkProductsByName(id);

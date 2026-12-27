@@ -21,7 +21,7 @@ function makeClient(pages: unknown[][]): PancakeClient {
 
 type Existing = { id: string; slug: string; brand: string; description: string; images: string[]; thumbnail: string | null; basePrice: number; pancakeHold: null; categoryIds: string[]; forSegment: string[] };
 
-function makePrisma(existing: Existing | null = null) {
+function makePrisma(existing: Existing | null = null, brands: { id: string; name: string }[] = []) {
   const product = {
     findUnique: jest.fn().mockResolvedValue(existing),
     create: jest.fn().mockImplementation(async ({ data }) => ({ id: `prod-${data.pancakeId}`, ...data })),
@@ -38,6 +38,8 @@ function makePrisma(existing: Existing | null = null) {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     category: { findMany: jest.fn().mockResolvedValue([]) },
+    brand: { findMany: jest.fn().mockResolvedValue(brands) },
+    adminAuditLog: { findFirst: jest.fn().mockResolvedValue(null) },
     wishlist: { findMany: jest.fn().mockResolvedValue([]) },
     $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ holder: 'this-run' }]),
@@ -148,6 +150,20 @@ describe('PancakeSyncService — thương hiệu suy từ tên sản phẩm', ()
     const { prisma, product } = makePrisma(existingRow({ slug: 'ca-phe-muoi-tui-50x16g-9fbabb' }));
     await new PancakeSyncService(prisma, makeClient([[pancakeProduct('a', 'Cà phê muối túi 50x16g')]]), lifecycle).syncProducts();
     expect(brandWrites(product)).toEqual([]);
+  });
+
+  it('đọc bảng thương hiệu một lần cho cả lượt, không đọc theo từng món', async () => {
+    const { prisma, product } = makePrisma(null, [{ id: 'b-pine', name: 'PINEBOO' }]);
+    const items = Array.from({ length: 5 }, (_, i) => pancakeProduct(`p${i}`, `Xịt tràm cho bé Pineboo ${i}50ml`));
+    await new PancakeSyncService(prisma, makeClient([items.slice(0, 3), items.slice(3)]), lifecycle).syncProducts();
+    expect(product.create.mock.calls.map((c) => (c[0] as { data: { brandId?: string } }).data.brandId)).toEqual(Array(5).fill('b-pine'));
+    expect(prisma.brand.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('bảng thương hiệu còn ghi chính tả cũ "Sokfram" thì món "Sokfarm" vẫn nối đúng dòng đó', async () => {
+    const { prisma, product } = makePrisma(null, [{ id: 'b-sok', name: 'Sokfram' }]);
+    await new PancakeSyncService(prisma, makeClient([[pancakeProduct('a', 'Mật hoa dừa Sokfarm 250g')]]), lifecycle).syncProducts();
+    expect(product.create).toHaveBeenCalledWith({ data: expect.objectContaining({ brand: 'Sokfarm', brandId: 'b-sok' }) });
   });
 
   it('đổi tên ở Pancake không làm mất nhãn đã ghi: brand đã là nhãn thật thì giữ', async () => {

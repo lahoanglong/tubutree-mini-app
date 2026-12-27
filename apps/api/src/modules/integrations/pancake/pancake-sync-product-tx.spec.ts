@@ -16,7 +16,7 @@ const PANCAKE_120 = 'Mô tả mới do nhân viên gõ bên Pancake POS, dài đ
 
 type Row = Record<string, unknown>;
 type Where = Record<string, unknown>;
-type FailAt = 'update' | 'description' | 'brand' | null;
+type FailAt = 'update' | 'description' | 'brand' | 'brands' | null;
 
 function makeClient(pages: unknown[][]): PancakeClient {
   let call = 0;
@@ -73,6 +73,12 @@ function makeStore(initial: Row, failAt: FailAt) {
       findUnique: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    brand: {
+      findMany: jest.fn(async () => {
+        if (failAt === 'brands') throw new Error('connection reset');
+        return [];
+      }),
     },
     wishlist: { findMany: jest.fn().mockResolvedValue([]) },
     opsHealthState: { upsert: jest.fn().mockResolvedValue({}), findUnique: jest.fn().mockResolvedValue(null) },
@@ -154,6 +160,7 @@ describe('W153: hàng sản phẩm đã có được ghi trong một giao dịch
     ['lệnh update chính', 'update'],
     ['lệnh ghi mô tả có điều kiện', 'description'],
     ['lệnh ghi nhãn có điều kiện', 'brand'],
+    ['lệnh đọc bảng thương hiệu', 'brands'],
   ])('%s lỗi: biến thể của sản phẩm vẫn được đồng bộ giá/tồn (không chờ lượt quét đêm), sản phẩm vẫn tính là lỗi', async (_label, failAt) => {
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     try {
