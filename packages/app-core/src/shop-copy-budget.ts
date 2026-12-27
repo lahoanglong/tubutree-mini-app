@@ -379,7 +379,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'giftCombos.title': 30,
   'giftCombos.intro': 90,
   'giftCombos.metaDescription': 160,
-  // Hai câu nằm chung một dòng chữ caption từ khổ 375 trở lên.
+  // Hai câu nằm chung một dòng chữ caption ở máy tính; ở điện thoại mỗi câu phải vừa một dòng.
   'giftCombos.freeship': 32,
   'giftCombos.gift': 28,
   'giftCombos.calloutsLabel': 16,

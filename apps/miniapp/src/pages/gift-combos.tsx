@@ -34,8 +34,10 @@ const PAGE_STYLE: CSSProperties = { background: 'var(--color-bg-canvas)', paddin
 const BODY: CSSProperties = { padding: '0 var(--space-inset-page)' };
 const LIST: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-md)', fontVariantNumeric: 'tabular-nums' };
 const SHARE_BUTTON: CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 };
-const CALLOUTS: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', columnGap: 'var(--space-inline-xs)' };
-const CALLOUT: CSSProperties = { display: 'flex', gap: 'var(--space-inline-xs)' };
+// Dấu "·" đứng trước mỗi câu, cả câu dịch trái đúng bề rộng dấu và khung cắt phần thò ra: đầu dòng không có dấu dù hai câu xuống hai dòng.
+const CALLOUTS: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', overflow: 'hidden' };
+const CALLOUT: CSSProperties = { display: 'flex', position: 'relative', left: 'calc(-1 * var(--space-inline-sm))' };
+const CALLOUT_DOT: CSSProperties = { flex: 'none', width: 'var(--space-inline-sm)', textAlign: 'center' };
 // Noel Xanh (`theme.seasonal` = christmas): thẻ combo đội nắp tuyết, góc ruy băng, nút có ánh sáng chạy; kiểu nạp lười, mùa khác không tải.
 const ChristmasStyles = lazy(() => import('../components/season/christmas-styles'));
 // AI lắp combo quà Tết: tấm chọn chỉ tải khi khách chạm lối vào lần đầu (chunk lười `gift-ai-sheet`).
@@ -46,16 +48,14 @@ function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) 
   if (items.length === 0) return null;
   return (
     <ul aria-label={fillCopy('giftCombos.calloutsLabel')} style={CALLOUTS}>
-      {items.map((c, i) => (
+      {items.map((c) => (
         <li key={c.kind} style={CALLOUT}>
+          <Text variant="caption" tone="tertiary" aria-hidden="true" style={CALLOUT_DOT}>
+            ·
+          </Text>
           <Text variant="caption" tone="brand" numeric data-testid="gift-combos-callout">
             {c.text}
           </Text>
-          {i < items.length - 1 && (
-            <Text variant="caption" tone="tertiary" aria-hidden="true">
-              ·
-            </Text>
-          )}
         </li>
       ))}
     </ul>

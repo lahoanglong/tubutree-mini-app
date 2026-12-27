@@ -93,6 +93,13 @@ for (const width of [320, 375]) {
       await expect(list).toContainText('184.500đ');
       await expect(list).toContainText('340.000đ');
       await expect(page.getByTestId('gift-combos-callout')).toHaveText(['Miễn phí giao hàng từ 199.000đ', 'Quà 0đ cho đơn từ 299.000đ']);
+      const strayDots = await page.getByTestId('gift-combos-callout').evaluateAll((els) => {
+        const list = els[0]!.closest('ul')!;
+        const left = list.getBoundingClientRect().left;
+        const oneLine = new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size === 1;
+        return oneLine ? 0 : [...list.querySelectorAll('[aria-hidden="true"]')].filter((d) => d.getBoundingClientRect().right > left + 0.5).length;
+      });
+      expect(strayDots, 'hai câu xuống hai dòng thì không dòng nào còn dấu "·"').toBe(0);
       const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
       const types = ld.flatMap((t) => ((JSON.parse(t) as { '@graph'?: { '@type': string }[] })['@graph'] ?? []).map((n) => n['@type']));
       expect(types).toEqual(expect.arrayContaining(['CollectionPage', 'BreadcrumbList']));
