@@ -79,7 +79,7 @@ for (const width of [320, 375]) {
       await expect(list.getByRole('heading', { level: 3 })).toHaveText(['Combo khởi đầu bếp xanh', 'Bộ quà tắm thuần khiết']);
       await expect(list).toContainText('184.500đ');
       await expect(list).toContainText('340.000đ');
-      await expect(page.getByTestId('gift-combos-callout')).toHaveText(['Miễn phí giao hàng từ 199.000đ', 'Quà 0đ từ 299.000đ']);
+      await expect(page.getByTestId('gift-combos-callout')).toHaveText(['Miễn phí giao hàng từ 199.000đ', 'Quà 0đ cho đơn từ 299.000đ']);
       await expectTargets44(list);
       await expectNoHorizontalOverflow(page);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/mini-${width}-gift-combos.png`, fullPage: true });

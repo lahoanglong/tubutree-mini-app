@@ -181,7 +181,7 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
   it('hai mốc đọc từ máy chủ: Miễn phí giao hàng và quà dùng thử 0đ', async () => {
     const c = await mount(landing());
     const callouts = Array.from(c.querySelectorAll('[data-testid="gift-combos-callout"]')).map((el) => el.textContent);
-    expect(callouts).toEqual(['Miễn phí giao hàng từ 199.000đ', 'Quà 0đ từ 299.000đ']);
+    expect(callouts).toEqual(['Miễn phí giao hàng từ 199.000đ', 'Quà 0đ cho đơn từ 299.000đ']);
   });
 
   it('mốc đổi hay quà hết thì chữ đổi theo, không ghi cứng', async () => {

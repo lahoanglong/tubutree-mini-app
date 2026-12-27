@@ -3,7 +3,7 @@ import { CHANNELS_PATH, channelsCopy } from '@tubutree/app-core/channels/officia
 import { REFILL_LANDING_PATH, refillLandingCopy } from '@tubutree/app-core/refill/refill-landing';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GUIDE_PATH } from '@/lib/articles';
-import { DISCOVER_LINKS, NAV_LABELS_V2, REFILL_DISCOVER_PATH, WEB_DESKTOP_NAV, readyDesktopNav, webNavLabelsV2On, webNavSnapshot } from '@/lib/web-nav';
+import { DISCOVER_LINKS, NAV_LABELS_V2, REFILL_DISCOVER_PATH, WEB_DESKTOP_NAV, isDesktopNavActive, readyDesktopNav, webNavLabelsV2On, webNavSnapshot } from '@/lib/web-nav';
 
 // Ảnh chụp khoá lúc chuyển DISCOVER_LINKS khỏi chân trang (W327): cờ tắt phải ra ĐÚNG ảnh này (href và nhãn, theo thứ tự).
 const SNAPSHOT_OFF = {
@@ -19,7 +19,7 @@ const SNAPSHOT_OFF = {
     { href: '/bo-qua-tang', label: 'Bộ quà tặng' },
     { href: '/vuon-xanh', label: 'Vườn Xanh' },
     { href: '/doi-rac', label: 'Đổi rác & Kho quà' },
-    { href: '/mua-chung', label: 'Mua chung & Xoay vòng' },
+    { href: '/uu-dai', label: 'Mua chung & Xoay vòng' },
     { href: '/cau-chuyen', label: 'Hành trình nguyên liệu' },
   ],
   program: [
@@ -68,6 +68,13 @@ describe('DISCOVER_LINKS ở web-nav.ts (chuyển từ chân trang, giữ nguyê
   });
 });
 
+describe('mục "Mua chung & Xoay vòng" ở thanh đầu máy tính', () => {
+  it('dẫn về Ưu đãi (có cả hai lối), sáng ở Ưu đãi, Mua chung và Giờ vàng, không mục nào khác sáng theo', () => {
+    const active = (path: string) => WEB_DESKTOP_NAV.filter((i) => isDesktopNavActive(path, i)).map((i) => i.path);
+    for (const path of ['/uu-dai', '/mua-chung', '/mua-chung/abc', '/gio-vang']) expect(active(path), path).toEqual(['/uu-dai']);
+  });
+});
+
 describe('bộ nhãn đơn sau cờ web.nav_labels_v2_enabled (W327)', () => {
   it('cờ bật: tập href KHÔNG giảm (giữ nguyên cả thứ tự); chỉ nhãn hai mục ghép đổi, các danh sách khác y nguyên', () => {
     const on = webNavSnapshot({ labelsV2: true });
@@ -79,7 +86,7 @@ describe('bộ nhãn đơn sau cờ web.nav_labels_v2_enabled (W327)', () => {
     const changed = on.desktop.filter((item, i) => item.label !== SNAPSHOT_OFF.desktop[i]!.label);
     expect(changed).toEqual([
       { href: '/doi-rac', label: 'Đổi rác lấy quà' },
-      { href: '/mua-chung', label: 'Mua chung và ưu đãi' },
+      { href: '/uu-dai', label: 'Mua chung và ưu đãi' },
     ]);
   });
 

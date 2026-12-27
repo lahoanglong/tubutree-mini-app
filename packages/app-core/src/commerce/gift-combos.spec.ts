@@ -189,14 +189,14 @@ describe('giftCombosCallouts', () => {
   it('đọc đúng hai mốc máy chủ trả, số có dấu chấm ngăn nghìn', () => {
     expect(giftCombosCallouts(landing())).toEqual([
       { kind: 'freeship', text: 'Miễn phí giao hàng từ 199.000đ' },
-      { kind: 'gift', text: 'Quà 0đ từ 299.000đ' },
+      { kind: 'gift', text: 'Quà 0đ cho đơn từ 299.000đ' },
     ]);
   });
 
   it('mốc đổi ở cấu hình thì chữ đổi theo (không ghi cứng 199k/299k)', () => {
     expect(giftCombosCallouts(landing({ freeshipThreshold: 250_000, giftTrialMinOrder: 450_000 })).map((c) => c.text)).toEqual([
       'Miễn phí giao hàng từ 250.000đ',
-      'Quà 0đ từ 450.000đ',
+      'Quà 0đ cho đơn từ 450.000đ',
     ]);
   });
 

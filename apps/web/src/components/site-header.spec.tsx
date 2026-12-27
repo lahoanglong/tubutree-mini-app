@@ -21,7 +21,7 @@ vi.mock('@tanstack/react-query', async (orig) => ({
 vi.mock('@/lib/shop-client', () => ({ getCart: vi.fn() }));
 vi.mock('@/lib/route-map', async (orig) => ({
   ...(await orig<object>()),
-  isWebRouteReady: (p: string) => ['/', '/tai-khoan', '/san-pham', '/bo-qua-tang', '/vuon-xanh', '/doi-rac', '/mua-chung', '/cau-chuyen', '/tai-khoan/thong-bao'].includes(p),
+  isWebRouteReady: (p: string) => ['/', '/tai-khoan', '/san-pham', '/bo-qua-tang', '/vuon-xanh', '/doi-rac', '/uu-dai', '/cau-chuyen', '/tai-khoan/thong-bao'].includes(p),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => mocks.path, useSearchParams: () => new URLSearchParams() }));
 
@@ -155,7 +155,7 @@ describe('SiteHeader', () => {
     expect(desk).toContain('>Hành trình nguyên liệu<');
     expect(desk).toMatch(/href="\/san-pham"/);
     expect(desk).toMatch(/href="\/doi-rac"/);
-    expect(desk).toMatch(/href="\/mua-chung"/);
+    expect(desk).toMatch(/href="\/uu-dai"/);
     expect(desk).toMatch(/href="\/cau-chuyen"/);
     // "Bộ quà tặng" là mục thứ 6, có trong HTML từ khung đầu (không chèn sau hydrate) nhưng chỉ hiện từ lg; 5 mục còn lại hiện từ md.
     const items = desk.match(/<li[^>]*>.*?<\/li>/gs) ?? [];
@@ -171,9 +171,11 @@ describe('SiteHeader', () => {
     const onGifts = render().match(/<nav[^>]*data-desktop-nav[^>]*>.*?<\/nav>/s)?.[0] ?? '';
     expect(onGifts).toMatch(/href="\/bo-qua-tang"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/bo-qua-tang"/);
 
-    mocks.path = '/gio-vang';
-    const onFlash = render().match(/<nav[^>]*data-desktop-nav[^>]*>.*?<\/nav>/s)?.[0] ?? '';
-    expect(onFlash).toMatch(/href="\/mua-chung"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/mua-chung"/);
+    for (const path of ['/uu-dai', '/mua-chung', '/gio-vang']) {
+      mocks.path = path;
+      const onOffers = render().match(/<nav[^>]*data-desktop-nav[^>]*>.*?<\/nav>/s)?.[0] ?? '';
+      expect(onOffers, path).toMatch(/href="\/uu-dai"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/uu-dai"/);
+    }
   });
 
   it('thanh đầu một hàng chính cao 64px, chuông thông báo có số chưa đọc cho khách đã đăng nhập', () => {

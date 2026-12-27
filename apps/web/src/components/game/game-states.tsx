@@ -96,7 +96,7 @@ export function GameLoginGate({ returnTo }: { returnTo: string }) {
           Đăng nhập để bắt đầu trồng cây
         </Link>
         <Link href={offersTabHref('/uu-dai', 'rewards')} className={`${ui.btnSecondary} w-full sm:w-auto`}>
-          Xem Kho quà Điểm Xanh
+          Xem quà đổi Điểm Xanh
         </Link>
       </div>
     </section>

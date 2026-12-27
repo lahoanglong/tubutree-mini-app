@@ -42,7 +42,7 @@ describe('CheckInStreak (web): câu phụ theo khách vãng lai', () => {
 describe('GameLoginGate (web): lối xem quà của khách chưa đăng nhập', () => {
   it('mở tab Đổi quà của Ưu đãi', () => {
     mounted = render(<GameLoginGate returnTo="/vuon-xanh" />);
-    const link = Array.from(mounted.container.querySelectorAll('a')).find((a) => a.textContent === 'Xem Kho quà Điểm Xanh');
+    const link = Array.from(mounted.container.querySelectorAll('a')).find((a) => a.textContent === 'Xem quà đổi Điểm Xanh');
     expect(link?.getAttribute('href')).toBe('/uu-dai?tab=rewards');
   });
 });

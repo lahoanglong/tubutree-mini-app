@@ -105,7 +105,7 @@ export const WEB_DESKTOP_NAV: readonly WebDesktopNavItem[] = [
   { path: '/bo-qua-tang', label: 'Bộ quà tặng', matchPrefixes: ['/bo-qua-tang'], wideOnly: true },
   { path: '/vuon-xanh', label: 'Vườn Xanh', matchPrefixes: ['/vuon-xanh'] },
   { path: '/doi-rac', label: 'Đổi rác & Kho quà', matchPrefixes: ['/doi-rac', '/kho-qua'] },
-  { path: '/mua-chung', label: 'Mua chung & Xoay vòng', matchPrefixes: ['/mua-chung', '/uu-dai', '/gio-vang'] },
+  { path: '/uu-dai', label: 'Mua chung & Xoay vòng', matchPrefixes: ['/uu-dai', '/mua-chung', '/gio-vang'] },
   { path: '/cau-chuyen', label: 'Hành trình nguyên liệu', matchPrefixes: ['/cau-chuyen'] },
 ];
 
@@ -118,7 +118,7 @@ export const isDesktopNavActive = (pathname: string | null | undefined, item: We
  */
 export const NAV_LABELS_V2: Readonly<Record<string, string>> = {
   '/doi-rac': 'Đổi rác lấy quà',
-  '/mua-chung': 'Mua chung và ưu đãi',
+  '/uu-dai': 'Mua chung và ưu đãi',
 };
 
 export interface DesktopNavOptions {
