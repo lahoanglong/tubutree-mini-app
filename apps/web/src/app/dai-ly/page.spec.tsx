@@ -177,6 +177,13 @@ describe('/dai-ly — khách, phiên và trạng thái hồ sơ, luôn đúng m�
     }
   });
 
+  it('lối sang cộng tác viên là dòng cuối trang, không còn hàng tab trên', async () => {
+    const c = await mount();
+    expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
+    const links = Array.from(c.querySelectorAll('main a'));
+    expect(links[links.length - 1]!.getAttribute('href')).toBe('/ctv');
+  });
+
   it('đang tải hồ sơ: khung chờ, vẫn một h1', async () => {
     m.hold.add('/dealer/me');
     const c = await mount();
