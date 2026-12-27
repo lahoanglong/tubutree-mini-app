@@ -42,6 +42,7 @@ interface Db {
   orders: Row[];
   orderItems: Row[];
   reviews: Row[];
+  auditLogs: Row[];
 }
 
 const NOW0 = Date.now();
@@ -195,12 +196,14 @@ function fixtures(): Db {
       review('r7', 'pa2', null, 5, 'Hàng tốt', -5, { source: 'SHOPEE', externalAuthorName: 'h***a' }),
       review('r8', 'pa-off', 'rv-1', 2, 'Sản phẩm đã tắt', -1),
     ],
+    auditLogs: [],
   };
 }
 
 const TABLE: Record<string, keyof Db> = {
   brand: 'brands', brandPromotion: 'promotions', brandFollow: 'follows', coupon: 'coupons', product: 'products', variation: 'variations',
   dealerReward: 'rewards', user: 'users', order: 'orders', orderItem: 'orderItems', review: 'reviews',
+  adminAuditLog: 'auditLogs',
 };
 
 function failWith(code: string, meta?: Record<string, unknown>): never {
@@ -471,15 +474,26 @@ function makeFakePrisma(state: { db: Db; partialReturnRows: Row[]; rawCalls: unk
           return [...counts].map(([rating, n]) => ({ rating, _count: { _all: n } }));
         }),
     },
+    adminAuditLog: {
+      ...base('adminAuditLog'),
+      create: ({ data }: Args) =>
+        lazy(() => {
+          const row: Row = { id: nextId('audit'), ...data, createdAt: stamp() };
+          db().auditLogs.push(row);
+          return { ...row };
+        }),
+    },
     // Nhóm trả một phần chọn theo nhãn như câu SQL thật (`p."brandId" = ${brandId}`): chỉ dòng của nhãn nằm trong tham số.
     $queryRaw: async (sql: { values: unknown[] }) => {
       state.rawCalls.push(sql.values);
       return state.partialReturnRows.filter((r) => sql.values.includes(r.brandId)).map(({ brandId: _brandId, ...rest }) => rest);
     },
-    $transaction: async (ops: { __run: () => Promise<unknown> }[]) => {
+    // Hai dạng như Prisma thật: mảng lệnh, hoặc hàm nhận `tx`. Lỗi ở giữa thì trả DB về trước giao dịch.
+    $transaction: async (ops: { __run: () => Promise<unknown> }[] | ((tx: unknown) => Promise<unknown>)): Promise<unknown> => {
       const turn = txTail.then(async () => {
         const snapshot = structuredClone(state.db);
         try {
+          if (typeof ops === 'function') return await ops(prisma);
           const out: unknown[] = [];
           for (const op of ops) out.push(await op.__run());
           return out;
@@ -860,6 +874,8 @@ describe('Brand qua HTTP (RolesGuard, ValidationPipe, filter thật; DB giả tr
       expect(productOf('pb1').brandId).toBe('brand-b');
       const second = await call(ADMIN, 'DELETE', '/admin/brands/brand-a/products', { productIds: ['pa1', 'pb1', 'p-free'] });
       expect(second.body).toEqual({ detached: 0 });
+      expect(state.db.auditLogs).toHaveLength(1);
+      expect(state.db.auditLogs[0]).toMatchObject({ actorId: 'admin-1', action: 'BRAND_PRODUCT_DETACH', targetType: 'PRODUCT', targetIds: ['pa1'], payload: { brandId: 'brand-a' } });
     });
 
     it('danh sách rỗng, quá 500 mã hay mã quá dài bị 400 và không ghi gì', async () => {

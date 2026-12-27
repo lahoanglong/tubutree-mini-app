@@ -359,8 +359,11 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     renderPage();
     await screen.findByRole('button', { name: /Đơn TT001/ });
     await clearRead();
-    await waitFor(() => expect(moreButton()).toBeNull());
-    expect(document.querySelector('[data-notification-groups] + [role="alert"]')).toBeNull();
+    // Nút mất ở lượt vẽ có danh sách mới, lời báo mất ở lượt vẽ kế (useEffect): phải chờ cả hai.
+    await waitFor(() => {
+      expect(moreButton()).toBeNull();
+      expect(document.querySelector('[data-notification-groups] + [role="alert"]')).toBeNull();
+    });
   });
 
   it('xoá tin thất bại, đóng chi tiết rồi mở lại đúng tin đó: lời báo cũ không hiện lại', async () => {
