@@ -1,9 +1,11 @@
+import type { Page } from '@playwright/test';
 import { test, expect, type MockApi } from './support/mock-api';
 import { PURCHASE_FUNNEL_STEPS, RECYCLE_FUNNEL_STEPS, type LaunchWatchDTO, type LaunchWatchFraud, type PurchaseFunnelDTO } from '@tubutree/shared-types';
 
 /**
- * Admin — tab "Theo dõi 72h sau launch": phễu Đổi rác, chống gian lận, tỉ lệ đơn thứ hai. Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
- * Mở thẳng `/admin?tab=launchWatch`.
+ * Admin: sáu khối của màn "Theo dõi 72h" cũ ở chỗ mới. Hai phễu mua và Phễu Đổi rác ở Báo cáo, tab Phễu mua (link cũ `?tab=launchWatch` mở đúng kỳ
+ * 72 giờ); đơn thứ hai ở tab Khách quay lại; chống gian lận ở Sức khoẻ hệ thống, có ô đỏ thì Hôm nay thêm một dòng; webhook bị từ chối kiểm ở admin-health-compact.
+ * Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
  */
 
 const ADMIN_LOGIN = {
@@ -59,7 +61,10 @@ const PURCHASE_FUNNEL: PurchaseFunnelDTO = {
   windows: { h72: purchaseWindow(1), d7: purchaseWindow(10), d30: purchaseWindow(100) },
 };
 
-test.describe('Admin — Theo dõi 72h sau launch', () => {
+const RED: LaunchWatchDTO = { ...SNAPSHOT, windows: { ...SNAPSHOT.windows, h72: SNAPSHOT.windows.d7 } };
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test.describe('Admin: sáu khối của màn 72 giờ cũ', () => {
   test.beforeEach(async ({ page, api }) => {
     mockAdminSession(api);
     await page.addInitScript(() => {
@@ -70,38 +75,59 @@ test.describe('Admin — Theo dõi 72h sau launch', () => {
     api.get('/admin/analytics/launch-watch', SNAPSHOT);
     api.get('/admin/analytics/purchase-funnel', PURCHASE_FUNNEL);
     api.get('/admin/analytics/funnel-by-source', { generatedAt: PURCHASE_FUNNEL.generatedAt, window: 'h72', dimension: 'source', rows: [], other: null });
+    // Khối khác của ba màn mới không thuộc phạm vi ca này.
+    api.allowUnmocked('GET /admin/:a', 'GET /admin/:a/:b', 'GET /admin/:a/:b/:c', 'GET /config/public');
   });
 
-  test('mở tab: phễu, chống gian lận, đơn thứ hai; đổi cửa sổ sang 7 ngày thì hiện cảnh báo đỏ', async ({ page }) => {
+  test('link cũ mở Phễu mua kỳ 72 giờ; đổi 7 ngày thì cả phễu mua và phễu Đổi rác đổi số', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin?tab=launchWatch');
 
-    await expect(page.getByRole('heading', { name: 'Phễu Đổi rác' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('group', { name: 'Quà 0đ gắn đơn' })).toContainText('Chỉ đếm đơn tạo từ');
-    await expect(page.getByRole('heading', { name: /Khách đặt đơn thứ 2 trong 14 ngày/ })).toBeVisible();
-    const giftAlerts = page.locator('[role="alert"]').filter({ hasText: 'quà 0đ' });
-    await expect(giftAlerts).toHaveCount(0);
-
-    const webhookAlerts = page.getByRole('region', { name: 'Cảnh báo webhook' });
-    await expect(webhookAlerts).toContainText('Webhook Pancake đang bị từ chối');
-    await expect(webhookAlerts).toContainText('52 lần trong 1 giờ qua (24 giờ: 600)');
-    await expect(webhookAlerts).not.toContainText('Gomdon');
-
+    const recycle = page.getByRole('region', { name: 'Phễu Đổi rác', exact: true });
+    await expect(recycle.getByRole('table')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/tab=reportFunnel/);
+    const period = page.getByRole('combobox', { name: 'Kỳ xem' });
+    await expect(period.locator('option:checked')).toHaveText('72 giờ');
     const purchase = page.getByRole('region', { name: 'Phễu mua', exact: true });
     await expect(purchase.getByRole('row', { name: /Xem trang sản phẩm/ })).toContainText('9');
     await expect(purchase).toContainText('Tổng số phiên: 20 (web 12 · Mini App 8)');
+    await expect(page.getByRole('region', { name: 'Phễu mua theo kênh' })).toBeVisible();
 
-    await page.getByRole('button', { name: '7 ngày' }).click();
-    await expect(giftAlerts).toContainText('1 đơn mang hơn 1 quà 0đ');
+    await period.selectOption('7');
     await expect(purchase).toContainText('Tổng số phiên: 200 (web 120 · Mini App 80)');
+    await expect(recycle).toContainText('80');
   });
 
-  test('375px: không tràn ngang cả trang; bảng phễu cuộn trong khung riêng', async ({ page }) => {
+  test('Khách quay lại có khối đơn thứ hai', async ({ page }) => {
+    await page.goto('/admin?tab=analytics');
+    await expect(page.getByRole('region', { name: 'Khách đặt đơn thứ 2 trong 14 ngày' })).toContainText('3 / 8 khách', { timeout: 15_000 });
+  });
+
+  test('có ô đỏ: Hôm nay thêm một dòng, bấm sang tab Gian lận', async ({ page, api }) => {
+    api.get('/admin/analytics/launch-watch', RED);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Chống gian lận: 1 ô đỏ trong 72 giờ qua' }).click({ timeout: 15_000 });
+    await expect(page).toHaveURL(/tab=opsHealth#gian-lan$/);
+    await expect(page.getByRole('tab', { name: 'Gian lận' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('group', { name: 'Quà 0đ gắn đơn' })).toContainText('1 đơn mang hơn 1 quà 0đ');
+  });
+
+  test('không có ô đỏ: Hôm nay không có dòng gian lận', async ({ page }) => {
+    const read = page.waitForResponse((r) => r.url().includes('/admin/analytics/launch-watch'));
+    await page.goto('/admin');
+    await read;
+    await expect(page.getByRole('heading', { name: /Việc đang chờ/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-inbox-fraud]')).toHaveCount(0);
+  });
+
+  test('375px: Phễu mua và Gian lận không tràn ngang', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/admin?tab=launchWatch');
-    await expect(page.getByRole('heading', { name: 'Phễu Đổi rác' })).toBeVisible({ timeout: 15_000 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: process.env.W180_SHOT ?? 'test-results/launch-watch-375.png', fullPage: true });
+    await expect(page.getByRole('region', { name: 'Phễu Đổi rác', exact: true }).getByRole('table')).toBeVisible({ timeout: 15_000 });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.goto('/admin?tab=opsHealth#gian-lan');
+    await expect(page.getByRole('group', { name: 'Quà 0đ gắn đơn' })).toBeVisible({ timeout: 15_000 });
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 });

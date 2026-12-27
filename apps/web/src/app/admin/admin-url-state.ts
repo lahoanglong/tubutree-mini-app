@@ -53,13 +53,23 @@ export function readUrlState(userId?: string): { tab: Tab | null; recycling: Rec
   };
 }
 
-/** "Tổng quan chỉ số" (`?tab=dashboard`) đã gộp vào Báo cáo: link cũ đổi sang `reports` trước khi đọc URL. */
-export function redirectLegacyReportLink() {
-  if (typeof window === 'undefined') return;
+/** Mục cũ đã gộp vào Báo cáo: "Tổng quan chỉ số", "Trung tâm tăng trưởng" (màn đó mở đầu bằng phễu) và "Theo dõi 72h sau launch". */
+const LEGACY_REPORT_TABS = new Map<string | null, Tab>([
+  ['dashboard', 'reports'],
+  ['growth', 'reportFunnel'],
+  ['launchWatch', 'reportFunnel'],
+]);
+
+/** Link cũ đổi sang tab mới trước khi đọc URL. Trả kỳ xem mà link đó vốn mở, null = kỳ mặc định. */
+export function redirectLegacyReportLink(): '72h' | null {
+  if (typeof window === 'undefined') return null;
   const sp = new URLSearchParams(window.location.search);
-  if (sp.get('tab') !== 'dashboard') return;
-  sp.set('tab', 'reports');
+  const from = sp.get('tab');
+  const to = LEGACY_REPORT_TABS.get(from);
+  if (!to) return null;
+  sp.set('tab', to);
   window.history.replaceState(null, '', `${window.location.pathname}?${sp.toString()}`);
+  return from === 'launchWatch' ? '72h' : null;
 }
 
 export function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake: PancakeFilter | '' = '', orders: OrdersUrlExtras = NO_ORDERS_URL_EXTRAS) {

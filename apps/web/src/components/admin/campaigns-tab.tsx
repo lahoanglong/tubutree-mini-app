@@ -79,7 +79,7 @@ function CampaignRow({
   const { confirm, dialog } = useConfirm();
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-campaigns'] });
   const toggle = useMutation({
-    mutationFn: () => updateAdminCampaign(row.id, { isActive: !row.isActive }),
+    mutationFn: (isActive: boolean) => updateAdminCampaign(row.id, { isActive }),
     onSuccess: () => {
       onError(row.id, null);
       void refresh();
@@ -94,6 +94,21 @@ function CampaignRow({
     },
     onError: (e) => onError(row.id, msg(e, 'Không xoá được chiến dịch.')),
   });
+  const askToggle = async () => {
+    // Chốt chiều ngay lúc hỏi: danh sách có thể tải lại khi hộp đang mở.
+    const next = !row.isActive;
+    const ok = await confirm({
+      title: next ? `Bật chiến dịch "${row.title}"?` : `Tắt chiến dịch "${row.title}"?`,
+      message: next
+        ? new Date(row.endAt).getTime() < Date.now()
+          ? `Khung ngày đã qua (${formatVnRange(row.startAt, row.endAt)}): bật cũng không hiện. Sửa ngày trước.`
+          : `Banner hiện ở ${PLACEMENT_LABELS[row.placement]} trong khung ${formatVnRange(row.startAt, row.endAt)}.`
+        : 'Banner và trang chiến dịch ẩn với khách ngay. Sản phẩm và mã giảm giá gắn kèm được giữ nguyên.',
+      confirmLabel: next ? 'Bật' : 'Tắt',
+      tone: next ? 'default' : 'danger',
+    });
+    if (ok) toggle.mutate(next);
+  };
   const askDelete = async () => {
     const ok = await confirm({
       title: 'Xoá chiến dịch',
@@ -165,7 +180,7 @@ function CampaignRow({
           aria-label={`${row.isActive ? 'Tắt' : 'Bật'} chiến dịch ${row.title}`}
           disabled={formOpen || toggle.isPending || turnOnBlocked}
           title={toggleHint}
-          onClick={() => toggle.mutate()}
+          onClick={() => void askToggle()}
           className={BTN_SECONDARY}
         >
           {row.isActive ? 'Tắt' : 'Bật'}

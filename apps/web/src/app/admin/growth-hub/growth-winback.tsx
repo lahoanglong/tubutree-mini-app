@@ -14,7 +14,7 @@ export function winbackLine(p: WinbackPreview): string {
 
 /**
  * Thẻ chỉ đọc cho tính năng "Khách lâu không mua nhận mã": số khách đủ điều kiện và trần (voucher.winback_max_per_run). Chỉ hiện khi công tắc đang bật;
- * lỗi tải thì ẩn thẻ, không kéo cả Trung tâm tăng trưởng vào trạng thái lỗi.
+ * lỗi tải thì ẩn thẻ, không kéo cả tab Khách quay lại vào trạng thái lỗi.
  */
 export function GrowthWinback() {
   const q = useQuery({ queryKey: ['admin-winback-preview'], queryFn: getWinbackPreview, refetchInterval: 5 * 60_000 });

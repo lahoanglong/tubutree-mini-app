@@ -20,6 +20,7 @@ import {
   toInput,
   type GrowthCheckin,
   type GrowthChoice,
+  type GrowthControl,
   type GrowthGroup,
   type GrowthNumber,
   type GrowthSwitch,
@@ -27,7 +28,7 @@ import {
 
 type Confirm = ReturnType<typeof useConfirm>['confirm'];
 
-/** Một lần ghi khoá cấu hình; xong thì nạp lại cả bảng cấu hình (thẻ Bật/tắt tính năng ở tab Cấu hình dùng chung truy vấn). */
+/** Một lần ghi khoá cấu hình; xong thì nạp lại cả bảng cấu hình. */
 function useSaveConfig() {
   const qc = useQueryClient();
   return useMutation({
@@ -45,7 +46,16 @@ function RowStatus({ text, ok }: { text: string | null; ok: boolean }) {
   );
 }
 
-function SwitchRow({ item, rows, confirm }: { item: GrowthSwitch; rows: ConfigRow[] | undefined; confirm: Confirm }) {
+/** Dòng bị ô tìm lọc ra: ẩn chứ không gỡ, vì số đang gõ dở và câu báo lỗi nằm trong state của dòng. `flex` đè được `[hidden]` của Tailwind nên phải bỏ cả lớp. */
+const flexRow = (hidden: boolean) => (hidden ? 'hidden' : 'flex items-start gap-3 py-3');
+
+interface RowProps<T> {
+  item: T;
+  rows: ConfigRow[] | undefined;
+  hidden: boolean;
+}
+
+function SwitchRow({ item, rows, hidden, confirm }: RowProps<GrowthSwitch> & { confirm: Confirm }) {
   const save = useSaveConfig();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const missing = !!rows && item.needsRow === true && !findRow(rows, item.key);
@@ -73,7 +83,7 @@ function SwitchRow({ item, rows, confirm }: { item: GrowthSwitch; rows: ConfigRo
   };
 
   return (
-    <li data-growth-key={item.key} className="flex items-start gap-3 py-3">
+    <li data-growth-key={item.key} hidden={hidden} className={flexRow(hidden)}>
       <button
         type="button"
         role="switch"
@@ -105,7 +115,7 @@ function SwitchRow({ item, rows, confirm }: { item: GrowthSwitch; rows: ConfigRo
   );
 }
 
-function NumberRow({ item, rows, confirm }: { item: GrowthNumber; rows: ConfigRow[] | undefined; confirm: Confirm }) {
+function NumberRow({ item, rows, hidden, confirm }: RowProps<GrowthNumber> & { confirm: Confirm }) {
   const save = useSaveConfig();
   const hintId = useId();
   const stored = numberValue(rows, item);
@@ -143,7 +153,7 @@ function NumberRow({ item, rows, confirm }: { item: GrowthNumber; rows: ConfigRo
   };
 
   return (
-    <li data-growth-key={item.key} className="py-3">
+    <li data-growth-key={item.key} hidden={hidden} className="py-3">
       <form
         className="flex flex-wrap items-start gap-x-3 gap-y-2"
         onSubmit={(e) => {
@@ -195,10 +205,10 @@ function NumberRow({ item, rows, confirm }: { item: GrowthNumber; rows: ConfigRo
   );
 }
 
-function CheckinRow({ item, rows, onOpenConfig }: { item: GrowthCheckin; rows: ConfigRow[] | undefined; onOpenConfig?: () => void }) {
+function CheckinRow({ item, rows, hidden, onOpenPoints }: RowProps<GrowthCheckin> & { onOpenPoints?: () => void }) {
   const total = checkinWeekTotal(rows);
   return (
-    <li data-growth-key={item.key} className="flex items-start gap-3 py-3">
+    <li data-growth-key={item.key} hidden={hidden} className={flexRow(hidden)}>
       <span aria-hidden="true" className="mt-0.5 inline-block h-6 w-11 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -209,9 +219,9 @@ function CheckinRow({ item, rows, onOpenConfig }: { item: GrowthCheckin; rows: C
           Nút điểm danh ở Vườn Xanh cộng 💧 và Điểm Xanh theo bảng 7 ngày
           {total !== null ? `, hiện tổng ${formatVnNumber(total)} Điểm Xanh mỗi tuần cho mỗi khách.` : '.'} Ngày 7 cộng thêm {formatVnNumber(CHECKIN_DAY7_GIFT.points)} Điểm Xanh và {CHECKIN_DAY7_GIFT.wheelSpins} lượt Vòng quay sự kiện (khi đang bật). Muốn ngừng cộng điểm thì đặt cả 7 ô về 0.
         </p>
-        {onOpenConfig && (
-          <button type="button" onClick={onOpenConfig} className={`${BTN_LINK} mt-1 text-xs`}>
-            Sửa bảng điểm 7 ngày ở Cấu hình
+        {onOpenPoints && (
+          <button type="button" onClick={onOpenPoints} className={`${BTN_LINK} mt-1 text-xs`}>
+            Sửa bảng điểm 7 ngày
           </button>
         )}
       </div>
@@ -220,7 +230,7 @@ function CheckinRow({ item, rows, onOpenConfig }: { item: GrowthCheckin; rows: C
 }
 
 /** Chọn một trong vài giá trị (giao diện theo mùa): nhóm nút radio, bấm nút khác giá trị đang chạy thì hỏi xác nhận rồi ghi. */
-function ChoiceRow({ item, rows, confirm }: { item: GrowthChoice; rows: ConfigRow[] | undefined; confirm: Confirm }) {
+function ChoiceRow({ item, rows, hidden, confirm }: RowProps<GrowthChoice> & { confirm: Confirm }) {
   const save = useSaveConfig();
   const labelId = useId();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -247,7 +257,7 @@ function ChoiceRow({ item, rows, confirm }: { item: GrowthChoice; rows: ConfigRo
   };
 
   return (
-    <li data-growth-key={item.key} className="py-3">
+    <li data-growth-key={item.key} hidden={hidden} className="py-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <p id={labelId} className="text-sm font-medium text-stone-900">{item.label}</p>
         <ToneBadge tone={current === item.fallback ? 'neutral' : 'success'}>Đang chạy: {currentLabel}</ToneBadge>
@@ -279,20 +289,38 @@ function ChoiceRow({ item, rows, confirm }: { item: GrowthChoice; rows: ConfigRo
   );
 }
 
-export function GrowthControlGroup({ group, rows, onOpenConfig }: { group: GrowthGroup; rows: ConfigRow[] | undefined; onOpenConfig?: () => void }) {
+/** Các dòng của một nhóm, dùng trong một `<ul>`. `visible` trả false thì dòng ẩn (đang lọc). */
+export function GrowthRows({
+  group,
+  rows,
+  confirm,
+  visible = () => true,
+  onOpenPoints,
+}: {
+  group: GrowthGroup;
+  rows: ConfigRow[] | undefined;
+  confirm: Confirm;
+  visible?: (item: GrowthControl) => boolean;
+  onOpenPoints?: () => void;
+}) {
+  return group.items.map((item) => {
+    const hidden = !visible(item);
+    if (item.kind === 'switch') return <SwitchRow key={item.key} item={item} rows={rows} hidden={hidden} confirm={confirm} />;
+    if (item.kind === 'checkin') return <CheckinRow key={item.key} item={item} rows={rows} hidden={hidden} onOpenPoints={onOpenPoints} />;
+    if (item.kind === 'choice') return <ChoiceRow key={item.key} item={item} rows={rows} hidden={hidden} confirm={confirm} />;
+    return <NumberRow key={item.key} item={item} rows={rows} hidden={hidden} confirm={confirm} />;
+  });
+}
+
+export function GrowthControlGroup({ group, rows }: { group: GrowthGroup; rows: ConfigRow[] | undefined }) {
   const { confirm, dialog } = useConfirm();
   const titleId = `growth-${group.id}-title`;
   return (
     <section aria-labelledby={titleId} data-growth-group={group.id} className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
       <h2 id={titleId} className="font-display text-base font-semibold text-stone-900">{group.title}</h2>
-      <p className="mt-0.5 text-xs text-stone-600">{group.description}</p>
+      {group.description && <p className="mt-0.5 text-xs text-stone-600">{group.description}</p>}
       <ul className="mt-2 divide-y divide-stone-200">
-        {group.items.map((item) => {
-          if (item.kind === 'switch') return <SwitchRow key={item.key} item={item} rows={rows} confirm={confirm} />;
-          if (item.kind === 'checkin') return <CheckinRow key={item.key} item={item} rows={rows} onOpenConfig={onOpenConfig} />;
-          if (item.kind === 'choice') return <ChoiceRow key={item.key} item={item} rows={rows} confirm={confirm} />;
-          return <NumberRow key={item.key} item={item} rows={rows} confirm={confirm} />;
-        })}
+        <GrowthRows group={group} rows={rows} confirm={confirm} />
       </ul>
       {dialog}
     </section>

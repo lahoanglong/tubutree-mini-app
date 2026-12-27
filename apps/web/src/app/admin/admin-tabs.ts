@@ -49,19 +49,20 @@ export type Tab =
   | 'posCredits'
   | 'reviews'
   | 'subscriptions'
-  | 'launchWatch'
   | 'noel'
-  | 'growth'
   | 'catalogQuality'
   | 'merchShelves'
   | 'refillPairs'
   | 'reports'
   | 'reportFunnel'
   | 'analytics'
-  | 'reportSources';
+  | 'reportSources'
+  | 'reportWeekly';
 
+const SWITCH_KEYWORDS = 'game công tắc game ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp xanh điểm danh hộ chiếu xanh mời bạn giờ xanh mss giao diện theo mùa';
+const POINT_KEYWORDS = 'trần điểm xanh miễn phí giao quà tặng 0đ kinh tế đơn hàng';
 /** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
-const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng cầu nối zalo nhóm nhận tin bật chat tham số json kỹ thuật cấu hình';
+const CONFIG_KEYWORDS = `cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng cầu nối zalo nhóm nhận tin bật chat tham số json kỹ thuật cấu hình ${SWITCH_KEYWORDS} ${POINT_KEYWORDS}`;
 
 const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] = [
   ['bat-tat-tinh-nang', 'bật tắt bật/tắt tính năng'],
@@ -71,6 +72,8 @@ const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] =
   ['luat-doi-tac', 'luật đối tác hoa hồng'],
   ['noi-zalo', 'cầu nối zalo nhóm nhận tin bật chat'],
   ['cai-dat-ky-thuat', 'tham số json kỹ thuật'],
+  ['bat-tat-tinh-nang', SWITCH_KEYWORDS],
+  ['diem-xanh', POINT_KEYWORDS],
 ];
 
 /** Phần sau dấu # của tab "Xem trước" trong Mẫu thông báo (`/admin?tab=notificationTemplates#xem-truoc`). */
@@ -86,6 +89,9 @@ const CATEGORY_BULK_KEYWORDS = 'gán danh mục hàng loạt gợi ý danh mục
 const PRODUCT_KEYWORDS = `ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật ${CATEGORY_TREE_KEYWORDS} ${REFILL_KEYWORDS}`;
 const PRODUCT_CHECK_KEYWORDS = `kiểm tra catalog dán danh sách sửa nhiều món thẻ dịp ẩn hiện hoàn tác chất lượng catalog quét dữ liệu ảnh vỡ thiếu phân loại mô tả ngắn thực phẩm hoa ảnh lệch tên mô tả trống kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI ${IMAGE_KEYWORDS} ${PRICE_KEYWORDS} ${CATEGORY_BULK_KEYWORDS}`;
 
+const FRAUD_KEYWORDS = 'chống gian lận quà 0đ gắn đơn sđt chưa xác thực';
+const WEBHOOK_KEYWORDS = 'webhook bị từ chối';
+
 /** Tab con ứng với chữ gõ ở ô "Tìm mục": tên các mục menu cũ đã gộp vẫn mở đúng chỗ. */
 const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: Tab; section: string | null }, words: string])[]>> = {
   config: CONFIG_SECTION_KEYWORDS.map(([section, words]) => [{ tab: 'config', section }, words] as const),
@@ -99,6 +105,10 @@ const SECTION_KEYWORDS: Partial<Record<Tab, readonly (readonly [target: { tab: T
     [{ tab: 'catalogQuality', section: 'danh-muc' }, CATEGORY_BULK_KEYWORDS],
   ],
   notificationTemplates: [[{ tab: 'notificationTemplates', section: TEMPLATE_PREVIEW_HASH }, TEMPLATE_PREVIEW_KEYWORDS]],
+  opsHealth: [
+    [{ tab: 'opsHealth', section: 'gian-lan' }, FRAUD_KEYWORDS],
+    [{ tab: 'opsHealth', section: 'ket-noi' }, WEBHOOK_KEYWORDS],
+  ],
 };
 
 /** Chỗ mở khi chọn mục `tab` từ kết quả tìm `query`; chữ gõ nằm trong tên mục hoặc không khớp tab con nào thì mở mục như thường. Dưới 4 ký tự khớp quá rộng nên không dò tab con theo dấu #. */
@@ -132,13 +142,12 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Tổng quan',
     items: [
-      { k: 'growth', label: 'Trung tâm tăng trưởng', keywords: 'phễu chuyển đổi quay lại mua lần 2 game công tắc game ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp không nhựa điểm danh trần điểm xanh hộ chiếu xanh mời bạn mss zalo banner miễn phí giao quà tặng 0đ' },
-      { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch phễu đổi rác gian lận đơn thứ hai 72 giờ' },
-      { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
       { k: 'reports', label: 'Báo cáo: Doanh thu', menu: 'Báo cáo', keywords: 'tổng quan chỉ số doanh thu đã thu sẵn sàng mở bán chiến dịch' },
-      { k: 'reportFunnel', label: 'Báo cáo: Phễu mua', under: 'reports', keywords: 'phễu mua theo khu phễu đơn theo mảng hàng' },
-      { k: 'analytics', label: 'Báo cáo: Khách quay lại', under: 'reports', keywords: 'giữ chân khách & chỉ số chính khách quay lại khách cũ voucher cohort' },
+      { k: 'reportFunnel', label: 'Báo cáo: Phễu mua', under: 'reports', keywords: 'phễu mua theo khu phễu đơn theo mảng hàng trung tâm tăng trưởng phễu chuyển đổi mua lần 2 game dẫn tới đơn tin nào ra đơn theo dõi 72h sau launch 72 giờ phễu mua theo kênh phễu đổi rác' },
+      { k: 'analytics', label: 'Báo cáo: Khách quay lại', under: 'reports', keywords: 'giữ chân khách & chỉ số chính khách quay lại khách cũ voucher cohort khách lâu không mua nhận mã khách đặt đơn thứ hai đơn thứ 2' },
       { k: 'reportSources', label: 'Báo cáo: Nguồn khách', under: 'reports', keywords: 'nguồn khách thống kê AI tư vấn khách' },
+      { k: 'reportWeekly', label: 'Báo cáo: Tuần', under: 'reports', keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu phễu rơi bài ra đơn tìm không ra chép tóm tắt' },
+      { k: 'noel', label: 'Báo cáo: Theo mùa', under: 'reports', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
     ],
   },
   {
@@ -171,7 +180,7 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
       { k: 'flashSales', label: 'Giờ vàng' },
       { k: 'posCredits', label: 'Tích điểm tại quầy', keywords: 'điểm xanh sổ quầy thu ngân cộng điểm cửa hàng pos' },
       { k: 'externalClaims', label: 'Tích điểm đơn sàn', keywords: 'điểm xanh shopee lazada tiktok sàn ảnh đơn khách gửi duyệt ảnh đơn' },
-      { k: 'campaigns', label: 'Chiến dịch' },
+      { k: 'campaigns', label: 'Chiến dịch', keywords: 'banner khuyến mãi' },
       { k: 'bundles', label: 'Combo và mua kèm' },
     ],
   },
@@ -221,7 +230,7 @@ const NAV_GROUPS: { label: string; items: TabItem[] }[] = [
   {
     label: 'Cài đặt',
     items: [
-      { k: 'opsHealth', label: 'Sức khoẻ hệ thống', keywords: 'sức khoẻ hệ thống lỗi cron zalo mss pancake kết nối chậm cảnh báo giám sát trạng thái' },
+      { k: 'opsHealth', label: 'Sức khoẻ hệ thống', keywords: `sức khoẻ hệ thống lỗi cron zalo mss pancake kết nối chậm cảnh báo giám sát trạng thái ${FRAUD_KEYWORDS} ${WEBHOOK_KEYWORDS}` },
     ],
   },
 ];
@@ -246,7 +255,7 @@ const prefixedTabs = (root: Tab, allowed: ReadonlySet<Tab>): PartnerTab[] =>
 export const partnerTabsFor = (allowed: ReadonlySet<Tab>) => prefixedTabs('merchantProducts', allowed);
 export const reportTabsFor = (allowed: ReadonlySet<Tab>) => prefixedTabs('reports', allowed);
 
-export type ReportTab = Extract<Tab, 'reports' | 'reportFunnel' | 'analytics' | 'reportSources'>;
+export type ReportTab = Extract<Tab, 'reports' | 'reportFunnel' | 'analytics' | 'reportSources' | 'reportWeekly' | 'noel'>;
 export const isReportTab = (k: Tab): k is ReportTab => k === 'reports' || tabItem(k)?.under === 'reports';
 
 /** Tab cần mở khi chọn mục `k` từ ô "Tìm mục": chữ gõ chỉ có trong từ khoá của một tab gộp thì vào thẳng tab đó. Dưới 4 ký tự khớp bỏ dấu quá rộng nên chỉ nhận nguyên từ có dấu ("nợ"). */
@@ -261,9 +270,9 @@ function tabForQuery(k: Tab, query: string, allowed: ReadonlySet<Tab>): Tab {
 }
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'campaignWatch' | 'weeklyReport' | 'repurchaseCalls';
+type AdminPageKey = 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'sellerLinks' | 'eventWheel' | 'campaignWatch' | 'repurchaseCalls';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'campaignWatch', 'weeklyReport', 'repurchaseCalls']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'sellerLinks', 'eventWheel', 'campaignWatch', 'repurchaseCalls']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
@@ -274,14 +283,6 @@ export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
  * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
  */
 const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
-  growth: [
-    {
-      k: 'weeklyReport',
-      label: 'Báo cáo tuần',
-      href: '/admin/bao-cao-tuan',
-      keywords: 'báo cáo tuần tăng trưởng tuần này tuần trước khách từ đâu phễu rơi bài ra đơn tìm không ra chép tóm tắt',
-    },
-  ],
   notificationTemplates: [
     {
       k: 'ecoFacts',
@@ -442,7 +443,7 @@ const ALL_TABS: ReadonlySet<Tab> = TAB_KEYS;
 const ALL_TABS_WITHOUT_NOEL: ReadonlySet<Tab> = new Set([...TAB_KEYS].filter((k) => k !== 'noel'));
 
 /**
- * Tab Noel chỉ có khi giao diện mùa đang là Noel (`theme.seasonal`, cùng khoá nhóm "Giao diện theo mùa" ở Trung tâm tăng trưởng). Đọc
+ * Tab Noel chỉ có khi giao diện mùa đang là Noel (`theme.seasonal`, cùng khoá nhóm "Giao diện theo mùa" ở Cấu hình). Đọc
  * `seasonalTheme` của cấu hình công khai (vài trăm byte, Trang chủ đã tải sẵn) chứ không tải cả bảng cấu hình admin chỉ để biết một khoá.
  */
 type NoelTabState = 'on' | 'off' | 'loading';

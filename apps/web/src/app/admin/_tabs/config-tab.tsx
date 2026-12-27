@@ -17,6 +17,8 @@ import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
 import { BridgeCard } from '@/components/admin/support-chat/bridge-card';
 import { CONFIG_SECTIONS, ConfigSectionTabs, useConfigSection, type ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { LoadError, INPUT_CLASS, TOUCH_H } from '@/components/admin/ui';
+import { POINT_GROUPS, SWITCH_GROUPS } from '../growth-hub/growth-controls';
+import { GrowthControlGroup } from '../growth-hub/growth-hub-controls';
 
 /** Bỏ dấu, hoa/thường để ô tìm khớp "phi giao" với "Phí giao". `đ`/`Đ` không tách dấu được nên đổi tay, trước khi hạ chữ thường. */
 const foldSearch = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -106,14 +108,23 @@ export function ConfigTab() {
   const body: Record<ConfigSectionId, () => ReactNode> = {
     'bat-tat-tinh-nang': () => (
       <>
-        <FeatureFlagsCard rows={q.data} onOpenBridge={() => setSection('noi-zalo')} />
+        <FeatureFlagsCard rows={q.data} onOpenBridge={() => setSection('noi-zalo')} extraGroups={SWITCH_GROUPS} onOpenPoints={() => setSection('diem-xanh')} />
         <PendingFeaturesCard rows={q.data} />
       </>
     ),
     'thong-tin-cua-hang': () => <ShopInfoCard rows={q.data} />,
     'chinh-sach': () => <LegalPagesCard rows={q.data} />,
     'luat-doi-tac': () => <PartnerRulesCard rows={q.data} />,
-    'diem-xanh': () => <LoyaltyConfigCard rows={q.data} />,
+    'diem-xanh': () => (
+      <>
+        <LoyaltyConfigCard rows={q.data} />
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {POINT_GROUPS.map((g) => (
+            <GrowthControlGroup key={g.id} group={g} rows={q.data} />
+          ))}
+        </div>
+      </>
+    ),
     'noi-zalo': () => <BridgeCard />,
     'cai-dat-ky-thuat': () => (
       <>

@@ -1,7 +1,8 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
-import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
+import { RECYCLE_FUNNEL_STEPS } from '@tubutree/shared-types';
+import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, GoodwillCreditList, LaunchWatchDTO, LaunchWatchWindowDTO, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
 import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/shop-api';
 
@@ -911,8 +912,25 @@ export function adminShellDefaults(api: MockApi): void {
   api.fallback('GET', '/admin/ops/inbox', { generatedAt: '2026-10-28T03:00:00.000Z', items: [] });
   // Thẻ "Hệ thống cần xem" ở Hôm nay (chỉ ADMIN) hỏi Sức khoẻ; mặc định không có sự cố nên thẻ ẩn.
   api.fallback('GET', '/admin/ops/health', { generatedAt: '2026-10-28T03:00:00.000Z', problems: [], cronJobs: [] });
+  // Hôm nay và Sức khoẻ (chỉ ADMIN) đọc số chống gian lận, Báo cáo đọc phễu Đổi rác; mặc định mọi số bằng 0, không có ô đỏ.
+  api.fallback('GET', '/admin/analytics/launch-watch', EMPTY_LAUNCH_WATCH);
   api.fallback('GET', '/me/loyalty/member-card', { posCreditEnabled: true });
 }
+
+const EMPTY_LAUNCH_WINDOW: LaunchWatchWindowDTO = {
+  funnel: { rows: RECYCLE_FUNNEL_STEPS.map((step) => ({ step, web: 0, miniapp: 0, total: 0 })), confirmedRequests: 0, confirmedUsers: 0 },
+  fraud: {
+    unverifiedPhone: { totalRequests: 0, requests: 0, users: 0, pointsAwarded: 0 },
+    zeroGift: { attached: 0, accounts: 0, maxPerAccount: 0, ordersOverOne: 0, ordersBelowMin: 0, countedSince: '2026-10-28T03:00:00.000Z' },
+    freeShipRecycle: { orders: 0, users: 0, totalOrders: 0, shareOfOrdersPct: 0, withConfirmedWaste: 0 },
+  },
+};
+export const EMPTY_LAUNCH_WATCH: LaunchWatchDTO = {
+  generatedAt: '2026-10-28T03:00:00.000Z',
+  windows: { h72: EMPTY_LAUNCH_WINDOW, d7: EMPTY_LAUNCH_WINDOW, d30: EMPTY_LAUNCH_WINDOW },
+  secondOrder: { windowDays: 14, matured: { customers: 0, withSecond: 0 }, pending: { customers: 0, withSecond: 0 } },
+  webhookRejects: { thresholdPerHour: 10, sources: [] },
+};
 
 // ─────────────────────────── Dữ liệu mẫu dùng chung ───────────────────────────
 

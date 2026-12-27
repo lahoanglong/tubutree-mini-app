@@ -141,10 +141,6 @@ vi.mock('./analytics-tab', () => {
   loaded.push('analytics-tab');
   return { AnalyticsTab: () => <div data-tab="AnalyticsTab" /> };
 });
-vi.mock('@/components/admin/launch-watch-tab', () => {
-  loaded.push('launch-watch-tab');
-  return { LaunchWatchTab: () => <div data-tab="LaunchWatchTab" /> };
-});
 
 vi.mock('./_tabs/dealers-tab', () => {
   loaded.push('dealers-tab');
@@ -228,7 +224,7 @@ describe('admin/page — tab tải lười (F5)', () => {
     const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
     const lazy = new Set([...src.matchAll(/^const (\w+) = (?:dynamic|lazyTab)\(/gm)].map((m) => m[1]!));
     const rendered = [...src.matchAll(/\{(?:active === '\w+'|isReportTab\(active\))[^<]*?<(\w+)/g)].map((m) => m[1]!);
-    expect(rendered.length).toBeGreaterThanOrEqual(50);
+    expect(rendered.length).toBeGreaterThanOrEqual(47);
     expect(rendered).toContain('ReportsTab');
     // Trang mặc định và dải báo MSS (không import, không gọi API) là phần của khung.
     const shell = new Set(['OpsInboxTab', 'OrdersMssBanner']);

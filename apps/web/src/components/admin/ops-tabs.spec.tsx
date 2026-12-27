@@ -7,6 +7,7 @@ import { AttendanceTab } from './attendance-tab';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import { formatDateTime } from '@/lib/format-date';
 import { scrollRegionProblems, smallTouchTargets } from '@/test-utils/a11y';
+import { launchWatchSample } from '@/test-utils/fixtures/launch-watch';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -562,7 +563,7 @@ describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01
   });
 
   it('mọi việc nền OK và không sự cố → vẫn báo xanh', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/mss/order-events': { body: { failed24h: 0 } }, '/admin/mss/catalog': { body: { enabled: false } },'/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB] } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/mss/order-events': { body: { failed24h: 0 } }, '/admin/mss/catalog': { body: { enabled: false } }, '/admin/analytics/launch-watch': { body: launchWatchSample() }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
     expect(c.textContent).toContain('Mọi thứ bình thường');
     expect(c.querySelector('[role="alert"]')).toBeNull();

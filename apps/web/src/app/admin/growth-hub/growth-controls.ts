@@ -1,11 +1,11 @@
 import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import type { ConfigRow } from '@/lib/admin-client';
-import { FEATURE_FLAGS } from '@/lib/admin-feature-flags';
 
 /**
- * Công tắc và ô số của Trung tâm tăng trưởng. Mọi khoá ghi qua PUT /admin/config chung, nên biên ở đây phải trùng biên máy chủ
+ * Năm nhóm công tắc và ô số ở mục Cấu hình (tab Bật/tắt và Điểm Xanh). Mọi khoá ghi qua PUT /admin/config chung, nên biên ở đây phải trùng biên máy chủ
  * (admin-config-rules.ts, SystemConfigService.RANGES, game-mini.settings.ts): lệch thì admin chỉ nhận lỗi của máy chủ, không ghi sai.
+ * Khoá đã có trong FEATURE_FLAGS (lib/admin-feature-flags.ts) thì không khai ở đây: hai danh sách nằm chung tab Bật/tắt.
  */
 
 export interface GrowthSwitch {
@@ -41,7 +41,7 @@ export interface GrowthNumber {
   needsRow?: boolean;
 }
 
-/** "Điểm danh ngày" không có công tắc: luôn bật, chỉ chỉnh bảng điểm 7 ngày ở tab Cấu hình. */
+/** "Điểm danh ngày" không có công tắc: luôn bật, chỉ chỉnh bảng điểm 7 ngày ở tab Điểm Xanh. */
 export interface GrowthCheckin {
   kind: 'checkin';
   key: string;
@@ -64,7 +64,7 @@ export type GrowthControl = GrowthSwitch | GrowthNumber | GrowthCheckin | Growth
 export interface GrowthGroup {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   items: GrowthControl[];
 }
 
@@ -77,22 +77,6 @@ export const CHECKIN_POINTS_KEY = 'loyalty.checkin_points';
 /** Trùng `SEASONAL_THEME_KEY` ở apps/api/src/modules/system-config/seasonal-theme.ts; giá trị nhận được chốt ở admin-config-rules.ts. */
 export const SEASONAL_THEME_KEY = 'theme.seasonal';
 
-/** Công tắc cũng có ở thẻ "Bật/tắt tính năng" (tab Cấu hình): lấy nhãn, mô tả, mặc định và cảnh báo từ đó để hai nơi không lệch chữ. */
-function sharedSwitch(key: string, extra: Pick<GrowthSwitch, 'needsRow' | 'requires'> = {}): GrowthSwitch {
-  const f = FEATURE_FLAGS.find((x) => x.key === key);
-  if (!f) throw new Error(`Cờ ${key} chưa có trong lib/admin-feature-flags.ts`);
-  return {
-    kind: 'switch',
-    key,
-    label: f.label,
-    description: f.description,
-    fallback: f.fallback,
-    ...(f.onWarning ? { onWarning: f.onWarning } : {}),
-    ...(f.offWarning ? { offWarning: f.offWarning } : {}),
-    ...extra,
-  };
-}
-
 const WEB_ONLY = 'Chỉ chơi trên web; Mini App hiện một dòng dẫn sang tubutree.com.';
 const NEEDS_MASTER = 'Chỉ mở với khách khi "Lượt chơi có thưởng" cũng bật.';
 
@@ -100,7 +84,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
   {
     id: 'games',
     title: 'Game và Vườn Xanh',
-    description: 'Bật hoặc tắt từng game với khách. Game có dưới 10 mục nội dung đang bật thì tự ẩn dù công tắc bật.',
+    description: 'Game có dưới 10 mục nội dung đang bật thì tự ẩn.',
     items: [
       {
         kind: 'switch',
@@ -108,7 +92,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         label: 'Lượt chơi có thưởng (công tắc chung)',
         description: 'Mở các game mini có thưởng 💧 và Điểm Xanh. Tắt thì mọi game mini đóng; Chọn Chuẩn Xanh vẫn chơi được nhưng không thưởng.',
         fallback: false,
-        onWarning: 'Khách bắt đầu chơi được những game đang bật bên dưới. Thưởng tính theo trần Điểm Xanh hằng ngày ở mục bên dưới.',
+        onWarning: 'Khách bắt đầu chơi được những game đang bật bên dưới. Thưởng tính theo trần Điểm Xanh hằng ngày ở tab Điểm Xanh.',
         offWarning: 'Mọi game mini đóng với khách ngay; ván đang chơi dở không được chấm. Điểm đã cộng được giữ nguyên.',
       },
       { kind: 'switch', key: 'game.mini.match.enabled', label: 'Ghép Cặp', description: `Ghép sản phẩm với công dụng. ${WEB_ONLY} ${NEEDS_MASTER}`, fallback: false, requires: MINI_MASTER_KEY },
@@ -164,7 +148,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
   {
     id: 'caps',
     title: 'Trần Điểm Xanh và 💧 hằng ngày',
-    description: 'Máy chủ áp trần sau khi chấm ván: vượt trần thì ván vẫn chấm nhưng không cộng thêm.',
+    description: 'Vượt trần thì ván vẫn chấm, không cộng thêm.',
     items: [
       { kind: 'number', key: 'game.mini.points_daily_cap', label: 'Điểm Xanh tối đa mỗi khách mỗi ngày', hint: 'Từ mọi game mini và nhiệm vụ ngày cộng lại.', unit: 'Điểm Xanh', min: 0, max: 500, fallback: 100 },
       { kind: 'number', key: 'game.mini.global_points_daily_budget', label: 'Ngân sách Điểm Xanh toàn hệ thống mỗi ngày', hint: 'Hết ngân sách thì ván sau trong ngày chỉ còn 💧.', unit: 'Điểm Xanh', min: 0, max: 1_000_000, fallback: 200_000 },
@@ -174,8 +158,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
   },
   {
     id: 'growth',
-    title: 'Hộ chiếu Xanh, nhãn xanh, Mời bạn, Góc Sống Xanh, Giờ Xanh, nhắc Refill và tin Zalo',
-    description: 'Các tính năng giữ chân khách và kết nối MSS.',
+    title: 'Hộ chiếu Xanh, mời bạn, Giờ Xanh, MSS',
     items: [
       {
         kind: 'switch',
@@ -184,26 +167,6 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         description: 'Trang tác động xanh của khách (chỉ web), tính từ đơn đã giao, Đổi rác và cây đã cam kết. Không phát điểm.',
         fallback: false,
         offWarning: 'Trang Hộ chiếu Xanh trả "Không tìm thấy" và lối vào ẩn. Không dữ liệu nào bị xoá.',
-      },
-      // Dòng cấu hình do migration eco_facts tạo.
-      sharedSwitch('eco.product_badges_enabled', { needsRow: true }),
-      {
-        kind: 'switch',
-        key: 'referral.share_card_enabled',
-        label: 'Mời bạn sống xanh: trang đích link mời',
-        description: 'Link mời trỏ tubutree.com/moi/<mã>, khối mời hiện tiến độ bạn đã nhận mã và đã mua. Không đổi thưởng.',
-        fallback: false,
-        offWarning: 'Trang đích /moi/<mã> trả "Không tìm thấy", khối mời về lại link cũ.',
-      },
-      {
-        kind: 'switch',
-        key: 'reviews.green_corner_enabled',
-        label: 'Góc Sống Xanh: đánh giá ảnh thật',
-        description: 'Đánh giá có ảnh hoặc video chờ duyệt ở tab Đánh giá; duyệt xong cộng điểm theo ô "Thưởng đánh giá có ảnh thật" ở nhóm Kinh tế đơn hàng.',
-        fallback: false,
-        needsRow: true,
-        onWarning: 'Đánh giá có ảnh chờ duyệt rồi mới hiện. Thưởng cũ lúc gửi đánh giá ngừng; đánh giá chỉ chữ không còn được cộng điểm.',
-        offWarning: 'Đánh giá và thưởng về như cũ. Đánh giá đang chờ vẫn duyệt và thưởng được.',
       },
       {
         kind: 'switch',
@@ -225,8 +188,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         max: 100_000,
         fallback: 5_000,
       },
-      sharedSwitch('referral.order2_guard_enabled', { needsRow: true }),
-      { kind: 'number', key: 'referral.order2_monthly_cap', label: 'Thưởng đơn thứ 2: số bạn tối đa mỗi người mời mỗi tháng', hint: 'Tính theo tháng giờ Việt Nam, chỉ khi công tắc chống tự mời ở trên bật. Quá trần thì chưa cộng, xét lại khi bạn đó có đơn giao ở tháng sau. 0 = không giới hạn.', unit: 'bạn', min: 0, max: 1_000, fallback: 0, needsRow: true },
+      { kind: 'number', key: 'referral.order2_monthly_cap', label: 'Thưởng đơn thứ 2: số bạn tối đa mỗi người mời mỗi tháng', hint: 'Tính theo tháng giờ Việt Nam, chỉ khi công tắc "Mời bạn: chống tự mời ở thưởng đơn thứ hai" bật. Quá trần thì chưa cộng, xét lại khi bạn đó có đơn giao ở tháng sau. 0 = không giới hạn.', unit: 'bạn', min: 0, max: 1_000, fallback: 0, needsRow: true },
       {
         kind: 'switch',
         key: 'growth.referral_viral_enabled',
@@ -250,9 +212,6 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         max: 10,
         fallback: 0,
       },
-      // Dòng cấu hình do migration refill_21d_reminder tạo; ZNS chỉ gửi kèm khi tin nhắc trong app đang bật.
-      sharedSwitch('retention.refill_21d_reminder_enabled', { needsRow: true }),
-      sharedSwitch('retention.refill_21d_zns_enabled', { needsRow: true, requires: 'retention.refill_21d_reminder_enabled' }),
       {
         kind: 'switch',
         key: 'mss.customer_sync_enabled',
@@ -276,7 +235,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
   {
     id: 'season',
     title: 'Giao diện theo mùa',
-    description: 'Trang trí Trang chủ Mini App và web theo dịp lễ, một chạm là đổi. Mini App đổi ở lần mở kế; web đổi khi khách tải trang (HTML dựng sẵn cập nhật trong tối đa 5 phút).',
+    description: 'Mini App đổi ở lần mở kế; web đổi trong tối đa 5 phút.',
     items: [
       {
         kind: 'choice',
@@ -303,7 +262,6 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
   {
     id: 'economy',
     title: 'Kinh tế đơn hàng',
-    description: 'Mức chuẩn chốt ngày 18/11: miễn phí giao từ 199.000đ, quà dùng thử 0đ từ 299.000đ, trần dùng Điểm Xanh 20% tạm tính; thưởng đánh giá có ảnh thật +50 Điểm Xanh (chốt lại 20/12).',
     items: [
       {
         kind: 'number',
@@ -320,7 +278,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         kind: 'switch',
         key: GIFT_TRIAL_ENABLED_KEY,
         label: 'Quà tặng dùng thử 0đ',
-        description: 'Đơn đạt mốc bên dưới thì Giỏ và Thanh toán hiện "Chọn quà tặng 0đ"; đơn có thêm một dòng quà 0đ, không đổi tiền, Điểm Xanh hay mã giảm giá. Danh sách quà sửa ở tab Cấu hình, khoá commerce.gift_trial_options.',
+        description: 'Đơn đạt mốc bên dưới thì Giỏ và Thanh toán hiện "Chọn quà tặng 0đ"; đơn có thêm một dòng quà 0đ, không đổi tiền, Điểm Xanh hay mã giảm giá. Danh sách quà sửa ở tab Kỹ thuật, khoá commerce.gift_trial_options.',
         fallback: false,
         needsRow: true,
         onWarning: 'Cần ít nhất một quà còn hàng ở commerce.gift_trial_options, và Mini App đã lên bản có ô chọn quà. Thiếu quà thì khách không thấy gì.',
@@ -365,6 +323,12 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
     ],
   },
 ];
+
+const POINT_GROUP_IDS: readonly string[] = ['caps', 'economy'];
+/** Nhóm ở tab Điểm Xanh của Cấu hình; các nhóm còn lại ở tab Bật/tắt (thêm nhóm mới mà quên xếp chỗ thì vẫn hiện). */
+export const POINT_GROUPS = GROWTH_GROUPS.filter((g) => POINT_GROUP_IDS.includes(g.id));
+const switchGroups = GROWTH_GROUPS.filter((g) => !POINT_GROUP_IDS.includes(g.id));
+export const SWITCH_GROUPS = [...switchGroups.filter((g) => g.id !== 'growth'), ...switchGroups.filter((g) => g.id === 'growth')];
 
 export function findRow(rows: ConfigRow[] | undefined, key: string): ConfigRow | undefined {
   return rows?.find((r) => r.key === key);

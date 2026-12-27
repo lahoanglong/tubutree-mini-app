@@ -6,6 +6,8 @@ import { CircleCheck } from 'lucide-react';
 import { getMssCatalog, getMssOrderEvents, getPartnerB2cFailedOrders, type OpsCronJob, type OpsHealth } from '@/lib/admin-client';
 import { formatDateTime } from '@/lib/format-date';
 import { healthLines, type HealthLine, type HealthTab } from './ops-health-lines';
+import { webhookRejectAlerts } from './launch-watch-format';
+import { redFraudAlerts, useLaunchWatch } from './use-launch-watch';
 import { BTN_XS_SECONDARY } from './ui';
 
 export const HEALTH_TABS: readonly { key: HealthTab; label: string; adminOnly?: boolean }[] = [
@@ -13,6 +15,7 @@ export const HEALTH_TABS: readonly { key: HealthTab; label: string; adminOnly?: 
   { key: 'ket-noi', label: 'Kết nối' },
   { key: 'viec-tu-chay', label: 'Việc tự chạy' },
   { key: 'don-dang-ket', label: 'Đơn cần xử lý' },
+  { key: 'gian-lan', label: 'Gian lận', adminOnly: true },
   { key: 'toc-do', label: 'Tốc độ', adminOnly: true },
   { key: 'mo-ban', label: 'Mở bán', adminOnly: true },
 ];
@@ -47,18 +50,21 @@ const GO_LABEL: Record<HealthTab, string> = {
   'ket-noi': 'Xem kết nối',
   'viec-tu-chay': 'Xem việc',
   'don-dang-ket': 'Xem đơn',
+  'gian-lan': 'Xem gian lận',
   'toc-do': 'Xem tốc độ',
   'mo-ban': 'Xem mở bán',
 };
 
 /**
- * Những khối có truy vấn riêng (đơn ERP, tin đơn và nội dung MSS): đọc hỏng cũng là một dòng, vì tab chứa nó đang đóng.
+ * Những khối có truy vấn riêng (đơn ERP, tin đơn và nội dung MSS, chống gian lận): đọc hỏng cũng là một dòng, vì tab chứa nó đang đóng.
  * Dùng chung khoá truy vấn với các thẻ chi tiết nên không gọi API thêm.
  */
 function useSideLines(isAdmin: boolean): { lines: HealthLine[]; pending: boolean } {
   const partner = useQuery({ queryKey: ['admin', 'partner-b2c-failed-orders'], queryFn: getPartnerB2cFailedOrders, refetchInterval: 60_000, enabled: isAdmin });
   const events = useQuery({ queryKey: ['admin-mss-order-events'], queryFn: getMssOrderEvents, refetchInterval: 60_000, enabled: isAdmin });
   const catalog = useQuery({ queryKey: ['admin-mss-catalog'], queryFn: getMssCatalog, refetchInterval: 60_000, enabled: isAdmin });
+  // API này quét nhiều bảng nên hỏi thưa hơn; webhook bị từ chối đã có trong /admin/ops/health mỗi phút.
+  const watch = useLaunchWatch({ refetchInterval: 5 * 60_000, enabled: isAdmin });
   const lines: HealthLine[] = [];
   const add = (id: string, text: string, go: HealthTab, detail?: string | null) => lines.push({ id, tone: 'warning', text, go, detail: detail ?? undefined });
   const rejected = partner.data?.orders?.length ?? 0;
@@ -71,7 +77,10 @@ function useSideLines(isAdmin: boolean): { lines: HealthLine[]; pending: boolean
   else if (catalog.data?.enabled && (catalog.data.lastStatus === 'failed' || catalog.data.lastError)) add('mss.catalog', 'Kéo nội dung từ MSS lỗi', 'ket-noi', catalog.data.lastError);
   const push = catalog.data?.push;
   if (push && (catalog.data?.enabled || catalog.data?.stockSync?.enabled) && (push.status === 'failed' || push.error)) add('mss.push', 'MSS đẩy nội dung hoặc tồn kho lỗi', 'ket-noi', push.error);
-  return { lines, pending: isAdmin && (partner.isPending || events.isPending || catalog.isPending) };
+  if (watch.isError) add('fraud.read', 'Không đọc được số chống gian lận và webhook bị từ chối', 'gian-lan');
+  for (const a of webhookRejectAlerts(watch.data?.webhookRejects)) lines.push({ id: `webhook_rejected.${a.source}`, tone: 'danger', text: a.title, detail: a.counts, go: 'ket-noi' });
+  for (const a of redFraudAlerts(watch.data)) lines.push({ id: `fraud.${a.metric}`, tone: 'danger', text: a.message, detail: 'Trong 72 giờ qua', go: 'gian-lan' });
+  return { lines, pending: isAdmin && (partner.isPending || events.isPending || catalog.isPending || watch.isPending) };
 }
 
 /**
@@ -105,7 +114,10 @@ export function HealthOverview({
   }));
   // API nuốt lỗi đọc sổ việc tự chạy và trả mảng rỗng; shop đang chạy thì sổ không bao giờ trống.
   if (h?.cronJobs?.length === 0) cronLines.push({ id: 'cron.read', tone: 'warning', text: 'Sổ việc tự chạy trống hoặc không đọc được', go: 'viec-tu-chay' });
-  const lines = [...(h ? healthLines(h) : []), ...cronLines, ...side.lines];
+  // Webhook bị từ chối có ở cả hai API: giữ dòng đầu. Dòng đỏ đứng trước dòng vàng.
+  const all = [...(h ? healthLines(h) : []), ...cronLines, ...side.lines];
+  const unique = all.filter((l, i) => all.findIndex((x) => x.id === l.id) === i);
+  const lines = [...unique.filter((l) => l.tone === 'danger'), ...unique.filter((l) => l.tone !== 'danger')];
 
   if (lines.length === 0) {
     if (!h || stale) return null;

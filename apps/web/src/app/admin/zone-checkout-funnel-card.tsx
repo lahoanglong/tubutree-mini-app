@@ -88,13 +88,12 @@ function ZoneRow({ row }: { row: ZoneFunnelRowDTO }) {
 
 /**
  * Thẻ "Phễu mua theo khu": số phiên tới từng bước (xem sản phẩm, thêm giỏ, chọn địa chỉ, đặt xong) của ba khu, kèm % đi tiếp từ
- * bước trước; bước rơi nhiều nhất của mỗi khu tô đỏ. Chỉ đọc, chỉ số đếm. `window` null = kỳ đang xem không có số theo khu.
+ * bước trước; bước rơi nhiều nhất của mỗi khu tô đỏ. Chỉ đọc, chỉ số đếm.
  */
-export function ZoneCheckoutFunnelCard({ window: win = 'd7' }: { window?: LaunchWatchWindow | null }) {
+export function ZoneCheckoutFunnelCard({ window: win = 'd7' }: { window?: LaunchWatchWindow }) {
   const q = useQuery({
     queryKey: ['admin-zone-funnel', win],
-    queryFn: () => getZoneCheckoutFunnel(win!),
-    enabled: win !== null,
+    queryFn: () => getZoneCheckoutFunnel(win),
     staleTime: 60_000,
   });
   const rows = q.data?.rows ?? [];
@@ -114,9 +113,7 @@ export function ZoneCheckoutFunnelCard({ window: win = 'd7' }: { window?: Launch
         không đăng nhập.
       </p>
       <div className="mt-2">
-        {win === null ? (
-          <p className="m-0 text-sm text-stone-700">Chọn 3 ngày, 7 ngày hoặc 30 ngày để xem theo khu.</p>
-        ) : q.isLoading ? (
+        {q.isLoading ? (
           <ListSkeleton label="Đang tải phễu theo khu" rows={3} className="h-12" />
         ) : q.isError || !q.data ? (
           <LoadError

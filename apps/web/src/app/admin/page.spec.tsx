@@ -59,8 +59,6 @@ beforeAll(async () => {
     import('@/components/admin/notification-templates-tab'),
     import('@/components/admin/reports-tab'),
     import('./analytics-tab'),
-    import('@/components/admin/launch-watch-tab'),
-    import('@/components/admin/noel-metrics-tab'),
   ]);
 }, 60_000);
 
@@ -611,7 +609,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(35);
+    expect(items).toHaveLength(33);
     expect(items.map(navLabel)).toContain('Đổi trả và hoàn tiền');
     for (const merged of ['Đổi / Trả', 'Hoàn tiền khách']) expect(items.map(navLabel)).not.toContain(merged);
     expect(new Set(items.map(navLabel)).size, 'mỗi mục một chỗ').toBe(items.length);
@@ -631,10 +629,8 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Cài đặt')).toEqual(['Sức khoẻ hệ thống']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
-    expect(group('Tổng quan')).toEqual(['Trung tâm tăng trưởng', 'Theo dõi 72h sau launch', 'Báo cáo']);
+    expect(group('Tổng quan')).toEqual(['Báo cáo']);
     expect(group('Nhân sự')).toEqual(['Nhân sự']);
-    expect(group('Tổng quan')).toContain('Báo cáo');
-    expect(group('Tổng quan')).toContain('Theo dõi 72h sau launch');
     expect(group('Khách hàng')).toContain('Cộng đồng');
     expect(group('Khách hàng')).toContain('Chat CSKH');
     expect(items.map(navLabel)).not.toContain('Đổi vỏ chai');
@@ -668,7 +664,10 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(labelsFor('phân quyền')).toContain('Nhân sự');
     expect(labelsFor('pos')).toContain('Tích điểm tại quầy');
     expect(labelsFor('cron')).toContain('Sức khoẻ hệ thống');
-    expect(labelsFor('phễu')).toContain('Trung tâm tăng trưởng');
+    expect(labelsFor('phễu')).toContain('Báo cáo');
+    expect(labelsFor('trung tâm tăng trưởng')).toContain('Báo cáo');
+    expect(labelsFor('banner')).toContain('Chiến dịch');
+    for (const term of ['giao diện theo mùa', 'hộ chiếu xanh', 'miễn phí giao', 'trần điểm']) expect(labelsFor(term), term).toContain('Cấu hình');
   });
 
   it('R70: gõ "cài đặt", "cờ", "bật tắt" hay "tính năng" rồi Enter mở Cấu hình (mục khớp đầu tiên), không mở mục khác', async () => {
@@ -709,15 +708,37 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(window.location.hash).toBe(`#${id}`);
   });
 
-  it('Trung tâm tăng trưởng: "Sửa bảng điểm 7 ngày ở Cấu hình" mở thẳng tab Điểm Xanh', async () => {
+  it('link cũ ?tab=growth mở Báo cáo, tab Phễu mua; kế toán không có tab đó thì về Doanh thu', async () => {
     window.history.replaceState(null, '', '/admin?tab=growth');
+    const { container, unmount } = await mount();
+    const selected = (c: HTMLElement) => c.querySelector('[role="tablist"][aria-label="Mục Báo cáo"] [aria-selected="true"]')?.textContent;
+    await waitFor(() => !!selected(container));
+    expect(selected(container)).toBe('Phễu mua');
+    expect(window.location.search).toBe('?tab=reportFunnel');
+    unmount();
+    mounted = mounted.filter((m) => m.container !== container);
+
+    mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    mocks.access = { role: 'STAFF', staffPermissions: ['KE_TOAN'] };
+    window.history.replaceState(null, '', '/admin?tab=growth');
+    await mount();
+    await waitFor(() => window.location.search === '?tab=reports');
+    expect(window.location.search).toBe('?tab=reports');
+  });
+
+  it('gõ tên khối cũ của Trung tâm tăng trưởng vào ô tìm rồi Enter: mở đúng tab của Cấu hình', async () => {
     const { container } = await mount();
-    const find = () => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sửa bảng điểm 7 ngày ở Cấu hình');
-    await waitFor(() => !!find());
-    click(find()!);
+    const search = container.querySelector<HTMLInputElement>('nav[aria-label="Mục quản trị"] input[type="search"]')!;
+    typeInto(search, 'phễu');
+    act(() => void search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
     await flush();
-    expect(window.location.search).toBe('?tab=config');
-    expect([...container.querySelectorAll('[role="tabpanel"]')].map((p) => p.id)).toEqual(['diem-xanh']);
+    expect(window.location.search).toBe('?tab=reportFunnel');
+    for (const [term, id] of [['miễn phí giao', 'diem-xanh'], ['trần điểm', 'diem-xanh'], ['hộ chiếu xanh', 'bat-tat-tinh-nang']] as const) {
+      typeInto(search, term);
+      act(() => void search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+      await flush();
+      expect(window.location.search + window.location.hash, term).toBe(`?tab=config#${id}`);
+    }
   });
 
   it('tám lối của khối "Lối vào nhanh" cũ: gõ đúng tên cũ vào ô tìm rồi Enter vẫn tới đúng màn', async () => {
@@ -3797,7 +3818,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     expect(api.calls.some((c) => c.url.includes('/admin/catalog-quality') || c.url.includes('/admin/ai-advisor'))).toBe(false);
   });
 
-  it('ADMIN mở ?tab=launchWatch: tab Theo dõi 72h sau launch gọi đúng API chỉ-ADMIN và vẽ phễu', async () => {
+  it('ADMIN mở link cũ ?tab=launchWatch: vào Phễu mua ở kỳ 72 giờ, gọi đúng API chỉ-ADMIN một lần và vẽ phễu', async () => {
     window.history.replaceState(null, '', '/admin?tab=launchWatch');
     const zero = { funnel: { rows: [], confirmedRequests: 0, confirmedUsers: 0 }, fraud: { unverifiedPhone: { totalRequests: 0, requests: 0, users: 0, pointsAwarded: 0 }, zeroGift: { attached: 0, accounts: 0, maxPerAccount: 0, ordersOverOne: 0, ordersBelowMin: 0, countedSince: '2026-11-16T08:17:00.000Z' }, freeShipRecycle: { orders: 0, users: 0, totalOrders: 0, shareOfOrdersPct: null, withConfirmedWaste: 0 } } };
     const api = mockFetch({
@@ -3808,28 +3829,30 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     await waitFor(() => container.textContent?.includes('Phễu Đổi rác') ?? false);
-    expect(container.querySelector('h2')?.textContent).toBe('Theo dõi 72h sau launch');
+    expect(window.location.search).toBe('?tab=reportFunnel');
+    expect(container.querySelector<HTMLSelectElement>('select[aria-label="Kỳ xem"]')!.value).toBe('72h');
     expect(api.calls.filter((c) => c.url.includes('/admin/analytics/launch-watch'))).toHaveLength(1);
   });
 
-  it('nhân viên đủ mọi nhóm việc không thấy Theo dõi 72h sau launch (API chỉ ADMIN): link ?tab=launchWatch rơi về mục đầu và không gọi gì', async () => {
+  it('nhân viên đủ mọi nhóm việc mở link ?tab=launchWatch: Phễu mua chỉ có phễu theo mảng, không gọi API chỉ ADMIN', async () => {
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
     mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
     window.history.replaceState(null, '', '/admin?tab=launchWatch');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    expect(navItems(container)).not.toContain('Theo dõi 72h sau launch');
+    await waitFor(() => container.textContent?.includes('Phễu đơn theo mảng') ?? false);
     expect(container.textContent).not.toContain('Phễu Đổi rác');
-    expect(api.calls.some((c) => c.url.includes('/admin/analytics/launch-watch'))).toBe(false);
+    expect(api.calls.some((c) => c.url.includes('/admin/analytics/'))).toBe(false);
   });
 
-  describe('tab Noel (chỉ ADMIN, chỉ khi theme.seasonal = christmas)', () => {
+  describe('Báo cáo: Theo mùa (chỉ ADMIN, chỉ khi theme.seasonal = christmas)', () => {
+    const reportTabs = (c: HTMLElement) => [...c.querySelectorAll('[role="tablist"][aria-label="Mục Báo cáo"] [role="tab"]')].map((t) => t.textContent);
     const SEASON_ROW = (value: unknown) => ({ key: 'theme.seasonal', value, description: 'Giao diện mùa', category: 'theme' });
     const noelApi = () => mockFetch({ '/admin/analytics/noel': { body: emptyNoelMetrics() } });
     const noelCalls = (calls: { url: string }[]) => calls.filter((c) => c.url.includes('/admin/analytics/noel'));
 
-    it('mùa Noel đang bật: menu có Noel (nhóm Tổng quan), ?tab=noel vẽ tab và gọi API đúng một lần', async () => {
+    it('mùa Noel đang bật: ?tab=noel mở tab Theo mùa trong Báo cáo và gọi API đúng một lần', async () => {
       mocks.config = [SEASON_ROW('christmas')];
       window.history.replaceState(null, '', '/admin?tab=noel');
       const api = noelApi();
@@ -3837,14 +3860,15 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
       const { container } = await mount();
       await waitFor(() => container.textContent?.includes('Noel Xanh') ?? false);
       expect(container.querySelector('h2')?.textContent).toBe('Noel Xanh');
-      expect(navItems(container)).toContain('Noel');
+      expect(navItems(container)).not.toContain('Noel');
+      expect(reportTabs(container)).toEqual(['Doanh thu', 'Phễu mua', 'Khách quay lại', 'Nguồn khách', 'Tuần', 'Theo mùa']);
       expect(noelCalls(api.calls)).toHaveLength(1);
       expect(window.location.search).toBe('?tab=noel');
       // Biết mùa từ cấu hình công khai: không tải cả bảng cấu hình admin chỉ để dựng menu.
       expect(mocks.getConfigCalls).toBe(0);
     });
 
-    it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): menu không có Noel và ?tab=noel rơi về tab đầu', async () => {
+    it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): không có tab Theo mùa và ?tab=noel về Báo cáo', async () => {
       for (const rows of [[], [SEASON_ROW('')], [SEASON_ROW('tet')]]) {
         mocks.config = rows;
         window.history.replaceState(null, '', '/admin?tab=noel');
@@ -3852,27 +3876,29 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
         vi.stubGlobal('fetch', vi.fn(api.fn));
         const r = await mount();
         await flush();
-        expect(navItems(r.container)).not.toContain('Noel');
+        expect(reportTabs(r.container)).toEqual(['Doanh thu', 'Phễu mua', 'Khách quay lại', 'Nguồn khách', 'Tuần']);
         expect(r.container.textContent).not.toContain('Noel Xanh');
         expect(noelCalls(api.calls)).toHaveLength(0);
-        expect(window.location.search).not.toContain('noel');
+        expect(window.location.search).toBe('?tab=reports');
         r.unmount();
         mounted = [];
       }
     });
 
-    it('đang tải cấu hình: tab Noel chưa vào menu', async () => {
+    it('đang tải cấu hình: tab Theo mùa chưa hiện, chưa gọi API Noel', async () => {
       mocks.config = [SEASON_ROW('christmas')];
-      window.history.replaceState(null, '', '/admin');
-      vi.stubGlobal('fetch', vi.fn(noelApi().fn));
+      window.history.replaceState(null, '', '/admin?tab=noel');
+      const api = noelApi();
+      vi.stubGlobal('fetch', vi.fn(api.fn));
       const r = render(<AdminPage />);
       mounted.push(r);
-      expect(navLabels(r.container)).not.toContain('Noel');
-      await flush();
-      expect(navLabels(r.container)).toContain('Noel');
+      expect(reportTabs(r.container)).not.toContain('Theo mùa');
+      expect(noelCalls(api.calls)).toHaveLength(0);
+      await waitFor(() => reportTabs(r.container).includes('Theo mùa'));
+      expect(window.location.search).toBe('?tab=noel');
     });
 
-    it('nhân viên đủ mọi nhóm việc không thấy Noel dù mùa đang bật; ?tab=noel rơi về mục đầu và không gọi API Noel', async () => {
+    it('nhân viên đủ mọi nhóm việc không thấy Theo mùa và Tuần dù mùa đang bật; ?tab=noel về Báo cáo và không gọi API Noel', async () => {
       mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
       mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
       mocks.config = [SEASON_ROW('christmas')];
@@ -3881,7 +3907,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
       vi.stubGlobal('fetch', vi.fn(api.fn));
       const { container } = await mount();
       await flush();
-      expect(navItems(container)).not.toContain('Noel');
+      expect(reportTabs(container)).toEqual(['Doanh thu', 'Phễu mua', 'Nguồn khách']);
       expect(container.textContent).not.toContain('Noel Xanh');
       expect(noelCalls(api.calls)).toHaveLength(0);
     });
@@ -5767,18 +5793,19 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     }
   });
 
-  it('quản trị viên có lối vào "Báo cáo tuần" ngay sau "Trung tâm tăng trưởng"; nhân viên đủ mọi nhóm việc thì không', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+  it('Báo cáo tuần không còn mục menu riêng; nhân viên mở ?tab=reportWeekly về tab của mình, không gọi API tuần', async () => {
+    const api = mockFetch({});
+    vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
-    const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Tổng quan"]')!;
-    const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows[rows.indexOf('Trung tâm tăng trưởng') + 1]).toBe('Báo cáo tuần');
-    expect(group.querySelector('a[data-nav-item="weeklyReport"]')!.getAttribute('href')).toBe('/admin/bao-cao-tuan');
+    expect(container.querySelector('a[href="/admin/bao-cao-tuan"]')).toBeNull();
 
     mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
-    mocks.access = { role: 'STAFF', staffPermissions: ['CSKH', 'KHO', 'MARKETING', 'KE_TOAN'] };
-    const staff = await mount();
-    expect(staff.container.querySelector('a[href="/admin/bao-cao-tuan"]')).toBeNull();
+    mocks.access = { role: 'STAFF', staffPermissions: ['MARKETING'] };
+    window.history.replaceState(null, '', '/admin?tab=reportWeekly');
+    await mount();
+    await flush();
+    expect(window.location.search).toBe('?tab=reportFunnel');
+    expect(api.calls.some((c) => c.url.includes('/admin/growth/weekly'))).toBe(false);
   });
 
   it('quản trị viên và nhân viên CSKH có lối vào "Khách tới lúc mua lại"; nhân viên nhóm khác thì không', async () => {

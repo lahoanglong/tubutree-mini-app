@@ -1,9 +1,10 @@
+import type { Page } from '@playwright/test';
 import { test, expect, type MockApi } from './support/mock-api';
 import { PURCHASE_FUNNEL_STEPS, type AdminGrowthOverviewDTO } from '@tubutree/shared-types';
 
 /**
- * Admin — tab "Trung tâm tăng trưởng": phễu 7/30 ngày, công tắc game và kinh tế đơn hàng, banner. Mock mọi lệnh gọi /api/ nên KHÔNG cần API/DB.
- * Mở thẳng `/admin?tab=growth`. Ảnh chụp ghi vào GROWTH_SHOTS (nếu có) để so bố cục 360/390/768/1440.
+ * Admin — phễu 7/30 ngày (Báo cáo, tab Phễu mua), công tắc game và kinh tế đơn hàng (Cấu hình), bật tắt banner (Chiến dịch). Mock mọi lệnh gọi /api/ nên
+ * KHÔNG cần API/DB. Link cũ `/admin?tab=growth` mở tab Phễu mua. Ảnh chụp ghi vào GROWTH_SHOTS (nếu có) để so bố cục 360/390/768/1440.
  */
 
 const ADMIN_LOGIN = {
@@ -87,10 +88,15 @@ function mockAdmin(api: MockApi) {
   api.get('/admin/config', CONFIG);
   api.put('/admin/config', { ok: true });
   api.get('/admin/growth/overview', ({ call }) => overview(call.query.get('days') === '30' ? 30 : 7));
+  api.patch('/admin/campaigns/c1', { id: 'c1' });
   api.get('/admin/campaigns', BANNERS);
+  api.get('/admin/reports/vertical-funnel', { range: { from: '2026-10-20', to: '2026-11-18', days: 30 }, verticals: [] });
+  api.allowUnmocked('GET /admin/:a', 'GET /admin/:a/:b', 'GET /admin/:a/:b/:c', 'GET /config/public');
 }
 
-test.describe('Admin — Trung tâm tăng trưởng', () => {
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test.describe('Admin — các khối tăng trưởng ở Báo cáo, Cấu hình và Chiến dịch', () => {
   test.beforeEach(async ({ page, api }) => {
     mockAdmin(api);
     await page.addInitScript(() => {
@@ -98,18 +104,23 @@ test.describe('Admin — Trung tâm tăng trưởng', () => {
     });
   });
 
-  test('phễu đổi 7/30 ngày; công tắc game ghi đúng khoá; freeship khác mức chuẩn điền được 199.000đ', async ({ page, api }) => {
+  test('link cũ mở Phễu mua, đổi kỳ 7 ngày; công tắc game ghi đúng khoá; freeship khác mức chuẩn điền được 199.000đ', async ({ page, api }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/admin?tab=growth');
 
     await expect(page.getByText('Quay lại mua lần 2').first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: '30 ngày' }).click();
-    await expect.poll(() => api.calls.some((c) => c.path === '/admin/growth/overview' && c.query.get('days') === '30')).toBe(true);
+    await expect(page).toHaveURL(/tab=reportFunnel/);
+    await page.getByRole('combobox', { name: 'Kỳ xem' }).selectOption('7');
+    await expect.poll(() => api.calls.some((c) => c.path === '/admin/growth/overview' && c.query.get('days') === '7')).toBe(true);
 
+    await page.goto('/admin?tab=config');
+    await page.getByRole('button', { name: /Game và Vườn Xanh/ }).click();
     await page.getByRole('switch', { name: 'Đoán Xuất Xứ' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Bật', exact: true }).click();
     await expect.poll(() => api.callsTo('PUT', '/admin/config').map((c) => c.body)).toContainEqual({ key: 'game.mini.origin.enabled', value: true });
 
+    await page.getByRole('button', { name: 'Sửa bảng điểm 7 ngày' }).click();
+    await expect(page).toHaveURL(/#diem-xanh/);
     const free = page.locator('[data-growth-key="shipping.free_threshold"]');
     await expect(free).toContainText('Khác mức chuẩn');
     await free.getByRole('button', { name: /Điền mức chuẩn/ }).click();
@@ -118,18 +129,38 @@ test.describe('Admin — Trung tâm tăng trưởng', () => {
     await expect.poll(() => api.callsTo('PUT', '/admin/config').map((c) => c.body)).toContainEqual({ key: 'shipping.free_threshold', value: 199_000 });
   });
 
+  test('Chiến dịch: Tắt hỏi lại; Huỷ thì không ghi, đồng ý mới ghi', async ({ page, api }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin?tab=campaigns');
+    const off = page.getByRole('button', { name: 'Tắt chiến dịch Tuần lễ sống xanh' });
+    await off.click({ timeout: 15_000 });
+    await expect(page.getByRole('alertdialog')).toContainText('Tắt chiến dịch "Tuần lễ sống xanh"?');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Huỷ' }).click();
+    expect(api.callsTo('PATCH', '/admin/campaigns/c1')).toHaveLength(0);
+    await off.click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Tắt', exact: true }).click();
+    await expect.poll(() => api.callsTo('PATCH', '/admin/campaigns/c1').map((c) => c.body)).toEqual([{ isActive: false }]);
+  });
+
   for (const width of [360, 390, 768, 1440]) {
-    test(`${width}px: không tràn ngang, đủ phễu, công tắc và banner`, async ({ page }) => {
+    test(`${width}px: phễu, công tắc và ô số không tràn ngang`, async ({ page }) => {
+      const check = async (name: string) => {
+        await page.waitForTimeout(300);
+        const over = await overflow(page);
+        expect(over, `${name}: tràn ngang ${over}px`).toBeLessThanOrEqual(1);
+        if (process.env.GROWTH_SHOTS) await page.screenshot({ path: `${process.env.GROWTH_SHOTS}/${name}-${width}.png`, fullPage: true });
+      };
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/admin?tab=growth');
-      await expect(page.getByText('Quay lại mua lần 2').first()).toBeVisible({ timeout: 15_000 });
+      await page.goto('/admin?tab=reportFunnel');
+      await expect(page.locator('[data-remarketing-row="total"]')).toContainText('Tổng', { timeout: 15_000 });
+      await check('pheu');
+      await page.goto('/admin?tab=config');
+      for (const name of [/Game và Vườn Xanh/, /^Giao diện theo mùa/, /^Hộ chiếu Xanh, mời bạn/]) await page.getByRole('button', { name }).click();
       await expect(page.getByRole('switch', { name: 'Ghép Cặp' })).toBeVisible();
-      await expect(page.getByText('Tuần lễ sống xanh')).toBeVisible();
-      await expect(page.locator('[data-remarketing-row="total"]')).toContainText('Tổng');
-      await page.waitForTimeout(300);
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(over, `tràn ngang ${over}px`).toBeLessThanOrEqual(1);
-      if (process.env.GROWTH_SHOTS) await page.screenshot({ path: `${process.env.GROWTH_SHOTS}/growth-${width}.png`, fullPage: true });
+      await check('bat-tat');
+      await page.goto('/admin?tab=config#diem-xanh');
+      await expect(page.locator('[data-growth-key="shipping.free_threshold"]')).toBeVisible();
+      await check('diem-xanh');
     });
   }
 });

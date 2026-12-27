@@ -27,11 +27,11 @@ function Kpi({ m, hint }: { m: WeeklyGrowthMetric; hint?: string }) {
   );
 }
 
-function Section({ title, empty, children }: { title: string; empty?: string | false; children?: ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={card} aria-label={title}>
       <h2 className="text-sm font-semibold text-stone-800">{title}</h2>
-      {empty ? <p className="mt-1 text-sm text-stone-600">{empty}</p> : children}
+      {children}
     </section>
   );
 }
@@ -75,11 +75,32 @@ function CopySummary({ data }: { data: WeeklyGrowthDTO }) {
   );
 }
 
+const TITLES = {
+  drop: 'Rơi nhiều nhất',
+  sources: 'Khách từ đâu tới',
+  articles: 'Bài được bấm sản phẩm nhiều',
+  zeroResults: 'Khách tìm không ra',
+  cancelReasons: 'Đơn huỷ theo lý do',
+};
+
+/** Tab "Tuần" của Báo cáo: tuần đã đóng so với tuần trước. Số bằng 0 cả hai tuần và khối trống gộp thành hai câu cuối. */
 export function WeeklyReportBoard() {
   const q = useQuery({ queryKey: ['admin-weekly-growth'], queryFn: getWeeklyGrowth, staleTime: 60_000 });
   const d = q.data;
   if (q.isPending) return <ListSkeleton label="Đang tải báo cáo tuần" rows={4} />;
   if (!d) return <LoadError message="Chưa tải được báo cáo tuần." onRetry={() => q.refetch()} retrying={q.isFetching} />;
+
+  const quiet = (m: WeeklyGrowthMetric) => m.current === 0 && m.previous === 0 && !(m.key === 'orders' && d.pendingOrders > 0);
+  const kpis = d.metrics.filter((m) => !quiet(m));
+  const hasSources = d.sources.length > 0 || d.unknownSourceSessions > 0;
+  const zeros = d.metrics.filter(quiet).map((m) => METRIC_LABELS[m.key]);
+  const none = [
+    !d.worstDrop && 'bước rơi đủ dữ liệu để so',
+    !hasSources && 'nguồn khách',
+    d.articles.length === 0 && 'lượt bấm sản phẩm từ bài viết',
+    d.zeroResults.length === 0 && 'cụm tìm không ra',
+    d.cancelReasons?.length === 0 && 'đơn bị huỷ',
+  ].filter((t): t is string => !!t);
 
   return (
     <div className="space-y-3">
@@ -96,61 +117,74 @@ export function WeeklyReportBoard() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        {d.metrics.map((m) => (
-          <Kpi key={m.key} m={m} hint={m.key === 'orders' && d.pendingOrders > 0 ? `Còn ${formatCount(d.pendingOrders)} đơn chưa thu tiền` : undefined} />
-        ))}
-      </div>
+      {kpis.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+          {kpis.map((m) => (
+            <Kpi key={m.key} m={m} hint={m.key === 'orders' && d.pendingOrders > 0 ? `Còn ${formatCount(d.pendingOrders)} đơn chưa thu tiền` : undefined} />
+          ))}
+        </div>
+      )}
 
-      <Section title="Rơi nhiều nhất" empty={!d.worstDrop && 'Chưa thấy bước nào rơi, hoặc chưa đủ dữ liệu.'}>
-        {d.worstDrop && (
+      {d.worstDrop && (
+        <Section title={TITLES.drop}>
           <p className="mt-1 text-sm text-stone-700">
             {dropSteps(d.worstDrop)}: <strong className="tabular-nums text-stone-900">{dropAmount(d.worstDrop)}</strong>
           </p>
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <div className="grid gap-3 md:grid-cols-2 md:items-start">
-        <Section title="Khách từ đâu tới" empty={d.sources.length === 0 && d.unknownSourceSessions === 0 && 'Chưa có phiên nào.'}>
-          <ul className="mt-1 divide-y divide-stone-100">
-            {d.sources.map((s) => (
-              <Row
-                key={s.key}
-                label={sourceLabel(s.key)}
-                value={`${formatCount(s.sessions)} phiên`}
-                sub={`${formatCount(s.orderSessions)} có đơn ${s.orderRatePct === null ? '· chưa đủ dữ liệu' : `(${formatPct(s.orderRatePct)})`} · tuần trước ${formatCount(s.previousSessions)}`}
-              />
-            ))}
-            {d.unknownSourceSessions > 0 && <Row label="Không rõ nguồn" value={`${formatCount(d.unknownSourceSessions)} phiên`} />}
-          </ul>
-        </Section>
-        <Section title="Bài được bấm sản phẩm nhiều" empty={d.articles.length === 0 && 'Chưa có lượt bấm nào từ bài viết.'}>
-          <ul className="mt-1 divide-y divide-stone-100">
-            {d.articles.map((a) => (
-              <Row key={a.id} label={a.title} value={`${formatCount(a.productTaps)} lượt`} sub={`${formatCount(a.orders)} đơn`} />
-            ))}
-          </ul>
-        </Section>
+      <div className="grid gap-3 md:grid-cols-2 md:items-start [&:empty]:hidden">
+        {hasSources && (
+          <Section title={TITLES.sources}>
+            <ul className="mt-1 divide-y divide-stone-100">
+              {d.sources.map((s) => (
+                <Row
+                  key={s.key}
+                  label={sourceLabel(s.key)}
+                  value={`${formatCount(s.sessions)} phiên`}
+                  sub={`${formatCount(s.orderSessions)} có đơn ${s.orderRatePct === null ? '· chưa đủ dữ liệu' : `(${formatPct(s.orderRatePct)})`} · tuần trước ${formatCount(s.previousSessions)}`}
+                />
+              ))}
+              {d.unknownSourceSessions > 0 && <Row label="Không rõ nguồn" value={`${formatCount(d.unknownSourceSessions)} phiên`} />}
+            </ul>
+          </Section>
+        )}
+        {d.articles.length > 0 && (
+          <Section title={TITLES.articles}>
+            <ul className="mt-1 divide-y divide-stone-100">
+              {d.articles.map((a) => (
+                <Row key={a.id} label={a.title} value={`${formatCount(a.productTaps)} lượt`} sub={`${formatCount(a.orders)} đơn`} />
+              ))}
+            </ul>
+          </Section>
+        )}
+        {d.zeroResults.length > 0 && (
+          <Section title={TITLES.zeroResults}>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {d.zeroResults.map((z) => (
+                <li key={z.term} className="max-w-full break-words rounded-control bg-stone-100 px-2 py-1 text-sm text-stone-800">
+                  {z.term} <span className="tabular-nums text-stone-600">{formatCount(z.count)}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {!!d.cancelReasons?.length && (
+          <Section title={TITLES.cancelReasons}>
+            <ul className="mt-1 divide-y divide-stone-100">
+              {d.cancelReasons.map((r) => (
+                <Row key={r.key} label={cancelReasonLabel(r.key)} value={`${formatCount(r.orders)} đơn`} />
+              ))}
+            </ul>
+          </Section>
+        )}
       </div>
 
-      <Section title="Khách tìm không ra" empty={d.zeroResults.length === 0 && 'Không có cụm nào.'}>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {d.zeroResults.map((z) => (
-            <li key={z.term} className="max-w-full break-words rounded-control bg-stone-100 px-2 py-1 text-sm text-stone-800">
-              {z.term} <span className="tabular-nums text-stone-600">{formatCount(z.count)}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {d.cancelReasons && (
-        <Section title="Đơn huỷ theo lý do" empty={d.cancelReasons.length === 0 && 'Không có đơn nào bị huỷ.'}>
-          <ul className="mt-1 divide-y divide-stone-100">
-            {d.cancelReasons.map((r) => (
-              <Row key={r.key} label={cancelReasonLabel(r.key)} value={`${formatCount(r.orders)} đơn`} />
-            ))}
-          </ul>
-        </Section>
+      {zeros.length + none.length > 0 && (
+        <div data-weekly-empty className="space-y-1 text-sm text-stone-600">
+          {zeros.length > 0 && <p>Bằng 0 cả hai tuần: {zeros.join(', ')}.</p>}
+          {none.length > 0 && <p>Tuần này không có: {none.join(', ')}.</p>}
+        </div>
       )}
     </div>
   );

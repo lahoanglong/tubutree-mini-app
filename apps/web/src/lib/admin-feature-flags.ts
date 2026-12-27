@@ -1199,7 +1199,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     group: 'retention',
     label: 'Gửi tin nhắc Refill 21 ngày qua Zalo (ZNS)',
     description:
-      'Khi bật, tin nhắc Refill 21 ngày gửi thêm qua Zalo nếu mẫu REORDER_REMINDER_REFILL đã gắn mã mẫu ZNS được Zalo duyệt. Tắt thì tin chỉ nằm trong app.',
+      'Chỉ gửi khi công tắc nhắc Refill 21 ngày cũng bật. Tin nhắc gửi thêm qua Zalo nếu mẫu REORDER_REMINDER_REFILL đã gắn mã mẫu ZNS được Zalo duyệt. Tắt thì tin chỉ nằm trong app.',
     fallback: false,
     onWarning: 'Mỗi tin qua Zalo tốn phí ZNS và tính vào trần 2 tin khuyến mãi mỗi tháng cùng trần tin chủ động mỗi ngày/tuần. Chỉ bật khi mẫu đã có mã ZNS được duyệt.',
     offWarning: 'Tin nhắc Refill chỉ còn trong app, không gửi qua Zalo.',

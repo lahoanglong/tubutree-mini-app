@@ -6,6 +6,7 @@ import { CAMPAIGN_ENTITY_SLUG_MAX } from '@tubutree/shared-types';
 import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { unlabeledFields, unnamedControls } from '@/test-utils/a11y';
 import { ApiError } from '@/lib/client-api';
+import { createQueryClient } from '@/lib/query-client';
 import { CHECK_DEBOUNCE_MS } from '@/lib/use-campaign-check';
 
 const mocks = vi.hoisted(() => ({
@@ -151,12 +152,58 @@ describe('CampaignsTab: bật tắt và xoá', () => {
     const c = await mount();
     const before = mocks.list.mock.calls.length;
     click(c.querySelector('button[aria-label="Tắt chiến dịch Chiến dịch a"]'));
+    await flush(2);
+    expect(confirmDialog()!.textContent).toContain('Tắt chiến dịch "Chiến dịch a"?');
+    expect(confirmDialog()!.textContent).toContain('Banner và trang chiến dịch ẩn với khách ngay. Sản phẩm và mã giảm giá gắn kèm được giữ nguyên.');
+    expect(mocks.update).not.toHaveBeenCalled();
+    answerConfirm(true);
     await flush(4);
     expect(mocks.update).toHaveBeenCalledWith('a', { isActive: false });
     expect(mocks.list.mock.calls.length).toBeGreaterThan(before);
     click(c.querySelector('button[aria-label="Bật chiến dịch Chiến dịch d"]'));
+    await flush(2);
+    expect(confirmDialog()!.textContent).toContain('Banner hiện ở Đầu Trang chủ trong khung 01/11/2026 00:00 → 10/11/2026 23:59.');
+    answerConfirm(true);
     await flush(4);
     expect(mocks.update).toHaveBeenCalledWith('d', { isActive: true });
+  });
+
+  it('bấm Huỷ ở hộp hỏi lại thì không bật, không tắt', async () => {
+    mocks.list.mockResolvedValue([row('a'), row('d', { status: 'off', isActive: false })]);
+    const c = await mount();
+    for (const label of ['Tắt chiến dịch Chiến dịch a', 'Bật chiến dịch Chiến dịch d']) {
+      click(c.querySelector(`button[aria-label="${label}"]`));
+      await flush(2);
+      answerConfirm(false);
+      await flush(2);
+    }
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('bật chiến dịch đã qua ngày: hộp nói rõ bật cũng không hiện', async () => {
+    mocks.list.mockResolvedValue([row('d', { status: 'off', isActive: false, endAt: '2026-11-04T16:59:00.000Z' })]);
+    const c = await mount();
+    click(c.querySelector('button[aria-label="Bật chiến dịch Chiến dịch d"]'));
+    await flush(2);
+    expect(confirmDialog()!.textContent).toContain('Khung ngày đã qua');
+    expect(confirmDialog()!.textContent).not.toContain('Banner hiện ở');
+    answerConfirm(false);
+  });
+
+  it('danh sách tải lại lúc hộp đang mở: vẫn gửi đúng chiều đã hỏi', async () => {
+    const client = createQueryClient();
+    mounted = render(<CampaignsTab />, client);
+    await flush(6);
+    click(mounted.container.querySelector('button[aria-label="Tắt chiến dịch Chiến dịch a"]'));
+    await flush(2);
+    mocks.list.mockResolvedValue([row('a', { status: 'off', isActive: false })]);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['admin-campaigns'] });
+    });
+    await flush(4);
+    answerConfirm(true);
+    await flush(4);
+    expect(mocks.update).toHaveBeenCalledWith('a', { isActive: false });
   });
 
   it('đang mở form: Sửa và Tắt/Bật của mọi dòng bị khoá (Tắt rồi Lưu form sẽ bật lại, Sửa dòng khác làm mất bản nháp); đóng form thì mở lại', async () => {
@@ -182,6 +229,8 @@ describe('CampaignsTab: bật tắt và xoá', () => {
     mocks.update.mockRejectedValue(new Error('Chiến dịch không tồn tại'));
     const c = await mount();
     click(c.querySelector('button[aria-label="Tắt chiến dịch Chiến dịch a"]'));
+    await flush(2);
+    answerConfirm(true);
     await flush(4);
     expect(c.querySelector('[role="alert"]')!.textContent).toContain('Chiến dịch không tồn tại');
     expect(c.textContent).toContain('Chiến dịch a');

@@ -24,7 +24,7 @@ const dto = (window: ZoneCheckoutFunnelDTO['window'] = 'd7'): ZoneCheckoutFunnel
 
 afterEach(() => vi.unstubAllGlobals());
 
-const mount = async (routes: Parameters<typeof mockFetch>[0], window?: 'd30' | null) => {
+const mount = async (routes: Parameters<typeof mockFetch>[0], window?: 'd30') => {
   const api = mockFetch(routes);
   vi.stubGlobal('fetch', vi.fn(api.fn));
   const r = render(<ZoneCheckoutFunnelCard window={window} />);
@@ -86,13 +86,9 @@ describe('ZoneCheckoutFunnelCard', () => {
     expect(off.container.textContent).toContain('Chưa gồm đơn khách không đăng nhập.');
   });
 
-  it('gọi đúng cửa sổ nơi gọi chọn; kỳ không có số theo khu thì nói rõ và không gọi API', async () => {
+  it('gọi đúng cửa sổ nơi gọi chọn', async () => {
     const d30 = await mount({ '/admin/analytics/zone-funnel': { body: dto('d30') } }, 'd30');
     expect(d30.api.calls[0]!.url).toContain('window=d30');
-    d30.unmount();
-    const none = await mount({ '/admin/analytics/zone-funnel': { body: dto() } }, null);
-    expect(none.api.calls).toHaveLength(0);
-    expect(none.container.textContent).toContain('Chọn 3 ngày, 7 ngày hoặc 30 ngày');
   });
 
   it('không có phiên: báo rỗng gọn; lỗi: có nút thử lại', async () => {

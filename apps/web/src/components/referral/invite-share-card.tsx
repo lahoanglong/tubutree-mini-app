@@ -37,7 +37,7 @@ const STATS_STYLE = {
 /**
  * Thẻ chia sẻ của khối "Mời bạn sống xanh" (Tài khoản). Lời mời đọc thưởng đơn đầu của máy chủ (`inviteShareOffer`), ô số tiến độ, mã, hai nút
  * chia sẻ / sao chép dùng chung một khoá (chạm đúp chỉ chạy một việc). Chia sẻ: hộp chia sẻ của máy (Web Share API) nhận lời mời kèm link; máy
- * không có hộp thì chép lời mời kèm link; khách đóng hộp thì thôi. Mỗi lần bấm ghi `green_card_shared` (surface account) cho Trung tâm tăng trưởng.
+ * không có hộp thì chép lời mời kèm link; khách đóng hộp thì thôi. Mỗi lần bấm ghi `green_card_shared` (surface account) cho phễu chuyển đổi ở Báo cáo.
  */
 export function InviteShareCard({ code, shareUrl, fallbackText, viral, stats, children }: InviteShareCardProps) {
   const card = useQuery({ ...greenCardQuery(coreHttp), enabled: viral }).data;

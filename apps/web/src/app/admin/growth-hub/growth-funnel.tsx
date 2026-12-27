@@ -1,9 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  GROWTH_WINDOW_DAYS,
   REFERRAL_GUARD_REASONS,
   type AdminGrowthOverviewDTO,
   type GrowthDailyPoint,
@@ -17,12 +15,12 @@ import {
 } from '@tubutree/shared-types';
 import { apiFetch } from '@/lib/client-api';
 import { formatCount, formatPct, ratioPct } from '@/components/admin/launch-watch-format';
-import { chipClass, ListSkeleton, LoadError, ScrollRegion, StatCardsSkeleton } from '@/components/admin/ui';
+import { ListSkeleton, LoadError, ScrollRegion, StatCardsSkeleton } from '@/components/admin/ui';
 import { RemarketingAttribution } from './growth-remarketing';
 
 export const getGrowthOverview = (days: GrowthWindowDays) => apiFetch<AdminGrowthOverviewDTO>(`/admin/growth/overview?days=${days}`);
 
-/** Bốn bước phễu của Trung tâm tăng trưởng; bước "Bấm Đặt hàng" chỉ nằm ở bảng Theo dõi 72h. */
+/** Bốn bước của phễu chuyển đổi; bước "Bấm Đặt hàng" chỉ nằm ở bảng "Phễu mua" cùng tab. */
 export const GROWTH_FUNNEL_STEPS: ReadonlyArray<{ step: PurchaseFunnelStep; label: string }> = [
   { step: 'product_viewed', label: 'Xem sản phẩm' },
   { step: 'add_or_buy', label: 'Thêm giỏ' },
@@ -212,15 +210,7 @@ function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
   const viewToOrder = steps[3]!.pctOfFirst;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {steps.map((s, i) => (
-          <KpiCard
-            key={s.step}
-            label={s.label}
-            value={formatCount(s.total)}
-            sub={i === 0 ? `phiên, trên ${formatCount(data.funnel.sessions.total)} phiên` : `phiên, ${formatPct(s.pctOfPrev)} so với bước trước`}
-          />
-        ))}
+      <div className="grid grid-cols-2 gap-2">
         <KpiCard
           label="Quay lại mua lần 2"
           value={formatPct(secondPct)}
@@ -314,28 +304,17 @@ function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
   );
 }
 
-export function GrowthFunnel() {
-  const [days, setDays] = useState<GrowthWindowDays>(7);
+/** `days` lấy từ kỳ xem ở đầu mục Báo cáo. */
+export function GrowthFunnel({ days }: { days: GrowthWindowDays }) {
   const q = useQuery({ queryKey: ['admin-growth-overview', days], queryFn: () => getGrowthOverview(days) });
   return (
     <section aria-labelledby="growth-funnel-title" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="growth-funnel-title" className="font-display text-base font-semibold text-stone-900">Phễu chuyển đổi và giữ chân</h2>
-        <div role="group" aria-label="Kỳ xem" className="flex gap-1.5">
-          {GROWTH_WINDOW_DAYS.map((d) => (
-            <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} className={chipClass(days === d)}>
-              {d} ngày
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="mt-0.5 text-xs text-stone-600">
-        Số phiên lấy từ sự kiện ẩn danh của web và Mini App (khách bật Do Not Track trên web không được đếm). Đơn bỏ đơn huỷ, trả hàng và chờ thanh toán. Tính lại tối đa mỗi phút.
-      </p>
+      <h2 id="growth-funnel-title" className="font-display text-base font-semibold text-stone-900">Phễu chuyển đổi và giữ chân</h2>
+      <p className="mt-0.5 text-xs text-stone-600">Không đếm khách bật Do Not Track. Đơn bỏ đơn huỷ, trả hàng và chờ thanh toán.</p>
       <div className="mt-3">
         {q.isLoading ? (
           <>
-            <StatCardsSkeleton label="Đang tải chỉ số tăng trưởng" count={6} />
+            <StatCardsSkeleton label="Đang tải chỉ số tăng trưởng" count={2} />
             <div className="mt-3"><ListSkeleton label="Đang tải phễu" rows={2} className="h-24" /></div>
           </>
         ) : q.isError || !q.data ? (

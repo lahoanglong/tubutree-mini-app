@@ -5,7 +5,7 @@ import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // Thẻ chia sẻ ở khối "Mời bạn sống xanh" của Tài khoản (web): lời mời đọc thưởng đơn đầu của máy chủ, ô số tiến độ, sao chép / chia sẻ một chạm
-// có đường lùi, và báo sự kiện green_card_shared (surface account) để Trung tâm tăng trưởng đếm lượt gửi.
+// có đường lùi, và báo sự kiện green_card_shared (surface account) để phễu chuyển đổi ở Báo cáo đếm lượt gửi.
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), track: vi.fn() }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));

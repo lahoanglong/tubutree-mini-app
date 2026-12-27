@@ -61,8 +61,8 @@ export function PurchaseFunnelSourceBlock({ win }: { win: LaunchWatchWindow }) {
   const d = q.data;
   const rows = d ? [...d.rows, ...(d.other ? [d.other] : [])] : [];
   return (
-    <section aria-label="Phễu mua theo kênh">
-      <h3 className="text-base font-semibold text-stone-900">Phễu mua theo kênh vào</h3>
+    <section aria-label="Phễu mua theo kênh" className="rounded-card border border-stone-200 bg-stone-0 p-3 shadow-card">
+      <h2 className="text-base font-semibold text-stone-900">Phễu mua theo kênh vào</h2>
       <p className="mt-0.5 text-xs text-stone-500">
         Nguồn của một phiên là nguồn đầu tiên ghi được trong phiên (khách bấm link CTV, Zalo OA, thông báo…). Phiên không ghi nguồn vào &ldquo;Không rõ nguồn&rdquo;.
         Cột cuối là số phiên có đơn trên số phiên của kênh.

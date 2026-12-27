@@ -5,6 +5,8 @@ import { FEATURE_FLAGS } from '@/lib/admin-feature-flags';
 import {
   GIFT_TRIAL_MIN_ORDER_KEY,
   GROWTH_GROUPS,
+  POINT_GROUPS,
+  SWITCH_GROUPS,
   checkinWeekTotal,
   choiceValue,
   formatStored,
@@ -66,7 +68,6 @@ describe('danh sách điều khiển', () => {
     expect(num(GIFT_TRIAL_MIN_ORDER_KEY).needsRow).toBe(true);
     expect(num('reviews.photo_reward_points').needsRow).toBe(true);
     expect(sw('game.mini.kitchen_swap.enabled').needsRow).toBe(true);
-    expect(sw('reviews.green_corner_enabled').needsRow).toBe(true);
     expect(sw('commerce.gift_trial_enabled').needsRow).toBe(true);
     expect(sw('flashsale.green_hour_enabled').needsRow).toBe(true);
     expect(num('shipping.free_threshold').needsRow).toBeUndefined();
@@ -80,9 +81,7 @@ describe('danh sách điều khiển', () => {
     expect([num('growth.referral_monthly_cap').min, num('growth.referral_monthly_cap').max, num('growth.referral_monthly_cap').fallback]).toEqual([0, 1_000, 10]);
   });
 
-  it('thưởng đơn thứ hai: công tắc chống tự mời tắt sẵn; trần tháng 0 là không giới hạn, cùng biên máy chủ (referral/order2-config.ts)', () => {
-    const guard = sw('referral.order2_guard_enabled');
-    expect([guard.fallback, guard.needsRow]).toEqual([false, true]);
+  it('thưởng đơn thứ hai: trần tháng 0 là không giới hạn, cùng biên máy chủ (referral/order2-config.ts)', () => {
     const cap = num('referral.order2_monthly_cap');
     expect([cap.min, cap.max, cap.fallback, cap.needsRow]).toEqual([0, 1_000, 0, true]);
     expect(cap.hint).toContain('0 = không giới hạn');
@@ -109,30 +108,20 @@ describe('danh sách điều khiển', () => {
   });
 });
 
-describe('đồng bộ với thẻ "Bật/tắt tính năng" (lib/admin-feature-flags.ts)', () => {
+describe('chung tab với danh sách cờ (lib/admin-feature-flags.ts)', () => {
   const flag = (key: string) => FEATURE_FLAGS.find((f) => f.key === key);
-  const SHARED = ['eco.product_badges_enabled', 'retention.refill_21d_reminder_enabled', 'retention.refill_21d_zns_enabled'];
 
-  it('nhãn xanh có nguồn và hai cờ nhắc Refill 21 ngày có ở CẢ Trung tâm tăng trưởng lẫn thẻ Bật/tắt tính năng, cùng nhãn, mô tả, mặc định và cảnh báo', () => {
-    for (const key of SHARED) {
-      const f = flag(key);
-      const g = sw(key);
-      expect(f, key).toBeDefined();
-      expect(g?.kind, key).toBe('switch');
-      expect({ label: g.label, description: g.description, fallback: g.fallback, onWarning: g.onWarning, offWarning: g.offWarning }, key).toEqual({
-        label: f!.label,
-        description: f!.description,
-        fallback: f!.fallback,
-        onWarning: f!.onWarning,
-        offWarning: f!.offWarning,
-      });
+  it('mỗi công tắc chỉ ở một chỗ: sáu cờ cũ có ở cả hai nơi nay chỉ còn trong danh sách cờ', () => {
+    expect(all.filter((i) => flag(i.key)).map((i) => i.key)).toEqual([]);
+    for (const key of ['eco.product_badges_enabled', 'referral.share_card_enabled', 'referral.order2_guard_enabled', 'reviews.green_corner_enabled', 'retention.refill_21d_reminder_enabled', 'retention.refill_21d_zns_enabled']) {
+      expect(flag(key), key).toBeDefined();
     }
   });
 
-  it('mọi khoá có ở cả hai nơi dùng cùng giá trị mặc định (cùng mặc định máy chủ)', () => {
-    const shared = all.filter((i): i is GrowthSwitch => i.kind === 'switch' && flag(i.key) !== undefined);
-    expect(shared.map((i) => i.key)).toEqual(expect.arrayContaining(SHARED));
-    for (const i of shared) expect(i.fallback, i.key).toBe(flag(i.key)!.fallback);
+  it('năm nhóm chia đúng hai tab của Cấu hình, không nhóm nào rơi', () => {
+    expect(SWITCH_GROUPS.map((g) => g.id)).toEqual(['games', 'season', 'growth']);
+    expect(POINT_GROUPS.map((g) => g.id)).toEqual(['caps', 'economy']);
+    expect(SWITCH_GROUPS.length + POINT_GROUPS.length).toBe(GROWTH_GROUPS.length);
   });
 
   it('eco.product_badges_enabled mặc định TẮT; cảnh báo bật nói rõ chỉ bật khi khối lượng bao bì đã được cân trên hàng thật', () => {
@@ -140,14 +129,11 @@ describe('đồng bộ với thẻ "Bật/tắt tính năng" (lib/admin-feature-
     expect(f.fallback).toBe(false);
     expect(f.description).toContain('Mặc định TẮT');
     expect(f.onWarning).toContain('cân');
-    expect(sw('eco.product_badges_enabled').needsRow).toBe(true);
   });
 
-  it('ZNS Refill chỉ có tác dụng khi công tắc nhắc Refill bật; cả hai chờ dòng cấu hình của migration', () => {
-    expect(sw('retention.refill_21d_zns_enabled').requires).toBe('retention.refill_21d_reminder_enabled');
-    expect(sw('retention.refill_21d_reminder_enabled').needsRow).toBe(true);
-    expect(sw('retention.refill_21d_zns_enabled').needsRow).toBe(true);
-    expect([sw('retention.refill_21d_reminder_enabled').fallback, sw('retention.refill_21d_zns_enabled').fallback]).toEqual([false, false]);
+  it('ZNS Refill nói rõ chỉ gửi khi công tắc nhắc Refill cũng bật; cả hai mặc định tắt', () => {
+    expect(flag('retention.refill_21d_zns_enabled')!.description).toContain('Chỉ gửi khi công tắc nhắc Refill 21 ngày cũng bật');
+    expect([flag('retention.refill_21d_reminder_enabled')!.fallback, flag('retention.refill_21d_zns_enabled')!.fallback]).toEqual([false, false]);
   });
 });
 
