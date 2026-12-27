@@ -9,7 +9,7 @@ import { CSP_REPORT_GROUP, buildCsp, cspReportUrl } from './csp.mjs';
 describe('next.config redirects()', () => {
   it('chuyển hướng danh mục cũ của trang chủ rồi đến danh sách sinh từ route map; chỉ 3 đường trùng URL WooCommerce cũ là 301, còn lại 307', async () => {
     const list = await nextConfig.redirects!();
-    const rows = list.slice(0, -6);
+    const rows = list.slice(0, -8);
     expect(rows).toEqual([...buildCatalogRedirects(), ...miniappRedirects()]);
     expect(rows.filter((r) => 'statusCode' in r).map((r) => r.source).sort()).toEqual([...MINIAPP_PERMANENT_SOURCES].sort());
     for (const r of rows) {
@@ -192,5 +192,14 @@ describe('next.config: trình duyệt không dùng lại trang dựng sẵn củ
   it('headers() chỉ đặt Cache-Control cho trang xem trước: đặt rộng hơn thì /_next/static mất immutable và trang riêng tư mất no-store', async () => {
     const withCache = (await nextConfig.headers!()).filter((r) => r.headers.some((h) => h.key.toLowerCase() === 'cache-control'));
     expect(withCache.map((r) => r.source)).toEqual(PREVIEW_SOURCES);
+  });
+});
+
+describe('màn đã bỏ: link cũ', () => {
+  it('đi tới màn thay thế bằng 307 (Next giữ nguyên query)', async () => {
+    const list = await nextConfig.redirects!();
+    expect(list).toContainEqual({ source: '/chon-do-sach', destination: '/vuon-xanh/chon-chuan-xanh', permanent: false });
+    expect(list).toContainEqual({ source: '/eco-quiz', destination: '/vuon-xanh/chon-chuan-xanh', permanent: false });
+    expect(list).toContainEqual({ source: '/admin/theo-doi-1212', destination: '/admin?tab=reports', permanent: false });
   });
 });

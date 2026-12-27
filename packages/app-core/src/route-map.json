@@ -5,7 +5,6 @@
       { "miniapp": "/browse", "web": "/san-pham", "private": false },
       { "miniapp": "/best-sellers", "web": "/ban-chay", "private": false },
       { "miniapp": "/gift-combos", "web": "/bo-qua-tang", "private": false },
-      { "miniapp": "/eco-quiz", "web": "/chon-do-sach", "private": false },
       { "miniapp": "/refill-deals", "web": "/tiet-kiem-refill", "private": false },
       { "miniapp": "/green-box", "web": "/hop-xanh", "private": false },
       { "miniapp": "/flash-sale", "web": "/gio-vang", "private": false },
@@ -55,6 +54,7 @@
       { "miniapp": "/game", "web": "/vuon-xanh", "private": false },
       { "miniapp": "/game/play/:game", "web": "/vuon-xanh/choi/:game", "private": false },
       { "miniapp": "/game/matcher", "web": "/vuon-xanh/chon-chuan-xanh", "private": false },
+      { "miniapp": "/eco-quiz", "web": "/vuon-xanh/chon-chuan-xanh", "private": false },
       { "miniapp": "/game/album", "web": "/vuon-xanh/so-tay", "private": true },
       { "miniapp": "/ai-advisor", "web": "/tu-van", "private": false }
     ]},

@@ -12,3 +12,9 @@ export function LegacyVouchersRedirect() {
 export function LegacyRewardsRedirect() {
   return <Navigate to={legacyRewardsTarget('/offers', useLocation().search)} replace />;
 }
+
+/** Bài hỏi "Chọn đồ sạch" (`/eco-quiz`) trùng việc với Chọn Chuẩn Xanh: link đã gửi đi mở màn đó, giữ mọi tham số. */
+export function LegacyEcoQuizRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/game/matcher', search, hash }} replace />;
+}

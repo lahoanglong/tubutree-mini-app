@@ -27,6 +27,7 @@ const RETIRED_SCREENS: readonly (readonly [string, string])[] = [
   ['dashboard', 'Tổng quan chỉ số'],
   ['launchWatch', 'Theo dõi 72h sau launch'],
   ['bao-cao-tuan', 'Báo cáo tuần'],
+  ['theo-doi-1212', 'Theo dõi 12.12'],
 ];
 const LABELS = new Map<string, string>([...RETIRED_SCREENS, ...ADMIN_SCREENS.map((s) => [s.key, s.label] as const)]);
 const roleLabel = (role: string) => (role === 'ADMIN' ? 'Quản trị viên' : role === 'STAFF' ? 'Nhân viên' : role.replaceAll('_', ' ').replaceAll('+', ' + '));

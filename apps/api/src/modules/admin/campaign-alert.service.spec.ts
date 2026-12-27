@@ -42,7 +42,7 @@ describe('CampaignAlertService (cảnh báo 12.12 sau cờ)', () => {
     expect(template).toBe('OPS_HEALTH_ALERT');
     expect(data.title).toBe('Chiến dịch 12.12');
     expect(data.summary).toContain('Thanh toán qua cổng lỗi 40%');
-    expect(data.summary).toContain('Theo dõi 12.12');
+    expect(data.summary).toContain('Admin › Đơn hàng');
     expect(data.summary.length).toBeLessThanOrEqual(200);
   });
 

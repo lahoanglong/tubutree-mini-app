@@ -92,6 +92,7 @@ for (const vp of [
 }
 
 for (const [link, tab, url] of [
+  ['/admin/theo-doi-1212', 'Doanh thu', /\/admin\?tab=reports$/],
   ['/admin?tab=dashboard', 'Doanh thu', /\/admin\?tab=reports$/],
   ['/admin?tab=growth', 'Phễu mua', /\/admin\?tab=reportFunnel$/],
   ['/admin?tab=launchWatch', 'Phễu mua', /\/admin\?tab=reportFunnel$/],

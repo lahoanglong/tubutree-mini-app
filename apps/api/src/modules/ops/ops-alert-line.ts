@@ -28,7 +28,7 @@ export const OPS_WHERE = {
   refunds: 'Admin › Hoàn tiền khách',
   refundsUnverified: 'Admin › Hoàn tiền khách › Chờ đối soát',
   resync: 'Admin › chi tiết đơn › Chạy lại việc sau giao',
-  campaignWatch: 'Admin › Theo dõi 12.12',
+  orders: 'Admin › Đơn hàng',
   tech: 'Báo đội kỹ thuật',
 } as const;
 

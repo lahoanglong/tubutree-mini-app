@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { LegacyRewardsRedirect, LegacyVouchersRedirect } from './legacy-redirects';
+import { LegacyEcoQuizRedirect, LegacyRewardsRedirect, LegacyVouchersRedirect } from './legacy-redirects';
 
 function Landed() {
   const location = useLocation();
@@ -46,6 +46,21 @@ describe('đường cũ Mã giảm giá / Kho quà chuyển vào hub Ưu đãi',
     expect(src).not.toContain("import('../pages/vouchers')");
     expect(src).not.toMatch(/import\('\.\.\/pages\/rewards'\)/);
     expect(src).toContain("const RewardsMinePage = lazy(() => import('../pages/rewards-mine'));");
+  });
+
+  it('/eco-quiz mở Chọn Chuẩn Xanh, giữ mọi tham số, thay mục lịch sử', () => {
+    render(
+      <MemoryRouter initialEntries={['/eco-quiz?utm_source=zns&ref=AB12']}>
+        <Routes>
+          <Route path="/eco-quiz" element={<LegacyEcoQuizRedirect />} />
+          <Route path="/game/matcher" element={<Landed />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('/game/matcher?utm_source=zns&ref=AB12');
+    expect(screen.getByRole('status')).toHaveAttribute('data-type', 'REPLACE');
+    const src = readFileSync(join(process.cwd(), 'src', 'components', 'app.tsx'), 'utf8');
+    expect(src).toContain('<Route path="/eco-quiz" element={<LegacyEcoQuizRedirect />} />');
   });
 
   it('Hoàn tiền sàn ngoài tắt cờ: /cashback về Cá nhân, và chỉ nạp trang khi cờ bật (bản build không có chunk hoàn tiền)', () => {

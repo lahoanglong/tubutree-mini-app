@@ -398,7 +398,6 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/cart-shares/:param', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
-      api.fallback('GET', '/eco-home-quiz', []);
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
       // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
       api.fallback('GET', '/event-quests/:slug', { enabled: false });
@@ -559,7 +558,6 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/products/sold-sources', []);
       // Tab Đánh giá (admin) hiện phễu đánh giá: mặc định cờ admin.review_funnel_enabled tắt như PROD (thẻ không vẽ gì).
       api.fallback('GET', '/admin/reports/review-funnel', { enabled: false });
-      api.fallback('GET', '/admin/dashboard/campaign-watch', { enabled: false });
       // Tab Người dùng (admin, CSKH) đọc danh sách ca "Zalo đã thuộc tài khoản khác" cần gộp: mặc định chưa có ca nào (khối không vẽ gì).
       api.fallback('GET', '/admin/account-merge/cases', []);
       // Trang Admin của ADMIN đọc cả bảng cấu hình để biết mùa Noel (tab Noel, w58-02): mặc định chưa có dòng nào, tức mùa tắt.

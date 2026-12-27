@@ -162,6 +162,9 @@ const nextConfig = {
       { source: '/admin/su-kien-quay-qua/nhiem-vu', destination: '/admin/su-kien-quay-qua?tab=nhiem-vu', permanent: false },
       { source: '/admin/chien-dich-vong-quay', destination: '/admin/su-kien-quay-qua?tab=ti-le', permanent: false },
       { source: '/admin/hieu-qua-khuyen-mai', destination: '/admin/su-kien-quay-qua?tab=lai-lo', permanent: false },
+      // Hai màn đã bỏ, link cũ còn lưu: bài hỏi "Chọn đồ sạch" (trùng Chọn Chuẩn Xanh) và trang theo dõi đợt 12.12 đã qua (người mở link cũ vào Báo cáo).
+      { source: '/chon-do-sach', destination: '/vuon-xanh/chon-chuan-xanh', permanent: false },
+      { source: '/admin/theo-doi-1212', destination: '/admin?tab=reports', permanent: false },
     ];
   },
   // API đã có `helmet()` (apps/api/src/main.ts) nhưng web (trang khách hàng/admin thấy
