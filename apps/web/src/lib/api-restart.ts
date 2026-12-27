@@ -51,8 +51,14 @@ export async function retryWhileRestarting<T>(
 }
 
 // Trang và instrumentation nằm ở hai gói máy chủ khác nhau của Next, mỗi gói có bản mô-đun riêng: chỉ globalThis là chung.
-const shared = globalThis as { __tubuApiDownAt?: number };
+const shared = globalThis as { __tubuApiDownAt?: Map<string, number> };
 
-export const markApiDown = (): void => void (shared.__tubuApiDownAt = Date.now());
-export const clearApiDown = (): void => void delete shared.__tubuApiDownAt;
-export const apiJustWentDown = (): boolean => Date.now() - (shared.__tubuApiDownAt ?? -Infinity) < DOWN_MARK_MS;
+/** Ghi món (theo slug) vừa hết trần chờ. Mỗi lần ghi dọn các dấu quá hạn nên bảng chỉ dài bằng số món hỏng trong vài giây. */
+export function markApiDown(slug: string): void {
+  const marks = (shared.__tubuApiDownAt ??= new Map());
+  const now = Date.now();
+  for (const [key, at] of marks) if (now - at >= DOWN_MARK_MS) marks.delete(key);
+  marks.set(slug, now);
+}
+export const clearApiDown = (): void => void shared.__tubuApiDownAt?.clear();
+export const apiJustWentDown = (slug: string): boolean => Date.now() - (shared.__tubuApiDownAt?.get(slug) ?? -Infinity) < DOWN_MARK_MS;

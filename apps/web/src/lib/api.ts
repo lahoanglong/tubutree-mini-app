@@ -2,7 +2,7 @@ import { resolveServedMedia } from '@tubutree/app-core/served-media';
 import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-copy-fallback';
 import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone';
 import type { PublicQuickSpecs } from '@tubutree/shared-types';
-import { isApiRestarting, markApiDown, retryWhileRestarting } from './api-restart';
+import { apiJustWentDown, isApiRestarting, markApiDown, retryWhileRestarting } from './api-restart';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
 import type { WheelState } from '@tubutree/app-core/api/event-wheel';
@@ -252,10 +252,14 @@ export async function getOpenWheel(now = Date.now()): Promise<WheelState | null>
 export async function getProduct(slug: string): Promise<ProductDetail | null> {
   const restarting = (err: unknown) => err instanceof ApiUnavailableError && isApiRestarting(err.status);
   try {
-    const product = await retryWhileRestarting((signal) => fetchDetail<ProductDetail>(`/products/${slug}`, 300, signal), restarting);
+    // Trang ném lỗi thì Next dựng thêm một lượt cho trang lỗi và gọi lại hàm này: lượt đó không chờ thêm một trần nữa.
+    const product = await retryWhileRestarting(
+      (signal) => fetchDetail<ProductDetail>(`/products/${slug}`, 300, signal),
+      (err) => restarting(err) && !apiJustWentDown(slug),
+    );
     return product && withProductCopyFallback(product);
   } catch (err) {
-    if (restarting(err)) markApiDown();
+    if (restarting(err)) markApiDown(slug);
     throw err;
   }
 }

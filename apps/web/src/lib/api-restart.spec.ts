@@ -54,6 +54,24 @@ describe('getProduct khi API đang khởi động lại', () => {
     expect(fetchMock).toHaveBeenCalledTimes(calls);
   });
 
+  // Đo trên máy tạm 27/12: trang ném lỗi thì Next dựng thêm một lượt cho trang lỗi, gọi lại getProduct, khách chờ 24 giây thay vì 12.
+  it('món vừa hết trần: lượt dựng kế tiếp không chờ thêm một trần nữa; món khác vẫn được chờ', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(refused());
+    vi.stubGlobal('fetch', fetchMock);
+    const first = vi.fn();
+    void getProduct('a').catch(first);
+    await vi.advanceTimersByTimeAsync(API_RESTART_WAIT_MS);
+    expect(first).toHaveBeenCalledTimes(1);
+
+    const again = vi.fn();
+    const other = vi.fn();
+    void getProduct('a').catch(again);
+    void getProduct('b').catch(other);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(again.mock.calls[0]?.[0]).toBeInstanceOf(ApiUnavailableError);
+    expect(other).not.toHaveBeenCalled();
+  });
+
   it('lượt thử lại bị treo cũng dừng ở trần', async () => {
     const hang = () => new Promise<never>(() => undefined);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(refused()).mockImplementation(hang));
@@ -113,7 +131,7 @@ describe('mã trả về của trang món khi hết trần chờ', () => {
   });
 
   it('500 vì API vắng mặt: thành 503, có Retry-After, không cho lưu', async () => {
-    markApiDown();
+    markApiDown('a');
     const res = await ask('/san-pham/a?utm_source=x');
     expect(res.statusCode).toBe(503);
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
@@ -122,12 +140,13 @@ describe('mã trả về của trang món khi hết trần chờ', () => {
 
   it.each([
     ['500 do lỗi mã, API vẫn chạy', '/san-pham/a', false, 500],
+    ['500 của món khác món vừa hết trần', '/san-pham/b', true, 500],
     ['404', '/san-pham/a?ma=404', true, 404],
     ['200', '/san-pham/a?ma=200', true, 200],
     ['trang khác', '/cam-nang/a', true, 500],
     ['danh sách sản phẩm', '/san-pham', true, 500],
   ])('%s: giữ nguyên', async (_name, path, down, status) => {
-    if (down) markApiDown();
+    if (down) markApiDown('a');
     const res = await ask(path);
     expect(res.statusCode).toBe(status);
     expect(res.headers['retry-after']).toBeUndefined();

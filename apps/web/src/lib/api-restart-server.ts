@@ -1,7 +1,8 @@
 import { ServerResponse } from 'node:http';
 import { apiJustWentDown } from './api-restart';
 
-const PRODUCT_PAGE = /^\/san-pham\/[^/?]+\/?(?:\?|$)/;
+/** Slug trong địa chỉ chỉ gồm chữ, số, `-`, `_` (middleware chặn phần còn lại), nên so thẳng với slug mà trang đã gọi API. */
+const PRODUCT_PAGE = /^\/san-pham\/([^/?]+)\/?(?:\?|$)/;
 /** Chuyến có migration ngừng API khoảng 25 giây. */
 const RETRY_AFTER_S = 30;
 
@@ -13,7 +14,8 @@ const RETRY_AFTER_S = 30;
 export function answerApiRestartWith503(): () => void {
   const original = ServerResponse.prototype.writeHead;
   ServerResponse.prototype.writeHead = function (this: ServerResponse, status: number, ...rest: unknown[]) {
-    if (status === 500 && !this.headersSent && PRODUCT_PAGE.test(this.req?.url ?? '') && apiJustWentDown()) {
+    const slug = status === 500 && !this.headersSent ? PRODUCT_PAGE.exec(this.req?.url ?? '')?.[1] : undefined;
+    if (slug && apiJustWentDown(slug)) {
       this.setHeader('retry-after', String(RETRY_AFTER_S));
       this.setHeader('cache-control', 'no-store');
       status = 503;
