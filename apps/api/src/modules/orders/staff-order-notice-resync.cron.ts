@@ -99,13 +99,15 @@ export class StaffOrderNoticeResyncCron {
    * orders và (templateCode, sentAt) của notification_logs. Tin không thể có trước đơn; lùi một giờ để đồng hồ lệch giữa các máy không làm sót.
    */
   private ordersWithoutNotice(from: Date): Promise<{ id: string }[]> {
-    const logsFrom = new Date(from.getTime() - 3_600_000);
+    // Cột là timestamp không múi giờ (UTC): truyền Date thô thì phép so lệch theo TimeZone của phiên DB.
+    const ordersFrom = from.toISOString();
+    const logsFrom = new Date(from.getTime() - 3_600_000).toISOString();
     return this.prisma.$queryRaw<{ id: string }[]>`
       SELECT o."id" FROM "orders" o
-       WHERE o."status" IN ('CONFIRMED', 'PACKED') AND o."createdAt" >= ${from}
+       WHERE o."status" IN ('CONFIRMED', 'PACKED') AND o."createdAt" >= ${ordersFrom}::timestamp
          AND NOT EXISTS (
            SELECT 1 FROM "notification_logs" n
-            WHERE n."templateCode" = ${STAFF_ORDER_TEMPLATE} AND n."sentAt" >= ${logsFrom} AND n."channel" = 'INAPP'
+            WHERE n."templateCode" = ${STAFF_ORDER_TEMPLATE} AND n."sentAt" >= ${logsFrom}::timestamp AND n."channel" = 'INAPP'
               AND n."payload"->>'dedupeKey' = ${STAFF_ORDER_KEY_PREFIX} || o."code")
        ORDER BY o."createdAt" ASC, o."id" ASC
        LIMIT ${MAX_PER_TICK}`;

@@ -116,10 +116,10 @@ export class MerchantSlaCron {
         return step ? [{ order: o, step, key: `OPS_ORDER_OVERDUE:${o.code}:${state}` }] : [];
       });
       if (notices.length === 0) return;
-      const oldest = new Date(Math.min(...notices.map((n) => n.order.createdAt.getTime())));
+      const oldest = new Date(Math.min(...notices.map((n) => n.order.createdAt.getTime()))).toISOString();
       const sent = await this.prisma.$queryRaw<{ key: string }[]>`
         SELECT DISTINCT "payload"->>'dedupeKey' AS "key" FROM "notification_logs"
-         WHERE "templateCode" = 'OPS_ORDER_OVERDUE' AND "sentAt" >= ${oldest} AND "channel" = 'INAPP'`;
+         WHERE "templateCode" = 'OPS_ORDER_OVERDUE' AND "sentAt" >= ${oldest}::timestamp AND "channel" = 'INAPP'`;
       const done = new Set(sent.map((r) => r.key));
       for (const { order, step, key } of notices) {
         if (done.has(key)) continue;

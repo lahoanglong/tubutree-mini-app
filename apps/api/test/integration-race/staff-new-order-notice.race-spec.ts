@@ -31,6 +31,7 @@ import type { BankTransferService } from '../../src/modules/integrations/payment
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { RbacService } from '../../src/modules/staff/rbac/rbac.service';
 import { MerchantFulfilmentService } from '../../src/modules/merchant/merchant-fulfilment.service';
+import { MerchantSlaCron } from '../../src/modules/merchant/merchant-sla.cron';
 import { GuestCheckoutService } from '../../src/modules/checkout/guest/guest-checkout.service';
 import { GUEST_BLOCKED_PHONES_KEY, GUEST_COD_MAX_KEY, WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../../src/modules/checkout/guest/guest-checkout.config';
 import type { GuestPlaceOrderDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
@@ -341,6 +342,31 @@ describe('Báo nhân viên có đơn web mới (real Postgres)', () => {
     await prisma.order.update({ where: { id: orders[2]!.id }, data: { createdAt: new Date(since.getTime() - 60_000) } });
     expect(await resyncCron(since).resync()).toEqual({ found: 0, sent: 0, failed: 0 });
     for (const o of orders) expect(await noticesFor(o.code)).toHaveLength(0);
+  });
+
+  it('đơn đối tác quá hạn xác nhận: mỗi ADMIN đúng một tin, KHO không nhận; lượt sau nhận ra tin đã có nên không gọi gửi nữa; chủ gian vẫn được nhắc', async () => {
+    const store = await shop('Gian Tre IT');
+    const { order } = await placeAsMember([await variation(150_000, null, store.id)], 'COD');
+    await prisma.order.update({ where: { id: order.id }, data: { createdAt: new Date(Date.now() - 400 * 864e5) } });
+    const fulfilment = new MerchantFulfilmentService(prisma, {} as never, undefined, moduleRef.get(SystemConfigService));
+    const overdueOrders = fulfilment.overdueOrders.bind(fulfilment);
+    jest.spyOn(fulfilment, 'overdueOrders').mockImplementation(async (...args) => (await overdueOrders(...args)).filter((o) => o.id === order.id));
+    const cron = new MerchantSlaCron(prisma, fulfilment, notifications);
+    const spy = jest.spyOn(notifications, 'notify');
+    const opsCalls = () => spy.mock.calls.filter((c) => c[1] === 'OPS_ORDER_OVERDUE').length;
+    try {
+      await cron.remind();
+      const rows = await prisma.notificationLog.findMany({ where: { templateCode: 'OPS_ORDER_OVERDUE', payload: { path: ['data', 'order_code'], equals: order.code } } });
+      expect(rows.map((r) => r.userId)).toEqual([adminId]);
+      expect((rows[0]!.payload as { body: string }).body).toBe(`⏰ Đơn ${order.code} của gian Gian Tre IT quá hạn xác nhận đơn. Vào trang quản trị → Đơn hàng để xử lý.`);
+      expect(await prisma.notificationLog.count({ where: { userId: store.ownerUserId!, templateCode: 'MERCHANT_ORDER_OVERDUE' } })).toBe(1);
+      const before = opsCalls();
+      expect(before).toBe(1);
+      await cron.remind();
+      expect(opsCalls()).toBe(before);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('mốc lên bản đọc từ migration của đợt này', async () => {
