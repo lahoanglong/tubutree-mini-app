@@ -66,6 +66,7 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
     restores.push(await pinConfig(prisma, 'food.chodeli_storefront_id', storefrontId));
     restores.push(await pinConfig(prisma, 'catalog.partner_sync.enabled', true));
     restores.push(await pinConfig(prisma, 'catalog.partner_sync.full_enabled', true));
+    restores.push(await pinConfig(prisma, 'catalog.partner_sync.stock_level', 50));
     restores.push(await pinConfig(prisma, 'food.sync.schedule_enabled', false));
     restores.push(await pinConfig(prisma, 'food.sync.enabled', true));
   });
@@ -222,7 +223,7 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
     const menu = { branch: { code: 'HCM' }, source: 'DAILY', items: sample.map((i) => ({ id: erpId(i.erpTail), name: i.name, unit: 'kg', price: 42_000, category: 'Rau' })) };
     const client = new ChodeliMenuClient('https://erp.example.vn', async () => ({ ok: true, status: 200, json: async () => menu }));
     const daily = await new ChodeliSyncService(prisma, config, client).run({ apply: true, branchCode: 'HCM' });
-    expect(daily.plan.update.length).toBeGreaterThan(0);
+    expect([daily.plan.heldInactive.length, daily.plan.update.length]).toEqual([sample.length, 0]);
     expect(await activeOf(wave1)).toBe(0);
   });
 
@@ -251,7 +252,7 @@ describe('Ẩn món Chợ Deli không có giá ngày (real Postgres)', () => {
     const view = await cart.getCart(user.id);
     expect(view.items.map((i) => i.variationId)).toEqual([keptId]);
     expect(view.unavailableItems).toEqual([expect.objectContaining({ slug: gone.slug, productName: gone.name })]);
-    await expect(cart.addItem(user.id, { variationId: goneId, quantity: 1 })).rejects.toThrow('ngừng bán');
+    await expect(cart.addItem(user.id, { variationId: goneId, quantity: 1 })).rejects.toThrow('Sản phẩm không khả dụng');
 
     await undoHide(prisma, 1);
     expect((await cart.getCart(user.id)).items).toHaveLength(2);
