@@ -1,9 +1,10 @@
-import { createServer, get as httpGet, type IncomingMessage, type Server } from 'node:http';
+import { createServer, get as httpGet, ServerResponse, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiUnavailableError, getProduct } from './api';
 import { API_RESTART_WAIT_MS, clearApiDown, markApiDown } from './api-restart';
 import { answerApiRestartWith503 } from './api-restart-server';
+import { takeRenderedDuringRestart } from '../../isr-cache-handler.mjs';
 
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const refused = () => new TypeError('fetch failed');
@@ -67,9 +68,53 @@ describe('getProduct khi API đang khởi động lại', () => {
     const other = vi.fn();
     void getProduct('a').catch(again);
     void getProduct('b').catch(other);
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(again.mock.calls[0]?.[0]).toBeInstanceOf(ApiUnavailableError);
     expect(other).not.toHaveBeenCalled();
+  });
+
+  it('API nhận kết nối mà treo ngay từ lượt gọi đầu: cũng dừng ở trần, lượt dựng trang lỗi chỉ thêm 1 giây', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<never>(() => undefined)));
+    const first = vi.fn();
+    void getProduct('a').catch(first);
+    await vi.advanceTimersByTimeAsync(API_RESTART_WAIT_MS);
+    expect(first.mock.calls[0]?.[0]).toBeInstanceOf(ApiUnavailableError);
+    const again = vi.fn();
+    void getProduct('a').catch(again);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(again.mock.calls[0]?.[0]).toBeInstanceOf(ApiUnavailableError);
+  });
+
+  it('món có khách vào liên tục: lượt hỏng nhanh không gia hạn dấu, vài giây sau khách mới lại được chờ', async () => {
+    let up = false;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      if (!up) throw refused();
+      return reply(200, { slug: 'a' });
+    }));
+    void getProduct('a').catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(API_RESTART_WAIT_MS);
+    for (let i = 0; i < 2; i++) {
+      void getProduct('a').catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(3_000);
+    }
+    const seen = vi.fn();
+    void getProduct('a').then(seen, seen);
+    await vi.advanceTimersByTimeAsync(3_000);
+    up = true;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ slug: 'a' }));
+  });
+
+  // Trong lúc món đang chờ, chân trang và cấu hình đã hỏng và rơi về giá trị dự phòng: trang đó trả cho khách được nhưng không được lưu.
+  it('phải chờ mới lấy được món: báo cho lớp cache; lấy được ngay thì không', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(refused()).mockImplementation(async () => reply(200, { slug: 'a' })));
+    void getProduct('a').catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1_000);
+    void getProduct('b').catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(takeRenderedDuringRestart('/san-pham/a')).toBe(true);
+    expect(takeRenderedDuringRestart('/san-pham/a')).toBe(false);
+    expect(takeRenderedDuringRestart('/san-pham/b')).toBe(false);
   });
 
   it('lượt thử lại bị treo cũng dừng ở trần', async () => {
@@ -136,6 +181,32 @@ describe('mã trả về của trang món khi hết trần chờ', () => {
     expect(res.statusCode).toBe(503);
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
     expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  // Bản build tách trang và instrumentation thành hai gói, mỗi gói một bản mô-đun.
+  it('dấu ghi từ một bản mô-đun khác vẫn thấy', async () => {
+    vi.resetModules();
+    const otherCopy = await import('./api-restart');
+    expect(otherCopy.markApiDown).not.toBe(markApiDown);
+    otherCopy.markApiDown('a');
+    expect((await ask('/san-pham/a')).statusCode).toBe(503);
+  });
+
+  it('instrumentation gắn phần đổi mã khi máy chủ khởi động', async () => {
+    restore();
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SENTRY_DSN', '');
+    vi.doMock('./guide-warmer', () => ({ startGuideWarmer: () => undefined }));
+    const before = ServerResponse.prototype.writeHead;
+    try {
+      await (await import('../instrumentation')).register();
+      markApiDown('a');
+      expect((await ask('/san-pham/a')).statusCode).toBe(503);
+    } finally {
+      ServerResponse.prototype.writeHead = before;
+      vi.doUnmock('./guide-warmer');
+    }
   });
 
   it.each([

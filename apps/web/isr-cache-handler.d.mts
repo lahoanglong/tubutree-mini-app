@@ -1,4 +1,5 @@
 export function isDroppable404(data: unknown): boolean;
+export function takeRenderedDuringRestart(key: string): boolean;
 export const notFoundStore: {
   ttlMs: number;
   maxEntries: number;

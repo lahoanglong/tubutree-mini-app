@@ -956,7 +956,7 @@ Ghi giờ bắt đầu từng bước vào cột bên phải của bản in ho�
 **Từ 27/12/2026, `dep2-window.sh` (bước 5 tới 9) đi khác thứ tự gõ tay bên dưới ở hai chỗ:**
 
 - **Chuyến không có migration** (`.pending-migrations` rỗng): không dừng API ở bước 5. Script hỏi lại `prisma migrate status` bằng image mới, sao lưu và chạy seed khi API cũ còn phục vụ khách, rồi mới thay API. Lỗi trước lúc thay thì API cũ và web cũ vẫn chạy, không phải làm gì. Chuyến có migration vẫn dừng API trước khi sao lưu.
-- **Mọi chuyến: API mới khoẻ rồi mới thay web** (đổi chỗ bước 8 và 9). Container web mới chưa có trang nào trong bộ nhớ; thay web lúc API còn tắt thì mỗi trang món khách mở đều hỏng. Web cũ chạy vài giây cạnh API mới là được (ràng buộc 3 ở mục 0.2, câu cuối). API mới không lên thì web vẫn là bản cũ: quay image API theo 7.2.
+- **Mọi chuyến: API mới khoẻ rồi mới thay web** (đổi chỗ bước 8 và 9). Container web mới chưa có trang nào trong bộ nhớ; thay web lúc API còn tắt thì mỗi trang món khách mở đều hỏng. Web cũ chạy vài giây cạnh API mới là được (ràng buộc 3 ở mục 0.2, câu cuối). API mới không lên thì web đang chạy vẫn là bản cũ: chạy nguyên khối 7.2 (quay cả hai image), đừng quay riêng API, vì lúc đó nhãn image web đã trỏ bản mới.
 
 ### Bước 1. Lấy mã mới về máy chủ
 

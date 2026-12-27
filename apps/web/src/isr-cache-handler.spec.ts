@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import IsrCacheHandler, { notFoundStore } from '../isr-cache-handler.mjs';
+import { markRenderedDuringRestart } from './lib/api-restart';
 
 // Lớp cache bám vào cấu trúc nội bộ của Next: chạy thật FileSystemCache trên thư mục tạm, không giả lập, để đổi phiên bản Next là hỏng ở đây.
 const require = createRequire(import.meta.url);
@@ -126,6 +127,16 @@ describe('isr-cache-handler: không lưu trang 404 của đường dẫn lạ', 
     await cache.set(pdpKey('that-200'), page(200), pageCtx);
     expect((await cache.get(pdpKey('that'), readPage))?.value).toMatchObject({ kind: 'APP_PAGE', html: '<html>trang</html>' });
     expect((await cache.get(pdpKey('that-200'), readPage))?.value).toMatchObject({ kind: 'APP_PAGE', status: 200 });
+  });
+
+  it('trang món dựng xong sau khi chờ API khởi động lại: không lưu, bản đã có vẫn còn; lượt dựng sau lưu như thường', async () => {
+    const cache = make();
+    await cache.set(pdpKey('cho'), page(), pageCtx);
+    markRenderedDuringRestart('cho');
+    await cache.set(pdpKey('cho'), { ...page(), html: 'thiếu chân trang' }, pageCtx);
+    expect((await cache.get(pdpKey('cho'), readPage))?.value).toMatchObject({ html: '<html>trang</html>' });
+    await cache.set(pdpKey('cho'), { ...page(), html: 'đủ' }, pageCtx);
+    expect((await cache.get(pdpKey('cho'), readPage))?.value).toMatchObject({ html: 'đủ' });
   });
 
   it('trang đã có bản (sản phẩm vừa bị gỡ): 404 vẫn ghi đè, không để bản 200 cũ phục vụ mãi', async () => {
