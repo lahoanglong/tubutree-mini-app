@@ -21,6 +21,7 @@ RUN pnpm --filter @tubutree/api exec prisma generate
 RUN pnpm --filter @tubutree/api build
 # scripts/blog-source.ts (blog:import-articles, blog:inventory) đọc bảng chuyển hướng của web; thiếu ba tệp này thì hai lệnh đó chết khi docker exec.
 COPY apps/web/src/lib/legacy-wp-redirects.ts apps/web/src/lib/legacy-wp-product-map.json apps/web/src/lib/blog-migrated-posts.json ./apps/web/src/lib/
+COPY docs/2026-12-27-an-149-mon-cho-deli/danh-sach.json ./docs/2026-12-27-an-149-mon-cho-deli/
 
 # ──────────────────────────────────────────────────────────────
 FROM node:22-alpine AS runner
