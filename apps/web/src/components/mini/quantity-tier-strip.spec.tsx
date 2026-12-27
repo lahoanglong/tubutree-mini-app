@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 import { QuantityTierStrip } from './quantity-tier-strip';
+
+const css = readFileSync(join(__dirname, 'mini.css'), 'utf8');
 
 const TIERS = [
   { minQty: 2, discountPct: 5 },
@@ -35,6 +39,39 @@ describe('QuantityTierStrip (web)', () => {
       (r.container.querySelector('[data-testid="qty-tier-pill-3"]') as HTMLButtonElement).click();
     });
     expect(onSelect).toHaveBeenCalledWith(3);
+  });
+
+  it('PDP: nút có nhãn đủ cho điện thoại và nhãn ngắn từ md; đang giảm thì báo cho CSS để câu tiết kiệm thế chỗ tiêu đề', () => {
+    const at = (qty: number) => {
+      const r = render(<QuantityTierStrip tiers={TIERS} currentQty={qty} unitPrice={100_000} />);
+      mounted.push(r);
+      return r.container.querySelector<HTMLElement>('[data-testid="quantity-tier-strip"]')!;
+    };
+    const idle = at(1);
+    const pill = idle.querySelector('[data-testid="qty-tier-pill-2"]')!;
+    expect(Array.from(pill.children).map((s) => [s.className, s.textContent])).toEqual([
+      ['md:hidden', 'Mua từ 2 giảm 5%'],
+      ['hidden md:inline', 'Từ 2 giảm 5%'],
+    ]);
+    expect(pill.getAttribute('aria-label')).toBe('Chọn số lượng 2 để giảm 5%');
+    expect(idle.hasAttribute('data-saving')).toBe(false);
+    expect(at(2).getAttribute('data-saving')).toBe('true');
+  });
+
+  it('PDP: từ 4 bậc thì báo cho CSS giữ hai dòng ở mọi khổ máy tính, để đạt bậc không làm dải cao thêm dưới con trỏ', () => {
+    const many = [2, 3, 5, 10].map((minQty, i) => ({ minQty, discountPct: 3 + i }));
+    const strip = (tiers: typeof many) => {
+      const r = render(<QuantityTierStrip tiers={tiers} currentQty={1} unitPrice={100_000} />);
+      mounted.push(r);
+      return r.container.querySelector('[data-testid="quantity-tier-strip"]')!;
+    };
+    expect(strip(many).getAttribute('data-many')).toBe('true');
+    expect(strip(many.slice(0, 3)).hasAttribute('data-many')).toBe(false);
+    expect(css).toMatch(/@media \(min-width: 1280px\) \{\s*\.tubu-qty-tier:not\(\[data-many\]\) \{ display: flex;/);
+  });
+
+  it('máy tính: dòng Điểm Xanh ngay dưới dải không dôi vùng chạm lên trên, kẻo nuốt cú bấm ở mép dưới các nút bậc', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.tubu-qty-tier \+ \.tubu-points-earn \{ min-height: 24px; margin-top: 0; padding-top: 4px; \}/);
   });
 
   it('compact (Giỏ hàng): vẽ dòng nhắc bấm được và nhãn đã giảm khi ở bậc cao nhất', () => {

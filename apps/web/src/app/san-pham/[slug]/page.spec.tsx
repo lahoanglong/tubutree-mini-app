@@ -37,11 +37,11 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   getProduct: async () => api.product,
 }));
-// Bản giả giữ đúng chỗ của `beforeActions` trong AddToCart thật: sau chip và Số lượng, trước hai nút mua.
+// Bản giả giữ đúng chỗ của `beforeActions` và `afterActions` trong AddToCart thật: ngay trước và ngay sau hai nút mua của máy tính.
 vi.mock('@/components/add-to-cart', async () => {
   const { usePdpSelection } = await import('@/components/pdp-selection');
   return {
-    default: function MockAddToCart({ beforeActions, refillPair }: { beforeActions?: import('react').ReactNode; refillPair?: { variationId: string } | null }) {
+    default: function MockAddToCart({ beforeActions, afterActions, refillPair }: { beforeActions?: import('react').ReactNode; afterActions?: import('react').ReactNode; refillPair?: { variationId: string } | null }) {
       const sel = usePdpSelection();
       return (
         <div data-testid="add-to-cart" data-refill-pair={refillPair?.variationId ?? undefined}>
@@ -52,6 +52,7 @@ vi.mock('@/components/add-to-cart', async () => {
           )}
           {beforeActions}
           <div data-testid="add-to-cart-actions" />
+          {afterActions}
         </div>
       );
     },
@@ -234,14 +235,15 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
     ['món Chợ Deli', { slug: 'cdl-tom-su', brand: 'Chợ Deli', sku: 'CDL-TOM-500' }, '/thuc-pham', '/thuc-pham'],
     ['hoa La Vie Est Belle', { slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', sku: 'LVEB-1' }, '/hoa-tuoi', '/hoa-tuoi'],
     ['hàng Tubu', { slug: 'nuoc-giat', brand: 'Tubu Tree', sku: 'NG-1' }, '/san-pham?brand=Tubu%20Tree', '/san-pham?brand=Tubu+Tree'],
-  ])('%s: breadcrumb, nút thương hiệu và JSON-LD cùng về đích đúng khu', async (_ten, { slug, brand, sku }, href, ldPath) => {
+  ])('%s: tên thương hiệu hiện một lần trên đầu trang, nút và JSON-LD cùng về đích đúng khu', async (_ten, { slug, brand, sku }, href, ldPath) => {
     api.config = ZONES_ON;
     api.product = { ...PRODUCT, slug, brand, variations: [{ ...PRODUCT.variations[0]!, sku }] };
     const c = await mount();
-    const crumb = [...c.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Đường dẫn"] a')].find((a) => a.textContent === brand)!;
+    expect([...c.querySelectorAll('a')].filter((a) => a.textContent === brand)).toHaveLength(1);
+    expect(c.querySelector('nav[aria-label="Đường dẫn"]')).toBeNull();
     const button = c.querySelector(`a[aria-label="Xem sản phẩm thương hiệu ${brand}"]`)!;
     const trail = [...c.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)).find((ld) => ld['@type'] === 'BreadcrumbList');
-    expect([crumb.getAttribute('href'), button.getAttribute('href'), trail.itemListElement[1].item]).toEqual([href, href, `https://tubutree.com${ldPath}`]);
+    expect([button.getAttribute('href'), trail.itemListElement[1].item]).toEqual([href, `https://tubutree.com${ldPath}`]);
     if (!href.startsWith('/san-pham')) expect(c.innerHTML).not.toContain('/san-pham?brand=');
   });
 
@@ -254,12 +256,9 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
     api.config = config;
     api.product = { ...PRODUCT, slug, brand, variations: [{ ...PRODUCT.variations[0]!, sku }] };
     const c = await mount();
-    const nav = c.querySelector('nav[aria-label="Đường dẫn"]')!;
     const trail = [...c.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)).find((ld) => ld['@type'] === 'BreadcrumbList');
     expect(c.querySelector('[data-testid="pdp-brand-name"]')?.textContent).toBe(brand);
     expect(c.querySelector(`a[aria-label="Xem sản phẩm thương hiệu ${brand}"]`)).toBeNull();
-    expect(nav.textContent).toContain(brand);
-    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/']);
     expect(trail.itemListElement.map((i: { name: string }) => i.name)).toEqual(['Trang chủ', PRODUCT.name]);
     expect(c.innerHTML).not.toMatch(/\/thuc-pham|\/hoa-tuoi|\/san-pham\?brand=/);
   });
@@ -1277,7 +1276,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     expect(sold2[0]!.parentElement).not.toBe(c2.querySelector('[data-testid="pdp-rating"]')!.parentElement);
   });
 
-  it('khối mua đứng ngay sau thông tin chính, dải chọn cách mua nằm trong khối mua ngay trên hai nút mua, rồi Vận chuyển và chứng nhận (nút mua nằm trong 1280×800); cột thông tin không xếp lại bằng order', async () => {
+  it('khối mua đứng ngay sau thông tin chính, dải chọn cách mua nằm trong khối mua ngay dưới hai nút mua của máy tính, rồi Vận chuyển và chứng nhận (nút mua nằm trong 1280×800); cột thông tin không xếp lại bằng order', async () => {
     api.product = { ...PRODUCT, fulfiller: { kind: 'TUBU' }, fulfilment: 'TUBU' };
     const c = await mount();
     const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -1287,7 +1286,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     expect(subscribe).not.toBeNull();
     expect(after(c.querySelector('[data-pdp-block="main"]')!, add)).toBe(true);
     expect(add.contains(subscribe)).toBe(true);
-    expect(after(subscribe, add.querySelector('[data-testid="add-to-cart-actions"]')!)).toBe(true);
+    expect(after(add.querySelector('[data-testid="add-to-cart-actions"]')!, subscribe)).toBe(true);
     expect(after(subscribe, c.querySelector('[data-pdp-block="shipping"]')!)).toBe(true);
     expect(after(add, certs)).toBe(true);
     // Khung khối phân loại là khối thường (không `contents`): chip và Số lượng ở đúng chỗ HTML, lớp order bên trong AddToCart hết tác dụng.
@@ -1306,7 +1305,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     expect(subscribe.textContent).toBe('Đặt định kỳ — tiết kiệm 12%');
   });
 
-  it('khách đã mua món này: dòng "Mua lại" nằm ngay trên dải chọn cách mua, cùng một khung', async () => {
+  it('khách đã mua món này: dòng "Mua lại" nằm trên hai nút mua của máy tính, dải chọn cách mua nằm dưới; giữa hai khối không có gì khác', async () => {
     api.auth = { status: 'authenticated', initialized: true, sessionUnavailable: false, user: { id: 'u1', fullName: 'Lan An' } };
     api.purchased = [PURCHASED];
     api.product = { ...PRODUCT, fulfiller: { kind: 'TUBU' }, fulfilment: 'TUBU' };
@@ -1315,8 +1314,9 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     const rebuy = c.querySelector('[data-pdp-block="rebuy"]')!;
     const subscribe = c.querySelector('[data-pdp-block="modes"]')!;
     expect(rebuy.textContent).toContain('Bạn đã mua ngày 05/10');
-    expect(rebuy.parentElement).toBe(subscribe.parentElement);
-    expect(rebuy.compareDocumentPosition(subscribe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const actions = c.querySelector('[data-testid="add-to-cart-actions"]')!;
+    expect(rebuy.parentElement!.nextElementSibling).toBe(actions);
+    expect(actions.nextElementSibling).toBe(subscribe.parentElement);
   });
 
   describe('Combo ưu đãi và Mua kèm giá tốt (P15)', () => {

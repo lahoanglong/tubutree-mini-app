@@ -94,7 +94,7 @@ export function PdpNavSkeleton() {
       >
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
       </button>
-      <div data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
+      <div data-page-bleed className={`${PAGE_WIDE} pb-6 pt-2 max-md:px-0 max-md:py-0`}>
         <Skeleton />
       </div>
     </div>

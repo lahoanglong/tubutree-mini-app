@@ -83,6 +83,15 @@ test.describe('Web khách: trang sản phẩm khổ máy tính', () => {
     await expect(add).toBeInViewport({ ratio: 1 });
     const box = (await add.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(VIEWPORT.height);
+    // Dải "Mua lẻ, Định kỳ" nằm dưới hai nút mua, cả khi nhìn lẫn khi bấm Tab từ nút Mua ngay.
+    const buy = page.getByTestId('pdp-buy-now');
+    const modes = page.getByTestId('pdp-buy-modes');
+    await expect(modes).toBeVisible();
+    const buyBox = (await buy.boundingBox())!;
+    expect((await modes.boundingBox())!.y).toBeGreaterThanOrEqual(buyBox.y + buyBox.height);
+    await buy.focus();
+    await page.keyboard.press('Tab');
+    await expect(modes.getByRole('button').first()).toBeFocused();
 
     const scrollers = await page.evaluate(() =>
       Array.from(document.querySelectorAll('main *'))
@@ -93,5 +102,21 @@ test.describe('Web khách: trang sản phẩm khổ máy tính', () => {
         .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
     );
     expect(scrollers).toEqual([]);
+  });
+
+  test('khách vãng lai ở 1440×900, không Giờ vàng: nút Thêm vào giỏ bắt đầu trong 560px đầu màn, trên dải Mua lẻ và Định kỳ', async ({ page, api, request }) => {
+    const p = await richestProduct(request);
+    test.skip(!p, 'DB e2e chưa có sản phẩm nào còn hàng');
+    api.get(`/products/${p!.slug}`, { variations: p!.variations });
+    api.get(`/products/${p!.slug}/related`, []);
+    api.get(`/products/${p!.slug}/bought-together`, []);
+    api.get(`/products/${p!.slug}/reviews`, { average: 0, count: 0, videoCount: 0, distribution: {}, items: [] });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/san-pham/${p!.slug}`);
+    const modes = page.getByTestId('pdp-buy-modes');
+    await expect(modes).toBeVisible();
+    const add = (await page.getByRole('button', { name: /Thêm vào giỏ/ }).first().boundingBox())!;
+    expect(add.y).toBeLessThan(560);
+    expect((await modes.boundingBox())!.y).toBeGreaterThan(add.y + add.height);
   });
 });

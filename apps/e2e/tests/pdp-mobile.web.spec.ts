@@ -151,7 +151,7 @@ test.describe('Web khách: trang sản phẩm khổ điện thoại giống Mini
     // "Mua lại" và "Đặt định kỳ" là lối phụ nối liền dưới Số lượng trong cùng mảng trắng (Mini App cũng vậy): gộp vào dải Số lượng.
     const merged = bands.reduce<typeof bands>((acc, b) => {
       const prev = acc[acc.length - 1];
-      if (prev && b.id === 'pdp-subscribe' && prev.id === 'pdp-quantity' && b.top - prev.bottom <= 1) {
+      if (prev && (b.id === 'pdp-buy-notes' || b.id === 'pdp-subscribe') && prev.id === 'pdp-quantity' && b.top - prev.bottom <= 1) {
         prev.bottom = Math.max(prev.bottom, b.bottom);
         return acc;
       }

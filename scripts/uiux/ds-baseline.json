@@ -139,7 +139,7 @@
   "apps/web/src/app/uu-dai/page.tsx": 1,
   "apps/web/src/app/vuon-xanh/garden-page.tsx": 1,
   "apps/web/src/components/account/account-deletion-section.tsx": 4,
-  "apps/web/src/components/add-to-cart.tsx": 8,
+  "apps/web/src/components/add-to-cart.tsx": 6,
   "apps/web/src/components/advisor-paused.tsx": 3,
   "apps/web/src/components/affiliate/storefront-builder.tsx": 2,
   "apps/web/src/components/affiliate/storefront-owner.tsx": 16,

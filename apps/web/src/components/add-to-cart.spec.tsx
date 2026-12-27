@@ -230,8 +230,15 @@ describe('AddToCart — ô số lượng như Mini App', () => {
     expect(minus.getAttribute('aria-disabled')).toBe('false');
   });
 
-  it('từ md: khối chọn cách mua (beforeActions) nằm sau Số lượng và TRÊN hai nút Thêm vào giỏ / Mua ngay, mỗi nút một hàng, nhãn không ngắt dòng', async () => {
-    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} beforeActions={<div data-testid="buy-modes-probe">Mua lẻ | Định kỳ</div>} />);
+  it('Số lượng, ghi chú (beforeActions), hai nút của máy tính, dải chọn cách mua (afterActions), rồi thanh mua của điện thoại; mỗi nút một hàng, nhãn không ngắt dòng', async () => {
+    const r = render(
+      <AddToCart
+        slug="dau-goi"
+        variations={VARIATIONS}
+        beforeActions={<div data-testid="notes-probe">Mua lại</div>}
+        afterActions={<div data-testid="buy-modes-probe">Mua lẻ | Định kỳ</div>}
+      />,
+    );
     mounted.push(r);
     await flush();
     const c = r.container;
@@ -241,19 +248,27 @@ describe('AddToCart — ô số lượng như Mini App', () => {
     const add = c.querySelector<HTMLButtonElement>('[data-testid="pdp-add-to-cart"]')!;
     const buy = c.querySelector<HTMLButtonElement>('[data-testid="pdp-buy-now"]')!;
     const before = (x: Node, y: Node) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    expect(before(row, strip)).toBe(true);
-    expect(before(strip, add)).toBe(true);
+    const notes = c.querySelector<HTMLElement>('[data-testid="notes-probe"]')!;
+    const phoneBuy = c.querySelector<HTMLButtonElement>('[data-testid="buy-now"]')!;
+    expect(before(row, notes)).toBe(true);
+    expect(before(notes, add)).toBe(true);
     expect(before(add, buy)).toBe(true);
+    // Hai nút máy tính ẩn dưới md nên ở điện thoại dải vẫn liền sau ghi chú và đứng trước thanh mua, cả khi nhìn lẫn khi bấm Tab.
+    expect(before(buy, strip)).toBe(true);
+    expect(before(strip, phoneBuy)).toBe(true);
+    for (const b of [add, buy]) expect(b.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'md:inline-flex']));
     for (const cls of ['hidden', 'md:inline-flex', 'w-full', 'whitespace-nowrap', 'min-h-11']) expect(add.className.split(/\s+/)).toContain(cls);
     expect(add.textContent).toMatch(/^Thêm vào giỏ · /);
   });
 
   it('gian hàng tạm nghỉ: khối chọn cách mua vẫn có, sau nút "Tạm thời chưa mua được"', () => {
-    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} blockedReason="Tạm nghỉ" beforeActions={<div data-testid="buy-modes-probe" />} />);
+    const r = render(<AddToCart slug="dau-goi" variations={VARIATIONS} blockedReason="Tạm nghỉ" beforeActions={<div data-testid="notes-probe" />} afterActions={<div data-testid="buy-modes-probe" />} />);
     mounted.push(r);
     const blocked = byText(r.container, 'button', /^Tạm thời chưa mua được/)!;
     const strip = r.container.querySelector('[data-testid="buy-modes-probe"]')!;
-    expect(blocked.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const notes = r.container.querySelector('[data-testid="notes-probe"]')!;
+    expect(blocked.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notes.nextElementSibling).toBe(strip);
   });
 });
 
@@ -665,6 +680,7 @@ describe('AddToCart — chip phân loại hai dòng như Mini App', () => {
     await flush();
     const note = container.querySelector('[data-testid="atc-low-stock"]')!;
     expect(note.textContent).toBe('Chỉ còn 3 sản phẩm');
+    expect(note.closest('[data-section="pdp-quantity"]'), 'máy tính: tồn kho nằm cùng hàng Số lượng, không chiếm hàng riêng').not.toBeNull();
     expect(note.className).toContain('max-md:hidden');
     expect(note.className).toContain('text-warning-fg');
   });
