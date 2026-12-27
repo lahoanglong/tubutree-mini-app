@@ -155,6 +155,14 @@ describe('Nối món vào thương hiệu (real Postgres)', () => {
       expect(mine((await run()).change)).toEqual([]);
     });
 
+    it('chữ chung viết hoa khác vẫn là chữ chung, dù có thương hiệu trùng tên', async () => {
+      if (!(await prisma.brand.findFirst({ where: { name: 'Tubu Tree' } }))) await brand('Tubu Tree');
+      await old('hoa', { brand: 'TUBU TREE' });
+      const plan = await run();
+      expect(mine(plan.change)).toEqual([]);
+      expect(plan.left.find((r) => r.slug === 'it-bl-hoa')?.reason).toContain('chữ chung');
+    });
+
     it('danh sách đổi sau khi chủ xem bảng thì không ghi gì', async () => {
       await brand('Pineboo');
       await old('a', { brand: 'Pineboo' });

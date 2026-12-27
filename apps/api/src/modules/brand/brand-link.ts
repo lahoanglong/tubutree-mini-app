@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { canonicalCatalogBrand, isGenericCatalogBrand } from '@tubutree/shared-types';
+import { GENERIC_CATALOG_BRANDS, canonicalCatalogBrand } from '@tubutree/shared-types';
 
 /** `admin_audit_logs.action` khi admin gỡ món khỏi thương hiệu: món có trong sổ này không bao giờ được máy tự nối lại. */
 export const BRAND_DETACH_ACTION = 'BRAND_PRODUCT_DETACH';
@@ -15,17 +15,21 @@ export type BrandMatcher = (brand: string) => readonly BrandRow[];
 
 const keyOf = (name: string): string => canonicalCatalogBrand(name.normalize('NFC').trim()).toLowerCase();
 
+const COMMON_KEYS = new Set(GENERIC_CATALOG_BRANDS.map(keyOf));
+/** Chữ chung (rỗng, "Tubu Tree"), không phân biệt hoa thường như lúc khớp tên. */
+export const isCommonBrandText = (brand: string): boolean => COMMON_KEYS.has(keyOf(brand));
+
 export function brandMatcher(rows: readonly BrandRow[]): BrandMatcher {
   const byKey = new Map<string, BrandRow[]>();
   for (const row of rows) byKey.set(keyOf(row.name), [...(byKey.get(keyOf(row.name)) ?? []), row]);
-  return (brand) => (isGenericCatalogBrand(brand) ? [] : (byKey.get(keyOf(brand)) ?? []));
+  return (brand) => (isCommonBrandText(brand) ? [] : (byKey.get(keyOf(brand)) ?? []));
 }
 
 /** Tra `brandId` theo tên cho cả một lượt đồng bộ: bảng thương hiệu chỉ đọc một lần, ở món đầu tiên cần tới. Đọc lỗi thì món sau đọc lại. */
 export function brandIdLookup(db: Pick<Prisma.TransactionClient, 'brand'>): (brand: string) => Promise<string | null> {
   let loading: Promise<BrandMatcher> | null = null;
   return async (brand) => {
-    if (isGenericCatalogBrand(brand)) return null;
+    if (isCommonBrandText(brand)) return null;
     loading ??= db.brand.findMany({ select: { id: true, name: true } }).then(brandMatcher);
     try {
       const rows = (await loading)(brand);

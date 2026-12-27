@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { isGenericCatalogBrand } from '@tubutree/shared-types';
-import { BRAND_BACKFILL_ACTION, BRAND_DETACH_ACTION, brandMatcher } from './brand-link';
+import { BRAND_BACKFILL_ACTION, BRAND_DETACH_ACTION, brandMatcher, isCommonBrandText } from './brand-link';
 
 /** Lõi của `scripts/link-products-to-brands.ts`: nối món đồng bộ từ Pancake đang thiếu `brandId` vào thương hiệu trùng tên. */
 export const BRAND_BACKFILL_ACTOR = 'script:noi-mon-vao-thuong-hieu-27-12';
@@ -36,7 +35,7 @@ async function planLink(tx: Prisma.TransactionClient): Promise<Omit<BrandBackfil
   const left: BrandBackfillPlan['left'] = [];
   for (const row of rows) {
     const found = match(row.brand);
-    if (isGenericCatalogBrand(row.brand)) left.push({ ...row, reason: 'chữ chung, chưa biết thương hiệu' });
+    if (isCommonBrandText(row.brand)) left.push({ ...row, reason: 'chữ chung, chưa biết thương hiệu' });
     else if (detached.has(row.id)) left.push({ ...row, reason: 'admin đã gỡ' });
     else if (found.length === 0) left.push({ ...row, reason: 'chưa có thương hiệu tên này' });
     else if (found.length > 1) left.push({ ...row, reason: `trùng ${found.length} thương hiệu: ${found.map((b) => b.name).join(', ')}` });
