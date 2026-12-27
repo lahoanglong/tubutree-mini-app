@@ -116,8 +116,11 @@ describe('seed mẫu thông báo', () => {
     expect([...MARKETING_TEMPLATE_CODES].filter((c) => !codes.has(c))).toEqual([]);
   });
 
-  it('OPS_ORDER_NEW: migration đưa lên PROD đúng câu của seed (lệch thì PROD và máy dev nói hai câu khác nhau)', () => {
-    expect(byCode.get('OPS_ORDER_NEW')).toMatchObject({ id: 'nt-ops-order-new', channel: 'INAPP', bodyTemplate: bodiesAfterMigrations().get('OPS_ORDER_NEW') });
+  it.each([
+    ['OPS_ORDER_NEW', 'nt-ops-order-new'],
+    ['OPS_ORDER_OVERDUE', 'nt-ops-order-overdue'],
+  ])('%s: migration đưa lên PROD đúng câu của seed (lệch thì PROD và máy dev nói hai câu khác nhau)', (code, id) => {
+    expect(byCode.get(code)).toMatchObject({ id, channel: 'INAPP', bodyTemplate: bodiesAfterMigrations().get(code) });
   });
 
   it('id và code không trùng nhau (upsert theo id, code là unique ở DB)', () => {

@@ -661,6 +661,38 @@ describe('partialReversalLinesOf — trả nhiều lần cộng lại đúng b�
 });
 
 describe('MerchantSlaCron', () => {
+  it('đơn quá hạn xác nhận hoặc gửi: báo thêm mọi ADMIN một lần mỗi bước, kể cả khi gian không có chủ hay tin cho chủ gian lỗi; quá hạn xác nhận đã giao thì không', async () => {
+    (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
+    const old = new Date(NOW.getTime() - 9 * 24 * H);
+    const base = { userId: 'buyer', createdAt: old, merchantAcceptedAt: null, shippedAt: null, merchantSlaNotifiedAt: old };
+    const overdue = [
+      { ...base, id: 'o1', code: 'A', status: 'CONFIRMED', fulfillerStorefront: { title: 'Shop B', ownerUserId: 'u1' } },
+      { ...base, id: 'o2', code: 'B', status: 'PACKED', merchantAcceptedAt: old, fulfillerStorefront: { title: 'Shop C', ownerUserId: null } },
+      { ...base, id: 'o3', code: 'C', status: 'SHIPPING', merchantAcceptedAt: old, shippedAt: old, fulfillerStorefront: { title: 'Shop B', ownerUserId: 'u1' } },
+      { ...base, id: 'o4', code: 'D', status: 'CONFIRMED', fulfillerStorefront: { title: 'Shop B', ownerUserId: 'u1' } },
+    ];
+    const prisma = {
+      order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      user: { findMany: jest.fn().mockResolvedValue([{ id: 'ad1' }, { id: 'ad2' }]) },
+      $queryRaw: jest.fn().mockResolvedValue([{ key: 'OPS_ORDER_OVERDUE:D:CONFIRM_OVERDUE' }]),
+    };
+    const fulfilment = { slaConfig: jest.fn().mockResolvedValue(SLA), overdueOrders: jest.fn().mockResolvedValue(overdue) };
+    const notify = jest.fn(async (_to: string, code: string) => {
+      if (code === 'MERCHANT_ORDER_OVERDUE') throw new Error('down');
+    });
+    await new MerchantSlaCron(prisma as never, fulfilment as never, { notify } as never).remind(NOW);
+    const calls = notify.mock.calls as unknown[][];
+    const confirm = [{ order_code: 'A', store: 'Shop B', step: 'xác nhận đơn' }, { dedupeKey: 'OPS_ORDER_OVERDUE:A:CONFIRM_OVERDUE' }];
+    const ship = [{ order_code: 'B', store: 'Shop C', step: 'gửi hàng' }, { dedupeKey: 'OPS_ORDER_OVERDUE:B:SHIP_OVERDUE' }];
+    expect(calls.filter((c) => c[1] === 'OPS_ORDER_OVERDUE')).toEqual([
+      ['ad1', 'OPS_ORDER_OVERDUE', ...confirm],
+      ['ad2', 'OPS_ORDER_OVERDUE', ...confirm],
+      ['ad1', 'OPS_ORDER_OVERDUE', ...ship],
+      ['ad2', 'OPS_ORDER_OVERDUE', ...ship],
+    ]);
+    expect(calls.filter((c) => c[1] === 'MERCHANT_ORDER_OVERDUE').map((c) => c[0])).toEqual(['u1', 'u1', 'u1']);
+  });
+
   it('nhắc đối tác đơn quá hạn, đánh dấu có điều kiện để không nhắc trùng', async () => {
     const updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
     (runExclusive as jest.Mock).mockImplementation(holdsLease(true));

@@ -28,6 +28,8 @@ const FILES = [
   'integrations/mss/mss-order-event.fallback.ts',
   'lifecycle/remarketing.service.ts',
   'orders/delivered-effects-resync.cron.ts',
+  'orders/staff-order-notify.ts',
+  'orders/staff-order-notice-resync.cron.ts',
   'orders/merchant-order-notify.ts',
   'orders/mss-payment-rescue.service.ts',
   'orders/order-customer-edit.service.ts',

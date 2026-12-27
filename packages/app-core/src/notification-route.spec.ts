@@ -274,6 +274,12 @@ describe('E-90: cảnh báo cầu nối Zalo', () => {
     expect(notificationTitle('OPS_ORDER_NEW')).toBe('Đơn mới cần chuẩn bị');
   });
 
+  it('OPS_ORDER_OVERDUE: như OPS_ORDER_NEW, web mở đúng đơn ở màn quản trị; Mini không có nút', () => {
+    expect(notificationAction('OPS_ORDER_OVERDUE', { order_code: 'TB1' }, web)).toEqual({ kind: 'direct', label: 'Mở đơn', to: '/admin?tab=orders&q=TB1' });
+    expect(notificationAction('OPS_ORDER_OVERDUE', { order_code: 'TB1' }, mini)).toBeNull();
+    expect(notificationTitle('OPS_ORDER_OVERDUE')).toBe('Đơn đối tác quá hạn');
+  });
+
   it('OPS_* khác vẫn không có nút, kể cả khi mang order_code hoặc route', () => {
     expect(notificationAction('OPS_GOMDON_ALERT', { order_code: 'T1', route: '/admin' }, web)).toBeNull();
     expect(notificationAction('OPS_HEALTH_ALERT', {}, mini)).toBeNull();

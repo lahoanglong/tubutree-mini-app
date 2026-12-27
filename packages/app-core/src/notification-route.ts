@@ -87,6 +87,7 @@ export function notificationTitle(code: string): string {
   if (code.startsWith('WASTE') || code.startsWith('REFILL')) return 'Đổi rác lấy quà';
   if (code === 'SUPPORT_CHAT_REPLY') return 'Tubu Tree trả lời bạn';
   if (code === 'OPS_ORDER_NEW') return 'Đơn mới cần chuẩn bị';
+  if (code === 'OPS_ORDER_OVERDUE') return 'Đơn đối tác quá hạn';
   // OPS_* gửi tài khoản ADMIN (và nhân viên CSKH với cảnh báo cầu nối Zalo); họ đăng nhập app vẫn thấy trong danh sách.
   if (code.startsWith('OPS_')) return 'Cảnh báo vận hành';
   return 'Thông báo';
@@ -161,7 +162,7 @@ export function notificationAction(
   if (templateCode.startsWith('OPS_ZALO_BRIDGE_')) return web ? { kind: 'direct', label: 'Mở Chat CSKH', to: '/admin?tab=supportChat' } : null;
   // R52: lời nhắc 09:00 mở thẳng tab Tích điểm đơn sàn (tab mặc định lọc Đang kiểm duyệt).
   if (templateCode === 'OPS_EXTERNAL_CLAIMS_DAILY') return web ? { kind: 'direct', label: 'Mở Tích điểm đơn sàn', to: '/admin?tab=externalClaims' } : null;
-  if (templateCode === 'OPS_ORDER_NEW') {
+  if (templateCode === 'OPS_ORDER_NEW' || templateCode === 'OPS_ORDER_OVERDUE') {
     const code = d.order_code;
     return web ? { kind: 'direct', label: 'Mở đơn', to: code ? `/admin?tab=orders&q=${enc(code)}` : '/admin?tab=orders' } : null;
   }
