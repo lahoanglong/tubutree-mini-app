@@ -1,5 +1,6 @@
 import { FLOWER_LEAD_HOURS, FLOWER_STOREFRONT_SLUG, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { slugifyVi } from '../../brand/brand.service';
+import { legacyChodeliSuffix } from '../../integrations/partner-catalog-sync/partner-sync.plan';
 
 export type PilotZone = 'food' | 'flower';
 
@@ -37,6 +38,7 @@ export function validatePilotItems(zone: PilotZone, items: readonly PilotItemInp
     for (const k of FORBIDDEN_KEYS) if (k in it) errs.push(`${tag}: có khoá giá sỉ/giá vốn "${k}", kế hoạch thử nghiệm chỉ nhận giá bán lẻ B2C.`);
     if (it.example === true) errs.push(`${tag}: là dòng mẫu (example), thay bằng món thật trước khi dựng kế hoạch.`);
     if (typeof it.sku !== 'string' || !it.sku.startsWith(z.skuPrefix)) errs.push(`${tag}: SKU của mảng ${zone} phải bắt đầu bằng ${z.skuPrefix}.`);
+    if (legacyChodeliSuffix(tag)) errs.push(`${tag}: mã rút 8 ký tự, ERP từ chối đơn. Dùng mã ERP đầy đủ: CDL-<mã ERP>.`);
     if (seen.has(tag)) errs.push(`${tag}: SKU trùng trong danh sách.`);
     seen.add(tag);
     if (typeof it.name !== 'string' || it.name.trim().length < 2) errs.push(`${tag}: tên quá ngắn.`);

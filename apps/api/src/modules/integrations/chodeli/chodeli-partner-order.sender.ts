@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
+import { legacyChodeliSuffix } from '../partner-catalog-sync/partner-sync.plan';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CHODELI_STOREFRONT_ID_KEY } from './chodeli-flags';
@@ -215,6 +216,18 @@ export class ChodeliPartnerOrderSender {
         });
       this.logger.warn(`Chợ Deli ${code}: đơn đã huỷ trước khi gửi xong, không gửi lệnh tạo.`);
       return 'cancelled_before_send';
+    }
+
+    // Mã rút 8 ký tự: ERP chắc chắn từ chối cả đơn. Job hỏng để đơn nằm trong danh sách bị từ chối và thử lại được sau khi đổi mã.
+    const shortCodes = order.items.filter((i) => legacyChodeliSuffix(i.sku) !== null);
+    if (shortCodes.length > 0) {
+      await this.store.upsert({
+        where: { orderCode: code },
+        create: { orderCode: code, pushState: 'REJECTED' },
+        update: {},
+      });
+      this.logger.error(`Chợ Deli ${code}: chưa gửi, còn mã rút: ${muaHoDetail(shortCodes)}.`);
+      throw new UnrecoverableError('chodeli_short_code');
     }
 
     // Ghi bền TRƯỚC khi POST và nhận lượt có điều kiện (chưa CONFIRMED, chưa có ý định huỷ): huỷ ghi xen giữa thì không POST, từ đây "chưa rõ" khác "chưa từng gửi".

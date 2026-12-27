@@ -248,6 +248,13 @@ describe('planPartnerSync', () => {
       expect(planPartnerSync(feed([item(1)]), [legacy(1)], opts({ source: 'lveb' })).ops.some((o) => o.newSku)).toBe(false);
     });
 
+    it('món cũ khác quy cách với ERP (gói 500g, ERP bán theo kg): giữ mã cũ và không tạo món thứ hai', () => {
+      const p = planPartnerSync(feed([item(1)]), [legacy(1, { productName: 'Tôm sú 500g', variationName: 'Tôm sú 500g' })], opts());
+      expect(p.reject).toEqual([expect.objectContaining({ reason: 'UNIT_CHANGED' })]);
+      expect(p.ops.some((o) => o.newSku)).toBe(false);
+      expect(p.create).toEqual([]);
+    });
+
     it('legacyChodeliSuffix chỉ nhận đúng khuôn 8 ký tự in hoa', () => {
       expect(legacyChodeliSuffix('CDL-ABCD1234')).toBe('ABCD1234');
       expect(legacyChodeliSuffix('CDL-abcd1234')).toBeNull();

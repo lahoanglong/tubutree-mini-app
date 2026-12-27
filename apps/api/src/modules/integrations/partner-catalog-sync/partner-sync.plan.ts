@@ -204,7 +204,7 @@ export function legacyChodeliSuffix(sku: string): string | null {
   return m ? m[1]! : null;
 }
 
-const fold = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+export const fold = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -269,6 +269,8 @@ interface MatchedRow {
   it: FeedItem;
   /** Đơn vị lệch hoặc giá nhảy: không đổi giá/khuyến mãi, không nâng tồn, không hiện lại. */
   suspect: boolean;
+  /** Đơn vị lệch: cũng không nhận mã ERP. Đơn mang mã đầy đủ sẽ về được ERP, và ERP nhân số lượng theo đơn vị của mình. */
+  unitDiffers?: true;
   price?: { from: number; to: number };
   /** Giá nguồn đã đổi nhưng phần giá bị dừng: món đang ẩn thì giữ ẩn, không bán lại với giá cũ. */
   priceHeld?: true;
@@ -306,7 +308,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     const unitOk = it.unit === null || (e.mark?.unit !== undefined ? e.mark.unit === it.unit : unitInName(e.productName, it.unit) || unitInName(e.variationName, it.unit));
     if (!unitOk) {
       reject.push({ key: it.key, sku: e.sku, reason: 'UNIT_CHANGED' });
-      rows.push({ e, it, suspect: true });
+      rows.push({ e, it, suspect: true, unitDiffers: true });
       continue;
     }
     if (e.retailPrice === it.price) {
@@ -358,11 +360,11 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
 
   const ops: RowOp[] = [];
   let keptOff = 0;
-  for (const { e, it, suspect, price, priceHeld } of rows) {
+  for (const { e, it, suspect, unitDiffers, price, priceHeld } of rows) {
     const op: RowOp = { productId: e.productId, variationId: e.variationId, sku: e.sku, key: it.key, productUpdatedAt: e.productUpdatedAt };
     // Món đang bị chính bộ này ẩn: đổi giá làm lệch dấu ẩn, lần đồng bộ đầy đủ sau sẽ tưởng người đã sửa và không hiện lại nữa.
     if (opts.priceOnly && (short || (e.mark?.hold && !isActive(e)))) continue;
-    if (adopt.has(e.sku) && !opts.priceOnly) op.newSku = it.sku;
+    if (adopt.has(e.sku) && !opts.priceOnly && !unitDiffers) op.newSku = it.sku;
     if (!suspect) {
       if (it.unit !== null && e.mark?.unit === undefined) op.unit = it.unit;
       if (price) op.price = price;

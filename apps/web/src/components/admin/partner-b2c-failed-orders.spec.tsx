@@ -62,6 +62,12 @@ async function open(body: unknown = { orders: ORDERS }) {
 }
 
 describe('PartnerB2cFailedOrdersCard', () => {
+  it('đơn có món còn mã rút: nói rõ việc phải làm và cho thử lại', async () => {
+    const { r } = await open({ orders: [{ ...ORDERS[0], reason: 'short_code' }] });
+    expect(r.container.textContent).toContain('Có món chưa mang mã ERP đầy đủ: đổi mã món rồi thử lại');
+    expect(r.container.textContent).toContain('Thử lại');
+  });
+
   it('liệt kê từng đơn với loại việc và lý do dễ hiểu; đơn "chưa rõ" không có nút Thử lại', async () => {
     const { r } = await open();
     const text = r.container.textContent ?? '';
