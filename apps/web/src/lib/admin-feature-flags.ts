@@ -377,15 +377,6 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Bài hỏi biến mất khỏi trang Bộ quà tặng trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
   },
   {
-    key: 'catalog.eco_home_quiz_enabled',
-    group: 'display',
-    label: 'Bài hỏi "Chọn đồ sạch cho nhà bạn" (Mini App và web)',
-    description: 'Mở trang bài hỏi 3 câu chạm: nhà có trẻ nhỏ, có ai da nhạy cảm, có hay nấu ăn. Trả lời xong, trang gợi ý bộ 3 món còn hàng do Tubu giao, khách thêm cả bộ vào giỏ một chạm. Giá là giá bán thật của từng món, không có giảm riêng của bộ.',
-    fallback: false,
-    onWarning: 'Khách mở được trang bài hỏi (Mini App /eco-quiz, web /chon-do-sach). Món được chọn theo nhóm khách đã gắn ở sản phẩm (mẹ và bé, chăm sóc da, vệ sinh nhà). Có hiệu lực trong vòng khoảng 5 phút.',
-    offWarning: 'Trang bài hỏi báo không còn mở trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
-  },
-  {
     key: 'miniapp.hide_restricted_products',
     group: 'display',
     label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App',
@@ -676,7 +667,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     relatedKeys: 'Ngưỡng: các khoá admin.campaign_alert_*.',
     fallback: false,
     onWarning: 'Admin bắt đầu nhận thông báo cảnh báo trong app khi số liệu vượt ngưỡng. Đơn nền hôm qua thấp thì cảnh báo "đơn tụt" có thể nhiễu: xem ngưỡng trước ngày chạy.',
-    offWarning: 'Ngừng đo và ngừng báo. Trang Theo dõi 12.12 vẫn xem được như thường.',
+    offWarning: 'Ngừng đo và ngừng báo.',
   },
   {
     key: 'catalog.qa_enabled',
@@ -1039,15 +1030,6 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Tab Đánh giá hiện ô chọn và nút "Trả lời đã chọn" khi lọc "Chưa trả lời". Mỗi đánh giá được trả lời gửi một thông báo trong app cho khách.',
     offWarning: 'Ô chọn và nút trả lời hàng loạt biến mất; trả lời từng đánh giá vẫn dùng được. Câu đã đăng vẫn giữ nguyên.',
-  },
-  {
-    key: 'admin.campaign_watch_enabled',
-    group: 'events',
-    label: 'Trang "Theo dõi 12.12" cho admin',
-    description: 'Mở trang quản trị /admin/theo-doi-1212 (chỉ đọc, chỉ ADMIN): đơn theo giờ hôm nay, tỉ lệ thanh toán cổng lỗi, món bán nhiều, hàng sắp hết, lỗi báo từ khách 5 phút gần nhất. Tự làm mới mỗi 60 giây. Không ghi gì vào dữ liệu.',
-    fallback: false,
-    onWarning: 'Trang Theo dõi 12.12 mở cho admin. Mỗi lần làm mới chạy khoảng 10 truy vấn đọc trên đơn hôm nay: mở một tab là đủ, đừng mở nhiều tab trong giờ cao điểm.',
-    offWarning: 'Trang Theo dõi 12.12 báo "chưa bật". Không ảnh hưởng khách hay thẻ vận hành ở trang Hôm nay.',
   },
   {
     key: 'admin.orders_flash_filter_enabled',
