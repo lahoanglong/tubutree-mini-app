@@ -1,14 +1,16 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/pages/gift-combos.tsx
-import { useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Gift, Sparkles, Truck } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
-import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
+import type { ComboView } from '@tubutree/app-core/commerce/bundle-combo';
+import { comboAddedCue, giftCombosCallouts, giftCombosSplit, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { applyGiftFilter, giftFilterOptions, NO_GIFT_FILTER, type GiftFilter } from '@tubutree/app-core/commerce/gift-filter';
 import { pickStarterCombos, starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
 import { bundleKeys, giftLandingQuery } from '@tubutree/app-core/queries/bundle';
@@ -29,7 +31,8 @@ import { GiftFilters } from './gift-filters';
 import { StarterQuiz } from './starter-quiz';
 
 const GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 md:gap-4';
-const CALLOUT_ICON = { freeship: Truck, gift: Gift } as const;
+const CALLOUTS: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', columnGap: 'var(--space-inline-xs)' };
+const CALLOUT: CSSProperties = { display: 'flex', gap: 'var(--space-inline-xs)' };
 // Noel Xanh (`theme.seasonal` = christmas): thẻ combo đội nắp tuyết, góc ruy băng, nút có ánh sáng chạy; kiểu nạp lười, mùa khác không tải.
 const ChristmasStyles = dynamic(() => import('@/components/home/season/christmas-styles'), { ssr: false });
 // AI lắp combo quà Tết: tấm chọn chỉ tải khi khách chạm lối vào lần đầu, không dựng ở máy chủ.
@@ -39,21 +42,20 @@ const GiftAiSheet = dynamic(() => import('@/components/gift/gift-ai-sheet'), { s
 function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) {
   if (items.length === 0) return null;
   return (
-    <Card variant="flat" padding={12} style={{ background: 'var(--color-bg-subtle)' }}>
-      <ul aria-label={fillCopy('giftCombos.calloutsLabel')} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-xs)' }}>
-        {items.map((c) => {
-          const Icon = CALLOUT_ICON[c.kind];
-          return (
-            <li key={c.kind} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
-              <Icon size={16} strokeWidth={1.75} aria-hidden="true" color="var(--color-text-brand)" style={{ flex: '0 0 auto' }} />
-              <Text variant="body-sm" numeric data-testid="gift-combos-callout">
-                {c.text}
-              </Text>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+    <ul aria-label={fillCopy('giftCombos.calloutsLabel')} style={CALLOUTS}>
+      {items.map((c, i) => (
+        <li key={c.kind} style={CALLOUT}>
+          <Text variant="caption" tone="brand" numeric data-testid="gift-combos-callout">
+            {c.text}
+          </Text>
+          {i < items.length - 1 && (
+            <Text variant="caption" tone="tertiary" aria-hidden="true">
+              ·
+            </Text>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -76,7 +78,6 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const title = fillCopy('giftCombos.title');
   const publicConfig = usePublicConfig();
   const xmas = publicConfig.seasonalTheme === 'christmas';
-  const quizOn = !filters && starterQuizShown(publicConfig.greenStarterQuizEnabled);
   const [answers, setAnswers] = useState<StarterAnswers>({ areas: [], household: null });
   const [gift, setGift] = useState<GiftFilter>(NO_GIFT_FILTER);
   const aiEnabled = useAiAdvisorEnabled();
@@ -86,14 +87,82 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const now = hydrated ? serverNow() : (initialFetchedAt ?? serverNow());
   // Trước hydrate `now` là giờ máy chủ dựng HTML (cùng mốc lọc hạn với JSON-LD của page.tsx) nên hai lượt vẽ đầu khớp nhau; sau hydrate là giờ thật.
   const allViews = giftCombosViews(q.data, now);
-  // Bài hỏi chỉ xếp lại: combo hợp lên đầu (tối đa 2), phần còn lại giữ nguyên thứ tự admin; không combo nào hợp thì giữ nguyên cả danh sách.
+  // Bài hỏi chỉ xếp lại: combo hợp (tối đa 2) đứng ngay dưới câu hỏi, phần còn lại giữ nguyên thứ tự admin; không combo nào hợp thì giữ nguyên cả danh sách.
+  // Dưới hai combo thì không có gì để xếp nên không hỏi.
+  const quizOn = !filters && allViews.length > 1 && starterQuizShown(publicConfig.greenStarterQuizEnabled);
   const picked = quizOn ? pickStarterCombos(allViews, answers) : [];
-  const ordered = picked.length > 0 ? [...picked, ...allViews.filter((v) => !picked.some((p) => p.id === v.id))] : allViews;
-  const views = filters ? applyGiftFilter(allViews, gift) : ordered;
+  const views = filters ? applyGiftFilter(allViews, gift) : allViews;
+  const { lead, rest } = giftCombosSplit(views, picked);
+  const asksRef = useRef<HTMLDivElement>(null);
+  // Xếp lại có thể làm phần trên câu hỏi cao lên hay thấp đi (ít combo, thẻ cao thấp khác nhau): cuộn bù để chip khách vừa bấm đứng yên.
+  const answer = (next: StarterAnswers) => {
+    const before = asksRef.current?.getBoundingClientRect().top ?? 0;
+    flushSync(() => setAnswers(next));
+    const shift = (asksRef.current?.getBoundingClientRect().top ?? before) - before;
+    if (shift !== 0) window.scrollBy(0, shift);
+  };
   const callouts = giftCombosCallouts(q.data);
   // Máy chủ từ chối vì món hết hàng thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng vùng báo của nó: lời báo khi đó hiện ở vùng chung của trang.
   // Bộ lọc cũng có thể ẩn thẻ đó: lỗi vẫn phải báo, còn thêm được thì số trên giỏ đã đủ nói.
   const orphan = result && !(result.ok ? allViews : views).some((v) => v.id === result.id) ? result : null;
+
+  // Khổ hai cột: khối hỏi vào ô trống cạnh combo thứ ba; ba cột: trọn hàng dưới ba combo đầu.
+  const asks = (aiEnabled || quizOn) && (
+    <div ref={asksRef} className="flex flex-col gap-2 lg:col-span-full">
+      {aiEnabled && (
+        <div data-testid="gift-ai-entry">
+          <Card variant="outline" padding={0}>
+            <ListRow
+              icon={<Icon icon={Sparkles} tone="brand" />}
+              title={GIFT_AI_ENTRY_COPY.title}
+              subtitle={GIFT_AI_ENTRY_COPY.sub}
+              trailing="chevron"
+              style={{ padding: 'var(--space-inset-card)' }}
+              onPress={() => {
+                setAiOpened(true);
+                setAiOpen(true);
+              }}
+            />
+          </Card>
+        </div>
+      )}
+      {quizOn && <StarterQuiz answers={answers} onChange={answer} picked={picked.length} total={allViews.length} />}
+    </div>
+  );
+  const comboCell = (v: ComboView) => {
+    // Ưu tiên món còn hàng: "Xem từng món" luôn dẫn tới một món mua được.
+    const target = v.items.find((it) => it.stock !== 'out') ?? v.items[0];
+    const mine = result?.id === v.id ? result : null;
+    const onDone = (cart: CueCart | null) => {
+      const next = comboAddedCue(cart);
+      setCue(next ? { id: v.id, text: next.text } : null);
+    };
+    return (
+      <div key={v.id}>
+        <div className={xmas ? 'tubu-xmas-combo' : undefined} data-season={xmas ? 'christmas' : undefined}>
+          <ComboCard
+            title={v.title}
+            items={v.items}
+            pct={v.pct}
+            total={v.total}
+            comboTotal={v.comboTotal}
+            busy={busyId === v.id}
+            itemPrices={!v.clamped}
+            onAddAll={() => {
+              setCue(null);
+              add({ id: v.id, lines: comboBundleLines(v), errorKey: 'shop.comboError', successText: fillCopy('shop.comboAdded'), onDone });
+            }}
+            onSeeItems={target?.slug ? () => router.push(`/san-pham/${encodeURIComponent(target.slug)}`) : undefined}
+          />
+        </div>
+        {/* Vùng đọc luôn có sẵn dưới mỗi thẻ để kết quả được đọc khi vừa hiện, ngay chỗ khách vừa bấm. */}
+        <div role="status" data-testid="gift-combos-cue" className={mine ? 'pt-2 text-sm' : undefined}>
+          {mine && <p className={mine.ok ? 'text-success-fg' : 'text-danger-fg'}>{mine.text}</p>}
+          {mine?.ok && cue?.id === v.id && <p className="pt-1 text-caption font-semibold tabular-nums text-[color:var(--color-text-brand)]">{cue.text}</p>}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -114,27 +183,6 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
       <div style={{ marginTop: 'var(--space-stack-sm)' }}>
         <GiftCombosCallouts items={callouts} />
       </div>
-      {aiEnabled && (
-        <div data-testid="gift-ai-entry" style={{ marginTop: 'var(--space-stack-sm)' }}>
-          <Card variant="outline" padding={0}>
-            <ListRow
-              icon={<Icon icon={Sparkles} tone="brand" />}
-              title={GIFT_AI_ENTRY_COPY.title}
-              subtitle={GIFT_AI_ENTRY_COPY.sub}
-              trailing="chevron"
-              onPress={() => {
-                setAiOpened(true);
-                setAiOpen(true);
-              }}
-            />
-          </Card>
-        </div>
-      )}
-      {quizOn && (
-        <div style={{ marginTop: 'var(--space-stack-sm)' }}>
-          <StarterQuiz answers={answers} onChange={setAnswers} picked={picked.length} total={allViews.length} />
-        </div>
-      )}
       {filters && (
         <div style={{ marginTop: 'var(--space-stack-md)' }}>
           <GiftFilters {...giftFilterOptions(allViews)} value={gift} onChange={setGift} shown={views.length} />
@@ -160,43 +208,14 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
             <h2 id="gift-combos-list-title" className="sr-only">
               {fillCopy('giftCombos.listLabel', { n: views.length })}
             </h2>
-            {views.map((v) => {
-              // Ưu tiên món còn hàng: "Xem từng món" luôn dẫn tới một món mua được.
-              const target = v.items.find((it) => it.stock !== 'out') ?? v.items[0];
-              const mine = result?.id === v.id ? result : null;
-              const onDone = (cart: CueCart | null) => {
-                const next = comboAddedCue(cart);
-                setCue(next ? { id: v.id, text: next.text } : null);
-              };
-              return (
-                <div key={v.id}>
-                  <div className={xmas ? 'tubu-xmas-combo' : undefined} data-season={xmas ? 'christmas' : undefined}>
-                    <ComboCard
-                      title={v.title}
-                      items={v.items}
-                      pct={v.pct}
-                      total={v.total}
-                      comboTotal={v.comboTotal}
-                      busy={busyId === v.id}
-                      itemPrices={!v.clamped}
-                      onAddAll={() => {
-                        setCue(null);
-                        add({ id: v.id, lines: comboBundleLines(v), errorKey: 'shop.comboError', successText: fillCopy('shop.comboAdded'), onDone });
-                      }}
-                      onSeeItems={target?.slug ? () => router.push(`/san-pham/${encodeURIComponent(target.slug)}`) : undefined}
-                    />
-                  </div>
-                  {/* Vùng đọc luôn có sẵn dưới mỗi thẻ để kết quả được đọc khi vừa hiện, ngay chỗ khách vừa bấm. */}
-                  <div role="status" data-testid="gift-combos-cue" className={mine ? 'pt-2 text-sm' : undefined}>
-                    {mine && <p className={mine.ok ? 'text-success-fg' : 'text-danger-fg'}>{mine.text}</p>}
-                    {mine?.ok && cue?.id === v.id && <p className="pt-1 text-caption font-semibold tabular-nums text-[color:var(--color-text-brand)]">{cue.text}</p>}
-                  </div>
-                </div>
-              );
-            })}
+            {lead.map(comboCell)}
+            {asks}
+            {rest.map(comboCell)}
           </section>
         )}
       </div>
+      {/* Đang tải thì chưa vẽ: khi combo về, nút "+ Thêm" sẽ thế đúng chỗ khách đang định chạm. */}
+      {!q.isLoading && views.length === 0 && asks && <div className="mt-4">{asks}</div>}
       <RefillLandingEntry className="mt-4" />
     </>
   );

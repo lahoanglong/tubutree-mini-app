@@ -1,9 +1,10 @@
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
-import { Gift, Share2, Sparkles, Truck } from 'lucide-react';
+import { Share2, Sparkles } from 'lucide-react';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
-import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
+import type { ComboView } from '@tubutree/app-core/commerce/bundle-combo';
+import { comboAddedCue, giftCombosCallouts, giftCombosSplit, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -33,7 +34,8 @@ const PAGE_STYLE: CSSProperties = { background: 'var(--color-bg-canvas)', paddin
 const BODY: CSSProperties = { padding: '0 var(--space-inset-page)' };
 const LIST: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-md)', fontVariantNumeric: 'tabular-nums' };
 const SHARE_BUTTON: CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 };
-const CALLOUT_ICON = { freeship: Truck, gift: Gift } as const;
+const CALLOUTS: CSSProperties = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', columnGap: 'var(--space-inline-xs)' };
+const CALLOUT: CSSProperties = { display: 'flex', gap: 'var(--space-inline-xs)' };
 // Noel Xanh (`theme.seasonal` = christmas): thẻ combo đội nắp tuyết, góc ruy băng, nút có ánh sáng chạy; kiểu nạp lười, mùa khác không tải.
 const ChristmasStyles = lazy(() => import('../components/season/christmas-styles'));
 // AI lắp combo quà Tết: tấm chọn chỉ tải khi khách chạm lối vào lần đầu (chunk lười `gift-ai-sheet`).
@@ -43,21 +45,20 @@ const GiftAiSheet = lazy(() => import('../components/gift/gift-ai-sheet'));
 function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) {
   if (items.length === 0) return null;
   return (
-    <Card variant="flat" padding={12} style={{ background: 'var(--color-bg-subtle)' }}>
-      <ul aria-label={fillCopy('giftCombos.calloutsLabel')} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-xs)' }}>
-        {items.map((c) => {
-          const Icon = CALLOUT_ICON[c.kind];
-          return (
-            <li key={c.kind} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
-              <Icon size={16} strokeWidth={1.75} aria-hidden="true" color="var(--color-text-brand)" style={{ flex: '0 0 auto' }} />
-              <Text variant="body-sm" numeric data-testid="gift-combos-callout">
-                {c.text}
-              </Text>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+    <ul aria-label={fillCopy('giftCombos.calloutsLabel')} style={CALLOUTS}>
+      {items.map((c, i) => (
+        <li key={c.kind} style={CALLOUT}>
+          <Text variant="caption" tone="brand" numeric data-testid="gift-combos-callout">
+            {c.text}
+          </Text>
+          {i < items.length - 1 && (
+            <Text variant="caption" tone="tertiary" aria-hidden="true">
+              ·
+            </Text>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -102,7 +103,61 @@ export default function GiftCombosPage() {
   const [aiOpen, setAiOpen] = useState(false);
   const [aiOpened, setAiOpened] = useState(false);
   const views = giftCombosViews(q.data, serverNow());
+  const { lead, rest } = giftCombosSplit(views);
   const callouts = giftCombosCallouts(q.data);
+  const aiEntry = aiEnabled && (
+    <div data-testid="gift-ai-entry">
+      <Card variant="outline" padding={0}>
+        <ListRow
+          icon={<Icon icon={Sparkles} tone="brand" />}
+          title={GIFT_AI_ENTRY_COPY.title}
+          subtitle={GIFT_AI_ENTRY_COPY.sub}
+          trailing="chevron"
+          style={{ padding: 'var(--space-inset-card)' }}
+          onPress={() => {
+            setAiOpened(true);
+            setAiOpen(true);
+          }}
+        />
+      </Card>
+    </div>
+  );
+  const comboCell = (v: ComboView) => {
+    // Ưu tiên món còn hàng: "Xem từng món" luôn dẫn tới một món mua được.
+    const target = v.items.find((it) => it.stock !== 'out') ?? v.items[0];
+    const onDone = (cart: CueCart) => {
+      const next = comboAddedCue(cart);
+      setCue(next ? { id: v.id, text: next.text } : null);
+    };
+    return (
+      <div key={v.id}>
+        <div className={xmas ? 'tubu-xmas-combo' : undefined} data-season={xmas ? 'christmas' : undefined}>
+          <ComboCard
+            title={v.title}
+            items={v.items}
+            pct={v.pct}
+            total={v.total}
+            comboTotal={v.comboTotal}
+            busy={busyId === v.id}
+            itemPrices={!v.clamped}
+            onAddAll={() => {
+              setCue(null);
+              add({ id: v.id, lines: v.lines, errorKey: 'shop.comboError', successText: fillCopy('shop.comboAdded'), onDone });
+            }}
+            onSeeItems={target?.slug ? () => navigate(`/product/${encodeURIComponent(target.slug)}`) : undefined}
+          />
+        </div>
+        {/* Vùng đọc luôn có sẵn để câu mốc được đọc khi vừa hiện; báo "đã thêm" là thông báo nổi của hook. */}
+        <div role="status" data-testid="gift-combos-cue">
+          {cue?.id === v.id && (
+            <Text variant="caption" tone="brand" as="p" numeric style={{ paddingTop: 'var(--space-stack-xs)', fontWeight: 600 }}>
+              {cue.text}
+            </Text>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Page className="page" style={PAGE_STYLE}>
@@ -126,22 +181,6 @@ export default function GiftCombosPage() {
         <div style={{ marginTop: 'var(--space-stack-sm)' }}>
           <GiftCombosCallouts items={callouts} />
         </div>
-        {aiEnabled && (
-          <div data-testid="gift-ai-entry" style={{ marginTop: 'var(--space-stack-sm)' }}>
-            <Card variant="outline" padding={0}>
-              <ListRow
-                icon={<Icon icon={Sparkles} tone="brand" />}
-                title={GIFT_AI_ENTRY_COPY.title}
-                subtitle={GIFT_AI_ENTRY_COPY.sub}
-                trailing="chevron"
-                onPress={() => {
-                  setAiOpened(true);
-                  setAiOpen(true);
-                }}
-              />
-            </Card>
-          </div>
-        )}
         {aiOpened && (
           <Suspense fallback={null}>
             <GiftAiSheet open={aiOpen} onClose={() => setAiOpen(false)} />
@@ -163,45 +202,14 @@ export default function GiftCombosPage() {
               <h2 id="gift-combos-list-title" style={SR_ONLY}>
                 {fillCopy('giftCombos.listLabel', { n: views.length })}
               </h2>
-              {views.map((v) => {
-                // Ưu tiên món còn hàng: "Xem từng món" luôn dẫn tới một món mua được.
-                const target = v.items.find((it) => it.stock !== 'out') ?? v.items[0];
-                const onDone = (cart: CueCart) => {
-                  const next = comboAddedCue(cart);
-                  setCue(next ? { id: v.id, text: next.text } : null);
-                };
-                return (
-                  <div key={v.id}>
-                    <div className={xmas ? 'tubu-xmas-combo' : undefined} data-season={xmas ? 'christmas' : undefined}>
-                      <ComboCard
-                        title={v.title}
-                        items={v.items}
-                        pct={v.pct}
-                        total={v.total}
-                        comboTotal={v.comboTotal}
-                        busy={busyId === v.id}
-                        itemPrices={!v.clamped}
-                        onAddAll={() => {
-                          setCue(null);
-                          add({ id: v.id, lines: v.lines, errorKey: 'shop.comboError', successText: fillCopy('shop.comboAdded'), onDone });
-                        }}
-                        onSeeItems={target?.slug ? () => navigate(`/product/${encodeURIComponent(target.slug)}`) : undefined}
-                      />
-                    </div>
-                    {/* Vùng đọc luôn có sẵn để câu mốc được đọc khi vừa hiện; báo "đã thêm" là thông báo nổi của hook. */}
-                    <div role="status" data-testid="gift-combos-cue">
-                      {cue?.id === v.id && (
-                        <Text variant="caption" tone="brand" as="p" numeric style={{ paddingTop: 'var(--space-stack-xs)', fontWeight: 600 }}>
-                          {cue.text}
-                        </Text>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              {lead.map(comboCell)}
+              {aiEntry}
+              {rest.map(comboCell)}
             </section>
           )}
         </div>
+        {/* Đang tải thì chưa vẽ: khi combo về, nút "+ Thêm" sẽ thế đúng chỗ khách đang định chạm. */}
+        {!q.isLoading && views.length === 0 && aiEntry && <div style={{ marginTop: 'var(--space-stack-md)' }}>{aiEntry}</div>}
         <RefillLandingEntry style={{ marginTop: 'var(--space-stack-md)' }} />
       </div>
     </Page>

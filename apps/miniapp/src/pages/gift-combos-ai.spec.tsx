@@ -79,6 +79,34 @@ describe('Bộ quà tặng: AI lắp combo quà Tết (Mini App)', () => {
     expect(mocks.corePost).not.toHaveBeenCalled();
   });
 
+  it('lối vào đứng sau combo thứ ba; ít combo hơn thì sau combo cuối', async () => {
+    const combo = (id: string) => ({
+      id, kind: 'BUNDLE_PCT', title: `Combo ${id}`, pct: 10, endAt: new Date(Date.now() + 86_400_000).toISOString(), anchorProductId: null,
+      items: [`${id}a`, `${id}b`].map((p) => ({ productId: p, variationId: `v-${p}`, maxQty: 1, addonPrice: null, inStock: true, product: card(p, 100_000) })),
+    });
+    const order = async (ids: string[]) => {
+      mocks.coreGet.mockResolvedValue({ combos: ids.map(combo), freeshipThreshold: null, giftTrialMinOrder: null });
+      const { container, unmount } = renderPage();
+      await screen.findByTestId('gift-combos-list');
+      const seen = Array.from(container.querySelectorAll('h3, [data-testid="gift-ai-entry"]')).map((e) => (e.tagName === 'H3' ? e.textContent : 'AI'));
+      unmount();
+      return seen;
+    };
+    expect(await order(['1', '2', '3', '4', '5'])).toEqual(['Combo 1', 'Combo 2', 'Combo 3', 'AI', 'Combo 4', 'Combo 5']);
+    expect(await order(['1', '2'])).toEqual(['Combo 1', 'Combo 2', 'AI']);
+  });
+
+  it('đang tải combo thì chưa hiện lối vào (tránh chạm nhầm khi thẻ combo thế chỗ); tải lỗi thì vẫn có', async () => {
+    let fail!: (e: Error) => void;
+    mocks.coreGet.mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+    renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByTestId('gift-ai-entry')).toBeNull();
+    fail(new Error('mạng'));
+    await screen.findByRole('button', { name: /Thử lại/ });
+    expect(screen.getByTestId('gift-ai-entry')).toBeTruthy();
+  });
+
   it('chưa chọn đủ hai nhóm thì chỉ có lời nhắc; chọn đủ thì POST đúng lựa chọn, công khai', async () => {
     await openSheet();
     expect(screen.getByTestId('gift-ai-status').textContent).toContain('Chọn người nhận và ngân sách');

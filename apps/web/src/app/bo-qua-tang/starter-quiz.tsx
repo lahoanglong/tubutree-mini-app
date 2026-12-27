@@ -13,9 +13,9 @@ export function StarterQuiz({ answers, onChange, picked, total }: { answers: Sta
   const active = answers.areas.length > 0;
   return (
     <section aria-labelledby="starter-quiz-title" data-testid="starter-quiz" className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4">
-      <h2 id="starter-quiz-title" className="text-base font-bold text-[color:var(--color-text-primary)]">
+      <h3 id="starter-quiz-title" className="text-base font-bold text-[color:var(--color-text-primary)]">
         {STARTER_QUIZ_COPY.title}
-      </h2>
+      </h3>
       <fieldset className="mt-3">
         <legend className="text-sm font-semibold text-[color:var(--color-text-secondary)]">{STARTER_QUIZ_COPY.areaQuestion}</legend>
         <div className="mt-2 flex flex-wrap gap-2">

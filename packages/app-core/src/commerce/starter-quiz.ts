@@ -17,7 +17,7 @@ export const STARTER_QUIZ_COPY = {
   householdQuestion: 'Nhà có mấy người?',
   areas: { kitchen: 'Bếp', laundry: 'Giặt giũ', cleaning: 'Vệ sinh nhà' } satisfies Record<StarterArea, string>,
   households: { small: '1–2 người', medium: '3–4 người', large: '5 người trở lên' } satisfies Record<StarterHousehold, string>,
-  empty: 'Chưa có combo hợp với lựa chọn này. Xem tất cả combo bên dưới.',
+  empty: 'Chưa có combo hợp với lựa chọn này.',
   reset: 'Xem tất cả',
   resultTitle: 'Gợi ý cho nhà bạn',
 } as const;

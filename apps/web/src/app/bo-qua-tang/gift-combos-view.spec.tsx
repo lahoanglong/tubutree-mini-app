@@ -181,13 +181,13 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
   it('hai mốc đọc từ máy chủ: Miễn phí giao hàng và quà dùng thử 0đ', async () => {
     const c = await mount(landing());
     const callouts = Array.from(c.querySelectorAll('[data-testid="gift-combos-callout"]')).map((el) => el.textContent);
-    expect(callouts).toEqual(['Miễn phí giao hàng cho đơn từ 199.000đ', 'Tặng quà dùng thử 0đ cho đơn từ 299.000đ']);
+    expect(callouts).toEqual(['Miễn phí giao hàng từ 199.000đ', 'Quà 0đ từ 299.000đ']);
   });
 
   it('mốc đổi hay quà hết thì chữ đổi theo, không ghi cứng', async () => {
     const c = await mount(landing({ freeshipThreshold: 250_000, giftTrialMinOrder: null }));
     const callouts = Array.from(c.querySelectorAll('[data-testid="gift-combos-callout"]')).map((el) => el.textContent);
-    expect(callouts).toEqual(['Miễn phí giao hàng cho đơn từ 250.000đ']);
+    expect(callouts).toEqual(['Miễn phí giao hàng từ 250.000đ']);
   });
 
   const cues = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[data-testid="gift-combos-cue"]'));
@@ -324,22 +324,53 @@ describe('GiftCombosView: bài hỏi "Bộ khởi đầu nhà xanh" (cờ catalo
     expect(c.querySelector('[data-testid="starter-quiz"]')).toBeNull();
   });
 
-  it('cờ bật: chọn Giặt giũ thì combo có nước giặt lên đầu, vẫn đủ hai combo; Xem tất cả trả lại thứ tự admin', async () => {
+  // Tên bài hỏi cùng cấp với tên combo (h3 dưới h2 của danh sách): combo đứng sau không bị đọc thành phần con của bài hỏi.
+  const order = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-testid="gift-combos-list"] h3')).map((e) => (e.id === 'starter-quiz-title' ? 'HỎI' : e.textContent));
+
+  it('một combo: không có gì để xếp nên không hỏi', async () => {
     mocks.quiz = true;
-    const c = await mount(quizLanding());
-    expect(c.querySelector('[data-testid="starter-quiz"]')).not.toBeNull();
-    const before = c.querySelector('[data-testid="gift-combos-list"]')!.textContent ?? '';
-    expect(before.indexOf('Combo c1')).toBeLessThan(before.indexOf('Combo c2'));
+    const c = await mount({ ...quizLanding(), combos: quizLanding().combos.slice(0, 1) });
+    expect(c.querySelector('[data-testid="starter-quiz"]')).toBeNull();
+    expect(addAllButtons(c)).toHaveLength(1);
+  });
+
+  const fiveCombos = (): GiftLanding => ({
+    ...quizLanding(),
+    combos: [
+      ...quizLanding().combos,
+      withNames(combo('c3', ['e', 90_000], ['f', 60_000]), ['Bàn chải tre', 'Khăn xô']),
+      withNames(combo('c4', ['g', 95_000], ['h', 65_000]), ['Bình thủy tinh', 'Ống hút tre']),
+      withNames(combo('c5', ['i', 95_000], ['k', 65_000]), ['Nước giặt bồ hòn', 'Túi lưới']),
+    ],
+  });
+
+  it('cờ bật: ba combo đứng trước bài hỏi; chọn Giặt giũ thì combo hợp hiện ngay dưới câu hỏi, đủ năm combo; Xem tất cả trả lại thứ tự admin', async () => {
+    mocks.quiz = true;
+    const c = await mount(fiveCombos());
+    expect(order(c)).toEqual(['Combo c1', 'Combo c2', 'Combo c3', 'HỎI', 'Combo c4', 'Combo c5']);
+    const quiz = c.querySelector('[data-testid="starter-quiz"]');
     click(chip(c, 'Giặt giũ'));
     await flush(4);
-    const after = c.querySelector('[data-testid="gift-combos-list"]')!.textContent ?? '';
-    expect(after.indexOf('Combo c2')).toBeLessThan(after.indexOf('Combo c1'));
-    expect(after).toContain('Combo c1');
+    expect(order(c)).toEqual(['Combo c1', 'Combo c3', 'Combo c4', 'HỎI', 'Combo c2', 'Combo c5']);
+    // Cùng một nút DOM: khách dùng bàn phím không bị mất tiêu điểm khi danh sách xếp lại.
+    expect(c.querySelector('[data-testid="starter-quiz"]')).toBe(quiz);
     expect(c.querySelector('[data-testid="starter-quiz-status"]')!.textContent).toContain('Gợi ý cho nhà bạn');
     click(Array.from(c.querySelectorAll<HTMLButtonElement>('[data-testid="starter-quiz"] button')).find((b) => /Xem tất cả/.test(b.textContent ?? ''))!);
     await flush(4);
-    const reset = c.querySelector('[data-testid="gift-combos-list"]')!.textContent ?? '';
-    expect(reset.indexOf('Combo c1')).toBeLessThan(reset.indexOf('Combo c2'));
+    expect(order(c)).toEqual(['Combo c1', 'Combo c2', 'Combo c3', 'HỎI', 'Combo c4', 'Combo c5']);
+  });
+
+  it('danh sách xếp lại phía trên làm câu hỏi dịch đi: trang cuộn bù đúng khoảng đó', async () => {
+    mocks.quiz = true;
+    const c = await mount(quizLanding());
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const tops = [500, 300];
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: tops.shift() ?? 300 }) as DOMRect);
+    click(chip(c, 'Giặt giũ'));
+    await flush(4);
+    expect(scrollBy).toHaveBeenCalledWith(0, -200);
+    rect.mockRestore();
+    scrollBy.mockRestore();
   });
 
   it('không combo nào hợp: giữ nguyên danh sách và báo bằng chữ', async () => {

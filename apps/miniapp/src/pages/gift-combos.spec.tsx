@@ -104,7 +104,7 @@ describe('GiftCombosPage (Mini App)', () => {
     landing.freeshipThreshold = 250_000;
     renderPage();
     await screen.findByTestId('gift-combos-list');
-    expect(screen.getAllByTestId('gift-combos-callout').map((el) => el.textContent)).toEqual(['Miễn phí giao hàng cho đơn từ 250.000đ']);
+    expect(screen.getAllByTestId('gift-combos-callout').map((el) => el.textContent)).toEqual(['Miễn phí giao hàng từ 250.000đ']);
   });
 
   it('"Thêm cả combo" một chạm thêm đúng món của combo đó và báo thành công', async () => {

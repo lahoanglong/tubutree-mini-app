@@ -12,6 +12,7 @@ import {
   giftCombosCallouts,
   giftCombosCopy,
   giftCombosProducts,
+  giftCombosSplit,
   giftCombosViews,
   type GiftCombosCopyKey,
 } from './gift-combos';
@@ -162,18 +163,40 @@ describe('GIFT_COMBOS_COPY', () => {
   });
 });
 
+describe('giftCombosSplit', () => {
+  const views = (...ids: string[]) => giftCombosViews(landing({ combos: ids.map((id) => combo(id)) }), NOW);
+  const ids = (s: { lead: { id: string }[]; rest: { id: string }[] }) => [s.lead.map((v) => v.id), s.rest.map((v) => v.id)];
+
+  it('ba combo đầu theo thứ tự admin đứng trước khối hỏi, phần còn lại đứng sau', () => {
+    expect(ids(giftCombosSplit(views('1', '2', '3', '4', '5')))).toEqual([['1', '2', '3'], ['4', '5']]);
+    expect(ids(giftCombosSplit(views('1', '2')))).toEqual([['1', '2'], []]);
+    expect(ids(giftCombosSplit([]))).toEqual([[], []]);
+  });
+
+  it('combo bài hỏi chọn đứng ngay dưới khối hỏi, mỗi combo chỉ một lần', () => {
+    const all = views('1', '2', '3', '4', '5');
+    expect(ids(giftCombosSplit(all, [all[4]!, all[1]!]))).toEqual([['1', '3', '4'], ['5', '2']]);
+  });
+
+  it('mọi combo đều được chọn: combo hợp nhất ngay dưới khối hỏi, vẫn có combo đứng trước', () => {
+    const all = views('1', '2');
+    expect(ids(giftCombosSplit(all, [all[1]!, all[0]!]))).toEqual([['1'], ['2']]);
+    expect(ids(giftCombosSplit([all[0]!], [all[0]!]))).toEqual([['1'], []]);
+  });
+});
+
 describe('giftCombosCallouts', () => {
   it('đọc đúng hai mốc máy chủ trả, số có dấu chấm ngăn nghìn', () => {
     expect(giftCombosCallouts(landing())).toEqual([
-      { kind: 'freeship', text: 'Miễn phí giao hàng cho đơn từ 199.000đ' },
-      { kind: 'gift', text: 'Tặng quà dùng thử 0đ cho đơn từ 299.000đ' },
+      { kind: 'freeship', text: 'Miễn phí giao hàng từ 199.000đ' },
+      { kind: 'gift', text: 'Quà 0đ từ 299.000đ' },
     ]);
   });
 
   it('mốc đổi ở cấu hình thì chữ đổi theo (không ghi cứng 199k/299k)', () => {
     expect(giftCombosCallouts(landing({ freeshipThreshold: 250_000, giftTrialMinOrder: 450_000 })).map((c) => c.text)).toEqual([
-      'Miễn phí giao hàng cho đơn từ 250.000đ',
-      'Tặng quà dùng thử 0đ cho đơn từ 450.000đ',
+      'Miễn phí giao hàng từ 250.000đ',
+      'Quà 0đ từ 450.000đ',
     ]);
   });
 

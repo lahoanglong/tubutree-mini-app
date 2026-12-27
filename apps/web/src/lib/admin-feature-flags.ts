@@ -371,7 +371,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     key: 'catalog.green_starter_quiz_enabled',
     group: 'display',
     label: 'Bài hỏi "Bộ khởi đầu nhà xanh" ở trang Bộ quà tặng web',
-    description: 'Trang Bộ quà tặng web hiện thêm bài hỏi 3 câu: nhà cần gì trước (bếp, giặt giũ, vệ sinh) và nhà có mấy người. Khách chọn xong, trang đưa combo đang bán hợp nhất lên đầu; số Tiết kiệm vẫn là số thật của combo, giỏ tính lại khi thêm. Không có trên Mini App.',
+    description: 'Trang Bộ quà tặng web hiện thêm bài hỏi 3 câu: nhà cần gì trước (bếp, giặt giũ, vệ sinh) và nhà có mấy người. Khách chọn xong, combo đang bán hợp nhất hiện ngay dưới câu hỏi; số Tiết kiệm vẫn là số thật của combo, giỏ tính lại khi thêm. Không có trên Mini App.',
     fallback: false,
     onWarning: 'Khách thấy bài hỏi ở trang Bộ quà tặng. Việc khớp combo theo từ khoá ở tên món: chỉ bật sau khi PO duyệt bảng từ khoá. Có hiệu lực khi trang dựng lại (tối đa khoảng 5 phút).',
     offWarning: 'Bài hỏi biến mất khỏi trang Bộ quà tặng trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
