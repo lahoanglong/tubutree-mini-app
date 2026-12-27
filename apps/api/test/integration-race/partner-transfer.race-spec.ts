@@ -44,7 +44,7 @@ import { GuestCheckoutService } from '../../src/modules/checkout/guest/guest-che
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../../src/modules/checkout/guest/guest-checkout.config';
 import { GuestPlaceOrderDto } from '../../src/modules/checkout/guest/dto/guest-checkout.dto';
 import type { Env } from '../../src/config/env.validation';
-import { createUser, pinConfig, randCode, setConfig, uniquePhone, warmPool } from './helpers';
+import { createUser, orderNotices, pinConfig, randCode, setConfig, uniquePhone, warmPool } from './helpers';
 
 const FLAG = 'checkout.partner_transfer_enabled';
 const SLUGS = 'checkout.partner_transfer_slugs';
@@ -195,6 +195,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     expect(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS).toBeLessThan(slotStart(f));
     expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(0);
     expect(told(userId, 'ORDER_AWAITING_PAYMENT')).toHaveLength(1);
+    expect(orderNotices(notify.mock.calls, order.code).staff).toEqual([]);
     expect(await shopRow(order.id)).toBeUndefined();
     await expect(fulfilment.accept(store.ownerUserId, order.id)).rejects.toThrow('Không tìm thấy');
   });
@@ -205,6 +206,9 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     expect(await read(order.id)).toMatchObject({ status: 'CONFIRMED', paymentStatus: 'PAID' });
     expect(told(store.ownerUserId, 'MERCHANT_ORDER_NEW')).toHaveLength(1);
     expect(await shopRow(order.id)).toBeDefined();
+    const { staff } = orderNotices(notify.mock.calls, order.code);
+    expect(staff.length).toBeGreaterThan(0);
+    expect(new Set(staff).size).toBe(staff.length);
 
     await fulfilment.accept(store.ownerUserId, order.id);
     await fulfilment.ship(store.ownerUserId, order.id, { carrier: 'Tiệm giao', trackingCode: 'IT1' });

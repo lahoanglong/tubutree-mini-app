@@ -25,6 +25,7 @@ import { CashbackProviderRegistry } from '../../src/modules/cashback/providers/c
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import { OrderCodSwitchService } from '../../src/modules/orders/order-cod-switch.service';
+import { StaffOrderNoticeResyncCron } from '../../src/modules/orders/staff-order-notice-resync.cron';
 import { ZalopayService } from '../../src/modules/integrations/payment/zalopay.service';
 import type { BankTransferService } from '../../src/modules/integrations/payment/bank-transfer.service';
 import { AuthService } from '../../src/modules/auth/auth.service';
@@ -42,7 +43,7 @@ const STREET = '12 Ngo Rieng Tu';
 
 /**
  * Tin trong app báo ADMIN và nhân viên KHO có đơn mới cần chuẩn bị, trên Postgres thật với NotificationsService thật (khoá chống trùng, mẫu tin
- * do migration đưa vào): COD vãng lai, COD có tài khoản, chuyển khoản (chỉ khi tiền về), ZaloPay, đổi sang COD, đơn đối tác tự giao.
+ * do migration đưa vào): COD vãng lai, COD có tài khoản, chuyển khoản (chỉ khi tiền về), ZaloPay, đổi sang COD, đơn gian đối tác, đơn tách nhiều nơi giao, lượt quét bù.
  */
 describe('Báo nhân viên có đơn web mới (real Postgres)', () => {
   let moduleRef: TestingModule;
@@ -231,15 +232,121 @@ describe('Báo nhân viên có đơn web mới (real Postgres)', () => {
     expect(notice.payload.body).toContain('ZaloPay, đã nhận tiền');
   });
 
-  it('đơn gian hàng tự giao: nhân viên Tubu không nhận tin, chủ gian hàng vẫn có tin riêng', async () => {
+  async function shop(title: string) {
     const owner = await createRealUser(prisma, { role: 'DEALER' });
-    const store = await prisma.storefront.create({
-      data: { type: 'MERCHANT', slug: `itsn-${randCode(8).toLowerCase()}`, title: 'IT', ownerUserId: owner.id, isPublished: true, publishedAt: new Date(), commissionPct: 0.2, shippingFee: 30_000 },
+    return prisma.storefront.create({
+      data: { type: 'MERCHANT', slug: `itsn-${randCode(8).toLowerCase()}`, title, ownerUserId: owner.id, isPublished: true, publishedAt: new Date(), commissionPct: 0.2, shippingFee: 30_000 },
     });
-    const { order } = await placeAsMember([await variation(150_000, null, store.id)], 'COD');
+  }
+  const ownerNotices = (userId: string | null, code: string) =>
+    prisma.notificationLog.count({ where: { userId: userId!, templateCode: 'MERCHANT_ORDER_NEW', payload: { path: ['data', 'order_code'], equals: code } } });
+
+  /** Lượt quét bù chỉ thấy đơn đặt từ `since`: DB dùng chung còn đơn CONFIRMED của spec khác. */
+  function resyncCron(since: Date) {
+    const cron = new StaffOrderNoticeResyncCron(prisma, notifications);
+    jest.spyOn(cron, 'noticesLiveSince').mockResolvedValue(since);
+    return cron;
+  }
+
+  async function withStaffNoticeDown<T>(fn: () => Promise<T>): Promise<T> {
+    const real = notifications.notify.bind(notifications);
+    const spy = jest.spyOn(notifications, 'notify').mockImplementation(async (userId, code, data, opts) => {
+      if (code === TEMPLATE) throw new Error('db down');
+      return real(userId, code, data, opts);
+    });
+    try {
+      return await fn();
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it('COD vãng lai ở gian đối tác: ADMIN và KHO mỗi người một tin có tên gian, không lộ khách; chủ gian vẫn có đúng một tin riêng', async () => {
+    const store = await shop('Tiem Hoa IT');
+    const { order, phone } = await placeAsGuest([await variation(150_000, null, store.id)]);
     expect(order.fulfiller).toBe('MERCHANT');
+    const notice = await expectOneEach(order.code);
+    expect(notice.payload.body).toBe(
+      `🛒 Đơn mới ${order.code}: ${money(order.total)}đ, trả khi nhận hàng (COD). Gian Tiem Hoa IT giao. Vào trang quản trị → Đơn hàng để chuẩn bị hàng.`,
+    );
+    const raw = JSON.stringify(notice.payload);
+    for (const secret of [phone, RECIPIENT, STREET, 'Phuong IT']) expect(raw).not.toContain(secret);
+    expect(await ownerNotices(store.ownerUserId, order.code)).toBe(1);
+    expect(znsCalls).toEqual([]);
+  });
+
+  it('chuyển khoản ở gian đối tác: chưa có tiền thì không ai được báo, kể cả lượt quét bù; tiền vào (hai lượt cùng lúc) thì đúng một tin', async () => {
+    const since = new Date(Date.now() - 1000);
+    const store = await shop('Tiem CK IT');
+    // Đặt chuyển khoản thật ở gian đối tác chỉ mở cho tiệm hoa (partner-transfer.race-spec đi đủ luồng đó): ở đây dựng đơn về đúng trạng thái chờ tiền.
+    const { order } = await withStaffNoticeDown(async () => placeAsMember([await variation(150_000, null, store.id)], 'COD'));
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentHoldUntil: new Date(Date.now() + 3_600_000) },
+    });
+    expect(await resyncCron(since).resync()).toEqual({ found: 0, sent: 0, failed: 0 });
     expect(await noticesFor(order.code)).toHaveLength(0);
-    expect(await prisma.notificationLog.count({ where: { userId: owner.id, templateCode: 'MERCHANT_ORDER_NEW' } })).toBe(1);
+    await Promise.all([status.markPaid(order.id, { actorType: 'SYSTEM' }), status.markPaid(order.id, { actorType: 'SYSTEM' }), resyncCron(since).resync()]);
+    const notice = await expectOneEach(order.code);
+    expect(notice.payload.body).toContain('chuyển khoản, đã nhận tiền. Gian Tiem CK IT giao.');
+  });
+
+  it('một lần đặt tách hai gian và kho Tubu: mỗi đơn đúng một tin, đúng tên gian; đơn kho Tubu không ghi tên gian', async () => {
+    const [a, b] = [await shop('Gian A IT'), await shop('Gian B IT')];
+    const { userId } = await placeAsMember([await variation(110_000, null, a.id), await variation(120_000, null, b.id), await variation(130_000, 5)], 'COD');
+    const orders = await prisma.order.findMany({ where: { userId } });
+    expect(orders).toHaveLength(3);
+    const titles = new Map([[a.id, 'Gian A IT'], [b.id, 'Gian B IT']]);
+    for (const o of orders) {
+      const { body } = (await expectOneEach(o.code)).payload;
+      if (o.fulfillerStorefrontId) expect(body).toContain(`Gian ${titles.get(o.fulfillerStorefrontId)} giao.`);
+      else expect(body).not.toContain('Gian ');
+    }
+  });
+
+  it('gửi lỗi lúc đặt rồi quét bù: đơn đối tác và đơn kho Tubu đều có đúng một tin; quét lại không gửi thêm', async () => {
+    const since = new Date(Date.now() - 1000);
+    const store = await shop('Gian Loi IT');
+    const placed = await withStaffNoticeDown(async () => [
+      (await placeAsMember([await variation(150_000, null, store.id)], 'COD')).order,
+      (await placeAsMember([await variation(150_000, 5)], 'COD')).order,
+    ]);
+    for (const o of placed) expect(await noticesFor(o.code)).toHaveLength(0);
+    const cron = resyncCron(since);
+    const codes = placed.map((o) => o.code);
+    expect(await withStaffNoticeDown(() => cron.resync())).toEqual({ found: 2, sent: 0, failed: 2 });
+    for (const code of codes) expect(await noticesFor(code)).toHaveLength(0);
+    expect(await cron.resync()).toEqual({ found: 2, sent: 2, failed: 0 });
+    for (const code of codes) await expectOneEach(code);
+    expect(await cron.resync()).toEqual({ found: 0, sent: 0, failed: 0 });
+    expect(await ownerNotices(store.ownerUserId, codes[0]!)).toBe(1);
+  });
+
+  it('hai tiến trình cùng quét, kể cả khi khoá lượt chạy không chặn: mỗi người đúng một tin', async () => {
+    const since = new Date(Date.now() - 1000);
+    const order = await withStaffNoticeDown(async () => (await placeAsMember([await variation(150_000, 5)], 'COD')).order);
+    await Promise.all([resyncCron(since).sweep(new Date()), resyncCron(since).sweep(new Date()), resyncCron(since).resync()]);
+    await expectOneEach(order.code);
+  });
+
+  it('quét bù bỏ qua đơn đã huỷ, đơn đã gửi đi và đơn đặt trước mốc lên bản', async () => {
+    const since = new Date(Date.now() - 1000);
+    const orders = await withStaffNoticeDown(async () => {
+      const out = [];
+      for (let i = 0; i < 3; i++) out.push((await placeAsMember([await variation(150_000, 5)], 'COD')).order);
+      return out;
+    });
+    await prisma.order.update({ where: { id: orders[0]!.id }, data: { status: 'CANCELLED' } });
+    await prisma.order.update({ where: { id: orders[1]!.id }, data: { status: 'SHIPPING' } });
+    await prisma.order.update({ where: { id: orders[2]!.id }, data: { createdAt: new Date(since.getTime() - 60_000) } });
+    expect(await resyncCron(since).resync()).toEqual({ found: 0, sent: 0, failed: 0 });
+    for (const o of orders) expect(await noticesFor(o.code)).toHaveLength(0);
+  });
+
+  it('mốc lên bản đọc từ migration của đợt này', async () => {
+    const [row] = await prisma.$queryRaw<{ at: Date }[]>`
+      SELECT "finished_at" AS "at" FROM "_prisma_migrations" WHERE "migration_name" = '20261227170000_ops_order_overdue_template'`;
+    expect(await new StaffOrderNoticeResyncCron(prisma, notifications).noticesLiveSince()).toEqual(row?.at);
   });
 
   it('gửi tin nhân viên lỗi: đơn vẫn đặt xong, khách vẫn nhận tin xác nhận', async () => {

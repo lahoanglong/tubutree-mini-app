@@ -161,6 +161,7 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   OPS_DEALER_APPLICATION_PENDING: T,
   OPS_B2B_INQUIRY: T,
   OPS_ORDER_NEW: T,
+  OPS_ORDER_OVERDUE: T,
 
   // Tin chủ động. Hàng về và "Nhắc tôi" giờ vàng: khách tự đăng ký nên được ưu tiên nhất.
   RESTOCK_AVAILABLE: P('restock'),
