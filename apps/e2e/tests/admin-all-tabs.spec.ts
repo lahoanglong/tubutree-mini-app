@@ -31,8 +31,8 @@ function navLabelsFromSource(): string[] {
   const end = src.indexOf('const TABS = NAV_GROUPS', start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  // Tab gộp có `under` nên không khớp; mục chung mang tên `menu` nếu có.
-  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, menu: '([^']+)')?(?:, (?:keywords|total|solo): [^}]+)? \}/g)].map((m) => m[2] ?? m[1]!);
+  // Tab gộp có `under` nên không khớp; mục chung mang tên `menu` nếu có. Từ khoá dạng `...${X}...` có dấu } bên trong nên đọc cả chuỗi mẫu một lần.
+  return [...src.slice(start, end).matchAll(/\{ k: '[A-Za-z0-9]+', label: '([^']+)'(?:, menu: '([^']+)')?(?:, (?:keywords|total|solo): (?:`[^`]*`|[^}`])+)? \}/g)].map((m) => m[2] ?? m[1]!);
 }
 
 /** Mục gộp: bấm mục chỉ mở tab đầu; các tab còn lại gọi API riêng nên phải mở từng tab. */

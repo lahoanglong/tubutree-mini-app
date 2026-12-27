@@ -131,7 +131,7 @@ test.describe('Admin: tab Noel', () => {
   test('mùa Noel tắt: Báo cáo không có tab Theo mùa, ?tab=noel rơi về tab đầu', async ({ page, api }) => {
     api.get('/config/public', publicConfig({ seasonalTheme: 'none' }));
     // Rơi về tab đầu: các lời gọi của tab đó không thuộc phạm vi ca này.
-    api.allowUnmocked('GET /admin/dashboard/today', 'GET /admin/analytics/retention-daily');
+    api.allowUnmocked('GET /admin/dashboard/:a', 'GET /admin/analytics/retention-daily');
     const noelCalls: string[] = [];
     page.on('request', (r) => {
       if (r.url().includes('/admin/analytics/noel')) noelCalls.push(r.url());

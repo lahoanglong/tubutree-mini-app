@@ -98,6 +98,8 @@ for (const [link, tab, url] of [
 ] as const) {
   test(`link cũ ${link} mở Báo cáo, tab ${tab}`, async ({ page, api }) => {
     mockAdmin(api);
+    // Chỉ kiểm nơi đến; số liệu của tab đó có spec riêng.
+    api.allowUnmocked('GET /admin/dashboard/:a', 'GET /admin/reports/:a', 'GET /admin/analytics/:a', 'GET /admin/growth/overview');
     await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
     await page.goto(link);
     await expect(page.getByRole('tablist', { name: 'Mục Báo cáo' }).getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
