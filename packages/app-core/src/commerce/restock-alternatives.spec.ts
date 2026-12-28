@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fetchRestockAlternatives } from '../api/restock-guest';
+import type { HttpClient } from '../http';
 import { rankRestockAlternatives } from './restock-alternatives';
+
+describe('fetchRestockAlternatives', () => {
+  it('lấy cả nhóm, không chỉ vài món bán chạy: món cùng loại bán chậm vẫn về tới nơi xếp', async () => {
+    const get = vi.fn().mockResolvedValue({ data: [] });
+    await fetchRestockAlternatives({ get } as unknown as HttpClient, 'cat-la');
+    expect(get).toHaveBeenCalledWith('/products', expect.objectContaining({ query: expect.objectContaining({ category: 'cat-la', limit: 100 }) }));
+  });
+});
 
 const card = (name: string, brand = 'Fuwa3e') => ({ name, brand });
 const names = (list: { name: string }[]) => list.map((p) => p.name);
