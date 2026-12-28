@@ -285,7 +285,7 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
     );
 
   const body = (
-    <div className={stepCount > 0 && !compact ? 'tubu-story-split' : 'tubu-story-split tubu-story-split-single'}>
+    <div className={compact ? 'tubu-story-split tubu-story-split-single tubu-story-split-compact' : stepCount > 0 ? 'tubu-story-split' : 'tubu-story-split tubu-story-split-single'}>
       {visual}
       {chapters}
     </div>

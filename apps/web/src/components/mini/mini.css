@@ -1164,6 +1164,7 @@
   .tubu-story-split > .tubu-story-visual { order: 2; }
   .tubu-story-split > .tubu-story-chapters { order: 1; }
   .tubu-story-split.tubu-story-split-single { grid-template-columns: minmax(0, 1fr); }
+  .tubu-story-split.tubu-story-split-compact { max-width: none; }
   .tubu-story-timeline { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

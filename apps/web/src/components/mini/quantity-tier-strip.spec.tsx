@@ -70,8 +70,8 @@ describe('QuantityTierStrip (web)', () => {
     expect(css).toMatch(/@media \(min-width: 1280px\) \{\s*\.tubu-qty-tier:not\(\[data-many\]\) \{ display: flex;/);
   });
 
-  it('máy tính: dòng Điểm Xanh ngay dưới dải không dôi vùng chạm lên trên, kẻo nuốt cú bấm ở mép dưới các nút bậc', () => {
-    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.tubu-qty-tier \+ \.tubu-points-earn \{ min-height: 24px; margin-top: 0; padding-top: 4px; \}/);
+  it('máy tính: dòng Điểm Xanh ngay dưới dải thấp lại, không lề âm nên không nuốt cú bấm ở mép dưới các nút bậc', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.tubu-pdp-perks > \.tubu-qty-tier \+ \.tubu-points-earn \{ min-height: 28px; \}/);
   });
 
   it('compact (Giỏ hàng): vẽ dòng nhắc bấm được và nhãn đã giảm khi ở bậc cao nhất', () => {

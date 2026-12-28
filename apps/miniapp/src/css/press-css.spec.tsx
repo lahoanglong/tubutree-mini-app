@@ -27,13 +27,11 @@ describe('css/tokens.css: phản hồi nhấn (polish PL-11)', () => {
     expect(active.style.getPropertyValue('transition-duration')).toBe('var(--p-dur-press)');
   });
 
-  it('.tubu-points-earn (dòng Điểm Xanh PDP): đệm trên bằng đúng phần lề âm dôi lên, chữ xuống hai dòng không đè dòng giá', () => {
+  it('.tubu-points-earn (dòng Điểm Xanh PDP): là một hàng trong khối đầu trang món, không lề âm nên không đè dòng giá hay nút bậc', () => {
     const row = rule('.tubu-points-earn')!;
-    expect(row.style.getPropertyValue('margin-top')).toBe('-20px');
-    expect(row.style.getPropertyValue('padding-top')).toBe('20px');
+    expect(row.style.getPropertyValue('margin-top')).toBe('0px');
+    expect(row.style.getPropertyValue('padding-top')).toBe('0px');
     expect(row.style.getPropertyValue('box-sizing')).toBe('border-box');
-    // Không định vị thì chữ giá vẽ trên nút và nuốt cú chạm ở phần dôi lên: vùng chạm thật chỉ còn ~24px.
-    expect(row.style.getPropertyValue('position')).toBe('relative');
   });
 
   it('.tubu-nums (gốc màn Cá nhân, Điểm Xanh, Mã giảm giá, CTV, Đánh giá): số đều cho điểm, tiền, mệnh giá, lịch sử', () => {

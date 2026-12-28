@@ -226,13 +226,10 @@ describe('mini.css: sheet từ md là hộp thoại giữa màn (K7)', () => {
     }
   });
 
-  it('dòng Điểm Xanh PDP: đệm trên bằng đúng phần lề âm dôi lên, nên chữ xuống hai dòng thì nút cao thêm xuống dưới, không đè dòng giá', () => {
+  it('dòng Điểm Xanh PDP: là một hàng trong khối đầu trang món, không lề âm nên không đè dòng giá hay nút bậc', () => {
     const row = /\.tubu-points-earn\s*\{([^}]*)\}/.exec(plain)?.[1] ?? '';
-    const margin = /margin-top:\s*-(\d+)px/.exec(row)?.[1];
-    expect(margin).toBeDefined();
-    expect(row).toMatch(new RegExp(`padding-top:\\s*${margin}px`));
-    // Không định vị thì chữ giá vẽ trên nút và nuốt cú chạm ở phần dôi lên: vùng chạm thật chỉ còn ~24px.
-    expect(row).toMatch(/position:\s*relative/);
+    expect(row).toMatch(/box-sizing:\s*border-box/);
+    expect(plain).not.toMatch(/\.tubu-points-earn\s*\{[^}]*margin[^;]*:\s*-\d/);
   });
 
   it('--dialog-w là 480px trong tokens.css', () => {

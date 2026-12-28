@@ -261,6 +261,8 @@ describe('ProductStoryShowcase (web)', () => {
     const css = readFileSync(resolve(__dirname, 'mini.css'), 'utf8');
     const lgBlock = /@container tubu-story \(min-width: 56rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
     expect(lgBlock).toMatch(/\.tubu-story-split\.tubu-story-split-single \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+    expect(css).toMatch(/\.tubu-story-split\.tubu-story-split-compact \{ max-width: none; \}/);
+    expect(container.querySelector('.tubu-story-split')!.className).toContain('tubu-story-split-compact');
   });
 
   it('bố cục theo bề rộng khối Story (container query), không theo cửa sổ: khung xem trước điện thoại ở máy tính vẫn một cột', () => {
