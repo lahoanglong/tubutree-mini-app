@@ -126,6 +126,30 @@ RF=$(rclone lsf tubucrypt: --files-only | sort | tail -1); echo "$RF"
 (umask 077; rclone copy "tubucrypt:$RF" /tmp/) && gunzip -t "/tmp/$RF" && echo "giải mã + gunzip OK"
 ```
 
+## Bản sao ở máy chủ thứ hai
+
+Độc lập với Google Drive: mỗi ngày bản `cron` mới nhất được mã hoá rồi gửi thẳng sang một máy chủ khác, giữ 14 bản. Địa chỉ, tài khoản và khoá nằm trong `/etc/tubutree-may-khac/` của từng máy, không ghi vào repo này.
+
+| Script | Chạy ở | Việc |
+|---|---|---|
+| `gui-may-khac.sh` | máy Tubu, cron mỗi ngày sau bản 00:17 | mã hoá bằng remote rclone `crypt` có sẵn, giải mã thử so với bản gốc, gửi, chờ máy nhận trả đúng SHA-256 |
+| `nhan-may-khac.sh` | máy thứ hai, lệnh cố định của tài khoản nhận | chỉ thêm tệp đã mã hoá, tên đúng mẫu, tối đa 3 bản trong 20 giờ; không cho đọc, liệt kê, xoá, ghi đè |
+| `canh-may-khac.sh` | máy thứ hai, cron mỗi giờ ban ngày | không có bản nào, bản mới nhất quá 26 giờ, sai SHA-256 hoặc nhỏ hơn nửa bản trước thì nhắn Zalo cho chủ, mỗi ngày tối đa một tin |
+
+Dòng `authorized_keys` của tài khoản nhận phải có `restrict` và `flock` (giới hạn số bản chỉ đúng khi nhận từng lượt một). Tệp này và thư mục nhà thuộc root, để tài khoản nhận không tự nới quyền:
+
+```
+from="<ip máy Tubu>",restrict,command="/usr/bin/timeout 900 /usr/bin/flock -n -E 75 <thư mục nhận>/.khoa /usr/local/lib/tubutree-may-khac/nhan-may-khac.sh <thư mục nhận>" ssh-ed25519 ...
+```
+
+Lấy lại một bản, ở máy nào có remote crypt cùng hai mật khẩu (tên tệp không mã hoá, chỉ nội dung):
+
+```bash
+(umask 077; rclone copyto "<remote crypt>,remote=<thư mục nhận>,filename_encryption=off:tubutree_YYYYMMDD_HHMMSS_cron.sql.gz" /tmp/ban.sql.gz) && gunzip -t /tmp/ban.sql.gz
+```
+
+Kiểm: `bash tools/backup/test-may-khac.sh`.
+
 ## Restore
 
 ```bash
