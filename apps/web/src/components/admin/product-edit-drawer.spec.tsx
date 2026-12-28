@@ -284,6 +284,40 @@ describe('ProductEditDrawer: câu chuyện sản phẩm', () => {
     expect(patches(m)[0].storyConfig.scenes[0].steps[0].photoUrl).toBe('/public-image/product/p1/0?v=0123456789abcdef');
   });
 
+  it('bỏ ảnh ở ô số 10 trở lên mà một phần đang dùng: vẫn lưu được', async () => {
+    const images = Array.from({ length: 12 }, (_, i) => `https://cdn.test/${i}.jpg`);
+    const { m } = mount({ server: { ...threePhotos(10), images } });
+    await flush();
+    typeInto(document.querySelector<HTMLInputElement>('input[value="https://cdn.test/10.jpg"]')!, '');
+    expect(saveBtn().disabled).toBe(false);
+    click(saveBtn());
+    await flush();
+    expect(patches(m)[0].storyConfig.scenes[0].steps[0]).not.toHaveProperty('photoUrl');
+  });
+
+  it('câu chuyện trỏ ảnh đã mất từ trước: mở ra không tính là đã sửa, sửa trường khác không xoá ảnh của phần', async () => {
+    const { m } = mount({ server: threePhotos(7) });
+    await flush();
+    expect(saveBtn().disabled).toBe(true);
+    typeInto(firstPhotoField(), '');
+    click(saveBtn());
+    await flush();
+    expect(patches(m)[0]).not.toHaveProperty('storyConfig');
+  });
+
+  it('đã lưu việc bỏ ảnh rồi dán ảnh khác vào ô trống: phần cũ không tự nhận ảnh mới', async () => {
+    const { m } = mount({ server: threePhotos(0) });
+    await flush();
+    const field = firstPhotoField();
+    typeInto(field, '');
+    click(saveBtn());
+    await flush();
+    typeInto(field, 'https://cdn.test/d.jpg');
+    click(saveBtn());
+    await flush();
+    expect(patches(m)[1]).toEqual({ images: ['https://cdn.test/d.jpg', 'https://cdn.test/b.jpg', 'https://cdn.test/c.jpg'] });
+  });
+
   it('cấu hình sai chặn nút Lưu', async () => {
     const bad = { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: '', points: [{ id: 'a', xPct: Number.NaN, yPct: 1, label: 'x', side: 'left' }] }] };
     mount({ server: { ...withData(), storyConfig: bad as never } });

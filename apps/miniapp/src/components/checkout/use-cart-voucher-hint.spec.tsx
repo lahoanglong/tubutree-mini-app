@@ -159,7 +159,7 @@ describe('useCartVoucherHint (Mini)', () => {
     await waitFor(() => expect(qc.isMutating({ mutationKey: COUPON_CHANGE_KEY })).toBe(0));
   });
 
-  it('lệnh từ tấm chọn mã còn đang gửi: "Áp dụng" ở hàng mã chưa gửi lệnh thứ hai, xong thì gửi được', async () => {
+  it('lệnh đổi mã khác còn đang gửi: chạm "Áp dụng" báo đang áp ngay, chờ lệnh kia xong rồi tự gửi đúng một lần', async () => {
     h.previews.mockReturnValue({ wallet: [coupon('GIAM45')], previews: [usable('GIAM45', 45_000)] });
     h.apply.mockResolvedValue({ items: [], couponCode: 'GIAM45' });
     let finish: () => void = () => undefined;
@@ -170,12 +170,14 @@ describe('useCartVoucherHint (Mini)', () => {
       sent = qc.getMutationCache().build(qc, { mutationKey: COUPON_CHANGE_KEY, mutationFn: () => fromSheet }).execute(undefined);
     });
     await act(async () => result.current.apply('GIAM45'));
+    await waitFor(() => expect(result.current.applying).toBe(true));
     expect(h.apply).not.toHaveBeenCalled();
+    act(() => result.current.apply('GIAM45'));
     await act(async () => {
       finish();
       await sent;
     });
-    await act(async () => result.current.apply('GIAM45'));
+    await waitFor(() => expect(result.current.applying).toBe(false));
     expect(h.apply).toHaveBeenCalledTimes(1);
   });
 

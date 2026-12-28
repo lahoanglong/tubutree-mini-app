@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { parseStoryConfig, type ProductStoryConfig } from '@tubutree/shared-types';
@@ -17,8 +17,9 @@ const MAX_IMAGES = 8;
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? actionErrorText(e) : fallback);
 
 // Câu chuyện trỏ ảnh của món theo số thứ tự. Form giữ số theo Ô NHẬP (ô trống vẫn chiếm chỗ); Studio và API đếm theo danh sách đã bỏ ô trống.
-// Ô đang trống được đẩy lên dải 90+ để Studio không vẽ ảnh kế bên, và trả về đúng ô khi có link mới.
-const REMOVED_SLOT = 90;
+// Ô đang trống được đẩy lên dải 50+ để Studio không vẽ ảnh kế bên, và trả về đúng ô khi có link mới. API nhận tối đa 40 ảnh và số ô 2 chữ số.
+// Số ô ngoài danh sách (ảnh đã mất từ trước) để nguyên: tự bỏ là xoá dữ liệu khi admin không sửa gì ở câu chuyện.
+const REMOVED_SLOT = 50;
 
 function mapStorySlots(story: ProductStoryConfig | null, productId: string, map: (slot: number) => number | null): ProductStoryConfig | null {
   if (story === null) return null;
@@ -46,7 +47,7 @@ const filledSlots = (images: readonly string[]) => images.flatMap((url, i) => (u
 
 const toSavedSlots = (story: ProductStoryConfig | null, productId: string, images: readonly string[]) => {
   const filled = filledSlots(images);
-  return mapStorySlots(story, productId, (field) => (filled.includes(field) ? filled.indexOf(field) : REMOVED_SLOT + field));
+  return mapStorySlots(story, productId, (field) => (filled.includes(field) ? filled.indexOf(field) : field < images.length ? REMOVED_SLOT + field : field));
 };
 
 const toFieldSlots = (story: ProductStoryConfig | null, productId: string, images: readonly string[]) => {
@@ -119,6 +120,7 @@ function Form({
   const [story, setStory] = useState<ProductStoryConfig | null>(product.storyConfig ?? null);
   const [youtube, setYoutube] = useState((product.youtubeVideos ?? []).join('\n'));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const emptiedAtSend = useRef<number[]>([]);
   useEffect(() => setMsg(null), [images, description, shortDesc, isActive, isFeatured, categoryIds, story, youtube]);
   // "Đã lưu." lên toast để thấy cả khi ngăn đã cuộn xa; lỗi giữ trong chân dính, nằm ngay cạnh nút Lưu và đứng yên tới khi sửa xong.
   const inlineMsg = useToastedMessage(msg, { successOnly: true });
@@ -142,7 +144,9 @@ function Form({
   // Câu chuyện trỏ ảnh theo ô: thay ảnh tại chỗ thì gửi kèm để API đóng lại mã ảnh, không thì khách mất cả khối.
   const studioStory = toSavedSlots(story, product.id, images);
   const sentStory = dropRemovedPhotos(studioStory, product.id);
-  const storyFollowsImages = patch.images !== undefined && JSON.stringify(sentStory).includes(`/public-image/product/${product.id}/`);
+  // API từ chối cả lần lưu khi câu chuyện trỏ ô không còn ảnh, nên chỉ gửi kèm theo ảnh khi mọi ô đều còn.
+  const ownSlots = [...JSON.stringify(sentStory).matchAll(new RegExp(`/public-image/product/${product.id}/(\\d+)`, 'g'))].map((m) => Number(m[1]));
+  const storyFollowsImages = patch.images !== undefined && ownSlots.length > 0 && ownSlots.every((slot) => slot < cleanImages.length);
   if (storyFollowsImages || JSON.stringify(sentStory) !== JSON.stringify(product.storyConfig ?? null)) patch.storyConfig = sentStory;
   const changed = Object.keys(patch).length > 0;
   // Cấu hình sai thì API từ chối 400: chặn ngay ở nút Lưu để admin thấy lỗi ở Story Studio thay vì sau khi bấm.
@@ -163,6 +167,11 @@ function Form({
       // API trả link YouTube đã chuẩn hoá (bỏ trùng, cùng một dạng): hiện lại đúng bản đã lưu.
       const savedYoutube = saved?.youtubeVideos ?? sent.youtubeVideos;
       setBase((b) => ({ ...b, ...sent, ...(savedYoutube ? { youtubeVideos: savedYoutube } : {}) }));
+      // Đã lưu việc bỏ ảnh khỏi một phần thì form cũng quên ô đó, không thì ảnh dán vào ô trống sau này tự gắn lại vào phần cũ.
+      if (sent.storyConfig !== undefined) {
+        const emptied = emptiedAtSend.current;
+        setStory((now) => mapStorySlots(now, product.id, (field) => (emptied.includes(field) ? null : field)));
+      }
       if (savedYoutube) setYoutube(savedYoutube.join('\n'));
       setMsg({ ok: true, text: 'Đã lưu.' });
       onSaved();
@@ -179,7 +188,9 @@ function Form({
       className="space-y-4 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!save.isPending && changed && !storyInvalid) save.mutate(patch);
+        if (save.isPending || !changed || storyInvalid) return;
+        emptiedAtSend.current = images.flatMap((url, i) => (url.trim() ? [] : [i]));
+        save.mutate(patch);
       }}
     >
       <div className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm text-stone-700">
