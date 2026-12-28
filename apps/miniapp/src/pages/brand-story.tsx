@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Page, useLocation } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
-import { ArrowUpRight, MapPin } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, MapPin } from 'lucide-react';
 import { BADGE_VIEWBOX, badgeBackground, drawBadge } from '@tubutree/app-core/brand-badges';
 import { MAP_FRAME, MAP_GEO_TRANSFORM, MAP_GRATICULE, MAP_LAYOUT, MAP_REGIONS, MAP_VIEWBOX, smoothRegionPath } from '@tubutree/app-core/brand-map-data';
 import { api } from '../services/api';
@@ -89,7 +89,7 @@ export default function BrandStoryPage() {
           style={{
             marginTop: 'var(--space-inline-md)',
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gridTemplateColumns: 'minmax(0, 1fr)',
             gap: 'var(--space-inline-sm)',
           }}
         >
@@ -147,29 +147,32 @@ export default function BrandStoryPage() {
         <IngredientMap onPick={pick} activeId={selected?.id ?? null} />
       </div>
 
-      <div style={{ padding: 'var(--space-inset-page) var(--space-inset-page) var(--space-stack-sm)' }}>
-        <Heading variant="title-sm" as="h2">
-          {BRAND_ORIGINS.length} Thương hiệu & Tỉnh thành xuất xứ
-        </Heading>
-      </div>
-
-      <div style={{ padding: '0 var(--space-inset-page) var(--space-section)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-inline-md)' }}>
-        {BRAND_ORIGINS.map((loc) => (
-          <button key={loc.id} type="button" className="brandcard tubu-press" data-testid={`brand-card-${loc.id}`} onClick={() => pick(loc)}>
-            <BrandBadge id={loc.id} />
-            <span className="brandcard-body">
-              <span className="brandcard-name">{loc.brand}</span>
-              <span className="brandcard-sub">
-                <MapPin aria-hidden="true" />
-                <span>{loc.province}</span>
+      {/* Bản đồ đã bày đủ 8 nhãn: danh sách kèm nguyên liệu gấp lại để trang không lặp. */}
+      <details className="brandlist" data-testid="brand-list" style={{ padding: 'var(--space-inset-page) var(--space-inset-page) var(--space-section)' }}>
+        <summary className="brandlist-summary">
+          <Heading variant="title-sm" as="h2">
+            {BRAND_ORIGINS.length} Thương hiệu & Tỉnh thành xuất xứ
+          </Heading>
+          <ChevronDown aria-hidden="true" width={20} height={20} />
+        </summary>
+        <div style={{ paddingTop: 'var(--space-stack-sm)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--space-inline-md)' }}>
+          {BRAND_ORIGINS.map((loc) => (
+            <button key={loc.id} type="button" className="brandcard tubu-press" data-testid={`brand-card-${loc.id}`} onClick={() => pick(loc)}>
+              <BrandBadge id={loc.id} />
+              <span className="brandcard-body">
+                <span className="brandcard-name">{loc.brand}</span>
+                <span className="brandcard-sub">
+                  <MapPin aria-hidden="true" />
+                  <span>{loc.province}</span>
+                </span>
+                <span className="brandcard-sub" data-plain="">
+                  {loc.ingredient}
+                </span>
               </span>
-              <span className="brandcard-sub" data-plain="">
-                {loc.ingredient}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
+            </button>
+          ))}
+        </div>
+      </details>
 
       <BottomSheet open={selected != null} onClose={() => setSelected(null)} title={selected?.brand}>
         {selected && (

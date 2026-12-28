@@ -178,6 +178,12 @@ describe('FeedView — đã đăng nhập', () => {
     expect(container.querySelector('a[href="/cong-dong/p1"]')?.textContent).toBe('Nội dung p1');
   });
 
+  it('hàng lọc cuộn ngang ở điện thoại làm mờ mép phía còn chip', async () => {
+    const { container } = await mount();
+    const row = container.querySelector('[role="group"][aria-label="Chọn danh mục"]')!.parentElement!;
+    expect(row.className).toContain('tubu-scroll-fade');
+  });
+
   it('chip sắp xếp, danh mục, chưa trả lời đổi tham số truy vấn', async () => {
     const { container } = await mount();
     click(btn(container, 'Nổi bật'));

@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Suspense, useCallback, useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowUpRight, Leaf, MapPin, Recycle, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Leaf, MapPin, Recycle, Sparkles } from 'lucide-react';
 import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { ProductThumb } from '@/components/mini/product-thumb';
 import { Sheet } from '@/components/ui/sheet';
@@ -182,15 +182,20 @@ export function BrandStoryView() {
         </div>
       </div>
 
-      <div className="mt-6 md:grid md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="mt-6 md:grid md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr]">
         <div className="md:col-start-1 md:row-start-1 lg:row-span-2">
           <BrandMap onPick={pick} activeId={active.id} sheetOpen={sheetOpen} />
         </div>
 
         <div className="md:col-start-2 md:row-start-1">
-          <h2 className={`${ui.sectionTitle} pb-2 pt-4 md:pt-0`}>{BRAND_ORIGINS.length} Thương hiệu & Tỉnh thành xuất xứ</h2>
-          <div className="grid grid-cols-2 gap-3 pb-6 md:pb-0 lg:grid-cols-4">
-            {BRAND_ORIGINS.map((loc) => (
+          {/* Bản đồ đã bày đủ 8 nhãn: danh sách kèm nguyên liệu gấp lại để trang không lặp. */}
+          <details className="group pt-4 md:pt-0" data-testid="brand-list">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+              <h2 className={ui.sectionTitle}>{BRAND_ORIGINS.length} Thương hiệu & Tỉnh thành xuất xứ</h2>
+              <ChevronDown className="h-5 w-5 shrink-0 text-[var(--color-text-secondary)] group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="grid grid-cols-1 gap-3 pb-6 pt-2 sm:grid-cols-2 md:pb-0">
+              {BRAND_ORIGINS.map((loc) => (
               <button
                 key={loc.id}
                 type="button"
@@ -210,8 +215,9 @@ export function BrandStoryView() {
                   <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{loc.ingredient}</span>
                 </span>
               </button>
-            ))}
-          </div>
+              ))}
+            </div>
+          </details>
         </div>
 
         <section

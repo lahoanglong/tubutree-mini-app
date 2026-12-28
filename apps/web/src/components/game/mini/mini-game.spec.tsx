@@ -94,11 +94,19 @@ describe('MiniRoundShell (web)', () => {
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
-  it('cờ tắt (404): báo game tạm nghỉ, không có nút Bắt đầu', async () => {
+  it('từ lg cột Cách chơi đã nói luật: câu luật ở khung bắt đầu chỉ dành cho màn hẹp', async () => {
+    mocks.get.mockResolvedValue(today());
+    mounted = render(<MiniRoundShell game="sort" />);
+    await waitFor(() => expect(q('mini-intro')).not.toBeNull());
+    expect(q('mini-intro')!.querySelector('p')!.className).toContain('lg:hidden');
+  });
+
+  it('cờ tắt (404): báo game tạm nghỉ, không có nút Bắt đầu, không bày Cách chơi', async () => {
     mocks.get.mockRejectedValue({ status: 404, code: 'GAME_DISABLED' });
     mounted = render(<MiniRoundShell game="sort" />);
     await waitFor(() => expect(q('mini-disabled')).not.toBeNull());
     expect(buttonByText(gameCopy('intro.start'))).toBeNull();
+    expect(mounted.container.querySelector('.tubu-mg-aside')).toBeNull();
   });
 
   it('bấm Bắt đầu hai lần liền chỉ xin một ván', async () => {

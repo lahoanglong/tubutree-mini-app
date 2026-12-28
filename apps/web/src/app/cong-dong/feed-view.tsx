@@ -18,6 +18,7 @@ import { useDebounced } from '@/components/community/use-debounced';
 import { LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ErrorState } from '@/components/ui/error-state';
 import { PostCardSkeleton } from '@/components/mini/skeleton';
+import { useScrollHints } from '@/components/mini/use-scroll-hints';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { usePressLock } from '@/lib/use-press-lock';
 import { coreHttp } from '@/lib/core-http';
@@ -90,6 +91,7 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
   const [tag, setTag] = useState<string | undefined>(urlTag);
   const [tagName, setTagName] = useState<string | undefined>(urlTagName);
   const dq = useDebounced(q, 300);
+  const filterHints = useScrollHints<HTMLDivElement>();
 
   // Cờ ?deleted=1 chỉ để báo một lần: gỡ khỏi URL để Back, tải lại hay chia sẻ liên kết không báo lại.
   useEffect(() => {
@@ -246,7 +248,7 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
         </form>
 
         {/* Điện thoại: danh mục và sắp xếp nằm chung một hàng cuộn ngang để bài đầu lên sớm hơn. */}
-        <div className="flex flex-col gap-3 max-md:-mx-3 max-md:flex-row max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:px-3 max-md:py-1">
+        <div {...filterHints} className="tubu-scroll-fade flex flex-col gap-3 max-md:-mx-3 max-md:flex-row max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:px-3 max-md:py-1">
           <button
             type="button"
             aria-label="Mở ô tìm kiếm"

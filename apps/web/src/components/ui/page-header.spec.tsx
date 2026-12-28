@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 const nav = vi.hoisted(() => ({ pathname: '/doi-rac/tao' }));
@@ -33,6 +35,13 @@ describe('PageHeader', () => {
     expect(link.getAttribute('aria-label')).toBe('Quay lại');
     expect(link.className).toContain('min-h-11');
     expect(mount(<PageHeader title="X" />).container.querySelector('a')).toBeNull();
+  });
+
+  it('tiêu đề tối đa 2 dòng: h1 trong .tubu-ph-title bị cắt ở dòng thứ hai', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+    const rule = css.match(/\.tubu-ph-title h1\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('-webkit-line-clamp: 2');
+    expect(rule).toContain('overflow: hidden');
   });
 
   describe('thanh tiêu đề điện thoại (một bản dùng chung)', () => {

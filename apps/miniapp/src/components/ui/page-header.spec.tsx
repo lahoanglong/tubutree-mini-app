@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { ZMPRouter } from 'zmp-ui';
@@ -21,6 +23,12 @@ describe('PageHeader', () => {
   it('renders title as a real heading element (fixes A4-23 zero-heading gap)', () => {
     renderWithRouter(<PageHeader title="Giỏ hàng" />);
     expect(screen.getByRole('heading', { name: 'Giỏ hàng' })).toBeInTheDocument();
+  });
+  it('tiêu đề tối đa 2 dòng: h1 trong .tubu-ph-title bị cắt ở dòng thứ hai', () => {
+    const css = readFileSync(join(process.cwd(), 'src/css/tokens.css'), 'utf8');
+    const rule = css.match(/\.tubu-ph-title h1\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('-webkit-line-clamp: 2');
+    expect(rule).toContain('overflow: hidden');
   });
   it('title is the page h1 (axe page-has-heading-one, C-114)', () => {
     renderWithRouter(<PageHeader title="Đơn hàng" />);

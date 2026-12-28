@@ -97,6 +97,13 @@ body.with-back-btn .page {
 body.no-back-btn .tubu-ph-title {
   padding-left: 0 !important;
 }
+/* Tên bài, tên món dài không được đẩy thanh đầu quá 2 dòng; h1 vẫn giữ đủ chữ cho trình đọc màn hình. */
+.tubu-ph-title h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 body.with-back-btn .sticky-below-back {
   top: calc(var(--safe-top) + 56px) !important;
 }

@@ -420,7 +420,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
       </div>
     ) : (
       <div className="tubu-mg-panel" data-testid="mini-intro">
-        <Text variant="body-md" as="p">
+        {/* Từ 1024px cột "Cách chơi" đã nói luật. */}
+        <Text variant="body-md" as="p" className="lg:hidden">
           {miniGameRules(game)}
         </Text>
         {!intro.rewarded && todayQ.isSuccess && (
@@ -510,16 +511,18 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
       />
       <div className="tubu-mg-shell" data-game={game} data-phase={state.phase} data-wide="true">
         <div className="tubu-mg-main">{body}</div>
-        <aside className="tubu-mg-aside" aria-labelledby="mini-aside-title">
-          <div className="tubu-mg-panel">
-            <Heading id="mini-aside-title" as="h2" variant="title-sm" font="ui">
-              {gameWebCopy('aside.how')}
-            </Heading>
-            <Text variant="body-sm" tone="secondary" as="p">
-              {miniGameRules(game)}
-            </Text>
-          </div>
-        </aside>
+        {!disabled && (
+          <aside className="tubu-mg-aside" aria-labelledby="mini-aside-title">
+            <div className="tubu-mg-panel">
+              <Heading id="mini-aside-title" as="h2" variant="title-sm" font="ui">
+                {gameWebCopy('aside.how')}
+              </Heading>
+              <Text variant="body-sm" tone="secondary" as="p">
+                {miniGameRules(game)}
+              </Text>
+            </div>
+          </aside>
+        )}
       </div>
     </>
   );

@@ -81,15 +81,11 @@ function CompareTable({ config }: { config?: PublicConfig }) {
       <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} data-testid="channels-compare">
         <caption className="sr-only">{channelsCopy('compareCaption')}</caption>
         <colgroup>
-          <col style={{ width: '30%' }} />
-          <col style={{ width: '32%' }} />
-          <col style={{ width: '38%' }} />
+          <col style={{ width: '46%' }} />
+          <col style={{ width: '54%' }} />
         </colgroup>
         <thead>
           <tr style={{ borderBottom: ROW_LINE }}>
-            <th scope="col" className={CELL}>
-              <Text variant="label" tone="secondary">{channelsCopy('colBenefit')}</Text>
-            </th>
             <th scope="col" className={CELL}>
               <Text variant="label" tone="secondary">{channelsCopy('colMarketplace')}</Text>
             </th>
@@ -98,17 +94,20 @@ function CompareTable({ config }: { config?: PublicConfig }) {
             </th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.key} data-row={r.key} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
-              <th scope="row" className={CELL}>
+        {/* Tên quyền lợi nằm cả hàng ngang: cột nhãn riêng ở 390px quá hẹp, chữ gãy đôi. */}
+        {rows.map((r, i) => (
+          <tbody key={r.key} data-row={r.key} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
+            <tr>
+              <th scope="rowgroup" colSpan={2} className="px-2 pt-2.5 text-left">
                 <Text variant="body-sm" style={{ fontWeight: 600 }}>{r.label}</Text>
               </th>
+            </tr>
+            <tr>
               <MarkCell cell={r.marketplace} />
               <MarkCell cell={r.web} highlight />
             </tr>
-          ))}
-        </tbody>
+          </tbody>
+        ))}
       </table>
     </Card>
   );
