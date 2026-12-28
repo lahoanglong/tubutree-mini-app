@@ -46,6 +46,8 @@ const SEEDS: Seed[] = [
   { key: 'say', name: 'Trái cây sấy dẻo thập cẩm', sold30d: 70 },
   { key: 'trang', name: 'Nước tẩy trang hoa cúc', sold30d: 150 },
   { key: 'ca-tra', name: 'Cá tra phi lê 500g', sold30d: 300 },
+  { key: 'chi-oos', name: 'Thịt ba chỉ bò 300g', sold30d: 2, stock: 0 },
+  { key: 'non-oos', name: 'Nón sinh nhật giấy', sold30d: 0, stock: 0 },
 ];
 
 const CASES: { q: string; top: string }[] = [
@@ -212,6 +214,24 @@ describe('Tìm kiếm tiếng Việt: đúng món chuyển đổi cao nhất, d�
   it('gợi ý "trà": món trà đứng đầu', async () => {
     const slugs = (await catalog(true).suggest('trà')).map((r: { slug: string }) => r.slug);
     expect(slugs[0]).toBe(`${P}-tra`);
+  });
+
+  // Món khớp nhờ từ vùng miền hay thẻ dịp không chứa chữ khách gõ: gõ có dấu không được đẩy chúng xuống.
+  it('gõ có dấu "thịt ba chỉ", "sinh nhật": thứ tự còn hàng và bán chạy giữ nguyên', async () => {
+    const svc = catalog(true);
+    const rank = async (q: string) => {
+      const res = ours((await svc.list({ page: 1, limit: 60, q })).data);
+      return (key: string) => {
+        expect(res).toContain(key);
+        return res.indexOf(key);
+      };
+    };
+    const meat = await rank('thịt ba chỉ');
+    expect(meat('roi-top')).toBeLessThan(meat('chi-low'));
+    expect(meat('chi-low')).toBeLessThan(meat('chi-oos'));
+    const bday = await rank('sinh nhật');
+    expect(bday('hong-top')).toBeLessThan(bday('bday-box'));
+    expect(bday('hong-box')).toBeLessThan(bday('non-oos'));
   });
 
   it('cờ tắt: kết quả như trước (không biến thể vùng miền, không thẻ dịp)', async () => {

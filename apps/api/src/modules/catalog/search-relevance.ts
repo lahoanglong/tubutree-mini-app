@@ -171,17 +171,39 @@ const NOT_VN_WORD = `[^a-z0-9A-Z${VN_FOLD_FROM}]`;
  * hạ chữ có dấu ở collation C.
  */
 export function accentedWordRegex(phrase: string): string {
-  const words = phrase.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean).map((w) =>
-    [...w].map((c) => (c === c.toUpperCase() ? c.replace(REGEX_SPECIAL, (s) => `\\${s}`) : `[${c}${c.toUpperCase()}]`)).join(''),
-  );
+  const anyCase = (w: string) =>
+    [...w].map((c) => (c === c.toUpperCase() ? c.replace(REGEX_SPECIAL, (s) => `\\${s}`) : `[${c}${c.toUpperCase()}]`)).join('');
+  const words = phrase.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean).map((w) => {
+    const spellings = toneSpellings(w);
+    return spellings.length > 1 ? `(?:${spellings.map(anyCase).join('|')})` : anyCase(w);
+  });
   return `(^|${NOT_VN_WORD})${words.join(`${NOT_VN_WORD}+`)}($|${NOT_VN_WORD})`;
 }
 
-/** Khách gõ có dấu: tên đúng dấu đứng trước tên chỉ trùng khi bỏ dấu ("trà" trước "cá tra"). Gõ không dấu thì không thêm khoá xếp nào. */
+/** Hai cách đặt dấu đều đúng của oa, oe, uy ("khỏe"/"khoẻ", "hòa"/"hoà", "thủy"/"thuỷ"): [dấu ở chữ đầu, dấu ở chữ sau]. */
+const TONE_PLACEMENTS: ReadonlyArray<readonly [string, string]> = (
+  'òa:oà óa:oá ỏa:oả õa:oã ọa:oạ òe:oè óe:oé ỏe:oẻ õe:oẽ ọe:oẹ ùy:uỳ úy:uý ủy:uỷ ũy:uỹ ụy:uỵ'
+    .split(' ')
+    .map((pair) => pair.split(':') as [string, string])
+);
+
+function toneSpellings(word: string): string[] {
+  for (const [a, b] of TONE_PLACEMENTS) {
+    if (word.includes(a)) return [word, word.replace(a, b)];
+    if (word.includes(b)) return [word, word.replace(b, a)];
+  }
+  return [word];
+}
+
+/**
+ * Khách gõ có dấu: tên khớp khi bỏ dấu mà SAI dấu xuống dưới ("cá tra" dưới "trà"). Tên không chứa chữ gõ (khớp nhờ từ vùng miền hay thẻ dịp)
+ * đứng nguyên, để còn hàng và bán chạy quyết. Gõ không dấu thì không thêm khoá xếp nào.
+ */
 function accentOrderSql(raw: string): Prisma.Sql {
   const typed = raw.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
-  if (foldVietnamese(typed) === typed) return Prisma.empty;
-  return Prisma.sql`(normalize(p.name, NFC) ~ ${accentedWordRegex(typed)}) DESC,`;
+  const folded = foldVietnamese(typed);
+  if (folded === typed) return Prisma.empty;
+  return Prisma.sql`(p."nameSearch" !~ ${wordRegex(folded)} OR normalize(p.name, NFC) ~ ${accentedWordRegex(typed)}) DESC,`;
 }
 
 /** Trần số id của bước khớp (bằng `TEXT_MATCH_LIMIT` của CatalogService). */

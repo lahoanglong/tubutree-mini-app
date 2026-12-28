@@ -184,6 +184,15 @@ describe('xếp hạng: trọn từ trên đầu từ, đúng dấu trên sai d�
     expect(re.test('Bó hoa Tràn Đầy')).toBe(false);
     expect(new RegExp(accentedWordRegex('a')).test('Đa năng')).toBe(false);
   });
+
+  it.each([
+    ['sức khỏe', 'Trà sức khoẻ'],
+    ['sức khoẻ', 'Trà SỨC KHỎE'],
+    ['hòa', 'Xà phòng Thanh Hoà'],
+    ['thủy', 'Thuỷ tinh'],
+  ])('accentedWordRegex: "%s" nhận cả hai cách đặt dấu ("%s")', (typed, name) => {
+    expect(new RegExp(accentedWordRegex(typed)).test(name)).toBe(true);
+  });
 });
 
 describe('expandQuery', () => {
