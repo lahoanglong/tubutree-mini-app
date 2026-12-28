@@ -36,14 +36,14 @@ describe('transferBlockedText', () => {
 });
 
 describe('transferHeroNote và isAutoWalletTransfer', () => {
-  it('tự chuyển bật: phần còn lại chờ lượt 8:00, dặn bấm tay để nhận ngay; tắt: dặn bấm để chuyển', () => {
+  it('tự chuyển bật: phần còn lại chờ lượt 8:00, dặn bấm tay để nhận ngay; tắt: không lặp lại chữ trên nút', () => {
     expect(transferHeroNote(true)).toContain('lúc 8:00 sáng');
-    expect(transferHeroNote(false)).toBe('Bấm Chuyển vào Ví để chuyển phần này vào Ví Tubu.');
+    expect(transferHeroNote(false)).toBeNull();
   });
   it('tự chuyển bật mà CTV cần khai MST: nhắc mã số thuế thay vì hứa 8:00', () => {
     expect(transferHeroNote(true, true)).toContain('cần mã số thuế');
     expect(transferHeroNote(true, true)).not.toContain('8:00');
-    expect(transferHeroNote(false, true)).toBe('Bấm Chuyển vào Ví để chuyển phần này vào Ví Tubu.');
+    expect(transferHeroNote(false, true)).toBeNull();
   });
   it('needsTaxIdForAutoTransfer: chỉ khi có thuế và chưa có MST', () => {
     const pit = { pct: 0.1, threshold: 2_000_000 };

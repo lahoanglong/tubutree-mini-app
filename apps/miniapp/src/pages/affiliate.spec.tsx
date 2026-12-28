@@ -1926,3 +1926,21 @@ describe('CTV: tấm Chuyển hoa hồng vào Ví đóng khi lệnh không còn 
     expect(screen.getByRole('button', SEND)).toBe(reopened);
   });
 });
+
+describe('Dashboard CTV: câu giải thích tiền nói một lần', () => {
+  it('tab Tổng quan có giải thích; tab khác chỉ còn số đang chờ; tiêu đề thẻ dùng chữ giao diện', async () => {
+    vi.mocked(getAffiliateDashboard).mockResolvedValue({
+      todayCommission: 0, monthCommission: 0, pendingCommission: 30_000, withdrawableCommission: 50_000, autoWalletTransfer: true,
+      totalClicks: 0, totalConversions: 0, monthRevenue: 0,
+      tier: { name: 'Hạt Giống', emoji: '🌱', nextName: null, nextThreshold: null, toNext: 0 },
+    } as Awaited<ReturnType<typeof getAffiliateDashboard>>);
+    renderPage();
+    await screen.findByText(/Đang chờ: 30\.000đ · đơn chưa giao/);
+    expect(screen.getByText(/lúc 8:00 sáng/)).toBeInTheDocument();
+    openTab('Hoa hồng');
+    expect(screen.getByText('Đang chờ: 30.000đ')).toBeInTheDocument();
+    expect(screen.queryByText(/lúc 8:00 sáng/)).toBeNull();
+    const h2 = await screen.findByRole('heading', { level: 2, name: 'Lịch sử hoa hồng' });
+    expect(h2.style.fontFamily).toBe('var(--font-ui)');
+  });
+});

@@ -61,6 +61,18 @@ export function ProductThumb({ src, alt, size = 64 }: ProductThumbProps) {
   );
 }
 
+/** Một hàng ảnh món để xem, không bấm được; tên món đọc qua `alt`. */
+export function ProductThumbRow({ items, size = 76, testId }: { items: readonly { id: string; name: string; src: string }[]; size?: number; testId?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div data-testid={testId} style={{ display: 'flex', gap: 'var(--space-inline-sm)', overflow: 'hidden' }}>
+      {items.map((t) => (
+        <ProductThumb key={t.id} src={t.src} alt={t.name} size={size} />
+      ))}
+    </div>
+  );
+}
+
 /** Vài ảnh món xếp chồng nửa ô, cho dòng tóm tắt giỏ. Ảnh trang trí: tên món không đọc ở đây. */
 export function ProductThumbStack({ items, size, itemTestId }: { items: readonly { id: string; src: string | null }[]; size: number; itemTestId?: string }) {
   return (

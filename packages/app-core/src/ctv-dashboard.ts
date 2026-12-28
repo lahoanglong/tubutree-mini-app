@@ -75,8 +75,8 @@ export function transferBlockedText(pendingText: string, auto = true): string {
 }
 
 /** Dòng dưới số to khi còn hoa hồng "có thể chuyển": với tự chuyển bật thì phần này chờ lượt 8:00, CTV có thể bấm tay để nhận ngay. */
-export function transferHeroNote(auto = true, needsTaxId = false): string {
-  if (!auto) return 'Bấm Chuyển vào Ví để chuyển phần này vào Ví Tubu.';
+export function transferHeroNote(auto = true, needsTaxId = false): string | null {
+  if (!auto) return null;
   return needsTaxId
     ? 'Phần này chưa tự vào Ví được vì cần mã số thuế. Bấm Chuyển vào Ví để nhận ngay.'
     : 'Tự vào Ví Tubu lúc 8:00 sáng. Muốn nhận ngay thì bấm Chuyển vào Ví.';

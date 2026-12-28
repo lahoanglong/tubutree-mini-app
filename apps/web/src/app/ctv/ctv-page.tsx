@@ -41,7 +41,7 @@ import { invalidateBalances } from '@/lib/balances';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
-import { phoneCaption, phoneFlatCard, phoneSecondary, phoneSectionTitle } from '@/lib/phone-ui';
+import { phoneCaption, phoneFlatCard, phoneSecondary } from '@/lib/phone-ui';
 import { SessionUnavailable } from '@/components/login-required';
 import { Badge } from '@/components/ui/badge';
 import { Sheet } from '@/components/ui/sheet';
@@ -280,7 +280,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <section aria-label={title} className={`${ui.card} ${phoneFlatCard} p-4`}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className={`${ui.sectionTitle} ${phoneSectionTitle}`}>{title}</h2>
+        <h2 className={ui.blockTitle}>{title}</h2>
         {action}
       </div>
       {children}
@@ -553,8 +553,8 @@ function Dashboard() {
               <div className="text-sm max-md:leading-[var(--type-body-sm-lh)] max-md:opacity-[0.85]">{hero.label}</div>
             </div>
             <div className="mt-1 font-display text-3xl font-semibold tabular-nums max-md:text-[length:var(--type-display-lg-size)] max-md:leading-10">{formatVnd(hero.amount)}</div>
-            <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>Đang chờ: {formatVnd(head.pending)} · {commissionPendingNote(autoTransfer)}</div>
-            {head.big > 0 && <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>{transferHeroNote(autoTransfer, needsTaxId)}</div>}
+            <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>Đang chờ: {formatVnd(head.pending)}{tab === 'overview' && ` · ${commissionPendingNote(autoTransfer)}`}</div>
+            {tab === 'overview' && head.big > 0 && autoTransfer && <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>{transferHeroNote(autoTransfer, needsTaxId)}</div>}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
               <MiniStat label="Tạm tính tháng này" value={formatVnd(head.monthEstimate)} />
               <MiniStat label="Lượt bấm" value={String(d?.totalClicks ?? 0)} />
@@ -581,7 +581,7 @@ function Dashboard() {
           <>
             {d && !hasFirstOrder(d) && (
               <section aria-label="Việc đầu tiên" className={`${ui.card} ${phoneFlatCard} p-4`}>
-                <h2 className={`${ui.sectionTitle} ${phoneSectionTitle}`}>Việc đầu tiên</h2>
+                <h2 className={ui.blockTitle}>Việc đầu tiên</h2>
                 <p className={`mb-1 mt-0.5 text-xs text-stone-700 ${phoneCaption}`}>Làm lần lượt để có đơn đầu tiên. Thẻ này tự ẩn khi bạn có đơn.</p>
                 <ul>
                   {firstSteps.map((step, i) => {

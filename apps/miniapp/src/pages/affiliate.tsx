@@ -495,9 +495,9 @@ function Dashboard() {
               {formatVnd(hero.amount)}
             </Text>
             <Text variant="caption" tone="inverse" as="div" style={{ opacity: 0.9, marginTop: 4 }}>
-              Đang chờ: {formatVnd(head.pending)} · {commissionPendingNote(autoTransfer)}
+              Đang chờ: {formatVnd(head.pending)}{tab === 'overview' && ` · ${commissionPendingNote(autoTransfer)}`}
             </Text>
-            {head.big > 0 && (
+            {tab === 'overview' && head.big > 0 && autoTransfer && (
               <Text variant="caption" tone="inverse" as="div" style={{ opacity: 0.9, marginTop: 4 }}>
                 {transferHeroNote(autoTransfer, needsTaxId)}
               </Text>
@@ -1334,7 +1334,7 @@ function Section({
   return (
     <Card padding={16} style={BLOCK_GAP}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <Heading variant="title-sm" as="h2">
+        <Heading variant="title-sm" as="h2" font="ui">
           {title}
         </Heading>
         {action}

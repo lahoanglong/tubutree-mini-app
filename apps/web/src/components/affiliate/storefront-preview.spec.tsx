@@ -32,4 +32,14 @@ describe('StorefrontPreview', () => {
     expect(frame.querySelector('button[aria-label^="Yêu thích"]')).toBeNull();
     for (const el of Array.from(focusables)) expect(el.closest('[inert]')).toBe(frame);
   });
+
+  // Khung xem trước rộng 22rem cạnh danh sách khối: lưới theo bề rộng cửa sổ (md/lg/xl) bóp thẻ còn một chữ cái.
+  it.each(['GRID', 'STACK'])('khối %s: lưới xem trước không đổi số cột theo bề rộng cửa sổ', async (layout) => {
+    const col = { ...sf.collections[0]!, title: 'Bán chạy', kind: 'NORMAL' as const, layout: layout as 'GRID' | 'STACK' };
+    mounted = render(<StorefrontPreview sf={{ ...sf, collections: [col] }} />);
+    await flush();
+    const grid = mounted.container.querySelector('[data-testid="catalog-grid"]')!;
+    expect(grid.className).toContain(layout === 'GRID' ? 'grid-cols-2' : 'grid-cols-1');
+    expect(grid.className).not.toMatch(/(sm|md|lg|xl):grid-cols/);
+  });
 });

@@ -1096,8 +1096,8 @@ describe('/ctv — kiểu Mini App ở điện thoại (trạng thái rỗng, m�
     expect(of('125.000đ').className).toContain('max-md:text-[length:var(--type-body-md-size)]');
     expect(hero.parentElement!.className).toContain('max-md:space-y-3');
     const title = container.querySelector('section[aria-label="Mã giới thiệu của bạn"] h2')!;
-    expect(title.className).toContain('max-md:text-[length:var(--type-title-sm-size)]');
-    expect(title.className).toContain('text-lg');
+    expect(title.className).toContain('text-[length:var(--type-title-sm-size)]');
+    expect(title.className).not.toContain('text-lg');
   });
 
   it('mã giới thiệu: chữ Inter đậm 20px cách chữ 1px, màu thương hiệu như Mini App', async () => {
@@ -1529,5 +1529,30 @@ describe('/ctv: "Thử lại" trả refetch nên nút báo bận tới khi tải
     await act(async () => release());
     await flush();
     expect(byText(document.body, 'button', 'Thử lại')).toBeNull();
+  });
+});
+
+describe('/ctv: câu giải thích tiền nói một lần', () => {
+  const hero = (c: HTMLElement) => c.querySelector('section[aria-label="Hoa hồng có thể chuyển vào Ví"]')!.textContent ?? '';
+
+  it('tab Tổng quan có giải thích; tab khác chỉ còn số đang chờ', async () => {
+    const { container } = mount();
+    await flush();
+    expect(hero(container)).toContain('đơn chưa giao');
+    expect(hero(container)).toContain('lúc 8:00 sáng');
+    click(byText(container, '[role="tab"]', 'Hoa hồng'));
+    await flush();
+    expect(hero(container)).toContain('Đang chờ: 30.000đ');
+    expect(hero(container)).not.toContain('đơn chưa giao');
+    expect(hero(container)).not.toContain('lúc 8:00 sáng');
+  });
+
+  it('tiêu đề thẻ cùng kiểu chữ với các màn đối tác khác (blockTitle)', async () => {
+    state.tab = 'commission';
+    const { container } = mount();
+    await flush();
+    const h2 = byText(container, 'h2', 'Lịch sử hoa hồng')!;
+    expect(h2.className).toContain('font-ui');
+    expect(h2.className).toContain('text-[length:var(--type-title-sm-size)]');
   });
 });
