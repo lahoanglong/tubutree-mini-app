@@ -290,7 +290,8 @@ describe('ExternalClaimsAdminService: tín hiệu duyệt claim SCAN (W45)', () 
     expect(full.full).toBe(true);
     expect(JSON.stringify(full.aggregate.mock.calls[0]![0].where)).toContain('HELD_NO_MEMBER');
     expect((await flagOf({ points: 0 }, 199_999)).full).toBe(false);
-    for (const row of [{ points: 10 }, { points: 0, state: 'VOIDED' }, { points: 0, kind: 'PHONE' as const }]) {
+    const waitingGoods = { points: 0, externalOrder: { ...mkRow({}).externalOrder, goodsValue: null as never } };
+    for (const row of [waitingGoods, { points: 10 }, { points: 0, state: 'VOIDED' }, { points: 0, kind: 'PHONE' as const }]) {
       const r = await flagOf(row, 200_000);
       expect(r.full).toBe(false);
       expect(r.aggregate).not.toHaveBeenCalled();

@@ -190,10 +190,10 @@ export class ExternalClaimsAdminService {
 
   /**
    * Claim quét chờ duyệt với 0 điểm mà tháng của nó đã hết trần: `approve` chắc chắn từ chối, màn nhân viên phải nói trước. Đếm đúng như `approve`; claim có
-   * sẵn điểm thì không xét vì điểm đó là mức sàn khi duyệt.
+   * sẵn điểm thì không xét vì điểm đó là mức sàn khi duyệt. Đơn chưa có tiền hàng cũng không xét: mã còn chờ tính điểm, không được gợi ý huỷ.
    */
   private async monthCapFullIds(rows: readonly ClaimRowSource[], users: ReadonlyMap<string, MemberInfo>, now: Date): Promise<Set<string>> {
-    const zero = rows.filter((r) => r.kind === 'SCAN' && r.state === 'REVIEW' && r.points === 0);
+    const zero = rows.filter((r) => r.kind === 'SCAN' && r.state === 'REVIEW' && r.points === 0 && r.externalOrder.goodsValue !== null);
     const full = new Set<string>();
     if (zero.length === 0) return full;
     const { monthlyPointsCap } = await loadClaimConfig(this.config);

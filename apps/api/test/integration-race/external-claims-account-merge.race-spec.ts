@@ -1,3 +1,4 @@
+import { HttpException } from '@nestjs/common';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { AccountMergeService } from '../../src/modules/admin/account-merge/account-merge.service';
@@ -175,6 +176,7 @@ describe('Gộp tài khoản và trần điểm tháng của mã quét (real Pos
   ];
   it.each(racers)('gộp cùng lúc với %s: 0 tài khoản vượt trần', async (_name, prepare) => {
     const over: string[] = [];
+    const broken: string[] = [];
     let ran = 0;
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < ROUNDS; i++) {
@@ -183,17 +185,23 @@ describe('Gộp tài khoản và trần điểm tháng của mã quét (real Pos
       await claim(p.target.id, { points: 75_000 });
       const run = await prepare(p);
       const plan = await merges().preview(p.source.id, p.target.id);
-      const [, other] = await Promise.allSettled([
-        wait(i % 3 === 1 ? 15 : 0).then(() => merges().merge(adminId, { sourceId: p.source.id, targetId: p.target.id, planHash: plan.planHash!, confirm: 'GOP' })),
+      // Hoãn gộp lâu dần để lượt kia chắc chắn có vòng thắng khi máy CI chậm.
+      const both = await Promise.allSettled([
+        wait(i % 3 === 1 ? 15 * i : 0).then(() => merges().merge(adminId, { sourceId: p.source.id, targetId: p.target.id, planHash: plan.planHash!, confirm: 'GOP' })),
         wait(i % 3 === 2 ? 15 : 0).then(run),
       ]);
-      if (other.status === 'fulfilled') ran++;
+      if (both[1].status === 'fulfilled') ran++;
+      // Thua lượt thì chỉ được là từ chối nghiệp vụ; hết hạn chờ khoá hay deadlock (503, lỗi Prisma) là sai thứ tự khoá.
+      for (const r of both) {
+        if (r.status === 'rejected' && !(r.reason instanceof HttpException && [409, 429].includes(r.reason.getStatus()))) broken.push(`vòng ${i}: ${String(r.reason)}`);
+      }
       // Lượt kia chen vào trước thì mã xem trước đã cũ: admin xem lại rồi gộp.
       await merge(p.source.id, p.target.id);
       const sum = await total(p.source.id, p.target.id);
       if (sum > CAP) over.push(`vòng ${i}: ${sum}`);
     }
     expect(over).toEqual([]);
+    expect(broken).toEqual([]);
     expect(ran).toBeGreaterThan(0);
   });
 });
