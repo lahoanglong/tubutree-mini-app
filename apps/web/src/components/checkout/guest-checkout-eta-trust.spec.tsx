@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import { checkoutEtaLabel } from '@tubutree/app-core/shipping-eta';
 import { chooseGeo, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
@@ -93,7 +94,7 @@ describe('GuestCheckout: ngày giao dự kiến', () => {
   });
 
   it('lịch kho bật: ngày tính theo tỉnh khách chọn', async () => {
-    const schedule = { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: [], hcmDays: [1, 2], provinceDays: [5, 8] };
+    const schedule: DeliverySchedule = { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: [], hcmDays: [1, 2], provinceDays: [5, 8] };
     m.config = { ...CONFIG, pdpEtaEnabled: true, deliverySchedule: schedule };
     const c = await mount();
     await fill(c, '84_VN01');
