@@ -6,6 +6,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { NOT_PILOT_CLEANED_SQL } from '../admin/admin-revenue';
 import { NOT_INTERNAL_ACCOUNT_SQL } from '../admin/admin-source-report';
 import { PILOT_NOTE_MARKER } from '../admin/golive/golive-pilot';
+import { GOMDON_CANCEL } from '../integrations/gomdon/gomdon-status';
 import type { WarehouseSchedule } from '../system-config/shipping-eta';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -66,8 +67,11 @@ export function warehouseWorkingMs(from: Date, to: Date, calendar: WorkCalendar)
  * lúc lên bản": đơn đặt trước đó cũng phải được nhắc. Mốc là lần cuối đơn được xác nhận; mở gói quay về CONFIRMED không tính là xác nhận lại,
  * không có lịch sử thì lấy lúc đặt.
  *
- * Bỏ đơn nội bộ (tài khoản ADMIN, STAFF, hoặc đơn vãng lai gõ SĐT của họ), đơn thử (đã dọn, hoặc ghi chú có [PILOT]; trừ đơn CTV đặt hộ vì đó có
- * thể là hàng của khách thật, như golive-pilot) và đơn hoa, thực phẩm hẹn giao từ hôm nay trở đi (như stuck-orders).
+ * Gomdon huỷ vận đơn thì mã cũ vẫn nằm lại ở `shippingCode` tới khi có người tạo lại, nên mã đó không tính là có vận đơn.
+ *
+ * Bỏ đơn nội bộ (tài khoản ADMIN, STAFF, hoặc đơn vãng lai gõ SĐT của họ), đơn thử (đã dọn, hoặc ghi chú có [PILOT]) và đơn hoa, thực phẩm hẹn
+ * giao từ hôm nay trở đi (như stuck-orders). Đơn đặt hộ (`placedForCustomer`) không bị bỏ vì người lên đơn hay ghi chú: đó có thể là hàng của
+ * khách thật (như golive-pilot).
  */
 export async function findOrdersWithoutWaybill(
   prisma: Pick<PrismaService, '$queryRaw'>,
@@ -88,11 +92,11 @@ export async function findOrdersWithoutWaybill(
       ) h ON true
      WHERE o.status IN ('CONFIRMED', 'PACKED')
        AND o."createdAt" <= ${latest}::timestamp AND COALESCE(h.at, o."createdAt") <= ${latest}::timestamp
-       AND btrim(COALESCE(o."shippingCode", '')) = ''
+       AND (btrim(COALESCE(o."shippingCode", '')) = ''
+         OR (o."shippingCode" = o."gomdonPartnerCode" AND (o."gomdonStatus" = '2' OR o."gomdonCancelStatus" = ${GOMDON_CANCEL.CANCELLED})))
        AND COALESCE(o."shippingAddress" #>> '{flower,delivery,date}', o."shippingAddress" #>> '{food,date}', '') < ${vnDateKey(now)}
-       AND ${NOT_INTERNAL_ACCOUNT_SQL}
        AND ${NOT_PILOT_CLEANED_SQL}
-       AND (o."placedForCustomer" OR position(${PILOT_NOTE_MARKER} IN upper(COALESCE(o.note, ''))) = 0)
+       AND (o."placedForCustomer" OR (${NOT_INTERNAL_ACCOUNT_SQL} AND position(${PILOT_NOTE_MARKER} IN upper(COALESCE(o.note, ''))) = 0))
        AND (o."guestPhone" IS NULL OR NOT EXISTS (
          SELECT 1 FROM users s
           WHERE s.role IN ('ADMIN', 'STAFF')
