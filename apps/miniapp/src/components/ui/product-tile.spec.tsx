@@ -92,18 +92,21 @@ describe('ProductTile: biến thể và khung', () => {
     const plain = render(<ProductTile view={{ ...viewOf({ name }, 'rank'), label: null }} variant="rank" href="/p" />);
     const text = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
     const box = text.querySelector<HTMLElement>('.tubu-name')!;
-    expect(text.style.webkitLineClamp).toBe('2');
-    expect(text.style.maxHeight, 'Safari đếm khối ghim thành dòng thứ ba').toBe('44px');
-    expect(text.className).toContain('tubu-name-box');
-    expect(box.dataset.size).toBe('3,8L');
-    expect(box.dataset.fit).toBe('36');
+    const cut = box.querySelector<HTMLElement>('.tubu-name-cut')!;
+    expect(text.style.maxHeight).toBe('44px');
+    expect(text.style.display, 'cắt bằng chiều cao: line-clamp vẽ thêm "…" của riêng nó').toBe('block');
     expect(box.style.getPropertyValue('--name-line')).toBe('22px');
-    expect(box.textContent).toBe(name);
-    expect(box.querySelector('.tubu-name-tail')!.textContent).toBe(' 3,8L');
+    expect(box.firstChild!.textContent, 'chữ thật là cả tên, một nút văn bản như cũ').toBe(name);
+    expect(text.textContent).toBe(name);
+    expect(cut.getAttribute('aria-hidden')).toBe('true');
+    expect(cut.dataset.size).toBe('3,8L');
+    expect(cut.querySelector<HTMLElement>('.tubu-name-head')!.dataset.head).toBe('Nước ngâm rửa thực phẩm Fuwa3e');
     plain.unmount();
-    // Nhãn đứng cùng dòng với tên ở Mini nên cũng chiếm chỗ: bậc bề rộng phải cao hơn.
+    // Nhãn đứng cùng dòng với tên: lớp phủ không vẽ lại được nhãn nên thẻ giữ cách cắt cũ.
     render(<ProductTile view={{ ...viewOf({ name }, 'rank'), label: { kind: 'featured', text: 'Tubu chọn' } as ProductCardView['label'] }} variant="rank" href="/p" />);
-    expect(screen.getByRole('button', { name }).querySelector<HTMLElement>('.tubu-name')!.dataset.fit).toBe('48');
+    const labelled = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
+    expect(labelled.style.display).toBe('-webkit-box');
+    expect(labelled.querySelector('.tubu-name-cut')).toBeNull();
   });
 
   it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {

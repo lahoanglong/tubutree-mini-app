@@ -95,14 +95,24 @@ describe('ProductTile: biến thể và khung', () => {
     expect(a.getAttribute('aria-label')).toBe(name);
     const text = a.firstElementChild as HTMLElement;
     const box = text.querySelector<HTMLElement>('.tubu-name')!;
-    expect(text.style.webkitLineClamp).toBe('2');
-    expect(text.style.maxHeight, 'Safari đếm khối ghim thành dòng thứ ba').toBe('44px');
-    expect(text.className).toContain('tubu-name-box');
-    expect(box.dataset.size).toBe('3,8L');
-    expect(box.dataset.fit).toBe('36');
+    const cut = box.querySelector<HTMLElement>('.tubu-name-cut')!;
+    expect(text.style.maxHeight).toBe('44px');
+    expect(text.style.display, 'cắt bằng chiều cao: line-clamp vẽ thêm "…" của riêng nó').toBe('block');
     expect(box.style.getPropertyValue('--name-line')).toBe('22px');
-    expect(box.textContent).toBe(name);
-    expect(box.querySelector('.tubu-name-tail')!.textContent).toBe(' 3,8L');
+    expect(box.firstChild!.textContent, 'chữ thật là cả tên, một nút văn bản như cũ').toBe(name);
+    expect(text.textContent).toBe(name);
+    expect(cut.getAttribute('aria-hidden')).toBe('true');
+    expect(cut.dataset.size).toBe('3,8L');
+    expect(cut.querySelector<HTMLElement>('.tubu-name-head')!.dataset.head).toBe('Nước ngâm rửa thực phẩm Fuwa3e');
+  });
+
+  it('tên không tách được dung tích, hoặc nhãn đứng cùng dòng với tên: vẽ như cũ, không có lớp phủ', () => {
+    const plain = link(tile({ ...viewOf({ name: 'Bia Heineken 0.0 250ml, 24 lon/thùng (Thùng)' }, 'rank'), label: null }, 'rank')).firstElementChild as HTMLElement;
+    expect(plain.style.display).toBe('-webkit-box');
+    expect(plain.querySelector('span')).toBeNull();
+    const labelled = link(tile({ ...viewOf({ name: 'Nước rửa chén Fuwa3e 500ml' }, 'line'), label: { kind: 'featured', text: 'Tubu chọn' } as ProductCardView['label'] }, 'line'));
+    expect(labelled.querySelector('.tubu-name-cut')).toBeNull();
+    expect(labelled.textContent).toContain('Tubu chọn Nước rửa chén Fuwa3e 500ml');
   });
 
   it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
