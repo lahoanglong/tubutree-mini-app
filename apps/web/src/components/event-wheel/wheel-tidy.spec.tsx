@@ -76,16 +76,55 @@ describe('Giải thưởng (web)', () => {
 });
 
 describe('Nhiệm vụ (web)', () => {
-  it('một thẻ, mỗi việc một dòng: logo, tên ngắn, +1, nút ngắn; việc xong mờ và xuống cuối, có tiến độ', async () => {
+  it('một thẻ, mỗi việc một dòng: logo, tên ngắn, +1, nút ngắn; việc xong không còn hiện, có tiến độ', async () => {
     const root = await open(state([mission('FOLLOW_SHOPEE_TUBUTREE', 'Follow Shopee Tubu Tree', DONE), mission('FOLLOW_SHOPEE_FUWA3E_TQ', 'Follow Shopee Fuwa3e Official (Toàn Quốc)'), mission('FOLLOW_TIKTOK_TUBUTREE', 'Follow TikTok Tubu Tree')]));
     expect(region(root, 'Nhiệm vụ').textContent).toContain('Đã làm 1/3');
-    expect(rows(root).map((r) => r.textContent)).toEqual(['Fuwa3e+1Theo dõi', 'Tubu Tree+1Theo dõi', 'Tubu Tree+1Đã nhận']);
-    expect(rows(root).map((r) => r.getAttribute('data-done'))).toEqual([null, null, '']);
+    expect(rows(root).map((r) => r.textContent)).toEqual(['Fuwa3e+1Theo dõi', 'Tubu Tree+1Theo dõi']);
     expect(rows(root).every((r) => r.querySelector('svg'))).toBe(true);
     expect(rows(root)[1]!.querySelector('button')!.getAttribute('aria-label')).toBe('Theo dõi Tubu Tree trên TikTok');
-    expect(rows(root)[2]!.querySelector('button')).toBeNull();
-    // Không còn nút thì tên kênh phải nằm ở logo, không thì trình đọc màn hình đọc ba dòng "Tubu Tree" giống nhau.
-    expect(rows(root)[2]!.querySelector('svg[role=img]')?.getAttribute('aria-label')).toBe('Shopee');
+    // 4 cột cố định, dòng nào cũng cùng một khuôn nên cột số lượt thẳng hàng.
+    const shapes = rows(root).map((r) => r.firstElementChild!);
+    expect(shapes.map((x) => x.children.length)).toEqual([4, 4]);
+    expect(new Set(shapes.map((x) => x.className)).size).toBe(1);
+    expect(shapes[0]!.className).toContain('grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_6rem]');
+  });
+
+  const MANY = ['SHOPEE_TUBUTREE', 'SHOPEE_FUWA3E_TQ', 'TIKTOK_TUBUTREE', 'TIKTOK_FUWA3E', 'X_TUBUTREE', 'YOUTUBE_TUBUTREE', 'INSTAGRAM_TUBUTREE'].map((c) => `FOLLOW_${c}`);
+
+  it('chỉ hiện 5 việc chưa làm, nút Xem thêm mở phần còn lại', async () => {
+    const root = await open(state(MANY.map((c) => mission(c, c))));
+    expect(rows(root)).toHaveLength(5);
+    click([...region(root, 'Nhiệm vụ').querySelectorAll('button')].find((b) => b.textContent === 'Xem thêm 2 nhiệm vụ')!);
+    expect(rows(root)).toHaveLength(7);
+    expect(region(root, 'Nhiệm vụ').textContent).not.toContain('Xem thêm');
+  });
+
+  it('nhận lượt xong: dòng báo đã nhận rồi biến mất, việc kế trồi lên, lời báo còn lại ở đầu thẻ', async () => {
+    const list = (first: Partial<WheelMission>) => state(MANY.slice(0, 6).map((c, i) => mission(c, c, i === 0 ? first : {})));
+    const root = await open(list({ kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 }));
+    expect(rows(root)).toHaveLength(5);
+    m.post.mockResolvedValue(list(DONE));
+    vi.useFakeTimers();
+    try {
+      await act(async () => click(rows(root)[0]!.querySelector('button')!));
+      expect(rows(root)[0]!.hasAttribute('data-done')).toBe(true);
+      expect(rows(root)).toHaveLength(5);
+      await act(async () => void vi.advanceTimersByTime(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(rows(root)).toHaveLength(5);
+    expect(rows(root).some((r) => r.hasAttribute('data-done'))).toBe(false);
+    expect(region(root, 'Nhiệm vụ').querySelector('[role=status]')).not.toBeNull();
+    expect(region(root, 'Nhiệm vụ').textContent).toContain('Đã làm 1/6');
+  });
+
+  it('làm hết: không còn dòng nào, một câu báo xong; việc làm lại được (hôm sau) thì hiện lại', async () => {
+    const root = await open(state([mission('DAILY_CHECKIN', 'Điểm danh', DONE)]));
+    expect(rows(root)).toHaveLength(0);
+    expect(region(root, 'Nhiệm vụ').textContent).toContain('Bạn đã làm hết nhiệm vụ.');
+    const next = await open(state([mission('DAILY_CHECKIN', 'Điểm danh', { kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 })]));
+    expect(rows(next)).toHaveLength(1);
   });
 
   it('Google Maps: bấm mở đúng link của nhiệm vụ và ghi nhận việc mở; lời báo sau đó không nhắc theo dõi hay đánh giá', async () => {

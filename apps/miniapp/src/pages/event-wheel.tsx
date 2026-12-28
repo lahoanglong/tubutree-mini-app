@@ -7,7 +7,8 @@ import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
-import { isMapsMission, mapsStoreUrl, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
+import { isMapsMission, mapsStoreUrl, taskProgress, wheelTaskCopy, wheelTasks } from '@tubutree/app-core/commerce/wheel-tasks';
+import { TaskList, taskButtonStyle } from '../components/event-wheel/task-row';
 import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
@@ -53,9 +54,6 @@ const GO = { products: '/browse', checkin: '/loyalty' } as const;
 const ZMP_USER_CANCEL = -2003;
 // Style viết tay thay cho lớp Tailwind chỉ riêng trang này dùng: lớp mới nào cũng thêm luật vào CSS của gói đầu.
 const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
-const row = 'flex items-center gap-3';
-const tall = { minHeight: '3.5rem' };
-const grow = { flex: 1 };
 const sub = { display: 'block', color: 'var(--color-text-secondary)' };
 const h2 = { margin: 0 };
 const summary = 'flex min-h-11 items-center';
@@ -339,6 +337,8 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     if (btn.action === 'missions') return show(missions.current);
     setSay({ text: ended ? W.wheelCopy.ended(event) : btn.title });
   };
+  const tasks = wheelTasks(me.groups, Date.now() - loadedAt.current);
+  const progress = taskProgress(tasks);
   const storeUrl = mapsStoreUrl(me.groups);
   const copyStore = async () => {
     if (!storeUrl) return;
@@ -424,33 +424,38 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       )}
       {!me.needsZalo && (
         <div ref={missions}>
-          {me.groups.map((g) => {
-            const items = g.items.map((m) => {
-              const a = W.missionNow(m, Date.now() - loadedAt.current);
-              return (
-                <div key={m.code} className={row} style={tall}>
-                  <span style={grow}>
-                    {m.title}
-                    <small style={sub}>{m.sub}</small>
-                  </span>
-                  <Button variant={a.kind === 'claim' ? 'primary' : 'secondary'} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open || busy || (pending !== null && pending !== m.code)} loading={pending === m.code} onPress={() => act(m, a)}>
-                    {a.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? (isMapsMission(m.code) ? 'Chép link' : 'Chép link & Follow') : a.label}
-                  </Button>
-                </div>
-              );
-            });
-            return g.collapsed ? (
-              <details key={g.title} style={card}>
-                <summary className={summary}>{g.title}</summary>
-                {items}
-              </details>
-            ) : (
-              <div key={g.title} style={card}>
-                <h3 style={h2}>{g.title}</h3>
-                {items}
+          {tasks.length > 0 && (
+            <section aria-label={wheelTaskCopy.title} style={card}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '.5rem' }}>
+                <h3 style={h2}>{wheelTaskCopy.title}</h3>
+                <small style={sub}>{progress.text}</small>
               </div>
-            );
-          })}
+              <div aria-hidden="true" style={{ ...canvas, margin: '.5rem 0 .25rem', height: '.375rem', borderRadius: '.375rem', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: `${(progress.done / progress.total) * 100}%`, background: 'var(--color-action-primary-bg)' }} />
+              </div>
+              <TaskList
+                items={tasks.map((t) => {
+                  const m = t.mission;
+                  const label = t.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? wheelTaskCopy.copyLink : t.button;
+                  return {
+                    key: t.code,
+                    done: t.kind === 'done',
+                    doneLabel: t.button,
+                    row: {
+                      channel: t.channel,
+                      name: t.name,
+                      reward: t.reward,
+                      children: (
+                        <Button variant={t.kind === 'claim' ? 'primary' : 'secondary'} style={taskButtonStyle} aria-label={label + t.aria.slice(t.button.length)} disabled={t.kind === 'wait' || !event.open || busy || (pending !== null && pending !== t.code)} loading={pending === t.code} onPress={() => act(m, { kind: t.kind })}>
+                          {label}
+                        </Button>
+                      ),
+                    },
+                  };
+                })}
+              />
+            </section>
+          )}
           {storeUrl && (
             <div style={card}>
               <h3 style={h2}>{wheelTaskCopy.mapsTitle}</h3>

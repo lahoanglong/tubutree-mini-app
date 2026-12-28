@@ -20,9 +20,9 @@ test.describe('Vòng quay quà (Mini App)', () => {
     mockWheel(api);
     await page.goto(miniPath('/quay-qua'));
     await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: 'Chép link & Follow' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Chép link Pineboo trên Shopee' })).toBeVisible();
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
-    await expect(page.locator('details').filter({ hasText: 'Xem thêm kênh khác' })).not.toHaveAttribute('open', '');
+    await expect(page.getByRole('region', { name: 'Nhiệm vụ' })).toContainText('Đã làm 0/2');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await page.waitForTimeout(600);
     expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);

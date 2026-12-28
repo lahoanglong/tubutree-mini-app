@@ -3,9 +3,9 @@ import type { WheelMission, WheelMissionGroup } from '@tubutree/app-core/api/eve
 import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { taskProgress, wheelTaskCopy, wheelTasks } from '@tubutree/app-core/commerce/wheel-tasks';
 import { ui } from '@/lib/guest-ui';
-import { TaskLogo, TaskRow, taskButton, taskCard, taskTitle } from './task-row';
+import { TaskList, TaskLogo, taskButton, taskCard, taskTitle } from './task-row';
 
-/** Mọi nhiệm vụ của vòng quay trong một thẻ, kèm tiến độ. `keep`: việc vừa nhận lượt, chưa xuống cuối để lời báo còn ngay chỗ khách bấm. */
+/** Mọi nhiệm vụ của vòng quay trong một thẻ, kèm tiến độ. `keep`: việc vừa bấm thành công; nó xong thì dòng đi mất nên lời báo lên đầu thẻ. */
 export function MissionList({
   groups,
   elapsedMs,
@@ -23,7 +23,7 @@ export function MissionList({
   note: (code: string) => ReactNode;
   onAct: (mission: WheelMission, kind: string) => void;
 }) {
-  const tasks = wheelTasks(groups, keep, elapsedMs);
+  const tasks = wheelTasks(groups, elapsedMs);
   if (tasks.length === 0) return null;
   const p = taskProgress(tasks);
   return (
@@ -35,21 +35,31 @@ export function MissionList({
       <div aria-hidden="true" className="mb-1 mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-canvas)]">
         <div className="h-full rounded-full bg-[var(--color-action-primary-bg)]" style={{ width: `${(p.done / p.total) * 100}%` }} />
       </div>
-      <ul>
-        {tasks.map((t) => (
-          <TaskRow key={t.code} channel={t.channel} name={t.name} reward={t.reward} done={t.kind === 'done' && t.button} note={note(t.code)}>
-            <button
-              type="button"
-              aria-label={pending === t.code ? undefined : t.aria}
-              className={taskButton(t.kind === 'claim')}
-              disabled={t.kind === 'wait' || disabled || pending !== null}
-              onClick={() => onAct(t.mission, t.kind)}
-            >
-              {pending === t.code ? wheelCopy.working : t.button}
-            </button>
-          </TaskRow>
-        ))}
-      </ul>
+      {tasks.some((t) => t.code === keep && t.kind === 'done') && note(keep!)}
+      <TaskList
+        items={tasks.map((t) => ({
+          key: t.code,
+          done: t.kind === 'done',
+          doneLabel: t.button,
+          row: {
+            channel: t.channel,
+            name: t.name,
+            reward: t.reward,
+            note: t.kind === 'done' ? undefined : note(t.code),
+            children: (
+              <button
+                type="button"
+                aria-label={pending === t.code ? undefined : t.aria}
+                className={taskButton(t.kind === 'claim')}
+                disabled={t.kind === 'wait' || disabled || pending !== null}
+                onClick={() => onAct(t.mission, t.kind)}
+              >
+                {pending === t.code ? wheelCopy.working : t.button}
+              </button>
+            ),
+          },
+        }))}
+      />
     </section>
   );
 }
