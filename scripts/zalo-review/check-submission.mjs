@@ -71,6 +71,7 @@ export const ALLOWED_HOSTS = {
   'api.cloudinary.com': 'tải ảnh khách chụp lên',
   'img.vietqr.io': 'ảnh mã VietQR của đơn, khách tự chuyển khoản bằng app ngân hàng của mình',
   'maps.app.goo.gl': 'trang cửa hàng Tubu Tree trên Google Maps, Mini App chỉ cho chép link',
+  'content.pancake.vn': 'ảnh sản phẩm trong câu chuyện món, chỉ tải ảnh',
   'www.w3.org': 'namespace SVG',
   localhost: 'chạy thử trên máy dev',
   '127.0.0.1': 'chạy thử trên máy dev',
