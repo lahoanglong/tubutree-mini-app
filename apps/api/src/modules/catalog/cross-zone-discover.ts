@@ -152,10 +152,10 @@ const SHORT_WORD_MAX = 4;
  * hay sửa chính tả (tên không chứa chữ gõ) giữ nguyên.
  */
 export function isSubstringOnlyHit(name: string, typed: string): boolean {
-  const q = foldVietnamese(typed);
-  if (q.includes(' ') || q.length > SHORT_WORD_MAX) return false;
+  const word = foldVietnamese(typed);
+  if (word.includes(' ') || word.length > SHORT_WORD_MAX) return false;
   const folded = foldVietnamese(name);
-  return folded.includes(q) && !new RegExp(wordRegex(q)).test(folded);
+  return folded.includes(word) && !new RegExp(wordRegex(word)).test(folded);
 }
 
 /**

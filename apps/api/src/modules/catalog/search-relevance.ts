@@ -181,10 +181,9 @@ export function accentedWordRegex(phrase: string): string {
 }
 
 /** Hai cách đặt dấu đều đúng của oa, oe, uy ("khỏe"/"khoẻ", "hòa"/"hoà", "thủy"/"thuỷ"): [dấu ở chữ đầu, dấu ở chữ sau]. */
-const TONE_PLACEMENTS: ReadonlyArray<readonly [string, string]> = (
-  'òa:oà óa:oá ỏa:oả õa:oã ọa:oạ òe:oè óe:oé ỏe:oẻ õe:oẽ ọe:oẹ ùy:uỳ úy:uý ủy:uỷ ũy:uỹ ụy:uỵ'
-    .split(' ')
-    .map((pair) => pair.split(':') as [string, string])
+const TONE_PLACEMENTS: ReadonlyArray<readonly [string, string]> = ['oa', 'oe', 'uy'].flatMap(([first, second]) =>
+  // Huyền, sắc, hỏi, ngã, nặng ở dạng dấu rời; NFC ghép lại thành một chữ.
+  ['\u0300', '\u0301', '\u0309', '\u0303', '\u0323'].map((tone) => [`${first}${tone}${second}`.normalize('NFC'), `${first}${second}${tone}`.normalize('NFC')] as const),
 );
 
 function toneSpellings(word: string): string[] {
