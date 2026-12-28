@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   ensurePhone: vi.fn(),
   params: {} as { id?: string },
   auth: {
-    status: 'authenticated' as 'loading' | 'authenticated' | 'anonymous' | 'idle',
+    status: 'authenticated' as 'loading' | 'authenticated' | 'anonymous' | 'idle' | 'error',
     error: undefined as string | undefined,
     user: undefined as { referralCode?: string; phone?: string | null; zaloId?: string | null } | undefined,
   },
@@ -441,10 +441,51 @@ describe('GroupBuyPage — nhóm của mình và mời bạn (ENGAGE-9)', () => 
     expect(await screen.findByText('Bạn được mời vào nhóm này')).toBeInTheDocument();
     expect(mocks.getGroupBuy).toHaveBeenCalledWith('b');
     expect(screen.getAllByText('Sản phẩm b')).toHaveLength(1);
-    const buttons = screen.getAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ });
+    const buttons = screen.getAllByRole('button', { name: 'Đăng nhập để tham gia' });
     fireEvent.click(buttons[0]!);
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(mocks.joinGroupBuy).not.toHaveBeenCalled();
+  });
+
+  it('khách chạm "Tham gia" rồi đăng nhập được: tham gia luôn nhóm đó, không bắt chạm lần hai', async () => {
+    mocks.auth.status = 'idle';
+    mocks.login.mockImplementationOnce(async () => {
+      mocks.auth.status = 'authenticated';
+    });
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Tham gia mua chung/ }))[0]!);
+    await waitFor(() => expect(mocks.joinGroupBuy).toHaveBeenCalledWith('a'));
+  });
+
+  it('mất phiên, chạm "Mở nhóm ngay" rồi vào lại được: mở nhóm luôn cho món đó', async () => {
+    mocks.auth.status = 'error';
+    mocks.listGroupBuys.mockResolvedValue([]);
+    mocks.fetchGroupBuyStarterProducts.mockResolvedValue([{ id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true }]);
+    mocks.createGroupBuy.mockResolvedValue({ id: 'gb-1' });
+    mocks.login.mockImplementationOnce(async () => {
+      mocks.auth.status = 'authenticated';
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở nhóm ngay' }));
+    await waitFor(() => expect(mocks.createGroupBuy).toHaveBeenCalledWith('p1'));
+  });
+
+  it('đang khôi phục phiên (cả lúc đăng nhập từ thẻ mời): không bật ra nút trên từng món', async () => {
+    mocks.auth.status = 'loading';
+    mocks.listGroupBuys.mockResolvedValue([]);
+    mocks.fetchGroupBuyStarterProducts.mockResolvedValue([{ id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true }]);
+    renderPage();
+    expect(await screen.findByText('Món một')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mở nhóm ngay' })).toBeNull();
+  });
+
+  it('thẻ mời chờ kệ món về rồi mới vẽ, không bị kệ đẩy xuống dưới ngón tay', async () => {
+    mocks.auth.status = 'idle';
+    mocks.listGroupBuys.mockResolvedValue([]);
+    mocks.fetchGroupBuyStarterProducts.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(await screen.findByText('Chưa có nhóm mua chung nào')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đăng nhập' })).toBeNull();
   });
 
   it('nói rõ cơ chế: đủ người thì nhận mã giảm theo % của nhóm (mã giảm % trên biến thể khách mua, không phải số tiền cố định)', async () => {

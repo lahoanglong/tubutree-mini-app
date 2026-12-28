@@ -310,6 +310,16 @@ describe('/mua-chung — tham gia', () => {
     expect(logins[0]!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fmua-chung');
   });
 
+  it('khách chưa đăng nhập: khung chờ kệ món không chừa chỗ cho nút, để kệ về không co lại', async () => {
+    mocks.phase = 'guest';
+    mocks.list = [];
+    mocks.get.mockImplementation((path: string) => (path === '/group-buy' ? Promise.resolve(mocks.list) : new Promise(() => {})));
+    const c = await mount();
+    const items = Array.from(c.querySelectorAll('[data-testid="group-buy-starter-shelf-loading"] > div:last-child > div'));
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((el) => el.children.length === 1)).toBe(true);
+  });
+
   it('khách chưa đăng nhập: nút "Tham gia" sang đăng nhập rồi quay lại, không gửi tham gia (kể cả nhóm joined)', async () => {
     mocks.phase = 'guest';
     mocks.list = [GROUP('a'), GROUP('b', { joined: true })];

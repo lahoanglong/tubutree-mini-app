@@ -183,29 +183,35 @@ export default function GroupBuyPage() {
   };
   const join = async (id: string) => {
     if (!authed) {
-      if (useAuthStore.getState().status === 'loading') {
-        if (pendingJoin.current) return;
-        pendingJoin.current = id;
-        setWaitingJoinId(id);
-        void login().finally(() => {
-          pendingJoin.current = null;
-          if (!mounted.current) return;
-          setWaitingJoinId(null);
-          if (useAuthStore.getState().status === 'authenticated') void joinSignedIn(id);
-        });
-        return;
-      }
-      void login();
+      if (pendingJoin.current) return;
+      pendingJoin.current = id;
+      setWaitingJoinId(id);
+      void login().finally(() => {
+        pendingJoin.current = null;
+        if (!mounted.current) return;
+        setWaitingJoinId(null);
+        if (useAuthStore.getState().status === 'authenticated') void joinSignedIn(id);
+      });
       return;
     }
     await joinSignedIn(id);
   };
 
+  const pendingRoom = useRef(false);
   const startRoom = async (productId: string) => {
     if (!authed) {
-      void login();
+      if (pendingRoom.current) return;
+      pendingRoom.current = true;
+      void login().finally(() => {
+        pendingRoom.current = false;
+        if (mounted.current && useAuthStore.getState().status === 'authenticated') void startSignedIn(productId);
+      });
       return;
     }
+    await startSignedIn(productId);
+  };
+
+  const startSignedIn = async (productId: string) => {
     const current = useAuthStore.getState().user;
     if (current && isGuestUser(current)) {
       if (linking.current) return;
@@ -294,7 +300,7 @@ export default function GroupBuyPage() {
           {!invitedId && starters.length > 0 && (
             <MiniStarterShelf
               items={starters}
-              hideAction={phase === 'guest'}
+              hideAction={phase === 'guest' || phase === 'loading'}
               creatingId={createM.isPending ? (createM.variables as string) : null}
               onOpen={(slug) => navigate(`/product/${slug}`)}
               onStart={(productId) => void startRoom(productId)}
@@ -314,7 +320,7 @@ export default function GroupBuyPage() {
             <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-page)' }}>
               <MiniStarterShelf
                 items={starters}
-                hideAction={phase === 'guest'}
+                hideAction={phase === 'guest' || phase === 'loading'}
                 creatingId={createM.isPending ? (createM.variables as string) : null}
                 onOpen={(slug) => navigate(`/product/${slug}`)}
                 onStart={(productId) => void startRoom(productId)}
@@ -323,7 +329,7 @@ export default function GroupBuyPage() {
           )}
         </>
       )}
-      {phase === 'guest' && !invitedId && !isLoading && !isError && (
+      {phase === 'guest' && !invitedId && !isLoading && !isError && !startersQ.isLoading && (
         <GuestLinkCard title={fillCopy('groupBuy.guestTitle')} body={blocked ?? fillCopy('groupBuy.guestBody')} cta={fillCopy('login.cta')} onLogin={login} />
       )}
     </Page>

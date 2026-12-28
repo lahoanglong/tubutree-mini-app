@@ -326,7 +326,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             {!invitedId && (startersQ.isPending || starters.length > 0) && (
               <div className="mt-6">
                 {startersQ.isPending ? (
-                  <StarterShelfSkeleton />
+                  <StarterShelfSkeleton hideAction={phase === 'guest'} />
                 ) : (
                   <StarterShelf items={starters} hideAction={phase === 'guest'} startingIds={startingIds} onStart={startRoom} />
                 )}
@@ -377,7 +377,7 @@ function StarterShelfHead() {
 }
 
 /** Kệ mở nhóm đang tải (danh sách nhóm đã về rỗng, món bán chạy về sau): cùng khung, cùng đầu kệ và đủ ô như kệ thật. */
-function StarterShelfSkeleton() {
+function StarterShelfSkeleton({ hideAction }: { hideAction: boolean }) {
   return (
     <section aria-label="Mở nhóm Mua chung mới — Chọn món giá kho" aria-busy="true" data-testid="group-buy-starter-shelf-loading" className={STARTER_SHELF}>
       <StarterShelfHead />
@@ -391,7 +391,7 @@ function StarterShelfSkeleton() {
                 <Skeleton width="50%" height={12} />
               </div>
             </div>
-            <Skeleton height={44} />
+            {!hideAction && <Skeleton height={44} />}
           </div>
         ))}
       </div>
