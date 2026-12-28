@@ -62,7 +62,8 @@ export default function SubscriptionsPage() {
         </section>
         {noOpenSub && suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
 
-        {authed && subsQ.isError && !subsQ.data && (
+        {/* Kệ sản phẩm cũng lỗi thì khối lỗi của kệ nói thay, không chồng hai khối giống nhau. */}
+        {authed && subsQ.isError && !subsQ.data && !(products.isError && list.length === 0) && (
           <ErrorState variant="inline" message={getLoadErrorMessage(subsQ.error)} retrying={subsQ.isFetching} onRetry={() => subsQ.refetch()} />
         )}
 
@@ -81,7 +82,7 @@ export default function SubscriptionsPage() {
           ) : list.length === 0 ? (
             <EmptyState
               art="leaf"
-              heading="Xem toàn bộ danh mục sản phẩm"
+              heading="Chưa có sản phẩm đặt định kỳ"
               body="Mở chi tiết sản phẩm bất kỳ để chọn chu kỳ giao định kỳ."
               ctaLabel="Khám phá sản phẩm"
               onCta={() => goSmart('/browse?all=1')}
