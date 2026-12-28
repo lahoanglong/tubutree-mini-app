@@ -5,6 +5,8 @@
   padding: 0 var(--space-inset-page) var(--space-inset-card);
   background: var(--color-bg-surface);
 }
+/* Trang Tiết kiệm với Refill: hàng đã có đệm trang, thẻ đứng riêng không cần dải trắng. */
+.tubu-refill-landing-list .tubu-refill-offer { padding: 0; background: none; }
 .tubu-refill-offer-card {
   box-sizing: border-box;
   display: flex;

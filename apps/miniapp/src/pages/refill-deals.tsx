@@ -124,7 +124,7 @@ export default function RefillDealsPage() {
               <h2 id="refill-landing-list-title" style={SR_ONLY}>
                 {refillLandingCopy('listLabel', { n: rows.length })}
               </h2>
-              <ul style={LIST}>
+              <ul className="tubu-refill-landing-list" style={LIST}>
                 {rows.map((row, i) => (
                   <li key={row.key} data-refill-row={i} data-testid="refill-landing-row" style={{ minWidth: 0 }}>
                     {!compact && (
