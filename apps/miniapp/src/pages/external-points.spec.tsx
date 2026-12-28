@@ -850,7 +850,7 @@ describe('Trang Tích điểm đơn sàn', () => {
       page === 1
         ? {
             data: [
-              item('1', 'PENDING'),
+              item('1', 'PENDING', { channel: 'tiktok' }),
               item('2', 'PENDING', { expectedCreditAt: future }),
               item('3', 'CREDITED', { creditedAt: '2026-10-20T05:00:00.000Z' }),
               item('4', 'VOIDED'),
@@ -863,6 +863,7 @@ describe('Trang Tích điểm đơn sàn', () => {
     );
     renderPage();
     expect(await screen.findByText('Chờ giao hàng')).toBeInTheDocument();
+    expect(screen.getByText('TikTok Shop')).toBeInTheDocument();
     expect(screen.getByText('Chờ cộng điểm')).toBeInTheDocument();
     expect(screen.getByText(`Dự kiến ${formatDate(future)}`)).toBeInTheDocument();
     expect(screen.getByText('Đã cộng 20/10/2026')).toBeInTheDocument();

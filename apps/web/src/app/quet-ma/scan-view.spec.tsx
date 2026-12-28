@@ -628,7 +628,7 @@ describe('/quet-ma — đã đăng nhập: quét và tích điểm ngay trên we
   it('lịch sử: nhãn trạng thái, điểm, đang tìm đơn và phân trang', async () => {
     mocks.list = {
       data: [
-        { id: 'a', kind: 'SCAN', channel: 'Shopee', maskedCode: 'SPX***001', state: 'CREDITED', points: 300, expectedCreditAt: null, creditedAt: '2026-11-05T01:00:00Z', holdUntil: null, createdAt: '2026-10-20T00:00:00Z' },
+        { id: 'a', kind: 'SCAN', channel: 'tiktok', maskedCode: 'SPX***001', state: 'CREDITED', points: 300, expectedCreditAt: null, creditedAt: '2026-11-05T01:00:00Z', holdUntil: null, createdAt: '2026-10-20T00:00:00Z' },
         { id: 'b', kind: 'SCAN', channel: null, maskedCode: 'LZD***002', state: 'VOIDED', points: 50, expectedCreditAt: null, creditedAt: null, holdUntil: null, createdAt: '2026-10-21T00:00:00Z' },
       ],
       meta: { page: 1, limit: 10, total: 12 },
@@ -639,6 +639,7 @@ describe('/quet-ma — đã đăng nhập: quét và tích điểm ngay trên we
     expect(history.textContent).toContain('Đã cộng');
     expect(history.textContent).toContain('300 Điểm Xanh');
     expect(history.textContent).toContain(COPY.channelFallback);
+    expect(history.textContent).toContain('TikTok Shop');
     expect(history.textContent).toContain('Đã huỷ');
     expect(history.querySelector('[data-testid="claim-searching"]')?.textContent).toContain('TTS***003');
     expect(history.textContent).toContain('Trang 1/2');
