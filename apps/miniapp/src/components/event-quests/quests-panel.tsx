@@ -127,7 +127,7 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
   });
   return (
     <section aria-label={questsCopy.title} style={taskCard}>
-      <Heading variant="title-sm">{questsCopy.title}</Heading>
+      <Heading variant="title-sm" font="ui">{questsCopy.title}</Heading>
       <Text variant="caption" tone="secondary">
         {todayLine(me, live.dailyBonusCap)}
       </Text>

@@ -91,7 +91,7 @@ function GiftGlyph() {
 }
 
 /** Ảnh sản phẩm của quà hiện vật: tải lười, ảnh lỗi thì thử ảnh gốc rồi rơi về hộp quà vẽ sẵn. Có `ring` là ô tròn trên vòng, không thì ô vuông rộng `px`. */
-export function PrizeThumb({ url, ring, px = 48 }: { url?: string | null; ring?: string; px?: number }) {
+export function PrizeThumb({ url, ring, px = 48, loading = 'lazy' }: { url?: string | null; ring?: string; px?: number; loading?: 'lazy' | 'eager' }) {
   const [broken, setBroken] = useState(false);
   const { img, fallBack } = useSizedImage(url, px * 2);
   return (
@@ -115,7 +115,7 @@ export function PrizeThumb({ url, ring, px = 48 }: { url?: string | null; ring?:
           srcSet={img.srcSet}
           sizes={`${px / 16}rem`}
           alt=""
-          loading="lazy"
+          loading={loading}
           decoding="async"
           draggable={false}
           onError={() => {

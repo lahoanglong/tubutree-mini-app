@@ -26,8 +26,8 @@ export function MissionList({
   const p = taskProgress(tasks);
   return (
     <section aria-label={wheelTaskCopy.title} style={taskCard}>
-      <div className="flex items-center justify-between">
-        <Heading variant="title-sm">{wheelTaskCopy.title}</Heading>
+      <div className="flex items-center" style={{ justifyContent: 'space-between' }}>
+        <Heading variant="title-sm" font="ui">{wheelTaskCopy.title}</Heading>
         <Text variant="caption" tone="secondary" numeric>
           {p.text}
         </Text>
@@ -64,7 +64,7 @@ export function StoreReviewCard({ onCopy }: { onCopy: () => unknown }) {
     <section aria-label={wheelTaskCopy.mapsTitle} className="flex" style={{ ...taskCard, gap: '.75rem' }}>
       <TaskLogo channel="maps" />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <Heading variant="title-sm">{wheelTaskCopy.mapsTitle}</Heading>
+        <Heading variant="title-sm" font="ui">{wheelTaskCopy.mapsTitle}</Heading>
         <Text as="p" variant="body-sm" tone="secondary" style={{ marginTop: '.25rem' }}>
           {wheelTaskCopy.mapsNote}
         </Text>

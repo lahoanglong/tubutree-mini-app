@@ -23,7 +23,7 @@ export function GiftBag({
 }) {
   return (
     <section aria-label="Túi quà của tôi" style={taskCard}>
-      <Heading variant="title-sm">Túi quà của tôi</Heading>
+      <Heading variant="title-sm" font="ui">Túi quà của tôi</Heading>
       {note && <p role="status" style={{ marginTop: '.25rem', color: 'var(--color-text-secondary)' }}>{note}</p>}
       <ul style={plainList}>
         {gifts.map((g) => {

@@ -32,7 +32,7 @@ export function PrizeGrid({ state, onOpen }: { state: Pick<WheelState, 'prizes' 
   if (tiles.length === 0) return null;
   return (
     <section aria-label={wheelTaskCopy.prizes} style={taskCard}>
-      <Heading variant="title-sm">{wheelTaskCopy.prizes}</Heading>
+      <Heading variant="title-sm" font="ui">{wheelTaskCopy.prizes}</Heading>
       <ul style={{ ...plainList, marginTop: '.75rem', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '.75rem' }}>
         {tiles.map((t, i) => (
           <li key={t.label}>

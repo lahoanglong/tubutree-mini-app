@@ -77,7 +77,7 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
   it('nhiệm vụ thêm của sự kiện dùng cùng logo và cùng cách rút tên', () => {
     const q = { platform: 'zalo', title: 'Quan tâm Zalo OA Tubu Tree', reward: 2, kind: 'ZALO_OA', done: 0, max: 1 } as const;
     expect(questTask(q)).toEqual({ channel: 'zalo', name: 'Tubu Tree', reward: '+2' });
-    expect(questTask({ ...q, platform: 'other', kind: 'INVITE', title: 'Mời bạn mới', max: 3, done: 1 })).toMatchObject({ channel: 'invite', name: 'Mời bạn mới · 1/3' });
+    expect(questTask({ ...q, platform: 'other', kind: 'INVITE', title: 'Mời bạn mới vào quay cùng', max: 3, done: 1 })).toMatchObject({ channel: 'invite', name: 'Mời bạn mới · 1/3' });
     expect(questTask({ ...q, platform: 'other', kind: 'SHARE_WIN', title: 'Chia sẻ quà vừa trúng' })).toMatchObject({ channel: 'share', name: 'Chia sẻ quà vừa trúng' });
   });
 

@@ -102,7 +102,7 @@ export function WinArt({ imageUrl, theme, glyph }: { imageUrl?: string | null; t
         className="flex items-center justify-center"
         style={{ ...LAYER, top: '2.25rem', boxSizing: 'border-box', borderRadius: '1rem', background: ART.white, padding: '.5rem' }}
       >
-        {!imageUrl && glyph ? glyph : <PrizeThumb url={imageUrl} px={112} />}
+        {!imageUrl && glyph ? glyph : <PrizeThumb url={imageUrl} px={112} loading="eager" />}
       </div>
       <svg ref={body} viewBox="0 0 120 120" data-testid="win-box" style={{ ...BOX, transformOrigin: '50% 95%' }}>
         <rect x="14" y="46" width="92" height="68" rx="6" fill={ART.ticketBg} />

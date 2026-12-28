@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'zmp-ui';
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
@@ -36,6 +37,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { notify } = useNotify();
+  const [dropping, setDropping] = useState(false);
   const { data } = useQuery<CartEventGift>({ queryKey: ['event-wheel', 'cart-gift'], queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift') });
   const gift = data?.gift;
   if (!gift)
@@ -64,13 +66,17 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
           action: wheelTaskCopy.dropGift,
           sub: null,
         }}
-        onChange={() => void run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false }))}
+        busy={dropping}
+        onChange={() => {
+          setDropping(true);
+          void run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false })).finally(() => setDropping(false));
+        }}
       />
       <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftShipLine(subtotal, gift, formatVnd)}</p>
       {cart &&
         subtotal < gift.freeshipThresholdVnd &&
         data.suggestions.map((s) => (
-          <div key={s.variationId} className={row} style={top3}>
+          <div key={s.variationId} className={row} style={{ ...top3, padding: inGroup ? '0 .75rem' : 0 }}>
             <span style={text}>
               {s.name}
               <small style={sub}>{formatVnd(s.price)}</small>

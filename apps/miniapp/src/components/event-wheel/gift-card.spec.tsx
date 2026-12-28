@@ -42,6 +42,15 @@ describe('Quà 0đ ở giỏ và thanh toán (Mini App)', () => {
     expect(screen.getByRole('button', { name: 'Bỏ quà' })).not.toHaveAttribute('aria-haspopup');
   });
 
+  it('chạm "Bỏ quà" hai lần khi máy chủ chưa trả lời: chỉ gửi một lệnh', async () => {
+    m.post.mockReturnValue(new Promise(() => undefined));
+    show({ cart: true, subtotal: 150_000 });
+    const drop = await screen.findByRole('button', { name: 'Bỏ quà' });
+    await act(async () => fireEvent.click(drop));
+    await act(async () => fireEvent.click(drop));
+    expect(m.post).toHaveBeenCalledTimes(1);
+  });
+
   it('giỏ dưới 199k: thẻ quà, câu mua thêm, ba gợi ý một chạm', async () => {
     show({ cart: true, subtotal: 150_000 });
     expect(await screen.findByText('Quà vòng quay')).toBeInTheDocument();

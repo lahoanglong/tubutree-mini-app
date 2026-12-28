@@ -93,6 +93,17 @@ describe('Giỏ Mini App: quà vòng quay khi cờ vòng quay tắt', () => {
     expect(container.querySelectorAll('[aria-label="Quà tặng sự kiện"]')).toHaveLength(1);
   });
 
+  it('giỏ lẫn hàng đối tác: quà nằm ở nhóm Tubu Tree, không ở nhóm đối tác, chỉ một thẻ', async () => {
+    const partner = { ...LINE, id: 'i2', variationId: 'v2', productName: 'Mật ong rừng', fulfiller: { kind: 'MERCHANT', storefrontId: 'shop-1', name: 'Gian đối tác' } };
+    mocks.getCart.mockResolvedValue(cartOf([partner, LINE]));
+    serveGift(GIFT);
+    const { container } = renderPage();
+    const group = (await screen.findByLabelText('Quà tặng sự kiện')).closest('.tubu-cart-group');
+    expect(group).toHaveTextContent('Xà bông thảo mộc');
+    expect(group).not.toHaveTextContent('Mật ong rừng');
+    expect(container.querySelectorAll('[aria-label="Quà tặng sự kiện"]')).toHaveLength(1);
+  });
+
   it('giỏ chỉ có quà: vẫn đặt đơn nhận quà được', async () => {
     mocks.getCart.mockResolvedValue(cartOf([]));
     serveGift(GIFT);

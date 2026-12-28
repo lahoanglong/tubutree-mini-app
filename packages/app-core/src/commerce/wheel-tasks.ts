@@ -200,7 +200,8 @@ export function questTask(q: Pick<EventQuest, 'platform' | 'title' | 'reward' | 
   const channel = CODE_CHANNEL[q.platform.toUpperCase()];
   const own: WheelOwnTask = q.kind === 'INVITE' ? 'invite' : q.kind === 'SHARE_WIN' ? 'share' : 'other';
   const name = channel ? shorten(q.title, WHEEL_CHANNELS[channel].label) : q.title;
-  return { channel: channel ?? own, name: q.kind === 'INVITE' ? `${name} · ${q.done}/${q.max}` : name, reward: `+${q.reward}` };
+  // Tên cố định: tên dài của nhiệm vụ mời bạn bị cắt ở 360px thì mất đúng số bạn đã mời.
+  return { channel: channel ?? own, name: q.kind === 'INVITE' ? `Mời bạn mới · ${q.done}/${q.max}` : name, reward: `+${q.reward}` };
 }
 
 const MAPS_STORE_URL = 'https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA';

@@ -154,6 +154,7 @@ describe('Hộp quà khi trúng (Mini App)', () => {
     const box = await win();
     const [lid, photo] = ['win-lid', 'win-photo'].map((id) => within(box).getByTestId(id));
     expect(photo!.querySelector('img')).toHaveAttribute('src', expect.stringContaining('nuoc-giat.jpg'));
+    expect(photo!.querySelector('img')).toHaveAttribute('loading', 'eager');
     expect(played).toEqual(expect.arrayContaining([lid, photo]));
   });
 
