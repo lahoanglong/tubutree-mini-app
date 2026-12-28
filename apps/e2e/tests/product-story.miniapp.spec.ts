@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type MockApi } from './support/mock-api';
 import { blockingViolations, runAxe, staleBaseline } from './support/axe';
-import { fivePartStory, mockStoryHome, STORY_CARDS, storyDetail } from './support/story-mocks';
+import { fivePartStory, mockStoryHome, serveStoryPhotos, STORY_CARDS, storyDetail } from './support/story-mocks';
 
 /**
  * Mini App: khối câu chuyện 5 phần ở trang chi tiết. API mock toàn bộ. Mỗi phần một hàng: ảnh trái, tiêu đề và câu bên phải; thiếu một phần thì ẩn cả khối.
@@ -13,6 +13,7 @@ const noHorizontalScroll = (page: Page) => page.evaluate(() => document.document
 
 async function openStory(page: Page, api: MockApi, stock?: number) {
   mockStoryHome(api, stock);
+  await serveStoryPhotos(page);
   await page.goto(`/product/${SLUG}`);
   const story = page.getByTestId('product-story');
   await expect(story).toBeVisible({ timeout: 20_000 });
@@ -53,6 +54,16 @@ test.describe('Mini 375px', () => {
     api.get('/products/:slug', { ...storyDetail(SLUG)!, storyConfig: fivePartStory({ drop: 1 }) });
     await page.goto(`/product/${SLUG}`);
     await expect(page.getByTestId('sticky-bar').getByRole('button', { name: 'Thêm vào giỏ' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('product-story')).toHaveCount(0);
+  });
+
+  test('một ảnh không mở được: ẩn cả khối', async ({ page, api }) => {
+    mockStoryHome(api);
+    await serveStoryPhotos(page);
+    await page.route('https://cdn.test/use.jpg', (r) => r.fulfill({ status: 404, body: '' }));
+    await page.goto(`/product/${SLUG}`);
+    await expect(page.getByTestId('sticky-bar').getByRole('button', { name: 'Thêm vào giỏ' })).toBeVisible({ timeout: 20_000 });
+    for (let i = 0; i < 8; i++) await page.evaluate(() => window.scrollBy(0, 400));
     await expect(page.getByTestId('product-story')).toHaveCount(0);
   });
 

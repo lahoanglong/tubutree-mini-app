@@ -21,6 +21,8 @@ export interface ProductStoryShowcaseProps {
   buyDisabled?: boolean;
   /** Câu chuyện để vẽ: `resolveStoryConfig(product)` ở trang khách, bản đang soạn ở Admin. Null hoặc thiếu phần thì không vẽ gì. */
   config: ProductStoryConfig | null;
+  /** Một ảnh hỏng hẳn (đã thử cả bản gốc): trang sản phẩm ẩn cả khối. Không truyền (Reel đang mở, xem thử ở Admin) thì phần đó hiện ô thay thế. */
+  onPhotoError?: () => void;
   /** Khung 100dvh dạng Reel, có nút đóng và thanh mua ghim đáy. */
   fullscreen?: boolean;
   onClose?: () => void;
@@ -40,23 +42,28 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tab
 const FRAME_PHONE = 150;
 const FRAME_DESKTOP = 210;
 
-function StoryPhoto({ part, brand }: { part: StoryPartView; brand: string }) {
+function StoryPhoto({ part, brand, onError }: { part: StoryPartView; brand: string; onError?: () => void }) {
   const src = servedImageUrl(part.photoUrl);
   const wide = photoWidth(part.crop, FRAME_DESKTOP);
   const { img, fallBack } = useSizedImage(src, wide, `(min-width: 64rem) ${wide}px, ${photoWidth(part.crop, FRAME_PHONE)}px`);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const ref = useRef<HTMLImageElement>(null);
+  const fail = () => {
+    if (fallBack()) return;
+    setFailedSrc(src);
+    onError?.();
+  };
   // Ảnh trong HTML dựng sẵn có thể đã lỗi trước khi React hydrate; sự kiện lỗi đó không phát lại.
   useEffect(() => {
     const el = ref.current;
-    if (el?.complete && el.naturalWidth === 0 && el.currentSrc && !fallBack()) setFailedSrc(src);
+    if (el?.complete && el.naturalWidth === 0 && el.currentSrc) fail();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
   return (
     <span className="tubu-story-photo">
       {img && failedSrc !== src ? (
         // eslint-disable-next-line @next/next/no-img-element -- ảnh cắt theo vùng, cỡ đã đổi qua API
-        <img ref={ref} src={img.src} srcSet={img.srcSet} sizes={img.sizes} alt="" loading="lazy" decoding="async" style={photoStyle(part.crop)} onError={() => fallBack() || setFailedSrc(src)} />
+        <img ref={ref} src={img.src} srcSet={img.srcSet} sizes={img.sizes} alt="" loading="lazy" decoding="async" style={photoStyle(part.crop)} onError={fail} />
       ) : (
         <ProductImageFallback brand={brand} compact />
       )}
@@ -64,7 +71,7 @@ function StoryPhoto({ part, brand }: { part: StoryPartView; brand: string }) {
   );
 }
 
-export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabled = false, config, fullscreen = false, onClose, reel = false, addPrice, onNext, position }: ProductStoryShowcaseProps) {
+export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabled = false, config, onPhotoError, fullscreen = false, onClose, reel = false, addPrice, onNext, position }: ProductStoryShowcaseProps) {
   const parts = useMemo(() => storyParts(config), [config]);
   const addPress = usePressLock(onAddToCart);
   const buyPress = usePressLock(onBuyNow);
@@ -112,7 +119,7 @@ export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabl
     <ol className="tubu-story-parts">
       {parts.map((p) => (
         <li key={p.part} data-testid="story-step-card" data-part={p.part} className="tubu-story-part">
-          <StoryPhoto part={p} brand={product.brand} />
+          <StoryPhoto part={p} brand={product.brand} onError={onPhotoError} />
           <div className="tubu-story-part-text">
             <h3 className="tubu-story-part-title">{p.heading}</h3>
             <p className="tubu-story-part-body">{p.body}</p>

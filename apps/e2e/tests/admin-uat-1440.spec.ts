@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { createHmac } from 'crypto';
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { serveStoryPhotos } from './support/story-mocks';
 
 /**
  * UAT quản trị 1440x900: đóng vai ADMIN bấm thật qua Sản phẩm + Story Studio, Đơn hàng, Học viện, Giờ vàng, Mã giảm giá, Người dùng và Cộng đồng,
@@ -268,6 +269,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
   test('1. Sản phẩm + Story Studio: tìm, sửa, soạn 5 phần, AI, lưu, trang web hiện dải câu chuyện', async ({ page, request }) => {
     test.setTimeout(180_000);
     const w = watch(page);
+    await serveStoryPhotos(page);
     await openAdmin(page);
     await gotoNav(page, 'Sản phẩm');
     await expect(page.getByRole('heading', { name: 'Sản phẩm', exact: true })).toBeVisible();
@@ -345,6 +347,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     // Trang sản phẩm web hiện dải câu chuyện với chữ vừa lưu.
     const pdp = await page.context().newPage();
     const pdpErrors = watch(pdp);
+    await serveStoryPhotos(pdp);
     await pdp.goto(`/san-pham/${PRODUCT.slug}`);
     const story = pdp.locator('[data-section="pdp-story"]').locator('visible=true');
     await expect(story).toHaveCount(1);

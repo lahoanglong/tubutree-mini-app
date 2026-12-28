@@ -3,6 +3,7 @@ import { act } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import type { CategoryOption, ProductDetail } from '@/lib/product-categories';
 import { AdminToastProvider } from './admin-toast';
 import { ProductEditDrawer } from './product-edit-drawer';
@@ -197,10 +198,10 @@ describe('ProductEditDrawer: câu chuyện sản phẩm', () => {
   const withData = () =>
     product({ slug: 'dau-goi', ingredients: [{ name: 'Bồ kết', benefit: 'Làm sạch dịu nhẹ' }], variations: [{ id: 'v1', name: '300ml' }, { id: 'v2', name: '500ml' }] });
 
-  it('tự sinh rồi Lưu chỉ gửi storyConfig', async () => {
+  it('soạn một phần rồi Lưu chỉ gửi storyConfig', async () => {
     const { m } = mount({ server: withData() });
     await flush();
-    click(byText(document.body, 'button', 'Tự sinh Story'));
+    typeInto(document.querySelector<HTMLInputElement>('input[aria-label="Câu của phần Món là gì"]')!, 'Dầu gội bồ kết.');
     expect(saveBtn().disabled).toBe(false);
     click(saveBtn());
     await flush();
@@ -219,14 +220,28 @@ describe('ProductEditDrawer: câu chuyện sản phẩm', () => {
     expect(patches(m)[0]).not.toHaveProperty('storyConfig');
   });
 
-  it('dùng kịch bản mẫu gửi storyConfig null để xoá cấu hình đã lưu', async () => {
+  it('Xoá câu chuyện gửi storyConfig null để xoá cấu hình đã lưu', async () => {
     const saved = { version: 1, enabled: true, scenes: [] };
     const { m } = mount({ server: { ...withData(), storyConfig: saved as never } });
     await flush();
-    click(byText(document.body, 'button', 'Dùng kịch bản mẫu'));
+    click(byText(document.body, 'button', 'Xoá câu chuyện'));
     click(saveBtn());
     await flush();
     expect(patches(m)[0]).toEqual({ storyConfig: null });
+  });
+
+  it('câu chuyện dùng ô ảnh của món: mở ra không tính là đã sửa; đổi ảnh thì Lưu gửi kèm câu chuyện, ảnh ở dạng đường dẫn đã lưu', async () => {
+    const saved = fivePartStory();
+    if (saved.scenes[0]!.kind === 'ingredient_assembly') saved.scenes[0]!.steps[0]!.photoUrl = '/public-image/product/p1/0?v=0123456789abcdef';
+    const { m } = mount({ server: { ...withData(), images: ['https://cdn.test/a.jpg'], storyConfig: saved } });
+    await flush();
+    expect(saveBtn().disabled).toBe(true);
+    typeInto(document.querySelector<HTMLInputElement>('input[value="https://cdn.test/a.jpg"]')!, 'https://cdn.test/b.jpg');
+    click(saveBtn());
+    await flush();
+    const sent = patches(m)[0];
+    expect(Object.keys(sent).sort()).toEqual(['images', 'storyConfig']);
+    expect(sent.storyConfig.scenes[0].steps[0].photoUrl).toBe('/public-image/product/p1/0?v=0123456789abcdef');
   });
 
   it('cấu hình sai chặn nút Lưu', async () => {

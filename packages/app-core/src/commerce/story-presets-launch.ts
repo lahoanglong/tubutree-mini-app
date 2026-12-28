@@ -199,7 +199,7 @@ export const FIVE_PART_STORIES: Record<string, ProductStoryConfig> = {
     ['Gạo lứt mầm, yến mạch, mè đen, bột lúa mì, mật mía, muối hầm.', [cdn('2-25/2025/5/30/1fcd0d404106bca6c10ae1300cf2a806de94369d'), 46, 47, 40]],
     ['Mở ra ăn liền. Ăn chưa hết thì đậy kín.', [cdn('2-25/2025/9/25/d4c1e051e7bf8c65e83187709b157aa618d466f5'), 32, 12, 50]],
     [shelfLife('Túi 150g, 300g và hộp thiếc 210g', 6), [cdn('2-25/2025/9/25/9562bad7c028de8f82eea809380982c7a6d7f539'), 8, 25, 78]],
-    ['Hợp để ăn xế, mang đi làm, đi học. Bánh có mè và lúa mì.', [cdn('2-25/2025/5/30/5e66967d1e94cd59884e4b57ba632a111e8547da'), 43, 38, 34]],
+    ['Hợp để ăn xế, mang đi làm. Bánh có hạt, mè và lúa mì.', [cdn('2-25/2025/5/30/5e66967d1e94cd59884e4b57ba632a111e8547da'), 43, 38, 34]],
   ),
   'ca-phe-sau-rieng-thom-beo-durica-le-plateau-hop-g-x-10-goi': story(
     ['Cà phê hoà tan vị sầu riêng, uống nóng hay đá đều được.', [cdn('2-25/2025/9/25/13f5a36c03bcf3ca6fd77e46f638e72345420d95'), 28, 27, 58]],

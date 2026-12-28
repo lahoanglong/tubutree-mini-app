@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
 import { blockingViolations, runAxe } from './support/axe';
+import { serveStoryPhotos } from './support/story-mocks';
 
 /**
  * Web khách: khối câu chuyện 5 phần ở trang sản phẩm. Phần server của Next gọi API thật nên spec dùng món mẫu của seed (dầu gội Pơ Lang, có cấu hình 5 phần
@@ -34,6 +35,7 @@ async function openStory(page: Page, api: MockApi, request: APIRequestContext, w
   test.skip(!p, 'DB e2e chưa có sản phẩm mẫu của seed');
   expect(p!.storyConfig, 'seed có câu chuyện 5 phần cho món mẫu').toBeTruthy();
   mockPdp(api, p!);
+  await serveStoryPhotos(page);
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`/san-pham/${SLUG}`);
   const story = page.locator('[data-section="pdp-story"]');

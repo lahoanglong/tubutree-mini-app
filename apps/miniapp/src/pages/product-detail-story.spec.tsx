@@ -1,5 +1,5 @@
 import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -128,6 +128,15 @@ describe('ProductDetailPage — câu chuyện sản phẩm', () => {
     mocks.fetchProduct.mockResolvedValue(product({ storyConfig: fivePartStory({ drop: 1 }) }));
     renderPdp();
     await screen.findByText('Cà phê Arabica');
+    expect(screen.queryByTestId('product-story')).toBeNull();
+    expect(document.querySelector('[data-pdp-block="story"]')).toBeNull();
+  });
+
+  it('một ảnh hỏng hẳn: ẩn cả khối, không hiện nửa vời', async () => {
+    mocks.fetchProduct.mockResolvedValue(product({ storyConfig: OWN_STORY }));
+    renderPdp();
+    const story = await screen.findByTestId('product-story');
+    fireEvent.error(story.querySelector('img')!);
     expect(screen.queryByTestId('product-story')).toBeNull();
     expect(document.querySelector('[data-pdp-block="story"]')).toBeNull();
   });

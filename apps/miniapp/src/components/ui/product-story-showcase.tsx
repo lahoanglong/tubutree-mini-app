@@ -22,6 +22,8 @@ export interface ProductStoryShowcaseProps {
   buyDisabled?: boolean;
   /** Câu chuyện để vẽ: `resolveStoryConfig(product)` ở trang khách, bản đang soạn ở Admin. Null hoặc thiếu phần thì không vẽ gì. */
   config: ProductStoryConfig | null;
+  /** Một ảnh hỏng hẳn (đã thử cả bản gốc): trang sản phẩm ẩn cả khối. Không truyền (Reel đang mở, xem thử ở Admin) thì phần đó hiện ô thay thế. */
+  onPhotoError?: () => void;
   /** true: khung 100dvh dạng Reel, có thanh mua ghim đáy. */
   fullscreen?: boolean;
   onClose?: () => void;
@@ -38,14 +40,19 @@ export interface ProductStoryShowcaseProps {
 /** Bề rộng khung ảnh của một phần (CSS px), xem `.tubu-story-part` trong story.css. */
 const FRAME = 150;
 
-function StoryPhoto({ part, brand }: { part: StoryPartView; brand: string }) {
+function StoryPhoto({ part, brand, onError }: { part: StoryPartView; brand: string; onError?: () => void }) {
   const src = servedImageUrl(part.photoUrl);
   const { img, fallBack } = useSizedImage(src, photoWidth(part.crop, FRAME));
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const fail = () => {
+    if (fallBack()) return;
+    setFailedSrc(src);
+    onError?.();
+  };
   return (
     <span className="tubu-story-photo">
       {img && failedSrc !== src ? (
-        <img src={img.src} srcSet={img.srcSet} alt="" loading="lazy" decoding="async" style={photoStyle(part.crop)} onError={() => fallBack() || setFailedSrc(src)} />
+        <img src={img.src} srcSet={img.srcSet} alt="" loading="lazy" decoding="async" style={photoStyle(part.crop)} onError={fail} />
       ) : (
         <ProductImageFallback brand={brand} compact />
       )}
@@ -162,7 +169,7 @@ export function ProductStoryShowcase(props: ProductStoryShowcaseProps): JSX.Elem
       <ol className="tubu-story-parts">
         {parts.map((p) => (
           <li key={p.part} data-testid="story-step-card" data-part={p.part} className="tubu-story-part">
-            <StoryPhoto part={p} brand={product.brand} />
+            <StoryPhoto part={p} brand={product.brand} onError={props.onPhotoError} />
             <div className="tubu-story-part-text">
               <h3 className="tubu-story-part-title">{p.heading}</h3>
               <p className="tubu-story-part-body">{p.body}</p>

@@ -404,6 +404,7 @@ export default function ProductDetailPage() {
   });
   // Null khi câu chuyện chưa đủ 5 phần: trang không có khối nào.
   const story = useMemo(() => (product.data ? resolveStoryConfig(product.data) : null), [product.data]);
+  const [brokenStory, setBrokenStory] = useState<typeof story>(null);
   // Dòng Đến từ, Cách dùng, Bảo quản đọc lại mô tả (parseRichText): ghi nhớ theo dữ liệu, không đọc lại mỗi lần chọn phân loại hay đổi số lượng.
   const originView = useMemo(() => {
     const d = product.data;
@@ -1813,11 +1814,11 @@ export default function ProductDetailPage() {
 
       <RelatedGuides productSlug={p.slug} />
 
-      {/* Dải câu chuyện chỉ khi sản phẩm có câu chuyện riêng đang bật (kịch bản mẫu hay tự sinh lặp lại khối Thành phần). Nút mua nằm ở thanh dưới nên dải không có nút/khung toàn màn riêng. */}
-      {story && (
+      {/* Khối câu chuyện chỉ khi đủ 5 phần và cả 5 ảnh mở được. Nút mua nằm ở thanh dưới nên khối không có nút hay khung toàn màn riêng. */}
+      {story && story !== brokenStory && (
         <div data-pdp-block="story">
           <Suspense fallback={null}>
-            <ProductStoryShowcase product={p} config={story} />
+            <ProductStoryShowcase product={p} config={story} onPhotoError={() => setBrokenStory(story)} />
           </Suspense>
         </div>
       )}

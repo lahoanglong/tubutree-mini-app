@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ProductDetail as CoreProductDetail } from '@tubutree/app-core/api/catalog';
 import type { ProductStoryConfig } from '@tubutree/shared-types';
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
@@ -34,7 +34,10 @@ export function PdpStoryBand({ product, config, storyV2, highlightBenefit }: { p
     [storyV2, full, selection?.selectedId, shownEcoKinds],
   );
 
-  if (!config && !v2) return null;
+  const [brokenConfig, setBrokenConfig] = useState<ProductStoryConfig | null>(null);
+  const shown = config === brokenConfig ? null : config;
+
+  if (!shown && !v2) return null;
   return (
     <section
       data-testid="pdp-story"
@@ -42,7 +45,7 @@ export function PdpStoryBand({ product, config, storyV2, highlightBenefit }: { p
       data-pdp-block="story"
       className={`${pdpBand} min-w-0 md:rounded-card md:bg-[var(--color-bg-surface)] md:p-6`}
     >
-      {config ? <ProductStoryShowcase product={full} config={config} /> : null}
+      {shown ? <ProductStoryShowcase product={full} config={shown} onPhotoError={() => setBrokenConfig(shown)} /> : null}
       {v2 ? <StoryScenesV2 view={v2} /> : null}
     </section>
   );

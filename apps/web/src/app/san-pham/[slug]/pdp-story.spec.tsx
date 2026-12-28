@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
 import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
@@ -60,6 +61,12 @@ describe('PdpStory', () => {
     const own = { ...PRODUCT, storyConfig: null, slug, images } as unknown as ProductDetail;
     expect((await mount(own)).querySelectorAll('[data-testid="story-step-card"]')).toHaveLength(5);
     expect((await mount({ ...own, images: images.slice(1) } as ProductDetail)).querySelector('[data-testid="pdp-story"]')).toBeNull();
+  });
+
+  it('một ảnh hỏng hẳn: ẩn cả khối, không để lại khung trống', async () => {
+    const c = await mount(PRODUCT);
+    act(() => void c.querySelector('[data-testid="story-step-card"] img')!.dispatchEvent(new Event('error')));
+    expect(c.querySelector('[data-testid="pdp-story"]')).toBeNull();
   });
 
   it('không có nút "Xem câu chuyện sản phẩm" mở lại cùng nội dung dưới dải, và không dựng khung toàn màn (dải đã kể đủ các chương ngay trên trang)', async () => {
