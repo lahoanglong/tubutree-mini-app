@@ -12,6 +12,8 @@ import { parseVnContactPhone, parseVnPhoneInput } from '@tubutree/app-core/phone
 import { maskOrderZaloPhone } from '@tubutree/app-core/order-zalo';
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
+import { checkoutEtaLabel, etaSchedule } from '@tubutree/app-core/shipping-eta';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
 import { EmptyState } from '@/components/mini/empty-state';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
@@ -25,6 +27,7 @@ import { GuestField } from '@/components/checkout/guest-field';
 import { DesktopLines, MobileItems, NO_LINE_FIX, RECALC_DIM, Row, type CheckoutLineView } from '@/components/checkout/checkout-lines';
 import { OrderConsent } from '@/components/order-consent';
 import { OrderZaloConsentRow } from '@/components/checkout/order-zalo';
+import { CheckoutTrust } from '@/components/checkout/trust-strip';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { CheckMark, miniCheckbox, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
@@ -497,6 +500,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const qtyTier = money ? quantityTierDiscountOf(money) : 0;
   const otherDiscount = money?.discount ?? 0;
   const recalculating = (quoteQ.isFetching && !quoteFresh) || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
+  const etaLabel = checkoutEtaLabel(publicConfig.shippingEta, (quote?.shipments ?? []).map((s) => s.fulfiller.kind), undefined, etaSchedule(publicConfig), geo.province);
+  const trustStrip = checkoutTrustStrip({ enabled: publicConfig.checkoutTrustStrip, returnWindowDays: publicConfig.returnWindowDays, hotline: publicConfig.support?.hotline });
   const fee = quote ? quote.shippingFee : (estimate?.fee ?? null);
   const total = quote ? quote.total : (estimate?.total ?? null);
   const totalText = total !== null ? formatVnd(total) : fillCopy('checkout.totalPending');
@@ -818,6 +823,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
             {qtyTier > 0 && <Row label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(qtyTier)}`} green />}
             {otherDiscount > 0 && <Row label="Giảm giá" value={`-${formatVnd(otherDiscount)}`} green />}
             <Row label="Phí vận chuyển" value={shipText} valueGreen={fee === 0} dim={recalculating} />
+            {/* `address` rỗng: khách đang sửa nơi giao, báo giá còn trên màn là của nơi cũ. */}
+            {quote && address && etaLabel && <Row label="Giao dự kiến" value={etaLabel} dim={recalculating} />}
             {giftSummary && <GiftTrialRow summary={giftSummary} showLocked={false} onChoose={setGift} busy={busy} />}
           </div>
           <div className="mt-3 flex justify-between border-t border-[var(--color-border-subtle)] pt-3 font-bold text-[color:var(--color-text-primary)]">
@@ -826,6 +833,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
               {totalText}
             </span>
           </div>
+          <CheckoutTrust vatNote={checkoutPriceVatNote()} strip={trustStrip} className="" />
           {(quoteWaiting || (quoteQ.isError && !recalculating)) && !zoneMessage && (
             <p className={`mt-2 ${ui.error}`}>
               {quoteQ.error instanceof ApiError && quoteQ.error.status === 400 ? actionErrorText(quoteQ.error) : guestCopy('quoteFailed')}{' '}
