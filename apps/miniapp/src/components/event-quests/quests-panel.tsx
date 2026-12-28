@@ -119,6 +119,11 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
       <Text variant="caption" tone="secondary">
         {todayLine(me, live.dailyBonusCap)}
       </Text>
+      {live.quests.some((q) => q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) && questAction(q, 0).kind === 'open') && (
+        <Text as="p" variant="caption" tone="secondary">
+          {wheelTaskCopy.copyNote}
+        </Text>
+      )}
       <TaskList
         items={live.quests.map((q) => {
           const a = questAction(q, Date.now() - loadedAt.current);

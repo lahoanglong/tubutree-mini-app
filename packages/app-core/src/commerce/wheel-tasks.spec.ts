@@ -50,7 +50,9 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
   it('việc trong Tubu Tree: tên ngắn, tiến độ và số lượt giữ đúng', () => {
     const go = (code: string, title: string, label: string, sub: string) => wheelTask(m(code, title, { kind: 'go', label, sub, url: null }));
     expect(go('DAILY_CHECKIN', 'Điểm danh mỗi ngày', 'Điểm danh', '+1 lượt · đã nhận 2 lần')).toMatchObject({ channel: 'checkin', name: 'Mỗi ngày', reward: '+1', button: 'Điểm danh' });
-    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: '3 món/1 bài · 1/3', button: 'Xem' });
+    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: 'Xem 3 món · 1/3', hint: 'hoặc đọc 1 bài', button: 'Xem', aria: 'Xem 3 món · 1/3' });
+    expect(wheelTask(m('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo'))).toMatchObject({ name: 'Pineboo', hint: 'Theo dõi Shopee' });
+    expect(go('FRIEND_FIRST_ORDER', 'Bạn bè đặt đơn đầu', 'Mời bạn', '+2 lượt')).toMatchObject({ name: 'Bạn bè đặt đơn đầu' });
     expect(wheelTask(m('FOLLOW_X_XANHSHOP', 'Follow Xanh Shop')).name).toBe('Xanh Shop');
     expect(go('REFER_FRIEND', 'Mời bạn bè vào Tubu Tree', 'Mời bạn', '+2 lượt')).toMatchObject({ channel: 'invite', reward: '+2', button: 'Mời' });
     expect(go('ORDER_199K', 'Đặt đơn từ 199.000đ', 'Mua sắm', '+2 lượt')).toMatchObject({ channel: 'order', name: 'Đặt đơn từ 199.000đ', button: 'Mua' });
@@ -107,7 +109,7 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
 
   it('nhiệm vụ thêm của sự kiện dùng cùng logo và cùng cách rút tên', () => {
     const q = { platform: 'zalo', title: 'Quan tâm Zalo OA Tubu Tree', reward: 2, kind: 'ZALO_OA', done: 0, max: 1 } as const;
-    expect(questTask(q)).toEqual({ channel: 'zalo', name: 'Tubu Tree', reward: '+2' });
+    expect(questTask(q)).toEqual({ channel: 'zalo', name: 'Tubu Tree', hint: 'Theo dõi Zalo', reward: '+2' });
     expect(questTask({ ...q, platform: 'other', kind: 'INVITE', title: 'Mời bạn mới vào quay cùng', max: 3, done: 1 })).toMatchObject({ channel: 'invite', name: 'Mời bạn mới · 1/3' });
     expect(questTask({ ...q, platform: 'other', kind: 'SHARE_WIN', title: 'Chia sẻ quà vừa trúng' })).toMatchObject({ channel: 'share', name: 'Chia sẻ quà vừa trúng' });
   });
