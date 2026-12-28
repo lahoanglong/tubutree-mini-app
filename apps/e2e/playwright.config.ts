@@ -138,7 +138,7 @@ const B2B_FLAG_FLIP = process.env.E2E_B2B_ON === '1' ? [] : [/corporate-gifts-re
 // Cờ "Gợi ý theo món vừa xem" BẬT trên API thật: chỉ chạy ở lượt riêng của web-env-gate.sh (E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1), vì cờ bật đổi lưới Gợi ý của mọi spec Trang chủ.
 const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/personal-feed-real-api\.(web|miniapp)\.spec\.ts/];
 // Trang /tet BẬT trên API thật: chỉ chạy ở lượt riêng (E2E_TET_ON=1); spec chờ ISR thật hai lần nên không nằm trong lượt web thường.
-const TET_LANDING_SPEC = /tet-landing-real-api\.web\.spec\.ts/;
+const TET_LANDING_SPEC = /tet-landing(-entry)?-real-api\.web\.spec\.ts/;
 const TET_LANDING_ON = process.env.E2E_TET_ON === '1' ? [] : [TET_LANDING_SPEC];
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
 // Tên tệp không đuôi .web.spec.ts nên chỉ chạy ở hai project dưới.

@@ -35,7 +35,7 @@ export async function seedTetOn(): Promise<boolean> {
   const { PrismaClient } = require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any };
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
-    for (const [key, value] of [['campaign.tet_landing_enabled', true], ['campaign.tet_landing_order_by', tetOrderByDay()]] as const) {
+    for (const [key, value] of [['campaign.tet_landing_enabled', true], ['campaign.tet_landing_order_by', tetOrderByDay()], ['theme.seasonal', 'tet']] as const) {
       await prisma.systemConfig.upsert({ where: { key }, update: { value }, create: { key, value, category: 'campaign' } });
     }
     for (const [i, c] of TET_E2E_COMBOS.entries()) {

@@ -37,9 +37,15 @@ describe('tetHeroView (tubu-w75-03): cùng luật thẻ Noel, chữ Tết', () =
 });
 
 describe('tetSeasonRow: hàng dưới đếm ngày tới Tết theo giờ VN', () => {
-  it('30/11/2026: còn 68 ngày tới mùng 1 Tết Đinh Mùi (6/2/2027)', () => {
-    expect(tetSeasonRow(at('2026-11-30T22:00:00+07:00'))).toEqual({ kind: 'countdown', line: 'Còn 68 ngày đến Tết', cta: 'Xem quà Tết' });
+  it('30/11/2026 22:00: còn trọn 67 ngày tới hết giao thừa Đinh Mùi', () => {
+    expect(tetSeasonRow(at('2026-11-30T22:00:00+07:00'))).toEqual({ kind: 'countdown', line: 'Còn 67 ngày đến Tết', cta: 'Xem quà Tết' });
     expect(tetSeasonRow(at('2027-02-05T23:59:00+07:00'))).toMatchObject({ kind: 'countdown', line: 'Còn 1 ngày đến Tết' });
+  });
+  it('cùng cách đếm với đồng hồ ở /tet (số ngày trọn tới 23:59:59 ngày 05/02/2027)', () => {
+    for (const iso of ['2026-12-28T00:00:00+07:00', '2026-12-28T12:00:00+07:00', '2026-12-28T23:59:59+07:00', '2027-01-20T09:30:00+07:00']) {
+      const days = Math.floor((Date.parse('2027-02-05T16:59:59.000Z') - at(iso)) / 86_400_000);
+      expect(tetSeasonRow(at(iso)).line, iso).toBe(`Còn ${days} ngày đến Tết`);
+    }
   });
   it('giờ VN, không theo UTC: 17:30 UTC ngày 5/2 đã là mùng 1', () => {
     expect(tetSeasonRow(at('2027-02-05T17:30:00Z'))).toMatchObject({ kind: 'newYear', line: 'Mùng 1 Tết · An khang' });
@@ -52,7 +58,7 @@ describe('tetSeasonRow: hàng dưới đếm ngày tới Tết theo giờ VN', (
   it('xa Tết hơn 75 ngày (giao diện Tết để quên tới tháng 3–10) không đếm hàng trăm ngày', () => {
     expect(tetSeasonRow(at('2027-06-01T08:00:00+07:00')).kind).toBe('gifts');
     expect(tetSeasonRow(at('2026-11-20T08:00:00+07:00')).kind).toBe('gifts');
-    expect(tetSeasonRow(at('2027-11-15T08:00:00+07:00'))).toMatchObject({ kind: 'countdown', line: 'Còn 72 ngày đến Tết' });
+    expect(tetSeasonRow(at('2027-11-15T08:00:00+07:00'))).toMatchObject({ kind: 'countdown', line: 'Còn 71 ngày đến Tết' });
   });
   it('năm chưa có trong bảng: không đoán ngày Tết', () => {
     expect(TET_DAYS[2030]).toBeUndefined();

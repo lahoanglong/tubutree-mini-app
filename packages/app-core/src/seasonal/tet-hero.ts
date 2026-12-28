@@ -28,7 +28,7 @@ export type TetSeasonRow = { kind: 'countdown' | 'newYear' | 'gifts'; line: stri
 
 /**
  * Hàng dưới của thẻ cây mai theo ngày giờ VN: trước mùng 1 (Tết gần nhất trong bảng, tính cả Tết tháng 1–2 của năm sau khi đang ở tháng 11–12), nếu còn
- * không quá 75 ngày, là "Còn N ngày đến Tết", mùng 1–3 là lời chúc, còn lại "Quà Tết xanh". Cả hàng dẫn tới Bộ quà tặng; hàng nào cũng cao bằng nhau.
+ * không quá 75 ngày, là "Còn N ngày đến Tết", mùng 1–3 là lời chúc, còn lại "Quà Tết xanh". Cả hàng là một liên kết (đích do màn hình chọn); hàng nào cũng cao bằng nhau.
  */
 export function tetSeasonRow(nowMs: number): TetSeasonRow {
   const key = vnDayKeyOf(nowMs);
@@ -39,7 +39,11 @@ export function tetSeasonRow(nowMs: number): TetSeasonRow {
     if (!tet) continue;
     const days = Math.round((vnDayStartMs(tet) - today) / 86_400_000);
     if (days > COUNTDOWN_MAX_DAYS) break;
-    if (days > 0) return { kind: 'countdown', line: c.countdown(days), cta: c.giftsCta };
+    if (days > 0) {
+      // Cùng số ngày với đồng hồ ở /tet (số ngày trọn tới hết giao thừa); đêm giao thừa giữ "1 ngày" thay vì "0 ngày".
+      const full = Math.max(1, Math.floor((vnDayStartMs(tet) - 1000 - nowMs) / 86_400_000));
+      return { kind: 'countdown', line: c.countdown(full), cta: c.giftsCta };
+    }
     if (days > -NEW_YEAR_DAYS) return { kind: 'newYear', line: c.newYear(1 - days), cta: c.giftsCta };
   }
   return { kind: 'gifts', line: c.gifts, cta: c.giftsCta };

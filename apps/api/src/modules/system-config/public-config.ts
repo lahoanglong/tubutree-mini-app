@@ -47,6 +47,7 @@ import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { AI_CONCIERGE_ENABLED_KEY } from '../ai-advisor/concierge-picker';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
+import { TET_GIFT_SETS_ENABLED_KEY, TET_LANDING_ENABLED_KEY } from '../campaigns/tet-landing';
 
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
 /** Cờ `web.nav_labels_v2_enabled` (W327): bộ nhãn đơn ở thanh đầu máy tính. Mặc định tắt, không seed (công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu). */
@@ -234,6 +235,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     transferPaused,
     guestCartReminder,
     cartShare,
+    tetLanding,
+    tetGiftSets,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -347,6 +350,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     bankTransferPaused(config).catch(() => false),
     config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
     config.get<unknown>(CART_SHARE_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(TET_LANDING_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(TET_GIFT_SETS_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -541,6 +546,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(transferPaused ? { bankTransferPaused: true as const } : {}),
     ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
     ...(cartShare === true ? { cartShareEnabled: true as const } : {}),
+    ...(tetLanding === true || tetGiftSets === true ? { tetPageEnabled: true as const } : {}),
   };
 }
 

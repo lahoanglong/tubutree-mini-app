@@ -5,8 +5,10 @@ import { useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Sparkles } from 'lucide-react';
+import { ChevronRight, Sparkles } from 'lucide-react';
+import { tetCopy } from '@tubutree/app-core/seasonal/tet-copy';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import type { ComboView } from '@tubutree/app-core/commerce/bundle-combo';
@@ -69,7 +71,7 @@ function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) 
  * `bare`: trang khác (như /tet) tự đặt tiêu đề và lời dẫn; khối chỉ vẽ phần combo. `filters`: thêm lọc theo tầm giá và người nhận, thay cho bài hỏi
  * "Bộ khởi đầu" (hai khối cùng hỏi "chọn combo nào").
  */
-export default function GiftCombosView({ initial, initialFetchedAt, bare = false, filters = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean; filters?: boolean }) {
+export default function GiftCombosView({ initial, initialFetchedAt, bare = false, filters = false, tetPageOpen = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean; filters?: boolean; tetPageOpen?: boolean }) {
   const q = useQuery({ ...giftLandingQuery(coreHttp), ...(initial ? { initialData: initial, initialDataUpdatedAt: initialFetchedAt } : {}) });
   const hydrated = useHydrated();
   const { add, busyId, result } = useBundleAdd([bundleKeys.giftLanding]);
@@ -78,6 +80,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const title = fillCopy('giftCombos.title');
   const publicConfig = usePublicConfig();
   const xmas = publicConfig.seasonalTheme === 'christmas';
+  // `tetPageOpen` là bản máy chủ lúc dựng HTML: liên kết có sẵn từ lượt vẽ đầu, không đẩy combo xuống khi cấu hình về.
+  const tetOpen = publicConfig.isLoaded ? publicConfig.tetPageEnabled === true : tetPageOpen;
   const [answers, setAnswers] = useState<StarterAnswers>({ areas: [], household: null });
   const [gift, setGift] = useState<GiftFilter>(NO_GIFT_FILTER);
   const aiEnabled = useAiAdvisorEnabled();
@@ -179,6 +183,12 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
         <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-sm)' }}>
           {fillCopy('giftCombos.intro')}
         </Text>
+      )}
+      {!bare && tetOpen && (
+        <Link href="/tet" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[color:var(--color-text-brand)]">
+          {tetCopy.giftsCta}
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       )}
       <div style={{ marginTop: 'var(--space-stack-sm)' }}>
         <GiftCombosCallouts items={callouts} />

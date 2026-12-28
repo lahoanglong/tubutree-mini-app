@@ -1313,7 +1313,13 @@
       "web": "apps/web/src/components/home/season/tet-home.tsx",
       "screens": [
         "/"
-      ]
+      ],
+      "propsDiff": {
+        "webOnly": [
+          "tetPageOpen"
+        ],
+        "reason": "Trang quà Tết /tet chỉ có trên web (route-map tet-landing-web-only); Mini App giữ hàng dẫn tới Bộ quà tặng."
+      }
     },
     {
       "name": "GiftAiSheet",

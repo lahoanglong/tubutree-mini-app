@@ -61,7 +61,7 @@ test('Trang chủ Tết Xanh: cây mai, đếm ngày; rung → mở lì xì mộ
   if (width < 768) await expect(garland).toBeVisible();
   else await expect(garland).toBeHidden();
   const row = page.getByTestId('tet-season-row');
-  await expect(row).toContainText('Còn 68 ngày đến Tết');
+  await expect(row).toContainText('Còn 67 ngày đến Tết');
   await expect(row).toHaveAttribute('href', '/bo-qua-tang');
 
   expect(await smallestTextPx(hero)).toBeGreaterThanOrEqual(12);
