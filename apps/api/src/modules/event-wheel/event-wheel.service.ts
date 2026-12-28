@@ -71,7 +71,7 @@ import {
 } from './event-wheel-view';
 import { MISSION_REVOKED, countQualifiedOrders, missionGrantPlan } from './event-wheel-tickets';
 import { capPointsPool, pointsGranted, pointsRoom } from './event-wheel-budget';
-import { expireLapsedGiftClaims } from './event-wheel-gift';
+import { expireLapsedGiftClaims, giftImage } from './event-wheel-gift';
 import { friendFirstOrderCompletions, reconcileFriendFirstOrderTickets } from './friend-first-order';
 import { readViralRules } from '../referral/viral-config';
 
@@ -485,6 +485,42 @@ export class EventWheelService {
     }
   }
 
+  /** Ảnh và lối vào trang món của quà hiện vật. Món đang ẩn hay chưa duyệt vẫn có ảnh nhưng không có `slug`: trang món đó là 404. */
+  private async giftProducts(ids: readonly (string | null)[]) {
+    const out = new Map<string, { imageUrl: string | null; slug: string | null }>();
+    const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+    if (wanted.length === 0) return out;
+    const rows = await this.prisma.product.findMany({
+      where: { id: { in: wanted } },
+      select: { id: true, slug: true, thumbnail: true, isActive: true, approvalStatus: true },
+    });
+    // Cột `images` có thể chứa ảnh base64 nặng hàng MB: chỉ đọc cho món thiếu ảnh đại diện.
+    const bare = rows.filter((r) => !r.thumbnail).map((r) => r.id);
+    const images = new Map(
+      bare.length === 0
+        ? []
+        : (await this.prisma.product.findMany({ where: { id: { in: bare } }, select: { id: true, images: true } })).map((r) => [r.id, r.images] as const),
+    );
+    for (const r of rows) {
+      out.set(r.id, {
+        imageUrl: giftImage({ id: r.id, thumbnail: r.thumbnail, images: images.get(r.id) }),
+        slug: r.isActive && r.approvalStatus === 'APPROVED' ? r.slug : null,
+      });
+    }
+    return out;
+  }
+
+  /** Các dòng Túi quà kèm ảnh món. */
+  private async giftRows(claims: readonly SeasonalEventGiftClaim[], nowMs: number) {
+    const variations =
+      claims.length === 0
+        ? []
+        : await this.prisma.variation.findMany({ where: { id: { in: [...new Set(claims.map((c) => c.variationId))] } }, select: { id: true, productId: true } });
+    const productOf = new Map(variations.map((v) => [v.id, v.productId]));
+    const products = await this.giftProducts([...productOf.values()]);
+    return claims.map((c) => ({ ...giftOf(c, nowMs), imageUrl: products.get(productOf.get(c.variationId) ?? '')?.imageUrl ?? null }));
+  }
+
   private async stateOf(event: EventRow, userId: string | null) {
     const cfg = parseEventConfig(event.configJson);
     // Ô điểm vượt phần trần còn lại của khách này không còn trúng được: không vẽ trên vòng và không liệt kê trong rương (khách chưa đăng nhập thấy đủ).
@@ -503,15 +539,7 @@ export class EventWheelService {
       labels: chestLabels(at),
     });
     const { colors, ...look } = presentEvent(event.themeKey, cfg.color);
-    const productIds = [...new Set(event.prizes.flatMap((p) => (p.productId ? [p.productId] : [])))];
-    const thumbs = new Map<string, string>();
-    if (productIds.length > 0) {
-      const rows = await this.prisma.product.findMany({
-        where: { id: { in: productIds } },
-        select: { id: true, thumbnail: true },
-      });
-      for (const r of rows) if (r.thumbnail && /^https:\/\//.test(r.thumbnail)) thumbs.set(r.id, r.thumbnail);
-    }
+    const products = await this.giftProducts(event.prizes.map((p) => p.productId));
     const flatFee = await this.config.get<number>('shipping.flat_fee_below_threshold', 19000);
     const shipText = (t: string) => fillShipText(t, event.freeshipThresholdVnd, flatFee);
     const base = {
@@ -544,7 +572,8 @@ export class EventWheelService {
             type: p.type,
             shortLabel: p.shortLabel,
             // Ảnh quà hiện vật cho ô vòng quay và thẻ trúng: chỉ đọc, không ảnh hưởng ô nào được trúng.
-            imageUrl: p.productId ? (thumbs.get(p.productId) ?? null) : null,
+            imageUrl: products.get(p.productId ?? '')?.imageUrl ?? null,
+            slug: products.get(p.productId ?? '')?.slug ?? null,
           }));
         })(),
         colors,
@@ -629,7 +658,7 @@ export class EventWheelService {
         ),
         spins: spins.filter((s) => s.milestoneAt === null).length,
         groups: missionGroups(missions),
-        gifts: claims.map((c) => giftOf(c, now)),
+        gifts: await this.giftRows(claims, now),
       },
     };
   }
@@ -1070,7 +1099,7 @@ export class EventWheelService {
       where: { userId, ...liveGiftWhere(now) },
       orderBy: { createdAt: 'desc' },
     });
-    return { gifts: claims.map((c) => giftOf(c, now.getTime())) };
+    return { gifts: await this.giftRows(claims, now.getTime()) };
   }
 
   /** Bấm "Nhận quà ngay" (on) hoặc bỏ quà khỏi giỏ. Mỗi lúc chỉ một món quà nằm trong giỏ. Vòng quay đóng vẫn dùng được: chỉ hạn của quà quyết định. */

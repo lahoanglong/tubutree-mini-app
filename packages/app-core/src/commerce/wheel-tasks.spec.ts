@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import type { WheelMission, WheelState } from '../api/event-wheel';
+import { WHEEL_CHANNELS, isMapsMission, mapsReviewUrl, prizeTiles, questTask, taskProgress, wheelTask, wheelTasks, type WheelChannel } from './wheel-tasks';
+
+const m = (code: string, title: string, over: Partial<WheelMission> = {}): WheelMission => ({
+  code,
+  title,
+  url: 'https://x.vn',
+  sub: '+1 lượt',
+  kind: 'open',
+  label: 'Mở & Follow',
+  waitMs: null,
+  ...over,
+});
+
+describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
+  // Mã và tên đúng như dữ liệu PROD ngày 28/12.
+  it.each([
+    ['FOLLOW_SHOPEE_TUBUTREE', 'Follow Shopee Tubu Tree', 'shopee', 'Tubu Tree'],
+    ['FOLLOW_SHOPEE_FUWA3E_TQ', 'Follow Shopee Fuwa3e Official (Toàn Quốc)', 'shopee', 'Fuwa3e'],
+    ['FOLLOW_SHOPEE_FUWA3E_HCM', 'Follow Shopee Fuwa3e Store (HCM)', 'shopee', 'Fuwa3e HCM'],
+    ['FOLLOW_TIKTOK_FUWA3E', 'Follow TikTok Fuwa3e', 'tiktok', 'Fuwa3e'],
+    ['FOLLOW_FACEBOOK_TUBUTREE', 'Follow Fanpage Facebook Tubu Tree', 'facebook', 'Tubu Tree'],
+    ['FOLLOW_ZALO_FUWA3E', 'Quan tâm Zalo OA Fuwa3e Official', 'zalo', 'Fuwa3e'],
+    ['FOLLOW_YOUTUBE_TUBUTREE', 'Subscribe YouTube Tubu Tree', 'youtube', 'Tubu Tree'],
+    ['FOLLOW_LAZADA_FUWA3E', 'Follow Lazada Fuwa3e Vietnam', 'lazada', 'Fuwa3e'],
+    ['FOLLOW_INSTAGRAM_TUBUTREE', 'Follow Instagram Tubu Tree', 'instagram', 'Tubu Tree'],
+    ['FOLLOW_X_TUBUTREE', 'Follow X (Twitter) Tubu Tree', 'x', 'Tubu Tree'],
+    ['FOLLOW_SHOPEE_SOKFARM', 'Follow Shopee Sokfarm Mật Hoa Dừa', 'shopee', 'Sokfarm'],
+  ])('%s', (code, title, channel, name) => {
+    const t = wheelTask(m(code, title));
+    expect(t).toMatchObject({ channel, name, reward: '+1', button: 'Theo dõi' });
+    expect(t.aria).toBe(`Theo dõi ${name} trên ${WHEEL_CHANNELS[channel as WheelChannel].label}`);
+  });
+
+  it('nhãn hay kênh lạ do quản trị thêm: bỏ động từ và tên kênh ở đầu, không mất tên', () => {
+    expect(wheelTask(m('FOLLOW_SHOPEE_ABC', 'Follow Shopee Nhà Mộc'))).toMatchObject({ channel: 'shopee', name: 'Nhà Mộc' });
+    expect(wheelTask(m('FOLLOW_THREADS_ABC', 'Follow Threads Nhà Mộc'))).toMatchObject({ channel: 'other', name: 'Threads Nhà Mộc' });
+    expect(wheelTask(m('FOLLOW_ABC', 'Follow'))).toMatchObject({ name: 'Follow' });
+  });
+
+  it('Google Maps: mở xem cửa hàng, không nói theo dõi, đánh giá hay sao', () => {
+    const t = wheelTask(m('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Xem cửa hàng trên Google Maps', { label: 'Xem cửa hàng' }));
+    expect(t).toMatchObject({ channel: 'maps', name: 'Tubu Tree', button: 'Xem cửa hàng', aria: 'Xem cửa hàng trên Google Maps' });
+    expect(JSON.stringify(t)).not.toMatch(/đánh giá| sao|Theo dõi/i);
+    expect(isMapsMission('FOLLOW_GOOGLEMAPS_TUBUTREE')).toBe(true);
+    expect(isMapsMission('FOLLOW_SHOPEE_TUBUTREE')).toBe(false);
+  });
+
+  it('việc trong Tubu Tree: tên ngắn, tiến độ và số lượt giữ đúng', () => {
+    const go = (code: string, title: string, label: string, sub: string) => wheelTask(m(code, title, { kind: 'go', label, sub, url: null }));
+    expect(go('DAILY_CHECKIN', 'Điểm danh mỗi ngày', 'Điểm danh', '+1 lượt · đã nhận 2 lần')).toMatchObject({ channel: 'checkin', name: 'Mỗi ngày', reward: '+1', button: 'Điểm danh' });
+    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: 'Xem 3 món · 1/3', button: 'Xem' });
+    expect(go('REFER_FRIEND', 'Mời bạn bè vào Tubu Tree', 'Mời bạn', '+2 lượt')).toMatchObject({ channel: 'invite', reward: '+2', button: 'Mời' });
+    expect(go('ORDER_199K', 'Đặt đơn từ 199.000đ', 'Mua sắm', '+2 lượt')).toMatchObject({ channel: 'order', name: 'Đặt đơn từ 199.000đ', button: 'Mua' });
+  });
+
+  it('nút theo trạng thái: chờ đếm ngược, nhận lượt, đã xong', () => {
+    const base = m('FOLLOW_SHOPEE_TUBUTREE', 'Follow Shopee Tubu Tree', { kind: 'claim', label: 'Nhận +1 lượt', waitMs: 3000 });
+    expect(wheelTask(base, 0)).toMatchObject({ kind: 'wait', button: 'Chờ 3 giây' });
+    expect(wheelTask(base, 3000)).toMatchObject({ kind: 'claim', button: 'Nhận lượt' });
+    expect(wheelTask({ ...base, kind: 'done', label: 'Đã nhận' }, 3000)).toMatchObject({ kind: 'done', button: 'Đã nhận' });
+  });
+
+  it('việc xong xuống cuối, còn lại giữ thứ tự máy chủ; việc vừa nhận đứng yên để khách thấy lời báo', () => {
+    const items = [m('FOLLOW_A', 'a', { kind: 'done' }), m('FOLLOW_B', 'b'), m('FOLLOW_C', 'c', { kind: 'done' }), m('FOLLOW_D', 'd')];
+    const groups = [
+      { title: '1', collapsed: false, items: items.slice(0, 2) },
+      { title: '2', collapsed: true, items: items.slice(2) },
+    ];
+    expect(wheelTasks(groups).map((x) => x.code)).toEqual(['FOLLOW_B', 'FOLLOW_D', 'FOLLOW_A', 'FOLLOW_C']);
+    expect(wheelTasks(groups, 'FOLLOW_A').map((x) => x.code)).toEqual(['FOLLOW_A', 'FOLLOW_B', 'FOLLOW_D', 'FOLLOW_C']);
+    expect(taskProgress(wheelTasks(groups))).toEqual({ done: 2, total: 4, text: 'Đã làm 2/4' });
+  });
+
+  it('nhiệm vụ thêm của sự kiện dùng cùng logo và cùng cách rút tên', () => {
+    const q = { platform: 'zalo', title: 'Quan tâm Zalo OA Tubu Tree', reward: 2, kind: 'ZALO_OA', done: 0, max: 1 } as const;
+    expect(questTask(q)).toEqual({ channel: 'zalo', name: 'Tubu Tree', reward: '+2' });
+    expect(questTask({ ...q, platform: 'other', kind: 'INVITE', title: 'Mời bạn mới', max: 3, done: 1 })).toMatchObject({ channel: 'invite', name: 'Mời bạn mới · 1/3' });
+    expect(questTask({ ...q, platform: 'other', kind: 'SHARE_WIN', title: 'Chia sẻ quà vừa trúng' })).toMatchObject({ channel: 'share', name: 'Chia sẻ quà vừa trúng' });
+  });
+
+  it('link mời viết đánh giá có khi có việc Google Maps, không phụ thuộc đã làm hay chưa', () => {
+    const maps = (kind: WheelMission['kind']) => [{ title: '', collapsed: false, items: [m('FOLLOW_GOOGLEMAPS_TUBUTREE', 'x', { url: 'https://maps.app.goo.gl/abc', kind })] }];
+    expect(mapsReviewUrl(maps('open'))).toBe('https://maps.app.goo.gl/abc');
+    expect(mapsReviewUrl(maps('done'))).toBe('https://maps.app.goo.gl/abc');
+    expect(mapsReviewUrl([{ title: '', collapsed: false, items: [m('FOLLOW_X_TUBUTREE', 'x')] }])).toBeNull();
+  });
+});
+
+describe('lưới quà', () => {
+  const p = (label: string, type: string, over: object = {}) => ({ id: label, label, type, d: '', angle: 0, text: '', fill: '', ...over }) as WheelState['prizes'][number];
+
+  it('bỏ ô chúc may mắn, gộp quà trùng tên, giữ ảnh và lối vào trang món, kèm quà trong rương', () => {
+    const gift = { imageUrl: 'https://x/1.jpg', slug: 'nuoc-giat' };
+    expect(
+      prizeTiles({
+        prizes: [p('Nước giặt', 'PHYSICAL_GIFT', gift), p('Nước giặt', 'PHYSICAL_GIFT', gift), p('500 Điểm Xanh', 'POINTS'), p('Chúc may mắn lần sau', 'NONE')],
+        milestones: [{ at: 3, name: 'Rương Bạc', labels: ['Túi vải'], opened: false }],
+      }),
+    ).toEqual([
+      { label: 'Nước giặt', type: 'PHYSICAL_GIFT', ...gift },
+      { label: '500 Điểm Xanh', type: 'POINTS', imageUrl: null, slug: null },
+      { label: 'Túi vải', type: 'PHYSICAL_GIFT', imageUrl: null, slug: null },
+    ]);
+  });
+});

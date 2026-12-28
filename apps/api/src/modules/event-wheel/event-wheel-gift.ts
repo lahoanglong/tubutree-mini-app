@@ -1,7 +1,7 @@
 import { GIFT_SHIP_LINES, giftOutOfStockLine } from './event-wheel-view';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OrderStatus, Prisma } from '@prisma/client';
-import { shownVariationImage } from '../../common/public-image';
+import { PUBLIC_IMAGE_PREFIX, publicProductThumb, shownVariationImage } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -16,6 +16,8 @@ export interface EventGiftLine {
   productSlug: string;
   variationName: string;
   imageUrl: string | null;
+  /** Giá đang bán của món, chỉ để màn gạch ngang; dòng quà trong đơn luôn 0đ. */
+  listPrice: number;
   expiresAt: Date;
   freeshipThresholdVnd: number;
   themeKey: string;
@@ -44,6 +46,7 @@ export function publicEventGift(g: EventGiftLine) {
     label: g.label,
     productName: g.productName,
     imageUrl: g.imageUrl,
+    listPrice: g.listPrice,
     expiresAt: g.expiresAt.toISOString(),
     freeshipThresholdVnd: g.freeshipThresholdVnd,
     flatFee: g.flatFee,
@@ -62,6 +65,14 @@ export function giftFitsCart(
 
 const httpsOrNull = (url: string | null | undefined) =>
   url && /^https:\/\//.test(url) ? url : null;
+
+/** Ảnh món quà cho khách: ảnh riêng của phân loại, ảnh đầu, rồi ảnh đại diện. Ảnh tải thẳng (base64) đi ra dưới dạng đường dẫn `/public-image/...`. */
+export function giftImage(p: { id: string; thumbnail: string | null; images?: readonly string[] }, variationImage?: string | null): string | null {
+  const link = httpsOrNull(shownVariationImage(variationImage, p.images)) ?? httpsOrNull(p.images?.[0]);
+  if (link) return link;
+  const thumb = publicProductThumb(p);
+  return thumb?.startsWith(`${PUBLIC_IMAGE_PREFIX}/`) ? thumb : httpsOrNull(thumb);
+}
 
 @Injectable()
 export class EventWheelGiftService {
@@ -89,7 +100,9 @@ export class EventWheelGiftService {
           name: true,
           imageUrl: true,
           stock: true,
-          product: { select: { name: true, slug: true, images: true } },
+          retailPrice: true,
+          salePrice: true,
+          product: { select: { id: true, name: true, slug: true, thumbnail: true, images: true } },
         },
       }),
       this.prisma.seasonalEvent.findUnique({
@@ -108,7 +121,8 @@ export class EventWheelGiftService {
         productName: variation.product.name,
         productSlug: variation.product.slug,
         variationName: variation.name,
-        imageUrl: httpsOrNull(shownVariationImage(variation.imageUrl, variation.product.images) ?? variation.product.images[0]),
+        imageUrl: giftImage(variation.product, variation.imageUrl),
+        listPrice: variation.salePrice ?? variation.retailPrice,
         expiresAt: claim.expiresAt,
         freeshipThresholdVnd: event.freeshipThresholdVnd,
         themeKey: event.themeKey,
@@ -136,7 +150,7 @@ export class EventWheelGiftService {
         retailPrice: true,
         salePrice: true,
         imageUrl: true,
-        product: { select: { name: true, images: true } },
+        product: { select: { id: true, name: true, thumbnail: true, images: true } },
       },
     });
     const seen = new Set<string>();
@@ -150,7 +164,7 @@ export class EventWheelGiftService {
         variationId: v.id,
         name: v.product.name,
         price,
-        imageUrl: httpsOrNull(shownVariationImage(v.imageUrl, v.product.images) ?? v.product.images[0]),
+        imageUrl: giftImage(v.product, v.imageUrl),
       });
       if (out.length === 3) break;
     }

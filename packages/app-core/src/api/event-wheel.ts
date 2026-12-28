@@ -27,6 +27,8 @@ export interface WheelGift {
   expiresAt: string;
   live: boolean;
   sub: string;
+  /** Ảnh món. API cũ chưa trả → vẽ hộp quà. */
+  imageUrl?: string | null;
 }
 
 export interface WheelState {
@@ -60,8 +62,10 @@ export interface WheelState {
     fill: string;
     /** Nhãn ngắn do admin đặt (dòng ngăn bằng "/"). API cũ chưa trả hoặc trống → rút gọn từ `label`. */
     shortLabel?: string | null;
-    /** Ảnh sản phẩm của quà hiện vật (https). API cũ chưa trả hoặc không phải hiện vật → vẽ icon theo loại giải. */
+    /** Ảnh sản phẩm của quà hiện vật. API cũ chưa trả hoặc không phải hiện vật → vẽ icon theo loại giải. */
     imageUrl?: string | null;
+    /** Đường dẫn món quà, chỉ khi món đang bán. API cũ chưa trả → thẻ quà không bấm được. */
+    slug?: string | null;
   }[];
   milestones: { at: number; name: string; labels: string[]; opened: boolean }[];
   me: null | {
@@ -105,6 +109,8 @@ export interface EventGift {
   label: string;
   productName: string;
   imageUrl: string | null;
+  /** Giá đang bán của món, chỉ để gạch ngang trước "0đ"; không vào phép tính nào. API cũ chưa trả → chỉ ghi 0đ. */
+  listPrice?: number | null;
   expiresAt: string;
   freeshipThresholdVnd: number;
   flatFee: number;

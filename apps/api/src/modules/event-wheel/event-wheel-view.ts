@@ -74,8 +74,9 @@ const GO: Record<string, { label: string; to: MissionTarget }> = {
 export function missionButton(m: MissionFacts): MissionButton {
   if (m.done >= m.max) return { kind: 'done', label: 'Đã nhận' };
   const claim = { kind: 'claim' as const, label: `Nhận +${m.reward} lượt` };
+  // Google cấm đổi quà lấy đánh giá: việc trên Google Maps chỉ là mở xem cửa hàng.
   if (isFollowCode(m.code))
-    return m.waitMs === null ? { kind: 'open', label: 'Mở & Follow' } : claim;
+    return m.waitMs === null ? { kind: 'open', label: m.code.startsWith('FOLLOW_GOOGLEMAPS_') ? 'Xem cửa hàng' : 'Mở & Follow' } : claim;
   if (m.claimable) return claim;
   const go = GO[m.code];
   return go ? { kind: 'go', ...go } : { kind: 'done', label: 'Sắp mở' };

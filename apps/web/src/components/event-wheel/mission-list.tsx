@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react';
+import type { WheelMission, WheelMissionGroup } from '@tubutree/app-core/api/event-wheel';
+import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
+import { taskProgress, wheelTaskCopy, wheelTasks } from '@tubutree/app-core/commerce/wheel-tasks';
+import { ui } from '@/lib/guest-ui';
+import { TaskLogo, TaskRow, taskButton, taskCard, taskTitle } from './task-row';
+
+/** Mọi nhiệm vụ của vòng quay trong một thẻ, kèm tiến độ. `keep`: việc vừa nhận lượt, chưa xuống cuối để lời báo còn ngay chỗ khách bấm. */
+export function MissionList({
+  groups,
+  elapsedMs,
+  keep,
+  pending,
+  disabled,
+  note,
+  onAct,
+}: {
+  groups: WheelMissionGroup[];
+  elapsedMs: number;
+  keep?: string;
+  pending: string | null;
+  disabled: boolean;
+  note: (code: string) => ReactNode;
+  onAct: (mission: WheelMission, kind: string) => void;
+}) {
+  const tasks = wheelTasks(groups, keep, elapsedMs);
+  if (tasks.length === 0) return null;
+  const p = taskProgress(tasks);
+  return (
+    <section aria-label={wheelTaskCopy.title} className={taskCard}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className={taskTitle}>{wheelTaskCopy.title}</h3>
+        <span className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">{p.text}</span>
+      </div>
+      <div aria-hidden="true" className="mb-1 mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-canvas)]">
+        <div className="h-full rounded-full bg-[var(--color-action-primary-bg)]" style={{ width: `${(p.done / p.total) * 100}%` }} />
+      </div>
+      <ul>
+        {tasks.map((t) => (
+          <TaskRow key={t.code} channel={t.channel} name={t.name} reward={t.reward} done={t.kind === 'done' && t.button} note={note(t.code)}>
+            <button
+              type="button"
+              aria-label={pending === t.code ? undefined : t.aria}
+              className={taskButton(t.kind === 'claim')}
+              disabled={t.kind === 'wait' || disabled || pending !== null}
+              onClick={() => onAct(t.mission, t.kind)}
+            >
+              {pending === t.code ? wheelCopy.working : t.button}
+            </button>
+          </TaskRow>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Lời mời viết đánh giá trên Google Maps: đứng ngoài thẻ nhiệm vụ, không cộng lượt và không ghi nhận gì khi bấm. */
+export function StoreReviewCard({ url }: { url: string }) {
+  return (
+    <section aria-label={wheelTaskCopy.reviewTitle} className={taskCard}>
+      <div className="flex items-start gap-3">
+        <TaskLogo channel="maps" />
+        <div className="min-w-0 flex-1">
+          <h3 className={taskTitle}>{wheelTaskCopy.reviewTitle}</h3>
+          <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{wheelTaskCopy.reviewNote}</p>
+          <a href={url} target="_blank" rel="noopener noreferrer" className={`${ui.btnSecondary} mt-3`}>
+            {wheelTaskCopy.review}
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
