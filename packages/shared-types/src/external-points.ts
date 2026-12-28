@@ -219,6 +219,11 @@ export interface AdminExternalClaimRow {
    * chưa trả.
    */
   weakPhoneConfirm?: boolean;
+  /**
+   * Chỉ claim SCAN đang REVIEW với 0 điểm: các mã khác của khách trong tháng gửi mã đã dùng hết trần điểm, nên duyệt không cộng được gì. Tính lúc đọc: một mã
+   * khác trong tháng bị huỷ thì về false. Optional: API cũ chưa trả.
+   */
+  monthCapFull?: boolean;
 }
 
 /** Một dòng nhật ký chỉ-thêm của claim: mọi thao tác của người, cron và khách. */

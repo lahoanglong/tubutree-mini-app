@@ -3008,6 +3008,8 @@ export interface AccountMergePreview {
   profileFilled: string[];
   /** Trường của tài khoản Email bị bỏ mà không sang tài khoản Zalo (Zalo đã có giá trị riêng): phone. */
   sourceCleared: string[];
+  /** Mã tích điểm đơn sàn bị bớt điểm vì tổng hai tài khoản vượt trần tháng. Optional: API cũ chưa trả. */
+  scanPointsCut?: { claims: number; points: number };
 }
 export interface AccountMergeResult {
   status: 'MERGED' | 'ALREADY_MERGED';

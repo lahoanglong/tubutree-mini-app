@@ -814,6 +814,21 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
     expect(r.container.querySelector('[data-external-claim="c2"] [data-weak-confirm]')).toBeNull();
   });
 
+  it('mã hết trần tháng: ghi rõ khách đã đủ điểm, khoá Duyệt kèm lý do, vẫn huỷ được; dòng khác duyệt bình thường', async () => {
+    stub({ claims: [claim({ points: 0, monthCapFull: true }), claim({ id: 'c2' })] });
+    const r = mount(<ExternalClaimsTab isAdmin={false} canAct meId="s1" />);
+    await flush();
+    const full = r.container.querySelector('[data-external-claim="c1"]')!;
+    expect(full.querySelector('[data-month-cap-full]')!.textContent).toBe('Khách đã đủ điểm tháng này');
+    const approve = btn(full, 'Duyệt') as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    expect(full.querySelector(`#${approve.getAttribute('aria-describedby')}`)!.textContent).toContain('Huỷ yêu cầu để đóng');
+    expect((btn(full, 'Huỷ') as HTMLButtonElement).disabled).toBe(false);
+    const other = r.container.querySelector('[data-external-claim="c2"]')!;
+    expect(other.querySelector('[data-month-cap-full]')).toBeNull();
+    expect((btn(other, 'Duyệt') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('phễu lỗi: câu lỗi kèm Thử lại, bấm thì tải lại', async () => {
     const m = stub();
     let fail = true;

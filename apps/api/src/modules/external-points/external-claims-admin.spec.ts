@@ -279,6 +279,25 @@ describe('ExternalClaimsAdminService: tín hiệu duyệt claim SCAN (W45)', () 
     expect((await approved.svc.list({ page: 1, limit: 20 })).data[0]!.weakPhoneConfirm).toBe(false);
   });
 
+  it('mã chờ duyệt 0 điểm: báo "đủ điểm tháng này" chỉ khi các mã khác đã dùng hết trần; mã có sẵn điểm hay đã duyệt thì không xét', async () => {
+    const flagOf = async (row: Partial<ReturnType<typeof mkRow>>, used: number) => {
+      const t = mk([{ ...mkRow({}), ...row }]);
+      const aggregate = jest.fn().mockResolvedValue({ _sum: { points: used } });
+      Object.assign(t.prisma.externalPointsClaim, { aggregate });
+      return { full: (await t.svc.list({ page: 1, limit: 20 })).data[0]!.monthCapFull, aggregate };
+    };
+    const full = await flagOf({ points: 0 }, 200_000);
+    expect(full.full).toBe(true);
+    expect(JSON.stringify(full.aggregate.mock.calls[0]![0].where)).toContain('HELD_NO_MEMBER');
+    expect((await flagOf({ points: 0 }, 199_999)).full).toBe(false);
+    const waitingGoods = { points: 0, externalOrder: { ...mkRow({}).externalOrder, goodsValue: null as never } };
+    for (const row of [waitingGoods, { points: 10 }, { points: 0, state: 'VOIDED' }, { points: 0, kind: 'PHONE' as const }]) {
+      const r = await flagOf(row, 200_000);
+      expect(r.full).toBe(false);
+      expect(r.aggregate).not.toHaveBeenCalled();
+    }
+  });
+
   it('SCAN chưa có thành viên: không có tín hiệu thành viên, vẫn có giỏ hàng', async () => {
     const { svc, claimGroupBy } = mk([mkRow({ userId: null })]);
     const row = (await svc.list({ page: 1, limit: 20 })).data[0]!;

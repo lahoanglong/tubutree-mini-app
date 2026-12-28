@@ -31,7 +31,10 @@ import {
   PHONE_STALE_LABEL,
   adminClaimErrorText,
   approveNeedsNote,
+  approveErrorText,
   approveNoteError,
+  MONTH_CAP_FULL_HINT,
+  MONTH_CAP_FULL_LABEL,
   isNoteRequiredError,
   creditedOnClosedOrder,
   isIntroducer,
@@ -346,7 +349,7 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
         job.onNoteRequired(e);
         return;
       }
-      onOutcome({ ok: false, text: adminClaimErrorText(e) });
+      onOutcome({ ok: false, text: job.kind === 'approve' ? approveErrorText(e) : adminClaimErrorText(e) });
       return settleWithin(refresh());
     },
   });
@@ -447,6 +450,11 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
               <ToneBadge tone="warning">{WEAK_CONFIRM_LABEL}</ToneBadge>
             </span>
           )}
+          {c.monthCapFull && (
+            <span data-month-cap-full>
+              <ToneBadge tone="warning">{MONTH_CAP_FULL_LABEL}</ToneBadge>
+            </span>
+          )}
         </span>
       </div>
       <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs text-stone-600 sm:grid-cols-2">
@@ -460,7 +468,7 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
           )}
         </DlRow>
         <DlRow label="Tiền hàng">{c.goodsValue === null ? 'chưa tính được' : formatVnd(c.goodsValue)}</DlRow>
-        <DlRow label="Điểm">{c.points > 0 ? `${groupThousands(c.points)} điểm` : 'chưa tính được'}</DlRow>
+        <DlRow label="Điểm">{c.points > 0 ? `${groupThousands(c.points)} điểm` : c.monthCapFull ? '0 điểm' : 'chưa tính được'}</DlRow>
         <DlRow label="Trạng thái đơn">{ORDER_STATUS_LABEL[c.orderStatus] ?? c.orderStatus}</DlRow>
         <DlRow label="Gửi lúc">{formatDateTime(c.createdAt)}</DlRow>
         {c.userId && (c.kind === 'PHONE' || row.memberCreatedAt) && (
@@ -549,7 +557,8 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
             {acts.approve && (
               <button
                 type="button"
-                disabled={blockedApprove}
+                disabled={blockedApprove || c.monthCapFull}
+                aria-describedby={c.monthCapFull ? `cap-full-${c.id}` : undefined}
                 aria-busy={acting('approve') || undefined}
                 aria-disabled={mut.isPending || undefined}
                 title={blockedApprove ? 'Bạn đã gắn đơn hoặc đưa yêu cầu này vào chờ duyệt nên không tự duyệt được.' : undefined}
@@ -582,6 +591,11 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
           </>
         )}
       </div>
+      {acts.approve && c.monthCapFull && (
+        <p id={`cap-full-${c.id}`} className="mt-1 text-xs text-stone-600">
+          {MONTH_CAP_FULL_HINT}
+        </p>
+      )}
       {dialog}
     </li>
   );

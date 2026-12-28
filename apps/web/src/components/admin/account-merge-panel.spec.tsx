@@ -193,6 +193,18 @@ describe('AccountMergePanel: danh sách ca', () => {
 });
 
 describe('AccountMergePanel: xem trước', () => {
+  it.each([
+    [{ claims: 2, points: 150_000 }, true],
+    [{ claims: 0, points: 0 }, false],
+  ])('điểm đơn sàn bị bớt vì vượt trần tháng %j: báo trước khi gộp = %s', async (scanPointsCut, shown) => {
+    const root = await open();
+    mocks.preview.mockResolvedValue({ ...READY, scanPointsCut });
+    click(btn(root, 'Xem trước gộp'));
+    await flush();
+    expect((root.textContent ?? '').includes('vượt trần tháng: 2 mã chưa cộng bớt 150.000 điểm và chuyển chờ duyệt.')).toBe(shown);
+    expect((root.textContent ?? '').includes('vượt trần tháng')).toBe(shown);
+  });
+
   it('READY: bảng đếm theo bảng, số dư trước → sau, phần ở lại, hồ sơ điền thêm, mã xem trước và nút Gộp', async () => {
     const root = await open();
     await previewReady(root);

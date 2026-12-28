@@ -195,6 +195,15 @@ const ADMIN_ERROR_TEXT: Record<ExternalClaimAdminErrorCode | ExternalClaimReject
   PHONE_CONFIRM_LOCKED: 'Khách nhập sai 4 số cuối SĐT người nhận 3 lần, đơn này khoá 24 giờ với khách đó.',
 };
 
+/** Claim 0 điểm vì các mã khác trong tháng đã dùng hết trần: nhãn trên dòng và câu cạnh nút Duyệt đang khoá. */
+export const MONTH_CAP_FULL_LABEL = 'Khách đã đủ điểm tháng này';
+export const MONTH_CAP_FULL_HINT = 'Duyệt không cộng thêm được điểm. Huỷ yêu cầu để đóng. Nút Duyệt mở lại nếu một mã khác trong tháng bị huỷ.';
+
+/** Lỗi của riêng nút Duyệt: hết trần tháng thì nói bước tiếp theo, vì danh sách có thể cũ hơn dữ liệu. */
+export function approveErrorText(e: unknown): string {
+  return (e as { code?: unknown } | null)?.code === 'MONTHLY_CAP' ? `${MONTH_CAP_FULL_LABEL}. ${MONTH_CAP_FULL_HINT}` : adminClaimErrorText(e);
+}
+
 /** Câu tiếng Việt cho lỗi của API admin (viết cho nhân viên, không phải câu của khách): theo `code` nếu biết, không thì nguyên văn message của API. */
 export function adminClaimErrorText(e: unknown): string {
   const code = (e as { code?: unknown } | null)?.code;
