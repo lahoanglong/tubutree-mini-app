@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TET_BANH, TET_DAO, TET_LAT, TET_MAI, wheelDecor, type DecorShape } from './wheel-decor';
+import { TET_BANH, TET_DAO, TET_LAT, TET_MAI, wheelDecor, wheelThemeKey, type DecorShape } from './wheel-decor';
 import { wheelFacePalette, wheelStageBackground } from './wheel-face';
 import { drawConfettiBit, WHEEL_THEMES, type ConfettiCtx } from './wheel-fx';
 
@@ -14,8 +14,29 @@ describe('trang trí theo mùa của vòng quay', () => {
     for (const s of [...d.corners, ...d.rim, ...d.bits.flat()]) expect(`${s.d}${s.t}`).not.toMatch(/NaN|undefined/);
   });
 
-  it('Noel và các mùa khác giữ nguyên mặt vòng cũ, không có hình thêm', () => {
-    for (const k of ['christmas', 'noel', 'tet-duong', 'womens_day', 'custom', '', null]) expect(wheelDecor(k)).toBeNull();
+  it('Noel, Tết Dương và "Khác" không có hình thêm', () => {
+    for (const k of ['christmas', 'noel', 'tet-duong', 'custom', '', null]) expect(wheelDecor(k)).toBeNull();
+  });
+
+  it('8/3, 20/10: góc, vành và hình rơi chỉ dùng hoa đào có sẵn, màu hồng', () => {
+    const d = wheelDecor('womens_day')!;
+    for (const list of [d.corners, d.rim, d.bits.flat()]) {
+      expect(fills(list)).toContain(TET_DAO);
+      expect(fills(list)).not.toContain(TET_MAI);
+      expect(fills(list)).not.toContain(TET_BANH);
+    }
+    const tetDao = new Set(wheelDecor('tet')!.corners.filter((s) => s.fill === TET_DAO).map((s) => s.d));
+    expect(d.corners.some((s) => tetDao.has(s.d))).toBe(true);
+  });
+
+  it('mùa lạ về bộ "Khác", không về Noel', () => {
+    for (const k of ['custom', 'mua-he', '', null]) expect(wheelThemeKey(k)).toBe('khac');
+    for (const k of ['womens_day', 'womens-day', '8-3', '20-10', 'phu-nu']) expect(wheelThemeKey(k)).toBe('phu-nu');
+    for (const k of ['christmas', 'noel', 'xmas-2026']) expect(wheelThemeKey(k)).toBe('noel');
+  });
+
+  it('hai mùa mới: nền không rắc chấm tuyết', () => {
+    for (const k of ['womens_day', 'custom']) expect(wheelStageBackground(wheelFacePalette(k))).not.toContain('rgba(255,255,255');
   });
 
   it('nền Tết rắc hoa thay chấm tuyết; nền Noel vẫn là chấm tuyết', () => {

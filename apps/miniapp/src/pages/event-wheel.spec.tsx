@@ -93,6 +93,15 @@ describe('Trang quay quà (Mini App)', () => {
     for (const c of [TET_MAI, TET_DAO, TET_BANH]) expect(container.querySelector(`svg path[fill="${c}"]`) !== null).toBe(drawn);
   });
 
+  it.each([['womens_day', true], ['custom', false]])('mùa "%s": hoa đào hồng = %s, không mai, không bánh', async (themeKey, drawn) => {
+    const s = state();
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, themeKey }, welcomeText: '' });
+    const { container } = render(<EventWheelPage path="/quay-qua" />);
+    await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
+    expect(container.querySelector(`svg path[fill="${TET_DAO}"]`) !== null).toBe(drawn);
+    for (const c of [TET_MAI, TET_BANH]) expect(container.querySelector(`svg path[fill="${c}"]`)).toBeNull();
+  });
+
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {
     m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
     render(<EventWheelPage path="/quay-qua" />);

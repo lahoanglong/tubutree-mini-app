@@ -17,8 +17,8 @@ export const WHEEL_THEMES: Record<string, readonly [string, string, string]> = {
   christmas: ['#8c1c13', '#1f4d35', '#7a5608'],
   tet: ['#9b1c1c', '#7a5608', '#7c2d12'],
   'tet-am': ['#9b1c1c', '#7a5608', '#7c2d12'],
-  womens_day: ['#9d174d', '#6b21a8', '#1f4d35'],
-  custom: ['#1f4d35', '#365314', '#7a5608'],
+  womens_day: ['#9d174d', '#be185d', '#7a5608'],
+  custom: ['#1b4b31', '#245e3e', '#7a5608'],
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;

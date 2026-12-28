@@ -48,9 +48,9 @@ function round(ctx: WheelCardCtx, x: number, y: number, w: number, h: number, r:
 
 /** Hạt trang trí cố định (không ngẫu nhiên) để hai lần vẽ cùng quà ra cùng một ảnh. */
 function sprinkle(ctx: WheelCardCtx, theme: WheelTheme): void {
-  // Hoa và bánh Tết to gấp đôi chấm tuyết, rơi vào chữ là khó đọc: chỉ đặt ở dải trên tên sự kiện và hai bên khung ảnh.
+  // Hoa và bánh to gấp đôi chấm tuyết, rơi vào chữ là khó đọc: chỉ đặt ở dải trên tên sự kiện và hai bên khung ảnh.
   const spots =
-    theme.shape === 'tet'
+    theme.shape === 'tet' || theme.shape === 'flower'
       ? [
           ...Array.from({ length: 9 }, (_, i) => [60 + i * 120, 42 + ((i * 17) % 30)] as const),
           ...Array.from({ length: 16 }, (_, i) => {

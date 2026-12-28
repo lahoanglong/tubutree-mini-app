@@ -121,9 +121,9 @@ describe('hình học mặt vòng', () => {
     expect(l.map((x) => x.phase)).toEqual(l.map((_, i) => i % 2));
   });
 
-  it('bảng màu theo mùa: mùa lạ dùng Giáng Sinh; mỗi mùa có 2 tông ô xen kẽ', () => {
+  it('bảng màu theo mùa: mùa lạ dùng bộ "Khác"; mỗi mùa có 2 tông ô xen kẽ', () => {
     expect(wheelFacePalette('christmas')).toBe(WHEEL_FACE.noel);
-    expect(wheelFacePalette('???')).toBe(WHEEL_FACE.noel);
+    expect(wheelFacePalette('???')).toBe(WHEEL_FACE.khac);
     for (const p of Object.values(WHEEL_FACE)) {
       expect(p.sliceA).not.toBe(p.sliceB);
       expect(p.stage).toHaveLength(3);

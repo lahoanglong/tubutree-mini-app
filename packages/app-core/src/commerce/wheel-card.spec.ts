@@ -7,7 +7,7 @@ import {
   wheelCardLinkLabel,
   type WheelCardCtx,
 } from './wheel-card';
-import { WHEEL_THEMES, wheelInviteUrl } from './wheel-fx';
+import { WHEEL_THEMES, wheelInviteUrl, wheelTheme } from './wheel-fx';
 
 function fakeCtx() {
   const texts: string[] = [];
@@ -79,7 +79,7 @@ describe('drawWheelCard', () => {
     expect(f.stops).toEqual([...WHEEL_THEMES['tet-am'].bg]);
   });
 
-  it('Tết: hoa và bánh không đè chữ hay khung ảnh, kể cả tên quà hai dòng', () => {
+  it.each(['tet-am', 'womens_day'])('mùa "%s": hoa và bánh không đè chữ hay khung ảnh, kể cả tên quà hai dòng', (key) => {
     const f = fakeCtx();
     const bits: { x: number; y: number; r: number }[] = [];
     let bit: { x: number; y: number; r: number } | null = null;
@@ -89,7 +89,7 @@ describe('drawWheelCard', () => {
     f.ctx.restore = () => void (bit = null);
     f.ctx.fillRect = (x, y, w, h) => reach(Math.hypot(Math.max(Math.abs(x), Math.abs(x + w)), Math.max(Math.abs(y), Math.abs(y + h))));
     f.ctx.ellipse = (x, y, rx, ry) => reach(Math.hypot(x, y) + Math.max(rx, ry));
-    drawWheelCard(f.ctx, { ...base, prize: 'Sữa rửa mặt tạo bọt thảo dược PƠ LANG cho da dầu mụn 150ml', theme: WHEEL_THEMES['tet-am'], photo: null });
+    drawWheelCard(f.ctx, { ...base, prize: 'Sữa rửa mặt tạo bọt thảo dược PƠ LANG cho da dầu mụn 150ml', theme: wheelTheme(key), photo: null });
     expect(f.texts.slice(2, -2)).toHaveLength(2);
     expect(bits.length).toBeGreaterThanOrEqual(20);
     for (const { x, y, r } of bits) {

@@ -139,21 +139,21 @@ describe('tiếng kim gõ', () => {
 });
 
 describe('wheelTheme', () => {
-  it('đọc themeKey của sự kiện, chuỗi lạ dùng Noel', () => {
+  it('đọc themeKey của sự kiện, chuỗi lạ dùng bộ "Khác"', () => {
     expect(wheelTheme('christmas')).toBe(WHEEL_THEMES.noel);
     expect(wheelTheme('noel')).toBe(WHEEL_THEMES.noel);
     expect(wheelTheme('tet-duong')).toBe(WHEEL_THEMES['tet-duong']);
     expect(wheelTheme('new-year-2027')).toBe(WHEEL_THEMES['tet-duong']);
     expect(wheelTheme('tet-am')).toBe(WHEEL_THEMES['tet-am']);
     expect(wheelTheme('TET-AM-2027')).toBe(WHEEL_THEMES['tet-am']);
-    expect(wheelTheme(null)).toBe(WHEEL_THEMES.noel);
-    expect(wheelTheme('')).toBe(WHEEL_THEMES.noel);
+    expect(wheelTheme(null)).toBe(WHEEL_THEMES.khac);
+    expect(wheelTheme('')).toBe(WHEEL_THEMES.khac);
   });
 
   // Khoá mùa mà trang quản trị lưu được, đọc thẳng từ mã máy chủ: thêm khoá mới mà quên khai bộ vẽ thì ca dưới đỏ.
   const rules = readFileSync(resolve(__dirname, '../../../../apps/api/src/modules/event-wheel/event-wheel.rules.ts'), 'utf8');
   const serverKeys = [...(/THEME_KEYS = \[([^\]]+)\]/.exec(rules)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1]!);
-  const DRAWN: Record<string, keyof typeof WHEEL_THEMES> = { christmas: 'noel', tet: 'tet-am', 'tet-am': 'tet-am', womens_day: 'noel', custom: 'noel' };
+  const DRAWN: Record<string, keyof typeof WHEEL_THEMES> = { christmas: 'noel', tet: 'tet-am', 'tet-am': 'tet-am', womens_day: 'phu-nu', custom: 'khac' };
 
   it('mọi khoá mùa của máy chủ đều đã khai bộ vẽ', () => {
     expect([...serverKeys].sort()).toEqual(Object.keys(DRAWN).sort());
@@ -212,6 +212,10 @@ describe('wheelInviteUrl', () => {
 
 describe('wheelShareCardTitle — tiêu đề thẻ chia sẻ lượt trúng', () => {
   it('theo theme của sự kiện, tên quà nguyên văn', () => {
+    for (const k of ['womens_day', 'custom']) {
+      expect(wheelShareCardTitle('Ly tre', k, 'Quà tặng nàng')).toBe('Mình vừa trúng Ly tre ở Quà tặng nàng');
+      expect(wheelShareCardTitle('Ly tre', k, ' ')).toBe('Mình vừa trúng Ly tre ở Vòng quay Tubu Tree');
+    }
     expect(wheelShareCardTitle('Ly tre', 'christmas')).toBe('Mình vừa trúng Ly tre ở Vòng quay Giáng sinh Tubu Tree');
     expect(wheelShareCardTitle('Voucher 20k', 'tet-duong')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Dương lịch Tubu Tree');
     expect(wheelShareCardTitle('Voucher 20k', 'tet')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Nguyên đán Tubu Tree');
