@@ -56,12 +56,13 @@ export function mockMissions(api: MockApi): void {
 }
 
 export async function expectMissionsWithinTwoLines(page: Page): Promise<void> {
-  await expectRowsWithinTwoLines(page, 'Nhiệm vụ', MISSIONS.length);
+  const cut = await expectRowsWithinTwoLines(page, 'Nhiệm vụ', MISSIONS.length);
+  expect(cut.some((text) => text.includes(LONG_SHOP)), 'phép đo phải nhận ra tên bị cắt thật').toBe(true);
   await expectRowsWithinTwoLines(page, 'Thêm lượt quay', QUESTS.length);
 }
 
 /** Đếm dòng chữ thấy được của từng nhiệm vụ, không tính chữ trên nút. Hai đoạn chữ là cùng dòng khi tâm của chúng lệch nhau chưa tới nửa chiều cao. */
-async function expectRowsWithinTwoLines(page: Page, region: string, count: number): Promise<void> {
+async function expectRowsWithinTwoLines(page: Page, region: string, count: number): Promise<string[]> {
   const box = page.getByRole('region', { name: region, exact: true });
   await box.getByRole('button', { name: /^Xem thêm/ }).click({ timeout: 60_000 });
   await expect(box.getByRole('listitem')).toHaveCount(count);
@@ -79,7 +80,8 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
         range.selectNodeContents(n);
         const clips = getComputedStyle(own).overflow !== 'visible';
         const bottom = clips ? own.getBoundingClientRect().bottom : Infinity;
-        if (clips && (own.scrollWidth > own.clientWidth || own.scrollHeight > own.clientHeight + 1)) cut = true;
+        // So bề rộng lẻ: scrollWidth và clientWidth làm tròn khác chiều nhau nên WebKit báo tràn 1px cả khi chữ vừa khít.
+        if (clips && (range.getBoundingClientRect().width > own.getBoundingClientRect().width + 0.1 || own.scrollHeight > own.clientHeight + 1)) cut = true;
         rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.top + r.height / 2 < bottom));
       }
       const lines: number[] = [];
@@ -92,6 +94,7 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
   );
   expect(rows.filter((r) => r.lines > 2), `${region}: dòng cao quá hai dòng chữ`).toEqual([]);
   expect(rows.filter((r) => r.cut && !MAY_CUT.some((name) => r.text.includes(name))), `${region}: tên hoặc dòng phụ bị cắt`).toEqual([]);
+  return rows.filter((r) => r.cut).map((r) => r.text);
 }
 
 /** Bấm vào cuống, giữa thân và các mép của phiếu đều phải trúng nút "Dùng ngay". */

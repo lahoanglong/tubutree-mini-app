@@ -16,7 +16,7 @@ jobs:
       matrix:
         # Bản chỉ có test (5f10d2e2d1) và bản đang chạy (065f3b9315) đã đỏ đúng chỗ ở lượt 52406269315.
         ban:
-          - { id: sua, sha: 077a7e2d29c5d7432cdf63808e2793bacc4be498 }
+          - { id: sua, sha: c892573d3588e0b322baca81da580cce41ba99d2 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,14 +42,14 @@ jobs:
       fail-fast: false
       matrix:
         ban:
-          - { id: sua, sha: 077a7e2d29c5d7432cdf63808e2793bacc4be498 }
+          - { id: sua, sha: c892573d3588e0b322baca81da580cce41ba99d2 }
         app:
           - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan|Tài khoản"' }
           - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan"' }
         include:
-          - ban: { id: sua, sha: 077a7e2d29c5d7432cdf63808e2793bacc4be498 }
+          - ban: { id: sua, sha: c892573d3588e0b322baca81da580cce41ba99d2 }
             app: { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow event-wheel.web loyalty.web voucher-ticket-height.web signed-in-layout' }
-          - ban: { id: sua, sha: 077a7e2d29c5d7432cdf63808e2793bacc4be498 }
+          - ban: { id: sua, sha: c892573d3588e0b322baca81da580cce41ba99d2 }
             app: { id: cham-mini, scope: miniapp, project: 'Zalo Mini App', specs: 'pre-submit-event-wheel touch-ergonomics.miniapp voucher-ticket-height.miniapp' }
     steps:
       - uses: actions/checkout@v4
