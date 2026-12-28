@@ -50,7 +50,7 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
   it('việc trong Tubu Tree: tên ngắn, tiến độ và số lượt giữ đúng', () => {
     const go = (code: string, title: string, label: string, sub: string) => wheelTask(m(code, title, { kind: 'go', label, sub, url: null }));
     expect(go('DAILY_CHECKIN', 'Điểm danh mỗi ngày', 'Điểm danh', '+1 lượt · đã nhận 2 lần')).toMatchObject({ channel: 'checkin', name: 'Mỗi ngày', reward: '+1', button: 'Điểm danh' });
-    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: 'Xem món · 1/3', button: 'Xem' });
+    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: '3 món/1 bài · 1/3', button: 'Xem' });
     expect(wheelTask(m('FOLLOW_X_XANHSHOP', 'Follow Xanh Shop')).name).toBe('Xanh Shop');
     expect(go('REFER_FRIEND', 'Mời bạn bè vào Tubu Tree', 'Mời bạn', '+2 lượt')).toMatchObject({ channel: 'invite', reward: '+2', button: 'Mời' });
     expect(go('ORDER_199K', 'Đặt đơn từ 199.000đ', 'Mua sắm', '+2 lượt')).toMatchObject({ channel: 'order', name: 'Đặt đơn từ 199.000đ', button: 'Mua' });
