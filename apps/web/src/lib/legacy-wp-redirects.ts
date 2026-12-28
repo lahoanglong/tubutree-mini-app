@@ -279,7 +279,7 @@ export const TAG_GROUPS: ReadonlyArray<readonly [destination: string, words: rea
   [brand('p-lang'), ['po-lang', 'polang']],
   [category('my-pham-thien-nhien'), ['son-duong', 'son-moi', 'son-tay', 'mat-na', 'my-pham']],
   [category('cham-soc-ca-nhan'), ['dau-goi']],
-  [category('tay-rua-sinh-hoc'), ['rua-chen', 'rua-bat', 'chen-bat', 'lau-bep', 'lau-da-nang', 'tay-da-nang', 'dich-da-nang', 'lam-sach', 'nuocgiat', 'nuocgiathuuco']],
+  [category('tay-rua-sinh-hoc'), ['rua-chen', 'rua-bat', 'chen-bat', 'lau-bep', 'lau-da-nang', 'tay-da-nang', 'dich-da-nang', 'lam-sach-dau-mo', 'lam-sach-man-hinh', 'nuocgiat', 'nuocgiathuuco']],
 ];
 
 function tagDestination(path: string): string {

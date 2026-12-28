@@ -535,7 +535,7 @@ describe('nhãn blog cũ /product-tag/<nhãn> về nhóm hàng đang bán', () =
     expect(locationOf(`/product-tag/${tag}/`)).toBe(to);
   });
 
-  it.each(['organic', 'enzyme/feed', 'suckhoe', 'nhacuavadoisong', 'nhan-la', 'da-nang'])('%s không có nhóm: giữ về danh sách chung', (tag) => {
+  it.each(['organic', 'enzyme/feed', 'suckhoe', 'nhacuavadoisong', 'nhan-la', 'da-nang', 'san-pham-lam-sach-da-tu-nhie'])('%s không có nhóm: giữ về danh sách chung', (tag) => {
     expect(locationOf(`/product-tag/${tag}/`)).toBe('/san-pham');
   });
 
