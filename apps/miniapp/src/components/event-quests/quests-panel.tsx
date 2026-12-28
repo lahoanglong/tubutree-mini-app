@@ -127,7 +127,7 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
       <TaskList
         items={live.quests.map((q) => {
           const a = questAction(q, Date.now() - loadedAt.current);
-          const label = a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? wheelTaskCopy.copyLink : a.label;
+          const label = a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? wheelTaskCopy.copyLink : a.kind === 'claim' ? wheelTaskCopy.claim : a.label;
           return {
             key: q.id,
             done: a.kind === 'done',
