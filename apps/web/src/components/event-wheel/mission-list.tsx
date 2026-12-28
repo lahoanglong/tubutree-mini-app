@@ -40,6 +40,7 @@ export function MissionList({
         items={tasks.map((t) => ({
           key: t.code,
           done: t.kind === 'done',
+          ready: t.kind === 'claim',
           doneLabel: t.button,
           row: {
             channel: t.channel,

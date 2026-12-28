@@ -127,6 +127,7 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
           return {
             key: q.id,
             done: a.kind === 'done',
+            ready: a.kind === 'claim',
             doneLabel: a.label,
             row: {
               ...questTask(q),

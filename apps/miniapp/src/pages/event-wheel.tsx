@@ -440,6 +440,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
                   return {
                     key: t.code,
                     done: t.kind === 'done',
+                    ready: t.kind === 'claim',
                     doneLabel: t.button,
                     row: {
                       channel: t.channel,

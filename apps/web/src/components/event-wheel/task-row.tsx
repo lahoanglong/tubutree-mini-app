@@ -68,6 +68,7 @@ function TaskRow({ channel, name, reward, done, note, children }: TaskRowProps &
 export interface TaskItem {
   key: string;
   done: boolean;
+  ready?: boolean;
   doneLabel: string;
   row: TaskRowProps;
 }

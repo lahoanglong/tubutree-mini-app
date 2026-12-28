@@ -201,10 +201,12 @@ export const TASK_LIMIT = 5;
 export const TASK_LEAVE_MS = 900;
 const COLLAPSE_MS = 300;
 
-/** Việc xong thì ẩn; `leaving` còn giữ chỗ tới khi co xong, nên việc kế chỉ lên sau đó. */
-export function taskWindow<T extends { key: string; done: boolean }>(rows: readonly T[], leaving: ReadonlySet<string>, expanded: boolean): { shown: T[]; more: number; allDone: boolean } {
+/** Việc xong thì ẩn; `leaving` còn giữ chỗ tới khi co xong, nên việc kế chỉ lên sau đó. `ready`: lượt đang chờ nhận, được chỗ trước để không khuất. */
+export function taskWindow<T extends { key: string; done: boolean; ready?: boolean }>(rows: readonly T[], leaving: ReadonlySet<string>, expanded: boolean): { shown: T[]; more: number; allDone: boolean } {
   const open = rows.filter((r) => !r.done || leaving.has(r.key));
-  const shown = expanded ? open : open.slice(0, TASK_LIMIT);
+  const first = (r: T) => !!r.ready || leaving.has(r.key);
+  const picked = new Set([...open.filter(first), ...open.filter((r) => !first(r))].slice(0, TASK_LIMIT));
+  const shown = expanded ? open : open.filter((r) => picked.has(r));
   return { shown, more: open.length - shown.length, allDone: rows.length > 0 && open.length === 0 };
 }
 

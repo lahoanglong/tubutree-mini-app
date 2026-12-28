@@ -91,6 +91,13 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
       expect(keys(taskWindow(rows('.x.....'), new Set(), false).shown)).toEqual(['k0', 'k2', 'k3', 'k4', 'k5']);
     });
 
+    it('lượt đang chờ nhận không nằm khuất sau Xem thêm, vẫn giữ thứ tự', () => {
+      const list = rows('.......').map((r, i) => ({ ...r, ready: i === 6 }));
+      const w = taskWindow(list, new Set(), false);
+      expect(keys(w.shown)).toEqual(['k0', 'k1', 'k2', 'k3', 'k6']);
+      expect(w.more).toBe(2);
+    });
+
     it('báo xong khi mọi việc đã làm và không còn dòng nào đang rời đi', () => {
       expect(taskWindow(rows('xx'), new Set(), false)).toEqual({ shown: [], more: 0, allDone: true });
       expect(taskWindow(rows('xx'), new Set(['k1']), false).allDone).toBe(false);
