@@ -300,7 +300,6 @@ export default function GroupBuyPage() {
           {!invitedId && starters.length > 0 && (
             <MiniStarterShelf
               items={starters}
-              hideAction={phase === 'guest' || phase === 'loading'}
               creatingId={createM.isPending ? (createM.variables as string) : null}
               onOpen={(slug) => navigate(`/product/${slug}`)}
               onStart={(productId) => void startRoom(productId)}
@@ -320,7 +319,6 @@ export default function GroupBuyPage() {
             <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-page)' }}>
               <MiniStarterShelf
                 items={starters}
-                hideAction={phase === 'guest' || phase === 'loading'}
                 creatingId={createM.isPending ? (createM.variables as string) : null}
                 onOpen={(slug) => navigate(`/product/${slug}`)}
                 onStart={(productId) => void startRoom(productId)}
@@ -338,14 +336,11 @@ export default function GroupBuyPage() {
 
 function MiniStarterShelf({
   items,
-  hideAction,
   creatingId,
   onOpen,
   onStart,
 }: {
   items: readonly ProductCard[];
-  /** Khách chưa đăng nhập: không nút trên từng món, lời mời đăng nhập là thẻ chung dưới kệ. */
-  hideAction: boolean;
   creatingId: string | null;
   onOpen: (slug: string) => void;
   onStart: (productId: string) => void;
@@ -405,11 +400,9 @@ function MiniStarterShelf({
                     </Text>
                   </span>
                 </button>
-                {!hideAction && (
-                  <Button size="md" variant="secondary" fullWidth loading={creatingId === p.id} onPress={() => onStart(p.id)}>
-                    Mở nhóm ngay
-                  </Button>
-                )}
+                <Button size="md" variant="secondary" fullWidth loading={creatingId === p.id} onPress={() => onStart(p.id)}>
+                  Mở nhóm ngay
+                </Button>
               </div>
             );
           })}

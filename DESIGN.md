@@ -139,7 +139,7 @@ Khung Reel là `ProductStoryShowcase` với `fullscreen` và `reel`: thanh đáy
 | các món cùng một combo ở giỏ, dưới đầu nhóm "Combo: {tên} · Tiết kiệm {số}" | `CartComboBlock` (chia khối ở `packages/app-core/src/commerce/cart-combo.ts`, chữ ở `cart.combo*` của shop-copy; điện thoại là khối nền `--color-bg-subtle` bo đồng tâm, từ md bỏ nền, đầu nhóm là dải nền dịu và vạch dọc 4px `--color-border-strong` bên trái chạy hết khối để thấy bộ kết thúc ở đâu (vạch là phần tử giả vẽ đè lên lề, không chiếm chỗ nên ô chọn thẳng cột với dòng lẻ); sản phẩm chính của "mua kèm" cũng nằm trong khối; số Tiết kiệm màu `--color-text-price-deal`, bỏ chọn món thì theo giá phần chọn của máy chủ) |
 | hộp hỏi một bước thay `window.confirm` (xoá món làm combo mất giảm) | `ConfirmSheet` (Mini `components/ui`, web dựng từ `Sheet`; nút xác nhận không ghi "Xoá" để khỏi lặp nhãn thùng rác) |
 | banner chiến dịch | `BannerCarousel` (nút dừng, tôn trọng giảm chuyển động, từ 5 giây mỗi ảnh) |
-| khối cần tài khoản khi chưa đăng nhập (Ưu đãi: Điểm Xanh và điểm danh, Mã của tôi, Đổi quà; Mua chung; cổng Vườn Xanh) | `GuestLinkCard` (mỗi màn một thẻ, một nhãn nút "Đăng nhập" từ `login.cta`, không lặp nút đăng nhập trên từng món; Mini dùng lại thẻ mời liên kết Zalo cho tài khoản khách) |
+| khối cần tài khoản khi chưa đăng nhập (Ưu đãi: Điểm Xanh và điểm danh, Mã của tôi, Đổi quà; Mua chung; cổng Vườn Xanh) | `GuestLinkCard` (mỗi màn một thẻ, một nhãn nút "Đăng nhập" từ `login.cta`, không lặp nút đăng nhập trên từng món, nút hành động của món như "Mở nhóm ngay" vẫn hiện cho khách, chạm thì đăng nhập rồi làm tiếp; Mini dùng lại thẻ mời liên kết Zalo cho tài khoản khách) |
 
 ### Trang shop
 
