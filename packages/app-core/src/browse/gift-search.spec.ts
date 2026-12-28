@@ -14,7 +14,7 @@ describe('Lối tới bộ quà ở đầu kết quả tìm (app-core)', () => {
     expect(giftSearchLink('quà tết', 'miniapp', true)).toEqual({ href: '/gift-combos', label: 'Xem bộ quà tặng' });
   });
 
-  it.each(['', 'bánh tét', 'banh tet', 'quả cam', 'nước giặt', 'tettra'])('"%s" không có lối quà', (q) => {
+  it.each(['', 'bánh tét', 'banh tet', 'quả cam', 'nước giặt', 'tettra', 'quà vặt', 'qua vat', 'quà vặt healthy'])('"%s" không có lối quà', (q) => {
     expect(giftSearchLink(q, 'web', true)).toBeNull();
   });
 });

@@ -12,7 +12,8 @@ export function isGiftQuery(q: string): boolean {
   const words = q.normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const folded = words.map(bare);
   // "quà" có dấu thì không lẫn với "quả". "tét" (bánh tét) giữ dấu nên không trùng "tết"; gõ không dấu thì "banh tet" vẫn là bánh tét.
-  if (words.some((w, i) => w === 'quà' || w === 'tết' || (w === 'tet' && folded[i - 1] !== 'banh'))) return true;
+  // "quà vặt" là đồ ăn, không phải quà tặng.
+  if (words.some((w, i) => (w === 'quà' && folded[i + 1] !== 'vat') || w === 'tết' || (w === 'tet' && folded[i - 1] !== 'banh'))) return true;
   const hay = ` ${folded.join(' ')} `;
   return GIFT_PHRASES.some((p) => hay.includes(` ${p} `));
 }
