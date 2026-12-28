@@ -23,6 +23,8 @@ describe('ArticleAutopilotService (real Postgres)', () => {
   const complete = jest.fn();
   const notify = jest.fn();
   let configured = true;
+  // notifyAdmins báo tối đa 20 admin, DB chung có thể còn hơn 20 admin của spec khác: xét tin của một người nhận bất kỳ.
+  const toOneAdmin = () => notify.mock.calls.filter((c) => c[0] === notify.mock.calls[0]![0]);
 
   const make = () => {
     const cfg = { get: async (key: string, dflt: unknown) => config[key] ?? dflt } as never;
@@ -99,7 +101,7 @@ describe('ArticleAutopilotService (real Postgres)', () => {
     expect(await prisma.article.count({ where: { AND: [publicArticleWhere(farFuture), { productIds: { has: `${TAG}-p` } }] } })).toBe(0);
     expect(await prisma.articleIdea.count({ where: { status: 'WRITING', articleId: { not: null } } })).toBe(2);
 
-    const sent = notify.mock.calls.filter((c) => c[0] === TAG);
+    const sent = toOneAdmin();
     expect(new Set(sent.map((c) => (c[3] as { dedupeKey: string }).dedupeKey)).size).toBe(1);
     expect(sent[0]![2]).toMatchObject({ title: 'Bài Cẩm nang máy soạn', summary: expect.stringContaining('2 bài chờ duyệt') });
     expect((await prisma.articleAiRun.findMany()).map((r) => [r.status, r.costMicroUsd])).toEqual([['DONE', 46_000], ['DONE', 46_000]]);
@@ -161,7 +163,7 @@ describe('ArticleAutopilotService (real Postgres)', () => {
   it('chưa có khoá AI: báo admin cần đặt gì; AI lỗi thì dừng lượt, hết giờ vẫn tính tiền mức cao nhất, bị từ chối thì không', async () => {
     configured = false;
     expect(await make().run(NOW)).toEqual({ created: 0, stop: 'NO_KEY' });
-    expect(notify.mock.calls.find((c) => c[0] === TAG)![2]).toMatchObject({ summary: expect.stringContaining('ANTHROPIC_API_KEY') });
+    expect(toOneAdmin()[0]![2]).toMatchObject({ summary: expect.stringContaining('ANTHROPIC_API_KEY') });
     expect((await make().view(NOW)).notice).toContain('ANTHROPIC_API_KEY');
     configured = true;
     complete.mockRejectedValueOnce(new AnthropicCallError('Claude quá thời gian chờ.', 'timeout'));

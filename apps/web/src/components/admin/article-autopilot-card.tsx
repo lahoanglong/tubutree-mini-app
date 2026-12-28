@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { dowLabel, isoToVnHHMM, shortDayLabel, vnDateKey } from '@/lib/week';
 import { useConfirm } from '@/components/admin/confirm-dialog';
@@ -13,7 +14,6 @@ const slotText = (iso: string): string => {
   const day = vnDateKey(new Date(iso));
   return `${isoToVnHHMM(iso)} ${dowLabel(day)} ${shortDayLabel(day)}`;
 };
-const usd = (n: number): string => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 /** Bài máy tự soạn đang chờ duyệt, đứng trên lịch đăng. Cờ tắt và không còn bài chờ thì không vẽ gì. */
 export function ArticleAutopilotCard({ role, onOpen }: { role: 'ADMIN' | 'STAFF'; onOpen: (id: string) => void }) {
@@ -26,7 +26,7 @@ export function ArticleAutopilotCard({ role, onOpen }: { role: 'ADMIN' | 'STAFF'
     <section aria-label="Bài máy soạn chờ duyệt" className="mb-3 rounded-card border border-stone-200 bg-stone-0 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-stone-900">{`Bài máy soạn chờ duyệt (${items.length})`}</h2>
-        <p className="text-xs text-stone-600">{enabled ? `${perWeek} bài mỗi tuần · AI tháng này ${usd(spentUsd)}/${usd(budgetUsd)} USD` : 'Đang tắt soạn bài mới'}</p>
+        <p className="text-xs text-stone-600">{enabled ? `${perWeek} bài mỗi tuần · AI tháng này ${formatVnNumber(spentUsd)}/${formatVnNumber(budgetUsd)} USD` : 'Đang tắt soạn bài mới'}</p>
       </div>
       {notice && (
         <div className="mt-2">
