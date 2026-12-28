@@ -228,6 +228,69 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
     expect((await ledger(user.id)).map((r) => r.delta)).toEqual([5_000]);
   });
 
+  it('mã đang chờ cộng, sàn gửi bản mới có tiền món về 0 mà thiếu số sau giảm: không cộng theo số cũ, về hàng chờ duyệt với lý do', async () => {
+    const user = await mkUser();
+    const code = `RP${randCode(12)}`;
+    const order = await send(code, 'shopee', { goods: 100_000, updatedAt: new Date(Date.now() - DAY) });
+    await claims().submit(user.id, code);
+    expect(await claimOf(order.id)).toMatchObject({ state: 'PENDING', points: 5_000 });
+    notify.mockClear();
+    const free = { items: [{ quantity: 1, discount_each_product: 100_000, variation_info: { retail_price: 100_000 } }], total_price_after_sub_discount: undefined };
+    expect(await send(code, 'shopee', { goods: 100_000 }, free)).toMatchObject({ goodsValue: null });
+    await claims().repriceGoodsPending();
+    await release();
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON });
+    expect(await ledger(user.id)).toHaveLength(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it.each(['chờ cộng', 'đang giữ chờ thành viên, sắp hết hạn'])('khách chưa đăng nhập, mã %s mà sàn đổi về số âm: nhân viên thấy ở hàng chờ duyệt, không hết hạn trong im lặng, không nhắn khách', async (stage) => {
+    const phone = newPhone();
+    guestPhones.push(phone);
+    const code = `RP${randCode(12)}`;
+    const order = await send(code, 'shopee', { goods: 100_000, updatedAt: new Date(Date.now() - DAY) });
+    await claims().submitGuest({ code, phone });
+    if (stage !== 'chờ cộng') {
+      await release();
+      expect((await claimOf(order.id)).state).toBe('HELD_NO_MEMBER');
+      await prisma.externalPointsClaim.update({ where: { externalOrderId: order.id }, data: { holdUntil: new Date(Date.now() - 1_000) } });
+    }
+    forwardPointsByPhone.mockClear();
+    await send(code, 'shopee', { goods: -5_801 });
+    await Promise.all([claims().repriceGoodsPending(), claims().repriceGoodsPending()]);
+    await release();
+    await lapseExpiredScanClaims(prisma, config(), new Date());
+    const claim = await claimOf(order.id);
+    expect(claim).toMatchObject({ state: 'REVIEW', reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON, holdUntil: null, userId: null });
+    expect((await admin().list({ page: 1, limit: 100, state: 'REVIEW', q: claim.id })).data).toHaveLength(1);
+    expect(await prisma.externalClaimEvent.count({ where: { claimId: claim.id, action: 'TO_REVIEW' } })).toBe(1);
+    expect(forwardPointsByPhone).not.toHaveBeenCalled();
+  });
+
+  it('mã đang chờ duyệt vì lý do khác mà sàn đổi về 0: ghi thêm lý do; số dương rồi lại về 0 thì lý do theo đúng số mới nhất', async () => {
+    const user = await mkUser();
+    const code = `RP${randCode(12)}`;
+    const order = await send(code, 'tiktok', { goods: 2_500_000, updatedAt: new Date(Date.now() - DAY) });
+    await claims().submit(user.id, code);
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', reviewReason: ABOVE_LIMIT_REVIEW_REASON });
+    notify.mockClear();
+    await send(code, 'tiktok', { goods: 0 });
+    await Promise.all([claims().repriceGoodsPending(), claims().repriceGoodsPending()]);
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', reviewReason: `${ABOVE_LIMIT_REVIEW_REASON}; ${GOODS_NOT_POSITIVE_REVIEW_REASON}` });
+    await send(code, 'tiktok', { goods: 100_000 });
+    await claims().repriceGoodsPending();
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', points: 5_000, reviewReason: GOODS_RECOVERED_REVIEW_REASON });
+    await send(code, 'tiktok', { goods: 0 });
+    await claims().repriceGoodsPending();
+    await claims().repriceGoodsPending();
+    await release();
+    const claim = await claimOf(order.id);
+    expect(claim).toMatchObject({ state: 'REVIEW', reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON });
+    expect(await prisma.externalClaimEvent.count({ where: { claimId: claim.id, action: 'TO_REVIEW' } })).toBe(2);
+    expect(await ledger(user.id)).toHaveLength(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('đơn chưa tới hạn cộng: sang chờ cộng, báo khách một lần, chưa cộng điểm', async () => {
     const { user, code, order } = await stuck('shopee', { deliveredDaysAgo: 2 });
     await send(code, 'shopee', { goods: 100_000, deliveredDaysAgo: 2 });

@@ -163,6 +163,12 @@ describe('đơn đã có — cập nhật có điều kiện', () => {
     });
   });
 
+  it('đơn sàn thiếu total_price_after_sub_discount mà tiền món đã về 0: xoá số cũ, không cộng theo số cũ', async () => {
+    const t = setup({ created: 0 });
+    await ingestExternalOrder(t.prisma, shopee({ total_price: 70000, items: [{ ...item(1, 70000), discount_each_product: 70000 }] }) as never, MAP, NOW);
+    expect(patch(t).data).toHaveProperty('goodsValue', null);
+  });
+
   it('không có trạng thái Pancake (status thiếu): không đổi pancakeStatus/status và không mở lại đơn đã đóng', async () => {
     const t = setup({ created: 0 });
     await ingestExternalOrder(t.prisma, shopee({ status: undefined }) as never, MAP, NOW);
