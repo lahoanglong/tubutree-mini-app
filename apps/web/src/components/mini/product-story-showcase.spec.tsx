@@ -254,6 +254,15 @@ describe('ProductStoryShowcase (web)', () => {
     expect(/\.tubu-story-split \{([^}]*)\}/.exec(css)?.[1]).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
   });
 
+  it('bản gọn không chia hai cột ở khổ rộng: cột ảnh chỉ còn câu kết thì không để nửa khối trống', () => {
+    const preset = { ...PRODUCT, storyConfig: null, slug: 'nuoc-giat-huong-bac-ha-fuwa3e-750ml-aaaaaa', name: 'Nước giặt hương Bạc hà Fuwa3e 750ml' } as ProductDetail;
+    const { container } = mount(<ProductStoryShowcase product={preset} />);
+    expect(container.querySelector('.tubu-story-split')!.className).toContain('tubu-story-split-single');
+    const css = readFileSync(resolve(__dirname, 'mini.css'), 'utf8');
+    const lgBlock = /@container tubu-story \(min-width: 56rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(lgBlock).toMatch(/\.tubu-story-split\.tubu-story-split-single \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  });
+
   it('bố cục theo bề rộng khối Story (container query), không theo cửa sổ: khung xem trước điện thoại ở máy tính vẫn một cột', () => {
     const css = readFileSync(resolve(__dirname, 'mini.css'), 'utf8');
     expect(/\.tubu-story \{([^}]*)\}/.exec(css)?.[1]).toMatch(/container:\s*tubu-story \/ inline-size/);

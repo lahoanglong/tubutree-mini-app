@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
 import { ChevronRight } from 'lucide-react';
 import type { HudCalloutPoint, IngredientLayerSprite, ProductStoryConfig } from '@tubutree/shared-types';
-import { arcSlot, ambientVar, isAuthoredStory, resolveStoryConfig,stageLayers, storyView } from '@tubutree/app-core/commerce/product-story';
+import { arcSlot, ambientVar, isAuthoredStory, resolveStoryConfig, stageLayers, storyView } from '@tubutree/app-core/commerce/product-story';
 import { preloadImages, STORY_PRELOAD_ROOT_MARGIN, storyPreloadUrls } from '@tubutree/app-core/commerce/story-preload';
 import { resolveReelStoryConfig } from '@tubutree/app-core/commerce/story-reel';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -285,7 +285,7 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
     );
 
   const body = (
-    <div className={stepCount > 0 ? 'tubu-story-split' : 'tubu-story-split tubu-story-split-single'}>
+    <div className={stepCount > 0 && !compact ? 'tubu-story-split' : 'tubu-story-split tubu-story-split-single'}>
       {visual}
       {chapters}
     </div>

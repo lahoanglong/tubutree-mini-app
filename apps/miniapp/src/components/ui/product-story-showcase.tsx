@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObjec
 import { createPortal } from 'react-dom';
 import { ChevronRight, X } from 'lucide-react';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
-import { ambientVar, arcSlot, isAuthoredStory, resolveStoryConfig,stageLayers, storyView, type StoryViewModel } from '@tubutree/app-core/commerce/product-story';
+import { ambientVar, arcSlot, isAuthoredStory, resolveStoryConfig, stageLayers, storyView, type StoryViewModel } from '@tubutree/app-core/commerce/product-story';
 import { preloadImages, STORY_PRELOAD_ROOT_MARGIN, storyPreloadUrls } from '@tubutree/app-core/commerce/story-preload';
 import { resolveReelStoryConfig } from '@tubutree/app-core/commerce/story-reel';
 import { fillCopy } from '@tubutree/app-core/shop-copy';

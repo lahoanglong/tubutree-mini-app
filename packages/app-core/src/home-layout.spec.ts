@@ -3,6 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { shelf } from './merch/shelves';
 import { liveRoute } from './merch/route-fallback';
+import { tileBodyHeight } from './commerce/tile-metrics';
+import { FLASH_SKELETON_HEIGHT } from './home-layout';
+
+describe('Khung chờ Giá sốc', () => {
+  it('cao đúng bằng khối thật: tiêu đề 44, ảnh 128, thân thẻ, dòng đã bán 20, đệm 8', () => {
+    expect(FLASH_SKELETON_HEIGHT).toBe(44 + 128 + tileBodyHeight('flash') + 20 + 8);
+  });
+});
 import {
   memberCardAriaLabel, offersPointsAriaLabel, clearHomeHints, customerKind, dropForeignHomeHints, HOME_KIND_KEY, HOME_SHORTCUTS, TODO_ROWS_KEY, OFFERS_SEEN_KEY, readLastTodoRows, readTodoRows, writeTodoRows, readSeenCoupons, writeSeenCoupons, homeBlockOrder, isCouponExpiring, memberCardView, mergeSeenCouponIds, resolveHomeKind, mergeSuggestions, NAV_TAB_SPECS, offersDotReason, ORDER_STATUS_ROW,
   homeRenderOrder, homeKeptOrder, homeSettling, homeShortcutGrid, HOME_GRID_CELLS, HOME_GRID_COLUMNS, HOME_HEADER_HEIGHT, HOME_HERO_HEIGHT, HOME_GIFT_HEIGHT,

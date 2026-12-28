@@ -48,7 +48,7 @@ export function PointsEarnLine({ goods, authStatus, tierId }: { goods: number; a
         aria-haspopup="dialog"
         className="tubu-points-earn"
         onClick={() => setOpen(true)}
-        style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, background: 'none', border: 0, cursor: 'pointer', textAlign: 'left', font: 'inherit' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, background: 'none', cursor: 'pointer', textAlign: 'left', font: 'inherit' }}
       >
         <Leaf size={15} color="var(--color-text-brand)" strokeWidth={2} aria-hidden style={{ flexShrink: 0 }} />
         <Text variant="caption" tone="brand" style={{ lineHeight: 18 / 13, fontWeight: 600 }}>

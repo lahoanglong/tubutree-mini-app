@@ -100,7 +100,7 @@ test.describe('Danh mục quá một màn', () => {
 test.describe('Thẻ không lặp thương hiệu', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('lưới: tên chứa thương hiệu ("… Tubu …") không in dòng thương hiệu nhưng tên và đáy giá thẳng hàng với thẻ cùng hàng có thương hiệu', async ({ page, api }) => {
+  test('lưới: tên chứa thương hiệu ("… Tubu …") không giữ hàng thương hiệu nhưng đáy giá vẫn thẳng hàng với thẻ cùng hàng có thương hiệu', async ({ page, api }) => {
     mockDiscovery(api, { returning: true });
     await page.goto('/browse?all=1');
     const grid = page.getByTestId('catalog-grid');
@@ -110,19 +110,15 @@ test.describe('Thẻ không lặp thương hiệu', () => {
     await expect(withBrand).toBeVisible({ timeout: 30_000 });
     await expect(withoutLine).toBeVisible();
     await expect(withBrand.locator('[data-ds-part="brand"]')).toHaveText(BINH_SUA.brand);
-    await expect(withoutLine.locator('[data-ds-part="brand"]')).toHaveText('');
+    await expect(withoutLine.locator('[data-ds-part="brand"]')).toHaveCount(0);
 
     const metrics = (tile: typeof withBrand) =>
       tile.evaluate((el) => ({
         tileTop: Math.round(el.getBoundingClientRect().top),
-        nameTop: Math.round(el.querySelector<HTMLElement>('[data-ds-part="body"] button[aria-label] > span')!.getBoundingClientRect().top),
         priceBottom: Math.round(el.querySelector<HTMLElement>('[data-ds-part="price"]')!.getBoundingClientRect().bottom),
-        brandHeight: Math.round(el.querySelector<HTMLElement>('[data-ds-part="brand"]')!.getBoundingClientRect().height),
       }));
     const [a, b] = [await metrics(withBrand), await metrics(withoutLine)];
     expect(b.tileTop, 'hai thẻ cùng hàng').toBe(a.tileTop);
-    expect(b.brandHeight, 'khe thương hiệu vẫn cao bằng thẻ có thương hiệu').toBe(a.brandHeight);
-    expect(Math.abs(a.nameTop - b.nameTop), 'tên cùng một dòng đầu').toBeLessThanOrEqual(1);
     expect(Math.abs(a.priceBottom - b.priceBottom), 'đáy giá thẳng hàng').toBeLessThanOrEqual(1);
   });
 });

@@ -117,7 +117,7 @@ export function ProductTile({
   const isLine = variant === 'line';
   const out = view.stock === 'out';
   // Tên đã chứa thương hiệu thì không giữ dòng trống dưới ảnh; giá vẫn thẳng hàng vì neo đáy thẻ.
-  const hasBrand = !!view.brandLine &&(variant === 'grid' || variant === 'rail-md');
+  const hasBrand = !!view.brandLine && (variant === 'grid' || variant === 'rail-md');
   const caption = CAPTION_NAME.has(variant);
   const hasMetaRow = variant === 'grid' || variant === 'rail-md' || variant === 'rank';
   const rankSpoken = view.rank !== null && variant === 'rank' ? (rankPlain ? fillTileCopy('rank.plain') : fillTileCopy('rank.spoken', { n: view.rank })) : null;

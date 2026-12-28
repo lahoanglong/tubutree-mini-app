@@ -211,6 +211,7 @@ html[data-sticky-bar] [data-bottom-nav] {
   width: 100%;
   margin: 0;
   padding: 0;
+  border: 0;
 }
 /* Một khối đầu trang món: giao hàng, mua nhiều, điểm là các hàng ngăn bằng vạch mảnh. Cùng số đo với web. */
 .tubu-pdp-perks {

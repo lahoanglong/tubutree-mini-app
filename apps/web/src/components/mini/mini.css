@@ -1163,6 +1163,7 @@
   .tubu-story-split { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-section); align-items: center; }
   .tubu-story-split > .tubu-story-visual { order: 2; }
   .tubu-story-split > .tubu-story-chapters { order: 1; }
+  .tubu-story-split.tubu-story-split-single { grid-template-columns: minmax(0, 1fr); }
   .tubu-story-timeline { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2968,7 +2969,7 @@ button.tubu-cart-total { cursor: pointer; }
   .tubu-qty-tier[data-saving] .tubu-qty-tier-title { display: none; }
   .tubu-qty-tier-pills { margin-top: 4px; }
   .tubu-qty-tier-pill { min-height: 36px; padding: 4px 8px; }
-  .tubu-pdp-perks > .tubu-points-earn { min-height: 28px; }
+  .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn { min-height: 28px; }
   .tubu-pdp-perks > [data-testid='pdp-first-facts'] + * { border-top-width: 0; }
   .tubu-pdp-perks:not(:has(> :not([data-testid='pdp-first-facts']))) { display: none; }
 }

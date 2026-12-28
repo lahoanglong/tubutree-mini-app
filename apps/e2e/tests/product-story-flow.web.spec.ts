@@ -2,8 +2,8 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
 
 /**
- * Web khách 360px và 375px (project di động): dải câu chuyện sản phẩm nội tuyến (W133) đi trọn đường mua. Đọc các chương ngay trên trang, chọn phân loại ở vòng cung
- * (khối mua theo), bấm Thêm vào giỏ ở thanh đáy của trang (khối mua mở bảng chọn phân loại vì sản phẩm có từ 2 phân loại), sang Giỏ rồi sang Thanh toán.
+ * Web khách 360px và 375px (project di động): dải câu chuyện sản phẩm nội tuyến (W133) đi trọn đường mua. Đọc các chương ngay trên trang, chọn phân loại ở chip của khối mua
+ * (dải bản tự sinh không có vòng cung), bấm Thêm vào giỏ ở thanh đáy của trang, sang Giỏ rồi sang Thanh toán.
  * Trang sản phẩm không còn khung toàn màn và nút mua riêng của câu chuyện; khung toàn màn chỉ còn cho Reel Trang chủ (spec ở w42a-home-story-reel.web.spec.ts).
  * Phần server của Next gọi API thật nên spec dùng sản phẩm mẫu của seed (dầu gội Pơ Lang, có kịch bản mẫu); mọi lời gọi từ trình duyệt đi qua mock.
  * Host phải là localhost (baseURL): middleware coi nhãn đầu của Host là subdomain gian hàng. Không đặt đơn thật.
@@ -114,24 +114,6 @@ async function openPdpStory(page: Page): Promise<Locator> {
   return story;
 }
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** Đo sân khấu và thẻ chương đầu trong một lần evaluate để cùng một lần cuộn, không lệch vì ảnh nạp muộn giữa hai lần đo. */
-async function stageAndFirstCard(story: Locator): Promise<{ stage: Box; card: Box }> {
-  return story.evaluate((el) => {
-    const box = (selector: string): Box => {
-      const r = el.querySelector(selector)!.getBoundingClientRect();
-      return { x: r.x, y: r.y, w: r.width, h: r.height };
-    };
-    return { stage: box('[data-testid="story-stage"]'), card: box('[data-testid="story-step-card"]') };
-  });
-}
-
 for (const vp of VIEWPORTS) {
   test.describe(`Web khách ${vp.width}px: dải câu chuyện sản phẩm nội tuyến`, () => {
     test.use({ viewport: vp });
@@ -147,7 +129,7 @@ for (const vp of VIEWPORTS) {
       });
     });
 
-    test('dải vừa bề rộng màn, ảnh trên các chương dưới, thẻ chương từ 44px, thanh mua của trang vẫn bấm được, không tràn ngang', async ({ page, api, request }) => {
+    test('dải vừa bề rộng màn, bản gọn không sân khấu, thẻ chương từ 44px, thanh mua của trang vẫn bấm được, không tràn ngang', async ({ page, api, request }) => {
       const p = await seeded(request);
       test.skip(!p, 'DB e2e chưa có sản phẩm mẫu của seed');
       mockShop(api, p!);
@@ -158,8 +140,8 @@ for (const vp of VIEWPORTS) {
       expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
       expect(await noHorizontalScroll(page)).toBe(true);
 
-      const g = await stageAndFirstCard(story);
-      expect(g.stage.y + g.stage.h, 'một cột: ảnh nằm trên thẻ chương đầu').toBeLessThanOrEqual(g.card.y + 1);
+      for (const id of ['story-stage', 'story-arc-item', 'story-points']) await expect(story.getByTestId(id)).toHaveCount(0);
+      await expect(story.getByTestId('story-closing')).toBeVisible();
 
       const cards = await story.getByTestId('story-step-card').all();
       expect(cards.length).toBeGreaterThanOrEqual(3);
@@ -180,7 +162,7 @@ for (const vp of VIEWPORTS) {
       expect(ab.y + ab.height).toBeLessThanOrEqual(vp.height + 1);
     });
 
-    test('qua từng chương: thẻ sáng đúng, mọi chữ vẫn hiện, thẻ đổi nền theo đường cong story 220ms, số đều', async ({ page, api, request }) => {
+    test('qua từng chương: thẻ sáng đúng, chỉ thẻ đang chọn mở chữ, thẻ đổi nền theo đường cong story 220ms, số đều', async ({ page, api, request }) => {
       const p = await seeded(request);
       test.skip(!p, 'DB e2e chưa có sản phẩm mẫu của seed');
       mockShop(api, p!);
@@ -200,9 +182,9 @@ for (const vp of VIEWPORTS) {
         }).toPass({ timeout: 15_000 });
         await expect(story.locator('[data-testid="story-step-card"][aria-current="step"]')).toHaveCount(1);
         expect(((await cards.nth(i).textContent()) ?? '').trim().length).toBeGreaterThan(0);
-        // Chương chưa chọn vẫn đọc được: chữ không ẩn sau thẻ khác.
-        await expect(story.locator('.tubu-story-step-body')).toHaveCount(count);
-        for (const body of await story.locator('.tubu-story-step-body').all()) await expect(body).toBeVisible();
+        // Bản gọn: chỉ chương đang chọn mở chữ.
+        await expect(story.locator('.tubu-story-step-body')).toHaveCount(1);
+        await expect(cards.nth(i).locator('.tubu-story-step-body')).toBeVisible();
 
         const style = await cards.nth(i).evaluate((el) => {
           const s = getComputedStyle(el);
@@ -215,27 +197,26 @@ for (const vp of VIEWPORTS) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('chọn phân loại ở vòng cung → chip của khối mua theo → Thêm vào giỏ ở thanh đáy thêm ngay → Giỏ → Thanh toán', async ({ page, api, request }) => {
+    test('chọn phân loại ở chip của khối mua → Thêm vào giỏ ở thanh đáy thêm ngay → Giỏ → Thanh toán', async ({ page, api, request }) => {
       const p = await seeded(request);
       test.skip(!p, 'DB e2e chưa có sản phẩm mẫu của seed');
-      test.skip(p!.variations.length < 2, 'Sản phẩm mẫu cần từ 2 phân loại để có vòng cung và bảng chọn phân loại');
+      test.skip(p!.variations.length < 2, 'Sản phẩm mẫu cần từ 2 phân loại để có chip và bảng chọn phân loại');
       const state = mockShop(api, p!);
       const story = await openPdpStory(page);
       await story.getByTestId('story-step-card').nth(2).click();
 
       // Chọn một phân loại còn hàng khác với phân loại đang chọn sẵn.
-      const arc = story.getByTestId('story-arc-item');
-      await expect(arc).toHaveCount(p!.variations.length);
-      const checked = await arc.evaluateAll((els) => els.map((el) => el.getAttribute('aria-checked') === 'true'));
-      const target = p!.variations.findIndex((v, i) => v.stock > 0 && !checked[i]);
+      const chips = page.locator('[data-section="pdp-variation-chips"] button');
+      await expect(chips).toHaveCount(p!.variations.length);
+      const pressed = await chips.evaluateAll((els) => els.map((el) => el.getAttribute('aria-pressed') === 'true'));
+      const target = p!.variations.findIndex((v, i) => v.stock > 0 && !pressed[i]);
       expect(target, 'có phân loại còn hàng khác phân loại đang chọn').toBeGreaterThanOrEqual(0);
-      await arc.nth(target).click();
-      await expect(arc.nth(target)).toHaveAttribute('aria-checked', 'true');
-      await expect(page.locator('[data-section="pdp-variation-chips"] button').nth(target)).toHaveAttribute('aria-pressed', 'true');
+      await chips.nth(target).click();
+      await expect(chips.nth(target)).toHaveAttribute('aria-pressed', 'true');
 
       const adding = api.waitForCall('POST', '/cart/items');
       await page.getByTestId('sticky-bar').getByTestId('pdp-add-to-cart').click();
-      // Chọn ở vòng cung là khách đã chọn phân loại: Thêm vào giỏ thêm ngay, không mở bảng chọn.
+      // Bấm chip là khách đã chọn phân loại: Thêm vào giỏ thêm ngay, không mở bảng chọn.
       const call = await adding;
       await expect(page.getByRole('dialog', { name: 'Chọn phân loại' })).toHaveCount(0);
       const body = call.body as { variationId: string; quantity: number };

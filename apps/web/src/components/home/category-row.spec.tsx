@@ -291,6 +291,14 @@ describe('CategoryRow web — một hàng 5 ô: 4 danh mục + "Tất cả" như
   });
 });
 
+describe('CategoryRow web — đứng trong cột hẹp dưới banner vòng quay', () => {
+  it('narrow: giữ ô dọc ở mọi khổ, vì thẻ ngang trong cột 8/12 cắt tên còn vài chữ', () => {
+    const { c } = mount(3, { narrow: true });
+    for (const b of c.querySelectorAll('button')) expect(b.className).not.toContain('lg:!flex-row');
+    expect(labelOf(c, 'Danh mục 0').className).not.toContain('lg:!flex-1');
+  });
+});
+
 describe('CategoryRow web — từ md là hàng 5 thẻ ngang (W134)', () => {
   it('lưới một hàng: từ md 5 cột bằng nhau cách đều (ghi đè inline 20%), điện thoại giữ số đo Mini', () => {
     const { grid } = mount(5);

@@ -4,11 +4,11 @@ import { CATALOG, mockDiscovery, productDetail } from './support/discovery-mocks
 import { blockingViolations, runAxe, staleBaseline } from './support/axe';
 
 /**
- * Mini App 375px: dải câu chuyện sản phẩm ở trang chi tiết (ProductStoryShowcase, thẻ chia đôi: sân khấu + các chương). API mock toàn bộ.
+ * Mini App 375px: dải câu chuyện sản phẩm ở trang chi tiết (ProductStoryShowcase, bản gọn: chỉ các chương và lời kết). API mock toàn bộ.
  * Mọi chương hiện cùng lúc dạng thẻ `story-step-card`; trang chi tiết không còn nút "Xem câu chuyện sản phẩm" hay khung toàn màn (như web), nút mua nằm ở thanh dưới.
  * Khung toàn màn chỉ còn cho Reel ở Trang chủ (w42a-home-story-reel.miniapp.spec.ts).
- * Dùng slug có kịch bản mẫu (dầu gội Pơ Lang) và hai phân loại nên vòng cung sinh từ phân loại thật. Kịch bản mẫu không có ảnh tách nền
- * nên khung ảnh là thẻ nổi: không lớp nguyên liệu, không chú thích đè ảnh; điểm nhấn thành chip dưới ảnh.
+ * Dùng slug có kịch bản mẫu (dầu gội Pơ Lang), không lưu storyConfig: preset theo slug không tính là quản trị soạn nên dải vẽ gọn
+ * (không sân khấu, vòng cung, chip; chỉ thẻ đang chọn mở chữ).
  */
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -39,7 +39,7 @@ function mockStoryProduct(api: MockApi, stock = 5): void {
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test.describe('câu chuyện sản phẩm — Mini App 375px', () => {
-  test('dải hiện ở trang chi tiết: vòng cung chọn phân loại, mọi chương hiện sẵn thành thẻ, điểm nhấn thành chip dưới ảnh, không tràn ngang', async ({ page, api }) => {
+  test('dải bản tự sinh vẽ gọn ở trang chi tiết: không sân khấu, vòng cung, chip; mọi chương hiện thành thẻ, chỉ thẻ đang chọn mở chữ, không tràn ngang', async ({ page, api }) => {
     mockStoryProduct(api);
     await page.goto(`/product/${SLUG}`);
     const story = page.getByTestId('product-story');
@@ -47,24 +47,8 @@ test.describe('câu chuyện sản phẩm — Mini App 375px', () => {
     await story.scrollIntoViewIfNeeded();
     await expect(story).toHaveAttribute('data-inline', 'true');
 
-    const arc = story.getByTestId('story-arc-item');
-    await expect(arc).toHaveCount(2);
-    await arc.nth(1).click();
-    await expect(arc.nth(1)).toHaveAttribute('aria-checked', 'true');
-    await expect(arc.nth(0)).toHaveAttribute('aria-checked', 'false');
-
-    // Khung ảnh poster (thẻ nổi): không lớp nguyên liệu, không HUD đè ảnh; điểm nhấn nằm ngoài khung, dưới ảnh.
-    const stage = story.getByTestId('story-stage');
-    await expect(stage).toHaveAttribute('data-frame', 'floating-card');
-    await expect(story.getByTestId('story-layer')).toHaveCount(0);
-    await expect(story.getByTestId('story-hud')).toHaveCount(0);
-    await expect(story.getByTestId('story-callout')).toHaveCount(0);
-    const points = story.getByTestId('story-points');
-    await expect(points.getByTestId('story-point')).toHaveCount(3);
-    await expect(points.getByTestId('story-point').nth(0)).toContainText('Tinh dầu bưởi');
-    await expect(points.getByTestId('story-point').nth(1)).toContainText('Bồ kết');
-    await expect(points.getByTestId('story-point').nth(2)).toContainText('Hương nhu');
-    await expect(stage.getByTestId('story-point')).toHaveCount(0);
+    // Ảnh, phân loại, tên đã có phía trên nên dải không dựng lại.
+    for (const gone of ['story-stage', 'story-arc-item', 'story-points', 'story-layer', 'story-hud', 'story-callout']) await expect(story.getByTestId(gone), gone).toHaveCount(0);
     await expect(story.getByTestId('story-closing')).toContainText('Dầu gội thảo dược Pơ Lang');
 
     // Cả năm chương cùng hiện (đọc không cần chọn); chạm một thẻ chọn chương đó (aria-current), thẻ cũ bỏ dấu.
@@ -75,12 +59,17 @@ test.describe('câu chuyện sản phẩm — Mini App 375px', () => {
     await expect(cards.nth(0)).toHaveAttribute('aria-current', 'step');
     await expect(cards.nth(0)).toContainText('Nguyên liệu chính');
     await expect(cards.nth(4)).toContainText('Dùng hằng ngày');
+    const bodies = nav.locator('.tubu-story-step-body');
+    await expect(bodies).toHaveCount(1);
+    await expect(cards.nth(0).locator('.tubu-story-step-body')).toBeVisible();
     await cards.nth(2).click();
     await expect(cards.nth(2)).toHaveAttribute('aria-current', 'step');
     await expect(cards.nth(2)).toContainText('Bồ kết');
     await expect(cards.nth(0)).not.toHaveAttribute('aria-current', 'step');
     await expect(nav.locator('[aria-current="step"]')).toHaveCount(1);
     await expect(cards.nth(0)).toContainText('Nguyên liệu chính');
+    await expect(bodies).toHaveCount(1);
+    await expect(cards.nth(2).locator('.tubu-story-step-body')).toBeVisible();
     await expect(story.getByTestId('story-layer')).toHaveCount(0);
 
     // Không có chip bước, khung chữ một bước hay khối tĩnh riêng nào.

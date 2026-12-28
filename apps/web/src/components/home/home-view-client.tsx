@@ -241,6 +241,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
           smartPush(router, entryHref(e))
         }
         onSeeAll={() => smartPush(router, browseHref(EMPTY_SEARCH_STATE))}
+        narrow={wheelSlides.length > 0}
       />
     ),
     // Không có Giá sốc thì đây là khối ảnh sản phẩm đầu tiên: ảnh của dải đầu là LCP nên không được tải lười.
