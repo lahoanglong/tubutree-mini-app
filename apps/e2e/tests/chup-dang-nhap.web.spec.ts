@@ -8,7 +8,7 @@ import { seedSession } from './support/a11y-buyer';
 test.skip(!OUT, 'chỉ chạy khi có CHUP_OUT');
 test.setTimeout(240_000);
 
-for (const width of [390, 1440]) {
+for (const width of [360, 390, 1440]) {
   for (const s of SCREENS) {
     test(`chụp ${s.id} ${width}`, async ({ page, api }) => {
       await prepare(page, width);

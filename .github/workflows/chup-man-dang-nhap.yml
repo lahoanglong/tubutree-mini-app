@@ -8,13 +8,20 @@ permissions:
 
 jobs:
   vitest:
-    name: vitest trang Thanh toán
+    name: vitest (${{ matrix.ban.id }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # do: chỉ có test, chưa sửa mã, phải đỏ. sua: bản đã sửa, phải xanh.
+        ban:
+          - { id: do, sha: 5f10d2e2d1391797e8af0e3b8b6ea2e3917ea66a }
+          - { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 14d08a06d45a7923fee971389c41a0b3f3f77b21
+          ref: ${{ matrix.ban.sha }}
       - uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
@@ -24,23 +31,33 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: pnpm --filter @tubutree/web exec vitest run src/app/thanh-toan src/components/checkout src/app/guest-pages.a11y.spec.tsx
+      - run: pnpm build --filter='@tubutree/web^...' --filter='@tubutree/miniapp^...'
+      - run: pnpm --filter @tubutree/web exec vitest run src/app/thanh-toan src/components/checkout src/app/guest-pages.a11y.spec.tsx src/components/event-wheel src/components/event-quests src/components/mini src/app/kho-qua src/app/tai-khoan
+      - run: pnpm --filter @tubutree/miniapp exec vitest run src/components/event-quests src/components/ui src/pages/event-wheel src/pages/rewards-mine
+        if: ${{ always() }}
   chup:
-    name: chụp (${{ matrix.ban }}, ${{ matrix.app.id }})
+    name: chụp (${{ matrix.ban.id }}, ${{ matrix.app.id }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # Bản dc8ba82bed và 065f3b9315 đã chụp ở lượt 52403827623; từ đây chỉ kiểm nhánh sửa nút Sửa địa chỉ.
-        ban: [sua]
+        ban:
+          - { id: truoc, sha: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
+          - { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
         app:
-          - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap -g thanh-toan' }
-          - { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow' }
+          - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan|Tài khoản"' }
+          - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan"' }
+        include:
+          - ban: { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
+            app: { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow event-wheel.web loyalty.web voucher-ticket-height.web signed-in-layout' }
+          - ban: { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
+            app: { id: cham-mini, scope: miniapp, project: 'Zalo Mini App', specs: 'pre-submit-event-wheel touch-ergonomics.miniapp voucher-ticket-height.miniapp' }
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 14d08a06d45a7923fee971389c41a0b3f3f77b21
+          ref: ${{ matrix.ban.sha }}
+          fetch-depth: 0
       - uses: actions/checkout@v4
         with:
           path: .chup
@@ -84,7 +101,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: anh-${{ matrix.ban }}-${{ matrix.app.id }}
+          name: anh-${{ matrix.ban.id }}-${{ matrix.app.id }}
           path: |
             chup-anh/
             apps/e2e/test-results/**/error-context.md

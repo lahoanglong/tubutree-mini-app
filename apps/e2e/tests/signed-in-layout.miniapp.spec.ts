@@ -1,0 +1,26 @@
+import { mockSession, test } from './support/mock-api';
+import { miniPath } from './support/pre-submit';
+import { expectMissionsWithinTwoLines, expectWholeTicketTappable, mockMissions } from './support/signed-in-layout';
+import { SETUPS } from './support/tour-setups';
+import { mockTourWorld, tourUser } from './support/tour-world';
+
+test.beforeEach(async ({ api }) => {
+  mockSession(api, tourUser('CUSTOMER'));
+  mockTourWorld(api, tourUser('CUSTOMER'));
+});
+
+for (const width of [360, 390]) {
+  test(`Quay quà ${width}: mỗi nhiệm vụ tối đa hai dòng chữ`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 844 });
+    mockMissions(api);
+    await page.goto(miniPath('/quay-qua'));
+    await expectMissionsWithinTwoLines(page);
+  });
+
+  test(`Quà của tôi ${width}: bấm đâu trên phiếu cũng là Dùng ngay`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 844 });
+    SETUPS['/rewards/mine']?.(api);
+    await page.goto(miniPath('/rewards/mine'));
+    await expectWholeTicketTappable(page);
+  });
+}
