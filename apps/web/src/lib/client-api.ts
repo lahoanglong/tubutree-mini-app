@@ -285,13 +285,11 @@ export async function apiFetch<T>(
   _retried = false,
 ): Promise<T> {
   const headers: Record<string, string> = { ...opts.headers };
-  // Đánh dấu "tôi là web" cho BE phân biệt nguồn gọi (vd checkout.controller.ts dùng để gắn
-  // đúng platform cho đơn đặt qua web thay vì mặc định nhầm thành 'miniapp'). KHÔNG phải
-  // WEB_CLIENT_HEADER ở trên — đó là header CSRF/cookie-gating riêng cho /auth/*, header này là
-  // header thường nên không tốn thêm preflight (Authorization ở dưới đã ép preflight rồi).
-  headers['X-Client-Platform'] = 'web';
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.auth !== false && accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+  // Đánh dấu "tôi là web" để BE gắn đúng nguồn (checkout, affiliate coi thiếu header là 'miniapp'). Header tuỳ biến ép trình duyệt
+  // preflight, nên GET không phiên, không thân thì không gắn: API chỉ đọc nó ở POST và để lọc cho 'miniapp'.
+  if (headers['Authorization'] || (opts.method ?? 'GET') !== 'GET' || opts.body !== undefined) headers['X-Client-Platform'] = 'web';
   // Chỉ gắn header tuỳ biến cho /auth/* — header lạ ép trình duyệt preflight, gắn cho MỌI
   // request là thêm một lượt OPTIONS cho từng lần gọi API.
   if (path.startsWith('/auth/')) Object.assign(headers, WEB_CLIENT_HEADER);

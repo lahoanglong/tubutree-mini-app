@@ -53,10 +53,11 @@ export type { SuggestMeta };
 
 /**
  * `/search/suggest?meta=1` qua `fetch` thẳng để nhận AbortSignal: React Query huỷ yêu cầu của từ khoá cũ ngay khi khoá đổi. Endpoint công
- * khai nên không gửi cookie hay Authorization. Phản hồi dạng mảng (API trước meta) vẫn đọc được.
+ * khai nên không gửi cookie, Authorization hay header riêng (mỗi từ khoá là một địa chỉ mới, header riêng là thêm một preflight).
+ * Phản hồi dạng mảng (API trước meta) vẫn đọc được.
  */
 export async function fetchSuggestMeta(q: string, signal?: AbortSignal): Promise<SuggestMeta> {
-  const res = await fetch(`${API_BASE}/search/suggest?q=${encodeURIComponent(q)}&meta=1`, { signal, credentials: 'omit', headers: { 'X-Client-Platform': 'web' } });
+  const res = await fetch(`${API_BASE}/search/suggest?q=${encodeURIComponent(q)}&meta=1`, { signal, credentials: 'omit' });
   if (!res.ok) throw new Error(`suggest ${res.status}`);
   return normalizeSuggestMeta((await res.json()) as unknown);
 }
