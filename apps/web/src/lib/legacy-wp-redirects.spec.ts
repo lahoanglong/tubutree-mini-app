@@ -519,6 +519,33 @@ describe('chuyển hướng trang WordPress', () => {
   });
 });
 
+describe('nhãn blog cũ /product-tag/<nhãn> về nhóm hàng đang bán', () => {
+  it.each([
+    ['son-duong-moi-organic', '/danh-muc/my-pham-thien-nhien'],
+    ['mat-na-ngu-cho-moi', '/danh-muc/my-pham-thien-nhien'],
+    ['son-tay-te-bao-chet-moi/feed', '/danh-muc/my-pham-thien-nhien'],
+    ['nuoc-rua-bat', '/danh-muc/tay-rua-sinh-hoc'],
+    ['lau-bep-thien-nhien', '/danh-muc/tay-rua-sinh-hoc'],
+    ['nuocgiathuuco', '/danh-muc/tay-rua-sinh-hoc'],
+    ['dau-goi-cho-ba-bau', '/danh-muc/cham-soc-ca-nhan'],
+    ['fuwa', '/brand/fuwa3e'],
+    ['lau-da-nang-fuwa3e', '/brand/fuwa3e'],
+    ['son-duong-moi-po-lang', '/brand/p-lang'],
+  ])('%s -> %s', (tag, to) => {
+    expect(locationOf(`/product-tag/${tag}/`)).toBe(to);
+  });
+
+  it.each(['organic', 'enzyme/feed', 'suckhoe', 'nhacuavadoisong', 'nhan-la', 'da-nang'])('%s không có nhóm: giữ về danh sách chung', (tag) => {
+    expect(locationOf(`/product-tag/${tag}/`)).toBe('/san-pham');
+  });
+
+  it('đích không bị chuyển tiếp thêm chặng nào', () => {
+    for (const tag of ['son-moi-duong-am', 'rua-chen', 'dau-goi-thien-nhien', 'fuwa3e']) {
+      expect(resolveLegacyWpPath(locationOf(`/product-tag/${tag}`)), tag).toBeNull();
+    }
+  });
+});
+
 describe('410 Gone cho nội dung mẫu của theme', () => {
   it('/elements/*, /demos/*, /blocks/*, /featured_item/* và trang nháp/thử', () => {
     for (const path of ['/elements/hotspot/', '/elements/', '/demos/shop-demo/', '/demos', '/blocks/shop-header/', '/featured_item/magazine/', '/draf-main-page/', '/test/']) {

@@ -271,6 +271,23 @@ export const CATEGORY_KEYWORDS: ReadonlyArray<readonly [needle: string, keywords
   ['bh-nong', 'bh nong'],
 ];
 
+const category = (slug: string): string => `/danh-muc/${slug}`;
+
+/** Từ trong nhãn `/product-tag/<nhãn>` -> nhóm đang bán. Xét theo thứ tự: tên thương hiệu trước loại hàng. Nhãn chung chung (organic, enzyme...) không có dòng. */
+export const TAG_GROUPS: ReadonlyArray<readonly [destination: string, words: readonly string[]]> = [
+  [brand('fuwa3e'), ['fuwa3e', 'fuwa']],
+  [brand('p-lang'), ['po-lang', 'polang']],
+  [category('my-pham-thien-nhien'), ['son-duong', 'son-moi', 'son-tay', 'mat-na', 'my-pham']],
+  [category('cham-soc-ca-nhan'), ['dau-goi']],
+  [category('tay-rua-sinh-hoc'), ['rua-chen', 'rua-bat', 'chen-bat', 'lau-bep', 'lau-da-nang', 'tay-da-nang', 'dich-da-nang', 'lam-sach', 'nuocgiat', 'nuocgiathuuco']],
+];
+
+function tagDestination(path: string): string {
+  // Bọc `-` hai đầu để chỉ khớp nguyên từ; chỉ xét đoạn nhãn, không xét `/feed` phía sau.
+  const tag = `-${path.split('/')[2] ?? ''}-`;
+  return TAG_GROUPS.find(([, words]) => words.some((word) => tag.includes(`-${word}-`)))?.[0] ?? ALL;
+}
+
 /** Chỉ dấu vết quảng cáo và mã giới thiệu CTV đi theo sang đích; mọi khoá khác của WordPress (s, orderby, attribute_*, add-to-cart...) bị bỏ để không làm lệch bộ lọc `/san-pham`. */
 const CARRIED_PARAM = /^(?:utm_[a-z0-9_]+|gclid|fbclid|ref)$/i;
 
@@ -374,7 +391,8 @@ export function resolveLegacyWpPath(pathname: string): LegacyResolution | null {
   }
 
   if (path === '/product-category' || path.startsWith('/product-category/')) return redirect(categoryDestination(path));
-  if (path === '/product-tag' || path.startsWith('/product-tag/') || SHOP_PAGINATION.test(path)) return redirect(ALL);
+  if (path === '/product-tag' || path.startsWith('/product-tag/')) return redirect(tagDestination(path));
+  if (SHOP_PAGINATION.test(path)) return redirect(ALL);
 
   const page = own(LEGACY_PAGE_REDIRECTS, path);
   if (page) return redirect(page);
