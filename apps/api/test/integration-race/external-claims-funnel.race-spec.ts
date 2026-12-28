@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ExternalClaimKind, ExternalClaimState, OrderStatus, OrderType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../src/prisma/prisma.service';
-import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from '../../src/modules/external-points/external-claim.rules';
+import { GOODS_PENDING_REVIEW_REASON, NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from '../../src/modules/external-points/external-claim.rules';
 import { claimCreatedNote } from '../../src/modules/external-points/external-claim.service';
 import { weakConfirmReviewWhere } from '../../src/modules/external-points/external-points-attention';
 import { ATTACH_PHONE_MISMATCH_REASON } from '../../src/modules/external-points/external-claims-admin.service';
@@ -22,6 +22,8 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
   const orderIds: string[] = [];
   const eventIds: string[] = [];
   const claimIds: string[] = [];
+  /** Người gửi mã không có tài khoản (khách chưa đăng nhập, nhân viên quét thử). */
+  const senderIds: string[] = [];
   const base = Date.UTC(2000 + Math.floor(Math.random() * 3), 0, 15, 5);
   let slot = 0;
   /** Lúc tính của ca tiếp theo: mỗi ca một kỳ 30 ngày riêng, không chồng nhau. */
@@ -35,7 +37,7 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
   afterAll(async () => {
     await prisma.analyticsEvent.deleteMany({ where: { eventId: { in: eventIds } } });
     await prisma.externalClaimEvent.deleteMany({ where: { claimId: { in: claimIds } } });
-    await prisma.externalClaimAttempt.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.externalClaimAttempt.deleteMany({ where: { userId: { in: [...userIds, ...senderIds] } } });
     await prisma.externalPointsClaim.deleteMany({ where: { externalOrderId: { in: orderIds } } });
     await prisma.externalOrder.deleteMany({ where: { id: { in: orderIds } } });
     await prisma.user.updateMany({ where: { id: { in: userIds } }, data: { mergedIntoId: null } });
@@ -159,6 +161,21 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
     // Nguồn đơn chưa xác định: vẫn UNMATCHED nhưng đã thấy đơn.
     await attempt(a.id, t(12), 'UNMATCHED', { externalOrderId: c2.externalOrderId });
     await attempt(b.id, t(17), 'REJECTED_PHONE_MISMATCH', { externalOrderId: c3.externalOrderId, resolvedAt: t(17) });
+    // Khách chưa đăng nhập có đơn chờ tiền hàng: một người đang chờ. Nhân viên quét thử: không phải khách.
+    const guestPhone = `09${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const guestSender = `guest:${guestPhone}`;
+    const staffSender = `staff-${guestPhone}`;
+    senderIds.push(guestSender, staffSender);
+    const guestClaim = await claim({ userId: null, at: t(11), state: 'REVIEW', points: 0, reviewReason: GOODS_PENDING_REVIEW_REASON });
+    await prisma.externalPointsClaim.update({ where: { id: guestClaim.id }, data: { orderPhone: guestPhone } });
+    await attempt(guestSender, t(11), 'MATCHED', { externalOrderId: guestClaim.externalOrderId, resolvedAt: t(11) });
+    await attempt(staffSender, t(11), 'STAFF_TEST', { externalOrderId: guestClaim.externalOrderId, resolvedAt: t(11) });
+
+    // d chỉ có lượt bị từ chối: chưa được nhận. Nhân viên gửi mã chưa thấy đơn cũng không phải khách.
+    const d = await mkUser();
+    await attempt(d.id, t(9), 'REJECTED_TOO_OLD', { resolvedAt: t(9) });
+    const staff = await mkUser({ role: 'STAFF' });
+    await attempt(staff.id, t(9), 'UNMATCHED');
 
     await order(a.id, t(8), { total: 350_000, platform: 'miniapp' });
     await order(a.id, t(2), { total: 150_000, status: 'DELIVERED', platform: 'web' });
@@ -171,12 +188,16 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
       from: new Date(now.getTime() - 30 * DAY).toISOString(),
       to: now.toISOString(),
       submissions: { total: 5, scan: 2, typed: 2 },
-      matchedOrders: 5,
+      matchedOrders: 6,
       phoneMismatch: { rejected: 1, review: 2 },
       noPhoneReview: { review: 0, waiting: 0 },
       weakConfirm: { review: 0, waiting: 0 },
-      unmatched: 2,
-      pending: { claims: 2, points: 2_000 },
+      goodsPending: { review: 1, waiting: 1 },
+      // c có yêu cầu đã huỷ nhưng còn một mã đang tìm đơn: đang chờ, cùng khách chưa đăng nhập.
+      people: { total: 5, credited: 2, waiting: 2, none: 1 },
+      rejections: [{ result: 'REJECTED_PHONE_MISMATCH', count: 1 }, { result: 'REJECTED_TOO_OLD', count: 1 }],
+      unmatched: 3,
+      pending: { claims: 3, points: 2_000 },
       credited: { claims: 2, points: 2_900, users: 2 },
       converted: { users: 2, orders: 3, gmv: 1_020_000, rate: 1 },
     });

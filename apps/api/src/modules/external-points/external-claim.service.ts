@@ -13,15 +13,15 @@ import { formatPoints } from '../../common/format-points';
 import { parseTypedVnPhone } from '../../common/phone';
 import { paginated, skipTake } from '../../common/pagination';
 import { isSignedInUser } from '../../common/real-user';
-import { startOfNextVnMonth, startOfVnMonth, vnDateKey } from '../../common/vn-time';
+import { vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled, type ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
+import { repriceClaim } from './external-claim-reprice';
 import { lockOrderThenClaim } from './external-claim-status';
-import { advisoryPhoneLock } from './external-chat.claim';
 import { ExternalClaimLookupService } from './external-claim-lookup.service';
 import {
   evaluateClaimRules,
@@ -38,7 +38,10 @@ import {
   CONTEST_REVIEW_REASON,
   CONTESTED_RESULT,
   PHONE_CONTEST_MAX_DIGITS,
+  GOODS_PENDING_REVIEW_REASON,
   phoneRetryableReason,
+  rotateBatch,
+  waitsForGoodsOnly,
   type ClaimDecision,
   type ClaimFacts,
 } from './external-claim.rules';
@@ -46,6 +49,7 @@ import { normalizeTrackingCode } from './external-order.mapper';
 import { lockPhotoCodes, photoClaimTakesCode, photoCodesOf } from './external-photo-claim.rules';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
+import { advisoryUserLock, guestCapOwners, lockScanMember, lockScanPhone, memberCapOwners, scanMonthPoints } from './external-scan-cap';
 import {
   orderPhoneMatch,
   orderPhoneVisibleDigits,
@@ -62,6 +66,12 @@ export const REVIEW_NOTICE_FLAG = 'notify.review_notice_enabled';
 const DAY_MS = 864e5;
 export const UNMATCHED_RETRY_DAYS = UNMATCHED_RETRY_DAYS_FOR_ATTENTION;
 const REMATCH_BATCH = 50;
+const REPRICE_EVERY_MS = 30 * 60_000;
+/** Số claim thiếu tiền hàng được hỏi lại Pancake mỗi lượt cron, và tuổi tối đa còn hỏi: quá tuổi này là việc của nhân viên. */
+const GOODS_REFETCH_BATCH = 20;
+const GOODS_REFETCH_DAYS = 60;
+const REPRICE_BATCH = 50;
+const GOODS_PENDING_MESSAGE = 'Tubu Tree đã nhận mã. Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu Tree tự tính điểm, bạn không cần quét lại.';
 
 type Tx = Prisma.TransactionClient;
 
@@ -175,6 +185,8 @@ export interface CreatedClaim {
   cycleAt: Date;
   /** W46: claim tạo nhờ khách nhập đúng 4 số cuối SĐT người nhận. */
   phoneConfirmed?: true;
+  /** Claim REVIEW chỉ còn chờ tiền hàng của đơn: hệ thống tự tính lại. */
+  goodsPending?: true;
 }
 
 export type Persisted =
@@ -257,6 +269,7 @@ export interface OwnClaim {
   channel: string | null;
   maskedCode: string;
   expectedCreditAt: Date | null;
+  goodsPending?: true;
 }
 
 /** Tìm đơn ngoài theo mã đã chuẩn hoá: mã vận đơn hoặc mã đơn sàn. Đơn sàn thắng khi một mã khớp nhiều dòng. */
@@ -267,7 +280,7 @@ export function findExternalOrderByCode(db: Pick<Tx, 'externalOrder'>, code: str
   });
 }
 
-export const advisoryUserLock = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-claim:${userId}`}))`;
+export { advisoryUserLock };
 
 /** r49: id giả của khách vãng lai trong bảng lần thử (`external_claim_attempts.userId` là chuỗi thường): lần thử, khoá 24h, trần ngày đếm theo SĐT gõ. */
 /** Trần lượt gửi một mã của MỌI SĐT gõ tay trong 24 giờ (mã có thật hay không đều tính): đổi SĐT liên tục không né được khoá 3 lần. */
@@ -315,12 +328,10 @@ export class ExternalClaimService {
       await this.lookup.lookupAndIngest(code, now);
     }
 
-    const lockPhone = (await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }))?.phone ?? null;
     const persisted = await this.prisma.$transaction(
       async (tx) => {
         // Cùng thứ tự khoá với lượt vãng lai (SĐT trước, khách sau): quét đăng nhập và quét vãng lai cùng SĐT xếp hàng, thấy claim của nhau khi đếm trần.
-        if (lockPhone) await advisoryPhoneLock(tx, lockPhone);
-        await advisoryUserLock(tx, userId);
+        await lockScanMember(tx, userId);
         const user = await tx.user.findUnique({ where: { id: userId }, select: USER_SELECT });
         const g = await this.gatherFacts(tx, user, code, cfg, now, { recipientPhoneLast4: recipientPhoneLast4 ?? null, recipientPhone: recipientPhone ?? null });
         const decision = evaluateClaimRules(g.facts);
@@ -435,7 +446,7 @@ export class ExternalClaimService {
     const run = await this.prisma.$transaction(
       async (tx) => {
         // Thứ tự khoá: SĐT (cùng khoá với liên kết và cộng điểm claim chưa có chủ), rồi khách, rồi đơn và claim (trong gatherFacts).
-        await advisoryPhoneLock(tx, phone);
+        const ownerId = await lockScanPhone(tx, phone, (t, p) => this.guestOwnerId(t, p));
         await advisoryUserLock(tx, subject);
         const probes = await tx.externalClaimAttempt.count({
           where: {
@@ -445,7 +456,6 @@ export class ExternalClaimService {
             createdAt: { gte: new Date(now.getTime() - DAY_MS) },
           },
         });
-        const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
         const staffPhone = await this.guestPhoneIsStaff(tx, phone);
         const g = await this.gatherFacts(tx, guestUserRow(phone, staffPhone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, recipientPhone: input.recipientPhone ?? null, guest });
@@ -541,9 +551,11 @@ export class ExternalClaimService {
     const message =
       o.state === 'CREDITED'
         ? 'Mã này đã được tích điểm cho bạn rồi.'
-        : review
-          ? 'Mã này đang được nhân viên Tubu Tree kiểm tra. Bạn không cần gửi lại.'
-          : 'Mã này bạn đã gửi rồi, điểm đang chờ cộng.';
+        : o.goodsPending
+          ? GOODS_PENDING_MESSAGE
+          : review
+            ? 'Mã này đang được nhân viên Tubu Tree kiểm tra. Bạn không cần gửi lại.'
+            : 'Mã này bạn đã gửi rồi, điểm đang chờ cộng.';
     return {
       status: review ? 'REVIEW' : 'CLAIMED',
       claimId: o.claimId,
@@ -552,6 +564,7 @@ export class ExternalClaimService {
       points: !review && o.points > 0 ? o.points : null,
       expectedCreditAt: o.expectedCreditAt?.toISOString() ?? null,
       message,
+      ...(o.goodsPending ? { goodsPending: true as const } : {}),
     };
   }
 
@@ -593,6 +606,7 @@ export class ExternalClaimService {
         creditedAt: r.creditedAt?.toISOString() ?? null,
         holdUntil: r.holdUntil?.toISOString() ?? null,
         createdAt: r.createdAt.toISOString(),
+        ...(waitsForGoodsOnly(r) ? { goodsPending: true as const } : {}),
         ...(reviewPhoneRetryable(r, o) ? { phoneRetry: true as const } : {}),
       };
     });
@@ -878,21 +892,14 @@ export class ExternalClaimService {
       };
     }
 
-    const ownerWhere: Prisma.ExternalPointsClaimWhereInput = opts.guest
-      ? { OR: [...(opts.guest.ownerId ? [{ userId: opts.guest.ownerId }] : []), { orderPhone: opts.guest.phone }] }
-      : user?.phone
-        ? { OR: [{ userId }, { userId: null, orderPhone: user.phone }] }
-        : { userId };
+    const owners = opts.guest ? guestCapOwners(opts.guest.phone, opts.guest.ownerId) : memberCapOwners(userId, user?.phone ?? null);
     // Trần tháng tính theo tháng tạo claim, nên claim gắn lại được so với tháng của chính nó.
     const adopting = claim?.adoptable ? { id: claim.id, monthOf: claim.adoptable.createdAt } : null;
-    const others = adopting ? { id: { not: adopting.id } } : {};
-    const monthOf = adopting?.monthOf ?? now;
-    const [claimsToday, month] = await Promise.all([
-      tx.externalPointsClaim.count({ where: { ...ownerWhere, ...others, kind: 'SCAN', dayKey: vnDateKey(now) } }),
-      tx.externalPointsClaim.aggregate({
-        where: { ...ownerWhere, ...others, kind: 'SCAN', createdAt: { gte: startOfVnMonth(monthOf), lt: startOfNextVnMonth(monthOf) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
-        _sum: { points: true },
-      }),
+    // Gắn lại thì chỉ so với claim đã thuộc tài khoản, như lúc nối: claim cùng SĐT chưa có chủ sẽ tự kiểm khi tới lượt, đếm cả thì chúng chặn lẫn nhau.
+    const capOwners = adopting ? [{ userId }] : owners;
+    const [claimsToday, monthPoints] = await Promise.all([
+      tx.externalPointsClaim.count({ where: { OR: owners, ...(adopting ? { id: { not: adopting.id } } : {}), kind: 'SCAN', dayKey: vnDateKey(now) } }),
+      scanMonthPoints(tx, { owners: capOwners, month: adopting?.monthOf ?? now, now, excludeId: adopting?.id }),
     ]);
 
     const facts: ClaimFacts = {
@@ -920,7 +927,7 @@ export class ExternalClaimService {
       claim: claim ? { id: claim.id, reopenable: claim.reopenable, own: claim.own, state: claim.state, contestable: claim.contestable, adoptable: claim.adoptable } : null,
       codeTaken,
       claimsToday,
-      monthPoints: month._sum.points ?? 0,
+      monthPoints,
       ...(phoneConfirm ? { phoneConfirm } : {}),
     };
     return { facts, order, existingClaimId: claim?.reopenable ? claim.id : null, existingClaimOwnerId: claim?.reopenable ? claim.ownerId : null };
@@ -1004,7 +1011,7 @@ export class ExternalClaimService {
       return { kind: 'REJECT', code: decision.code };
     }
     if (decision.kind === 'OWN_CLAIM') {
-      const own = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { points: true, releaseAt: true } });
+      const own = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { points: true, releaseAt: true, state: true, reviewReason: true, decidedById: true } });
       if (a.attemptId) {
         await tx.externalClaimAttempt.updateMany({
           where: { id: a.attemptId, resolvedAt: null },
@@ -1013,12 +1020,20 @@ export class ExternalClaimService {
       }
       return {
         kind: 'OWN',
-        own: { claimId: decision.claimId, state: decision.state, points: own.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: own.releaseAt },
+        own: {
+          claimId: decision.claimId,
+          state: decision.state,
+          points: own.points,
+          channel: order?.channel ?? null,
+          maskedCode: maskClaimCode(code),
+          expectedCreditAt: own.releaseAt,
+          ...(waitsForGoodsOnly(own) ? { goodsPending: true as const } : {}),
+        },
       };
     }
     if (decision.kind === 'ADOPT_CLAIM') {
       await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${decision.claimId} FOR UPDATE`;
-      const before = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { state: true, reviewReason: true, points: true, releaseAt: true } });
+      const before = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { state: true, reviewReason: true, points: true, releaseAt: true, decidedById: true } });
       const state = decision.recheck ? ('REVIEW' as const) : before.state === 'HELD_NO_MEMBER' ? (before.reviewReason ? ('REVIEW' as const) : ('PENDING' as const)) : before.state;
       const moved = await tx.externalPointsClaim.updateMany({
         where: { id: decision.claimId, userId: null, state: before.state },
@@ -1039,7 +1054,7 @@ export class ExternalClaimService {
       await addAttempt('MATCHED', { externalOrderId: order?.id ?? null });
       return {
         kind: 'OWN',
-        own: { claimId: decision.claimId, state, points: before.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: before.releaseAt && before.releaseAt > now ? before.releaseAt : null },
+        own: { claimId: decision.claimId, state, points: before.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: before.releaseAt && before.releaseAt > now ? before.releaseAt : null, ...(!decision.recheck && waitsForGoodsOnly(before) ? { goodsPending: true as const, expectedCreditAt: before.releaseAt } : {}) },
       };
     }
     if (decision.kind === 'CONTEST') {
@@ -1151,6 +1166,7 @@ export class ExternalClaimService {
         expectedCreditAt: releaseAt,
         cycleAt: now,
         ...(phoneConfirmed ? { phoneConfirmed: true as const } : {}),
+        ...(waitsForGoodsOnly(data) ? { goodsPending: true as const } : {}),
       },
     };
   }
@@ -1164,9 +1180,12 @@ export class ExternalClaimService {
       maskedCode: c.maskedCode,
       points: !review && c.points > 0 ? c.points : null,
       expectedCreditAt: c.expectedCreditAt?.toISOString() ?? null,
-      message: review
-        ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`
-        : `Đã ghi nhận ${formatPoints(c.points)} Điểm Xanh chờ cộng. Điểm được cộng sau khi đơn giao thành công ${cfg.pendingDays} ngày.`,
+      ...(c.goodsPending ? { goodsPending: true as const } : {}),
+      message: c.goodsPending
+        ? GOODS_PENDING_MESSAGE
+        : review
+          ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`
+          : `Đã ghi nhận ${formatPoints(c.points)} Điểm Xanh chờ cộng. Điểm được cộng sau khi đơn giao thành công ${cfg.pendingDays} ngày.`,
     };
   }
 
@@ -1220,14 +1239,62 @@ export class ExternalClaimService {
     return { matched, resolved };
   }
 
+  /**
+   * Cron 30 phút: claim REVIEW vì đơn thiếu tiền hàng. Đơn vẫn thiếu thì hỏi lại Pancake (nạp lại cũng tính lại tiền hàng theo công thức hiện hành); đơn
+   * đã có thì xét lại claim. Chỉ đổi claim, không ghi sổ điểm: điểm vẫn chỉ cộng qua `releaseClaim`.
+   */
+  async repriceGoodsPending(now: Date = new Date()): Promise<{ pending: number; review: number }> {
+    const cfg = await loadClaimConfig(this.config);
+    if (!cfg.enabled) return { pending: 0, review: 0 };
+    const waiting: Prisma.ExternalPointsClaimWhereInput = { kind: 'SCAN', state: 'REVIEW', decidedById: null, reviewReason: { contains: GOODS_PENDING_REVIEW_REASON } };
+    const missing = await this.prisma.externalPointsClaim.findMany({
+      where: { ...waiting, createdAt: { gte: new Date(now.getTime() - GOODS_REFETCH_DAYS * DAY_MS) }, externalOrder: { goodsValue: null } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { claimedCode: true, externalOrder: { select: { trackingCode: true } } },
+    });
+    for (const m of rotateBatch(missing, GOODS_REFETCH_BATCH, Math.floor(now.getTime() / REPRICE_EVERY_MS))) {
+      const code = m.claimedCode ?? normalizeTrackingCode(m.externalOrder.trackingCode);
+      if (code) await this.lookup.lookupAndIngest(code, now);
+    }
+    const ready = await this.prisma.externalPointsClaim.findMany({
+      where: { ...waiting, externalOrder: { goodsValue: { not: null }, status: { notIn: ['CANCELLED', 'RETURNED', 'DELETED'] } } },
+      orderBy: { createdAt: 'asc' },
+      take: REPRICE_BATCH,
+      select: { id: true },
+    });
+    let pending = 0;
+    let review = 0;
+    for (const { id } of ready) {
+      try {
+        const out = await repriceClaim(this.prisma, id, cfg, {
+          guestOwnerId: (tx, phone) => this.guestOwnerId(tx, phone),
+          guestPhoneIsStaff: (tx, phone) => this.guestPhoneIsStaff(tx, phone),
+        });
+        if (!out) continue;
+        if (out.created.state === 'REVIEW') {
+          review++;
+          continue;
+        }
+        pending++;
+        // Đã tới hạn thì lượt cộng ngay sau đây gửi tin "đã cộng": không gửi thêm tin "chờ cộng". Khách chưa đăng nhập không có tin "đã cộng" nên vẫn báo.
+        if (out.userId && out.created.expectedCreditAt && out.created.expectedCreditAt <= now) continue;
+        if (out.userId) await this.notifyPending(out.userId, out.created);
+        else if (out.guestPhone) await this.notifyGuestClaim(out.guestPhone, null, out.created);
+      } catch (err) {
+        this.logger.error(`reprice claim=${id} lỗi: ${safeErrorText(err)}`);
+      }
+    }
+    return { pending, review };
+  }
+
   private async rematchOne(attemptId: string, cfg: ClaimConfig, now: Date): Promise<'NONE' | 'MATCHED' | 'RESOLVED'> {
     const out = await this.prisma.$transaction(async (tx) => {
       const attempt = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId } });
       if (!attempt || attempt.resolvedAt || attempt.result !== 'UNMATCHED' || attempt.externalOrderId) return null;
       // r49: lượt chờ của khách vãng lai (id giả `guest:<SĐT>`): cùng thứ tự khoá như lúc gửi (SĐT trước, khách sau).
       const guestPhone = attempt.userId.startsWith(GUEST_SUBJECT_PREFIX) ? attempt.userId.slice(GUEST_SUBJECT_PREFIX.length) : null;
-      if (guestPhone) await advisoryPhoneLock(tx, guestPhone);
-      await advisoryUserLock(tx, attempt.userId);
+      if (guestPhone) await lockScanPhone(tx, guestPhone, (t, p) => this.guestOwnerId(t, p));
+      await lockScanMember(tx, attempt.userId);
       const again = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId }, select: { resolvedAt: true } });
       if (again?.resolvedAt) return null;
       if (!(await findExternalOrderByCode(tx, attempt.code))) return null;

@@ -1,6 +1,16 @@
 import {
+  ABOVE_LIMIT_REVIEW_REASON,
   CONTEST_REVIEW_REASON,
   evaluateClaimRules,
+  evaluateReprice,
+  GOODS_PENDING_REVIEW_REASON,
+  MONTHLY_CAP_REVIEW_REASON,
+  PARTIAL_RETURN_REVIEW_REASON,
+  REOPENED_REVIEW_REASON,
+  rotateBatch,
+  STAFF_MEMBER_REVIEW_REASON,
+  waitsForGoodsOnly,
+  ZERO_POINTS_REVIEW_REASON,
   PHONE_CONFIRM_FAILED_REVIEW_REASON,
   evaluateReviewPhoneRetry,
   isWeakPhoneConfirm,
@@ -23,6 +33,94 @@ import { isWeakConfirmReview } from './external-points-attention';
 
 const NOW = new Date('2026-10-20T05:00:00.000Z');
 const day = (n: number) => new Date(NOW.getTime() - n * 864e5);
+
+describe('evaluateReprice: đơn đã có tiền hàng', () => {
+  type Facts = Parameters<typeof evaluateReprice>[0];
+  const facts = (over: Partial<Facts> = {}): Facts => ({
+    reviewReason: GOODS_PENDING_REVIEW_REASON,
+    goodsValue: 320_000,
+    ratePct: 5,
+    orderStatus: 'DELIVERED',
+    phoneMatch: 'MATCH',
+    phoneVisibleDigits: 3,
+    reopened: false,
+    userIsStaff: false,
+    otherMonthPoints: 0,
+    cfg: { reviewAboveVnd: 2_000_000, monthlyPointsCap: 200_000 },
+    ...over,
+  });
+
+  it('chỉ thiếu tiền hàng: sang chờ cộng với đúng 5% tiền hàng', () => {
+    expect(evaluateReprice(facts())).toEqual({ state: 'PENDING', points: 16_000, reviewReason: null });
+  });
+  it('đơn vẫn chưa có tiền hàng, hoặc claim chờ vì lý do khác: không đụng tới', () => {
+    expect(evaluateReprice(facts({ goodsValue: null }))).toBeNull();
+    expect(evaluateReprice(facts({ reviewReason: ABOVE_LIMIT_REVIEW_REASON }))).toBeNull();
+    expect(evaluateReprice(facts({ reviewReason: null }))).toBeNull();
+  });
+  it.each<[string, Partial<Facts>, string]>([
+    ['nhân viên', { userIsStaff: true }, STAFF_MEMBER_REVIEW_REASON],
+    ['mã mở lại', { reopened: true }, REOPENED_REVIEW_REASON],
+    ['hoàn một phần', { orderStatus: 'PARTIAL_RETURN' }, PARTIAL_RETURN_REVIEW_REASON],
+    ['vượt ngưỡng', { goodsValue: 2_000_001 }, ABOVE_LIMIT_REVIEW_REASON],
+    ['đơn không có SĐT', { phoneMatch: 'NO_DATA' }, NO_PHONE_REVIEW_REASON],
+    ['chỉ khớp 2 số cuối', { phoneVisibleDigits: 2 }, PHONE_MATCH_WEAK_REVIEW_REASON],
+    ['quy ra 0 điểm', { goodsValue: 10 }, ZERO_POINTS_REVIEW_REASON],
+  ])('%s: vẫn chờ người kiểm, lý do nói đúng việc', (_name, over, reason) => {
+    expect(evaluateReprice(facts(over))).toMatchObject({ state: 'REVIEW', reviewReason: reason });
+  });
+  it('vượt trần tháng: chỉ còn phần dưới trần và chờ người kiểm', () => {
+    expect(evaluateReprice(facts({ otherMonthPoints: 190_000 }))).toEqual({ state: 'REVIEW', points: 10_000, reviewReason: MONTHLY_CAP_REVIEW_REASON });
+    expect(evaluateReprice(facts({ otherMonthPoints: 250_000 }))).toMatchObject({ state: 'REVIEW', points: 0 });
+  });
+  it('lý do SĐT đi kèm được giữ nguyên, chỉ bỏ lý do thiếu tiền hàng', () => {
+    const reviewReason = `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}`;
+    expect(evaluateReprice(facts({ reviewReason, phoneMatch: 'MISMATCH' }))).toEqual({ state: 'REVIEW', points: 16_000, reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
+  });
+  it('SĐT trên đơn về sau và lệch SĐT khách: chờ người kiểm; khách đã xác nhận SĐT người nhận thì không', () => {
+    expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH' }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_MISMATCH_REVIEW_REASON });
+    expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH', phoneConfirmed: true }))).toMatchObject({ state: 'PENDING' });
+  });
+  it('SĐT lệch cùng lúc với lý do không nói về SĐT: người duyệt thấy cả hai', () => {
+    expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH', goodsValue: 2_500_000 }))?.reviewReason).toBe(`${ABOVE_LIMIT_REVIEW_REASON}; ${PHONE_MISMATCH_REVIEW_REASON}`);
+  });
+  it('lý do ghi lúc quét nay hết đúng (đơn đã có SĐT khớp, khách thôi là nhân viên) thì bỏ; còn đúng thì ghi một lần', () => {
+    const reviewReason = `${NO_PHONE_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}`;
+    expect(evaluateReprice(facts({ reviewReason }))).toEqual({ state: 'PENDING', points: 16_000, reviewReason: null });
+    expect(evaluateReprice(facts({ reviewReason: `${STAFF_MEMBER_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}` }))).toMatchObject({ state: 'PENDING' });
+    expect(evaluateReprice(facts({ reviewReason, phoneMatch: 'MISMATCH' }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_MISMATCH_REVIEW_REASON });
+    expect(evaluateReprice(facts({ reviewReason, phoneMatch: 'NO_DATA' }))).toMatchObject({ state: 'REVIEW', reviewReason: NO_PHONE_REVIEW_REASON });
+  });
+  it.each<[string, () => Partial<ClaimFacts>, string]>([
+    ['đơn không có SĐT', () => ({ order: { ...base().order!, goodsValue: null, phoneMatch: 'NO_DATA' } }), NO_PHONE_REVIEW_REASON],
+    ['đơn hoàn một phần', () => ({ order: { ...base().order!, goodsValue: null, status: 'PARTIAL_RETURN' } }), PARTIAL_RETURN_REVIEW_REASON],
+    ['nhân viên', () => ({ userIsStaff: true, order: { ...base().order!, goodsValue: null } }), STAFF_MEMBER_REVIEW_REASON],
+  ])('lúc quét thiếu tiền hàng mà đã biết %s: ghi cả hai lý do, không hứa với khách là tự cộng', (_name, over, reason) => {
+    const d = evaluateClaimRules(base(over()));
+    expect(d).toMatchObject({ kind: 'CLAIM', state: 'REVIEW', reviewReason: `${reason}; ${GOODS_PENDING_REVIEW_REASON}` });
+    expect(waitsForGoodsOnly({ state: 'REVIEW', reviewReason: (d as { reviewReason: string }).reviewReason, decidedById: null })).toBe(false);
+  });
+  it('rotateBatch: qua các lượt cron, đơn nào cũng tới lượt hỏi lại', () => {
+    const ids = Array.from({ length: 45 }, (_, i) => i);
+    const seen = new Set<number>();
+    for (let turn = 7; turn < 10; turn++) {
+      const batch = rotateBatch(ids, 20, turn);
+      expect(batch).toHaveLength(20);
+      batch.forEach((i) => seen.add(i));
+    }
+    expect(seen.size).toBe(45);
+    expect(rotateBatch([1, 2], 20, 5)).toEqual([1, 2]);
+    expect(rotateBatch([], 20, 5)).toEqual([]);
+  });
+  it('waitsForGoodsOnly: chỉ đúng khi REVIEW, chưa ai xử lý và tiền hàng là lý do duy nhất', () => {
+    const c = { state: 'REVIEW', reviewReason: GOODS_PENDING_REVIEW_REASON, decidedById: null };
+    expect(waitsForGoodsOnly(c)).toBe(true);
+    expect(waitsForGoodsOnly({ ...c, state: 'PENDING' })).toBe(false);
+    expect(waitsForGoodsOnly({ ...c, decidedById: 'nv1' })).toBe(false);
+    expect(waitsForGoodsOnly({ ...c, reviewReason: null })).toBe(false);
+    expect(waitsForGoodsOnly({ ...c, reviewReason: `${NO_PHONE_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}` })).toBe(false);
+  });
+});
 
 const base = (over: Partial<ClaimFacts> = {}): ClaimFacts => ({
   now: NOW,

@@ -87,7 +87,7 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
   return (
     <Card variant="outline" padding={16} style={{ marginTop: 'var(--space-inline-md)' }}>
       <div role="status" data-testid="claim-result" className="flex gap-2.5">
-        <Icon icon={byOther ? Info : waiting ? Clock : CheckCircle2} tone={waiting || byOther ? 'muted' : 'brand'} />
+        <Icon icon={byOther ? Info : waiting ? Clock : CheckCircle2} tone={waiting || byOther ? 'muted' : 'brand'} style={{ flexShrink: 0 }} />
         <div className="min-w-0">
           {result.status !== 'SEARCHING' && !byOther && !result.test && (
             <Text variant="label" as="div">

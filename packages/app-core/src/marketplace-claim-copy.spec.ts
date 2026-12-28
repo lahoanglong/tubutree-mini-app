@@ -126,6 +126,26 @@ describe('claimStateView / claimDetail / claimResultDetail (Mini và web cùng l
   });
 });
 
+describe('đơn chờ sàn gửi tiền hàng: khách biết bao giờ có điểm', () => {
+  const fmt = (iso: string) => iso.slice(0, 10);
+  const now = Date.parse('2026-12-28T00:00:00Z');
+  const row = { state: 'REVIEW' as const, creditedAt: null, goodsPending: true as const };
+  const r = { status: 'REVIEW' as const, claimId: 'c', channel: 'Lazada', maskedCode: 'LZ***789', points: null, message: 'm', goodsPending: true as const };
+  const lead = 'Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu tự tính điểm, bạn không cần quét lại.';
+
+  it('danh sách: nhãn riêng, ngày dự kiến; mốc đã qua hoặc chưa giao thì nói tự cộng', () => {
+    expect(claimStateView({ ...row, expectedCreditAt: null })).toEqual({ label: 'Chờ tính điểm', tone: 'info' });
+    expect(claimDetail({ ...row, expectedCreditAt: '2027-01-06T00:00:00Z' }, fmt, now)).toBe('Dự kiến 2027-01-06');
+    expect(claimDetail({ ...row, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe('Tự cộng khi sàn gửi tiền hàng');
+    expect(claimDetail({ ...row, expectedCreditAt: null }, fmt, now)).toBe('Tự cộng khi sàn gửi tiền hàng');
+  });
+  it('thẻ kết quả: nói lý do, không cần quét lại, và mốc có điểm', () => {
+    expect(claimResultDetail({ ...r, expectedCreditAt: '2027-01-06T00:00:00Z' }, fmt, now)).toBe(`${lead} Điểm dự kiến cộng từ 2027-01-06.`);
+    expect(claimResultDetail({ ...r, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe(`${lead} Đơn hợp lệ được cộng điểm sau khi tính xong.`);
+    expect(claimResultDetail({ ...r, expectedCreditAt: null }, fmt, now)).toBe(`${lead} ${MARKETPLACE_CLAIM_COPY.resultAfterDelivery}`);
+  });
+});
+
 describe('retryDoneView (W59, nhập 4 số từ lịch sử)', () => {
   const base = { claimId: 'c1', channel: 'shopee', maskedCode: 'SPX***001', message: 'ok' };
   const fmt = (iso: string) => iso.slice(0, 10);

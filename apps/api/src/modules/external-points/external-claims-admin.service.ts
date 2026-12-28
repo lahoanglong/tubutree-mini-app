@@ -48,7 +48,8 @@ import { photoMemberForPhone } from './external-photo-claim.service';
 import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
 import { ExternalClaimDailyFunnelCache, loadExternalClaimDailyFunnel } from './external-claims-funnel-daily';
-import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, guestUserRow, LOCK_COUNTED_RESULTS, rejectionOf, STAFF_TEST_RESULT, USER_SELECT } from './external-claim.service';
+import { guestCapOwners, lockScanMember, lockScanPhone, memberCapOwners, scanMonthPoints } from './external-scan-cap';
+import { type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, guestUserRow, LOCK_COUNTED_RESULTS, rejectionOf, STAFF_TEST_RESULT, USER_SELECT } from './external-claim.service';
 import {
   closedCreditedWhere,
   isWeakConfirmReview,
@@ -461,15 +462,16 @@ export class ExternalClaimsAdminService {
     if (!head) throw new NotFoundException('Không tìm thấy claim.');
     await this.forbidSelf(actorId, head.userId);
     const out = await this.prisma.$transaction(async (tx) => {
-      // Claim chat khoá theo SĐT (trần tháng tính theo SĐT), claim đơn sàn khoá theo khách như cũ.
+      // Claim chat khoá theo SĐT (trần tháng tính theo SĐT), claim đơn sàn khoá SĐT rồi khách.
+      let scanMemberId: string | null = null;
       if (head.kind === 'PHONE') {
         const lockPhone = head.orderPhone ?? head.externalOrder.phone;
         if (lockPhone) await advisoryPhoneLock(tx, lockPhone);
       } else if (head.userId) {
-        await advisoryUserLock(tx, head.userId);
+        await lockScanMember(tx, head.userId);
       } else if (head.orderPhone) {
         // R61 A6: claim quét chưa có chủ (khách vãng lai) khoá theo SĐT gõ, cùng khoá với lượt quét vãng lai và liên kết, để trần tháng đếm đúng.
-        await advisoryPhoneLock(tx, head.orderPhone);
+        scanMemberId = await lockScanPhone(tx, head.orderPhone, (t, p) => this.claims.guestOwnerId(t, p));
       }
       if (!(await lockOrderThenClaim(tx, id))) throw new NotFoundException('Không tìm thấy claim.');
       await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${id} FOR UPDATE`;
@@ -521,29 +523,14 @@ export class ExternalClaimsAdminService {
           points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others, cap: chatCfg.monthlyPointsCap });
           if (points <= 0) throw rejectionOf('MONTHLY_CAP');
         }
-      } else if (c.userId) {
-        const month = await tx.externalPointsClaim.aggregate({
-          where: { userId: c.userId, kind: 'SCAN', id: { not: id }, createdAt: { gte: startOfVnMonth(c.createdAt), lt: startOfNextVnMonth(c.createdAt) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
-          _sum: { points: true },
-        });
+      } else if (c.userId || c.orderPhone) {
+        // R61 A6: claim quét chưa có chủ cũng kiểm trần tháng, đếm như lượt quét vãng lai (`gatherFacts`).
+        const owners = c.userId
+          ? memberCapOwners(c.userId, (await tx.user.findUnique({ where: { id: c.userId }, select: { phone: true } }))?.phone ?? null)
+          : guestCapOwners(c.orderPhone!, scanMemberId);
+        const others = await scanMonthPoints(tx, { owners, month: c.createdAt, now, excludeId: id });
         // Duyệt ở mức chốt thay vì ném lỗi: khách không mất phần điểm hợp lệ. Hết chỗ trần (chốt = 0) thì mới từ chối.
-        points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others: month._sum.points ?? 0, cap: cfg.monthlyPointsCap });
-        if (points <= 0) throw rejectionOf('MONTHLY_CAP');
-      } else if (c.orderPhone) {
-        // R61 A6: claim quét chưa có chủ trước đây được duyệt mà không kiểm trần tháng. Đếm như lượt quét vãng lai (`gatherFacts`): mọi claim
-        // mang SĐT này, cộng claim của thành viên đã xác minh SĐT đó nếu có.
-        const member = await this.claims.guestOwnerId(tx, c.orderPhone);
-        const month = await tx.externalPointsClaim.aggregate({
-          where: {
-            OR: [{ orderPhone: c.orderPhone }, ...(member ? [{ userId: member }] : [])],
-            kind: 'SCAN',
-            id: { not: id },
-            createdAt: { gte: startOfVnMonth(c.createdAt), lt: startOfNextVnMonth(c.createdAt) },
-            state: { in: ['PENDING', 'REVIEW', 'CREDITED'] },
-          },
-          _sum: { points: true },
-        });
-        points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others: month._sum.points ?? 0, cap: cfg.monthlyPointsCap });
+        points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others, cap: cfg.monthlyPointsCap });
         if (points <= 0) throw rejectionOf('MONTHLY_CAP');
       }
       const releaseAt =
@@ -645,11 +632,11 @@ export class ExternalClaimsAdminService {
       if (guestPhone) {
         const me = await tx.user.findUnique({ where: { id: actor.id }, select: { phone: true } });
         if (me?.phone && me.phone === guestPhone) throw new ForbiddenException({ code: 'SELF_ACTION', message: 'Bạn không được xử lý claim hay lần gửi mã của chính mình.' });
-        await advisoryPhoneLock(tx, guestPhone);
+        await lockScanPhone(tx, guestPhone, (t, p) => this.claims.guestOwnerId(t, p));
       } else {
         await this.forbidSelf(actor.id, attempt.userId, tx);
       }
-      await advisoryUserLock(tx, attempt.userId);
+      await lockScanMember(tx, attempt.userId);
       const fresh = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId } });
       if (!fresh || fresh.resolvedAt || fresh.result !== 'UNMATCHED') throw new ConflictException('Lần gửi mã này đã được xử lý.');
       const found = await tx.externalOrder.findUnique({ where: { pancakeOrderId }, select: { id: true } });

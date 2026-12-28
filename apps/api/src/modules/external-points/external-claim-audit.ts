@@ -18,6 +18,8 @@ export type ClaimEventAction =
   | 'PHONE_CHANGED'
   /** W59: khách nhập đúng 4 số cuối SĐT người nhận từ dòng lịch sử, claim REVIEW (chỉ vì SĐT) sang PENDING. */
   | 'PHONE_CONFIRMED'
+  /** Đơn đã có tiền hàng: hệ thống tính lại điểm cho claim từng chờ vì thiếu tiền hàng. */
+  | 'REPRICE'
   | 'HOLD_NO_MEMBER'
   | 'LAPSE'
   /** R52: yêu cầu tích điểm bằng ảnh đơn (bảng external_photo_claims, `claimId` = id yêu cầu ảnh). */

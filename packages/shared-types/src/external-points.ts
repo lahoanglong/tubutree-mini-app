@@ -99,6 +99,8 @@ export interface SubmitExternalClaimResponse {
   message: string;
   /** Tài khoản nhân viên/admin quét thử: không tạo claim, không cộng điểm, không giữ mã (r49). Vắng với khách thường. */
   test?: true;
+  /** REVIEW chỉ vì sàn chưa gửi tiền hàng của đơn: hệ thống tự tính lại, không chờ nhân viên. Vắng ở API cũ. */
+  goodsPending?: true;
 }
 
 export interface MyExternalClaimItem {
@@ -121,6 +123,8 @@ export interface MyExternalClaimItem {
    * (`POST /me/external-points/claims/phone-retry` với `claimId`) là sang chờ cộng. Vắng ở API cũ.
    */
   phoneRetry?: true;
+  /** REVIEW chỉ vì sàn chưa gửi tiền hàng của đơn: hệ thống tự tính lại, không chờ nhân viên. Vắng ở API cũ. */
+  goodsPending?: true;
 }
 
 export interface MySearchingAttempt {
@@ -372,6 +376,15 @@ export interface ExternalClaimFunnel {
    * nằm ở cả `phoneMismatch.review` lẫn đây. Optional: API cũ chưa trả.
    */
   weakConfirm?: { review: number; waiting: number };
+  /** Claim SCAN tạo trong kỳ từng chờ vì đơn chưa có tiền hàng; `waiting` = phần hiện vẫn chờ. Optional: API cũ chưa trả. */
+  goodsPending?: { review: number; waiting: number };
+  /**
+   * Người gửi mã trong kỳ (tài khoản, hoặc SĐT với khách chưa đăng nhập; không gồm nhân viên quét thử), mỗi người một nhóm: `credited` có đơn đã cộng,
+   * `waiting` chưa có đơn cộng nhưng có đơn đang chờ hoặc mã đang tìm đơn, `none` là phần còn lại. Một người quét cả lúc chưa đăng nhập lẫn đã đăng nhập đếm hai. Optional: API cũ.
+   */
+  people?: { total: number; credited: number; waiting: number; none: number };
+  /** Lượt gửi mã trong kỳ không được nhận, theo mã kết quả (`REJECTED_*`), nhiều nhất trước. Optional: API cũ. */
+  rejections?: { result: string; count: number }[];
   /** Số mã gửi trong kỳ mà tới giờ chưa lượt nào tìm thấy đơn (đếm theo mã, không theo lượt gửi). */
   unmatched: number;
   /** Claim SCAN tạo trong kỳ đang chờ cộng hoặc chờ duyệt, và số điểm của chúng. */

@@ -21,6 +21,9 @@ export const MARKETPLACE_CLAIM_COPY = {
   resultCreditAt: (date: string) => `Dự kiến cộng từ ${date}`,
   resultAfterDelivery: 'Điểm được cộng sau khi đơn giao thành công và qua thời gian đối soát.',
   resultReview: 'Tubu đang kiểm tra đơn này, có kết quả bạn sẽ nhận thông báo.',
+  resultGoodsPending: 'Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu tự tính điểm, bạn không cần quét lại.',
+  resultGoodsCreditAt: (date: string) => `Điểm dự kiến cộng từ ${date}.`,
+  resultGoodsCreditSoon: 'Đơn hợp lệ được cộng điểm sau khi tính xong.',
   resultSearching: 'Chưa thấy đơn này. Tubu sẽ tìm lại trong vài ngày và báo bạn.',
   resultClaimedByOther: 'Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, hãy nhắn Tubu Tree nhé.',
   searchingTitle: 'Đang tìm đơn',
@@ -36,6 +39,7 @@ export const MARKETPLACE_CLAIM_COPY = {
     waitDelivery: 'Chờ giao hàng',
     waitCredit: 'Chờ cộng điểm',
     review: 'Đang kiểm tra',
+    waitGoods: 'Chờ tính điểm',
     // W59: claim REVIEW chỉ vì SĐT, khách tự gỡ bằng số điện thoại người nhận (chạm dòng).
     needPhone: 'Nhập số điện thoại',
     credited: 'Đã cộng',
@@ -45,6 +49,7 @@ export const MARKETPLACE_CLAIM_COPY = {
   },
   creditedOn: (date: string) => `Đã cộng ${date}`,
   expectedOn: (date: string) => `Dự kiến ${date}`,
+  goodsPendingRow: 'Tự cộng khi sàn gửi tiền hàng',
   reject: {
     DISABLED: 'Tính năng này chưa mở. Bạn quay lại sau nhé.',
     NOT_ELIGIBLE_USER: 'Đăng nhập Zalo và cho phép xem số điện thoại để tích điểm đơn sàn.',
@@ -156,8 +161,9 @@ export const DEAD_CLAIM_STATES: readonly ExternalClaimState[] = ['VOIDED', 'REVE
 const S = MARKETPLACE_CLAIM_COPY.state;
 
 /** Nhãn + tông của một dòng lịch sử. PENDING chưa có mốc cộng là đơn chưa giao xong. */
-export function claimStateView(item: Pick<MyExternalClaimItem, 'state' | 'expectedCreditAt' | 'phoneRetry'>): { label: string; tone: ClaimStateTone } {
+export function claimStateView(item: Pick<MyExternalClaimItem, 'state' | 'expectedCreditAt' | 'phoneRetry' | 'goodsPending'>): { label: string; tone: ClaimStateTone } {
   if (item.state === 'REVIEW' && item.phoneRetry) return { label: S.needPhone, tone: 'warning' };
+  if (item.state === 'REVIEW' && item.goodsPending) return { label: S.waitGoods, tone: 'info' };
   switch (item.state) {
     case 'PENDING':
       return item.expectedCreditAt ? { label: S.waitCredit, tone: 'info' } : { label: S.waitDelivery, tone: 'warning' };
@@ -176,7 +182,16 @@ export function claimStateView(item: Pick<MyExternalClaimItem, 'state' | 'expect
 }
 
 /** Dòng phụ của một dòng lịch sử ("Đã cộng 05/11/2026", "Dự kiến 12/11/2026"); `fmtDate` là hàm định dạng ngày của từng app. */
-export function claimDetail(item: Pick<MyExternalClaimItem, 'state' | 'expectedCreditAt' | 'creditedAt'>, fmtDate: (iso: string) => string): string | null {
+export function claimDetail(
+  item: Pick<MyExternalClaimItem, 'state' | 'expectedCreditAt' | 'creditedAt' | 'goodsPending'>,
+  fmtDate: (iso: string) => string,
+  now: number = Date.now(),
+): string | null {
+  // Mốc đã qua mà tiền hàng chưa về: ngày cũ không nói được bao giờ có điểm.
+  if (item.state === 'REVIEW' && item.goodsPending) {
+    const future = item.expectedCreditAt != null && Date.parse(item.expectedCreditAt) > now;
+    return future ? MARKETPLACE_CLAIM_COPY.expectedOn(fmtDate(item.expectedCreditAt!)) : MARKETPLACE_CLAIM_COPY.goodsPendingRow;
+  }
   if (item.state === 'CREDITED') return item.creditedAt ? MARKETPLACE_CLAIM_COPY.creditedOn(fmtDate(item.creditedAt)) : null;
   if (item.state === 'PENDING' && item.expectedCreditAt) return MARKETPLACE_CLAIM_COPY.expectedOn(fmtDate(item.expectedCreditAt));
   return null;
@@ -192,6 +207,15 @@ export function claimResultDetail(r: SubmitExternalClaimResponse, fmtDate: (iso:
   if (r.test) return r.message;
   if (r.status === 'SEARCHING') return MARKETPLACE_CLAIM_COPY.resultSearching;
   if (r.status === 'CLAIMED_BY_OTHER') return MARKETPLACE_CLAIM_COPY.resultClaimedByOther;
+  if (r.status === 'REVIEW' && r.goodsPending) {
+    const when =
+      r.expectedCreditAt == null
+        ? MARKETPLACE_CLAIM_COPY.resultAfterDelivery
+        : Date.parse(r.expectedCreditAt) > now
+          ? MARKETPLACE_CLAIM_COPY.resultGoodsCreditAt(fmtDate(r.expectedCreditAt))
+          : MARKETPLACE_CLAIM_COPY.resultGoodsCreditSoon;
+    return `${MARKETPLACE_CLAIM_COPY.resultGoodsPending} ${when}`;
+  }
   if (r.status === 'REVIEW') return MARKETPLACE_CLAIM_COPY.resultReview;
   if (isPastMilestone(r, now)) return r.message;
   return r.expectedCreditAt ? MARKETPLACE_CLAIM_COPY.resultCreditAt(fmtDate(r.expectedCreditAt)) : MARKETPLACE_CLAIM_COPY.resultAfterDelivery;

@@ -30,7 +30,7 @@ export class ExternalClaimCron {
     private readonly loyalty: LoyaltyService,
   ) {}
 
-  /** Mỗi 30 phút: ghép lại lần gửi mã chưa thấy đơn, rồi cộng claim tới hạn. */
+  /** Mỗi 30 phút: ghép lại lần gửi mã chưa thấy đơn, tính lại claim từng thiếu tiền hàng, rồi cộng claim tới hạn. */
   @Cron('0 */30 * * * *', { timeZone: CRON_TZ })
   @TrackCron({ alertAfter: 2 })
   async everyThirtyMinutes(): Promise<void> {
@@ -39,6 +39,8 @@ export class ExternalClaimCron {
     try {
       const r = await this.claims.rematchUnmatched();
       if (r.matched > 0 || r.resolved > 0) this.logger.log(`Ghép lại mã chưa thấy đơn: khớp ${r.matched}, xử lý xong ${r.resolved}`);
+      const rp = await this.claims.repriceGoodsPending();
+      if (rp.pending > 0 || rp.review > 0) this.logger.log(`Tính lại claim chờ tiền hàng: ${rp.pending} sang chờ cộng, ${rp.review} còn cần duyệt`);
       const sw = await this.chat.sweep();
       if (sw.linked > 0 || sw.created > 0 || sw.lapsed > 0) this.logger.log(`Điểm đơn chat: liên kết ${sw.linked}, tạo bù ${sw.created}, hết hạn giữ ${sw.lapsed}`);
       const c = await releaseDueClaims(this.prisma, this.config, this.notifications, new Date(), { recalcTier: (id) => this.loyalty.recalcTier(id) });
