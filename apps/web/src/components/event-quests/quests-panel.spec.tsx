@@ -55,6 +55,21 @@ describe('Thêm lượt quay (web): mỗi việc một dòng', () => {
     expect(rows[2]!.hasAttribute('data-done')).toBe(true);
     expect(rows[2]!.querySelector('button')).toBeNull();
   });
+
+  it('đố vui xong hôm nay: mờ đi, xuống cuối, vẫn mở lại được để xem đáp án', async () => {
+    m.get.mockResolvedValue({
+      ...state(0),
+      quiz: { enabled: true, perDay: 5, passScore: 4, tickets: 1 },
+      me: { usedToday: 1, roomToday: 2, quizToday: { score: 5 }, gameWonToday: false },
+    });
+    const r = mount(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    mounted.push(r);
+    await flush();
+    const rows = [...r.container.querySelectorAll('li')];
+    expect(rows.map((x) => x.hasAttribute('data-done'))).toEqual([false, true]);
+    expect(rows[1]!.textContent).toContain('Đố vui');
+    expect(rows[1]!.querySelector('a')?.textContent).toBe('Đã nhận');
+  });
 });
 
 describe('Nhiệm vụ chia sẻ thẻ trúng (web)', () => {
