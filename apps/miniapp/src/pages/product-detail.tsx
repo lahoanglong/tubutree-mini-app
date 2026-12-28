@@ -1564,7 +1564,7 @@ export default function ProductDetailPage() {
             tone="secondary"
             as="div"
             data-testid="pdp-first-facts"
-            style={{ padding: '6px 0' }}
+            className="tubu-pdp-facts"
           >
             {stockShown && (
               <Text

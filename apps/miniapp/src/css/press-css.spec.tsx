@@ -34,6 +34,12 @@ describe('css/tokens.css: phản hồi nhấn (polish PL-11)', () => {
     expect(row.style.getPropertyValue('box-sizing')).toBe('border-box');
   });
 
+  it('món không có dải mua nhiều: khối bỏ khung, Điểm Xanh dôi 8px lên để Số lượng không tụt', () => {
+    const bare = '.tubu-pdp-perks:not(:has(> .tubu-qty-tier))';
+    expect(rule(bare)!.style.getPropertyValue('padding-top')).toBe('0px');
+    expect(rule(`${bare} > .tubu-pdp-facts + .tubu-points-earn`)!.style.getPropertyValue('margin-top')).toBe('-8px');
+  });
+
   it('.tubu-nums (gốc màn Cá nhân, Điểm Xanh, Mã giảm giá, CTV, Đánh giá): số đều cho điểm, tiền, mệnh giá, lịch sử', () => {
     expect(rule('.tubu-nums')!.style.getPropertyValue('font-variant-numeric')).toBe('tabular-nums');
   });

@@ -148,6 +148,13 @@
 .tubu-pdp-perks > * + .tubu-qty-tier { border-top-width: 1px; }
 .tubu-pdp-perks .tubu-qty-tier-pills { gap: 6px; }
 .tubu-pdp-perks .tubu-qty-tier-pill { padding-left: 8px; padding-right: 8px; }
+/* Không có dải mua nhiều thì khung chỉ bọc hai dòng mà đẩy Số lượng xuống, nên bỏ. Điểm Xanh dôi 8px lên dòng chữ (không bấm được) và vẫn cao 44px. */
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) { margin-top: 4px; padding: 0; border: 0; background: none; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > * + * { border-top-width: 0; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > [data-testid='pdp-first-facts'] { padding: 0; }
+@media (max-width: 767.98px) {
+  .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > [data-testid='pdp-first-facts']:has(p) + .tubu-points-earn { position: relative; margin-top: -8px; padding-top: 8px; }
+}
 
 /* Ô chọn đầu dòng giỏ (điện thoại): khung chạm 44px chỉ chiếm 24px bề ngang bố cục như `.tubu-hit-flush` của Mini App (đệm 10px + lề âm 10px hai phía,
    `min-width` thắng `w-9` mà không cần lớp `max-md:`), nên ô 24px cách ảnh đúng khoảng 12px của hàng; 44px chạm nhô lên đệm của thẻ và khe cột. Từ md giữ cột 36px cũ. */
@@ -2975,7 +2982,6 @@ button.tubu-cart-total { cursor: pointer; }
   .tubu-qty-tier-pill { min-height: 36px; padding: 4px 8px; }
   .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn { min-height: 28px; }
   .tubu-pdp-perks > [data-testid='pdp-first-facts'] + * { border-top-width: 0; }
-  .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) { margin-top: 4px; padding: 0; border: 0; background: none; }
   .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > .tubu-points-earn { min-height: 28px; }
   .tubu-pdp-perks:not(:has(> :not([data-testid='pdp-first-facts']))) { display: none; }
 }

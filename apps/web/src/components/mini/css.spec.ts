@@ -231,6 +231,12 @@ describe('mini.css: sheet từ md là hộp thoại giữa màn (K7)', () => {
     expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \.tubu-points-earn \{ min-height: 28px; \}/);
   });
 
+  it('điện thoại, món không có dải mua nhiều: bỏ khung và vạch, Điểm Xanh dôi 8px lên để Số lượng không tụt', () => {
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \* \+ \* \{ border-top-width: 0; \}/);
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \[data-testid='pdp-first-facts'\] \{ padding: 0; \}/);
+    expect(plain).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \[data-testid='pdp-first-facts'\]:has\(p\) \+ \.tubu-points-earn \{ position: relative; margin-top: -8px; padding-top: 8px; \}/);
+  });
+
   it('câu chuyện bản gọn: tiêu đề đứng trên các chương ở mọi khổ', () => {
     expect(plain).toMatch(/\.tubu-story-split\.tubu-story-split-compact > \.tubu-story-visual \{ order: 0; \}/);
   });
@@ -238,7 +244,7 @@ describe('mini.css: sheet từ md là hộp thoại giữa màn (K7)', () => {
   it('dòng Điểm Xanh PDP: là một hàng trong khối đầu trang món, không lề âm nên không đè dòng giá hay nút bậc', () => {
     const row = /\.tubu-points-earn\s*\{([^}]*)\}/.exec(plain)?.[1] ?? '';
     expect(row).toMatch(/box-sizing:\s*border-box/);
-    expect(plain).not.toMatch(/\.tubu-points-earn\s*\{[^}]*margin[^;]*:\s*-\d/);
+    expect(plain).not.toMatch(/(^|\n)\.tubu-points-earn\s*\{[^}]*margin[^;]*:\s*-\d/);
   });
 
   it('--dialog-w là 480px trong tokens.css', () => {
