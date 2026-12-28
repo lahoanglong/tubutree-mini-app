@@ -100,7 +100,8 @@ export function AddressPicker({
       )}
     </div>
     {notice}
-    <div className="mt-2 space-y-2">
+    {/* max-md:mt-3: tiêu đề điện thoại cao 22px nên nút "Sửa" 44px thò xuống 11px, cách 8px thì đè lên vùng chạm của "Đổi". */}
+    <div className="mt-2 space-y-2 max-md:mt-3">
       {addresses.length === 0 && !adding && !loadFailed && (
         <p data-testid="address-empty" className="text-sm leading-[var(--type-body-sm-lh)] text-[color:var(--color-text-tertiary)]">
           {fillCopy('checkout.addressEmpty')}
