@@ -1,4 +1,4 @@
-import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
+import { resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
 import type { ProductDetail } from '@/lib/api';
 import { PdpStoryBand } from './pdp-story-lazy';
 
@@ -11,14 +11,12 @@ export interface PdpStoryProps {
 }
 
 /**
- * Dải câu chuyện sản phẩm trên trang chi tiết: MỘT bản ở phần dưới trang (sau Thành phần), mọi khổ. Chỉ vẽ khi sản phẩm có câu chuyện riêng đang bật
- * (`hasOwnStory`: đã lưu, hoặc viết tay theo slug); kịch bản tự sinh từ thành phần hay cấp nhãn chỉ lặp lại khối Thành phần nên không vẽ.
- * Máy chủ quyết định có vẽ hay không: bộ kịch bản viết tay (khoảng 12 KB gzip) chỉ xuống trình duyệt ở món có câu chuyện.
+ * Khối câu chuyện trên trang chi tiết: MỘT bản ở phần dưới trang (sau Thành phần), mọi khổ. Chỉ vẽ khi câu chuyện đủ 5 phần (`resolveStoryConfig`),
+ * thiếu phần nào thì không có khối. Máy chủ quyết định và chỉ gửi câu chuyện của đúng món này, không gửi cả kho câu chuyện xuống trình duyệt.
  */
 export function PdpStory({ product, storyV2 = false, highlightBenefit = null }: PdpStoryProps) {
-  const full = { ...product, variations: product.variations.map((v) => ({ attributes: {}, ...v })) };
-  const own = hasOwnStory(full) && resolveStoryConfig(full) !== null;
-  const mayHaveV2 = storyV2 && (full as { storyConfig?: unknown }).storyConfig != null;
-  if (!own && !mayHaveV2) return null;
-  return <PdpStoryBand product={product} storyV2={storyV2} highlightBenefit={highlightBenefit} />;
+  const config = resolveStoryConfig(product);
+  const mayHaveV2 = storyV2 && (product as { storyConfig?: unknown }).storyConfig != null;
+  if (!config && !mayHaveV2) return null;
+  return <PdpStoryBand product={product} config={config} storyV2={storyV2} highlightBenefit={highlightBenefit} />;
 }

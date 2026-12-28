@@ -101,7 +101,7 @@ export interface ProductDetail {
   partnerOwned?: boolean;
   /** Gian hàng tự giao thuộc chương trình Đặt định kỳ đối tác; mời đặt khi `subscribePrograms` của cấu hình công khai có chương trình này. API cũ chưa trả. */
   subscribeProgram?: SubscribeProgram;
-  /** Câu chuyện sản phẩm do Admin Story Studio lưu; `resolveStoryConfig` và `reelDisabled` đọc nó (cùng kiểu với `ProductDetail` của app-core). */
+  /** Câu chuyện sản phẩm do Admin Story Studio lưu; `resolveStoryConfig` đọc nó (cùng kiểu với `ProductDetail` của app-core). */
   storyConfig?: ProductStoryConfig | null;
   /** Bậc giảm giá mua nhiều; rỗng hoặc thiếu khi không áp dụng. */
   quantityTiers?: QuantityTier[];

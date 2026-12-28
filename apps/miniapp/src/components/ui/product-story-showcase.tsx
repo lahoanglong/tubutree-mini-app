@@ -1,35 +1,33 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, X } from 'lucide-react';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
-import { ambientVar, arcSlot, resolveStoryConfig, stageLayers, storyView, type StoryViewModel } from '@tubutree/app-core/commerce/product-story';
-import { preloadImages, STORY_PRELOAD_ROOT_MARGIN, storyPreloadUrls } from '@tubutree/app-core/commerce/story-preload';
-import { resolveReelStoryConfig } from '@tubutree/app-core/commerce/story-reel';
+import { photoStyle, photoWidth, storyParts, type StoryPartView } from '@tubutree/app-core/commerce/story-parts';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import type { IngredientLayerSprite, ProductStoryConfig, StoryFrom } from '@tubutree/shared-types';
+import type { ProductStoryConfig } from '@tubutree/shared-types';
+import { servedImageUrl, useSizedImage } from '../../utils/image-src';
 import { Button } from './button';
 import { Icon } from './icon';
-import { ProductImage } from './product-image';
+import { ProductImageFallback } from './product-image';
 import { SectionTitle } from './section-title';
-import { StorySprite } from './story-sprite';
 import '../../css/story.css';
 import '../../css/story-reel.css';
 
 export interface ProductStoryShowcaseProps {
   product: ProductDetail;
-  selectedVariationId?: string;
-  onSelectVariation?: (id: string) => void;
   /** Trả Promise thì `Button` khoá chạm lại tới khi xong; trả void thì không khoá. */
   onAddToCart?: () => void | Promise<unknown>;
   onBuyNow?: () => void | Promise<unknown>;
   /** Hết hàng hoặc chưa mua được: khoá hai nút ở thanh dưới của khung toàn màn. */
   buyDisabled?: boolean;
-  /** Ghi đè cấu hình (Admin Live Preview): vẽ cả khi `enabled: false`. */
-  previewConfig?: ProductStoryConfig;
+  /** Câu chuyện để vẽ: `resolveStoryConfig(product)` ở trang khách, bản đang soạn ở Admin. Null hoặc thiếu phần thì không vẽ gì. */
+  config: ProductStoryConfig | null;
+  /** Một ảnh hỏng hẳn (đã thử cả bản gốc): trang sản phẩm ẩn cả khối. Không truyền (Reel đang mở, xem thử ở Admin) thì phần đó hiện ô thay thế. */
+  onPhotoError?: () => void;
   /** true: khung 100dvh dạng Reel, có thanh mua ghim đáy. */
   fullscreen?: boolean;
   onClose?: () => void;
-  /** Reel của Trang chủ: luôn có kịch bản (không cần cấu hình riêng), bỏ cảnh chọn phân loại, thanh đáy là "Thêm vào giỏ · giá" và "Câu chuyện kế" (không có "Mua ngay"). */
+  /** Reel của Trang chủ: thanh đáy là "Thêm vào giỏ · giá" và "Câu chuyện kế" (không có "Mua ngay"). */
   reel?: boolean;
   /** Giá đã định dạng ghi trên nút thêm giỏ của Reel; thiếu thì nút chỉ ghi "Thêm vào giỏ". */
   addPrice?: string;
@@ -39,220 +37,33 @@ export interface ProductStoryShowcaseProps {
   position?: string;
 }
 
-const REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
+/** Bề rộng khung ảnh của một phần (CSS px), xem `.tubu-story-part` trong story.css. */
+const FRAME = 150;
 
-function useReducedMotion(): boolean {
-  const read = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(REDUCE_QUERY).matches;
-  const [reduced, setReduced] = useState(read);
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(REDUCE_QUERY);
-    const on = () => setReduced(mq.matches);
-    on();
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
-  return reduced;
-}
-
-// Hướng rơi tính theo kích thước chính lớp đó nên đúng ở mọi khổ khung.
-const FROM_OFFSET: Record<StoryFrom, { x: string; y: string }> = {
-  top: { x: '0%', y: '-160%' },
-  bottom: { x: '0%', y: '160%' },
-  left: { x: '-160%', y: '0%' },
-  right: { x: '160%', y: '0%' },
-};
-
-type CssVars = CSSProperties & Record<`--${string}`, string | number>;
-
-function Layer({ layer, isStatic }: { layer: IngredientLayerSprite; isStatic: boolean }) {
-  const from = FROM_OFFSET[layer.from] ?? FROM_OFFSET.top;
-  const style: CssVars = {
-    '--lx': `${layer.xPct}%`,
-    '--ly': `${layer.yPct}%`,
-    '--rot': `${layer.rotateDeg}deg`,
-    '--sc': layer.scale,
-    '--fx': from.x,
-    '--fy': from.y,
+function StoryPhoto({ part, brand, onError }: { part: StoryPartView; brand: string; onError?: () => void }) {
+  const src = servedImageUrl(part.photoUrl);
+  const { img, fallBack } = useSizedImage(src, photoWidth(part.crop, FRAME));
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const fail = () => {
+    if (fallBack()) return;
+    setFailedSrc(src);
+    onError?.();
   };
   return (
-    <span data-testid="story-layer" data-static={isStatic ? 'true' : undefined} aria-hidden className="tubu-story-layer" style={style}>
-      <StorySprite spriteId={layer.spriteId} imageUrl={layer.imageUrl} />
+    <span className="tubu-story-photo">
+      {img && failedSrc !== src ? (
+        <img src={img.src} srcSet={img.srcSet} alt="" loading="lazy" decoding="async" style={photoStyle(part.crop)} onError={fail} />
+      ) : (
+        <ProductImageFallback brand={brand} compact />
+      )}
     </span>
-  );
-}
-
-const clampPct = (n: number) => Math.min(100, Math.max(0, n));
-
-function Stage({ product, imageUrl, frame, ambient, layers, isStatic, hud }: { product: ProductDetail; imageUrl: string | null; frame: StoryViewModel['frame']; ambient: string; layers: IngredientLayerSprite[]; isStatic: boolean; hud: StoryViewModel['hud'] }) {
-  return (
-    <div
-      data-testid="story-stage"
-      role="img"
-      aria-label={fillCopy('story.stageAlt', { name: product.name })}
-      data-frame={frame}
-      className="tubu-story-frame tubu-story-stage"
-      style={{ background: ambient }}
-    >
-      <div className="tubu-story-product">
-        <ProductImage src={imageUrl} brand={product.brand} width={480} fit="contain" />
-      </div>
-      {layers.map((l) => (
-        <Layer key={l.id} layer={l} isStatic={isStatic} />
-      ))}
-      {hud && (
-        <div data-testid="story-hud" role="group" aria-label={fillCopy('story.hudLabel')} className="tubu-story-hud">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden focusable="false" className="tubu-story-hud-lines">
-            {hud.points.map((p) => (
-              <line
-                key={p.id}
-                x1={clampPct(p.xPct)}
-                y1={clampPct(p.yPct)}
-                x2={p.side === 'left' ? 37 : 63}
-                y2={clampPct(p.yPct)}
-                stroke="var(--color-border-strong)"
-                strokeWidth={1.5}
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
-          {hud.points.map((p) => (
-            <span key={`dot-${p.id}`} aria-hidden className="tubu-story-dot" style={{ left: `${clampPct(p.xPct)}%`, top: `${clampPct(p.yPct)}%` }} />
-          ))}
-          {hud.points.map((p) => (
-            <div key={p.id} data-testid="story-callout" data-side={p.side} className="tubu-story-callout" style={{ top: `${clampPct(p.yPct)}%` }}>
-              <div className="tubu-story-callout-label">{p.label}</div>
-              {p.value && <div className="tubu-story-callout-value">{p.value}</div>}
-              {p.barPct !== undefined && (
-                <div aria-hidden className="tubu-story-callout-track">
-                  <div className="tubu-story-callout-fill" style={{ width: `${clampPct(p.barPct)}%` }} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Mục Story đã vào (hoặc sắp vào) khung nhìn. Môi trường không có IntersectionObserver coi như đã thấy, để vẫn tải trước. */
-function useSeen(ref: RefObject<Element | null>, active: boolean): boolean {
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
-  useEffect(() => {
-    const el = ref.current;
-    if (seen || !active || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        setSeen(true);
-        io.disconnect();
-      },
-      { rootMargin: STORY_PRELOAD_ROOT_MARGIN },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, seen, active]);
-  return seen;
-}
-
-function Scenes({ props, view, seen }: { props: ProductStoryShowcaseProps; view: StoryViewModel; seen: boolean }) {
-  const { product, selectedVariationId, onSelectVariation } = props;
-  const [activeStep, setActiveStep] = useState(0);
-  const [arcPick, setArcPick] = useState<number | null>(null);
-  useEffect(() => setArcPick(null), [selectedVariationId]);
-
-  const arc = view.arc;
-  const matched = arc && selectedVariationId ? arc.findIndex((a) => a.variationId === selectedVariationId) : -1;
-  const arcActive = arc ? Math.min(arc.length - 1, arcPick ?? (matched >= 0 ? matched : 0)) : 0;
-  const ambient = arc && arc[arcActive] ? ambientVar(arc[arcActive]!.ambient) : ambientVar('sand');
-  const imageUrl = view.cutoutUrl ?? product.images[0] ?? product.thumbnail ?? null;
-  const step = Math.min(activeStep, Math.max(0, view.steps.length - 1));
-  const layers = stageLayers(view, step);
-  const showStage = view.steps.length > 0 || arc !== null || view.hud !== null;
-
-  // Bản tĩnh (giảm chuyển động) đã vẽ mọi lớp ngay nên không còn gì để tải trước; bản động tải ảnh nguyên liệu của chương kế để chọn chương không chớp trắng.
-  // Chỉ tải khi mục Story đã gần khung nhìn: khách không cuộn tới thì không tốn dữ liệu. Ảnh poster không vẽ lớp nguyên liệu nên không có gì để tải.
-  useEffect(() => {
-    if (view.animated && view.overlay && seen) preloadImages(storyPreloadUrls(view.steps, step));
-  }, [view.animated, view.overlay, view.steps, step, seen]);
-
-  return (
-    <>
-      {showStage && <Stage product={product} imageUrl={imageUrl} frame={view.frame} ambient={ambient} layers={layers} isStatic={!view.animated} hud={view.overlay ? view.hud : null} />}
-
-      {arc && (
-        <div role="radiogroup" aria-label={fillCopy('story.arcLabel')} className="tubu-story-arc">
-          {arc.map((item, i) => {
-            const slot = arcSlot(i, arcActive, arc.length);
-            const style: CssVars = {
-              '--arc-offset': slot.offset,
-              '--arc-lift': slot.lift,
-              '--arc-rot': `${slot.rotateDeg}deg`,
-              '--arc-scale': slot.scale,
-              ...(i === arcActive ? { background: ambientVar(item.ambient) } : null),
-            };
-            return (
-              <button
-                key={`${item.variationId ?? 'x'}-${i}`}
-                type="button"
-                role="radio"
-                aria-checked={i === arcActive}
-                data-testid="story-arc-item"
-                className="tubu-story-arc-item tubu-press tubu-hit-44-square"
-                onClick={() => {
-                  setArcPick(i);
-                  if (item.variationId) onSelectVariation?.(item.variationId);
-                }}
-                style={style}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {view.points.length > 0 && (
-        <ul data-testid="story-points" aria-label={fillCopy('story.hudLabel')} className="tubu-story-points">
-          {view.points.map((p) => (
-            <li key={p.id} data-testid="story-point" className="tubu-story-point">
-              <span className="tubu-story-point-label">{p.label}</span>
-              {p.value && <span className="tubu-story-point-value">{p.value}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {view.hud && (
-        <p data-testid="story-closing" className="tubu-story-closing">
-          {view.hud.closing}
-        </p>
-      )}
-
-      {view.steps.length > 0 && (
-        <nav aria-label={fillCopy('story.stepsLabel')} className="tubu-story-steps">
-          <ol className="tubu-story-timeline">
-            {view.steps.map((s, i) => (
-              <li key={s.num}>
-                <button type="button" data-testid="story-step-card" aria-current={i === step ? 'step' : undefined} className="tubu-story-step tubu-press tubu-hit-44" onClick={() => setActiveStep(i)}>
-                  <span className="tubu-story-num">{s.num}</span>
-                  <span className="tubu-story-step-title">{s.title}</span>
-                  <span className="tubu-story-step-body">{s.body}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
-    </>
   );
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 function Fullscreen({ props, body }: { props: ProductStoryShowcaseProps; body: JSX.Element }) {
-  const { onClose, onAddToCart, onBuyNow, buyDisabled = false, reel = false, addPrice, onNext, position } = props;
+  const { product, onClose, onAddToCart, onBuyNow, buyDisabled = false, reel = false, addPrice, onNext, position } = props;
   const root = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -310,6 +121,7 @@ function Fullscreen({ props, body }: { props: ProductStoryShowcaseProps; body: J
         )}
       </div>
       <div data-testid="story-scroll" tabIndex={0} className="tubu-story-scroll">
+        <p className="tubu-story-product-name">{product.name}</p>
         {body}
       </div>
       {reel ? (
@@ -342,23 +154,29 @@ function Fullscreen({ props, body }: { props: ProductStoryShowcaseProps; body: J
 }
 
 export function ProductStoryShowcase(props: ProductStoryShowcaseProps): JSX.Element | null {
-  const { product, previewConfig, fullscreen, reel = false } = props;
-  const reduced = useReducedMotion();
-  const config = useMemo(() => previewConfig ?? (reel ? resolveReelStoryConfig(product) : resolveStoryConfig(product)), [previewConfig, product, reel]);
-  const view = useMemo(() => (config ? storyView(config, { reducedMotion: reduced }) : null), [config, reduced]);
-  const sectionRef = useRef<HTMLElement>(null);
-  const seen = useSeen(sectionRef, config !== null && view !== null);
-  if (!config || !view) return null;
+  const { product, config, fullscreen } = props;
+  const parts = useMemo(() => storyParts(config), [config]);
+  if (!parts) return null;
 
   const title = fillCopy('story.title');
   const section = (
-    <section ref={sectionRef} data-testid="product-story" aria-label={title} data-animated={view.animated ? 'true' : 'false'} data-inline={fullscreen ? undefined : 'true'} className="tubu-story">
+    <section data-testid="product-story" aria-label={title} data-inline={fullscreen ? undefined : 'true'} className="tubu-story">
       {!fullscreen && (
         <SectionTitle block style={{ marginBottom: 'var(--space-stack-sm)' }}>
           {title}
         </SectionTitle>
       )}
-      <Scenes props={props} view={view} seen={seen} />
+      <ol className="tubu-story-parts">
+        {parts.map((p) => (
+          <li key={p.part} data-testid="story-step-card" data-part={p.part} className="tubu-story-part">
+            <StoryPhoto part={p} brand={product.brand} onError={props.onPhotoError} />
+            <div className="tubu-story-part-text">
+              <h3 className="tubu-story-part-title">{p.heading}</h3>
+              <p className="tubu-story-part-body">{p.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
   return fullscreen ? <Fullscreen props={props} body={section} /> : section;

@@ -26,6 +26,7 @@ import HomeView from './home-view-client';
 import { homeClientInitial } from './home-view';
 import { homeBlockOrder, homeKeptOrder, homeRenderOrder } from './home-blocks';
 import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS } from '@tubutree/app-core/home-layout';
+import { STORY_SLUGS } from '@tubutree/app-core/commerce/story-slugs';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 import { HOME_KIND_KEY } from './use-home-customer-kind';
@@ -885,7 +886,8 @@ describe('HomeView — dữ liệu server tải sẵn', () => {
 });
 
 describe('HomeView — khung giữ chỗ của dải Story trong HTML server', () => {
-  const withPhoto = (id: string, name: string) => ({ ...card(id, name), thumbnail: `https://img.test/${id}.webp` });
+  // Dải chỉ nhận món có câu chuyện: dùng slug thật để hai ca chỉ khác nhau ở tấm ảnh.
+  const named = (['Món A', 'Món B', 'Món C'] as const).map((name, i) => card(STORY_SLUGS[i]!, name));
   const serverStories = async (bestSellers: ReturnType<typeof PAGE>) => {
     // Máy chủ dựng HTML đầu như khách vãng lai (chưa đọc phiên), và ở máy chủ trang chưa từng hydrate (các ca trước đã mount ở trình duyệt).
     mocks.phase = 'guest';
@@ -901,13 +903,13 @@ describe('HomeView — khung giữ chỗ của dải Story trong HTML server', (
   };
 
   it('đủ món có ảnh cho dải: HTML chỉ có khung giữ chỗ 144px, dải dựng ở trình duyệt khi khách cuộn gần tới', async () => {
-    const stories = await serverStories(PAGE([withPhoto('a', 'Món A'), withPhoto('b', 'Món B'), withPhoto('c', 'Món C')]));
+    const stories = await serverStories(PAGE(named.map((c) => ({ ...c, thumbnail: `https://img.test/${c.id}.webp` }))));
     expect(stories.querySelector<HTMLElement>('[data-testid="home-defer"]')?.style.height).toBe('144px');
     expect(stories.textContent).toBe('');
   });
 
   it('không đủ món có ảnh (dải sẽ không hiện): không giữ chỗ, khối rỗng như trước nên trang không co lại khi dựng', async () => {
-    const stories = await serverStories(PAGE([card('a', 'Món A'), card('b', 'Món B'), card('c', 'Món C')]));
+    const stories = await serverStories(PAGE(named));
     expect(stories.querySelector('[data-testid="home-defer"]')).toBeNull();
     // Chỉ còn vùng thông báo cho trình đọc màn hình (không chiếm chỗ), không có dải hay khung chờ.
     expect(stories.querySelector('section')).toBeNull();

@@ -1,12 +1,11 @@
-/** Bảng SKU Fuwa3e dùng chung cho kịch bản câu chuyện (app-core) và chữ dự phòng (shared-types, api, web, Mini). Thuần dữ liệu, không phụ thuộc React hay DOM. */
+/** Bảng SKU Fuwa3e cho chữ dự phòng (shared-types, api, web, Mini). Thuần dữ liệu, không phụ thuộc React hay DOM. */
 
 /**
- * Kịch bản theo SKU cho 6 sản phẩm Pineboo và 39 sản phẩm Fuwa3e còn hàng trên PROD (ảnh chụp catalog 12/11/2026) chưa có kịch bản riêng ở `LAUNCH_STORY_PRESETS` (app-core).
+ * Dữ liệu theo SKU cho 6 sản phẩm Pineboo và 39 sản phẩm Fuwa3e còn hàng trên PROD (ảnh chụp catalog 12/11/2026).
  * Nguồn: tên sản phẩm và chữ in trên ảnh bao bì của từng SKU, đã đối chiếu. Bao bì Pineboo và Fuwa3e in eco-enzyme lên men từ vỏ dứa; KHÔNG có
  * thân tre hay sợi tre nào (mô tả Pineboo là tre/tăm bông/khăn giấy là sai). Ảnh vài SKU lệch tên (ảnh "nước rửa chén 100ml" mang tiêu đề bồn cầu)
  * nên chữ chỉ lấy khi khớp tên SKU. Câu bao bì cần giấy tờ (diệt khuẩn kèm %, chứng chỉ, Vegan, "an toàn", xua đuổi côn trùng) không chép lại:
- * `story-presets-launch.spec.ts` chặn bằng `copy-claims-guard.ts`. Muối rửa chén cho máy 2kg cố ý không có kịch bản riêng vì bao bì không nêu enzyme;
- * nó nhận kịch bản cấp nhãn (`brand-story.ts`).
+ * `product-copy-fallback.spec.ts` chặn bằng `copy-claims-guard.ts`. Muối rửa chén cho máy 2kg cố ý không có hàng riêng vì bao bì không nêu enzyme.
  *
  * Hàng bảng Fuwa3e: [loại hàng như trong tên, quy cách, bậc, hương]. Bậc 2 = bao bì ghi enzyme lên men từ vỏ dứa; bậc 1 = chỉ thấy logo Enzyme Cleaner
  * hay "Eco-enzyme làm nền tảng"; bậc 0 = SKU chưa có ảnh bao bì để đối chiếu nên chỉ nói đúng điều tên đã nêu (thương hiệu, loại hàng, quy cách).

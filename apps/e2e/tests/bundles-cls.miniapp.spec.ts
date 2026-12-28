@@ -4,6 +4,7 @@ import { CATALOG, NRC, XA_PHONG, mockDiscovery, productDetail, toCard } from './
 import { publicConfig } from './support/checkout-mocks';
 import { PDP_SLUG, homeCombos, mockPdpBundles, pdpAddon, pdpCombo } from './support/bundle-mocks';
 import { HOME_PUBLIC, mockMergedHome } from './support/home-merged';
+import { STORY_SLUGS } from './support/story-mocks';
 import { reply, type MockApi } from './support/mock-api';
 
 const PDP_BUNDLES_WAIT_MS = 300; // khớp apps/miniapp/src/components/product/use-product-bundles.ts
@@ -177,7 +178,7 @@ test.describe('Trang sản phẩm Mini: bộ tắt khi khách đang ở trang', 
 /** Kệ Bán chạy nhất đủ món có ảnh như PROD: dải Câu chuyện (khối `stories`, giữ khung chờ cao 144px) hiện thật thay vì tự ẩn rồi co về 0, nên phép đo chỉ tính phần xê dịch của kệ Combo. */
 const REEL_BEST_SELLERS = {
   data: [1, 2, 3, 4].map((n) => ({
-    id: `rb-${n}`, slug: `rb-sp-${n}`, brand: 'Tubu', name: `Bán chạy có ảnh ${n}`, thumbnail: `https://img.test/rb-${n}.png`, basePrice: 100_000 + n, salePrice: null, isFeatured: false, inStock: true,
+    id: `rb-${n}`, slug: STORY_SLUGS[n]!, brand: 'Tubu', name: `Bán chạy có ảnh ${n}`, thumbnail: `https://img.test/rb-${n}.png`, basePrice: 100_000 + n, salePrice: null, isFeatured: false, inStock: true,
   })),
   meta: { page: 1, limit: 6, total: 4 },
 };

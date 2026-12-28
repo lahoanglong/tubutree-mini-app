@@ -595,6 +595,7 @@ export type SeedProduct = {
   certifications: string[];
   isFeatured?: boolean;
   ingredients?: { name: string; percentage?: string; benefit: string }[];
+  storyConfig?: Prisma.InputJsonObject;
   variations: { sku: string; name: string; attributes: Record<string, string>; retailPrice: number; salePrice?: number; stock: number; weight: number }[];
 };
 
@@ -665,6 +666,22 @@ export const PRODUCTS: SeedProduct[] = [
       { name: 'Bồ kết', benefit: 'Làm sạch dịu nhẹ, sạch gàu tự nhiên' },
       { name: 'Hương nhu', benefit: 'Thư giãn da đầu, mượt tóc' },
     ],
+    storyConfig: {
+      version: 1,
+      enabled: true,
+      scenes: [
+        {
+          kind: 'ingredient_assembly',
+          steps: [
+            { part: 'what', title: 'Món là gì', body: 'Dầu gội thảo dược hương bưởi.', layers: [], photoUrl: 'https://cdn.example.com/dau-goi-1.jpg' },
+            { part: 'made', title: 'Làm từ gì', body: 'Tinh dầu bưởi, bồ kết và hương nhu.', layers: [], photoUrl: 'https://cdn.example.com/dau-goi-2.jpg' },
+            { part: 'use', title: 'Dùng thế nào', body: 'Làm ướt tóc, xoa đều rồi xả sạch.', layers: [], photoUrl: 'https://cdn.example.com/dau-goi-3.jpg' },
+            { part: 'size', title: 'Cỡ và hạn dùng', body: 'Chai 300ml hoặc 500ml.', layers: [], photoUrl: 'https://cdn.example.com/dau-goi-4.jpg' },
+            { part: 'who', title: 'Ai nên mua', body: 'Hợp người thích gội bằng bồ kết.', layers: [], photoUrl: 'https://cdn.example.com/dau-goi-5.jpg' },
+          ],
+        },
+      ],
+    },
     variations: [
       { sku: 'POLANG-SP-300', name: '300ml', attributes: { size: '300ml' }, retailPrice: 165000, stock: 120, weight: 350 },
       { sku: 'POLANG-SP-500', name: '500ml', attributes: { size: '500ml' }, retailPrice: 245000, salePrice: 219000, stock: 80, weight: 560 },
@@ -1248,6 +1265,7 @@ async function main() {
         brand: p.brand, categoryIds: p.categoryIds, forSegment: p.forSegment,
         certifications: p.certifications, isFeatured: p.isFeatured ?? false,
         ingredients: p.ingredients ?? undefined,
+        storyConfig: p.storyConfig ?? undefined,
         // KHÔNG đụng images/thumbnail ở update → giữ ảnh THẬT nếu Pancake sync đã ghi.
       },
       create: {
@@ -1259,6 +1277,7 @@ async function main() {
         basePrice: p.basePrice, salePrice: p.salePrice ?? null,
         forSegment: p.forSegment, certifications: p.certifications, isFeatured: p.isFeatured ?? false,
         ingredients: p.ingredients ?? undefined,
+        storyConfig: p.storyConfig ?? undefined,
       },
     });
     for (const v of p.variations) {

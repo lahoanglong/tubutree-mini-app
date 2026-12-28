@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
@@ -528,7 +529,7 @@ describe('/san-pham/[slug] — khối "Cẩm nang liên quan"', () => {
     api.product = {
       ...PRODUCT,
       ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
-      storyConfig: { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }] },
+      storyConfig: fivePartStory(),
     };
     const c = await mount();
     const blocks = c.querySelectorAll('[data-pdp-block="guides"]');
@@ -709,11 +710,7 @@ describe('/san-pham/[slug] — thư viện ảnh (BUYERWEB-17)', () => {
     api.product = {
       ...PRODUCT,
       ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
-      storyConfig: {
-        version: 1,
-        enabled: true,
-        scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }],
-      },
+      storyConfig: fivePartStory(),
     };
     const c = await mount();
     expect(c.querySelector('[data-testid="product-story"]')).not.toBeNull();
@@ -727,11 +724,7 @@ describe('/san-pham/[slug] — thư viện ảnh (BUYERWEB-17)', () => {
     api.product = {
       ...PRODUCT,
       ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
-      storyConfig: {
-        version: 1,
-        enabled: true,
-        scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }],
-      },
+      storyConfig: fivePartStory(),
     };
     const c = await mount();
     const all = c.querySelectorAll('[data-pdp-block="story"]');
@@ -1212,7 +1205,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
       fulfilment: 'TUBU',
       ingredients: [{ name: 'Bồ kết', percentage: null, benefit: null }],
       description: `${PRODUCT.description}<p>Bảo quản: nơi khô ráo, thoáng mát.</p>`,
-      storyConfig: { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }] },
+      storyConfig: fivePartStory(),
     };
     api.bundles = BUNDLES_FOR_ORDER;
     api.compare = COMPARE;

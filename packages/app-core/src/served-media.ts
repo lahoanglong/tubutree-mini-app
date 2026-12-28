@@ -5,6 +5,12 @@
  */
 export const SERVED_MEDIA_PREFIX = '/public-image/';
 
+/** Chiều ngược lại: phần `/public-image/...` của một địa chỉ đã ghép (hoặc chưa ghép), để so hai địa chỉ của cùng một ảnh. Ảnh khác giữ nguyên. */
+export function servedMediaPath(src: string): string {
+  const at = src.indexOf(SERVED_MEDIA_PREFIX);
+  return at > 0 ? src.slice(at) : src;
+}
+
 export function resolveServedMedia<T>(value: T, apiBase: string): T {
   const base = apiBase.replace(/\/+$/, '');
   const walk = (v: unknown): unknown => {

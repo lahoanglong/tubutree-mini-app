@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
-import { PdpSelectionProvider, usePdpSelection } from '@/components/pdp-selection';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
+import { storyParts } from '@tubutree/app-core/commerce/story-parts';
+import { FIVE_PART_STORIES } from '@tubutree/app-core/commerce/story-presets-launch';
+import { flush, render, type Rendered } from '@/test-utils/dom';
+import { PdpSelectionProvider } from '@/components/pdp-selection';
 import { PdpStory } from './pdp-story';
 
 // Hai khối câu chuyện nạp lười (chunk riêng, không tính vào JS tải lần đầu): nạp sẵn để ca đầu không phải chờ chunk về.
@@ -13,30 +17,15 @@ beforeAll(async () => {
 const PRODUCT = {
   id: 'p1', slug: 'khong-co-preset', brand: 'Tubu', name: 'Xà phòng', shortDesc: null, description: 'Mô tả', images: ['https://cdn.test/a.jpg'], thumbnail: null,
   basePrice: 1, salePrice: null, certifications: [], ingredients: null,
-  storyConfig: {
-    version: 1, enabled: true,
-    scenes: [
-      { kind: 'variant_arc', items: [{ variationId: 'v1', label: 'Bưởi', ambient: 'amber' }, { variationId: 'v2', label: 'Sả', ambient: 'leaf' }] },
-      { kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] },
-    ],
-  },
-  variations: [
-    { id: 'v1', sku: 'a', name: 'Bưởi', attributes: {}, retailPrice: 1, salePrice: null, stock: 5 },
-    { id: 'v2', sku: 'b', name: 'Sả', attributes: {}, retailPrice: 1, salePrice: null, stock: 5 },
-  ],
+  storyConfig: fivePartStory(),
+  variations: [{ id: 'v1', sku: 'a', name: 'Bưởi', attributes: {}, retailPrice: 1, salePrice: null, stock: 5 }],
 } as unknown as ProductDetail;
 
 let mounted: Rendered[] = [];
-let latest: ReturnType<typeof usePdpSelection> = null;
-const Probe = () => {
-  latest = usePdpSelection();
-  return <p data-testid="probe">{latest?.selectedId}</p>;
-};
 const mount = async (product: ProductDetail, extra: { storyV2?: boolean } = {}) => {
   const r = render(
     <PdpSelectionProvider initialId="v1">
       <PdpStory product={product} {...extra} />
-      <Probe />
     </PdpSelectionProvider>,
   );
   mounted.push(r);
@@ -59,11 +48,25 @@ describe('PdpStory', () => {
     expect(c.querySelector('[data-testid="pdp-story-open"]')).toBeNull();
   });
 
-  it('chọn phân loại ở vòng cung đổi phân loại chung của trang', async () => {
+  it('đủ 5 phần thì vẽ cả 5; thiếu một phần thì ẩn cả khối, không hiện nửa vời', async () => {
+    expect((await mount(PRODUCT)).querySelectorAll('[data-testid="story-step-card"]')).toHaveLength(5);
+    const half = await mount({ ...PRODUCT, storyConfig: fivePartStory({ drop: 1 }) } as unknown as ProductDetail);
+    expect(half.querySelector('[data-testid="pdp-story"]')).toBeNull();
+    expect(half.innerHTML).toBe('');
+  });
+
+  it('chưa lưu cấu hình riêng: món có câu chuyện viết sẵn mà ảnh còn đúng thì hiện; ảnh không còn trong món thì ẩn', async () => {
+    const [slug, story] = Object.entries(FIVE_PART_STORIES)[0]!;
+    const images = [...new Set(storyParts(story)!.map((p) => p.photoUrl))];
+    const own = { ...PRODUCT, storyConfig: null, slug, images } as unknown as ProductDetail;
+    expect((await mount(own)).querySelectorAll('[data-testid="story-step-card"]')).toHaveLength(5);
+    expect((await mount({ ...own, images: images.slice(1) } as ProductDetail)).querySelector('[data-testid="pdp-story"]')).toBeNull();
+  });
+
+  it('một ảnh hỏng hẳn: ẩn cả khối, không để lại khung trống', async () => {
     const c = await mount(PRODUCT);
-    expect(c.querySelector('[data-testid="probe"]')!.textContent).toBe('v1');
-    click(c.querySelectorAll('[data-testid="story-arc-item"]')[1]!);
-    expect(c.querySelector('[data-testid="probe"]')!.textContent).toBe('v2');
+    act(() => void c.querySelector('[data-testid="story-step-card"] img')!.dispatchEvent(new Event('error')));
+    expect(c.querySelector('[data-testid="pdp-story"]')).toBeNull();
   });
 
   it('không có nút "Xem câu chuyện sản phẩm" mở lại cùng nội dung dưới dải, và không dựng khung toàn màn (dải đã kể đủ các chương ngay trên trang)', async () => {
@@ -74,12 +77,6 @@ describe('PdpStory', () => {
     expect(c.querySelector('[data-fullscreen="true"]')).toBeNull();
     expect(c.querySelectorAll('[data-testid="product-story"]')).toHaveLength(1);
     expect(c.querySelector('[data-testid="pdp-story"] > button')).toBeNull();
-  });
-  it('chọn phân loại ở vòng cung đánh dấu khách đã tự chọn, để tồn kho thật về sau không đổi phân loại dưới tay họ', async () => {
-    const c = await mount(PRODUCT);
-    expect(latest!.userPicked.current).toBe(false);
-    click(c.querySelectorAll('[data-testid="story-arc-item"]')[1]!);
-    expect(latest!.userPicked.current).toBe(true);
   });
 
   it('một bản duy nhất, mọi khổ (không còn bản riêng cho điện thoại và máy tính), gốc khối mang data-pdp-block="story"', async () => {
@@ -94,17 +91,9 @@ describe('PdpStory', () => {
   });
 
   it('chỉ vẽ khi sản phẩm có câu chuyện riêng đang bật: cấu hình tắt (kịch bản mẫu) thì không có khối', async () => {
-    const off = { ...PRODUCT, storyConfig: { ...(PRODUCT as unknown as { storyConfig: object }).storyConfig, enabled: false } } as unknown as ProductDetail;
+    const off = { ...PRODUCT, storyConfig: fivePartStory({ enabled: false }) } as unknown as ProductDetail;
     const c = await mount(off);
     expect(c.querySelector('[data-pdp-block="story"]')).toBeNull();
-  });
-
-  it('khung ảnh của dải không lặp ảnh đầu thư viện ngay phía trên', async () => {
-    const two = { ...PRODUCT, images: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'] } as unknown as ProductDetail;
-    const c = await mount(two);
-    const srcs = Array.from(c.querySelectorAll('[data-testid="pdp-story"] img')).map((i) => i.getAttribute('src') ?? '');
-    expect(srcs.some((s) => s.includes('b.jpg'))).toBe(true);
-    expect(srcs.some((s) => s.includes('a.jpg'))).toBe(false);
   });
 });
 
