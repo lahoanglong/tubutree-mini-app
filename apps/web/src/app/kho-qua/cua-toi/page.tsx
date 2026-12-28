@@ -19,7 +19,6 @@ import { useCouponUse } from '@/lib/use-coupon-use';
 import { EmptyState } from '@/components/mini/empty-state';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ClaimPointInfo } from '@/components/loyalty/claim-point';
-import BackLink from '@/components/back-link';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -124,17 +123,7 @@ export default function RewardsMinePage() {
   const phase = useAuthPhase();
   return (
     <main className={`${PAGE_WIDE} pb-6 pt-0 md:pt-6 tabular-nums`}>
-      <BackLink
-        href={REDEEM_HREF}
-        crumbs={[
-          { label: 'Trang chủ', href: '/' },
-          { label: wasteGiftLinks.redeem, href: REDEEM_HREF },
-          { label: TITLE },
-        ]}
-      >
-        ← {wasteGiftLinks.redeem}
-      </BackLink>
-      <PageHeader title={TITLE} parentHref={REDEEM_HREF} className="md:mt-1" />
+      <PageHeader title={TITLE} backHref={REDEEM_HREF} backLabel={wasteGiftLinks.redeem} />
       <div className="mt-4">
         {phase === 'loading' && <AuthLoading />}
         {phase === 'unavailable' && <SessionUnavailable />}

@@ -38,7 +38,7 @@ import { usePressLock } from '@/lib/use-press-lock';
 import { coreHttp } from '@/lib/core-http';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
-import { PAGE_NARROW } from '@/lib/page-frame';
+import { PAGE_WIDE } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { useMeSummary } from '@/lib/use-me-summary';
@@ -273,7 +273,7 @@ export default function NotificationsPage() {
   };
 
   const shell = (body: ReactNode) => (
-    <main className={`${PAGE_NARROW} py-6 max-md:px-0 max-md:py-0`}>
+    <main className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
       <PageHeader
         title="Thông báo"
         backHref="/tai-khoan"

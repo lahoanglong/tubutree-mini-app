@@ -618,13 +618,10 @@ describe('/kho-qua — trạng thái trang', () => {
     expect(smallTouchTargets(c)).toEqual([]);
     expect(c.querySelectorAll('h1')).toHaveLength(1);
     expect(c.querySelector('h1')?.textContent).toBe('Kho quà Điểm Xanh');
-    const crumbs = c.querySelector('nav[aria-label="Đường dẫn"]');
-    expect(crumbs?.textContent).toContain('Trang chủ');
-    expect(crumbs?.textContent).toContain('Kho quà Điểm Xanh');
-    expect(crumbs?.textContent).not.toContain('Tài khoản');
+    expect(c.querySelector('nav[aria-label="Đường dẫn"]')).toBeNull();
     expect(c.querySelector('h1')?.closest('header')?.getAttribute('data-back-href')).toBe('/');
-    // Một lối lùi: breadcrumb. PageHeader dùng parentHref nên không vẽ chevron "Về trang chủ" thứ hai.
-    expect(c.querySelector('a[aria-label="Về trang chủ"]')).toBeNull();
+    // Một lối lùi: mũi tên trên đầu trang.
+    expect(c.querySelectorAll('header a[aria-label="Trang chủ"]')).toHaveLength(1);
     // "Quà của tôi" chỉ còn ở dòng của RewardsView.
     expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
     expect(c.querySelectorAll('a[href="/kho-qua/cua-toi"]')).toHaveLength(1);

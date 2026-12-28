@@ -25,7 +25,7 @@ import { ui } from '@/lib/guest-ui';
 import { platformBridge } from '@/lib/platform-bridge';
 import { browserStorage } from '@/lib/recently-viewed';
 import { usePublicConfig } from '@/lib/use-public-config';
-import { PAGE_NARROW } from '@/lib/page-frame';
+import { PAGE_WIDE } from '@/lib/page-frame';
 import { usePressLock } from '@/lib/use-press-lock';
 import { useRovingGroup } from '@/lib/use-roving-group';
 
@@ -150,7 +150,7 @@ export default function SettingsPage() {
   };
 
   const shell = (body: ReactNode) => (
-    <main className={`${PAGE_NARROW} py-6 max-md:px-0 max-md:py-0`}>
+    <main className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
       <PageHeader title="Cài đặt" backHref="/tai-khoan" backLabel="Quay lại tài khoản" />
       <div className="max-md:px-4">{body}</div>
     </main>

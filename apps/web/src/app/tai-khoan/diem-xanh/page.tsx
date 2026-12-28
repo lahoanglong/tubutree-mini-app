@@ -115,21 +115,21 @@ export default function LoyaltyPage() {
 
   if (phase === 'loading') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <AuthLoading />
       </LedgerShell>
     );
   }
   if (phase === 'unavailable') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <SessionUnavailable />
       </LedgerShell>
     );
   }
   if (phase === 'guest') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <GuestTiers returnTo="/tai-khoan/diem-xanh" />
       </LedgerShell>
     );
@@ -137,7 +137,7 @@ export default function LoyaltyPage() {
   // Thẻ hạng lỗi thì không còn gì để giữ chỗ: hiện lỗi và Thử lại ngay, không chờ các khối phụ.
   if (loyaltyQ.isLoading || (lateBlocksPending && !loyaltyQ.isError)) {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <div className="space-y-3" aria-busy="true">
           <Skeleton height={180} />
           <Skeleton height={80} />
@@ -147,7 +147,7 @@ export default function LoyaltyPage() {
   }
   if (!data) {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <ErrorState message={errText(loyaltyQ.error)} onRetry={() => loyaltyQ.refetch()} />
       </LedgerShell>
     );
@@ -175,7 +175,7 @@ export default function LoyaltyPage() {
   const nextLine = next ? tierNextLine(next, { money: moneyShort, points: formatCount, spendFor: rates ? (p) => pointsToSpend(p, rates) : null }) : null;
 
   return (
-    <LedgerShell title={TITLE} wide>
+    <LedgerShell title={TITLE}>
       {/* Dòng Hộ chiếu Xanh là một hàng auto nữa ở cột trái: thêm hàng và cho cột phải trải thêm một hàng, để lịch sử vẫn nằm ở hàng 1fr cuối. */}
       <div className={`grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${GRID_ROWS[extraRows]}`}>
           <section aria-label="Hạng thành viên" className={`p-5 text-center tabular-nums lg:col-span-2 ${miniSurface}`} style={{ background: tierStyle.bg }}>

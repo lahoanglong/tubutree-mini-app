@@ -61,28 +61,28 @@ export default function WalletPage() {
 
   if (phase === 'loading') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <AuthLoading />
       </LedgerShell>
     );
   }
   if (phase === 'unavailable') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <SessionUnavailable />
       </LedgerShell>
     );
   }
   if (phase === 'guest') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <LoginRequired message="Đăng nhập để xem Ví Tubu của bạn." returnTo="/tai-khoan/vi-tubu" />
       </LedgerShell>
     );
   }
   if (walletQ.isLoading) {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <div className="space-y-3">
           <Skeleton height={140} />
           <Skeleton height={110} />
@@ -93,7 +93,7 @@ export default function WalletPage() {
   }
   if (!w) {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <ErrorState message={errText(walletQ.error)} onRetry={() => walletQ.refetch()} />
       </LedgerShell>
     );
@@ -110,7 +110,7 @@ export default function WalletPage() {
   const tierName = (loyalty?.tier as { name?: string } | null | undefined)?.name;
 
   return (
-    <LedgerShell title={TITLE} wide>
+    <LedgerShell title={TITLE}>
       {/* Dưới md hai cột "contents" để mọi khối xếp một cột theo thứ tự của Mini App (max-md:order-*); từ md giữ hai cột của máy tính. */}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <div className="max-md:contents md:flex md:flex-col md:gap-4">

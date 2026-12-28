@@ -260,13 +260,9 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     expect(unnamedControls(c)).toEqual([]);
     expect(smallTouchTargets(c)).toEqual([]);
     expect(c.querySelector('h1')?.textContent).toBe('Quà của tôi');
-    const crumbs = c.querySelector('nav[aria-label="Đường dẫn"]');
-    expect(Array.from(crumbs?.querySelectorAll('a') ?? []).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Trang chủ', '/'],
-      ['Đổi quà', '/uu-dai?tab=rewards'],
-    ]);
-    expect(crumbs?.textContent).not.toContain('Tài khoản');
-    // Nút lùi nổi ở điện thoại (mở thẳng bằng link) về cùng đích với đường dẫn.
+    expect(c.querySelector('nav[aria-label="Đường dẫn"]')).toBeNull();
+    expect(c.querySelector('header a[aria-label="Đổi quà"]')?.getAttribute('href')).toBe('/uu-dai?tab=rewards');
+    // Nút lùi nổi ở điện thoại (mở thẳng bằng link) về cùng đích với link đầu trang.
     expect(c.querySelector('h1')?.closest('header')?.getAttribute('data-back-href')).toBe('/uu-dai?tab=rewards');
     expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
     expect(c.querySelector('a[href="/kho-qua/cua-toi"]')).toBeNull();

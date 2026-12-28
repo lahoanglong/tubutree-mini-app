@@ -68,6 +68,13 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('AccountDeletionSection (web): màu nút', () => {
+  it('nút "Xoá tài khoản" giữ màu cảnh báo ở mọi bề rộng, đè được màu chữ của nút phụ', () => {
+    mount();
+    expect(btn('Xoá tài khoản').className.split(' ')).toContain('!text-[color:var(--color-text-danger)]');
+  });
+});
+
 describe('AccountDeletionSection (web): tải số dư Ví lỗi + Thử lại', () => {
   it('tải số dư lỗi: role="alert" có lời báo + "Thử lại" đủ 44px; nút gửi bị khoá; Huỷ vẫn đóng được', async () => {
     mocks.get.mockRejectedValue(new Error('mạng'));

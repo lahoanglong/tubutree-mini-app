@@ -69,7 +69,7 @@ import { mini } from '@/components/order-mobile/mobile-ui';
 import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState } from '@/components/ui/error-state';
 import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
-import { PAGE_NARROW } from '@/lib/page-frame';
+import { PAGE_WIDE } from '@/lib/page-frame';
 import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { ProductThumb } from '@/components/mini';
 import type { ShippingAddressSnapshot } from '@tubutree/shared-types';
@@ -671,7 +671,7 @@ function Row({ label, value, positive, valueTone }: { label: string; value: stri
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <main className={`${PAGE_NARROW} py-6 max-md:px-0 max-md:py-0 lg:max-w-none`}>
+    <main className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
       <PageHeader title={title} subtitle={subtitle} subtitleClassName="md:text-sm" backHref="/tai-khoan/don-hang" backLabel="Đơn hàng của tôi" />
       <div className="mt-3 max-md:mt-0 max-md:flex max-md:flex-col max-md:pb-6">{children}</div>
     </main>
