@@ -162,26 +162,7 @@ export function AddressPicker({
         selectedId={selectedId}
         userId={userId}
         onPick={pick}
-        // Sửa ngay tại thanh toán ở mọi khổ (BUYERWEB-14): khách gõ sai số nhà không phải rời trang sang Sổ địa chỉ.
-        addAction={
-          <>
-            <AddAddressButton onClick={openAdd} />
-            {selected && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPicking(false);
-                  setAdding(false);
-                  setEditingId(selected.id);
-                }}
-                aria-label={`Sửa địa chỉ đang chọn của ${selected.recipient}`}
-                className={`${ui.btnText} shrink-0`}
-              >
-                Sửa địa chỉ đang chọn
-              </button>
-            )}
-          </>
-        }
+        addAction={<AddAddressButton onClick={openAdd} />}
       />
     </div>
   );

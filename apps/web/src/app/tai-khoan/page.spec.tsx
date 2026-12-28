@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
-// Tổng quan có MỘT khối đơn: hàng trạng thái và (từ md) hai đơn mới nhất, cùng thẻ với trang Đơn hàng.
+// Tổng quan có MỘT khối đơn: hàng trạng thái và (từ md) danh sách đơn có ô tìm, cùng thẻ với trang Đơn hàng.
 
 const state = vi.hoisted(() => ({
   orders: [] as { code: string; status: string }[],
@@ -63,13 +63,14 @@ afterEach(() => {
 });
 
 describe('/tai-khoan — một khối đơn', () => {
-  it('chỉ một tiêu đề đơn; hai đơn mới nhất vẽ bằng thẻ của trang Đơn hàng, không ô tìm, không tab lọc', async () => {
+  it('chỉ một tiêu đề đơn; danh sách vẽ bằng thẻ của trang Đơn hàng, có ô tìm và tab lọc ngay trong khối', async () => {
     const c = await mount();
     expect(Array.from(c.querySelectorAll('h2')).filter((h) => /Đơn/.test(h.textContent ?? ''))).toHaveLength(1);
-    expect(cards(c)).toHaveLength(2);
+    expect(cards(c)).toHaveLength(20);
     expect(block(c).textContent).toContain('2 món');
-    expect(c.querySelector('input[type="search"]')).toBeNull();
-    expect(byText(c, 'button', 'Đã huỷ/hoàn')).toBeNull();
+    expect(block(c).querySelector('input[type="search"]')).not.toBeNull();
+    expect(byText(block(c), 'button', 'Xem thêm đơn cũ hơn')).not.toBeNull();
+    expect(block(c).textContent).toContain('Đang hiển thị 20 / 36 đơn');
     expect(state.calls).toEqual([{ page: 1 }]);
   });
 
@@ -85,21 +86,22 @@ describe('/tai-khoan — một khối đơn', () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Serum dưỡng ẩm');
   });
 
-  it('chưa có đơn: không thẻ, không khối trống thừa', async () => {
+  it('chưa có đơn: nói chưa có và đưa khách đi mua', async () => {
     state.orders = [];
     const c = await mount();
     expect(cards(c)).toHaveLength(0);
-    expect(c.textContent).not.toContain('Bạn chưa có đơn hàng nào');
+    expect(block(c).textContent).toContain('Bạn chưa có đơn hàng nào');
+    expect(block(c).querySelector('a[href="/san-pham"]')?.textContent).toBe('Bắt đầu mua');
   });
 
-  it('tải đơn lỗi: một dòng báo và "Thử lại" tải lại được', async () => {
+  it('tải đơn lỗi: một khối báo và "Thử lại" tải lại được', async () => {
     state.fail = true;
     const c = await mount();
-    expect(block(c).textContent).toContain('Không tải được đơn gần đây');
+    expect(block(c).textContent).toContain('Không tải được danh sách đơn hàng');
     state.fail = false;
     click(byText(block(c), 'button', 'Thử lại'));
     await flush(8);
-    expect(cards(c)).toHaveLength(2);
+    expect(cards(c)).toHaveLength(20);
   });
 
   it('tiêu đề đúng thứ bậc, điều khiển đủ tên và vùng chạm', async () => {

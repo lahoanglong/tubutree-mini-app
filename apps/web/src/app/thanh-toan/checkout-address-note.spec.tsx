@@ -173,28 +173,21 @@ describe('/thanh-toan — mất mạng lúc đặt đơn (BUYERWEB-12)', () => {
 });
 
 describe('/thanh-toan — sửa địa chỉ ngay tại chỗ (BUYERWEB-14)', () => {
-  /** Sửa nằm trong tấm "Đổi": mở tấm rồi bấm. */
-  const openEdit = async (c: HTMLElement) => {
-    click(c.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!);
-    await flush(2);
-    click(document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Sửa địa chỉ đang chọn của Nguyễn An"]')!);
-    await flush(4);
-  };
-
-  it('dòng địa chỉ chỉ có "Đổi"; "Sửa" và Sổ địa chỉ nằm trong tấm Đổi', async () => {
+  it('nút Sửa một chạm ở dòng riêng, không cạnh "Đổi"; tấm Đổi có lối vào Sổ địa chỉ', async () => {
     const c = await mount();
-    const row = c.querySelector<HTMLElement>('[data-testid="checkout-address-row"]')!;
-    expect(row.querySelectorAll('button')).toHaveLength(1);
-    click(row.querySelector('button')!);
+    const edit = btn(c, 'Sửa địa chỉ của Nguyễn An')!;
+    expect(edit.parentElement!.querySelector(':scope > button[aria-haspopup="dialog"]')).toBeNull();
+    const change = c.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!;
+    click(change);
     await flush(2);
-    expect(document.body.querySelector('[role="dialog"] button[aria-label="Sửa địa chỉ đang chọn của Nguyễn An"]')?.textContent).toBe('Sửa địa chỉ đang chọn');
     expect(document.body.querySelector('[role="dialog"] a[href="/tai-khoan/dia-chi"]')?.textContent).toBe('Quản lý sổ địa chỉ');
   });
 
   it('sửa SĐT: PATCH đúng id, form đóng và báo giá được tính lại', async () => {
     const c = await mount();
     const before = mocks.quoteCalls;
-    await openEdit(c);
+    click(btn(c, 'Sửa địa chỉ của Nguyễn An')!);
+    await flush(4);
     const phone = Array.from(c.querySelectorAll('form label')).find((l) => l.textContent?.includes('Số điện thoại'))!.querySelector('input')!;
     expect(phone.value).toBe('0912345678');
     typeInto(phone, '0911 222 333');
@@ -209,7 +202,8 @@ describe('/thanh-toan — sửa địa chỉ ngay tại chỗ (BUYERWEB-14)', ()
 
   it('sửa xong thì nhớ tỉnh/phường theo tài khoản đang đăng nhập, không rơi về khoá chung', async () => {
     const c = await mount();
-    await openEdit(c);
+    click(btn(c, 'Sửa địa chỉ của Nguyễn An')!);
+    await flush(4);
     click(btn(c, 'Lưu')!);
     await flush(8);
     expect(mocks.updateAddress).toHaveBeenCalledTimes(1);
@@ -219,7 +213,8 @@ describe('/thanh-toan — sửa địa chỉ ngay tại chỗ (BUYERWEB-14)', ()
 
   it('SĐT sai: không gọi PATCH, ô được đánh dấu và có lời nhắc', async () => {
     const c = await mount();
-    await openEdit(c);
+    click(btn(c, 'Sửa địa chỉ của Nguyễn An')!);
+    await flush(4);
     const phone = Array.from(c.querySelectorAll('form label')).find((l) => l.textContent?.includes('Số điện thoại'))!.querySelector('input')!;
     typeInto(phone, '091');
     click(btn(c, 'Lưu')!);

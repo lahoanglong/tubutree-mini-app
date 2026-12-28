@@ -40,6 +40,7 @@ const DATE_API_EXCEPTIONS: Record<string, string> = {
 /** Mỗi file: số lần `.toLocaleString(` được phép và lý do. Tất cả đều là SỐ (điểm, tiền, phần trăm, ngưỡng). */
 const NUMBER_TO_LOCALE_STRING: Record<string, { count: number; why: string }> = {
   'app/tai-khoan/page.tsx': { count: 1, why: 'points.total (tổng Điểm Xanh ở ô thống kê đầu trang)' },
+  'app/tai-khoan/orders-section.tsx': { count: 2, why: 'số đơn đang hiển thị / tổng số đơn' },
   'app/admin/su-kien-quay-qua/promo-roi-board.tsx': { count: 9, why: 'phần trăm, doanh thu trên mỗi đồng chi, số người quay / có đơn, số đơn và chênh lệch, hệ số tăng trưởng nền (ngày đi qua rangeText/formatUpdatedAt)' },
   'app/admin/xem-truoc-tin-nhac/reminder-preview-board.tsx': { count: 1, why: 'num: số khách nhận tin và bị loại' },
   'app/admin/su-kien-quay-qua/prize-rates.tsx': { count: 1, why: 'tổng tỉ lệ trúng (phần trăm)' },
