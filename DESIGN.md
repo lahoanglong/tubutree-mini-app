@@ -62,6 +62,7 @@ Cần gì thì dùng đó. Mini ở `apps/miniapp/src/components/ui/`, web ở `
 | lưới hoặc kệ ngang thẻ | `ProductGrid`, `ProductRail` |
 | giá, giá gạch, "Tiết kiệm" | `PriceTag` (giá gạch chỉ được vẽ ở đây) |
 | ảnh sản phẩm, ảnh nhỏ | `ProductImage`, `ProductThumb` |
+| dòng món trong danh sách không phải thẻ sản phẩm (bảng giá đại lý, Refill): ảnh trái, tên đủ 2 dòng, giá và nút ở hàng dưới | `ThumbLine` (cùng tệp `ProductThumb`) |
 | khung chờ thẻ | `ProductTileSkeleton`, `Skeleton` |
 | khung chờ thẻ bài đăng của bảng tin | `PostCardSkeleton` (số đo `POST_CARD_SKELETON` ở `packages/app-core/src/community-skeleton.ts`, Mini và web cùng đọc) |
 | tim yêu thích | `WishlistHeart` |

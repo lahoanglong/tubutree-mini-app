@@ -31,6 +31,7 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.limitShort': 'Tối đa {n}/khách',
   // Bản đọc của 'flash.limitShort': trình đọc màn hình đọc dấu "/" thành "gạch chéo".
   'flash.limitSpoken': 'Tối đa {n} sản phẩm mỗi khách',
+  'flash.limitAll': 'Mỗi khách mua tối đa {n} mỗi món',
   'flash.buy': 'Mua ngay',
   'flash.reminded': 'Đã đặt nhắc',
   'flash.unremind': 'Bỏ nhắc',

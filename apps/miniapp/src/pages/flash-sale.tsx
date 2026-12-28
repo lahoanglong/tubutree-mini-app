@@ -4,7 +4,7 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { flashSlotItemsQuery, flashSlotsQuery } from '@tubutree/app-core/queries/flash-sale';
-import { initialSlotId, slotAfterEnd, slotCategoryChips, slotListView, slotTabs } from '@tubutree/app-core/commerce/flash-slots';
+import { initialSlotId, sharedSlotLimit, slotAfterEnd, slotCategoryChips, slotListView, slotTabs } from '@tubutree/app-core/commerce/flash-slots';
 import { remindIntentAction, type RemindIntent } from '@tubutree/app-core/commerce/flash-remind-intent';
 import { slotClock } from '@tubutree/app-core/merch/flash-next-slot';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -286,6 +286,7 @@ export default function FlashSalePage() {
     const chips = slotCategoryChips(items, categories);
     const chosen = chips.some((c) => c.id === categoryId) ? categoryId : null;
     const rows = slotListView(items, chosen, categories);
+    const saidLimit = sharedSlotLimit(items);
     const serverEnded = itemsQ.data?.slot.status === 'ENDED';
     let list: React.ReactNode;
     if (itemsQ.isPending) list = <ListSkeleton />;
@@ -295,10 +296,17 @@ export default function FlashSalePage() {
     else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} ctaLabel={fillCopy(hasNextSlot ? 'flash.endedCta' : 'flash.emptyCta')} onCta={goNextSlot} />;
     else
       list = (
+        <>
+        {saidLimit !== null && (
+          <Text variant="body-sm" tone="secondary" as="p" data-testid="flash-limit" style={{ margin: 0, padding: 'var(--space-stack-sm) var(--space-inline-md) 0' }}>
+            {fillCopy('flash.limitAll', { n: saidLimit })}
+          </Text>
+        )}
         <ul style={{ listStyle: 'none', margin: 0, padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {rows.map((item) => (
             <li key={item.itemId}>
               <FlashSlotItem
+                saidLimit={saidLimit}
                 item={item}
                 slotStatus={activeTab.status}
                 reminded={reminded.has(item.itemId)}
@@ -310,6 +318,7 @@ export default function FlashSalePage() {
             </li>
           ))}
         </ul>
+        </>
       );
     body = (
       <>

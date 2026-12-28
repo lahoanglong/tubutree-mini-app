@@ -183,9 +183,9 @@ describe('ComboCard (web)', () => {
       expect(struck(r[0]!)).toEqual(['89.000đ']);
       expect(struck(r[1]!)).toEqual(['125.500đ']);
       expect(r[2]!.textContent).toContain('41.400đ');
-      // Dòng có giá cao bằng dòng tên (price-sm 14/1.43 = caption 13/1.54 = 20px): thẻ không cao thêm.
-      expect(r[0]!.style.display).toBe('flex');
-      expect(r[0]!.style.gap).toBe('var(--space-inline-sm)');
+      // Ảnh bên trái, tên 2 dòng và giá xếp dọc bên phải.
+      expect(r[0]!.querySelector('[data-testid="combo-thumb"]')).not.toBeNull();
+      expect((r[0]!.firstElementChild as HTMLElement).style.display).toBe('flex');
     });
 
     it('mặc định tắt (Trang chủ, gian hàng): danh sách chỉ có tên', () => {

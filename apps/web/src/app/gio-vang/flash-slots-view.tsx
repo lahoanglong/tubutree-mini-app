@@ -7,7 +7,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { cancelFlashReminder, setFlashReminder, type FlashSlotItem as FlashSlotItemData, type UpcomingFlashItem } from '@tubutree/app-core/api/flash-sale';
 import { remindIntentAction } from '@tubutree/app-core/commerce/flash-remind-intent';
-import { initialSlotId, slotAfterEnd, slotCategoryChips, slotListView, slotTabs } from '@tubutree/app-core/commerce/flash-slots';
+import { initialSlotId, sharedSlotLimit, slotAfterEnd, slotCategoryChips, slotListView, slotTabs } from '@tubutree/app-core/commerce/flash-slots';
 import { slotClock } from '@tubutree/app-core/merch/flash-next-slot';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashSlotItemsQuery, flashSlotsQuery, flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
@@ -362,6 +362,7 @@ export default function FlashSlotsView() {
     const chips = slotCategoryChips(items, categories);
     const chosen = chips.some((c) => c.id === categoryId) ? categoryId : null;
     const rows = slotListView(items, chosen, categories);
+    const saidLimit = sharedSlotLimit(items);
     const serverEnded = itemsQ.data?.slot.status === 'ENDED';
     let list: ReactNode;
     if (itemsQ.isPending) list = <ListSkeleton />;
@@ -370,10 +371,17 @@ export default function FlashSlotsView() {
     else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} ctaLabel={fillCopy(hasNextSlot ? 'flash.endedCta' : 'flash.emptyCta')} onCta={goNextSlot} />;
     else
       list = (
+        <>
+        {saidLimit !== null && (
+          <Text variant="body-sm" tone="secondary" as="p" data-testid="flash-limit" style={{ margin: 0, paddingTop: 'var(--space-stack-sm)' }}>
+            {fillCopy('flash.limitAll', { n: saidLimit })}
+          </Text>
+        )}
         <ul data-testid="flash-items" className={LIST_GRID} style={{ listStyle: 'none', margin: 0, ...LIST_PADDING }}>
           {rows.map((item) => (
             <li key={item.itemId}>
               <FlashSlotItem
+                saidLimit={saidLimit}
                 item={item}
                 slotStatus={activeTab.status}
                 reminded={reminded.has(item.itemId)}
@@ -386,6 +394,7 @@ export default function FlashSlotsView() {
             </li>
           ))}
         </ul>
+        </>
       );
     body = (
       <>

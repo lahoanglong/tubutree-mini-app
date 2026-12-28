@@ -106,6 +106,15 @@ export function requestListPendingPoints(r: { status: string; estimatedPoints?: 
 }
 
 /** W179-B: câu thông báo và nhãn nút duy nhất khi khách đã mở đủ trần yêu cầu đổi rác. */
+/** Ảnh của một dòng yêu cầu đổi rác: bản tóm tắt chỉ có tên món khai, nên tra trong danh mục `/waste/me`; không thấy thì biểu tượng mặc định. */
+export function wasteRequestThumb(
+  lines: readonly { itemName: string }[],
+  items: readonly { name: string; code: string; imageUrl: string | null }[] | undefined,
+): { code: string; imageUrl: string | null } {
+  const found = items?.find((i) => i.name === lines[0]?.itemName);
+  return found ? { code: found.code, imageUrl: found.imageUrl } : { code: '', imageUrl: null };
+}
+
 export function maxOpenNotice(max: number): string {
   return `Bạn đang có ${(max + 0).toLocaleString('vi-VN')} yêu cầu đổi rác chưa xong. Xong hoặc huỷ bớt rồi tạo mới nhé.`;
 }

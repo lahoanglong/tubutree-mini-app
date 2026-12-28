@@ -72,6 +72,7 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
                   <PdpRefillOffer
                     view={row.view}
                     surface="landing"
+                    thumbnail={row.thumbnail}
                     compactLine={compact ? { bottle: refillLandingBottleCaption(row), price: formatVnd(row.view.price) } : undefined}
                     busy={busy === row.view.variationId}
                     blocked={busy !== null && busy !== row.view.variationId}

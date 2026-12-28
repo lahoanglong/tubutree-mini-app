@@ -2,6 +2,7 @@
 
 // Nguồn: apps/miniapp/src/components/ui/combo-card.tsx
 import { Fragment, type CSSProperties } from 'react';
+import Link from 'next/link';
 import { comboItemPrices } from '@tubutree/app-core/commerce/combo-item-prices';
 import type { ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { vnd } from '@tubutree/app-core/commerce/money';
@@ -32,6 +33,12 @@ export interface ComboCardProps {
    * Bộ quà tặng, nơi khách so từng món trước khi mua cả bộ; Trang chủ và gian hàng giữ danh sách tên. Bộ tạm hết hay không giảm thì như tắt.
    */
   itemPrices?: boolean;
+  /** Liệt kê từng món thành dòng ảnh + tên 2 dòng + giá, thay dải ảnh và dòng tóm tắt; bộ không giảm thì ghi giá lẻ. `itemPrices` có giá trong bộ cũng vẽ dạng này. */
+  itemRows?: boolean;
+  /** Chạm một dòng món. */
+  onItemOpen?: (item: ComboCardItem) => void;
+  /** Web: dòng món là liên kết thật (HTML máy chủ có đường dẫn tới sản phẩm). Có thì thắng `onItemOpen`. */
+  itemHref?: (item: ComboCardItem) => string;
 }
 
 /** Tối đa 3 ảnh trong dải; món thứ 4 trở đi gộp thành một ô "+n" (critique-store 3.1b). */
@@ -56,11 +63,32 @@ const ONE_LINE: CSSProperties = {
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 };
-/** Dòng món có giá: tên co lại (cắt "…"), giá không co; cỡ giá sm cao đúng bằng dòng caption nên thẻ không cao thêm. */
-const PRICED_LINE: CSSProperties = {
+/** Dòng món: ảnh bên trái; tên đủ 2 dòng chiếm hết bề ngang còn lại, giá ở dưới. */
+const ITEM_ROW: CSSProperties = {
   display: 'flex',
-  alignItems: 'baseline',
+  alignItems: 'center',
   gap: 'var(--space-inline-sm)',
+  width: '100%',
+  minHeight: 48,
+};
+const ITEM_BUTTON: CSSProperties = {
+  ...ITEM_ROW,
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
+  cursor: 'pointer',
+  textAlign: 'left',
+  font: 'inherit',
+  color: 'inherit',
+};
+const ITEM_NAME: CSSProperties = {
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 2,
+  overflow: 'hidden',
+  overflowWrap: 'anywhere',
+  fontSize: 'var(--type-caption-size)',
+  lineHeight: 'var(--type-caption-lh)',
 };
 /** Chỉ cho trình đọc màn hình: chữ nằm trong DOM nhưng không chiếm chỗ. */
 const SR_ONLY: CSSProperties = {
@@ -146,6 +174,9 @@ export function ComboCard({
   busy = false,
   onSeeItems,
   itemPrices = false,
+  itemRows = false,
+  onItemOpen,
+  itemHref,
 }: ComboCardProps) {
   if (items.length === 0) return null;
   const shown = items.slice(0, MAX_THUMBS);
@@ -209,11 +240,12 @@ export function ComboCard({
     n: items.length,
     names: items.map((it) => it.name).join(', '),
   });
+  const rows = itemRows || prices !== null;
   return (
     <Card variant="outline" padding={0} style={CARD}>
       <div style={BODY}>
         <div style={{ position: 'relative', alignSelf: 'flex-start' }}>
-          {onSeeItems ? (
+          {rows ? null : onSeeItems ? (
             <button
               type="button"
               className="tubu-press"
@@ -235,7 +267,7 @@ export function ComboCard({
             strip
           )}
           {savePct > 0 && !soldOut && (
-            <span data-testid="combo-save" style={SAVE_BADGE}>
+            <span data-testid="combo-save" style={rows ? { ...SAVE_BADGE, position: 'static', borderRadius: 'var(--radius-tag)' } : SAVE_BADGE}>
               <span aria-hidden="true">{fillCopy('combo.saveBadge', { pct: savePct })}</span>
               <span style={SR_ONLY}>{fillCopy('combo.save', { save: vnd(saving) })}</span>
             </span>
@@ -244,7 +276,7 @@ export function ComboCard({
 
         <h3 style={TITLE}>{title}</h3>
 
-        {!prices && (
+        {!rows && (
           <p
             aria-hidden="true"
             data-testid="combo-summary"
@@ -257,14 +289,14 @@ export function ComboCard({
         <ul
           aria-label={fillCopy('combo.itemsLabel', { n: items.length })}
           style={
-            prices
+            rows
               ? {
                   listStyle: 'none',
                   margin: 0,
                   padding: 0,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 2,
+                  gap: 'var(--space-stack-xs)',
                 }
               : { ...SR_ONLY, listStyle: 'none' }
           }
@@ -274,24 +306,44 @@ export function ComboCard({
             const name = it.stockText ? `${it.name} · ${it.stockText}` : it.name;
             const color =
               it.stock === 'out' ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)';
-            const row = prices?.[i];
-            if (!row) {
+            if (!rows) {
               return (
                 <li key={it.id} style={{ ...ONE_LINE, color }}>
                   {name}
                 </li>
               );
             }
+            const row = prices?.[i];
+            const comboPrice = row?.comboPrice ?? null;
+            const content = (
+              <>
+                <span data-testid="combo-thumb" style={{ flex: '0 0 auto', display: 'inline-flex', opacity: it.stock === 'out' ? 0.5 : 1 }}>
+                  <ProductThumb src={it.thumbnail} alt="" size={THUMB} />
+                </span>
+                <span style={{ flex: '1 1 auto', minWidth: 0, display: 'block' }}>
+                  <span data-testid="combo-item-name" style={ITEM_NAME}>{name}</span>
+                  <PriceTag
+                    value={comboPrice ?? it.price}
+                    compareAt={comboPrice === null ? undefined : it.price}
+                    size="sm"
+                    tone={comboPrice === null ? 'default' : 'deal'}
+                  />
+                </span>
+              </>
+            );
             return (
-              <li key={it.id} data-testid="combo-item-price" style={{ ...PRICED_LINE, color }}>
-                <span style={{ ...ONE_LINE, flex: '1 1 auto', minWidth: 0 }}>{name}</span>
-                <PriceTag
-                  value={row.comboPrice ?? row.price}
-                  compareAt={row.comboPrice === null ? undefined : row.price}
-                  size="sm"
-                  tone={row.comboPrice === null ? 'default' : 'deal'}
-                  style={{ flex: '0 0 auto' }}
-                />
+              <li key={it.id} data-testid="combo-item-price" style={{ color }}>
+                {itemHref ? (
+                  <Link href={itemHref(it)} prefetch={false} className="tubu-press" style={{ ...ITEM_ROW, textDecoration: 'none', color: 'inherit' }}>
+                    {content}
+                  </Link>
+                ) : onItemOpen ? (
+                  <button type="button" className="tubu-press" style={ITEM_BUTTON} onClick={() => onItemOpen(it)}>
+                    {content}
+                  </button>
+                ) : (
+                  <span style={ITEM_ROW}>{content}</span>
+                )}
               </li>
             );
           })}

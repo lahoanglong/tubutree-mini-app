@@ -88,6 +88,15 @@ afterEach(() => {
 });
 
 describe('/doi-rac/yeu-cau (§4.6, §16.1)', () => {
+  it('mỗi yêu cầu có ảnh món khai bên trái', async () => {
+    const me = makeWasteMe();
+    const row = makeRequestSummary({ id: 'r-open', status: 'OPEN' });
+    state.me = { ...me, items: [{ ...me.items[0]!, name: 'Món có ảnh', imageUrl: 'https://img.test/mon.jpg' }] };
+    state.rows = [{ ...row, lines: [{ ...row.lines[0]!, itemName: 'Món có ảnh' }] }];
+    const c = await mount();
+    expect(link(c, '/doi-rac/yeu-cau/r-open')!.querySelector('img')?.getAttribute('src')).toContain('mon.jpg');
+  });
+
   it('cờ "vừa gửi yêu cầu" bị xoá khi vào trang, để "Đổi thêm đồ tái chế" vào bước 1', async () => {
     markSubmitted();
     state.me = makeWasteMe();
