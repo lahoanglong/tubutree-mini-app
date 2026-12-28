@@ -4,7 +4,8 @@ import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ui } from '@/lib/guest-ui';
-import { loginHref } from '@/lib/return-to';
+import { GuestLinkCard } from '@/components/mini/guest-link-card';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 
 export function GameSkeleton() {
   return (
@@ -44,17 +45,13 @@ const GARDEN_PERKS = [
 
 export function GameLoginGate({ returnTo }: { returnTo: string }) {
   return (
-    <section
-      data-testid="garden-guest-preview"
-      className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 sm:p-6 [box-shadow:var(--elevation-1)]"
-    >
+    <div data-testid="garden-guest-preview" className="flex flex-col gap-3">
+    <GuestLinkCard title={gameNewbieCopy.loginToView} body={fillCopy('garden.guestBody')} cta={fillCopy('login.cta')} returnTo={returnTo} />
+    <section className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 sm:p-6 [box-shadow:var(--elevation-1)]">
       <div className="inline-flex items-center gap-1.5 rounded-pill bg-[var(--color-bg-subtle)] px-3 py-1 text-xs font-semibold tracking-wider text-[var(--color-text-brand)]">
         <Sprout className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         TRỒNG CÂY ẢO · ĐỔI QUÀ THẬT · GÓP RỪNG XANH
       </div>
-      <h2 className="mt-3 font-display text-xl font-semibold leading-snug text-[var(--color-text-primary)] sm:text-2xl">
-        {gameNewbieCopy.loginToView}
-      </h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-text-secondary)]">
         Chăm cây lớn mỗi ngày từ những thói quen sống xanh nhỏ bé — tích luỹ Điểm Xanh đổi sản phẩm sinh học 0đ tại Kho quà và chung tay ươm mầm rừng thật.
       </p>
@@ -92,13 +89,11 @@ export function GameLoginGate({ returnTo }: { returnTo: string }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link href={loginHref(returnTo)} className={`${ui.btnPrimary} w-full sm:w-auto`}>
-          Đăng nhập để bắt đầu trồng cây
-        </Link>
         <Link href={offersTabHref('/uu-dai', 'rewards')} className={`${ui.btnSecondary} w-full sm:w-auto`}>
           Xem quà đổi Điểm Xanh
         </Link>
       </div>
     </section>
+    </div>
   );
 }

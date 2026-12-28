@@ -86,6 +86,13 @@ describe('PdpShipDecision (cờ shipping.pdp_eta_enabled)', () => {
     expect(mocks.getCart).not.toHaveBeenCalled();
   });
 
+  it('bản gọn dưới giá: ngày nhận một hàng "Nhận …", không kèm giờ cắt đơn', async () => {
+    mocks.config.pdpEtaEnabled = true;
+    const r = mount(<PdpShipDecision product={product()} freeship={STATIC} compact />);
+    await flush();
+    expect(text(r, 'pdp-eta')).toBe(`Nhận ${checkoutEtaLabel(ETA, ['TUBU'])}`);
+  });
+
   it('ngưỡng cấu hình 250.000đ thì chữ đổi theo; đổi số lượng thì tính lại', async () => {
     mocks.config = { ...mocks.config, pdpEtaEnabled: true, freeshipThreshold: 250_000 };
     let setQty: ((n: number) => void) | null = null;

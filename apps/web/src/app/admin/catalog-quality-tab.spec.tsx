@@ -430,11 +430,11 @@ describe('CatalogQualityTab — phủ thành phần (INCI) và câu chuyện s�
   const coverage = (r: Rendered) => r.container.querySelector('[data-testid="catalog-content-coverage"]')?.textContent;
   const chip = (r: Rendered) => byText(r.container, 'button', 'Thiếu thành phần (2)');
 
-  it('dòng phủ nội dung trên sản phẩm ĐANG BÁN: bao nhiêu có/thiếu thành phần, bao nhiêu câu chuyện đã tuỳ chỉnh ở Story Studio và bao nhiêu dùng kịch bản mẫu (storyConfig NULL)', async () => {
+  it('dòng phủ nội dung trên sản phẩm ĐANG BÁN: bao nhiêu có/thiếu thành phần, bao nhiêu câu chuyện đã soạn ở Story Studio và bao nhiêu chưa (storyConfig NULL)', async () => {
     vi.stubGlobal('fetch', mockFetch(routes({ '/admin/catalog-quality/audit': auditBody(MIX) })).fn);
     const r = mount(<CatalogQualityTab />);
     await runCheck(r);
-    expect(coverage(r)).toBe('Trên 4 sản phẩm đang bán: thành phần (INCI) có 2, thiếu 2 · câu chuyện tuỳ chỉnh ở Story Studio 2, dùng kịch bản mẫu 2.');
+    expect(coverage(r)).toBe('Trên 4 sản phẩm đang bán: thành phần (INCI) có 2, thiếu 2 · câu chuyện đã soạn ở Story Studio 2, chưa soạn 2.');
   });
 
   it('API cũ chưa trả hasStoryConfig: chỉ nêu phần thành phần, không đoán số câu chuyện', async () => {

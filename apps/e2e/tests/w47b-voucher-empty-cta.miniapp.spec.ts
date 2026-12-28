@@ -5,7 +5,7 @@ import { mockCollectable, mockCollectableMine, mockCouponHistory, mockWallet } f
 
 /**
  * W47B, Mini App ở 320/375/393px (hub Ưu đãi, trang Mã giảm giá cũ đã gộp vào đây): ví "Mã của tôi" trống có nút "Nhận thêm mã" đưa về tab Săn mã;
- * kho mã mở cả (`?codes=all`) mà trống thì khối Nhận mã không có nút. API mock toàn bộ.
+ * kho mã mở cả (`?codes=all`) mà trống thì khối Nhận mã có một nút sang danh sách món. API mock toàn bộ.
  */
 const VIEWPORTS = [
   { width: 320, height: 640 },
@@ -47,12 +47,16 @@ for (const vp of VIEWPORTS) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('kho mã mở cả mà trống: khối Nhận mã không có nút', async ({ page, api }) => {
+    test('kho mã mở cả mà trống: khối Nhận mã có đúng một nút "Xem sản phẩm", bấm sang danh sách món', async ({ page, api }) => {
       mockCollectable(api, []);
       await page.goto('/offers?codes=all');
       const panel = page.getByRole('region', { name: 'Nhận mã', exact: true });
       await expect(panel.getByText('Hôm nay chưa có mã mới')).toBeVisible({ timeout: 15_000 });
-      await expect(panel.getByRole('button')).toHaveCount(0);
+      await expect(panel.getByRole('button')).toHaveCount(1);
+      const cta = panel.getByRole('button', { name: 'Xem sản phẩm' });
+      expect((await cta.boundingBox())!.height, 'chiều cao nút Xem sản phẩm').toBeGreaterThanOrEqual(44);
+      await cta.click();
+      await expect(page).toHaveURL(/\/browse(\?|$)/);
     });
   });
 }

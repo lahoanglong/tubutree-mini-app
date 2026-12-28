@@ -25,11 +25,21 @@ test.describe('Vòng quay quà (web)', () => {
     mockWheel(api);
     await page.goto('/quay-qua');
     await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: 'Mở & Follow' }).first()).toBeVisible();
+    const follow = page.getByRole('button', { name: 'Theo dõi Pineboo trên Shopee' });
+    await expect(follow).toBeVisible();
+    // Máy hẹp: tên và dòng phụ được xuống dòng (không cắt "…") nhưng một nhiệm vụ không cao quá 88px, các dòng cùng một cột.
+    await page.setViewportSize({ width: 360, height: 800 });
+    const rows = await Promise.all((await page.getByRole('region', { name: 'Nhiệm vụ' }).getByRole('listitem').all()).map((li) => li.boundingBox()));
+    expect(rows.length).toBeGreaterThan(1);
+    for (const r of rows) {
+      expect(r!.height).toBeLessThanOrEqual(88);
+      expect(r!.x).toBe(rows[0]!.x);
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
     // Nhiệm vụ nằm ngay dưới vòng, trước túi quà.
     const topOf = async (text: string) => (await page.getByText(text).first().boundingBox())!.y;
-    expect(await topOf('Follow Shopee Pineboo')).toBeLessThan(await topOf('Túi quà của tôi'));
+    expect((await follow.boundingBox())!.y).toBeLessThan(await topOf('Túi quà của tôi'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await page.waitForTimeout(600);
     expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
@@ -153,7 +163,7 @@ test.describe('Vòng quay quà (web)', () => {
     api.post('/event-wheel/gifts/c1/cart', { ok: true });
     await page.goto('/gio-hang');
     const card = page.getByRole('region', { name: 'Quà tặng sự kiện' }).filter({ visible: true });
-    await expect(card).toContainText('Quà tặng sự kiện · 0đ · số lượng 1', { timeout: 30_000 });
+    await expect(card).toContainText('Quà vòng quay', { timeout: 30_000 });
     await expect(card.getByRole('status')).toContainText(/Mua thêm .+ để được miễn phí giao/);
     await expect(card.getByText('Món gợi ý')).toBeVisible();
     const removed = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');

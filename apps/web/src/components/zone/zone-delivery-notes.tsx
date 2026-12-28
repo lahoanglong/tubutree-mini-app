@@ -20,18 +20,19 @@ export function vnMinutesNow(now: Date = new Date()): number {
  * Không có hàng của hai khu thì không vẽ gì. Giờ chốt lấy từ cấu hình công khai (`zoneCutoff`), thiếu thì 21:00. Chỉ là chữ báo khách: luật chặn nằm ở máy chủ.
  * `initialConfig`: cấu hình máy chủ đã đọc, để HTML dựng sẵn và lần vẽ đầu có đúng khu đang mở.
  */
-export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false, initialConfig }: { lines: readonly ZoneLine[]; className?: string; labelOnly?: boolean; initialConfig?: PublicConfig }) {
+export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false, initialConfig, lead, plain = false }: { lines: readonly ZoneLine[]; className?: string; labelOnly?: boolean; initialConfig?: PublicConfig; /** Ai giao, ghi một lần ở đầu trang khu. */ lead?: string; /** Chữ thường, không hộp (đầu trang khu). */ plain?: boolean }) {
+  const box = plain ? '' : 'rounded-lg bg-chip px-3 py-2 ';
   // Không có hàng khu thì không mount phần dùng cấu hình công khai: trang giỏ/thanh toán thường không phải trả thêm một lượt hook nào.
   if (zonesInCart(lines).length === 0) return null;
   // `labelOnly`: trang khu đã có dải giờ chốt riêng, chỉ thêm nhãn phạm vi giao (không cần cấu hình công khai).
   if (labelOnly) {
     return (
-      <p data-testid="zone-delivery-notes" className={`rounded-lg bg-chip px-3 py-2 text-caption font-medium text-[color:var(--color-text-primary)] ${className}`}>
-        {ZONE_HCM_ONLY_LABEL}
+      <p data-testid="zone-delivery-notes" className={`${box}text-caption font-medium text-[color:var(--color-text-primary)] ${className}`}>
+        {lead ? `${lead} · ${ZONE_HCM_ONLY_LABEL}` : ZONE_HCM_ONLY_LABEL}
       </p>
     );
   }
-  return <ZoneNotesList lines={lines} className={className} initialConfig={initialConfig} />;
+  return <ZoneNotesList lines={lines} className={`${box}${className}`} initialConfig={initialConfig} lead={lead} />;
 }
 
 /**
@@ -50,7 +51,7 @@ export function FoodDeliveryLine({ badge, cutoff, daysOff, serverNow }: { badge:
   );
 }
 
-function ZoneNotesList({ lines, className, initialConfig }: { lines: readonly ZoneLine[]; className: string; initialConfig?: PublicConfig }) {
+function ZoneNotesList({ lines, className, initialConfig, lead }: { lines: readonly ZoneLine[]; className: string; initialConfig?: PublicConfig; lead?: string }) {
   const live = usePublicConfig(initialConfig);
   // Trình duyệt tải cấu hình lỗi thì giữ bản máy chủ đã dùng: ô Khung giao đã bỏ "TP.HCM" theo bản đó.
   const cfg = live.isLoaded || !initialConfig ? live : initialConfig;
@@ -66,10 +67,10 @@ function ZoneNotesList({ lines, className, initialConfig }: { lines: readonly Zo
     ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}),
   });
   return (
-    <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)] ${className}`}>
+    <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 text-caption text-[color:var(--color-text-primary)] ${className}`}>
       {notes.map((n, i) => (
         <li key={n} className={i === 0 ? 'font-medium text-[color:var(--color-text-primary)]' : undefined}>
-          {n}
+          {i === 0 && lead ? `${lead} · ${n}` : n}
         </li>
       ))}
     </ul>

@@ -63,11 +63,12 @@ describe('SHELVES: luật của sổ kệ', () => {
     }
   });
 
-  it('Trang chủ có tối đa 4 kệ hàng (không tính lưới vô tận; khách mới không có Mua lại)', () => {
+  it('Trang chủ có tối đa 5 kệ hàng (không tính lưới vô tận; khách mới không có Mua lại)', () => {
     const rows = (kind: 'returning' | 'new') =>
       SHELVES.filter((s) => s.screen === 'home' && s.layout !== 'feed' && !(kind === 'new' && s.id === 'home.purchased'));
-    expect(rows('returning').length).toBeLessThanOrEqual(4);
-    expect(rows('new').length).toBeLessThanOrEqual(4);
+    expect(rows('returning').length).toBeLessThanOrEqual(5);
+    expect(rows('new').length).toBeLessThanOrEqual(5);
+    expect(shelf('home.refill')).toMatchObject({ layout: 'rail', maxItems: 6, minItems: 4, dedupeRank: null, seeAllRoute: '/browse' });
   });
 
   it('khai đúng các kệ Trang chủ theo kế hoạch', () => {

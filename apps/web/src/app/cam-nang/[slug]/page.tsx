@@ -82,7 +82,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ArticleView
         article={a}
         slotProducts={slotProducts}
-        header={<PageHeader title={a.title} subtitle={articleDateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />}
+        header={<PageHeader title={a.title} subtitle={articleDateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense fullTitle />}
         tools={
           <>
             <div className="flex flex-wrap items-center gap-x-4">

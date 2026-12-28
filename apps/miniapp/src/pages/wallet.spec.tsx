@@ -363,27 +363,26 @@ describe('WalletPage — xu đã gộp vào Điểm Xanh, không còn đường 
     expect(screen.queryByRole('button', { name: 'Chia sẻ' })).toBeNull();
   });
 
-  it('Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu, không lặp thêm khối Mẹo', async () => {
+  it('Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu', async () => {
     stubLoaded({ ...WALLET, walletBalance: 0 }, { data: [], meta: { page: 1, limit: 20, total: 0 } });
     renderPage();
     const note = await screen.findByText('Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn.');
     expect(note.textContent).not.toMatch(/rút|ngân hàng/i);
-    expect(screen.queryByText(/Mẹo:/)).toBeNull();
   });
 
-  it('Ví 0đ nhưng đã có biến động: giữ chú thích cũ và khối Mẹo', async () => {
+  it('Ví 0đ nhưng đã có biến động: giữ chú thích cũ', async () => {
     stubLoaded({ ...WALLET, walletBalance: 0 });
     renderPage();
-    expect(await screen.findByText(/Mẹo:/)).toBeInTheDocument();
+    await screen.findByText('Ví Tubu (số dư khả dụng)');
     expect(screen.queryByText(/về Ví Tubu, dùng để trả đơn/)).toBeNull();
   });
 
-  it('mẹo dưới ví nói đúng việc Ví làm được: trả đơn, không nhắc rút ra ngân hàng', async () => {
+  it('không còn đoạn "Tích từ mỗi đơn" và khối Mẹo: số dư và thẻ tự nói đủ', async () => {
     stubLoaded();
     renderPage();
-    const tip = await screen.findByText(/Mẹo:/);
-    expect(tip.textContent).toMatch(/trả đơn sau/);
-    expect(tip.textContent).not.toMatch(/rút|ngân hàng|3\.000đ/i);
+    await screen.findByText('Ví Tubu (số dư khả dụng)');
+    expect(screen.queryByText(/Mẹo:/)).toBeNull();
+    expect(screen.queryByText(/Tích từ mỗi đơn/)).toBeNull();
   });
 
   it('không còn nút hay sheet rút về ngân hàng (chính sách Zalo 4.5)', async () => {

@@ -77,6 +77,16 @@ describe('BrowseHub', () => {
     expect(screen.getByRole('button', { name: 'Xem tất cả sản phẩm' })).toBeInTheDocument();
   });
 
+  it('mất mạng (Bán chạy lỗi, chưa có thương hiệu): MỘT khối lỗi có "Thử lại" và tải lại được', async () => {
+    mocks.fetchProducts.mockRejectedValue(new Error('mạng'));
+    renderHub({ brands: undefined });
+    expect(await screen.findByTestId('error-state-icon')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Thử lại' })).toHaveLength(1);
+    mocks.fetchProducts.mockResolvedValue(page(10));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByRole('region', { name: 'Bán chạy nhất' })).toBeInTheDocument();
+  });
+
   it('API lỗi: kệ ẩn, phần còn lại của hub không đổ', async () => {
     mocks.fetchProducts.mockRejectedValue(Object.assign(new Error('500'), { status: 500 }));
     renderHub();

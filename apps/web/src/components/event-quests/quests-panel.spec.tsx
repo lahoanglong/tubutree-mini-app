@@ -36,6 +36,44 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('Thêm lượt quay (web): mỗi việc một dòng', () => {
+  const open = async (over: object) => {
+    m.get.mockResolvedValue({ ...state(0), ...over });
+    const r = mount(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    mounted.push(r);
+    await flush();
+    return r.container;
+  };
+
+  it('đố vui, phân loại rác và nhiệm vụ: tên ngắn, +lượt, nút; việc xong không còn hiện, có tiến độ', async () => {
+    const root = await open({
+      quiz: { enabled: true, perDay: 5, passScore: 4, tickets: 1 },
+      game: { enabled: true, seconds: 30, passScore: 10, tickets: 2 },
+      quests: [{ ...shareQuest, done: 1 }],
+    });
+    const rows = [...root.querySelectorAll('li')];
+    expect(rows).toHaveLength(2);
+    expect(rows.every((x) => x.querySelector('svg'))).toBe(true);
+    expect(rows.every((x) => !x.querySelector('small'))).toBe(true);
+    expect(rows[0]!.textContent).toMatch(/\+1Chơi$/);
+    expect(rows[1]!.textContent).toMatch(/\+2Chơi$/);
+    expect(root.textContent).toContain('Đã làm 1/3');
+  });
+
+  it('chỉ hiện 5 việc chưa làm, nút Xem thêm mở phần còn lại', async () => {
+    const root = await open({ quests: Array.from({ length: 7 }, (_, i) => ({ ...shareQuest, id: `q${i}` })) });
+    expect(root.querySelectorAll('li')).toHaveLength(5);
+    click(button(root, 'Xem thêm 2 nhiệm vụ'));
+    expect(root.querySelectorAll('li')).toHaveLength(7);
+  });
+
+  it('làm hết thì còn một câu báo xong', async () => {
+    const root = await open({ quests: [{ ...shareQuest, done: 1 }] });
+    expect(root.querySelectorAll('li')).toHaveLength(0);
+    expect(root.textContent).toContain('Bạn đã làm hết nhiệm vụ.');
+  });
+});
+
 describe('Nhiệm vụ chia sẻ thẻ trúng (web)', () => {
   it('chia sẻ link vòng quay kèm mã giới thiệu rồi mới nhận lượt', async () => {
     const r = mount(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);

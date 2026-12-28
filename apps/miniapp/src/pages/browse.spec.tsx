@@ -683,6 +683,19 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     await waitFor(() => expect(loc()).toBe('/browse?all=1'));
   });
 
+  it.each(['quà tết', 'giỏ quà', 'hộp quà'])('tìm "%s": chạm đầu kết quả tới /gift-combos', async (q) => {
+    mocks.fetchCatalog.mockResolvedValue(pageOf([]));
+    renderAt(`/browse?q=${encodeURIComponent(q)}`);
+    fireEvent.click(await screen.findByRole('button', { name: /Xem bộ quà tặng/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/gift-combos');
+  });
+
+  it('từ khoá thường: không có lối quà', async () => {
+    renderAt('/browse?q=nuoc');
+    await listPainted();
+    expect(screen.queryByRole('button', { name: /Xem bộ quà/ })).toBeNull();
+  });
+
   it('lỗi tải → ErrorState "Thử lại" gọi lại', async () => {
     mocks.fetchCatalog.mockRejectedValueOnce(new Error('network'));
     renderAt('/browse?all=1');

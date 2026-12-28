@@ -76,22 +76,17 @@ test.describe('Danh mục quá một màn', () => {
     await expect(page).toHaveURL(/\/browse\?all=1$/, { timeout: 15_000 });
   });
 
-  test('hub 8 gốc: một hàng vuốt ngang; "Xem tất cả" thấy ngay, ô cuối vuốt tới là chạm được, trang không tràn ngang', async ({ page, api }) => {
+  test('hub 8 gốc: lưới 4 cột thấy đủ, không phải vuốt ngang; "Xem tất cả" thấy ngay, trang không tràn ngang', async ({ page, api }) => {
     mockRoots(api, 8);
     await page.goto('/browse');
     const cats = page.getByRole('region', { name: 'Danh mục', exact: true });
     const last = cats.getByRole('button', { name: 'Gốc 8', exact: true });
     await expect(last).toBeVisible({ timeout: 30_000 });
     await expect(cats.getByRole('button', { name: 'Xem tất cả Danh mục', exact: true })).toBeInViewport({ ratio: 1 });
-    const tops = await cats.getByTestId('category-row').getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-    expect(new Set(tops).size, 'tám ô cùng một hàng').toBe(1);
-    await expect(last).not.toBeInViewport();
-    for (const width of [360, 412]) {
-      await page.setViewportSize({ width, height: 812 });
-      await expect(cats.getByTestId('category-row'), `${width}px: mờ mép báo còn nhóm hàng phía sau`).toHaveAttribute('data-fade-end', 'true');
-    }
+    const tops = await cats.getByTestId('category-grid').getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'tám ô thành hai hàng').toBe(2);
+    await expect(last).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    await last.scrollIntoViewIfNeeded();
     await last.click();
     await expect(page).toHaveURL(/\/browse\?category=/, { timeout: 15_000 });
   });
@@ -100,7 +95,7 @@ test.describe('Danh mục quá một màn', () => {
 test.describe('Thẻ không lặp thương hiệu', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('lưới: tên chứa thương hiệu ("… Tubu …") không in dòng thương hiệu nhưng tên và đáy giá thẳng hàng với thẻ cùng hàng có thương hiệu', async ({ page, api }) => {
+  test('lưới: tên chứa thương hiệu ("… Tubu …") không giữ hàng thương hiệu nhưng đáy giá vẫn thẳng hàng với thẻ cùng hàng có thương hiệu', async ({ page, api }) => {
     mockDiscovery(api, { returning: true });
     await page.goto('/browse?all=1');
     const grid = page.getByTestId('catalog-grid');
@@ -110,19 +105,15 @@ test.describe('Thẻ không lặp thương hiệu', () => {
     await expect(withBrand).toBeVisible({ timeout: 30_000 });
     await expect(withoutLine).toBeVisible();
     await expect(withBrand.locator('[data-ds-part="brand"]')).toHaveText(BINH_SUA.brand);
-    await expect(withoutLine.locator('[data-ds-part="brand"]')).toHaveText('');
+    await expect(withoutLine.locator('[data-ds-part="brand"]')).toHaveCount(0);
 
     const metrics = (tile: typeof withBrand) =>
       tile.evaluate((el) => ({
         tileTop: Math.round(el.getBoundingClientRect().top),
-        nameTop: Math.round(el.querySelector<HTMLElement>('[data-ds-part="body"] button[aria-label] > span')!.getBoundingClientRect().top),
         priceBottom: Math.round(el.querySelector<HTMLElement>('[data-ds-part="price"]')!.getBoundingClientRect().bottom),
-        brandHeight: Math.round(el.querySelector<HTMLElement>('[data-ds-part="brand"]')!.getBoundingClientRect().height),
       }));
     const [a, b] = [await metrics(withBrand), await metrics(withoutLine)];
     expect(b.tileTop, 'hai thẻ cùng hàng').toBe(a.tileTop);
-    expect(b.brandHeight, 'khe thương hiệu vẫn cao bằng thẻ có thương hiệu').toBe(a.brandHeight);
-    expect(Math.abs(a.nameTop - b.nameTop), 'tên cùng một dòng đầu').toBeLessThanOrEqual(1);
     expect(Math.abs(a.priceBottom - b.priceBottom), 'đáy giá thẳng hàng').toBeLessThanOrEqual(1);
   });
 });

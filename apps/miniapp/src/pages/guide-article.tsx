@@ -111,24 +111,25 @@ export default function GuideArticlePage() {
 
   return (
     <Page className="tubu-guide-page">
-      <PageHeader title={a.title} dense actions={
-          <>
-            <IconButton icon={Bookmark} label={saved ? fillCopy('guide.saved') : fillCopy('guide.saveLater')} onPress={onSave} />
-            <IconButton icon={Share2} label={fillCopy('guide.share')} onPress={onShare} />
-          </>
-        }
-      />
+      <PageHeader title={a.title} dense fullTitle />
       <article className="tubu-guide-main">
         {cover && <img className="tubu-guide-cover" src={cover} alt={a.coverAlt ?? ''} decoding="async" onError={hideBrokenImage} />}
-        <div className="tubu-guide-byline">
-          <Text variant="caption" tone="tertiary" as="span" numeric>
-            {bylineLine}
-          </Text>
-          {expert && (
-            <Text variant="caption" tone="tertiary" as="span">
-              {expert}
+        {/* Nút nằm trong thân bài như web: để trên thanh đầu thì tên bài chỉ còn nửa bề ngang, bị cắt mất phần sau. */}
+        <div className="tubu-guide-meta">
+          <div className="tubu-guide-byline">
+            <Text variant="caption" tone="tertiary" as="span" numeric>
+              {bylineLine}
             </Text>
-          )}
+            {expert && (
+              <Text variant="caption" tone="tertiary" as="span">
+                {expert}
+              </Text>
+            )}
+          </div>
+          <div className="tubu-guide-tools">
+            <IconButton icon={Bookmark} label={saved ? fillCopy('guide.saved') : fillCopy('guide.saveLater')} onPress={onSave} />
+            <IconButton icon={Share2} label={fillCopy('guide.share')} onPress={onShare} />
+          </div>
         </div>
         <MiniArticleBody nodes={nodes} products={products} attached={a.products} onOpenPath={(path) => navigate(path)} onOpenProduct={onOpenProduct} />
         {faq.length > 0 && (

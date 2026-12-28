@@ -110,7 +110,7 @@ function catalogRows(x: CockpitExtrasSnapshot): CheckResult[] {
         ),
   );
 
-  const storyDetail = `${vn(c.customStory)}/${vn(c.activeProducts)} sản phẩm có câu chuyện riêng, còn lại dùng kịch bản mẫu`;
+  const storyDetail = `${vn(c.customStory)}/${vn(c.activeProducts)} sản phẩm có câu chuyện soạn ở Story Studio`;
   out.push(
     c.activeProducts === 0 || c.customStory > 0
       ? pass(G, 'cockpit.catalog.story', 'Câu chuyện sản phẩm (Story Studio)', storyDetail)

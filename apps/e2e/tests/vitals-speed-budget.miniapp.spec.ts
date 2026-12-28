@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test, mockSession, publicConfig, type MockApi } from './support/mock-api';
 import { observeCls, readClsTotal } from './support/cls-observer';
+import { STORY_SLUGS } from './support/story-mocks';
 import { mockTourWorld, productCard, seedCatalog, swatch, tourUser } from './support/tour-world';
 
 /**
@@ -49,14 +50,14 @@ function setup(api: MockApi, perfRum?: { enabled: boolean; samplePct: number }) 
   api.allowUnmocked('GET /auth/me', 'GET /waste/requests');
 }
 
-/** Dải Story chỉ hiện khi Bán chạy nhất có ≥ 3 món có ảnh; thế giới mock mặc định không có ảnh nên dải trả rỗng. Ca này cho mọi thẻ một ảnh. */
+/** Dải Story chỉ hiện khi Bán chạy nhất có ≥ 3 món có ảnh và có câu chuyện; thế giới mock mặc định không có nên dải trả rỗng. Ca này cho mọi thẻ một ảnh và slug của món có câu chuyện. */
 function withPhotos(api: MockApi) {
   api.get('/products', ({ call }) => {
     const page = Number(call.query.get('page') ?? 1);
     const limit = Number(call.query.get('limit') ?? 20);
     const rows = seedCatalog();
     return {
-      data: rows.slice((page - 1) * limit, page * limit).map((p, i) => ({ ...productCard(p), thumbnail: swatch(p.name, 90 + i * 17) })),
+      data: rows.slice((page - 1) * limit, page * limit).map((p, i) => ({ ...productCard(p), slug: STORY_SLUGS[i] ?? p.slug, thumbnail:swatch(p.name, 90 + i * 17) })),
       meta: { page, limit, total: rows.length },
     };
   });

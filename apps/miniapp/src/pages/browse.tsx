@@ -9,6 +9,9 @@ import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/
 import { nearCategories, type SearchCorrection } from '@tubutree/app-core/browse/search-ux';
 import { discoverQuery } from '@tubutree/app-core/browse/discover';
 import { coreHttp } from '../services/core-http';
+import { giftSearchLink } from '@tubutree/app-core/browse/gift-search';
+import { Card } from '../components/ui/card';
+import { ListRow } from '../components/ui/list-row';
 import { DiscoverRails } from '../components/catalog/discover-rails';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { fetchActiveFlashSales, fetchBrands, fetchCatalog, fetchProductFacets, type CatalogPage, type ProductCard, type ProductSuggestion } from '../services/shop-api';
@@ -186,6 +189,8 @@ export default function BrowsePage() {
   const plainQuery = !state.category && !state.segment && activeFilterCount(state) === 0;
   const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery });
   const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
+  // Tìm quà hay "tết": đầu kết quả có lối tới bộ quà. Mini App không có trang /tet nên luôn về combo quà.
+  const giftLink = hubState ? null : giftSearchLink(state.q, 'miniapp', false);
   // Lưới có hàng thì chờ kệ một nhịp ngắn, quá hạn thì hiện lưới và kệ về sau đứng dưới (không đẩy lưới); lưới rỗng thì chờ hẳn kệ để không loé màn
   // "Không tìm thấy". Kệ lỗi thì isLoading tắt.
   const railsPlace = useDiscoverPlace({ key: urlKey, gridReady: list.length > 0, railsPending: discover.isLoading, hasRails: rails !== null });
@@ -457,6 +462,13 @@ export default function BrowsePage() {
               updateList({ ...CLEAR_SEARCH_PATCH, q: state.q, ...(titleScope === 'category' ? { category: state.category } : titleScope === 'segment' ? { segment: state.segment } : titleScope === 'brand' ? { brands: state.brands } : null) });
             }}
           />
+          {giftLink && (
+            <div style={{ padding: 'var(--space-stack-sm) var(--space-inset-page) 0' }}>
+              <Card padding={0} style={{ overflow: 'hidden' }}>
+                <ListRow title={giftLink.label} trailing="chevron" onPress={() => navigate(giftLink.href)} style={{ padding: 'var(--space-inset-card)' }} />
+              </Card>
+            </div>
+          )}
           {!railsBelow && railsShelf}
           {/* Đích nhận focus của ActiveFilters khi chip cuối bị gỡ bằng bàn phím (cùng id với bản web): nằm ngoài khung có `key` để không mất focus. */}
           <h2 id="danh-sach-san-pham" tabIndex={-1} style={SR_ONLY}>

@@ -98,6 +98,12 @@
       "miniapp": "apps/miniapp/src/components/ui/combo-card.tsx",
       "web": "apps/web/src/components/mini/combo-card.tsx",
       "props": "ComboCardProps",
+      "propsDiff": {
+        "webOnly": [
+          "itemHref"
+        ],
+        "reason": "web cần liên kết thật tới trang món; Mini điều hướng bằng onItemOpen"
+      },
       "screens": [
         "/s/:slug",
         "/gift-combos",
@@ -175,8 +181,19 @@
       "name": "GuestLinkCard",
       "miniapp": "apps/miniapp/src/components/home/guest-link-card.tsx",
       "web": "apps/web/src/components/mini/guest-link-card.tsx",
+      "propsDiff": {
+        "miniOnly": [
+          "onLogin"
+        ],
+        "webOnly": [
+          "returnTo"
+        ],
+        "reason": "Mini đăng nhập tại chỗ (onLogin thay lệnh mặc định khi màn cần báo lỗi riêng); web là liên kết sang /dang-nhap nên cần đường quay về."
+      },
       "screens": [
-        "/offers"
+        "/offers",
+        "/group-buy",
+        "/game"
       ]
     },
     {
@@ -285,9 +302,10 @@
         "webOnly": [
           "priority",
           "imageSizes",
-          "shelf"
+          "shelf",
+          "zoneCard"
         ],
-        "reason": "state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; priority: ảnh ưu tiên tải ngay cho thẻ ở màn đầu (ứng viên LCP khi render server); chỉ web cần; `sizes` của srcset w theo cột lưới web; Mini chạy một khổ; shelf: tên kệ của sự kiện product_card_click trên web, Mini lấy tên kệ từ listSource sẵn có"
+        "reason": "zoneCard: thẻ lưới khu Hoa và Thực phẩm của web không lặp thương hiệu, Mới, Chỉ giao TP.HCM; khu của Mini chưa nằm trong gói này; state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; priority: ảnh ưu tiên tải ngay cho thẻ ở màn đầu (ứng viên LCP khi render server); chỉ web cần; `sizes` của srcset w theo cột lưới web; Mini chạy một khổ; shelf: tên kệ của sự kiện product_card_click trên web, Mini lấy tên kệ từ listSource sẵn có"
       },
       "screens": [
         "/",
@@ -316,9 +334,10 @@
         "webOnly": [
           "className",
           "priorityCount",
-          "shelf"
+          "shelf",
+          "zoneCard"
         ],
-        "reason": "Mini chọn một cột cho hàng thẻ line bằng columns, web chọn lưới bằng className (LINE_GRID, GRID_PRODUCTS_WITH_FILTER); listSource: state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; priorityCount: ảnh ưu tiên tải ngay cho thẻ ở màn đầu (ứng viên LCP khi render server); chỉ web cần; shelf: tên kệ của sự kiện product_card_click trên web, Mini lấy tên kệ từ listSource sẵn có"
+        "reason": "zoneCard: chuyển xuống ProductCard cho lưới khu Hoa và Thực phẩm của web; Mini chọn một cột cho hàng thẻ line bằng columns, web chọn lưới bằng className (LINE_GRID, GRID_PRODUCTS_WITH_FILTER); listSource: state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; priorityCount: ảnh ưu tiên tải ngay cho thẻ ở màn đầu (ứng viên LCP khi render server); chỉ web cần; shelf: tên kệ của sự kiện product_card_click trên web, Mini lấy tên kệ từ listSource sẵn có"
       },
       "screens": [
         "/",
@@ -480,10 +499,11 @@
         "miniOnly": [
           "navState"
         ],
-        "reason": "state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; `sizes` của srcset w theo cột lưới web; `peekSrc` (ảnh thứ hai khi chuột rê) cần con trỏ chuột, Mini chỉ chạm; Mini chạy một khổ",
+        "reason": "snugPrice: giá đi ngay sau tên ở lưới khu Hoa và Thực phẩm của web, khu của Mini chưa nằm trong gói này; state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; `sizes` của srcset w theo cột lưới web; `peekSrc` (ảnh thứ hai khi chuột rê) cần con trỏ chuột, Mini chỉ chạm; Mini chạy một khổ",
         "webOnly": [
           "imageSizes",
-          "peekSrc"
+          "peekSrc",
+          "snugPrice"
         ]
       },
       "screens": [
@@ -1128,12 +1148,6 @@
       "name": "WasteStepStrip",
       "miniapp": "apps/miniapp/src/components/waste-steps.tsx",
       "web": "apps/web/src/components/recycle/waste-steps.tsx",
-      "propsDiff": {
-        "webOnly": [
-          "guide"
-        ],
-        "reason": "hướng dẫn «Tubu thu gom những loại này» (cờ `waste.collect_guide_enabled`, mặc định tắt) mới làm ở web; Mini chưa có, chờ đợt Mini sau"
-      },
       "screens": [
         "/recycle"
       ]

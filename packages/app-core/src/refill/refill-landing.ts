@@ -106,10 +106,12 @@ export interface RefillLandingRow {
   key: string;
   bottle: LandingBottle;
   bottles: readonly LandingBottle[];
+  /** Ảnh của chai được thay (chai đầu), để khách nhận ra món. */
+  thumbnail: string | null;
   view: PdpRefillOfferView;
 }
 
-type PairRow = { key: string; bottle: LandingBottle; view: PdpRefillOfferView };
+type PairRow = { key: string; bottle: LandingBottle; thumbnail: string | null; view: PdpRefillOfferView };
 
 /**
  * Mỗi cặp một thẻ, theo thứ tự máy chủ (còn hàng, rẻ hơn nhiều nhất trước), dựng bằng `pdpRefillOffer` như ở trang chi tiết chai. Chỉ giữ thẻ có số rẻ hơn
@@ -127,7 +129,7 @@ function savingPairRows(dto: RefillLandingDTO | null | undefined): PairRow[] {
     const view = pdpRefillOffer({ name: pair.bottle.name, price: pair.bottle.price }, pair.refill);
     if (!view?.comparison) continue;
     seen.add(key);
-    rows.push({ key, bottle: { slug: pair.bottle.slug, name: pair.bottle.name }, view });
+    rows.push({ key, bottle: { slug: pair.bottle.slug, name: pair.bottle.name }, thumbnail: pair.bottle.thumbnail ?? null, view });
   }
   return rows;
 }

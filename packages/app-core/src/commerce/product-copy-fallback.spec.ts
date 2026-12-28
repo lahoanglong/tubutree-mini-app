@@ -117,20 +117,11 @@ describe('chữ dự phòng không được thay câu chuyện sản phẩm', ()
     }
   });
 
-  it('SKU chỉ có kịch bản cấp nhãn: không rơi vào kịch bản "Tinh tuyển nguyên liệu" và không lộ ghi chú nguồn của chữ dự phòng', () => {
+  it('SKU chưa có câu chuyện đủ 5 phần: không dựng tạm từ thành phần hay chữ dự phòng', () => {
     for (const slug of ['muoi-rua-chen-cho-may-fuwa3e-2kg-484ca1', 'granola-mix-nuts-tui-tien-loi-bh-nong-3b8792', 'nuoc-mui-gia-po-lang-160ml-458227']) {
       const row = ROWS.find((r) => r.slug === slug)!;
-      const cfg = resolveStoryConfig(withProductCopyFallback(raw(row)));
-      const text = JSON.stringify(cfg);
-      expect(text, slug).not.toMatch(/Tinh tuyển|Theo tên sản phẩm|Theo chữ in trên bao bì|An lành cho cả nhà/);
+      expect(resolveStoryConfig(withProductCopyFallback(raw(row))), slug).toBeNull();
     }
-  });
-
-  it('thành phần do chủ hàng nhập vẫn được kể chuyện như trước (chỉ dòng dự phòng bị bỏ qua)', () => {
-    const own = [{ name: 'Quả bơ', benefit: 'Dưỡng mềm' }, { name: 'Dầu dừa' }];
-    const row = ROWS.find((r) => r.slug.startsWith('dau-goi-dau-xa-qua-bo'))!;
-    const cfg = resolveStoryConfig(withProductCopyFallback({ ...raw(row), ingredients: own }));
-    expect(cfg!.scenes.some((s) => s.kind === 'ingredient_assembly')).toBe(true);
   });
 
   it('dòng thành phần dự phòng mang cờ fromFallback; dòng của DB thì không', () => {

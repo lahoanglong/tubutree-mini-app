@@ -124,6 +124,7 @@ describe('/cong-dong/su-kien — danh sách', () => {
     events = [];
     const { container } = await mount();
     expect(container.textContent).toContain('Chưa có sự kiện nào');
+    expect(container.querySelector('a[href="/cong-dong"][class*="bg-forest-600"]')?.textContent).toBe('Về Cộng đồng');
   });
 
   it('lỗi tải: báo lỗi và Thử lại tải lại', async () => {
@@ -195,7 +196,16 @@ describe('/cong-dong/su-kien — chi tiết sự kiện', () => {
     entryPages = [{ posts: [], nextCursor: null }];
     const { container } = await mount();
     await openEvent(container, 'Sự kiện e1');
-    expect(container.textContent).toContain('Chưa có bài viết nào');
+    expect(container.textContent).toContain('Chưa có bài dự thi nào');
+    expect(container.textContent).not.toContain('Hãy là người đầu tiên');
+  });
+
+  it('sự kiện đã kết thúc, chưa có bài: nút đăng bài đã khoá nên có lối về Cộng đồng', async () => {
+    events = [EVENT('e1', { endAt: new Date(Date.now() - DAY).toISOString() })];
+    entryPages = [{ posts: [], nextCursor: null }];
+    const { container } = await mount();
+    await openEvent(container, 'Sự kiện e1');
+    expect(container.querySelector('a[class*="bg-forest-600"]')?.textContent).toBe('Về Cộng đồng');
   });
 
   it('lỗi tải bài dự thi: báo lỗi và Thử lại tải lại', async () => {

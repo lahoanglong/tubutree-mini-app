@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BestSellersPage } from '@tubutree/app-core/api/browse';
 import type { ProductCard, ProductDetail } from '@tubutree/app-core/api/catalog';
-import { markReelSeen, readReelSeen, reelDisabled, reelItems, reelNeighbor } from '@tubutree/app-core/commerce/story-reel';
+import { resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
+import { markReelSeen, readReelSeen, reelItems, reelNeighbor } from '@tubutree/app-core/commerce/story-reel';
 import { productQuery } from '@tubutree/app-core/queries/catalog';
 import { homeBestSellerQuery } from '@tubutree/app-core/queries/home';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -106,7 +107,8 @@ function ReelOverlay({ slug, items, onGo, onClose, onFail, onAdd }: OverlayProps
   const card = items.find((c) => c.slug === slug);
   const next = reelNeighbor(slugs, slug, 1);
   const detail: ProductDetail | undefined = q.data;
-  const skip = !!detail && reelDisabled(detail);
+  const story = useMemo(() => (detail ? resolveStoryConfig(detail) : null), [detail]);
+  const skip = !!detail && !story;
 
   const failRef = useRef(onFail);
   failRef.current = onFail;
@@ -143,6 +145,7 @@ function ReelOverlay({ slug, items, onGo, onClose, onFail, onAdd }: OverlayProps
     <ProductStoryShowcase
       key={slug}
       product={detail}
+      config={story}
       fullscreen
       reel
       buyDisabled={!detail.variations.some((v) => v.stock > 0)}

@@ -661,6 +661,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Banner chiến dịch (Trang chủ, Ưu đãi) là công khai và tự ẩn khi không có: mặc định không có chiến dịch nào.
       api.fallback('GET', '/campaigns', []);
       api.fallback('GET', '/campaigns/sale-1212', { enabled: false, endsAt: null, coupon: null });
+      // Trang kết quả tìm web hỏi trang /tet có mở không khi từ khoá là tìm quà: mặc định đóng như cờ seed.
+      api.fallback('GET', '/campaigns/tet-landing', { enabled: false });
       // Cẩm nang (chỉ web): mặc định chưa có bài nào như PROD trước khi chuyển bài; bài lạ 404 như bài nháp.
       api.fallback('GET', '/articles', { data: [], meta: { page: 1, limit: 12, total: 0 } });
       api.fallback('GET', '/articles/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
@@ -714,6 +716,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Combo ưu đãi / Mua kèm (PDP) và kệ Combo tiết kiệm (Trang chủ) là công khai và tự ẩn khi rỗng: mặc định không có bộ nào.
       api.fallback('GET', '/bundles/combos', []);
       api.fallback('GET', '/products/facets', { facets: [] });
+      // Kệ can 10L và Refill ở Trang chủ: mặc định không có món nên kệ ẩn.
+      api.fallback('GET', '/products/refill-shelf', { items: [] });
       // Thẻ nhắc đánh giá trong hộp thông báo: cờ reviews.reminder_card_enabled tắt như trên PROD → không có thẻ.
       api.fallback('GET', '/me/review-reminder', { card: null });
       // Ảnh bó hoa thật ở Chi tiết đơn (đơn gian hàng đối tác tự giao) và khối ảnh ở thẻ đơn của gian hàng Hoa: chưa có ảnh nào như trên PROD.

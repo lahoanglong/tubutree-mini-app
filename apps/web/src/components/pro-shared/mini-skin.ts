@@ -6,7 +6,7 @@ import { ui } from '@/lib/guest-ui';
  */
 export const skin = {
   /** Nút phụ ZaUI secondary: nền xanh nhạt, không viền, chữ xanh đậm. */
-  btnSecondary: `${ui.btnSecondary} max-md:border-transparent max-md:bg-[var(--color-action-secondary-bg)] max-md:text-[var(--color-action-secondary-fg)] max-md:hover:bg-[var(--color-action-secondary-bg)]`,
+  btnSecondary: `${ui.btnSecondary} tubu-phone-secondary max-md:border-transparent max-md:bg-[var(--color-action-secondary-bg)] max-md:text-[var(--color-action-secondary-fg)] max-md:hover:bg-[var(--color-action-secondary-bg)]`,
   /** Card raised: không viền, chỉ bóng elevation-1. */
   card: `${ui.card} max-md:border-transparent max-md:[box-shadow:var(--elevation-1)]`,
   /** Khối hàng trơn trên nền trang (không viền, không nền, không bóng). Dùng shadow-none thay cho box-shadow tuỳ ý để thắng thứ tự phát hành của Tailwind. */

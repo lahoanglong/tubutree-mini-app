@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, reply, replyEmptyBody, type MockApi } from './support/mock-api';
 import { mockDiscovery, NRC } from './support/discovery-mocks';
+import { mockStoryHome } from './support/story-mocks';
 import { CART_AFTER_ADD } from './support/buy-flow-mocks';
 import { mockPilotProduct, PILOT_PRODUCT, PILOT_SLUG } from './support/pilot-mocks';
 import { mockWorld, openState } from './support/checkout-states';
@@ -158,7 +159,7 @@ test.describe('Video ngắn trên Mini App: Trang chủ', () => {
   });
 
   test('/clips/home rỗng: không có "Video mẹo", Trang chủ giữ vòng Câu chuyện như trước', async ({ page, api }) => {
-    mockDiscovery(api);
+    mockStoryHome(api);
     mockClips(api, { home: [] });
     await serveVideoHost(page);
     await openHomeReel(page);
@@ -171,7 +172,7 @@ test.describe('Video ngắn trên Mini App: Trang chủ', () => {
   });
 
   test('mới có 2 video (dưới ngưỡng 3): vẫn là vòng Câu chuyện', async ({ page, api }) => {
-    mockDiscovery(api);
+    mockStoryHome(api);
     mockClips(api, { home: [C1, C2] });
     await serveVideoHost(page);
     await openHomeReel(page);
@@ -182,7 +183,7 @@ test.describe('Video ngắn trên Mini App: Trang chủ', () => {
   });
 
   test('API cũ chưa có /clips/home (404): dải Câu chuyện hiện bình thường, không báo lỗi', async ({ page, api }) => {
-    mockDiscovery(api);
+    mockStoryHome(api);
     api.get('/clips/home', reply(404, { statusCode: 404, message: 'Cannot GET /api/clips/home' }));
     await serveVideoHost(page);
     await openHomeReel(page);

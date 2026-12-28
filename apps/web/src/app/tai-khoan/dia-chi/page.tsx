@@ -15,7 +15,7 @@ import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { PageHeader } from '@/components/ui/page-header';
-import { PAGE_NARROW } from '@/lib/page-frame';
+import { PAGE_WIDE } from '@/lib/page-frame';
 import { ErrorState } from '@/components/ui/error-state';
 import { ZoneScopeNote } from '@/components/zone/zone-scope-note';
 import { actionErrorText } from '@/lib/error-text';
@@ -362,7 +362,7 @@ export default function AddressBookPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className={`${PAGE_NARROW} py-6 max-md:px-0 max-md:py-0`}>
+    <main className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
       <PageHeader title="Sổ địa chỉ" backHref="/tai-khoan" backLabel="Tài khoản" />
       <div className="mt-4 max-md:px-4">{children}</div>
     </main>

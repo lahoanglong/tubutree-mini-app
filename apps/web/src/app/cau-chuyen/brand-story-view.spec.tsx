@@ -226,12 +226,27 @@ describe('/cau-chuyen — Master–Detail từ md', () => {
     expect(d.getAttribute('aria-live')).toBe('polite');
   });
 
-  it('lưới thẻ 2 cột rồi 4 cột ở lg (hàng 2 x 4 vừa khít 8 nhãn)', () => {
+  it('lưới thẻ 1 cột ở điện thoại, tối đa 2 cột: tên tỉnh không gãy', () => {
     const c = mount();
     const grid = card(c, 'Fuwa3e').parentElement!;
-    expect(grid.className).toContain('grid-cols-2');
-    expect(grid.className).toContain('lg:grid-cols-4');
+    expect(grid.className).toContain('grid-cols-1');
+    expect(grid.className).not.toContain('grid-cols-4');
     expect(grid.children).toHaveLength(8);
+  });
+
+  it('danh sách 8 thương hiệu gấp lại để không lặp với bản đồ', () => {
+    const list = mount().querySelector<HTMLDetailsElement>('[data-testid="brand-list"]')!;
+    expect(list?.tagName).toBe('DETAILS');
+    expect(list.open).toBe(false);
+    expect(list.querySelector('summary h2')).not.toBeNull();
+    expect(list.querySelectorAll('[data-testid^="brand-card-"]')).toHaveLength(BRAND_ORIGINS.length);
+  });
+
+  it('từ md bảng chi tiết nằm cột phải ngay dưới danh sách gấp, bản đồ chiếm hai hàng: không còn nửa trang trống', () => {
+    const c = mount();
+    expect(detail(c).className).toContain('md:col-start-2');
+    expect(detail(c).className).not.toContain('md:col-span-2');
+    expect(c.querySelector('[data-testid="brand-map"]')!.closest('.md\\:row-span-2')).not.toBeNull();
   });
 
   it('chọn nhãn khác đổi bảng chi tiết, không mở tấm', async () => {

@@ -227,7 +227,7 @@ test.describe('Hạng thành viên — Điểm Xanh', () => {
     await page.getByRole('button', { name: 'Xem ví mã' }).click();
     await expect(page).toHaveURL(/\/rewards\/mine\?new=LOYAL50K-E2E1$/);
     const row = page.locator('[data-redemption]').filter({ hasText: 'Voucher Giảm 50.000đ' });
-    await expect(row.getByText('Mã LOYAL50K-E2E1')).toBeVisible({ timeout: 5_000 });
+    await expect(row.getByText('LOYAL50K-E2E1').first()).toBeVisible({ timeout: 5_000 });
     await expect(row.getByText('Mới', { exact: true })).toBeVisible();
     expect(api.callsTo('POST', '/me/loyalty/rewards/:id/redeem')).toHaveLength(1);
   });

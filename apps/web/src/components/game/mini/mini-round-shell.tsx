@@ -420,7 +420,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
       </div>
     ) : (
       <div className="tubu-mg-panel" data-testid="mini-intro">
-        <Text variant="body-md" as="p">
+        {/* Từ 1024px cột "Cách chơi" đã nói luật. */}
+        <Text variant="body-md" as="p" className="lg:hidden">
           {miniGameRules(game)}
         </Text>
         {!intro.rewarded && todayQ.isSuccess && (
@@ -467,16 +468,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
     body = <ResultView game={game} state={state} onDone={back} onLogin={login} onAgain={start} />;
   } else if (state.phase === 'expired') {
     body = (
-      <div className="tubu-mg-panel" role="alert" data-testid="mini-expired">
-        <Heading as="h2" variant="title-sm" font="ui">
-          {gameCopy('expired.title')}
-        </Heading>
-        <Text variant="body-md" as="p">
-          {gameCopy('expired.body')}
-        </Text>
-        <Button fullWidth size="lg" onPress={start}>
-          {gameCopy('error.newRound')}
-        </Button>
+      <div role="alert" data-testid="mini-expired">
+        <EmptyState art="leaf" heading={gameCopy('expired.title')} body={gameCopy('expired.body')} ctaLabel={gameCopy('error.newRound')} onCta={start} />
       </div>
     );
   } else {
@@ -484,13 +477,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
     const act = { retry: () => dispatch({ type: 'retry', now: Date.now() }), new: start, back, login }[view.action];
     const label = { retry: 'error.retry', new: 'error.newRound', back: 'result.done', login: 'result.login' } as const;
     body = (
-      <div className="tubu-mg-panel" role="alert" data-testid="mini-error">
-        <Text variant="body-md" as="p">
-          {view.message}
-        </Text>
-        <Button fullWidth size="lg" onPress={act}>
-          {gameCopy(label[view.action])}
-        </Button>
+      <div role="alert" data-testid="mini-error">
+        <EmptyState art="sprout" heading={view.message} ctaLabel={gameCopy(label[view.action])} onCta={act} />
       </div>
     );
   }
@@ -510,16 +498,18 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
       />
       <div className="tubu-mg-shell" data-game={game} data-phase={state.phase} data-wide="true">
         <div className="tubu-mg-main">{body}</div>
-        <aside className="tubu-mg-aside" aria-labelledby="mini-aside-title">
-          <div className="tubu-mg-panel">
-            <Heading id="mini-aside-title" as="h2" variant="title-sm" font="ui">
-              {gameWebCopy('aside.how')}
-            </Heading>
-            <Text variant="body-sm" tone="secondary" as="p">
-              {miniGameRules(game)}
-            </Text>
-          </div>
-        </aside>
+        {!disabled && (
+          <aside className="tubu-mg-aside" aria-labelledby="mini-aside-title">
+            <div className="tubu-mg-panel">
+              <Heading id="mini-aside-title" as="h2" variant="title-sm" font="ui">
+                {gameWebCopy('aside.how')}
+              </Heading>
+              <Text variant="body-sm" tone="secondary" as="p">
+                {miniGameRules(game)}
+              </Text>
+            </div>
+          </aside>
+        )}
       </div>
     </>
   );

@@ -42,8 +42,8 @@ vi.mock('@/lib/core-http', () => ({
 import { RewardsView } from './rewards-view';
 
 let mounted: Rendered | null = null;
-const mount = async () => {
-  mounted = render(<RewardsView />);
+const mount = async (embedded = false) => {
+  mounted = render(<RewardsView embedded={embedded} />);
   await flush(8);
   return mounted.container;
 };
@@ -102,6 +102,30 @@ describe('RewardsView (thân Kho quà dùng chung)', () => {
     const c = await mount();
     const login = c.querySelector<HTMLAnchorElement>('a[href^="/dang-nhap"]');
     expect(login?.getAttribute('href')).toBe(`/dang-nhap?returnTo=${encodeURIComponent('/uu-dai?tab=rewards')}`);
+  });
+
+  it('khách, quà chưa về: chưa vẽ thẻ đăng nhập (nằm dưới danh sách nên sẽ bị đẩy xuống); quà về rồi mới có', async () => {
+    state.phase = 'guest';
+    const preview = state.preview;
+    let arrive!: (v: object | null) => void;
+    state.preview = new Promise<object | null>((resolve) => {
+      arrive = resolve;
+    });
+    const c = await mount();
+    expect(c.querySelector('a[href^="/dang-nhap"]')).toBeNull();
+    arrive(preview);
+    await flush(8);
+    expect(c.querySelector('[data-reward]')).not.toBeNull();
+    expect(c.querySelector('a[href^="/dang-nhap"]')).not.toBeNull();
+  });
+
+  it('nhúng trong Ưu đãi: loại quà là chip, không thêm hàng tab', async () => {
+    state.phase = 'guest';
+    state.pathname = '/uu-dai';
+    state.search = 'tab=rewards';
+    const c = await mount(true);
+    expect(c.querySelector('[role="group"][aria-label="Loại quà"] button[aria-pressed]')).not.toBeNull();
+    expect(c.querySelector('[role="tablist"]')).toBeNull();
   });
 
   it('khách ở /kho-qua độc lập (không query): returnTo vẫn là /kho-qua', async () => {

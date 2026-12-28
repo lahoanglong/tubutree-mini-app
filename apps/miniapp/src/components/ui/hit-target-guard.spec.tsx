@@ -24,6 +24,7 @@ import { IconButton } from './icon-button';
 import { ListRow } from './list-row';
 import { CouponRemovedNotice } from '../checkout/coupon-removed-notice';
 import { QuantitySelector } from './quantity-selector';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import { ProductStoryShowcase } from './product-story-showcase';
 import { SegmentedTabs } from './segmented-tabs';
 import { StoryReelStrip } from './story-reel-strip';
@@ -84,14 +85,7 @@ vi.mock('../game/use-weekly-eco-missions', () => ({
 const storyProduct = {
   id: 'p', slug: 's', brand: 'Tubu', name: 'Sp', images: [], thumbnail: null, variations: [], certifications: [],
 } as unknown as ProductDetail;
-const storyConfig = {
-  version: 1 as const,
-  enabled: true,
-  scenes: [
-    { kind: 'variant_arc' as const, items: [{ variationId: 'a', label: 'A', ambient: 'leaf' as const }, { variationId: 'b', label: 'B', ambient: 'sky' as const }] },
-    { kind: 'ingredient_assembly' as const, steps: [{ title: 'T', body: 'B', layers: [] }, { title: 'T2', body: 'B2', layers: [] }] },
-  ],
-};
+const storyConfig = fivePartStory();
 
 const featured = featuredAffiliateProducts(
   [{ id: 'p1', name: 'Ly tre', slug: 'ly-tre', thumbnail: null, basePrice: 100000, salePrice: null, maxAffiliateRate: 10 }],
@@ -188,12 +182,11 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     ['Checkbox có nhãn', () => <Checkbox label="A" checked={false} onChange={() => {}} />],
     ['Checkbox flush (ô chọn dòng giỏ)', () => <Checkbox flush aria-label="A" checked={false} onChange={() => {}} />],
     ['Radio có nhãn', () => <Radio label="A" checked={false} onChange={() => {}} />],
-    ['ProductStoryShowcase (vòng cung, chip bước)', () => <ProductStoryShowcase product={storyProduct} previewConfig={storyConfig} />],
     ['StoryReelStrip (vòng Story)', () => <StoryReelStrip items={[{ slug: 'a', name: 'A', thumbnail: null, seen: false }, { slug: 'b', name: 'B', thumbnail: null, seen: true }]} onOpen={() => {}} />],
     ['FreeshipAddonRail (nút + Thêm)', () => <FreeshipAddonRail items={[{ slug: 'a', name: 'A', thumbnail: null, price: 49000, variationId: 'v' }]} onAdd={() => {}} />],
     ['FreeShippingProgressBar (nút Mua thêm phủ cả dải)', () => <FreeShippingProgressBar base={50_000} threshold={200_000} onShopMore={() => {}} />],
     // W166: dải chỉ còn nút "Mua thêm" (mã dùng được không sinh nút "Áp dụng ngay" ở dải nữa); vùng chạm của nút "Áp dụng" ở hàng mã chân dính do cart.spec và e2e giỏ giữ.
-    ['CartVoucherHintStrip (có mã dùng được + sắp mở khoá: chỉ nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: { code: 'A', label: 'A', saving: 1000, text: 'B', ariaLabel: 'C', rowAria: 'D' }, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
+    ['CartVoucherHintStrip (có mã dùng được + sắp mở khoá: chỉ nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: { code: 'A', label: 'A', saving: 1000, text: 'B', ariaLabel: 'C' }, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
     ['CartVoucherHintStrip (nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: null, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
     ['ProductTrustStrip (lối xem chính sách)', () => <ProductTrustStrip view={productTrustStrip({ fulfillerKind: 'TUBU', returnWindowDays: 7 })} onOpenPolicy={() => {}} />],
     ['FrequentlyBoughtTogether (nút + của từng ô Mua kèm)', () => (
@@ -455,7 +448,7 @@ describe('vùng chạm DS v2 >= 44x44', () => {
   });
 
   it('ProductStoryShowcase Reel (đóng, thêm giỏ · giá, câu chuyện kế)', () => {
-    render(<ProductStoryShowcase product={storyProduct} previewConfig={storyConfig} fullscreen reel addPrice="49.000đ" position="1/8" onNext={() => {}} />);
+    render(<ProductStoryShowcase product={storyProduct} config={storyConfig} fullscreen reel addPrice="49.000đ" position="1/8" onNext={() => {}} />);
     const els = interactiveIn(document.body);
     expect(els.map((el) => el.getAttribute('data-testid'))).toEqual(expect.arrayContaining(['story-close', 'story-add-to-cart', 'story-next']));
     for (const el of els) expect(reaches44(el), `${el.tagName} ${el.className} không đạt 44x44`).toBe(true);
@@ -476,7 +469,7 @@ describe('vùng chạm DS v2 >= 44x44', () => {
 
   it('ProductStoryShowcase toàn màn (đóng, thêm giỏ, mua ngay)', () => {
     // Khung toàn màn vẽ qua portal vào body nên không nằm trong container của render.
-    render(<ProductStoryShowcase product={storyProduct} previewConfig={storyConfig} fullscreen />);
+    render(<ProductStoryShowcase product={storyProduct} config={storyConfig} fullscreen />);
     const els = interactiveIn(document.body);
     expect(els.length).toBeGreaterThanOrEqual(3);
     for (const el of els) expect(reaches44(el), `${el.tagName} ${el.className} không đạt 44x44`).toBe(true);

@@ -60,6 +60,17 @@ for (const size of [
   test.describe(`Tìm kiếm Mini — ${size.width}px`, () => {
     test.use({ viewport: size });
 
+    test('tìm "giỏ quà": đầu kết quả có lối tới combo quà', async ({ page, api }) => {
+      mockSearch(api);
+      api.get('/products', { data: [], meta: { page: 1, limit: 20, total: 0 } });
+      await page.goto(`/browse?q=${encodeURIComponent('giỏ quà')}`);
+      const row = page.getByRole('button', { name: 'Xem bộ quà tặng' });
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await shot(page, `${size.width}-mini-gio-qua`);
+      await row.click();
+      await expect(page).toHaveURL(/\/gift-combos$/);
+    });
+
     test('tìm không ra (bộ lọc còn hàng loại hết món đã sửa): Ý bạn là, danh mục gần (bỏ danh mục 0 món), Bán chạy còn hàng, Nhắn Tubu; ghi search_zero_result', async ({ page, api }) => {
       mockSearch(api, { chat: true });
       await page.goto(`/browse?q=${encodeURIComponent(ZERO_Q)}&inStock=1`);

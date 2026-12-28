@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   restore: vi.fn(),
   scrollRestoration: vi.fn(),
 }));
+vi.mock('@tubutree/app-core/commerce/story-slugs', () => ({ hasStorySlug: () => true }));
 // Khôi phục cuộn cần Router; spec này không dựng Router và không kiểm vị trí cuộn.
 vi.mock('../hooks/use-scroll-restoration', () => ({ useScrollRestoration: (...a: unknown[]) => { mocks.scrollRestoration(...a); return { anchorRef: { current: null } }; } }));
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -339,8 +340,8 @@ describe('HomePage (phương án A, 9 khối)', () => {
     mocks.auth.user = null;
     renderHome();
     await screen.findByRole('region', { name: 'Bán chạy nhất' });
-    // Chỉ banner và combo (công khai) được gọi; không có gì của riêng người dùng.
-    expect(mocks.coreGet.mock.calls.map((c) => c[0]).filter((p) => p !== '/campaigns' && p !== '/bundles/combos' && p !== '/clips/home')).toEqual([]);
+    // Chỉ banner, combo, clip và kệ Refill (đều công khai) được gọi; không có gì của riêng người dùng.
+    expect(mocks.coreGet.mock.calls.map((c) => c[0]).filter((p) => p !== '/campaigns' && p !== '/bundles/combos' && p !== '/clips/home' && p !== '/products/refill-shelf')).toEqual([]);
     expect(mocks.fetchPurchasedItems).not.toHaveBeenCalled();
     expect(blockOrder()).toEqual(NEW);
   });
@@ -350,7 +351,7 @@ describe('HomePage (phương án A, 9 khối)', () => {
     renderHome();
     expect(await screen.findByRole('button', { name: 'Thông báo, 73 chưa đọc' })).toBeInTheDocument();
     // Một lời gọi đếm nhỏ, không tải trang tin nào: khách có hơn 50 tin chưa đọc thấy đúng số như ở Cá nhân.
-    expect(mocks.coreGet.mock.calls.map((c) => c[0]).filter((p) => p !== '/campaigns' && p !== '/bundles/combos' && p !== '/clips/home')).toEqual(['/me/summary']);
+    expect(mocks.coreGet.mock.calls.map((c) => c[0]).filter((p) => p !== '/campaigns' && p !== '/bundles/combos' && p !== '/clips/home' && p !== '/products/refill-shelf')).toEqual(['/me/summary']);
   });
 
   it('kéo để làm mới làm mới MỌI truy vấn của Trang chủ', async () => {

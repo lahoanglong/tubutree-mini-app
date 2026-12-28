@@ -31,6 +31,7 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.limitShort': 'Tối đa {n}/khách',
   // Bản đọc của 'flash.limitShort': trình đọc màn hình đọc dấu "/" thành "gạch chéo".
   'flash.limitSpoken': 'Tối đa {n} sản phẩm mỗi khách',
+  'flash.limitAll': 'Mỗi khách mua tối đa {n} mỗi món',
   'flash.buy': 'Mua ngay',
   'flash.reminded': 'Đã đặt nhắc',
   'flash.unremind': 'Bỏ nhắc',
@@ -234,6 +235,9 @@ export const SHOP_COPY: Record<string, string> = {
   'clip.empty': 'Chưa có video nào',
   'clip.emptyBody': 'Video mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
   'clip.failed': 'Video này chưa phát được',
+  // Mini /clips/:id không còn video. Web có khoá riêng ở `web-only-copy.ts` ('clip.notFound'), hai bảng không được trùng khoá.
+  'clip.goneTitle': 'Không tìm thấy video này',
+  'clip.goneBody': 'Video có thể đã được gỡ. Bạn xem sản phẩm trước nhé.',
 
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
@@ -301,6 +305,10 @@ export const SHOP_COPY: Record<string, string> = {
   'offers.guestPointsTitle': 'Điểm Xanh và điểm danh',
   'offers.guestPointsBody': 'Đăng nhập để xem điểm, hạng và điểm danh nhận thưởng mỗi ngày.',
   'offers.guestMineBody': 'Đăng nhập để xem mã bạn đã lưu và dùng ngay khi mua hàng.',
+  'rewards.guestTitle': 'Đổi quà bằng Điểm Xanh',
+  'garden.guestBody': 'Đăng nhập để giữ cây của bạn, nhận Giọt nước mỗi ngày và đổi quà.',
+  'groupBuy.guestTitle': 'Mở và tham gia nhóm',
+  'groupBuy.guestBody': 'Đăng nhập để mở nhóm mới hoặc tham gia nhóm của bạn bè.',
   // Trung tâm Ưu đãi: ba phân mục đổi tại chỗ (commerce/offers-hub.ts).
   'offers.tabsLabel': 'Các mục Ưu đãi',
   // Dải điểm danh mỏng ở Săn mã: điểm danh làm ở Vườn Xanh, đây chỉ báo trạng thái hôm nay.
@@ -337,6 +345,8 @@ export const SHOP_COPY: Record<string, string> = {
   // Khoảng trắng không ngắt: khổ Mini xuống dòng ngay sau "·", giữ nguyên cụm giờ cắt thay vì cắt đôi "Đặt / trước".
   'pdp.etaSchedule':
     'Dự kiến nhận {range}\u00a0· Đặt\u00a0trước\u00a0{cutoff}\u00a0giao\u00a0sớm\u00a0hơn',
+  'pdp.etaShort': 'Nhận {range}',
+  'pdp.etaCutoff': 'Đặt trước {time} giao sớm hơn',
   'pdp.freeshipGap': 'Món này + {amount} là miễn phí giao',
   'pdp.freeshipReach': 'Thêm món này là đủ miễn phí giao',
   'pdp.freeshipFree': 'Đơn này được miễn phí giao hàng',
@@ -387,6 +397,7 @@ export const SHOP_COPY: Record<string, string> = {
   'subs.heroEyebrowNoPct': 'Đặt định kỳ · Tiết kiệm mỗi kỳ',
   // Dải Mua xoay vòng một hàng (web /san-pham?filter=subscription, Mini /subscriptions): lối sang lịch định kỳ của khách.
   'subs.myScheduleLink': 'Lịch của tôi →',
+  'subs.emptyHeading': 'Chưa có món nào đặt định kỳ',
   // Video sản phẩm trong thư viện ảnh PDP (PdpVideoSlide): nút phát trên ô poster, nhãn đọc, nút ở dải ảnh nhỏ (web), câu khi không phát được.
   'pdp.videoPlayAria': 'Phát video của {name}',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
@@ -642,7 +653,7 @@ export const SHOP_COPY: Record<string, string> = {
   'zone.cutoffDayOff': 'Đơn đặt bây giờ giao ngày {date}',
   'zone.priceSpoken': '{name}, {price} mỗi {unit}',
   'zone.searchLabel': 'Tìm trong khu',
-  'zone.searchHint': 'Tìm trong khu, gõ không dấu cũng được',
+  'zone.searchHint': 'Tìm trong khu này',
   'zone.searchClear': 'Xoá ô tìm',
   'zone.searchEmpty': 'Không thấy món nào khớp “{q}” trong khu này.',
   'zone.freshTitle': 'Thực phẩm Chợ Deli',
@@ -659,6 +670,8 @@ export const SHOP_COPY: Record<string, string> = {
   'search.bestInStock': 'Bán chạy còn hàng',
   'search.askTubu': 'Chưa thấy món cần tìm? Nhắn Tubu',
   'search.clearFilters': 'Xoá tất cả',
+  'search.tetGifts': 'Xem bộ quà Tết',
+  'search.giftSets': 'Xem bộ quà tặng',
   // Tiêu đề kệ liên khu trên lưới kết quả tìm (browse/discover.ts); kệ Thực phẩm dùng 'zone.freshTitle'.
   'discover.flower': 'Hoa tươi',
   'discover.gift': 'Hộp quà xanh',
@@ -692,24 +705,14 @@ export const SHOP_COPY: Record<string, string> = {
   // Dải câu chuyện sản phẩm (ProductStoryShowcase)
   'story.title': 'Câu chuyện sản phẩm',
   'story.close': 'Đóng',
-  'story.stepsLabel': 'Các bước',
-  'story.arcLabel': 'Chọn loại',
-  'story.hudLabel': 'Thành phần nổi bật',
-  'story.closing': 'An lành cho cả nhà',
+  'story.part.what': 'Món là gì',
+  'story.part.made': 'Làm từ gì',
+  'story.part.use': 'Dùng thế nào',
+  'story.part.size': 'Cỡ và hạn dùng',
+  'story.part.who': 'Ai nên mua',
   'story.addToCart': 'Thêm vào giỏ',
   'story.buyNow': 'Mua ngay',
   'story.soldOut': 'Hết hàng',
-  'story.stageAlt': 'Sản phẩm {name}',
-  'story.stepTitle1': 'Tinh tuyển nguyên liệu',
-  'story.stepTitle2': 'Kết hợp thành phần',
-  'story.stepTitle3': 'Hoà quyện đa tầng',
-  'story.stepTitle4': 'Tinh chất hoàn thiện',
-  'story.stepTitle5': 'An lành cho cả nhà',
-  'story.def1': 'Tinh tuyển {a}.',
-  'story.def2': 'Kết hợp cùng {a}.',
-  'story.def3': 'Hoà quyện trong {name}.',
-  'story.def4': '{a}.',
-  'story.def5': '{brand} gửi bạn {name}.',
   // Dải Story đầu Trang chủ và khung Reel toàn màn (W42A)
   'reel.badge': 'Xem',
   'reel.openAria': 'Xem {name}, mở câu chuyện',
@@ -719,13 +722,6 @@ export const SHOP_COPY: Record<string, string> = {
   'reel.addPrice': 'Thêm vào giỏ · {price}',
   'reel.position': '{n}/{total}',
   'reel.loadError': 'Chưa mở được câu chuyện. Bạn thử lại nhé.',
-  'reel.fb1Title': 'Món Tubu Tree chọn',
-  'reel.fb1Body': '{name}, có trong gian hàng Tubu Tree.',
-  'reel.fbCertTitle': 'Ghi trên sản phẩm',
-  'reel.fbCertBody': 'Chứng nhận ghi trên sản phẩm: {a}.',
-  'reel.fbDescTitle': 'Giới thiệu ngắn',
-  'reel.fbShipTitle': 'Giao đến tận nhà',
-  'reel.fbShipBody': 'Đặt ngay, đơn của bạn được giao đến tận nhà.',
   // Lời mời kèm thẻ chia sẻ Zalo và khối "Mời bạn sống xanh" (W146B). Số tiền lấy từ cấu hình công khai (`newCustomer.welcomeVoucher`), thiếu thì nói chung, không hứa con số.
   'invite.title': 'Mời bạn sống xanh',
   'invite.friendGift': 'Bạn mới nhận mã {amount} cho đơn đầu từ {min}.',
@@ -814,9 +810,7 @@ export const SHOP_COPY: Record<string, string> = {
   'freeship.shopMoreAriaTubu':
     'Mua thêm: còn thiếu {price} để được Miễn phí giao hàng cho phần hàng Tubu Tree giao',
   'cart.voucherHint.apply': '🎟️ Bạn có mã giảm giá {amount} đủ điều kiện',
-  'cart.voucherHint.rowSaving': 'Áp dụng giảm {x}',
   'cart.voucherHint.applyAria': 'Áp dụng ngay mã {code}',
-  'cart.voucherHint.rowAria': 'Mã giảm giá, áp dụng giảm {x} với mã {code}',
   'cart.voucherHint.applied': 'Đã áp dụng mã {code}',
   'cart.voucherHint.unlockAmount': 'Mua thêm {price} để mở mã giảm giá {amount}',
   'cart.voucherHint.unlockPercent': 'Mua thêm {price} để mở mã giảm giá {pct}%',
@@ -952,7 +946,7 @@ export const SHOP_COPY: Record<string, string> = {
   'review.variantLabel': 'Phân loại: {variant}',
   // Mua nhiều giảm sâu: bậc giảm theo số lượng ở PDP, giỏ và thanh toán (W85).
   'qtyTier.title': 'Mua nhiều giảm sâu',
-  'qtyTier.pill': 'Mua từ {n} giảm {pct}%',
+  'qtyTier.pill': 'Từ {n} giảm {pct}%',
   'qtyTier.pillAria': 'Chọn số lượng {n} để giảm {pct}%',
   'qtyTier.activeSave': 'Đang giảm {pct}% · Tiết kiệm {save}',
   'qtyTier.cartNudge': 'Thêm {n} giảm {pct}%',

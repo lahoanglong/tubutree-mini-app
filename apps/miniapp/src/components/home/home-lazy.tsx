@@ -103,6 +103,7 @@ export const HomePurchasedRail = (p: PurchasedRailProps) => (
 );
 /** Dải "Đã xem gần đây" dưới kệ Mua lại. Chunk chưa về thì không giữ chỗ: dải chỉ có khi máy có lịch sử xem và nằm trong khối chỉ khách cũ thấy. */
 export const HomeRecentlyViewedRail = () => <Block>{(m) => <m.RecentlyViewedRail />}</Block>;
+export const HomeRefillRail = () => <Block>{(m) => <m.RefillRail />}</Block>;
 /** Lỗi vẽ của MỘT khối phụ thì khối biến mất, không để ErrorBoundary toàn app thay cả Trang chủ bằng màn lỗi. */
 class QuietBoundary extends Component<{ children: ReactNode }, { bad: boolean }> {
   override state = { bad: false };

@@ -3,6 +3,7 @@ import {
   MARKETPLACE_CLAIM_COPY,
   MARKETPLACE_CLAIM_WEB_COPY,
   PHONE_CONFIRM_COPY,
+  claimChannelLabel,
   claimDetail,
   claimResultDetail,
   claimStateView,
@@ -23,6 +24,11 @@ describe('MARKETPLACE_CLAIM_COPY', () => {
     expect(MARKETPLACE_CLAIM_COPY.resultPoints(1250)).toBe('1.250 Điểm Xanh đang chờ cộng');
     expect(MARKETPLACE_CLAIM_COPY.resultClaimed('Shopee', 'SPX***789')).toBe('Đã ghi nhận đơn Shopee SPX***789');
     expect(MARKETPLACE_CLAIM_COPY.resultClaimed(null, 'SPX***789')).toBe('Đã ghi nhận đơn SPX***789');
+  });
+
+  it('API trả mã sàn viết thường: khách thấy tên sàn, không thấy mã', () => {
+    expect(MARKETPLACE_CLAIM_COPY.resultClaimed('shopee', 'SPX***789')).toBe('Đã ghi nhận đơn Shopee SPX***789');
+    expect(['shopee', 'tiktok', 'lazada', 'san_la', null].map(claimChannelLabel)).toEqual(['Shopee', 'TikTok Shop', 'Lazada', 'Đơn sàn', 'Đơn sàn']);
   });
 });
 

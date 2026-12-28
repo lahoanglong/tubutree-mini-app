@@ -1,3 +1,4 @@
+import { STORY_PARTS, type ProductStoryConfig } from '@tubutree/shared-types';
 import type { ProductCard, ProductDetail } from '../api/catalog';
 import type { CouponDTO } from '../api/loyalty';
 import { productCardView, type ProductCardView } from './product-card-view';
@@ -118,43 +119,39 @@ export const GALLERY_SORT_OPTIONS: { value: string; label: string; spoken?: stri
   { value: 'price', label: 'Giá ⇅', spoken: 'Giá, đổi chiều sắp xếp' },
 ];
 
-const storyVariation = (id: string, name: string, price: number) => ({ id, sku: id, name, attributes: {}, retailPrice: price, salePrice: null, stock: 20 });
-
-/**
- * Sản phẩm giả cho `ProductStoryShowcase` trong gallery: slug thật của một sản phẩm có kịch bản mẫu (vẽ đủ vòng cung, 5 bước, điểm chỉ),
- * slug lạ có thành phần (tự sinh), và sản phẩm chỉ có biến thể (chỉ vòng cung).
- */
-const STORY_BASE = {
+const STORY_PRODUCT: ProductDetail = {
+  id: 'gs1',
+  slug: 'dau-goi-mau',
   brand: 'Pơ Lang',
-  shortDesc: 'Dầu gội thảo dược tinh dầu bưởi.',
-  description: 'Dầu gội thảo dược tinh dầu bưởi, giảm gãy rụng.',
+  name: 'Dầu gội mẫu',
+  shortDesc: null,
+  description: '',
   images: [],
   thumbnail: null,
   basePrice: 165_000,
   salePrice: null,
-  certifications: ['Vegan'],
-} as const;
-export const GALLERY_STORY_PRODUCTS: { label: string; product: ProductDetail }[] = [
+  certifications: [],
+  variations: [{ id: 'v1', sku: 'v1', name: '300ml', attributes: {}, retailPrice: 165_000, salePrice: null, stock: 20 }],
+};
+const STORY_COLORS = ['#BBF7D0', '#FDE68A', '#BAE6FD', '#DDD6FE', '#FECDD3'];
+/** Câu chuyện giả đủ 5 phần: mỗi phần một ảnh SVG khác màu. */
+const storyOf = (bodies: string[]): ProductStoryConfig => ({
+  version: 1,
+  enabled: true,
+  scenes: [{ kind: 'ingredient_assembly', steps: STORY_PARTS.map((part, i) => ({ title: part, body: bodies[i]!, layers: [], part, photoUrl: thumb(STORY_COLORS[i]!), crop: { xPct: 24, yPct: 0, wPct: 52 } })) }],
+});
+export const GALLERY_STORY_PRODUCTS: { label: string; product: ProductDetail; config: ProductStoryConfig }[] = [
+  { label: 'đủ 5 phần, câu ngắn', product: STORY_PRODUCT, config: storyOf(['Dầu gội thảo dược hương bưởi.', 'Bồ kết, vỏ bưởi, hương nhu.', 'Làm ướt tóc, xoa đều rồi xả sạch.', 'Chai 300ml. Hạn dùng 24 tháng.', 'Hợp người thích gội bồ kết.']) },
   {
-    label: 'kịch bản mẫu theo slug: vòng cung, 5 bước, điểm chỉ',
-    product: { ...STORY_BASE, id: 'gs1', slug: 'dau-goi-buoi-po-lang', name: 'Dầu gội bưởi Pơ Lang', certifications: [...STORY_BASE.certifications], images: [], variations: [storyVariation('v1', '300ml', 165_000), storyVariation('v2', '500ml', 245_000)] },
-  },
-  {
-    label: 'tự sinh từ thành phần (slug chưa có kịch bản)',
-    product: {
-      ...STORY_BASE,
-      id: 'gs2',
-      slug: 'san-pham-moi',
-      name: 'Dầu gội mới',
-      certifications: [],
-      images: [],
-      ingredients: [{ name: 'Bồ kết', percentage: '3%', benefit: 'Làm sạch dịu nhẹ' }, { name: 'Hương nhu', benefit: 'Thư giãn da đầu' }],
-      variations: [storyVariation('v1', '300ml', 165_000)],
-    },
-  },
-  {
-    label: 'chỉ có biến thể: chỉ vòng cung',
-    product: { ...STORY_BASE, id: 'gs3', slug: 'san-pham-hai-loai', name: 'Sản phẩm hai loại', certifications: [], images: [], variations: [storyVariation('v1', '250g', 99_000), storyVariation('v2', '500g', 179_000)] },
+    label: 'đủ 5 phần, câu dài gần trần',
+    product: { ...STORY_PRODUCT, id: 'gs2' },
+    config: storyOf([
+      'Bộ ba chai nhỏ mang theo khi đi xa: sữa rửa mặt, nước tẩy trang và dầu gội cùng một hãng.',
+      'Rau má, tinh dầu cam, tinh dầu chanh; riêng dầu gội có thêm bồ kết, vỏ bưởi và hương nhu.',
+      'Lau nước tẩy trang bằng bông trước, sau đó rửa lại bằng sữa rửa mặt và nước sạch.',
+      'Mỗi chai khoảng 50ml. Hạn dùng 24 tháng, dùng trong 12 tháng sau khi mở nắp.',
+      'Hợp khi đi xa, hoặc muốn thử trước khi mua chai lớn dùng lâu dài ở nhà.',
+    ]),
   },
 ];
 

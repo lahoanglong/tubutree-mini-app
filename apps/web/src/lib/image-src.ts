@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { IMAGE_WIDTHS, WIDE_IMAGE_WIDTHS, imageVariants, pickImageWidth, resizedImageUrl, type ImageVariants } from '@tubutree/app-core/image-src';
+import { resolveServedMedia } from '@tubutree/app-core/served-media';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001/api').replace(/\/+$/, '');
+
+/** Địa chỉ mở được của ảnh do API phục vụ, cho đường dẫn `/public-image/...` viết sẵn trong mã (không qua lớp gọi API nên chưa được ghép gốc). */
+export const servedImageUrl = (src: string): string => resolveServedMedia(src, API_BASE);
 
 /** Ảnh dựng cho `<img>`: `srcSet` theo bề rộng (w) cần đi kèm `sizes`, thiếu `sizes` trình duyệt coi ảnh rộng 100vw và tải bản to nhất. */
 export interface SizedImage extends ImageVariants {

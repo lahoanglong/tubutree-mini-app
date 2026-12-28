@@ -43,6 +43,8 @@ export interface PricelistRow {
   sku: string;
   product: string;
   brand: string;
+  /** Thiếu khi API cũ. */
+  thumbnail?: string | null;
   variation: string;
   retailPrice: number;
   dealerPrice: number;

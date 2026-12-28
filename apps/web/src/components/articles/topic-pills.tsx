@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useScrollHints } from '@/components/mini/use-scroll-hints';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { topicPath, type ArticleTopicSummary } from '@/lib/articles';
@@ -14,10 +17,11 @@ const PILL_LINK = `${PILL} border-[var(--color-border-subtle)] bg-[var(--color-b
  */
 export function TopicPills({ topics, hasVideo }: { topics: readonly ArticleTopicSummary[]; hasVideo: boolean }) {
   const shown = topics.filter((t) => t.articleCount > 0);
+  const hints = useScrollHints<HTMLUListElement>();
   if (shown.length === 0 && !hasVideo) return null;
   return (
     <nav aria-label="Chủ đề Cẩm nang" data-testid="guide-topics">
-      <ul role="list" className="m-0 flex list-none snap-x gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:none]">
+      <ul {...hints} role="list" className="tubu-scroll-fade m-0 flex list-none snap-x gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:none]">
         <li className="flex-none snap-start">
           <span aria-current="page" className={`${PILL} border-[var(--color-text-brand)] bg-[var(--color-text-brand)] text-white`}>
             {fillCopy('guide.latestTitle')}

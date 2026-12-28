@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -218,6 +220,33 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     route({ ...DETAIL, expertTitle: null });
     renderPage();
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+  });
+
+  it('Lưu và Chia sẻ nằm trong thân bài như web: tên bài trên thanh đầu được trọn bề ngang', async () => {
+    renderPage();
+    const save = await screen.findByRole('button', { name: 'Lưu đọc sau' });
+    expect(save.closest('article')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Chia sẻ bài viết' }).closest('article')).not.toBeNull();
+  });
+
+  it('Lưu và Chia sẻ đứng cùng hàng với người viết, không chiếm riêng một hàng trống', async () => {
+    renderPage();
+    const save = await screen.findByRole('button', { name: 'Lưu đọc sau' });
+    expect(save.closest('.tubu-guide-meta')?.querySelector('.tubu-guide-byline')).toBeTruthy();
+  });
+
+  it('ô bảng trong bài không bẻ giữa chữ; bảng rộng hơn màn thì cuộn ngang', () => {
+    const css = readFileSync(resolve(__dirname, '../css/guides.css'), 'utf8');
+    expect(css).toMatch(/\.tubu-guide-body th,\s*\.tubu-guide-body td\s*\{[^}]*overflow-wrap:\s*normal/);
+    expect(css).toMatch(/\.tubu-guide-table\s*\{[^}]*overflow-x:\s*auto/);
+  });
+
+  it('tên bài trên thanh đầu hiện đủ, không cắt sau dòng 2', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Lưu đọc sau' });
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('tubu-ph-full');
+    const css = readFileSync(resolve(__dirname, '../css/tokens.css'), 'utf8');
+    expect(css).toMatch(/\.tubu-ph-title h1\s*\{[\s\S]*\.tubu-ph-title h1\.tubu-ph-full\s*\{[^}]*-webkit-line-clamp:\s*none/);
   });
 
   it('Lưu đọc sau: bấm lưu rồi bấm lại để bỏ, ghi đúng slug và tiêu đề vào máy', async () => {

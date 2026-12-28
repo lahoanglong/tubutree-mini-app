@@ -7,7 +7,7 @@ import { liveItem, mockFlashSlots, mockNoSession, SLOT_LIVE } from './support/fl
 
 /**
  * Web 375px, gói F10a (P1 #1, #3, #4, #9 của review hình bước chốt), cùng bốn kiểm với tiles-scroll.miniapp.spec.ts: Trang chủ có khối cuộn chứa giá không tràn
- * ngang (lỗi gốc: chữ đọc ẩn của PriceTag trong ComboCard thoát vùng cuộn, trang rộng 399px), tên món thẻ Giờ vàng một dòng, dòng meta không bị cắt giữa số,
+ * ngang (lỗi gốc: chữ đọc ẩn của PriceTag trong ComboCard thoát vùng cuộn, trang rộng 399px), tên món thẻ Giờ vàng tối đa hai dòng, dòng meta không bị cắt giữa số,
  * ghi chú Giờ vàng nói con số giới hạn trước. Chỉ chạy ở khổ điện thoại (đặt viewport 375/320 trong spec). Mọi lời gọi /api/** từ trình duyệt đi qua mock;
  * phần Next gọi API ở server không mock được nên `refetchStale` đẩy đồng hồ để dữ liệu SSR hết tươi rồi tải lại qua mock (như shop.web.spec.ts).
  * `F10A_SHOTS=<thư mục>` ghi ảnh vào `<thư mục>/web375` (ảnh trước/sau; thư mục ảnh bị gitignore). Host phải là localhost.
@@ -144,7 +144,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
     });
   }
 
-  test('thẻ Giờ vàng: tên một dòng dù tên dài có dấu, mọi thẻ cùng kệ cao bằng nhau', async ({ page, api }) => {
+  test('thẻ Giờ vàng: ô tên luôn đúng hai dòng dù tên dài có dấu, mọi thẻ cùng kệ cao bằng nhau', async ({ page, api }) => {
     mockHome(api);
     await openHome(page, api);
     const rail = page.getByRole('region', { name: 'Giá sốc, vuốt ngang để xem thêm', exact: true });
@@ -156,7 +156,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
       })),
     );
     expect(tiles).toHaveLength(4);
-    for (const t of tiles) expect(t.name, 'ô tên thẻ Giờ vàng').toBeLessThanOrEqual(20);
+    for (const t of tiles) expect(t.name, 'ô tên thẻ Giờ vàng').toBe(40);
     expect(Math.max(...tiles.map((t) => t.tile)) - Math.min(...tiles.map((t) => t.tile)), 'chiều cao thẻ cùng kệ').toBeLessThanOrEqual(1);
     expect(Math.max(...tiles.map((t) => t.body)) - Math.min(...tiles.map((t) => t.body)), 'chiều cao thân thẻ cùng kệ').toBeLessThanOrEqual(1);
   });
@@ -200,7 +200,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
 test.describe('Web 375px: ghi chú Giờ vàng ở /gio-vang', () => {
   test('con số giới hạn đứng trước tên phân loại và hiện đủ', async ({ page, api }) => {
     mockNoSession(api);
-    mockFlashSlots(api, { items: { [SLOT_LIVE.id]: [liveItem(1, { variationName: 'Gói 80 tờ', perUserLimit: 2 }), liveItem(2, { variationName: 'Gói 80 tờ', perUserLimit: 2 })] } });
+    mockFlashSlots(api, { items: { [SLOT_LIVE.id]: [liveItem(1, { variationName: 'Gói 80 tờ', perUserLimit: 2 }), liveItem(2, { variationName: 'Gói 80 tờ', perUserLimit: 3 })] } });
     api.get('/config/public', { freeshipThreshold: 350000 });
     api.get('/products', pageOf([]));
     await page.setViewportSize({ width: 375, height: 812 });

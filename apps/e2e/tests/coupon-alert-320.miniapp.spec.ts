@@ -35,8 +35,7 @@ for (const size of SIZES) {
 
     test.beforeEach(async ({ page, api }) => {
       mockSession(api, makeUser({ id: 'user-coupon-alert', fullName: 'Khách Báo Lỗi' }));
-      // Giỏ đã có một mã: chạm hàng mã mới mở tấm chọn mã. Chưa áp mã mà ví có mã dùng được thì chạm hàng là áp luôn mã tốt nhất, không mở tấm.
-      mockFooterCart(api, { lines: 2, reached: false, coupon: { code: 'DACO', discount: 5_000 } });
+      mockFooterCart(api, { lines: 2, reached: false });
       api.get('/me/coupons', WALLET);
       api.post('/checkout/coupon-previews', { coupons: PREVIEWS });
       api.post('/cart/coupon', () => reply(400, { message: WRONG }));

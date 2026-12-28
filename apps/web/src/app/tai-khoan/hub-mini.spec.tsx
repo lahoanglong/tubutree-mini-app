@@ -108,7 +108,7 @@ describe('hub /tai-khoan như Mini App (điện thoại)', () => {
     expect(tiles[0]!.parentElement!.className).toContain('grid-cols-2');
   });
 
-  it('hàng trạng thái đơn có bốn ô (không còn Định kỳ) ở điện thoại và khối "Đơn hàng của tôi" có ô tìm chỉ từ md', async () => {
+  it('hàng trạng thái đơn có bốn ô (không còn Định kỳ)', async () => {
     const c = await mount();
     const row = c.querySelector('section[aria-label="Đơn của tôi"]')!;
     expect(row.querySelectorAll('a.tubu-press').length).toBe(5);
@@ -172,9 +172,8 @@ describe('hub /tai-khoan như Mini App (điện thoại)', () => {
     });
   });
 
-  it('khối "Đơn hàng của tôi" ẩn ở điện thoại (Mini App không có)', async () => {
+  it('thẻ đơn gần đây ẩn ở điện thoại (Mini App không có)', async () => {
     const c = await mount();
-    const h = Array.from(c.querySelectorAll('h2')).find((e) => e.textContent?.includes('Đơn hàng của tôi'))!;
-    expect(h.closest('div.max-md\\:hidden')).not.toBeNull();
+    expect(c.querySelector('[data-testid="account-orders-section"]')!.className).toContain('max-md:hidden');
   });
 });

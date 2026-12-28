@@ -55,7 +55,7 @@ export const DISCOVER_INTENTS: readonly DiscoverRule[] = [
   {
     key: 'gift',
     // Không có "do tang": gấp dấu thì "đồ tang" (viếng) trùng "đồ tặng".
-    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua'],
+    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua', 'qua tet'],
     groups: [
       { zone: 'gift', terms: GIFT_TERMS },
       { zone: 'flower', terms: ['bó hoa', 'hộp hoa', 'giỏ hoa'] },

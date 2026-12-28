@@ -27,7 +27,7 @@ import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { formatSold, getProduct, pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
 import AddToCart from '@/components/add-to-cart';
 import { PdpPrice } from '@/components/flash-price';
-import { PdpShipDecision } from '@/components/pdp-decision/pdp-ship-decision';
+import { PdpEtaCutoff, PdpShipDecision }from '@/components/pdp-decision/pdp-ship-decision';
 import { PdpUnitPrice } from '@/components/pdp-decision/pdp-unit-price';
 import { PdpSelectionProvider } from '@/components/pdp-selection';
 import ProductGallery from '@/components/product-gallery';
@@ -333,17 +333,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
               {/* Điện thoại: tồn kho · ngày nhận (chung một dòng chữ) rồi câu miễn phí giao đứng ngay dưới giá để có trong màn đầu, trên khung "Mua nhiều giảm sâu".
                   Từ md chúng ở khối mua và hàng Vận chuyển như cũ. Gian hàng tạm nghỉ thì khối mua không dựng ("Tạm thời chưa mua được"), nên không nhắc chốt sớm. */}
+              <div data-testid="pdp-perks" className="tubu-pdp-perks">
               {!unavailableText && (
                 <div
                   data-testid="pdp-first-facts"
-                  className="mt-1 text-xs text-[var(--color-text-secondary)] empty:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
+                  className="py-1.5 text-xs text-[var(--color-text-secondary)] [&:not(:has(p))]:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
                 >
                   <PdpLowStock slug={product.slug} variations={product.variations} />
-                  {shipDecision}
+                  <PdpShipDecision compact product={product} initialConfig={publicConfig} freeship={!fromStore && <PdpFreeship initialConfig={publicConfig} />} />
                 </div>
               )}
               <PdpQuantityTiers product={product} />
               <PdpPointsEarn product={product} initialConfig={publicConfig} />
+              </div>
               </div>
 
               {/* Gốc AddToCart là `contents` ở điện thoại; khung khối này là khối thường nên chip và Số lượng nằm đúng chỗ HTML (lớp `order` bên trong không còn tác dụng).
@@ -392,6 +394,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                         </p>
                       )}
                       <div className="hidden md:contents">{shipDecision}</div>
+                      <PdpEtaCutoff product={product} initialConfig={publicConfig} />
                     </PdpShippingRow>
                   )}
                 </div>

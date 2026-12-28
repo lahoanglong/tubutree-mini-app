@@ -18,6 +18,7 @@ import { loadErrorText } from '@/lib/error-text';
 import { useCouponUse } from '@/lib/use-coupon-use';
 import { Button, ProductGrid, SectionHeader, Text, VoucherTicket } from '@/components/mini';
 import { ScrollRow } from '@/components/mini/scroll-row';
+import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -139,11 +140,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
             <Products slug={c.slug} initial={initialProducts} />
           </section>
         ) : (
-          vouchers.length === 0 && (
-            <Text variant="body-sm" tone="secondary" style={{ textAlign: 'center', padding: '24px 0' }}>
-              {fillCopy('campaign.productsEmpty')}
-            </Text>
-          )
+          vouchers.length === 0 && <EmptyState title={fillCopy('campaign.productsEmpty')} actionHref="/san-pham" actionLabel="Xem sản phẩm" />
         )}
       </div>
     </>

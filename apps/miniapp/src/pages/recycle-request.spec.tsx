@@ -59,7 +59,7 @@ vi.mock('../utils/clipboard', () => ({ copyText: mocks.copyText }));
 vi.mock('../components/qr-code', () => ({ QrCode: ({ value }: { value: string }) => <div data-testid="qr">{value}</div> }));
 vi.mock('../components/support-contact', () => ({ SupportContact: () => <div data-testid="support-contact" /> }));
 
-import RecycleRequestPage from './recycle-request';
+import RecycleRequestPage, { DeclaredCountedTable } from './recycle-request';
 import { HttpError } from '../services/http';
 import { LOCK_REFRESH_WAIT_MS } from '../utils/settle-within';
 import { makeRequestDetail, makeWasteMe, makeWastePoint, makeWarehouseContact } from '../services/waste-test-fixtures';
@@ -1221,5 +1221,13 @@ describe('/recycle/r/:id: ô Hãng/Mã vận đơn bám yêu cầu tải lại, 
       await waitFor(() => expect(screen.queryByLabelText('Mã vận đơn')).toBeNull());
       expect(toasts(SAVED, 'success')).toHaveLength(1);
     });
+  });
+});
+
+describe('/recycle/r/:id: yêu cầu không có món', () => {
+  it('một câu thay cho bảng chỉ có hàng tiêu đề', () => {
+    render(<DeclaredCountedTable lines={[]} />);
+    expect(screen.getByText('Yêu cầu này chưa có món nào')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 });

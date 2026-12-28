@@ -76,6 +76,8 @@ export const viAcademy = {
   completed: 'Đã hoàn thành',
   backToCtv: 'Về trang Cộng tác viên',
   videoOnWeb: 'Xem video trên web Tubu Tree',
+  noLessons: 'Khoá này chưa có bài học',
+  backToList: 'Về danh sách khoá học',
   markDone: 'Đánh dấu đã học',
   markDoneOk: 'Đã đánh dấu hoàn thành bài học 🎉',
   alreadyDone: 'Đã học xong',

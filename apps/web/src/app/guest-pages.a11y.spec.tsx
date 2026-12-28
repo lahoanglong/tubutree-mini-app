@@ -287,12 +287,10 @@ describe('trang khách — chi tiết đơn (C-025)', () => {
     await flush();
     expectAccessible(container);
     const link = (code: string) => container.querySelector<HTMLAnchorElement>(`a[href="/tai-khoan/don-hang/${code}"]`);
-    expect(accessibleName(link('TB-1')!)).toBe('Xem chi tiết đơn TB-1');
-    expect(link('TB-1')!.textContent).toBe('Xem chi tiết');
+    expect(accessibleName(link('TB-1')!)).toBe('Đơn TB-1');
     const pay = container.querySelector<HTMLAnchorElement>('a[href="/thanh-toan/chuyen-khoan/TB-2"]')!;
-    expect(accessibleName(pay)).toBe('Thanh toán đơn TB-2');
     expect(pay.textContent).toBe('Thanh toán ngay');
-    expect(link('TB-3')!.textContent).toBe('Xem chi tiết');
+    expect(accessibleName(link('TB-3')!)).toBe('Đơn TB-3');
   });
 
   // PC-9: ngày đơn là dd/MM/yyyy có đệm số 0 theo giờ Việt Nam, không phải "1/10/2026" của toLocaleDateString.
@@ -304,8 +302,8 @@ describe('trang khách — chi tiết đơn (C-025)', () => {
     const { container } = mount(<AccountPage />);
     await flush();
     const text = container.textContent ?? '';
-    expect(text).toContain('0 sản phẩm · 01/10/2026');
-    expect(text).toContain('0 sản phẩm · 03/09/2026');
+    expect(text).toContain('0 món · 01/10/2026');
+    expect(text).toContain('0 món · 03/09/2026');
     expect(text).not.toMatch(/(?<!\d)[1-9]\/\d{1,2}\/2026/);
   });
 

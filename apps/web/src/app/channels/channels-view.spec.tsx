@@ -42,8 +42,18 @@ describe('ChannelsView', () => {
   it('bảng có tiêu đề cột, mỗi dòng có tiêu đề hàng; dòng Điểm Xanh không ghi % khi web cộng ít hơn sàn', () => {
     view = render(<ChannelsView config={CONFIG} />);
     expect(qa('[data-testid="channels-compare"] th[scope="col"]')).toHaveLength(3);
-    expect(qa('[data-testid="channels-compare"] tbody th[scope="row"]')).toHaveLength(8);
+    expect(qa('[data-testid="channels-compare"] tbody th[scope="row"]')).toHaveLength(7);
     expect(q('[data-row="points"]')?.textContent).not.toMatch(/%/);
+  });
+
+  it('mỗi quyền lợi gọn một hàng 3 ô, tên không chiếm hàng riêng', () => {
+    view = render(<ChannelsView config={CONFIG} />);
+    const rows = qa('[data-testid="channels-compare"] tbody tr');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const tr of rows) {
+      expect(tr.querySelectorAll('th[scope="row"]')).toHaveLength(1);
+      expect(tr.querySelectorAll('td')).toHaveLength(2);
+    }
   });
 
   it('link sàn và mạng xã hội mở thẻ mới an toàn, đúng số link', () => {

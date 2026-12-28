@@ -4,6 +4,8 @@ import type { GameProfile } from '@tubutree/app-core/api/game';
 import type { CheckInStatusResponse } from '@tubutree/app-core/api/loyalty';
 import { render, type Rendered } from '@/test-utils/dom';
 
+vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'guest' }));
+
 import { CheckInStreak } from './checkin-streak';
 import { GameLoginGate } from './game-states';
 import { GardenDayActions } from './garden-day-actions';

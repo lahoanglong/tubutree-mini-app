@@ -31,6 +31,8 @@ export const SHELVES: readonly ShelfSpec[] = [
   // "Xem tất cả" của Combo tiết kiệm mở trang Bộ quà tặng (đủ 8 combo); Trang chủ web chưa đọc lối này (khối Trang chủ web giữ nguyên HTML).
   { id: 'home.combos', screen: 'home', intent: 'mua nhiều tiết kiệm', layout: 'rail', maxItems: 4, minItems: 2, dedupeRank: 3, seeAllRoute: '/gift-combos' },
   { id: 'home.bestSellers', screen: 'home', intent: 'xã hội chứng thực', layout: 'rail', maxItems: 8, minItems: 3, dedupeRank: 4, seeAllRoute: '/best-sellers' },
+  // Kệ can 10L và Refill, ngay dưới dải Fuwa3e (web) hay ngay trên lưới Gợi ý (Mini). Món và thứ tự do API quyết; `minItems` đếm món còn hàng.
+  { id: 'home.refill', screen: 'home', intent: 'mua can lớn để châm lại', layout: 'rail', maxItems: 6, minItems: 4, dedupeRank: null, seeAllRoute: '/browse' },
   // Lưới Gợi ý cuối Trang chủ: trần cứng `SUGGEST_HOME_CAP` (không cuộn vô tận), hết thì nút "Khám phá tất cả" sang /browse.
   { id: 'home.suggest', screen: 'home', intent: 'khám phá', layout: 'feed', maxItems: SUGGEST_HOME_CAP, minItems: 4, dedupeRank: 6, seeAllRoute: '/browse' },
 

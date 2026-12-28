@@ -350,6 +350,27 @@ describe('Chọn Chuẩn Xanh (web)', () => {
   });
 });
 
+describe('Chọn Chuẩn Xanh: lỗi và tạm nghỉ có hình, một câu, một nút', () => {
+  it('cờ tắt: hình và nút đặc về Vườn Xanh', async () => {
+    mocks.get.mockRejectedValue({ status: 404, code: 'GAME_DISABLED' });
+    mounted = render(<MatcherFlow />);
+    await waitFor(() => expect(q('matcher-off')).not.toBeNull());
+    expect(q('matcher-off')!.querySelector('svg')).not.toBeNull();
+    click(q('matcher-off')!.querySelector<HTMLElement>('button.zaui-btn-primary'));
+    expect(mocks.push).toHaveBeenCalledWith('/vuon-xanh');
+  });
+
+  it('không tải được câu hỏi: khối lỗi chung (hình + một nút đặc)', async () => {
+    mocks.get.mockRejectedValue(new Error('mất mạng'));
+    mounted = render(<MatcherFlow />);
+    await waitFor(() => expect(q('matcher-load-error')).not.toBeNull());
+    const box = q('matcher-load-error')!;
+    expect(box.querySelector('[role="alert"] svg')).not.toBeNull();
+    expect(box.textContent).toContain(matcherCopy('error.load'));
+    expect(box.querySelectorAll('button')).toHaveLength(1);
+  });
+});
+
 describe('Lối vào Chọn Chuẩn Xanh', () => {
   it('cờ bật: một dòng chữ kèm from; cờ tắt: không vẽ gì', async () => {
     mounted = render(<MatcherEntryLink from="empty_cart" />);

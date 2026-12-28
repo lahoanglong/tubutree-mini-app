@@ -11,7 +11,7 @@ import { Card } from './card';
 import { Heading, Text } from './text';
 
 /** Thẻ mời đăng nhập ở khối cần tài khoản. Đã đăng nhập, đang khôi phục phiên hay mất mạng (`loading`, `unavailable`) thì không vẽ: người đó có thể đang có phiên. */
-export function GuestLinkCard({ title, body, cta }: { title: string; body: string; cta: string }) {
+export function GuestLinkCard({ title, body, cta, returnTo }: { title: string; body: string; cta: string; returnTo?: string }) {
   const phase = useAuthPhase();
   const pathname = usePathname();
   if (phase !== 'guest') return null;
@@ -25,7 +25,7 @@ export function GuestLinkCard({ title, body, cta }: { title: string; body: strin
           {body}
         </Text>
         <div style={{ marginTop: 12 }}>
-          <Link href={loginHref(pathname)} className={ui.btnPrimary}>
+          <Link href={loginHref(returnTo ?? pathname)} className={ui.btnPrimary}>
             {cta}
           </Link>
         </div>

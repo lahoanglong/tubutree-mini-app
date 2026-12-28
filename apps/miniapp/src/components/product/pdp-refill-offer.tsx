@@ -3,6 +3,7 @@ import type { PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { trackEvent } from '../../services/analytics';
 import { Button } from '../ui/button';
+import { ThumbLine } from '../ui/product-thumb';
 import '../../css/refill-offer.css';
 
 export interface PdpRefillOfferProps {
@@ -28,6 +29,8 @@ export interface PdpRefillOfferProps {
    * Dòng nói chai được thay và giá gói để khách thêm không mù; số tiết kiệm, số chai thay và lối mở trang gói nằm ở trang chi tiết chai. Không đặt thì thẻ đầy đủ như trước.
    */
   compactLine?: { bottle: string; price: string };
+  /** Trang Tiết kiệm với Refill: ảnh chai bên trái, nút xuống hàng dưới để tên chiếm hết bề ngang. Không truyền (trang sản phẩm) thì thẻ không ảnh. */
+  thumbnail?: string | null;
 }
 
 /**
@@ -35,42 +38,62 @@ export interface PdpRefillOfferProps {
  * Trái: "Chọn túi Refill 10L tiết kiệm 470.000đ (~34%)" và "Thay thế 20 chai nhựa · 890.000đ" (chạm mở trang gói). Phải: "+ Thêm" 44px thêm gói vào giỏ
  * một chạm. Nút mua chính của trang vẫn là "Thêm vào giỏ" của chai.
  */
-export function PdpRefillOffer({ view, busy, blocked, onAdd, onOpen, surface = 'pdp', trackShown = true, compactLine }: PdpRefillOfferProps) {
+export function PdpRefillOffer({ view, busy, blocked, onAdd, onOpen, surface = 'pdp', trackShown = true, compactLine, thumbnail }: PdpRefillOfferProps) {
   const id = view.productId;
   useEffect(() => {
     if (trackShown && surface !== 'landing') trackEvent('refill_swap_shown', 'miniapp', { surface });
   }, [id, surface, trackShown]);
+  const pictured = thumbnail !== undefined;
+  const price = compactLine && (
+    <span className="tubu-refill-offer-price" data-testid="pdp-refill-line-price">{compactLine.price}</span>
+  );
+  const main = compactLine !== undefined ? (
+    <p data-testid="pdp-refill-line" className="tubu-refill-offer-main tubu-hit-44" style={{ margin: 0 }}>
+      <span className="tubu-refill-offer-title" data-testid="pdp-refill-line-bottle">{compactLine.bottle}</span>
+      {!pictured && price}
+    </p>
+  ) : (
+    <button type="button" data-testid="pdp-refill-open" className="tubu-refill-offer-main tubu-hit-44" onClick={() => onOpen(view.slug)}>
+      <span className="tubu-refill-offer-title">{view.title}</span>
+      <span className="tubu-refill-offer-meta">{view.meta}</span>
+      {view.note ? (
+        <span className="tubu-refill-offer-meta" data-testid="pdp-refill-note" id={`pdp-refill-note-${view.variationId}`}>
+          {view.note}
+        </span>
+      ) : null}
+    </button>
+  );
+  const add = (
+    <Button
+      variant="secondary"
+      className="tubu-refill-offer-add"
+      data-testid="pdp-refill-add"
+      aria-label={view.addAria}
+      aria-describedby={view.note && compactLine === undefined ? `pdp-refill-note-${view.variationId}` : undefined}
+      aria-disabled={blocked || undefined}
+      loading={busy}
+      onPress={() => onAdd(view)}
+    >
+      {fillCopy('freeship.add')}
+    </Button>
+  );
   return (
     <div data-testid="pdp-refill" className="tubu-refill-offer">
       <div className="tubu-refill-offer-card">
-        {compactLine !== undefined ? (
-          <p data-testid="pdp-refill-line" className="tubu-refill-offer-main tubu-refill-offer-line tubu-hit-44" style={{ margin: 0 }}>
-            <span className="tubu-refill-offer-title tubu-refill-offer-bottle" data-testid="pdp-refill-line-bottle">{compactLine.bottle}</span>
-            <span className="tubu-refill-offer-price" data-testid="pdp-refill-line-price">{compactLine.price}</span>
-          </p>
+        {pictured ? (
+          <ThumbLine src={thumbnail} className="tubu-refill-offer-body">
+            {main}
+            <div className="tubu-refill-offer-foot">
+              {price}
+              {add}
+            </div>
+          </ThumbLine>
         ) : (
-          <button type="button" data-testid="pdp-refill-open" className="tubu-refill-offer-main tubu-hit-44" onClick={() => onOpen(view.slug)}>
-            <span className="tubu-refill-offer-title">{view.title}</span>
-            <span className="tubu-refill-offer-meta">{view.meta}</span>
-            {view.note ? (
-              <span className="tubu-refill-offer-meta" data-testid="pdp-refill-note" id={`pdp-refill-note-${view.variationId}`}>
-                {view.note}
-              </span>
-            ) : null}
-          </button>
+          <>
+            {main}
+            {add}
+          </>
         )}
-        <Button
-          variant="secondary"
-          className="tubu-refill-offer-add"
-          data-testid="pdp-refill-add"
-          aria-label={view.addAria}
-          aria-describedby={view.note && compactLine === undefined ? `pdp-refill-note-${view.variationId}` : undefined}
-          aria-disabled={blocked || undefined}
-          loading={busy}
-          onPress={() => onAdd(view)}
-        >
-          {fillCopy('freeship.add')}
-        </Button>
       </div>
     </div>
   );

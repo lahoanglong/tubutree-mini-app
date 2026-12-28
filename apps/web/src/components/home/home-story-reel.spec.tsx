@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BestSellersPage } from '@tubutree/app-core/api/browse';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { newTestClient } from '@/test-utils/render-hook';
 import { captureUnhandledRejections } from '@/test-utils/unhandled';
@@ -12,6 +13,8 @@ import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
 
 // Lớp mạng (apiFetch) là bản giả; core-http, query và quick-add là bản THẬT để Reel đi đúng đường thêm giỏ nhanh của web.
 const net = vi.hoisted(() => ({ apiFetch: vi.fn(), push: vi.fn(), phase: 'authenticated' as 'authenticated' | 'guest', guestCart: false }));
+// Món giả có slug tự đặt: coi như món nào cũng có câu chuyện (danh sách slug thật có spec ở app-core).
+vi.mock('@tubutree/app-core/commerce/story-slugs', () => ({ hasStorySlug: () => true }));
 vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/client-api')>()), apiFetch: net.apiFetch }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => net.phase, useAuthRestoring: () => false }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, status: 'authenticated', initialized: true }) }));
@@ -36,7 +39,7 @@ const PAGE = (cards: unknown[]): BestSellersPage => ({ data: cards, meta: { page
 const CARDS = [card('a'), card('b'), card('c'), card('d')];
 const detail = (slug: string, over: Record<string, unknown> = {}) => ({
   id: slug, slug, brand: 'Tubu', name: `Món ${slug}`, shortDesc: null, description: 'Mô tả', images: [], thumbnail: null, basePrice: 50000, salePrice: null,
-  certifications: [], ingredients: null, storyConfig: null,
+  certifications: [], ingredients: null, storyConfig: fivePartStory(),
   variations: [{ id: `v-${slug}`, sku: slug, name: 'Mặc định', attributes: {}, retailPrice: 50000, salePrice: null, stock: 5 }], ...over,
 });
 const CART = { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 500000, itemCount: 0 };
@@ -250,6 +253,15 @@ describe('HomeStoryReel (web)', () => {
     expect(q('product-story')).toBeNull();
     const alert = mounted!.container.querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain('Chưa mở được câu chuyện. Bạn thử lại nhé.');
+  });
+
+  it('câu chuyện của món thiếu phần: nhảy sang món kế như khi bị tắt, không mở khung nửa vời', async () => {
+    details.b = detail('b', { storyConfig: fivePartStory({ drop: 1 }) });
+    mount(<HomeStoryReel initialBestSellers={PAGE(CARDS)} />);
+    await flush(2);
+    click(rings()[1]!);
+    await flush(6);
+    expect(q('story-position')!.textContent).toBe('3/4');
   });
 
   it('admin đã tắt câu chuyện của món: tự nhảy sang món kế; món cuối bị tắt thì đóng', async () => {

@@ -9,7 +9,7 @@ import { coreHttp } from '@/lib/core-http';
 import { ApiError } from '@/lib/client-api';
 import { formatVnd } from '@/lib/format-vnd';
 import { loginHref } from '@/lib/return-to';
-import { FlowerThumb } from '@/app/hoa-tuoi/flower-thumb';
+import { FlowerGrid } from '@/app/hoa-tuoi/flower-grid';
 import { FLOWER_CARD_EVENT } from './flower-draft';
 import './flower-zone.css';
 
@@ -125,17 +125,7 @@ export function FlowerConcierge({ occasions }: { occasions: readonly ConciergeOc
             <p className="fz-empty">{fillLazyCopy('concierge.flowerEmpty')}</p>
           ) : (
             <>
-              <ul className="fz-grid">
-                {picks.products.map((p) => (
-                  <li key={p.id}>
-                    <Link className="fz-card" href={`/san-pham/${p.slug}`}>
-                      <div className="fz-frame">{p.thumbnail && <FlowerThumb src={p.thumbnail} alt={p.name} />}</div>
-                      <h3 className="fz-name">{p.name}</h3>
-                      <span className="fz-price">{formatVnd(p.price)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <FlowerGrid className="mt-3" products={picks.products.map((p) => ({ id: p.id, slug: p.slug, name: p.name, brand: '', thumbnail: p.thumbnail ?? null, basePrice: p.price, salePrice: null, isFeatured: false, inStock: true }))} />
               {picks.overBudget && <p role="note">{fillLazyCopy('concierge.flowerOver')}</p>}
             </>
           )}

@@ -10,6 +10,7 @@ import type { MerchPinDto, SaveMerchShelfDto } from './dto/merch-shelf.dto';
 import {
   BEST_SELLERS_SHELF,
   HOME_FEATURED_SHELF,
+  REFILL_SHELF,
   MERCH_SHELF_MAX_PINS,
   MERCH_SUGGEST_COUNT,
   type MerchShelfKey,
@@ -22,6 +23,7 @@ import {
   spreadPick,
 } from './merch-shelf';
 import { PIN_SELLABLE_WHERE } from './merch-shelf-reader';
+import { REFILL_PRODUCT_WHERE, isRefillProduct } from '../catalog/refill/refill-pairs';
 
 /** Dòng nhật ký admin (`user_admin_events`) của một lần lưu kệ: `fromValue`/`toValue` là id món theo thứ tự, `reason` là `shelf:<khoá>`. */
 export const MERCH_SHELF_EVENT_KIND = 'MERCH_SHELF';
@@ -97,6 +99,7 @@ const PIN_ROW_SELECT = { productId: true, position: true, startsAt: true, endsAt
 
 const HOME_LABEL = 'Gợi ý hôm nay (Trang chủ và Danh mục chưa lọc)';
 const BEST_LABEL = 'Bán chạy nhất (khi chưa đủ số bán)';
+const REFILL_LABEL = 'Kệ can 10L và Refill ở Trang chủ';
 const EMPTY_CATEGORY_LIMIT = 30;
 
 const nonEmpty = (s: string | null | undefined) => Boolean(s && s.trim());
@@ -127,6 +130,7 @@ export class MerchShelvesService {
     const shelves: MerchShelfSummary[] = [
       { key: HOME_FEATURED_SHELF, label: HOME_LABEL, kind: 'home', pinCount: countOf.get(HOME_FEATURED_SHELF) ?? 0 },
       { key: BEST_SELLERS_SHELF, label: BEST_LABEL, kind: 'best_sellers', pinCount: countOf.get(BEST_SELLERS_SHELF) ?? 0 },
+      { key: REFILL_SHELF, label: REFILL_LABEL, kind: 'home', pinCount: countOf.get(REFILL_SHELF) ?? 0 },
       ...categories.map((c) => {
         const key = categoryShelfKey(c.slug);
         return { key, label: `Đầu danh mục: ${c.name}`, kind: 'category' as const, pinCount: countOf.get(key) ?? 0 };
@@ -144,6 +148,7 @@ export class MerchShelvesService {
     const views = await this.productViews(
       rows.map((r) => r.productId),
       shelf.scope,
+      shelf.key,
     );
     const now = new Date();
     const pins: MerchPinView[] = [];
@@ -164,8 +169,8 @@ export class MerchShelvesService {
 
   /** Một món vừa chọn ở bộ chọn sản phẩm: cảnh báo và thẻ xem trước theo kệ đang xếp, trước khi lưu. */
   async product(productId: string, rawKey?: string): Promise<MerchProductView> {
-    const scope = rawKey ? (await this.resolveShelf(rawKey)).scope : null;
-    const view = (await this.productViews([productId], scope)).get(productId);
+    const shelf = rawKey ? await this.resolveShelf(rawKey) : null;
+    const view = (await this.productViews([productId], shelf?.scope ?? null, shelf?.key)).get(productId);
     if (!view) throw new NotFoundException({ statusCode: 404, error: 'Not Found', code: 'PRODUCT_NOT_FOUND', message: 'Không tìm thấy sản phẩm.' });
     return view;
   }
@@ -237,7 +242,7 @@ export class MerchShelvesService {
         ...PIN_SELLABLE_WHERE,
         NOT: PARTNER_GOODS_WHERE,
         images: { isEmpty: false },
-        categoryIds: shelf.scope ? { hasSome: shelf.scope } : { isEmpty: false },
+        ...(shelf.key === REFILL_SHELF ? { AND: [REFILL_PRODUCT_WHERE] } : { categoryIds: shelf.scope ? { hasSome: shelf.scope } : { isEmpty: false } }),
         ...(skip.length > 0 ? { id: { notIn: skip } } : {}),
       },
       orderBy: [{ soldApp30d: 'desc' }, { soldApp: 'desc' }, { soldExternal: 'desc' }, { isFeatured: 'desc' }, { reviewCount: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
@@ -251,6 +256,7 @@ export class MerchShelvesService {
     const views = await this.productViews(
       picked.map((p) => p.id),
       shelf.scope,
+      shelf.key,
     );
     return { items: picked.map((p) => views.get(p.id)).filter((v): v is MerchProductView => Boolean(v)) };
   }
@@ -288,6 +294,7 @@ export class MerchShelvesService {
     if (!parsed) throw badRequest('SHELF_KEY_INVALID', 'Kệ không hợp lệ.');
     if (parsed.key === HOME_FEATURED_SHELF) return { key: parsed.key, label: HOME_LABEL, kind: 'home', scope: null };
     if (parsed.key === BEST_SELLERS_SHELF) return { key: parsed.key, label: BEST_LABEL, kind: 'best_sellers', scope: null };
+    if (parsed.key === REFILL_SHELF) return { key: parsed.key, label: REFILL_LABEL, kind: 'home', scope: null };
     const flat = await this.catalog.categoriesFlat();
     const category = flat.find((c) => c.slug === parsed.categorySlug);
     if (!category) throw new NotFoundException({ statusCode: 404, error: 'Not Found', code: 'SHELF_CATEGORY_NOT_FOUND', message: 'Danh mục của kệ này không còn.' });
@@ -299,7 +306,7 @@ export class MerchShelvesService {
     };
   }
 
-  private async productViews(ids: readonly string[], scope: readonly string[] | null): Promise<Map<string, MerchProductView>> {
+  private async productViews(ids: readonly string[], scope: readonly string[] | null, shelfKey?: string): Promise<Map<string, MerchProductView>> {
     if (ids.length === 0) return new Map();
     const [products, cards] = await Promise.all([
       this.prisma.product.findMany({ where: { id: { in: [...ids] } }, select: READINESS_SELECT }),
@@ -322,7 +329,7 @@ export class MerchShelvesService {
             hasImage: hasImage(p),
             hasShortDesc: nonEmpty(p.shortDesc),
             hasCategory: p.categoryIds.length > 0,
-            inCategory: inScope ? p.categoryIds.some((id) => inScope.has(id)) : undefined,
+            inCategory: shelfKey === REFILL_SHELF ? isRefillProduct(p) : inScope ? p.categoryIds.some((id) => inScope.has(id)) : undefined,
           }),
           card: cardOf.get(p.id) ?? null,
         },

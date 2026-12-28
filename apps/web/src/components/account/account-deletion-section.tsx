@@ -143,7 +143,7 @@ export function AccountDeletionSection() {
             del.reset();
             setConfirming(true);
           }}
-          className={`${ui.btnSecondary} w-full text-danger-fg max-md:border-transparent max-md:bg-transparent max-md:text-[color:var(--color-text-danger)] max-md:shadow-none`}
+          className={`${ui.btnSecondary} w-full !text-[color:var(--color-text-danger)] max-md:border-transparent max-md:bg-transparent max-md:shadow-none`}
         >
           Xoá tài khoản
         </button>

@@ -58,6 +58,7 @@ vi.mock('../components/home/home-below', async () => {
   return {
     CommunityPreview: () => null,
     SuggestFeed: () => null,
+    RefillRail: () => null,
     HomeStories: () => null,
     HomeScrollRestoration: () => null,
     HomeSeasonSlot: () => null,

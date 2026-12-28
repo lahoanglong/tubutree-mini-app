@@ -123,7 +123,8 @@ test.describe('Web khách: bộ chọn số lượng không lộ tồn trên 20 
     await page.goto(`/san-pham/${p!.slug}`);
 
     const plus = page.locator('[data-section="pdp-quantity"]').getByRole('button', { name: 'Tăng số lượng' });
-    await expect(page.getByTestId('pdp-stock-label')).toHaveText(/^Còn hàng/, { timeout: 30_000 });
+    await expect(plus).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('pdp-low-stock')).toHaveCount(0);
     for (let i = 0; i < 25; i++) await plus.click();
     await expect(plus.locator('..')).toContainText('26');
     await expect(plus).toHaveAttribute('aria-disabled', 'false');

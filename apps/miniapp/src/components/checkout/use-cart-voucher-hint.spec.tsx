@@ -159,6 +159,26 @@ describe('useCartVoucherHint (Mini)', () => {
     await waitFor(() => expect(qc.isMutating({ mutationKey: COUPON_CHANGE_KEY })).toBe(0));
   });
 
+  it('lệnh từ tấm chọn mã còn đang gửi: "Áp dụng" ở hàng mã chưa gửi lệnh thứ hai, xong thì gửi được', async () => {
+    h.previews.mockReturnValue({ wallet: [coupon('GIAM45')], previews: [usable('GIAM45', 45_000)] });
+    h.apply.mockResolvedValue({ items: [], couponCode: 'GIAM45' });
+    let finish: () => void = () => undefined;
+    const fromSheet = new Promise<void>((r) => { finish = r; });
+    const { result, qc } = setup();
+    let sent: Promise<void> = Promise.resolve();
+    act(() => {
+      sent = qc.getMutationCache().build(qc, { mutationKey: COUPON_CHANGE_KEY, mutationFn: () => fromSheet }).execute(undefined);
+    });
+    await act(async () => result.current.apply('GIAM45'));
+    expect(h.apply).not.toHaveBeenCalled();
+    await act(async () => {
+      finish();
+      await sent;
+    });
+    await act(async () => result.current.apply('GIAM45'));
+    expect(h.apply).toHaveBeenCalledTimes(1);
+  });
+
   describe('khoá chạm đúp đồng bộ (W81A)', () => {
     const pending = <T,>() => {
       let resolve!: (v: T) => void;

@@ -150,7 +150,6 @@ const LOGIN_LABELS = [
   'Đăng nhập để đổi',
   'Đăng nhập để đăng ký Đại lý',
   'Đăng nhập để đăng ký CTV',
-  'Đăng nhập để bắt đầu trồng cây',
   'Đăng nhập',
 ];
 

@@ -11,6 +11,7 @@ import {
   MARKETPLACE_CLAIM_COPY as COPY,
   MARKETPLACE_CLAIM_WEB_COPY as WEB,
   PHONE_CONFIRM_COPY,
+  claimChannelLabel,
   claimDetail,
   claimStateView,
   marketplaceChannelName,
@@ -255,7 +256,7 @@ function HistoryList({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Text variant="label" as="div">
-                        {item.channel ?? COPY.channelFallback}
+                        {claimChannelLabel(item.channel)}
                       </Text>
                       <Text variant="caption" tone="tertiary" as="div">
                         {item.maskedCode}

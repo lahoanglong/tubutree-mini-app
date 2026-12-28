@@ -56,7 +56,7 @@ import { SessionUnavailable } from '../components/ui/auth-gate';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import { ErrorState } from '../components/ui/empty-state';
+import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { Checkbox } from '../components/ui/form';
 import { PageHeader } from '../components/ui/page-header';
 import { WasteItemThumb } from '../components/waste-item-thumb';
@@ -162,6 +162,8 @@ interface WasteItemStepProps {
   onFullRules: () => void;
 }
 
+export const hasVisibleWasteItems = (items: readonly WasteMeItemDTO[]) => items.some((i) => i.status !== 'HIDDEN');
+
 /**
  * Bước chọn món: mỗi thẻ chỉ còn hình, tên, tỉ lệ đổi và bộ đếm (UAT iPhone); điều kiện nhận (chuẩn bị, chỉ kho nhận, trần tháng/ngày) nằm trong
  * một sheet "ⓘ Thể lệ" ở đầu danh sách. Dòng trạng thái (còn bao nhiêu trong tháng, trần hôm nay) vẫn ở thẻ vì nó giải thích bộ đếm bị chặn.
@@ -170,6 +172,10 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
   const sorted = useMemo(() => items.filter((i) => i.status !== 'HIDDEN').sort((a, b) => a.sortOrder - b.sortOrder), [items]);
   const notes = useMemo(() => itemRuleNotes(sorted), [sorted]);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const navigate = useNavigate();
+  if (!hasVisibleWasteItems(items)) {
+    return <EmptyState art="leaf" heading="Chưa có món nào đang nhận" ctaLabel="Về trang Đổi rác" onCta={() => navigate('/recycle', { replace: true })} />;
+  }
   return (
     <div style={{ ...COLUMN, gap: 12 }}>
       {notes.length > 0 && (
@@ -649,14 +655,16 @@ export default function RecycleNewPage() {
     return shell(
       <WasteItemStep items={me.items} lines={draft.lines} onChange={onChange} onFullRules={openRules} />,
       subtitle,
-      <StickyActionBar
-        summary={summary}
-        primary={
-          <Button fullWidth disabled={lineInputs.length === 0 || !!capBlock || previewStale} onPress={next}>
-            Tiếp tục
-          </Button>
-        }
-      />,
+      hasVisibleWasteItems(me.items) ? (
+        <StickyActionBar
+          summary={summary}
+          primary={
+            <Button fullWidth disabled={lineInputs.length === 0 || !!capBlock || previewStale} onPress={next}>
+              Tiếp tục
+            </Button>
+          }
+        />
+      ) : undefined,
     );
   }
 

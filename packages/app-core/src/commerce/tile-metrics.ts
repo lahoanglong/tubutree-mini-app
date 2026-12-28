@@ -12,10 +12,8 @@ export const TILE_METRICS = {
   label: 22,
   /** Tên 2 dòng body-sm. */
   name: 44,
-  /** Tên 2 dòng caption (thẻ hẹp rail-sm). */
+  /** Tên 2 dòng caption (thẻ hẹp rail-sm và thẻ Giờ vàng: một dòng thì tên chỉ còn vài chữ). */
   nameCaption: 40,
-  /** Tên 1 dòng caption: thẻ Giờ vàng ở Trang chủ chỉ có chỗ cho một dòng (thiết kế Q11), nên cắt "…" thay vì cao thêm 20px. */
-  nameFlash: 20,
   gap: 4,
   /** Khoảng giữa hàng giá và meta. */
   metaGap: 2,
@@ -63,6 +61,6 @@ export function tileBodyHeight(variant: CardVariant, o: TileBodyOptions = {}): n
     case 'rail-sm':
       return M.inset + M.nameCaption + M.gap + M.price + M.compare + M.inset + extra;
     case 'flash':
-      return M.inset + M.nameFlash + M.gap + M.price + M.compare + M.inset + extra;
+      return M.inset + M.nameCaption + M.gap + M.price + M.compare + M.inset + extra;
   }
 }

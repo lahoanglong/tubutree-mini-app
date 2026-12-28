@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import { REEL_SEEN_KEY } from '@tubutree/app-core/commerce/story-reel';
+
+// Món giả có slug tự đặt: coi như món nào cũng có câu chuyện (danh sách slug thật có spec ở app-core).
+vi.mock('@tubutree/app-core/commerce/story-slugs', () => ({ hasStorySlug: () => true }));
 
 const mocks = vi.hoisted(() => ({
   fetchProducts: vi.fn(),
@@ -76,6 +80,7 @@ const detail = (n: number, variations = [variation(`v${n}`)], over: Record<strin
   salePrice: null,
   certifications: [],
   ingredients: null,
+  storyConfig: fivePartStory(),
   variations,
   ...over,
 });
@@ -244,16 +249,19 @@ describe('HomeStoryReel: mở Reel', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('Admin đã tắt câu chuyện của món: nhảy thẳng sang món kế, không dựng kịch bản dự phòng', async () => {
+  it.each([
+    ['Admin đã tắt câu chuyện', { version: 1, enabled: false, scenes: [] }],
+    ['câu chuyện thiếu phần', fivePartStory({ drop: 1 })],
+  ])('%s của món: nhảy thẳng sang món kế, không mở khung nửa vời', async (_name, storyConfig) => {
     mocks.fetchProduct.mockImplementation(async (slug: string) => {
       const n = Number(slug.split('-')[1]);
-      return detail(n, [variation(`v${n}`)], n === 2 ? { storyConfig: { version: 1, enabled: false, scenes: [] } } : {});
+      return detail(n, [variation(`v${n}`)], n === 2 ? { storyConfig } : {});
     });
     renderHost();
     await screen.findAllByTestId('story-reel-item');
     fireEvent.click(ring(2));
     await waitFor(() => expect(screen.getByTestId('story-position')).toHaveTextContent('3/4'));
-    expect(screen.queryByText('Món Tubu Tree chọn')).toBeInTheDocument();
+    expect(screen.getAllByTestId('story-step-card')).toHaveLength(5);
   });
 
   it('món cuối dải bị tắt câu chuyện: đóng khung (không còn món kế để nhảy)', async () => {

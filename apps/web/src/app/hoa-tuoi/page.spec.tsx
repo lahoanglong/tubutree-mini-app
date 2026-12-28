@@ -7,6 +7,7 @@ import { render as renderInto, type Rendered } from '@/test-utils/dom';
 const mocks = vi.hoisted(() => ({ get: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.get }) }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('@/components/catalog/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('@/components/zone/zone-search-results', () => ({ ZoneSearchResults: (p: { q: string; storefront: string; base: string; zone: string }) => <i data-search-results="" data-q={p.q} data-storefront={p.storefront} data-base={p.base} data-zone={p.zone} /> }));
 
 import FlowerZonePage, { generateMetadata } from './page';
@@ -310,9 +311,11 @@ describe('FlowerZoneView', () => {
     const { container } = render(<FlowerZoneView products={[PRODUCT]} />);
     expect(container.textContent).toContain('Giao bởi La Vie Est Belle - Flower & Gift');
     expect(container.querySelectorAll('h1')).toHaveLength(1);
-    expect(container.querySelectorAll('[data-testid="flower-partner-badge"]').length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('.fz-grid [data-testid="flower-partner-badge"]')).toBeNull();
+    expect(container.querySelector('.fz-grid')!.textContent).not.toContain('Giao bởi');
     expect(container.querySelector('a[href="/san-pham/lveb-rose"]')).not.toBeNull();
-    expect(container.querySelector('img')?.getAttribute('alt')).toBe('Ceryneian Stem');
+    // Ảnh thẻ là trang trí (alt rỗng): tên món là chữ của liên kết.
+    expect(container.querySelector('.fz-grid a')!.textContent).toBe('Ceryneian Stem');
     expect(container.textContent).toContain('6.000.000');
   });
 

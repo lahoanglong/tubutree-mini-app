@@ -4,16 +4,15 @@ import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import { Leaf, ListChecks, Package } from 'lucide-react';
 import { wasteCollectCopy, wasteGuestCopy, wasteRulesSheetCopy, wasteStepStrip, type WasteStepKind } from '@tubutree/app-core/waste-copy';
-import { wasteCollectStripText, type WasteCollectGuide } from '@tubutree/app-core/waste-collect-guide';
+import type { WasteCollectGuide } from '@tubutree/app-core/waste-collect-guide';
 import { Sheet } from '@/components/ui/sheet';
 import { miniBtnSecondary } from '@/components/loyalty/mini-surface';
 
 const STEP_ICON: Record<WasteStepKind, LucideIcon> = { pick: ListChecks, deliver: Package, points: Leaf };
 
 /** Dải 3 bước có biểu tượng của màn Đổi rác (bản web của Mini `WasteStepStrip`, cùng lớp CSS ở waste-steps.css). */
-export function WasteStepStrip({ flags, guide }: { flags: { dropoff: boolean; mailin: boolean }; guide?: WasteCollectGuide }) {
-  const collect = guide ? wasteCollectStripText(guide) : null;
-  const strip = (
+export function WasteStepStrip({ flags }: { flags: { dropoff: boolean; mailin: boolean } }) {
+  return (
     <ol className="tubu-waste-steps" aria-label={wasteRulesSheetCopy.stripLabel} data-testid="waste-step-strip">
       {wasteStepStrip(flags).map((s, i) => {
         const StepIcon = STEP_ICON[s.kind];
@@ -28,17 +27,6 @@ export function WasteStepStrip({ flags, guide }: { flags: { dropoff: boolean; ma
         );
       })}
     </ol>
-  );
-  // Cờ `waste.collect_guide_enabled` tắt (không có `guide`): đúng dải cũ, không thêm phần tử nào.
-  if (!collect) return strip;
-  return (
-    <>
-      {strip}
-      <p className="mt-2 text-xs text-stone-600" data-testid="waste-collect-line">
-        <span className="font-semibold text-stone-900">{wasteCollectCopy.stripLead}</span>
-        {`: ${collect}`}
-      </p>
-    </>
   );
 }
 

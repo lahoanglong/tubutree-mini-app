@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
  * Cùng cách quét với img-fallback-guard.spec.ts của phần hướng khách (W139). `onError` chỉ dùng được trong file `'use client'`.
  */
 const EXEMPT: Record<string, string> = {
-  'components/admin/story-roi-cutout.tsx': 'xem trước data URL do máy chủ trả để khoanh vùng, không có URL ngoài để lỗi',
   'components/admin/dealer-app-image.tsx': 'blob URL do trình duyệt tạo sau khi tải ảnh hồ sơ có xác thực; lỗi tải đã báo bằng chữ',
   'components/admin/admin-image.tsx': 'nhánh blob URL ảnh có xác thực (lỗi tải đã báo "Không tải được ảnh"); nhánh URL trực tiếp đã có onError',
   'components/admin/payroll-admin-tab.tsx': 'mã QR chuyển khoản: ẩn đi là mất mã để quét, để trình duyệt báo ảnh gãy cho kế toán thấy',

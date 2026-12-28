@@ -6,7 +6,7 @@ import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { useInfiniteQuery, useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query';
 import type { WalletTxnPage as CoreWalletTxnPage } from '@tubutree/app-core/api/wallet';
 import { walletCopy } from '@tubutree/app-core/account-copy';
-import { CheckCircle2, ChevronRight, Clock, History, Leaf, ShoppingBag, Wallet, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Clock, History, Leaf, ShoppingBag, type LucideIcon } from 'lucide-react';
 import { loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
 import { walletQuery, walletTransactionsQuery } from '@tubutree/app-core/queries/wallet';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
@@ -61,28 +61,28 @@ export default function WalletPage() {
 
   if (phase === 'loading') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <AuthLoading />
       </LedgerShell>
     );
   }
   if (phase === 'unavailable') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <SessionUnavailable />
       </LedgerShell>
     );
   }
   if (phase === 'guest') {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <LoginRequired message="Đăng nhập để xem Ví Tubu của bạn." returnTo="/tai-khoan/vi-tubu" />
       </LedgerShell>
     );
   }
   if (walletQ.isLoading) {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <div className="space-y-3">
           <Skeleton height={140} />
           <Skeleton height={110} />
@@ -93,7 +93,7 @@ export default function WalletPage() {
   }
   if (!w) {
     return (
-      <LedgerShell title={TITLE} wide>
+      <LedgerShell title={TITLE}>
         <ErrorState message={errText(walletQ.error)} onRetry={() => walletQ.refetch()} />
       </LedgerShell>
     );
@@ -105,12 +105,12 @@ export default function WalletPage() {
   const ctvLinkable = w.commissionApproved > 0 && isWebRouteReady('/ctv');
   const ctvPendingLinkable = w.commissionPending > 0 && isWebRouteReady('/ctv');
   const points = loyalty ? pointsSummary(loyalty) : null;
-  // Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu thay cho câu chung chung và khối Mẹo (trùng ý).
+  // Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu thay cho câu chung chung.
   const walletEmpty = w.walletBalance === 0 && txQ.isSuccess && (txQ.data?.pages[0]?.data.length ?? 0) === 0;
   const tierName = (loyalty?.tier as { name?: string } | null | undefined)?.name;
 
   return (
-    <LedgerShell title={TITLE} wide>
+    <LedgerShell title={TITLE}>
       {/* Dưới md hai cột "contents" để mọi khối xếp một cột theo thứ tự của Mini App (max-md:order-*); từ md giữ hai cột của máy tính. */}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <div className="max-md:contents md:flex md:flex-col md:gap-4">
@@ -150,7 +150,6 @@ export default function WalletPage() {
               </span>
               <ChevronRight className="h-4 w-4 flex-none text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             </Link>
-            <p className="mt-1.5 px-1 text-xs text-[color:var(--color-text-secondary)]">Tích từ mỗi đơn đã giao — đổi giảm giá cho đơn sau &amp; lên hạng thành viên.</p>
             {points?.convertedNote && (
               <p className="mt-0.5 px-1 text-xs text-[color:var(--color-text-secondary)]">
                 Điểm không hết hạn dùng trả đơn hàng tới 100% giá trị hàng và góp quỹ trồng cây. Không rút ra tiền.
@@ -187,14 +186,6 @@ export default function WalletPage() {
             </div>
           )}
 
-          {!walletEmpty && (
-            <div className="flex gap-2 rounded-card bg-promo-bg p-4 max-md:order-7">
-              <Wallet className="h-5 w-5 flex-none text-promo-fg" aria-hidden="true" />
-              <p className="text-xs text-promo-fg">
-                Mẹo: tiền hoàn đơn và hoa hồng CTV vào Ví Tubu, dùng <b>trả đơn sau</b> ở bước thanh toán.
-              </p>
-            </div>
-          )}
         </div>
 
         <div className="max-md:contents md:flex md:flex-col md:gap-4">

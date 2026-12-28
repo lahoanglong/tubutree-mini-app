@@ -7,7 +7,7 @@ const SRC = join(process.cwd(), 'src');
 const NEW_FLOW = /^(pages\/(recycle|rewards)[\w-]*|services\/waste-api|utils\/waste-labels|components\/waste-[\w-]+|components\/ui\/timeline)\.tsx?$/;
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const files = walk(SRC).map((f) => relative(SRC, f).split(sep).join('/')).filter((f) => NEW_FLOW.test(f) && !/\.spec\./.test(f));
-const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\bfrom '[^']*';/g, '');
 const textsOf = (s: string) => [
   ...[...s.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]!),
   ...[...s.matchAll(/>([^<>{}]+)</g)].map((m) => m[1]!),

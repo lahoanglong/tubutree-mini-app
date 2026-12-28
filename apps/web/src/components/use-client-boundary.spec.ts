@@ -15,7 +15,6 @@ const CLIENT_FILES = [
   'components/catalog/suggest-list.tsx',
   'components/community/post-card.tsx',
   'components/community/public-preview-list.tsx',
-  'components/mini/story-sprite.tsx',
   'components/support-chat/message-list.tsx',
 ] as const;
 

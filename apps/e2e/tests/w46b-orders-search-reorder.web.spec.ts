@@ -127,19 +127,17 @@ test.describe('Web khách: khối đơn ở Tài khoản — nút Mua lại', ()
     await signIn(page);
   });
 
-  test('1440px: chỉ đơn đã xong có "Mua lại" cao từ 44px, cạnh "Xem chi tiết"; bấm mở sheet đúng đơn, không tràn ngang', async ({ page, api }) => {
+  test('1440px: chỉ đơn đã xong có "Mua lại" cao từ 44px; bấm mở sheet đúng đơn, không tràn ngang', async ({ page, api }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     mockOrders(api);
     await page.goto('/tai-khoan');
-    await expect(page.locator('#orders-title')).toBeVisible({ timeout: 20_000 });
+    await expect(cards(page)).toHaveCount(2, { timeout: 20_000 });
 
-    const reorder = page.getByRole('button', { name: `Mua lại đơn ${DELIVERED_CODE}` });
+    const cardOf = (code: string) => cards(page).filter({ has: page.getByRole('link', { name: `Đơn ${code}`, exact: true }) });
+    const reorder = cardOf(DELIVERED_CODE).getByRole('button', { name: 'Mua lại' });
     await expect(reorder).toBeVisible();
-    await expect(page.getByRole('button', { name: `Mua lại đơn ${SHIPPING_CODE}` })).toHaveCount(0);
-    const b = (await reorder.boundingBox())!;
-    const detail = (await page.getByRole('link', { name: `Xem chi tiết đơn ${DELIVERED_CODE}` }).boundingBox())!;
-    expect(b.height, 'chiều cao nút Mua lại').toBeGreaterThanOrEqual(44);
-    expect(b.x).toBeGreaterThanOrEqual(detail.x + detail.width);
+    await expect(cardOf(SHIPPING_CODE).getByRole('button', { name: 'Mua lại' })).toHaveCount(0);
+    expect((await reorder.boundingBox())!.height, 'chiều cao nút Mua lại').toBeGreaterThanOrEqual(44);
     expect(await noHorizontalScroll(page)).toBe(true);
 
     await reorder.click();
@@ -154,7 +152,7 @@ test.describe('Web khách: khối đơn ở Tài khoản — nút Mua lại', ()
       await page.goto('/tai-khoan');
       // Đợi phần client của hub dựng xong (tên khách chỉ có sau khi phiên khôi phục) rồi mới kiểm khối đơn ẩn.
       await expect(page.getByText('Khách Mua Lại').first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator('#orders-title')).toBeHidden();
+      await expect(page.getByTestId('account-orders-section')).toBeHidden();
       expect(await noHorizontalScroll(page)).toBe(true);
     });
   }

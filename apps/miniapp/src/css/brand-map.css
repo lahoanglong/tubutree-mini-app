@@ -202,6 +202,22 @@
   }
 }
 
+.brandlist-summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.brandlist-summary::-webkit-details-marker {
+  display: none;
+}
+.brandlist[open] > .brandlist-summary > svg {
+  transform: rotate(180deg);
+}
+
 .brandcard {
   display: flex;
   align-items: flex-start;

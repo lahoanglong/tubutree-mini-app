@@ -23,6 +23,20 @@ export function pdpEtaText(
   return range ? fillCopy('pdp.eta', { range }) : null;
 }
 
+/** `pdpEtaText` tách đôi: dưới giá chỉ còn chỗ cho một hàng "Nhận …", giờ cắt đơn đứng ở mục Vận chuyển. */
+export function pdpEtaParts(
+  eta: ShippingEta | null | undefined,
+  kind: string | null | undefined,
+  inStock: boolean,
+  now?: Date,
+  schedule?: DeliverySchedule | null,
+): { short: string; cutoff: string | null } | null {
+  if (!inStock || kind !== 'TUBU') return null;
+  const range = schedule ? scheduleEtaLabel(schedule, null, now) : checkoutEtaLabel(eta, [kind], now);
+  if (!range) return null;
+  return { short: fillCopy('pdp.etaShort', { range }), cutoff: schedule ? fillCopy('pdp.etaCutoff', { time: schedule.cutoff }) : null };
+}
+
 /** Dòng giỏ đủ để tính phần còn thiếu: giỏ máy chủ (`CartLine`) và giỏ khách của web cùng dạng này. */
 export interface GapCartLine {
   variationId: string;

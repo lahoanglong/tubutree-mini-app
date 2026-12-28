@@ -1177,7 +1177,7 @@ describe('thống kê và hành trình gian hàng', () => {
 
   it('chưa có đơn: nhắn chia sẻ link; thống kê lỗi thì ẩn khối, không vỡ trang', async () => {
     live();
-    state.stats = { ...STATS, byProduct: [] };
+    state.stats = { ...STATS, orders7d: 0, orders30d: 0, byProduct: [] };
     const a = mount();
     await flush();
     expect(a.container.textContent).toContain('Chưa có đơn nào qua gian hàng');

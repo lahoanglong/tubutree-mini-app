@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -202,6 +204,13 @@ describe('RefillDealsPage (Mini App, tubu-w17-01)', () => {
 
 describe('RefillDealsPage: hàng gọn sau cờ catalog.refill_variant_ui_enabled (W369)', () => {
   const rows = () => screen.getAllByTestId('refill-landing-row');
+
+  it('thẻ gói rộng bằng hàng: bỏ đệm và nền trắng của dải ở trang món', async () => {
+    renderPage();
+    await screen.findAllByTestId('refill-landing-row');
+    for (const row of rows()) expect(row.closest('.tubu-refill-landing-list')).not.toBeNull();
+    expect(readFileSync(resolve(__dirname, '../css/refill-offer.css'), 'utf8')).toMatch(/\.tubu-refill-landing-list \.tubu-refill-offer \{ padding: 0; background: none; \}/);
+  });
 
   it('cờ tắt: hàng đầy đủ như trước (dòng "Thay cho", tiêu đề thẻ có số tiết kiệm, dòng phụ, nút mở trang gói)', async () => {
     renderPage();

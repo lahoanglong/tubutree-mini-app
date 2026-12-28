@@ -72,7 +72,7 @@ function fuwaCopy([type, size, tier, scent]: FuwaRow): ProductCopyFallback {
   );
 }
 
-/** Nước rửa chén Fuwa3e: ảnh 500ml và 3,8L ghi enzyme vỏ dứa lên men và hương dứa. Ảnh 100ml mang tiêu đề của hàng khác (bồn cầu) nên bản 100ml chỉ nói điều tên nêu. Có kịch bản riêng ở `LAUNCH_STORY_PRESETS` nên không nằm trong `FUWA3E_SKUS`. */
+/** Nước rửa chén Fuwa3e: ảnh 500ml và 3,8L ghi enzyme vỏ dứa lên men và hương dứa. Ảnh 100ml mang tiêu đề của hàng khác (bồn cầu) nên bản 100ml chỉ nói điều tên nêu. */
 const FUWA3E_DISH_WASH: Record<string, FuwaRow> = {
   'nuoc-rua-chen-fuwa3e-100ml': ['Nước rửa chén', '100ml', 0],
   'nuoc-rua-chen-fuwa3e-500ml': ['Nước rửa chén', '500ml', 2, 'Dứa'],

@@ -7,7 +7,7 @@ export interface HubLayoutProps {
   banner?: ReactNode;
   /** Dưới lg banner đứng TRÊN `aside` (lối vào vòng quay phải thấy ngay màn đầu); từ lg vị trí trong lưới không đổi. */
   bannerFirst?: boolean;
-  /** Khối liền dưới banner (Danh mục): dưới lg đứng giữa banner và `aside` khi `bannerFirst`, từ lg trải 12 cột ở hàng thứ hai. */
+  /** Khối liền dưới banner (Danh mục): dưới lg đứng giữa banner và `aside` khi `bannerFirst`, từ lg nằm cột trái ở hàng thứ hai, `aside` trải cả hai hàng để banner thấp hơn `aside` không để lại khoảng trống. */
   belowBanner?: ReactNode;
   /** Thẻ thành viên hoặc quà khách mới, cùng Việc cần làm. */
   aside: ReactNode;
@@ -30,7 +30,7 @@ export function HubLayout({ hero, banner, bannerFirst = false, belowBanner, asid
     </div>
   );
   return (
-    <div data-testid="hub-layout" className="contents lg:grid lg:grid-cols-12 lg:gap-6">
+    <div data-testid="hub-layout" className={`contents lg:grid lg:grid-cols-12 lg:gap-6${present(belowBanner) ? ' lg:grid-rows-[auto_1fr]' : ''}`}>
       {/* `hero` đứng đầu DOM nhưng ẩn dưới md nên điện thoại vẫn đúng thứ tự Mini (không có khối này); ở md–lg nó nằm trên `aside`, từ lg đứng cột đầu cùng hàng. */}
       {hasHero && (
         <div data-hub-part="hero" className="hidden md:block lg:col-span-8 lg:col-start-1 lg:row-start-1">
@@ -39,11 +39,11 @@ export function HubLayout({ hero, banner, bannerFirst = false, belowBanner, asid
       )}
       {bannerFirst && bannerPart}
       {present(belowBanner) && (
-        <div data-hub-part="below-banner" className="contents lg:col-span-12 lg:col-start-1 lg:row-start-2 lg:block">
+        <div data-hub-part="below-banner" className="contents lg:col-span-8 lg:col-start-1 lg:row-start-2 lg:block">
           {belowBanner}
         </div>
       )}
-      <div data-hub-part="aside" className={hasBanner || hasHero ? 'contents lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:block' : 'contents lg:col-span-12 lg:block'}>
+      <div data-hub-part="aside" className={hasBanner || hasHero ? `contents lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:block${present(belowBanner) ? ' lg:row-span-2' : ''}` : 'contents lg:col-span-12 lg:block'}>
         {aside}
       </div>
       {!bannerFirst && bannerPart}

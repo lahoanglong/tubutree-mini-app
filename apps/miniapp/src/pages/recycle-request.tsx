@@ -59,6 +59,13 @@ const POINT_PAUSED = 'Điểm nhận đang tạm ngừng, hãy chọn điểm kh
 const POINT_QUOTA_FULL = 'Điểm này tạm hết hạn mức tháng này, hãy chọn điểm khác';
 
 export function DeclaredCountedTable({ lines }: { lines: readonly WasteRequestLineDTO[] }) {
+  if (lines.length === 0) {
+    return (
+      <Text variant="body-sm" tone="secondary">
+        Yêu cầu này chưa có món nào
+      </Text>
+    );
+  }
   return (
     <table aria-label="Đã khai và đã đếm" style={{ width: '100%', borderCollapse: 'collapse' }}>
       <thead>

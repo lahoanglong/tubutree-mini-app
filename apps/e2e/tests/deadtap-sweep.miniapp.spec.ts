@@ -88,7 +88,7 @@ for (const width of [320, 375] as const) {
 
     test('sheet Chọn mã giảm giá của Giỏ: mọi nút trong sheet chạm được, chữ đủ tương phản', async ({ page, api }) => {
       await prepare(page, api, ['/cart']);
-      // Giỏ đã có mã thì chạm hàng mã mở sheet; chưa có mã mà ví có mã dùng được thì chạm hàng là áp luôn mã tốt nhất.
+      // Chạm hàng mã luôn mở sheet; áp luôn mã tốt nhất là việc của nút "Áp dụng" riêng, chỉ có khi giỏ chưa có mã.
       api.get('/cart', footerCart({ lines: 2, reached: false, coupon: { code: 'DACO', discount: 5_000 } }));
       await page.goto('/cart');
       const row = page.getByTestId('coupon-row');

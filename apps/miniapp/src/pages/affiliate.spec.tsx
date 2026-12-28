@@ -1074,17 +1074,6 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     expect(await screen.findByText('Hoa hồng chuyển được vào Ví Tubu khi đơn đã giao và hết thời gian đổi/trả. Đang chờ: 9.520đ.')).toBeInTheDocument();
   });
 
-  it('còn hoa hồng có thể chuyển: dưới số to có dòng nói sẽ tự vào Ví lúc 8:00 và bấm được để nhận ngay; hết thì không có dòng đó', async () => {
-    vi.mocked(getAffiliateDashboard).mockResolvedValue({
-      todayCommission: 0, monthCommission: 0, pendingCommission: 0, withdrawableCommission: 50_000,
-      autoWalletTransfer: true,
-      totalClicks: 0, totalConversions: 0, monthRevenue: 0,
-      tier: { name: 'Hạt Giống', emoji: '🌱', nextName: null, nextThreshold: null, toNext: 0 },
-    } as Awaited<ReturnType<typeof getAffiliateDashboard>>);
-    renderPage();
-    expect(await screen.findByText(/Tự vào Ví Tubu lúc 8:00 sáng/)).toBeInTheDocument();
-  });
-
   it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế thay vì hứa 8:00', async () => {
     mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0, personalTaxId: null });
     vi.mocked(getAffiliateDashboard).mockResolvedValue({
@@ -1924,5 +1913,23 @@ describe('CTV: tấm Chuyển hoa hồng vào Ví đóng khi lệnh không còn 
     await act(async () => refresh.finish());
     await settle();
     expect(screen.getByRole('button', SEND)).toBe(reopened);
+  });
+});
+
+describe('Dashboard CTV: câu giải thích tiền nói một lần', () => {
+  it('tab Tổng quan có giải thích; tab khác chỉ còn số đang chờ; tiêu đề thẻ dùng chữ giao diện', async () => {
+    vi.mocked(getAffiliateDashboard).mockResolvedValue({
+      todayCommission: 0, monthCommission: 0, pendingCommission: 30_000, withdrawableCommission: 50_000, autoWalletTransfer: true,
+      totalClicks: 0, totalConversions: 0, monthRevenue: 0,
+      tier: { name: 'Hạt Giống', emoji: '🌱', nextName: null, nextThreshold: null, toNext: 0 },
+    } as Awaited<ReturnType<typeof getAffiliateDashboard>>);
+    renderPage();
+    await screen.findByText(/Đang chờ: 30\.000đ · đơn chưa giao/);
+    expect(screen.getAllByText(/8:00/)).toHaveLength(1);
+    openTab('Hoa hồng');
+    expect(screen.getByText('Đang chờ: 30.000đ')).toBeInTheDocument();
+    expect(screen.queryByText(/8:00/)).toBeNull();
+    const h2 = await screen.findByRole('heading', { level: 2, name: 'Lịch sử hoa hồng' });
+    expect(h2.style.fontFamily).toBe('var(--font-ui)');
   });
 });

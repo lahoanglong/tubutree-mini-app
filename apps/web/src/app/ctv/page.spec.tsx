@@ -484,7 +484,7 @@ describe('/ctv — bảng điều khiển', () => {
     expect(text).not.toContain('tự vào');
   });
 
-  it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế thay vì hứa 8:00; có MST thì hứa 8:00', async () => {
+  it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế; có MST thì không thêm dòng', async () => {
     state.config = { affiliatePitWithhold: { pct: 0.1, threshold: 50_000 } };
     const a = mount();
     await flush();
@@ -494,18 +494,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.me = { isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0, personalTaxId: '079201001234' };
     const b = mount();
     await flush();
-    expect(b.container.textContent).toContain('Tự vào Ví Tubu lúc 8:00 sáng');
-  });
-
-  it('còn hoa hồng có thể chuyển: dưới số to có dòng nói đây là phần chưa tự vào Ví, bấm tay; hết thì không có dòng đó', async () => {
-    const a = mount();
-    await flush();
-    expect(a.container.textContent).toContain('Tự vào Ví Tubu lúc 8:00 sáng');
-    a.unmount();
-    state.dash = { ...DASH, withdrawableCommission: 0 };
-    const b = mount();
-    await flush();
-    expect(b.container.textContent).not.toContain('Phần này chưa tự vào Ví');
+    expect(b.container.textContent).not.toContain('cần mã số thuế');
   });
 
   it('dashboard đang tải: hero là khung chờ, không hiện "0đ" hay "Đang chờ: 0đ"; về rồi mới hiện số', async () => {
@@ -1135,8 +1124,8 @@ describe('/ctv — kiểu Mini App ở điện thoại (trạng thái rỗng, m�
     expect(of('125.000đ').className).toContain('max-md:text-[length:var(--type-body-md-size)]');
     expect(hero.parentElement!.className).toContain('max-md:space-y-3');
     const title = container.querySelector('section[aria-label="Mã giới thiệu của bạn"] h2')!;
-    expect(title.className).toContain('max-md:text-[length:var(--type-title-sm-size)]');
-    expect(title.className).toContain('text-lg');
+    expect(title.className).toContain('text-[length:var(--type-title-sm-size)]');
+    expect(title.className).not.toContain('text-lg');
   });
 
   it('mã giới thiệu: chữ Inter đậm 20px cách chữ 1px, màu thương hiệu như Mini App', async () => {
@@ -1568,5 +1557,38 @@ describe('/ctv: "Thử lại" trả refetch nên nút báo bận tới khi tải
     await act(async () => release());
     await flush();
     expect(byText(document.body, 'button', 'Thử lại')).toBeNull();
+  });
+});
+
+describe('/ctv: câu giải thích tiền nói một lần', () => {
+  const hero = (c: HTMLElement) => c.querySelector('section[aria-label="Hoa hồng có thể chuyển vào Ví"]')!.textContent ?? '';
+
+  it('tab Tổng quan có giải thích; tab khác chỉ còn số đang chờ', async () => {
+    const { container } = mount();
+    await flush();
+    expect(hero(container)).toContain('đơn chưa giao');
+    expect(hero(container).match(/8:00/g)).toHaveLength(1);
+    click(byText(container, '[role="tab"]', 'Hoa hồng'));
+    await flush();
+    expect(hero(container)).toContain('Đang chờ: 30.000đ');
+    expect(hero(container)).not.toContain('đơn chưa giao');
+    expect(hero(container)).not.toContain('8:00');
+  });
+
+  it('thiếu mã số thuế là lý do tiền kẹt: tab nào cũng thấy (thông báo hoa hồng mở thẳng tab Hoa hồng)', async () => {
+    state.tab = 'commission';
+    state.dash = { ...DASH, withdrawableCommission: 3_000_000, withdrawTaxPreview: 300_000 };
+    const { container } = mount();
+    await flush();
+    expect(hero(container)).toContain('cần mã số thuế');
+  });
+
+  it('tiêu đề thẻ cùng kiểu chữ với các màn đối tác khác (blockTitle)', async () => {
+    state.tab = 'commission';
+    const { container } = mount();
+    await flush();
+    const h2 = byText(container, 'h2', 'Lịch sử hoa hồng')!;
+    expect(h2.className).toContain('font-ui');
+    expect(h2.className).toContain('text-[length:var(--type-title-sm-size)]');
   });
 });

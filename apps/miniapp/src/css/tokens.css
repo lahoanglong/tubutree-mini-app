@@ -97,6 +97,18 @@ body.with-back-btn .page {
 body.no-back-btn .tubu-ph-title {
   padding-left: 0 !important;
 }
+/* Tên bài, tên món dài không được đẩy thanh đầu quá 2 dòng; h1 vẫn giữ đủ chữ cho trình đọc màn hình. */
+.tubu-ph-title h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tubu-ph-title h1.tubu-ph-full {
+  display: block;
+  -webkit-line-clamp: none;
+  overflow: visible;
+}
 body.with-back-btn .sticky-below-back {
   top: calc(var(--safe-top) + 56px) !important;
 }
@@ -207,17 +219,38 @@ html[data-sticky-bar] [data-bottom-nav] {
    (khổ 320px) thì nút cao thêm xuống dưới thay vì đè lên dòng giá. Để trong CSS vì bánh cóc px của P17b chỉ đếm TSX.
    `position: relative`: không có thì chữ giá (nội dung dòng) vẽ trên nút và nuốt cú chạm ở 20px dôi lên, vùng chạm thật chỉ còn ~24px. */
 .tubu-points-earn {
-  position: relative;
   box-sizing: border-box;
-  margin: -20px 0 0;
-  padding: 20px 0 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-/* Ngay trên là dải bậc "Mua nhiều giảm sâu": dưới nút bậc chỉ trống 11px (đệm 10 + viền 1), dôi 20px thì đè 9px nút bậc và nuốt cú chạm. Chia phần dôi:
-   11px lên trên, 9px xuống đệm trống dưới dòng; vùng chạm vẫn 44px, chữ và khối dưới không dời chỗ. */
-.tubu-qty-tier + .tubu-points-earn {
-  margin: -11px 0 -9px;
-  padding: 11px 0 13px;
+/* Một khối đầu trang món: giao hàng, mua nhiều, điểm là các hàng ngăn bằng vạch mảnh. Cùng số đo với web. */
+.tubu-pdp-perks {
+  margin-top: var(--space-stack-sm);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
 }
+.tubu-pdp-perks:empty { display: none; }
+.tubu-pdp-perks > * + * { border-top: 1px solid var(--color-border-subtle); }
+.tubu-pdp-perks > .tubu-qty-tier {
+  margin: 0;
+  padding: 8px 0;
+  border-width: 0;
+  border-radius: 0;
+  background: none;
+}
+.tubu-pdp-perks > * + .tubu-qty-tier { border-top-width: 1px; }
+.tubu-pdp-perks .tubu-qty-tier-pills { gap: 6px; }
+.tubu-pdp-perks .tubu-qty-tier-pill { padding-left: 8px; padding-right: 8px; }
+.tubu-pdp-facts { padding: 6px 0; }
+/* Không có dải mua nhiều thì khung chỉ bọc hai dòng mà đẩy Số lượng xuống, nên bỏ. Điểm Xanh dôi 8px lên dòng chữ (không bấm được) và vẫn cao 44px. */
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) { margin-top: 4px; padding: 0; border: 0; background: none; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > * + * { border-top-width: 0; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > .tubu-pdp-facts { padding: 0; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > .tubu-pdp-facts + .tubu-points-earn { position: relative; margin-top: -8px; padding-top: 8px; }
 
 /* Khung chạm 44px của ô chọn đầu dòng (Checkbox `flush`) chỉ chiếm 24px bề ngang: đệm trái 10px + margin âm 10px hai phía, nên ô 24px nằm sát mép trái cột,
    44px chạm nhô ra 10px mỗi phía (lên đệm thẻ và khe cột). Để trong CSS chứ không inline: bánh cóc px của P17b chỉ đếm TSX. */
@@ -674,11 +707,16 @@ html[data-sticky-bar] [data-bottom-nav] {
   padding-left: 8px;
   padding-right: 8px;
 }
+/* Nền nút phụ rất nhạt, không viền thì trông như đang tắt. Viền vẽ bằng bóng trong nên không đổi kích thước. */
+.tubu-btn.zaui-btn-secondary {
+  box-shadow: inset 0 0 0 1px var(--color-action-primary-bg);
+}
 /* Nút phụ đang tắt: cặp token riêng thay cặp của nút chính (chữ be nhạt trên nền be, ~2:1). 4 lớp để thắng
  * `.zaui-btn-secondary.zaui-btn-disabled[disabled]` của ZaUI bất kể thứ tự nạp. */
 .tubu-btn.zaui-btn.zaui-btn-secondary[disabled] {
   background-color: var(--color-action-secondary-bg-disabled);
   color: var(--color-action-secondary-fg-disabled);
+  box-shadow: none;
 }
 /* Chiều cao đúng 44 (ZaUI `.zaui-btn` mặc định 48): thanh dính của màn dựng gian hàng bằng nút web (min-h-11). */
 .tubu-btn.tubu-btn-44 {
@@ -725,21 +763,7 @@ html[data-sticky-bar] [data-bottom-nav] {
   }
 }
 
-/* ── Câu chuyện sản phẩm (ProductStoryShowcase): mặc định cho biến CSS mà mã đặt tại chỗ theo dữ liệu; cảnh ở css/story.css ── */
-.tubu-story-layer {
-  --lx: 50%;
-  --ly: 50%;
-  --rot: 0deg;
-  --sc: 1;
-  --fx: 0%;
-  --fy: 0%;
-}
-.tubu-story-arc-item {
-  --arc-offset: 0;
-  --arc-lift: 0;
-  --arc-rot: 0deg;
-  --arc-scale: 1;
-}
+/* ── Câu chuyện sản phẩm (ProductStoryShowcase), khối ở css/story.css ── */
 .tubu-story-dialog {
   --story-bar-h: 72px;
 }

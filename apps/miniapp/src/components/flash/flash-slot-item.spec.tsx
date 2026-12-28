@@ -207,8 +207,13 @@ describe('FlashSlotItem: dữ liệu xấu không làm vỡ dòng', () => {
   });
 
   it('quota 0 không in NaN hay Infinity', () => {
-    const { container } = render(<FlashSlotItem item={{ ...ITEM, quota: 0, soldCount: 0 }} {...base} />);
+    const { container } = render(<FlashSlotItem item={{ ...ITEM, quota: 0, soldCount: 1 }} {...base} />);
     expect(container.textContent).not.toMatch(/NaN|Infinity/);
     expect(screen.getByText('Vừa mở bán')).toBeInTheDocument();
+  });
+
+  it('chưa bán suất nào thì không vẽ thanh đã bán', () => {
+    render(<FlashSlotItem item={{ ...ITEM, soldCount: 0 }} {...base} />);
+    expect(screen.queryByTestId('flash-sold-bar')).toBeNull();
   });
 });

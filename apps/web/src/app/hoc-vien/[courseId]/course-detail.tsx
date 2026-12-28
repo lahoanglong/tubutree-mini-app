@@ -6,6 +6,7 @@ import { CheckCircle2, FileText, PlayCircle } from 'lucide-react';
 import { completeLesson, type AcademyCourseDetail } from '@tubutree/app-core/api/academy';
 import { academyCourseQuery } from '@tubutree/app-core/queries/academy';
 import BackLink from '@/components/back-link';
+import { EmptyState } from '@/components/empty-state';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,6 +35,7 @@ function CourseBody({
     <div>
       <h2 className="font-display text-xl font-semibold text-stone-900 max-md:text-[length:var(--type-title-md-size)] max-md:leading-[var(--type-title-md-lh)]">{course.title}</h2>
       {course.description && <p className="mt-1 text-sm text-stone-700">{course.description}</p>}
+      {course.lessons.length === 0 && <EmptyState title="Khoá học này chưa có bài" actionHref="/hoc-vien" actionLabel="Về danh sách khoá học" />}
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {course.lessons.map((lesson, i) => {
           const done = course.completedLessonIds.includes(lesson.id);
@@ -96,7 +98,7 @@ function Detail({ courseId }: { courseId: string }) {
   return (
     <div className="flex flex-col gap-3">
       {/* BackLink tự ẩn dưới md: điện thoại đã có nút lùi của trang, như Mini App. */}
-      <BackLink href="/hoc-vien">← Danh sách khoá học</BackLink>
+      {q.data?.lessons.length !== 0 && <BackLink href="/hoc-vien">← Danh sách khoá học</BackLink>}
       {/* Vùng live luôn có trong DOM (trống thì sr-only, không chiếm khoảng cách): chèn vùng live cùng lúc với chữ thì nhiều trình đọc không đọc. */}
       <div role="status" className={complete.isSuccess ? 'rounded-control bg-forest-50 px-3 py-2 text-sm text-forest-800' : 'sr-only'}>
         {complete.isSuccess && 'Đã đánh dấu hoàn thành bài học 🎉'}

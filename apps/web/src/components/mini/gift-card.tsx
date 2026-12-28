@@ -10,15 +10,17 @@ export interface GiftCardProps {
   busy?: boolean;
   /** Bấm "Đổi quà": nơi gọi mở tấm chọn quà. */
   onChange: () => void;
+  /** Quà vòng quay: nút làm việc ngay (Bỏ quà), không mở tấm chọn. */
+  event?: boolean;
 }
 
 /**
  * Thẻ quà tặng 0đ ở Giỏ, cùng chữ và cùng số đo với `GiftCard` của Mini App: ảnh 64, nhãn "Quà tặng", tên, giá gốc gạch → 0đ, SL x1, nút "Đổi quà".
  */
-export function GiftCard({ card, state, busy = false, onChange }: GiftCardProps) {
+export function GiftCard({ card, state, busy = false, onChange, event = false }: GiftCardProps) {
   return (
     <div
-      data-testid="gift-trial-row"
+      data-testid={event ? 'event-gift-row' : 'gift-trial-row'}
       data-state={state}
       className="tubu-gift-card mt-2 flex flex-col gap-1 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2 tabular-nums"
     >
@@ -40,8 +42,8 @@ export function GiftCard({ card, state, busy = false, onChange }: GiftCardProps)
         </div>
         <button
           type="button"
-          data-testid="gift-trial-change"
-          aria-haspopup="dialog"
+          data-testid={event ? 'event-gift-drop' : 'gift-trial-change'}
+          aria-haspopup={event ? undefined : 'dialog'}
           disabled={busy}
           aria-busy={busy || undefined}
           onClick={onChange}

@@ -67,8 +67,6 @@ const BADGE_TONE: Record<CardBadge['kind'], BadgeTone> = {
 
 const STACKED: ReadonlySet<CardVariant> = new Set(['rail-sm', 'rail-md', 'flash', 'rank']);
 const CAPTION_NAME: ReadonlySet<CardVariant> = new Set(['rail-sm', 'flash']);
-/** Thẻ Giờ vàng cắt tên một dòng (Q11); các thẻ còn lại hai dòng. */
-const NAME_LINES = (variant: CardVariant): 1 | 2 => (variant === 'flash' ? 1 : 2);
 const FIXED_LINE = (px: number): CSSProperties => ({ lineHeight: `${px}px` });
 
 function rankBackground(rank: number, plain: boolean): { background: string; color: string } {
@@ -118,8 +116,10 @@ export function ProductTile({
   const descId = useId();
   const isLine = variant === 'line';
   const out = view.stock === 'out';
-  // Khe thương hiệu giữ chỗ cả khi chữ bị ẩn vì tên đã chứa thương hiệu (`brandLine` null, `brandSlot` true): tên thẻ cùng hàng không lệch nhau 16px.
-  const hasBrand = (view.brandSlot ?? view.brandLine !== null) && (variant === 'grid' || variant === 'rail-md');
+  // Tên đã chứa thương hiệu thì không vẽ dòng trống dưới ảnh, nhưng thân thẻ vẫn chừa chiều cao đó (`brandRoom`) để bằng khung chờ, lưới không nhảy.
+  const brandVariant = variant === 'grid' || variant === 'rail-md';
+  const hasBrand = !!view.brandLine && brandVariant;
+  const brandRoom = (view.brandSlot ?? view.brandLine !== null) && brandVariant;
   const caption = CAPTION_NAME.has(variant);
   const hasMetaRow = variant === 'grid' || variant === 'rail-md' || variant === 'rank';
   const rankSpoken = view.rank !== null && variant === 'rank' ? (rankPlain ? fillTileCopy('rank.plain') : fillTileCopy('rank.spoken', { n: view.rank })) : null;
@@ -127,7 +127,7 @@ export function ProductTile({
     .filter((x): x is string => Boolean(x))
     .join(', ');
   const hasNote = note !== undefined;
-  const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight });
+  const bodyMin = tileBodyHeight(variant, { brand: brandRoom, note: hasNote, footer: footerHeight });
   const nameLine = caption ? 20 : 22;
 
   const open = () => {
@@ -292,10 +292,10 @@ export function ProductTile({
             as="span"
             style={{
               display: '-webkit-box',
-              WebkitLineClamp: NAME_LINES(variant),
+              WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
-              minHeight: isLine ? undefined : variant === 'flash' ? TILE_METRICS.nameFlash : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
+              minHeight: isLine ? undefined : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
               ...FIXED_LINE(nameLine),
               ...(isLine ? { fontWeight: 600 } : null),
             }}
@@ -327,7 +327,9 @@ export function ProductTile({
             <div style={{ position: 'absolute', right: 2, bottom: 2, pointerEvents: 'auto' }}>{imageOverlay}</div>
           </div>
         )}
-        <div style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0 }}>
+        {/* Thẻ `line`: nút đứng cùng hàng giá, dưới tên, để tên chiếm hết bề ngang cạnh ảnh. */}
+        <div data-ds-part={isLine ? 'foot' : undefined} style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0, ...(isLine ? LINE_FOOT : null) }}>
+          <div style={isLine ? LINE_FOOT_TEXT : { display: 'contents' }}>
           {/* Thẻ xếp chồng luôn giữ chỗ dòng giá gạch ngay dưới giá: thẻ giá thường đứng cạnh thẻ đang giảm vẫn có số giá cùng độ cao. */}
           <div data-ds-part="price" aria-hidden style={{ display: 'flex', minHeight: hidePrice || STACKED.has(variant) ? TILE_METRICS.price + (STACKED.has(variant) ? TILE_METRICS.compare : 0) : undefined }}>
             {price}
@@ -357,14 +359,18 @@ export function ProductTile({
               )}
             </Text>
           )}
+          </div>
+          {isLine && action ? <LineAction>{action}</LineAction> : onAdd && isLine && <AddButton label={addLabel} onAdd={onAdd} />}
         </div>
         {footer}
         {onAdd && !isLine && <AddButton block label={addLabel} onAdd={onAdd} />}
       </div>
-      {isLine && action ? <LineAction>{action}</LineAction> : onAdd && isLine && <AddButton label={addLabel} onAdd={onAdd} />}
     </div>
   );
 }
+
+const LINE_FOOT = { display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)' } as const;
+const LINE_FOOT_TEXT = { flex: '1 1 auto', minWidth: 0 } as const;
 
 /** Chỗ của `action` ở thẻ `line`: anh em của nút tên, nổi trên lớp phủ của nó; chặn click lan lên hàng cha như AddButton. */
 function LineAction({ children }: { children: ReactNode }) {

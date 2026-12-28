@@ -220,7 +220,7 @@ function DataIssues() {
                 </p>
                 <p data-testid="catalog-content-coverage" className="text-sm text-stone-600">
                   {`Trên ${activeProducts.length} sản phẩm đang bán: thành phần (INCI) có ${activeProducts.length - missingIngredients.length}, thiếu ${missingIngredients.length}`}
-                  {storyKnown.length > 0 && ` · câu chuyện tuỳ chỉnh ở Story Studio ${storyCustom}, dùng kịch bản mẫu ${storyKnown.length - storyCustom}`}.
+                  {storyKnown.length > 0 && ` · câu chuyện đã soạn ở Story Studio ${storyCustom}, chưa soạn ${storyKnown.length - storyCustom}`}.
                 </p>
                 <div role="group" aria-label="Lọc theo loại lỗi" className="flex flex-wrap gap-2">
                   <FilterChip active={filter === 'all'} onPress={() => setFilter('all')}>

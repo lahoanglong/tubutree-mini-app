@@ -543,18 +543,20 @@ export function RecycleNew() {
     return shell(
       <>
         <WasteItemStep items={me.items} lines={draft.lines} onChange={onChange} simplePick={simplePick} />
-        {simplePick && enabledMethods.length > 0 && (
+        {simplePick && enabledMethods.length > 0 && me.items.some((i) => i.status !== 'HIDDEN') && (
           <ul data-testid="simple-pick-min" className="grid gap-1 rounded-card border border-stone-200 bg-stone-0 p-3 text-xs text-stone-700 tabular-nums">
             {simplePickMinLines(p && !capBlock ? p.estimatedPoints : null, me.thresholds, formatVnNumber, enabledMethods, METHOD_LABELS, p ? p.pointsMonthRemaining : (me.monthUsage ? me.monthUsage.pointsCap - me.monthUsage.pointsUsed : null)).map((l) => (
               <li key={l.method}>{l.text}</li>
             ))}
           </ul>
         )}
-        <Actions label="Tiếp tục đổi rác" summary={summary}>
-          <button type="button" className={`${ui.btnPrimary} w-full`} disabled={lineInputs.length === 0 || !!capBlock || previewStale} onClick={next}>
-            Tiếp tục
-          </button>
-        </Actions>
+        {me.items.some((i) => i.status !== 'HIDDEN') && (
+          <Actions label="Tiếp tục đổi rác" summary={summary}>
+            <button type="button" className={`${ui.btnPrimary} w-full`} disabled={lineInputs.length === 0 || !!capBlock || previewStale} onClick={next}>
+              Tiếp tục
+            </button>
+          </Actions>
+        )}
       </>,
     );
   }

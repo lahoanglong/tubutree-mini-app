@@ -1058,6 +1058,26 @@ describe('VoucherSheet: lệnh áp và gỡ mã chạy dưới khoá đổi mã 
     await act(async () => remove.resolve({ couponCode: null }));
     await waitFor(() => expect(qc.isMutating({ mutationKey: COUPON_CHANGE_KEY })).toBe(0));
   });
+
+  it('nút "Áp dụng" ở hàng mã của giỏ còn đang gửi: "Dùng" trong tấm chưa gửi lệnh thứ hai, xong thì gửi được', async () => {
+    mocks.applyCoupon.mockResolvedValue({ couponCode: 'GIAM10' });
+    const fromCart = pending<void>();
+    const qc = renderWithClient();
+    const button = await screen.findByRole('button', { name: /^Dùng mã GIAM10/ });
+    let sent: Promise<void> = Promise.resolve();
+    act(() => {
+      sent = qc.getMutationCache().build(qc, { mutationKey: COUPON_CHANGE_KEY, mutationFn: () => fromCart.promise }).execute(undefined);
+    });
+    fireEvent.click(button);
+    await act(async () => {});
+    expect(mocks.applyCoupon).not.toHaveBeenCalled();
+    await act(async () => {
+      fromCart.resolve();
+      await sent;
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(mocks.applyCoupon).toHaveBeenCalledTimes(1));
+  });
 });
 
 // W113A: áp/gỡ mã bị máy chủ từ chối vì màn đã cũ (400/404/409) thì lời báo lỗi giữ nguyên, đọc lại ví mã, xem trước, giỏ, báo giá và giữ khoá tới khi dữ liệu về (tối đa LOCK_REFRESH_WAIT_MS). Mất mạng, quá hạn, 401, 5xx: nhả ngay, không đọc lại.

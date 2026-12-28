@@ -4,6 +4,7 @@ import { SHORTFALL_LABELS } from './recycle-labels';
 
 /** Bảng "đã khai / đã đếm" của yêu cầu, dùng ở trang theo dõi và trang kết quả. Chưa đếm thì cột đếm là "—". */
 export function DeclaredCountedTable({ lines }: { lines: readonly WasteRequestLineDTO[] }) {
+  if (lines.length === 0) return <p className="text-sm text-stone-700">Yêu cầu này chưa có món nào</p>;
   return (
     <table aria-label="Đã khai và đã đếm" className="w-full border-collapse text-left text-sm">
       <thead>

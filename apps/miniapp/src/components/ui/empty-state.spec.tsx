@@ -44,12 +44,11 @@ describe('ErrorState', () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it('retry button text-on-secondary-bg is the new forest tone, not the old orange', () => {
-    render(<ErrorState message="Lỗi mạng" onRetry={() => {}} />);
-    // style is applied to the outer .zaui-btn root, not the inner text node — same convention
-    // as button.spec.tsx's assertions on rendered zmp-ui Button output.
-    const btn = screen.getByText('Thử lại').closest('.zaui-btn') as HTMLElement;
-    expect(btn.style.color).toBe('var(--color-action-secondary-fg)');
+  it('"Thử lại" và "Về trang chủ" là nút chính đặc của DS, không phải nút phụ nhạt', () => {
+    const { rerender } = render(<ErrorState message="Lỗi mạng" onRetry={() => {}} />);
+    expect((screen.getByText('Thử lại').closest('.zaui-btn') as HTMLElement).className).toContain('zaui-btn-primary');
+    rerender(<ErrorState message="x" onRetry={() => {}} onHome={() => {}} />);
+    expect((screen.getByText('Về trang chủ').closest('.zaui-btn') as HTMLElement).className).toContain('zaui-btn-primary');
   });
 });
 

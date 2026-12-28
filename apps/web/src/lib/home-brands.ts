@@ -12,8 +12,8 @@ export const BRAND_RAILS_MAX = 12;
 const MIN_AFTER_DEDUPE = 3;
 /** Hỏi dư để sau khi bỏ món thiếu ảnh hay đang giảm sốc vẫn đủ một dải. */
 const FETCH_LIMIT = 12;
-/** Dữ liệu của dải đầu nằm trong HTML: chỉ dư hai món để bù món đang giảm sốc. */
-const LEAD_LIMIT = BRAND_RAIL_MAX + 2;
+/** Dữ liệu của dải đầu nằm trong HTML: dư để bù món đang giảm sốc và món đã đứng ở kệ Refill (cũng tối đa một dải). */
+const LEAD_LIMIT = FETCH_LIMIT;
 
 export interface HomeBrand {
   name: string;

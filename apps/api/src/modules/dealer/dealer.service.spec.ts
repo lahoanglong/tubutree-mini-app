@@ -39,6 +39,16 @@ const variation = (id: string, retail: number) => ({
 });
 
 describe('DealerService.pricelist', () => {
+  it('mỗi dòng kèm ảnh món; món chưa có ảnh thì null', async () => {
+    const pictured = variation('v1', 200000);
+    const prisma = prismaForPricelist({ id: 'd1', role: 'DEALER', metadata: null }, null, [
+      { ...pictured, product: { ...pictured.product, thumbnail: 'https://img/v1.jpg' } },
+      variation('v2', 100000),
+    ]);
+    const rows = await new DealerService(prisma, makeConfig()).pricelist('d1');
+    expect(rows.map((r) => r.thumbnail)).toEqual(['https://img/v1.jpg', null]);
+  });
+
   it('áp chiết khấu theo tier (default 25%)', async () => {
     const prisma = prismaForPricelist(
       { id: 'd1', role: 'DEALER', metadata: { dealerTierId: 't1' } },

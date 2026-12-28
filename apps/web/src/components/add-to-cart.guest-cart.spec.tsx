@@ -310,9 +310,10 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     mounted.push(r);
     await flush();
     await tap(r.container.querySelector<HTMLButtonElement>('[data-testid="buy-now"]')!);
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Chọn phân loại'), { timeout: 5_000 });
+    // Bảng chọn vẽ khung trước, phân loại mặc định và giá nút về sau một nhịp.
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Mua ngay · 150.000đ'), { timeout: 5_000 });
     const sheet = document.querySelector('[role="dialog"]')!.textContent!;
-    expect(sheet).toContain('Mua ngay · 150.000đ');
+    expect(sheet).toContain('Chọn phân loại');
     expect(sheet).not.toContain('sẽ thanh toán cả');
   }, 15_000);
 

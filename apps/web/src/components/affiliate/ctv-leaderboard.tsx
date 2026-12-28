@@ -10,7 +10,7 @@ import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { ui } from '@/lib/guest-ui';
-import { phoneFlatCard, phoneSectionTitle } from '@/lib/phone-ui';
+import { phoneFlatCard } from '@/lib/phone-ui';
 import { Badge } from '@/components/mini/badge';
 import { Chip } from '@/components/mini/chip';
 import { Skeleton } from '@/components/mini/skeleton';
@@ -36,7 +36,7 @@ export function CtvLeaderboardPanel() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Trophy className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
-              <h2 id="ctv-rank-title" className={`${ui.sectionTitle} ${phoneSectionTitle}`}>
+              <h2 id="ctv-rank-title" className={ui.blockTitle}>
                 {C.title}
               </h2>
             </div>

@@ -2,11 +2,11 @@ import { Page, useLocation } from 'zmp-ui';
 import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, openingHoursText, sortRedemptions } from '@tubutree/app-core/reward-rules';
-import { redemptionCouponLine } from '@tubutree/app-core/redemption-coupon';
+import { redemptionVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
 import { useQuery } from '@tanstack/react-query';
-import { Ticket } from 'lucide-react';
+import { VoucherTicket } from '../components/ui/voucher-ticket';
 import type { GiftRedemption } from '../services/account-api';
 import { getMyRedemptions } from '../services/account-api';
 import { getLoadErrorMessage } from '../services/api';
@@ -16,8 +16,6 @@ import { AuthGate } from '../components/ui/auth-gate';
 import { Badge } from '../components/ui/badge';
 import { Card } from '../components/ui/card';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
-import { Icon } from '../components/ui/icon';
-import { ListRow } from '../components/ui/list-row';
 import { PageHeader } from '../components/ui/page-header';
 import { Skeleton } from '../components/ui/skeleton';
 import { Heading, Text } from '../components/ui/text';
@@ -65,20 +63,15 @@ function RedemptionStatus({ r }: { r: GiftRedemption }) {
 function RedemptionEntry({ r, isNew }: { r: GiftRedemption; isNew?: boolean }) {
   const { apply } = useCouponUse();
   if (r.giftKind === 'VOUCHER') {
-    const line = redemptionCouponLine(r);
+    const view = redemptionVoucherView(r, Date.now());
+    const code = r.couponCode;
     return (
       <div data-redemption>
-        <Card variant="outline" padding={0}>
-          <ListRow
-            icon={<Icon icon={Ticket} tone="brand" />}
-            title={isNew ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{r.giftName}<Badge tone="brand">{NEW_COUPON_BADGE}</Badge></span> : r.giftName}
-            subtitle={line.text}
-            // Chỉ mã còn hạn và chưa dùng mới bấm được, giống nút "Dùng ngay" ở Kho quà; mã đã dùng hay hết hạn chỉ để xem.
-            trailing={line.usable ? <Text variant="caption" tone="brand" as="span" style={{ fontWeight: 600 }}>{couponUseCopy.use}</Text> : undefined}
-            onPress={line.usable && r.couponCode ? () => void apply(r.couponCode ?? '') : undefined}
-            style={{ padding: '12px' }}
-          />
-        </Card>
+        <VoucherTicket
+          voucher={isNew ? { ...view, name: NEW_COUPON_BADGE } : view}
+          variant="ticket"
+          primary={code ? { label: couponUseCopy.use, onClick: () => void apply(code) } : undefined}
+        />
       </div>
     );
   }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { finishSortGame, startSortGame, type GameResult, type GameRun, type SortBin } from '@tubutree/app-core/api/event-quests';
+import { fetchEventQuests, finishSortGame, startSortGame, type GameResult, type GameRun, type SortBin } from '@tubutree/app-core/api/event-quests';
 import { SORT_BIN_LABELS, SORT_BIN_ORDER, canTapSort, gameSecondsLeft, questsCopy } from '@tubutree/app-core/commerce/event-quests';
 import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '@/lib/core-http';
@@ -32,6 +32,7 @@ export function SortGameView({ slug }: { slug: string }) {
   const [result, setResult] = useState<GameResult | null>(null);
   const [error, setError] = useState('');
   const [needZalo, setNeedZalo] = useState(false);
+  const [rule, setRule] = useState('');
   const [now, setNow] = useState(0);
   const startedAt = useRef(0);
   const sent = useRef(false);
@@ -60,6 +61,18 @@ export function SortGameView({ slug }: { slug: string }) {
         setPhase('idle');
       });
   }, [phase, left, run, slug, answers]);
+
+  // Luật nhận lượt nằm ở trang trò chơi: dòng nhiệm vụ ở trang quay chỉ còn tên và "+lượt". Không đọc được thì trang vẫn chơi như thường.
+  useEffect(() => {
+    if (auth !== 'authenticated') return;
+    let alive = true;
+    fetchEventQuests(coreHttp, slug)
+      .then((s) => alive && s.enabled && s.game.enabled && setRule(s.me?.gameWonToday ? questsCopy.gameWonSub : questsCopy.gameSub(s.game.seconds, s.game.passScore, s.game.tickets)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [auth, slug]);
 
   const header = <PageHeader title={questsCopy.gameTitle} parentHref={back} />;
   if (auth === 'loading') return <main className={PAGE_WIDE}>{header}<AuthLoading /></main>;
@@ -116,6 +129,7 @@ export function SortGameView({ slug }: { slug: string }) {
         {phase === 'idle' && (
           <div className={card}>
             <p className={h3}>{questsCopy.gameHow}</p>
+            {rule && <p className={`mt-1 ${sub}`}>{rule}</p>}
             <ul className={`mt-2 ${sub}`}>
               {SORT_BIN_ORDER.map((b) => (
                 <li key={b}>{SORT_BIN_LABELS[b]}</li>

@@ -103,14 +103,11 @@ describe('hướng dẫn thu gom "Tubu thu gom những loại này" (W376, cờ 
     expect(rules.querySelector('[data-testid="waste-rules-items"]')).not.toBeNull();
   });
 
-  it('cờ BẬT: dưới dải 3 bước có dòng "Tubu thu gom: …" từ me.items (chỉ món ACTIVE); sheet có mục "Tubu thu gom những loại này" thay mục điều kiện từng món, kèm món sắp nhận và cân thu tận nhà lấy từ me.laneLimits', async () => {
+  it('cờ BẬT: danh sách món chỉ hiện một lần (không thêm dòng "Tubu thu gom: …"); sheet có mục "Tubu thu gom những loại này" thay mục điều kiện từng món, kèm món sắp nhận và cân thu tận nhà lấy từ me.laneLimits', async () => {
     state.me = guideMe();
     flagOn();
     const c = await mount();
-    const line = c.querySelector<HTMLElement>('[data-testid="waste-collect-line"]')!;
-    expect(line.textContent).toContain('Tubu thu gom');
-    expect(line.textContent).toContain(ITEM_CARTON.name);
-    expect(line.textContent).toContain(ITEM_MILK.name);
+    expect(c.querySelector('[data-testid="waste-collect-line"]')).toBeNull();
     const rules = await openRules(c);
     const guide = rules.querySelector<HTMLElement>('[data-testid="waste-collect-guide"]')!;
     expect(guide.querySelector('h3')?.textContent).toBe('Tubu thu gom những loại này');
@@ -136,11 +133,10 @@ describe('hướng dẫn thu gom "Tubu thu gom những loại này" (W376, cờ 
     expect(rules.querySelector('[data-testid="waste-collect-guide"]')).not.toBeNull();
   });
 
-  it('cờ BẬT: món nguy hại chưa ACTIVE (Sắp nhận) không có ở dòng thu gom lẫn mục hướng dẫn', async () => {
+  it('cờ BẬT: món nguy hại chưa ACTIVE (Sắp nhận) không có ở mục hướng dẫn', async () => {
     state.me = makeWasteMe({ laneLimits: { pickup: { minWeightKg: 0.5, maxWeightKg: 10 } }, items: [ITEM_CARTON, { ...ITEM_MILK, id: 'item-pin', name: 'Pin cũ nguy hại', hazardous: true, status: 'COMING_SOON' }] });
     flagOn();
     const c = await mount();
-    expect(c.querySelector('[data-testid="waste-collect-line"]')?.textContent).not.toContain('Pin cũ nguy hại');
     const rules = await openRules(c);
     expect(rules.querySelector('[data-testid="waste-collect-guide"]')?.textContent).not.toContain('Pin cũ nguy hại');
   });

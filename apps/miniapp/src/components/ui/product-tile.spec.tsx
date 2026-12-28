@@ -66,15 +66,12 @@ describe('ProductTile: biến thể và khung', () => {
     expect(body(container).style.minHeight).toBe(`${tileBodyHeight('grid', { brand: false })}px`);
   });
 
-  it('tên đã chứa thương hiệu: không in chữ nhưng giữ khe, thân cao bằng thẻ có thương hiệu (tên các thẻ cùng hàng thẳng hàng)', () => {
+  it('tên đã chứa thương hiệu: tên đứng ngay dưới ảnh, chỗ của dòng thương hiệu dồn xuống đáy để thân thẻ bằng khung chờ', () => {
     for (const variant of ['grid', 'rail-md'] as const) {
       const { container, unmount } = render(
         <ProductTile view={viewOf({ name: 'Serum Bã Trầu Tubu', brand: 'Tubu' }, variant)} variant={variant} href="/p" />,
       );
-      const brand = container.querySelector('[data-ds-part="brand"]') as HTMLElement;
-      expect(brand).not.toBeNull();
-      expect(brand.textContent).toBe('');
-      expect(brand.style.height).toBe('16px');
+      expect(container.querySelector('[data-ds-part="brand"]')).toBeNull();
       expect(body(container).style.minHeight).toBe(`${tileBodyHeight(variant, { brand: true })}px`);
       unmount();
     }
@@ -90,12 +87,12 @@ describe('ProductTile: biến thể và khung', () => {
     expect(text.style.lineHeight).toBe('22px');
   });
 
-  it('thẻ Giờ vàng cắt tên một dòng (Q11, cao 20px); các thẻ caption khác (rail-sm) vẫn hai dòng 40px', () => {
+  it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
     const name = 'Khăn ướt không cồn Bé Na';
     const flash = render(<ProductTile view={viewOf({ name }, 'flash')} variant="flash" href="/p" />);
     const flashName = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
-    expect(flashName.style.webkitLineClamp).toBe('1');
-    expect(flashName.style.minHeight).toBe(`${TILE_METRICS.nameFlash}px`);
+    expect(flashName.style.webkitLineClamp).toBe('2');
+    expect(flashName.style.minHeight).toBe(`${TILE_METRICS.nameCaption}px`);
     flash.unmount();
     render(<ProductTile view={viewOf({ name }, 'rail-sm')} variant="rail-sm" href="/p" />);
     const railName = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
@@ -384,11 +381,11 @@ describe('ProductTile: bấm, nút phụ, ô trang trí', () => {
 
   it('note rỗng giữ chỗ dòng ghi chú (thẻ cùng kệ không lệch giá); không truyền note thì không có dòng', () => {
     const reserved = render(<ProductTile view={viewOf({}, 'rail-md')} variant="rail-md" href="/p" note="" />);
-    expect(body(reserved.container).style.minHeight).toBe(`${tileBodyHeight('rail-md', { note: true })}px`);
+    expect(body(reserved.container).style.minHeight).toBe(`${tileBodyHeight('rail-md', { brand: true, note: true })}px`);
     expect(reserved.container.querySelector('[data-ds-part="note"]')).not.toBeNull();
     reserved.unmount();
     const none = render(<ProductTile view={viewOf({}, 'rail-md')} variant="rail-md" href="/p" />);
-    expect(body(none.container).style.minHeight).toBe(`${tileBodyHeight('rail-md')}px`);
+    expect(body(none.container).style.minHeight).toBe(`${tileBodyHeight('rail-md', { brand: true })}px`);
     expect(none.container.querySelector('[data-ds-part="note"]')).toBeNull();
   });
 });
