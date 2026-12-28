@@ -101,7 +101,7 @@ export const FIVE_PART_STORIES: Record<string, ProductStoryConfig> = {
   ),
   'refill-gel-rua-chen-cho-may-fuwa3e-10l': gel(
     [GEL_REFILL, 5, 57, 46],
-    [GEL_REFILL, 40, 66, 22],
+    [GEL_REFILL, 42.5, 66.5, 17],
     [shelfLife('Loại 10L', 24, 6), [GEL_REFILL, 6, 32, 42]],
     'Hợp nhà đã quen dùng, muốn rót lại chai cũ.',
   ),

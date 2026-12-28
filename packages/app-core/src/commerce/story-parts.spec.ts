@@ -92,7 +92,7 @@ describe('mọi câu chuyện viết sẵn', () => {
     const parts = storyParts(FIVE_PART_STORIES[TWO_PHOTOS]!)!;
     const use = parts.find((p) => p.part === 'use')!;
     expect(use.photoUrl).toBe(parts.find((p) => p.part === 'what')!.photoUrl);
-    expect(use.crop).toEqual({ xPct: 40, yPct: 66, wPct: 22 });
+    expect(use.crop).toEqual({ xPct: 42.5, yPct: 66.5, wPct: 17 });
   });
   it.each(Object.entries(FIVE_PART_STORIES))('%s đủ 5 phần, từ 3 ảnh khác nhau, câu ngắn, có hạn dùng, không tuyên bố cần giấy tờ', (slug, cfg) => {
     expect(parseStoryConfig(cfg)).toEqual({ ok: true, value: cfg });

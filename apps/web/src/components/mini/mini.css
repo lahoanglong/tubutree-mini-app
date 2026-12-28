@@ -2961,9 +2961,9 @@ button.tubu-cart-total { cursor: pointer; }
   .tubu-qty-tier[data-saving] .tubu-qty-tier-title { display: none; }
   .tubu-qty-tier-pills { margin-top: 4px; }
   .tubu-qty-tier-pill { min-height: 36px; padding: 4px 8px; }
-  /* Hàng cao 28px để nút mua còn trong màn đầu; vùng bấm vẫn 44px: dôi lên qua viền 1px và đúng phần đệm 4px của dải (không chạm nút bậc), còn lại dôi xuống khe dưới khối. */
+  /* Hàng cao 28px để nút mua còn trong màn đầu; vùng bấm vẫn 44px: dôi hết xuống khe 16px dưới khối, phần đệm phía trên thuộc vùng chạm của nút bậc. */
   .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn { position: relative; min-height: 28px; }
-  .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn::after { content: ''; position: absolute; inset: -5px 0 -12px; }
+  .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn::after { content: ''; position: absolute; inset: -1px 0 -16px; }
   .tubu-pdp-perks > [data-testid='pdp-first-facts'] + * { border-top-width: 0; }
   .tubu-pdp-perks:not(:has(> :not([data-testid='pdp-first-facts']))) { display: none; }
 }
