@@ -9,7 +9,7 @@ const WV = 'Mozilla/5.0 (Linux; Android 14; SM-S918B; wv) AppleWebKit/537.36 (KH
 const MEASURED: [name: string, ua: string, via: ReturnType<typeof zaloOpenVia>][] = [
   ['Safari iPhone', `${IOS} Version/18.5 Mobile/15E148 Safari/604.1`, 'app'],
   ['Chrome iPhone', `${IOS} CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1`, 'app'],
-  ['Edge iPhone', `${IOS} Version/18.0 EdgiOS/143.0.0.0 Mobile/15E148 Safari/604.1`, 'app'],
+  ['Edge iPhone', `${IOS} Version/18.0 EdgiOS/143.0 Mobile/15E148 Safari/604.1`, 'app'],
   ['Opera iPhone', `${IOS} Version/18.5 Mobile/15E148 Safari/604.1 OPT/6.2.0`, 'app'],
   ['Firefox iPhone', `${IOS} FxiOS/145.0 Mobile/15E148 Safari/605.1.15`, 'no_app'],
   ['Cốc Cốc iPhone', `${IOS} Version/18.5 coc_coc_browser/140.0 Mobile/15E148 Safari/604.1`, 'no_app'],
