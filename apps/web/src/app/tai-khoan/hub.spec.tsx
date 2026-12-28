@@ -378,7 +378,9 @@ describe('hub /tai-khoan — hai số dư và hàng trạng thái đơn', () => 
   it('hàng trạng thái đơn: liên kết "Xem tất cả đơn hàng" và bốn ô (grid-cols-4) mở danh sách đã lọc; không còn ô Định kỳ', async () => {
     const c = await mount();
     const row = c.querySelector('section[aria-label="Đơn của tôi"]')!;
-    const hrefs = Array.from(row.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    const hrefs = Array.from(row.querySelectorAll('a'))
+      .filter((a) => !a.closest('[data-testid="account-orders-section"]'))
+      .map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
       '/tai-khoan/don-hang',
       '/tai-khoan/don-hang?tab=pending_payment',

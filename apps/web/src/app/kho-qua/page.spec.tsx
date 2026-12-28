@@ -91,6 +91,8 @@ const mount = async () => {
 };
 const postsOf = (path: string) => state.calls.filter((c) => c.method === 'post' && c.path === path);
 const getsOf = (path: string) => state.calls.filter((c) => c.method === 'get' && c.path === path);
+/** Mọi lời gọi trừ cấu hình công khai (dòng Đổi rác đọc cờ chương trình ở mọi trạng thái phiên). */
+const apiCalls = () => state.calls.map((c) => c.path).filter((p) => p !== '/config/public');
 const REDEEM_FREESHIP = '/me/loyalty/rewards/reward-freeship/redeem';
 const card = (c: HTMLElement, name: string) => {
   const el = Array.from(c.querySelectorAll<HTMLElement>('[data-reward]')).find((x) => x.textContent?.includes(name));
@@ -571,7 +573,7 @@ describe('/kho-qua — trạng thái trang', () => {
   it('đang khôi phục phiên → không gọi API; mất kết nối → báo; khách → nút đăng nhập quay lại /kho-qua', async () => {
     state.phase = 'loading';
     await mount();
-    expect(state.calls).toHaveLength(0);
+    expect(apiCalls()).toEqual([]);
     mounted.forEach((m) => m.unmount());
     mounted = [];
     state.phase = 'guest';
@@ -580,7 +582,7 @@ describe('/kho-qua — trạng thái trang', () => {
     await flush(4);
     expect(Array.from(c.querySelectorAll('a[href*="/dang-nhap"]')).map((a) => a.textContent)).toEqual(['Đăng nhập']);
     expect(c.querySelector('a[href*="/dang-nhap"]')?.getAttribute('href')).toContain(encodeURIComponent('/kho-qua'));
-    expect(state.calls.every((x) => x.path === '/loyalty/preview')).toBe(true);
+    expect(apiCalls()).toEqual(['/loyalty/preview']);
   });
 
   it('khách xem trước: quà hết hàng vẫn hiện huy hiệu "Đã hết"', async () => {
@@ -599,7 +601,7 @@ describe('/kho-qua — trạng thái trang', () => {
     expect(c.textContent).toContain('Miễn phí vận chuyển');
     expect(c.textContent).toContain('20.000 điểm');
     expect(Array.from(c.querySelectorAll('button')).some((b) => b.textContent === 'Đổi')).toBe(false);
-    expect(state.calls.map((x) => x.path)).toEqual(['/loyalty/preview']);
+    expect(apiCalls()).toEqual(['/loyalty/preview']);
   });
 
   it('đang tải → skeleton; lỗi tải danh mục → ErrorState + Thử lại', async () => {
@@ -629,7 +631,7 @@ describe('/kho-qua — trạng thái trang', () => {
 });
 
 describe('/kho-qua — lối sang Đổi rác', () => {
-  const row = (c: HTMLElement) => byText(c, 'button', /Đổi rác lấy quà/);
+  const row = (c: HTMLElement) => byText(c, '[role="button"]', /Đổi rác lấy quà/);
 
   it('cờ đổi rác bật: một chạm sang /doi-rac', async () => {
     state.config = { waste: { enabled: true, dropoff: true, mailin: false, pickup: false } };

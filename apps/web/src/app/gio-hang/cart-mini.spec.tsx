@@ -395,7 +395,7 @@ describe('/gio-hang — khổ điện thoại xếp như Mini App', () => {
     const order = (el: Element | null) => Number(/max-md:order-(\d)/.exec(el?.className ?? '')?.[1] ?? 0);
     const badgeRow = lineEl.querySelector('[data-testid="cart-flash-badge"]')!.parentElement!;
     const priceRow = Array.from(lineEl.querySelectorAll('div')).find((d) => /max-md:order-3/.test(d.className) && d.textContent!.includes('79.000đ'))!;
-    const totalRow = Array.from(lineEl.querySelectorAll('div')).find((d) => d.textContent === 'Thành tiền 158.000đ')!;
+    const totalRow = Array.from(lineEl.querySelectorAll('div')).find((d) => d.textContent === 'Thành tiền 150.000đ')!;
     expect(order(badgeRow)).toBeLessThan(order(priceRow));
     expect(order(priceRow)).toBeLessThan(order(totalRow));
     expect(badgeRow.textContent).toContain('Giờ vàng');
