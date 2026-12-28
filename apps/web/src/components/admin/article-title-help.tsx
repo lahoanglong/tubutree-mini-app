@@ -9,11 +9,11 @@ import { ARTICLES_KEY } from './articles-api';
 /** Gợi ý tiêu đề cho bài đang đăng ít người đọc: bấm mới gọi AI, chọn một câu mới đổi tiêu đề. */
 export function ArticleTitleHelp({ articleId, title }: { articleId: string; title: string }) {
   const qc = useQueryClient();
-  const ask = useMutation({ mutationFn: () => suggestTitles(articleId), onMutate: () => save.reset() });
+  const ask = useMutation({ mutationFn: () => suggestTitles(articleId), onMutate: () => { save.reset(); } });
   const save = useMutation({
     mutationFn: (v: { title: string; updatedAt: string }) => saveTitle(articleId, v.title, v.updatedAt),
     // Bài vừa bị người khác sửa thì mốc đang giữ đã cũ: bỏ gợi ý để hỏi lại được.
-    onError: () => ask.reset(),
+    onError: () => { ask.reset(); },
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['admin', 'article-health'] }), qc.invalidateQueries({ queryKey: ARTICLES_KEY })]),
   });
   const error = save.error ?? ask.error;
