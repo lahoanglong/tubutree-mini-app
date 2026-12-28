@@ -5,6 +5,9 @@ import { STOREFRONT_TEMPLATE_BUSY } from '@tubutree/app-core/client-copy';
 import Link from 'next/link';
 import { useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Check, Circle, Info, Plus, Trash2 } from 'lucide-react';
+import { OTP_ONLY_ROLE_TEXT } from '@tubutree/app-core/api/affiliate';
+import { PARTNER_SWITCH } from '@tubutree/app-core/ctv-dashboard';
+import { useAuth } from '@/lib/auth-context';
 import {
   SIGNUP_COPY,
   SIGNUP_STEPS,
@@ -70,6 +73,19 @@ interface Props {
 export function StorefrontSignupFlow({ sf, onOpenEditor }: Props) {
   const [step, setStep] = useState(sf ? 1 : 0);
   const last = SIGNUP_STEPS.length - 1;
+  // Chỉ hỏi quyền ở đây: bước con hỏi lại cùng khoá thì mỗi lượt lỗi lại gỡ và gắn bước con, thành vòng gọi vô hạn.
+  const meQ = useQuery({ ...affiliateMeQuery(coreHttp), enabled: !sf || step === 0, retry: false });
+  const gate = signupGate(meQ.data);
+
+  // Chờ biết quyền rồi mới vẽ các bước, để người không mở được khỏi thấy "Bước 1/4" chớp qua.
+  if (!sf && meQ.isLoading) return <Skeleton height={160} />;
+  if (!sf && gate === 'CANNOT_BE_CTV') return <CannotOpenStorefront otpOnly={meQ.data?.registerBlockedReason === 'OTP_ONLY'} />;
+
+  const conditions = () => {
+    if (meQ.isLoading) return <Skeleton height={160} />;
+    if (meQ.isError) return <ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} />;
+    return <ConditionsStep sf={sf} gate={gate} onStarted={() => setStep(1)} />;
+  };
 
   return (
     <div className="pb-24">
@@ -97,7 +113,7 @@ export function StorefrontSignupFlow({ sf, onOpenEditor }: Props) {
       </div>
 
       <div className="mt-3 space-y-3">
-        {step === 0 && <ConditionsStep sf={sf} onStarted={() => setStep(1)} />}
+        {step === 0 && conditions()}
         {step === 1 && sf && <InfoStep sf={sf} onBack={() => setStep(0)} onDone={() => setStep(2)} />}
         {step === 2 && sf && <ProductsStep sf={sf} onBack={() => setStep(1)} onDone={() => setStep(last)} />}
         {step === last && sf && <ReviewStep sf={sf} onBack={() => setStep(2)} />}
@@ -111,6 +127,20 @@ export function StorefrontSignupFlow({ sf, onOpenEditor }: Props) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Đại lý, nhân viên: không có bước nào làm được, nên chỉ một câu giải thích và một lối đi tiếp. */
+function CannotOpenStorefront({ otpOnly }: { otpOnly: boolean }) {
+  const isDealer = useAuth().user?.role === 'DEALER';
+  return (
+    <section className={`${ui.card} p-8 text-center`}>
+      <h2 className="font-display text-base font-semibold text-stone-900">{SIGNUP_COPY.cannotCtv}</h2>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-stone-600">{otpOnly ? OTP_ONLY_ROLE_TEXT : SIGNUP_COPY.cannotCtvHint}</p>
+      <Link href={isDealer ? '/dai-ly' : '/tai-khoan'} className={`${ui.btnPrimary} mt-4`}>
+        {isDealer ? PARTNER_SWITCH.toDealer : 'Về Tài khoản'}
+      </Link>
+    </section>
   );
 }
 
@@ -182,11 +212,9 @@ function StepBar({
   );
 }
 
-function ConditionsStep({ sf, onStarted }: { sf: StorefrontEdit | null; onStarted: () => void }) {
+function ConditionsStep({ sf, gate, onStarted }: { sf: StorefrontEdit | null; gate: ReturnType<typeof signupGate>; onStarted: () => void }) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const meQ = useQuery({ ...affiliateMeQuery(coreHttp), retry: false });
-  const gate = signupGate(meQ.data);
   const startMut = useLockedMutation({
     mutationFn: async () => {
       if (!sf) await createStorefront(coreHttp);
@@ -198,9 +226,6 @@ function ConditionsStep({ sf, onStarted }: { sf: StorefrontEdit | null; onStarte
     },
     onError: (e) => setError(actErrText(e)),
   });
-
-  if (meQ.isLoading) return <Skeleton height={160} />;
-  if (meQ.isError) return <ErrorState message={errText(meQ.error)} onRetry={() => meQ.refetch()} />;
 
   return (
     <>

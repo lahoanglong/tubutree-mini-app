@@ -177,6 +177,7 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
     expect(within(strip).getByTestId('ctv-metric-clicks')).toHaveTextContent('1.240Lượt bấm');
     expect(within(strip).getByTestId('ctv-metric-orders')).toHaveTextContent('31Đơn thành công');
     expect(within(strip).getByTestId('ctv-metric-pending')).toHaveTextContent('230.000đHoa hồng chờ rút');
+    expect(within(strip).getByTestId('ctv-metric-pending').firstElementChild).toHaveStyle({ whiteSpace: 'nowrap' });
     expect(strip.children).toHaveLength(3);
   });
 

@@ -173,6 +173,8 @@ describe('CommissionRatesTab (Mức hoa hồng, D1-01)', () => {
     expect(rows[2]!.textContent).toContain('Bị chặn: 0đ');
     expect(rows[0]!.textContent).toContain('Giá sỉ: Vàng 80.000');
     expect(rows[1]!.textContent).toContain('7,5%');
+    // Đã có "%" đứng sau ô: gợi ý trong ô không lặp thêm dấu nữa.
+    expect(rows[0]!.querySelector('input')!.getAttribute('placeholder')).toBeNull();
     expect(t).toContain('Gian hàng đối tác');
     expect(t).toContain('Chặn cộng tác viên: luôn 0đ');
     // Mặc định lọc "chỉ chưa có %".

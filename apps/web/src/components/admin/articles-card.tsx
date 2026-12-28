@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -228,11 +228,17 @@ export function ArticlesCard({
                   <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <div className="min-w-0 flex-1 basis-40">
                       <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>
-                      <p className="break-all text-xs text-stone-600">
+                      <p className="break-words text-xs text-stone-600">
                         /cam-nang/{a.slug}
-                        {isScheduledArticle(a)
-                          ? ` · hẹn đăng ${formatDateTime(a.scheduledAt)}`
-                          : ` · sửa ${formatDateTime(a.contentUpdatedAt)}${a.publishedAt ? ` · đăng ${formatDateTime(a.publishedAt)}` : ''}`}
+                        {(isScheduledArticle(a)
+                          ? [`hẹn đăng ${formatDateTime(a.scheduledAt)}`]
+                          : [`sửa ${formatDateTime(a.contentUpdatedAt)}`, ...(a.publishedAt ? [`đăng ${formatDateTime(a.publishedAt)}`] : [])]
+                        ).map((when) => (
+                          <Fragment key={when}>
+                            {' · '}
+                            <span className="whitespace-nowrap">{when}</span>
+                          </Fragment>
+                        ))}
                       </p>
                     </div>
                     <ToneBadge tone={badgeOf(a).tone}>{badgeOf(a).label}</ToneBadge>

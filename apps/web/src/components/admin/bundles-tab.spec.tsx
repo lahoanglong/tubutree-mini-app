@@ -120,6 +120,13 @@ describe('BundlesTab: danh sách', () => {
     for (const t of ['Đang chạy', 'Sắp chạy', 'Đã kết thúc', 'Đang tắt']) expect(c.textContent).toContain(t);
   });
 
+  it('bộ không còn món nào: dòng tóm tắt không thừa dấu chấm ở cuối', async () => {
+    mocks.list.mockResolvedValue([row('a', { items: [] })]);
+    const c = await mount();
+    expect(c.textContent).toContain('Combo giảm % · giảm 10% mỗi món');
+    expect(c.textContent).not.toMatch(/mỗi món\s*·/);
+  });
+
   it('chưa có bộ nào: một câu hướng dẫn; tải lỗi: báo lỗi kèm Thử lại', async () => {
     mocks.list.mockResolvedValueOnce([]);
     const c = await mount();

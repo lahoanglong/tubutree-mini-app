@@ -652,6 +652,7 @@ export class DealerService {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
     const credit = creditAfterOrder(creditLimit, debt, total);
+    const transferPaused = credit.after < 0 && (await bankTransferPaused(this.config));
 
     const label = month.label;
     const block = ((): { code: LastMonthReorderBlock; message: string } | null => {
@@ -685,7 +686,10 @@ export class DealerService {
       if (credit.after < 0) {
         return {
           code: 'OVER_LIMIT',
-          message: `Đơn ${vnd(total)} vượt hạn mức công nợ còn lại ${vnd(credit.available)}. Bạn giảm số lượng hoặc chọn Trả trước trong giỏ nhé.`,
+          message:
+            creditLimit <= 0 && credit.available === 0
+              ? `Bạn chưa có hạn mức công nợ. ${transferPaused ? 'Bạn liên hệ Tubu Tree nhé.' : 'Bạn chọn Trả trước trong giỏ nhé.'}`
+              : `Đơn ${vnd(total)} vượt hạn mức công nợ còn lại ${vnd(credit.available)}. Bạn giảm số lượng ${transferPaused ? '' : 'hoặc chọn Trả trước trong giỏ '}nhé.`,
         };
       }
       return null;

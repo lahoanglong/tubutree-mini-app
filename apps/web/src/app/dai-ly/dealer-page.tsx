@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { affiliateMeQuery } from '@tubutree/app-core/queries/affiliate';
 import { dealerMeQuery } from '@tubutree/app-core/queries/dealer';
 import { OTP_ONLY_ROLE_TEXT } from '@tubutree/app-core/api/affiliate';
 import { coreHttp } from '@/lib/core-http';
@@ -41,6 +42,10 @@ export default function DealerPage({ guestLanding }: { guestLanding?: ReactNode 
   const phase = useAuthPhase();
   const hydrated = useHydrated();
   const meQ = useQuery({ ...dealerMeQuery(coreHttp), enabled: phase === 'authenticated' });
+  // Đại lý thường không đăng ký CTV được, chỉ người còn gian hàng hoặc hoa hồng cũ mới vào được /ctv. Chưa biết quyền thì ẩn lối sang.
+  const isDealer = phase === 'authenticated' && (meQ.data?.isDealer === true || meQ.data?.status === 'APPROVED');
+  const ctvQ = useQuery({ ...affiliateMeQuery(coreHttp), enabled: isDealer, retry: false });
+  const ctvLink = phase === 'guest' || (meQ.data !== undefined && (!isDealer || ctvQ.data?.isAffiliate === true));
 
   // Một <DealerShell> cho mọi pha: hồ sơ về (khung chờ → hub, màn chờ duyệt hay form) chỉ đổi tiêu đề và phần thân, nên link lùi hay thanh
   // chương trình đang giữ focus bàn phím không bị gỡ khỏi cây và focus không rơi về <body>.
@@ -88,7 +93,7 @@ export default function DealerPage({ guestLanding }: { guestLanding?: ReactNode 
   }
 
   return (
-    <DealerShell title={title} guest={phase === 'guest'} restoring={phase === 'guest' && !hydrated}>
+    <DealerShell title={title} guest={phase === 'guest'} restoring={phase === 'guest' && !hydrated} ctvLink={ctvLink}>
       {body}
     </DealerShell>
   );

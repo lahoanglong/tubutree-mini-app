@@ -485,7 +485,6 @@ function VariationRow({
           inputMode="numeric"
           aria-label={`% hoa hồng ${v.sku}`}
           aria-invalid={invalid ? true : undefined}
-          placeholder="%"
           value={text}
           onChange={(e) => {
             setText(e.target.value);

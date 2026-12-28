@@ -28,13 +28,13 @@ const USERS = {
   meta: { page: 1, limit: 8, total: 1 },
 };
 
-function setup() {
+function setup(credits: unknown[] = [CREDIT]) {
   const calls: string[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       calls.push(url);
-      const body = url.includes('/admin/users') ? USERS : [CREDIT];
+      const body = url.includes('/admin/users') ? USERS : credits;
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }),
   );
@@ -77,5 +77,15 @@ describe('PosCreditsTab — lọc theo người', () => {
     await flush();
     expect(calls.at(-1)).not.toContain('memberId=');
     expect(calls.at(-1)).not.toContain('day=');
+  });
+});
+
+describe('PosCreditsTab — ngày chưa có lượt nào', () => {
+  it('ngày ghi dd/MM/yyyy; câu báo trống nằm ngoài bảng nên không bị cắt ở điện thoại', async () => {
+    const { container } = setup([]);
+    await flush();
+    const line = byText(container, 'p', /Chưa có lượt tích điểm tại quầy nào/);
+    expect(line?.textContent).toMatch(/nào ngày \d{2}\/\d{2}\/\d{4}\.$/);
+    expect(container.querySelector('table')).toBeNull();
   });
 });

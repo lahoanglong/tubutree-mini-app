@@ -9,8 +9,10 @@ import {
   invoiceResultNotice,
   invoiceTag,
   marginLine,
+  overLimitText,
   tierProgressLines,
   tierProgressPct,
+  VOLUME_SCOPE_TEXT,
 } from './dealer-tier-tools';
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
@@ -27,6 +29,14 @@ const progress = (over: Partial<DealerTierProgress> = {}): DealerTierProgress =>
   ...over,
 });
 
+describe('overLimitText', () => {
+  it('hạn mức 0đ mà đang dư do thưởng quý: vẫn giảm số lượng được nên vẫn mời giảm', () => {
+    expect(overLimitText(0, -8_000_000, false)).toBe('Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.');
+    expect(overLimitText(0, 0, false)).toBe('Bạn chưa có hạn mức công nợ. Bạn chọn Trả trước nhé.');
+    expect(overLimitText(0, 500_000, true)).toBe('Bạn chưa có hạn mức công nợ. Bạn liên hệ Tubu Tree nhé.');
+  });
+});
+
 describe('tierProgressPct / tierProgressLines', () => {
   it('còn thiếu: phần trăm theo mốc bậc kế, câu nói số còn thiếu và chiết khấu bậc kế', () => {
     const p = progress();
@@ -41,6 +51,7 @@ describe('tierProgressPct / tierProgressLines', () => {
     const p = progress({ pendingVolume: 5_000_000 });
     expect(tierProgressPct(p)).toBe(40);
     expect(tierProgressLines(p, money)?.pending).toBe('+ 5.000.000đ đơn chờ thanh toán/đóng gói, chưa tính.');
+    expect(VOLUME_SCOPE_TEXT).toBe('Doanh số chỉ tính tiền hàng, không gồm phí giao.');
   });
 
   it('đủ mốc: thanh đầy, mời liên hệ để được xét (lên bậc không tự động)', () => {

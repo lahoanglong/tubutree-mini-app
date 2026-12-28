@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { dealerTierProgressQuery } from '@tubutree/app-core/queries/dealer';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
-import { tierProgressLines, tierProgressPct } from './dealer-tier-tools';
+import { tierProgressLines, tierProgressPct, VOLUME_SCOPE_TEXT } from './dealer-tier-tools';
 
 /**
  * Doanh số tháng này so với mốc bậc chiết khấu kế tiếp, nằm trong thẻ tổng quan tối của hub (cùng kiểu thanh với tab Báo cáo).
@@ -39,7 +39,10 @@ export function TierProgress() {
           </div>
         </>
       )}
-      <p className={`${next ? 'mt-1.5 ' : ''}text-xs text-stone-100`}>{lines.headline}</p>
+      <p className={`${next ? 'mt-1.5 ' : ''}text-xs text-stone-100`}>
+        {lines.headline}
+        {next && ` ${VOLUME_SCOPE_TEXT}`}
+      </p>
       {lines.pending && <p className="text-xs text-stone-100">{lines.pending}</p>}
     </div>
   );

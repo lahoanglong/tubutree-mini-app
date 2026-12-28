@@ -12,10 +12,13 @@ export function DealerShell({
   title,
   guest = false,
   restoring = false,
+  ctvLink = true,
   children,
 }: {
   title: string;
   guest?: boolean;
+  /** false: tài khoản không vào được /ctv, bỏ dòng "Trang cộng tác viên" vì nó dẫn tới ngõ cụt. */
+  ctvLink?: boolean;
   /** Màn khách chưa hydrate (HTML máy chủ): máy còn cờ phiên thì link lùi đã là của người đăng nhập (`GuestMemberBackLink`). */
   restoring?: boolean;
   children: React.ReactNode;
@@ -29,7 +32,7 @@ export function DealerShell({
       <GuestMemberBackLink guest={GUEST_BACK} member={MEMBER_BACK} phase={guest ? (restoring ? 'restoring' : 'guest') : 'member'} />
       <PageHeader title={title} parentHref={backHref} className="md:mt-1" />
       <div className="mt-4">{children}</div>
-      <PartnerSwitchLine to="ctv" />
+      {ctvLink && <PartnerSwitchLine to="ctv" />}
     </main>
   );
 }
