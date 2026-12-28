@@ -52,7 +52,7 @@ function sprinkle(ctx: WheelCardCtx, theme: WheelTheme): void {
   const spots =
     theme.shape === 'tet'
       ? [
-          ...Array.from({ length: 9 }, (_, i) => [60 + i * 120, 24 + ((i * 37) % 50)] as const),
+          ...Array.from({ length: 9 }, (_, i) => [60 + i * 120, 42 + ((i * 17) % 30)] as const),
           ...Array.from({ length: 16 }, (_, i) => {
             const inset = 40 + ((i * 67) % 130);
             return [i % 2 ? WHEEL_CARD_W - inset : inset, 340 + (i >> 1) * 82] as const;

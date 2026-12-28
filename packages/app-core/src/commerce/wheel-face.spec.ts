@@ -114,7 +114,7 @@ describe('hình học mặt vòng', () => {
     for (const x of l) expect(Math.hypot(x.x, x.y)).toBeCloseTo(156, 1);
   });
 
-  it('đèn vành khi có hoa: bỏ đèn nằm dưới hoa, đèn còn lại vẫn xen kẽ hai pha', () => {
+  it('đèn vành khi có hoa: bỏ đèn nằm dưới hoa, đèn còn lại xen kẽ hai pha (11 đèn nên hai đèn quanh 12 giờ cùng pha, chỗ kim che)', () => {
     const all = wheelLights(22, 156);
     const l = wheelLights(22, 156, true);
     expect(l.map(({ x, y }) => ({ x, y }))).toEqual(all.filter((_, i) => i % 2 === 0).map(({ x, y }) => ({ x, y })));

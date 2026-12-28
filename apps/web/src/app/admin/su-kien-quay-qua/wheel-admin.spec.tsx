@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from '../../../../next.config.mjs';
 import { click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
@@ -10,6 +10,7 @@ vi.mock('@/lib/admin-client', () => ({ getPromoRoi: m.roi }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message }));
 
 import { ApiError, NetworkError } from '@/lib/client-api';
+import { CreateEvent } from './create-event';
 import { WHEEL_TABS, WheelAdmin } from './wheel-admin';
 
 const event = (id: string, title: string, isActive: boolean) => ({ id, slug: id, title, themeKey: 'tet', bannerImage: null, startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-31T17:00:00.000Z', isActive, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1, configJson: {} });
@@ -244,6 +245,21 @@ describe('tạo sự kiện: một nút, một biểu mẫu', () => {
     m.post.mockResolvedValue(created);
     await send(form);
     expect(m.post).toHaveBeenCalledWith(`/admin/event-wheel/events/${OFF.id}/clone`, expect.objectContaining({ title: 'Mới', themeKey: 'tet-am' }));
+  });
+
+  it.each([['tet', 'tet-am'], ['christmas', 'tet-am'], ['tet-am', 'christmas']])('sự kiện gốc đổi mùa từ "%s" sang "%s" lúc biểu mẫu nhân bản đang mở: ô Mùa theo mùa mới', (before, after) => {
+    let reload!: (themeKey: string) => void;
+    function Host() {
+      const [themeKey, set] = useState(before);
+      reload = set;
+      return <CreateEvent current={{ ...OFF, themeKey }} onCreated={() => undefined} />;
+    }
+    const r = render(<Host />);
+    selectValue(r.container.querySelector('[name=from]'), 'clone');
+    expect(r.container.querySelector<HTMLSelectElement>('[name=themeKey]')!.value).toBe(before);
+    act(() => reload(after));
+    expect(r.container.querySelector<HTMLSelectElement>('[name=themeKey]')!.value).toBe(after);
+    r.unmount();
   });
 
   it('tạo xong mà tải lại danh sách hỏng: không để màn sự kiện cũ mở kèm câu "Đã tạo"; Thử lại thì mở sự kiện mới', async () => {
