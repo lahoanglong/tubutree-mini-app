@@ -22,7 +22,8 @@ test.describe('Vòng quay quà (Mini App)', () => {
     await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
     const tasks = page.getByRole('region', { name: 'Nhiệm vụ', exact: true });
     await expect(tasks.getByRole('button', { name: 'Chép link Pineboo trên Shopee' })).toHaveText('Chép link');
-    for (const row of await tasks.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(48);
+    await expect(tasks).toContainText('Đã làm 0/2');
+    for (const row of await tasks.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(52);
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
     const tiles = page.getByRole('region', { name: 'Giải thưởng' }).getByRole('listitem');
     await expect(tiles).toHaveCount(4);

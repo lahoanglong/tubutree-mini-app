@@ -133,6 +133,9 @@ export const wheelTaskCopy = {
   mapsNote: 'Mở trang rồi quay lại đây là nhận được lượt, không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.',
   mapsStore: 'Xem trang cửa hàng',
   mapsStoreCopy: 'Chép link trang cửa hàng',
+  progress: (done: number, total: number) => `Đã làm ${done}/${total}`,
+  more: (n: number) => `Xem thêm ${n} nhiệm vụ`,
+  allDone: 'Bạn đã làm hết nhiệm vụ.',
   giftBadge: 'Quà vòng quay',
   dropGift: 'Bỏ quà',
 };
@@ -184,16 +187,41 @@ export function wheelTask(m: WheelMission, elapsedMs = 0): WheelTask {
   };
 }
 
-/** Mọi nhiệm vụ trong một danh sách, việc xong xuống cuối. `keep`: mã vừa nhận lượt, đứng yên để lời báo không nhảy khỏi chỗ khách đang nhìn. */
-export function wheelTasks(groups: readonly WheelMissionGroup[], keep?: string, elapsedMs = 0): WheelTask[] {
-  const all = groups.flatMap((g) => g.items.map((m) => wheelTask(m, elapsedMs)));
-  const last = (t: WheelTask) => t.kind === 'done' && t.code !== keep;
-  return [...all.filter((t) => !last(t)), ...all.filter(last)];
+/** Mọi nhiệm vụ trong một danh sách, giữ thứ tự máy chủ. */
+export function wheelTasks(groups: readonly WheelMissionGroup[], elapsedMs = 0): WheelTask[] {
+  return groups.flatMap((g) => g.items.map((m) => wheelTask(m, elapsedMs)));
 }
 
 export function taskProgress(tasks: readonly WheelTask[]): { done: number; total: number; text: string } {
   const done = tasks.filter((t) => t.kind === 'done').length;
-  return { done, total: tasks.length, text: `Đã làm ${done}/${tasks.length}` };
+  return { done, total: tasks.length, text: wheelTaskCopy.progress(done, tasks.length) };
+}
+
+export const TASK_LIMIT = 5;
+/** Dòng vừa làm xong còn đứng lại chừng này: đủ để thấy "Đã nhận" rồi co lại. */
+export const TASK_LEAVE_MS = 900;
+const COLLAPSE_MS = 300;
+
+/** Việc xong thì ẩn; `leaving` còn giữ chỗ tới khi co xong, nên việc kế chỉ lên sau đó. `ready`: lượt đang chờ nhận, được chỗ trước để không khuất. */
+export function taskWindow<T extends { key: string; done: boolean; ready?: boolean }>(rows: readonly T[], leaving: ReadonlySet<string>, expanded: boolean): { shown: T[]; more: number; allDone: boolean } {
+  const open = rows.filter((r) => !r.done || leaving.has(r.key));
+  const first = (r: T) => !!r.ready || leaving.has(r.key);
+  const picked = new Set([...open.filter(first), ...open.filter((r) => !first(r))].slice(0, TASK_LIMIT));
+  const shown = expanded ? open : open.filter((r) => picked.has(r));
+  return { shown, more: open.length - shown.length, allDone: rows.length > 0 && open.length === 0 };
+}
+
+/** Co dòng về 0 để các dòng dưới trồi lên. */
+export function collapseRow(el: unknown): void {
+  const row = el as { animate?: (k: object[], o: object) => unknown; getBoundingClientRect(): { height: number }; style: { overflow: string } };
+  if (!row.animate) return;
+  row.style.overflow = 'hidden';
+  row.animate([{ height: `${row.getBoundingClientRect().height}px`, opacity: 1 }, { height: '0px', opacity: 0 }], {
+    delay: TASK_LEAVE_MS - COLLAPSE_MS,
+    duration: COLLAPSE_MS,
+    easing: 'ease-in',
+    fill: 'forwards',
+  });
 }
 
 export function questTask(q: Pick<EventQuest, 'platform' | 'title' | 'reward' | 'kind' | 'done' | 'max'>): Pick<WheelTask, 'channel' | 'name' | 'reward'> {

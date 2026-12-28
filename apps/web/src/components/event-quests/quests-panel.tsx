@@ -10,13 +10,13 @@ import {
   type EventQuestsState,
 } from '@tubutree/app-core/api/event-quests';
 import { questAction, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
-import { questTask } from '@tubutree/app-core/commerce/wheel-tasks';
+import { questTask, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { isNeedZaloError, wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
-import { TaskRow, taskButton } from '@/components/event-wheel/task-row';
+import { TaskList, taskButton, type TaskItem } from '@/components/event-wheel/task-row';
 
 const card = 'mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4';
 const sub = 'block text-caption text-[color:var(--color-text-secondary)]';
@@ -104,51 +104,62 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
     }
   };
 
-  const rows = live.quests.map((q) => {
+  const items: TaskItem[] = live.quests.map((q) => {
     const a = questAction(q, Date.now() - loadedAt.current);
-    return (
-      <TaskRow key={q.id} {...questTask(q)} done={a.kind === 'done' && a.label}>
-        <button
-          type="button"
-          aria-label={busyId === q.id ? undefined : `${a.label}: ${q.title}`}
-          className={taskButton(a.kind === 'claim')}
-          disabled={a.kind === 'wait' || !live.open || busyId !== null}
-          onClick={() => void act(q)}
-        >
-          {busyId === q.id ? wheelCopy.working : a.label}
-        </button>
-      </TaskRow>
-    );
+    return {
+      key: q.id,
+      done: a.kind === 'done',
+      ready: a.kind === 'claim',
+      doneLabel: a.label,
+      row: {
+        ...questTask(q),
+        children: (
+          <button
+            type="button"
+            aria-label={busyId === q.id ? undefined : `${a.label}: ${q.title}`}
+            className={taskButton(a.kind === 'claim')}
+            disabled={a.kind === 'wait' || !live.open || busyId !== null}
+            onClick={() => void act(q)}
+          >
+            {busyId === q.id ? wheelCopy.working : a.label}
+          </button>
+        ),
+      },
+    };
   });
-  if (live.game.enabled)
-    rows.unshift(
-      <TaskRow key="game" channel="other" name={questsCopy.gameTitle} reward={`+${live.game.tickets}`} done={me.gameWonToday}>
-        <Link href={`/su-kien/${encodeURIComponent(slug)}/phan-loai-rac`} className={taskButton(!me.gameWonToday)}>
-          {questsCopy.gameGo}
+  const play = (key: string, path: string, done: boolean, name: string, tickets: number, go: string): TaskItem => ({
+    key,
+    done,
+    doneLabel: questsCopy.done,
+    row: {
+      channel: 'other',
+      name,
+      reward: `+${tickets}`,
+      children: (
+        <Link href={`/su-kien/${encodeURIComponent(slug)}/${path}`} className={taskButton(true)}>
+          {go}
         </Link>
-      </TaskRow>,
-    );
-  if (live.quiz.enabled)
-    rows.unshift(
-      <TaskRow key="quiz" channel="other" name={questsCopy.quizTitle} reward={`+${live.quiz.tickets}`} done={!!me.quizToday}>
-        <Link href={`/su-kien/${encodeURIComponent(slug)}/do-vui`} className={taskButton(!me.quizToday)}>
-          {me.quizToday ? questsCopy.done : questsCopy.quizGo}
-        </Link>
-      </TaskRow>,
-    );
+      ),
+    },
+  });
+  if (live.game.enabled) items.unshift(play('game', 'phan-loai-rac', me.gameWonToday, questsCopy.gameTitle, live.game.tickets, questsCopy.gameGo));
+  if (live.quiz.enabled) items.unshift(play('quiz', 'do-vui', !!me.quizToday, questsCopy.quizTitle, live.quiz.tickets, questsCopy.quizGo));
 
   return (
     <section className={card} aria-labelledby="event-quests-title">
-      <h3 id="event-quests-title" className={h3}>
-        {questsCopy.title}
-      </h3>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 id="event-quests-title" className={h3}>
+          {questsCopy.title}
+        </h3>
+        {items.length > 0 && <span className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">{wheelTaskCopy.progress(items.filter((i) => i.done).length, items.length)}</span>}
+      </div>
       <p className={sub}>{todayLine(me, live.dailyBonusCap)}</p>
       {notice && (
         <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">
           {notice}
         </p>
       )}
-      <ul>{[...rows.filter((r) => !r.props.done), ...rows.filter((r) => r.props.done)]}</ul>
+      <TaskList items={items} />
     </section>
   );
 }

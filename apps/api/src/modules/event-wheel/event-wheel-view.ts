@@ -46,6 +46,8 @@ export function wheelLabel(full: string): string {
 }
 
 interface MissionFacts {
+  /** Việc mỗi ngày đã làm xong phần hôm nay (giờ Việt Nam), dù chưa đủ `max`. */
+  doneToday?: boolean;
   code: string;
   title: string;
   url: string | null;
@@ -79,6 +81,7 @@ export function missionButton(m: MissionFacts): MissionButton {
   if (isFollowCode(m.code))
     return m.waitMs === null ? { kind: 'open', label: isBuyerOnlyCode(m.code) ? 'Ghé xem' : 'Mở & Follow' } : claim;
   if (m.claimable) return claim;
+  if (m.doneToday) return { kind: 'done', label: 'Đã nhận' };
   const go = GO[m.code];
   return go ? { kind: 'go', ...go } : { kind: 'done', label: 'Sắp mở' };
 }

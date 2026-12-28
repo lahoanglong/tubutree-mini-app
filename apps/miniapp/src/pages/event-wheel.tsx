@@ -74,7 +74,6 @@ export default function EventWheelPage({ path, search }: { path: string; search?
   const [win, setWin] = useState<WheelResult | null>(null);
   const [say, setSay] = useState<{ text: string; retry?: boolean } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [claimed, setClaimed] = useState<string>();
   const [questsMore, setQuestsMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [, tick] = useState(0);
@@ -309,7 +308,6 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       if (a.kind === 'claim') {
         const next = await mission(slug, m.code, 'claim');
         apply(next);
-        setClaimed(m.code);
         return notify({ text: W.wheelCopy.claimed((next.me?.tickets ?? 0) - me.tickets), type: 'success' });
       }
       if (a.kind !== 'open' || !m.url) return;
@@ -426,7 +424,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       )}
       {!me.needsZalo && (
         <div ref={missions}>
-          <MissionList groups={me.groups} elapsedMs={Date.now() - loadedAt.current} keep={claimed} pending={pending} disabled={!event.open || busy} onAct={(m, kind) => act(m, { kind })} />
+          <MissionList groups={me.groups} elapsedMs={Date.now() - loadedAt.current} pending={pending} disabled={!event.open || busy} onAct={(m, kind) => act(m, { kind })} />
           {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
         </div>
       )}

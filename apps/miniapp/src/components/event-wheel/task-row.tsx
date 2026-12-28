@@ -1,29 +1,38 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CalendarCheck, Check, Gift, Share2, ShoppingBag, Store, UserPlus, type LucideIcon } from 'lucide-react';
-import { WHEEL_CHANNELS, type WheelOwnTask, type WheelTask } from '@tubutree/app-core/commerce/wheel-tasks';
-import { Button, type ButtonProps } from '../ui/button';
-import { Text } from '../ui/text';
+import { prefersReducedMotion } from '@tubutree/app-core/commerce/wheel-fx';
+import { TASK_LEAVE_MS, WHEEL_CHANNELS, collapseRow, taskWindow, wheelTaskCopy, type WheelOwnTask, type WheelTask } from '@tubutree/app-core/commerce/wheel-tasks';
+import { Button } from '../ui/button';
 
 const OWN_ICON: Record<WheelOwnTask, LucideIcon> = { checkin: CalendarCheck, view: Store, invite: UserPlus, order: ShoppingBag, share: Share2, other: Gift };
 
 // Style viết tay như trang quay: lớp Tailwind mới chỉ dùng ở đây sẽ thêm luật vào CSS của gói đầu.
-export const taskCard = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
-export const plainList = { listStyle: 'none', margin: 0, padding: 0 };
-const logoBox = { flexShrink: 0, width: '1.75rem', height: '1.75rem' };
+export const taskCard: CSSProperties = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
+export const plainList: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
+const logo: CSSProperties = { flexShrink: 0, width: '1.75rem', height: '1.75rem' };
+const ownLogo: CSSProperties = { ...logo, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '.5rem', background: 'var(--color-action-secondary-bg)', color: 'var(--color-action-secondary-fg)' };
+const line: CSSProperties = { display: 'grid', gridTemplateColumns: '1.75rem minmax(0,1fr) 2.5rem 6rem', alignItems: 'center', gap: '.5rem', minHeight: '3.25rem' };
+const title: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '.875rem', fontWeight: 500 };
+const pill: CSSProperties = { borderRadius: '50rem', padding: '0 .375rem', fontSize: '.75rem', fontWeight: 600, background: 'var(--color-promo-bg)', color: 'var(--color-promo-fg)' };
+const doneText: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.25rem', whiteSpace: 'nowrap', fontSize: '.75rem', color: 'var(--color-text-secondary)' };
+const top2: CSSProperties = { marginTop: '.5rem' };
+const finished: CSSProperties = { margin: '.5rem 0 0', color: 'var(--color-text-secondary)' };
+/** Nút của dòng nhiệm vụ: đệm hẹp, rộng bằng cột, chữ không xuống hàng. */
+export const taskButtonStyle: CSSProperties = { width: '100%', minWidth: 0, padding: '0 .25rem', whiteSpace: 'nowrap', fontSize: '.8125rem' };
 
-/** Logo kênh; việc trong Tubu Tree dùng biểu tượng nét. Tên kênh thường đã nằm trong tên nút nên logo chỉ là trang trí; `named`: dòng không còn nút thì logo tự nói tên kênh. */
+/** Logo kênh; việc trong Tubu Tree dùng biểu tượng nét. `named`: dòng không còn nút thì logo tự nói tên kênh. */
 export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; named?: boolean }) {
   if (channel in OWN_ICON) {
     const Icon = OWN_ICON[channel as WheelOwnTask];
     return (
-      <span className="flex items-center justify-center" style={{ ...logoBox, borderRadius: '.5rem', background: 'var(--color-action-secondary-bg)', color: 'var(--color-action-secondary-fg)' }}>
+      <span style={ownLogo}>
         <Icon size={16} aria-hidden />
       </span>
     );
   }
   const c = WHEEL_CHANNELS[channel as keyof typeof WHEEL_CHANNELS];
   return (
-    <svg viewBox="0 0 24 24" {...(named ? { role: 'img', 'aria-label': c.label } : { 'aria-hidden': true })} style={logoBox}>
+    <svg viewBox="0 0 24 24" {...(named ? { role: 'img', 'aria-label': c.label } : { 'aria-hidden': true })} style={logo}>
       <rect width="24" height="24" rx="6" fill={c.bg} />
       {c.shapes.map((s) => (
         <path key={s.d} d={s.d} fill={s.fill ?? 'none'} stroke={s.stroke} strokeWidth={s.width} strokeLinecap="round" strokeLinejoin="round" />
@@ -32,38 +41,74 @@ export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; na
   );
 }
 
-/** Một nhiệm vụ trên đúng một dòng ở 360px: logo, tên ngắn, "+1", nút. `done`: chữ thay nút khi việc đã xong, dòng mờ đi. */
-export function TaskRow({ channel, name, reward, done, children }: Pick<WheelTask, 'channel' | 'name' | 'reward'> & { done?: string | false; children?: ReactNode }) {
+type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'reward'> & { children?: ReactNode };
+
+/** Một nhiệm vụ trên đúng một dòng: 4 cột cố định (logo, tên, số lượt, nút) như web. `done`: chữ thay nút trong lúc dòng rời đi. */
+function TaskRow({ channel, name, reward, done, children }: TaskRowProps & { done?: string }) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (done && ref.current && !prefersReducedMotion()) collapseRow(ref.current);
+  }, [done]);
   return (
-    <li data-done={done ? '' : undefined} className="flex items-center" style={{ gap: '.5rem', minHeight: '3rem' }}>
-      <span className="flex" style={done ? { opacity: 0.5, filter: 'grayscale(1)' } : undefined}>
-        <TaskLogo channel={channel} named={!!done} />
-      </span>
-      <Text variant="body-sm" tone={done ? 'secondary' : 'primary'} style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: done ? 400 : 500 }}>
-        {name}
-      </Text>
-      {reward && (
-        <Text
-          variant="caption"
-          numeric
-          style={{ flexShrink: 0, borderRadius: '1rem', padding: '0 .375rem', fontWeight: 600, ...(done ? { color: 'var(--color-text-secondary)' } : { background: 'var(--color-promo-bg)', color: 'var(--color-promo-fg)' }) }}
-        >
-          {reward}
-        </Text>
-      )}
-      {done ? (
-        <Text variant="caption" tone="secondary" className="flex items-center" style={{ flexShrink: 0, gap: '.25rem', padding: '0 .25rem' }}>
-          <Check size={16} aria-hidden />
-          {done}
-        </Text>
-      ) : (
-        children
-      )}
+    <li ref={ref} data-done={done ? '' : undefined}>
+      <div style={line}>
+        <span>
+          <TaskLogo channel={channel} named={!!done} />
+        </span>
+        <span style={title}>{name}</span>
+        <span style={{ justifySelf: 'center' }}>{reward && <span style={pill}>{reward}</span>}</span>
+        <span style={{ display: 'grid' }}>
+          {done ? (
+            <span style={doneText}>
+              <Check size={16} aria-hidden />
+              {done}
+            </span>
+          ) : (
+            children
+          )}
+        </span>
+      </div>
     </li>
   );
 }
 
-/** Nút của dòng nhiệm vụ: đệm hẹp để cả dòng vừa 360px, chữ không xuống hàng; thấp hơn dòng 4px để nút hai dòng kề không dính nhau. */
-export function TaskButton({ strong, ...props }: Omit<ButtonProps, 'variant' | 'style'> & { strong: boolean }) {
-  return <Button {...props} variant={strong ? 'primary' : 'secondary'} style={{ flexShrink: 0, minWidth: 0, height: '2.75rem', padding: '0 .5rem', fontSize: 'var(--type-body-sm-size)', whiteSpace: 'nowrap' }} />;
+export interface TaskItem {
+  key: string;
+  done: boolean;
+  ready?: boolean;
+  doneLabel: string;
+  row: TaskRowProps;
+}
+
+/** Khoá vừa chuyển sang xong trong lúc màn đang mở; việc đã xong từ lúc mở màn thì không tính. */
+function useLeaving(doneKeys: string[]): ReadonlySet<string> {
+  const signature = doneKeys.join(' ');
+  const [gone, setGone] = useState(() => new Set(doneKeys));
+  useEffect(() => {
+    const t = setTimeout(() => setGone(new Set(signature.split(' '))), TASK_LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [signature]);
+  return new Set(doneKeys.filter((k) => !gone.has(k)));
+}
+
+/** Chỉ việc chưa làm, tối đa 5 dòng, còn lại sau nút Xem thêm. */
+export function TaskList({ items }: { items: readonly TaskItem[] }) {
+  const leaving = useLeaving(items.filter((i) => i.done).map((i) => i.key));
+  const [expanded, setExpanded] = useState(false);
+  const { shown, more, allDone } = taskWindow(items, leaving, expanded);
+  return (
+    <>
+      <ul style={plainList}>
+        {shown.map((i) => (
+          <TaskRow key={i.key} {...i.row} done={i.done ? i.doneLabel : undefined} />
+        ))}
+      </ul>
+      {more > 0 && (
+        <Button fullWidth variant="secondary" style={top2} onPress={() => setExpanded(true)}>
+          {wheelTaskCopy.more(more)}
+        </Button>
+      )}
+      {allDone && <p style={finished}>{wheelTaskCopy.allDone}</p>}
+    </>
+  );
 }

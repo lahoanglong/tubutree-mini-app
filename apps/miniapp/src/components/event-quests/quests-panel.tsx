@@ -10,7 +10,8 @@ import { followOA, isAllowedExternalUrl, openExternal, shareWebLink } from '../.
 import { getErrorMessage } from '../../services/api';
 import { copyText } from '../../utils/clipboard';
 import { useNotify } from '../../hooks/use-notify';
-import { TaskButton, TaskRow, plainList, taskCard } from '../event-wheel/task-row';
+import { TaskList, taskButtonStyle, taskCard } from '../event-wheel/task-row';
+import { Button } from '../ui/button';
 import { Heading, Text } from '../ui/text';
 
 const ZMP_USER_CANCEL = -2003;
@@ -107,31 +108,44 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
     }
   };
 
-  const rows = live.quests.map((q) => {
-    const a = questAction(q, Date.now() - loadedAt.current);
-    const copies = a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url);
-    const text = copies ? wheelTaskCopy.copyLink : a.kind === 'claim' ? wheelTaskCopy.claim : a.label;
-    return (
-      <TaskRow key={q.id} {...questTask(q)} done={a.kind === 'done' && a.label}>
-        <TaskButton
-          strong={a.kind === 'claim'}
-          aria-label={`${text}: ${q.title}`}
-          disabled={a.kind === 'wait' || !live.open || (busyId !== null && busyId !== q.id)}
-          loading={busyId === q.id}
-          onPress={() => act(q)}
-        >
-          {text}
-        </TaskButton>
-      </TaskRow>
-    );
-  });
   return (
     <section aria-label={questsCopy.title} style={taskCard}>
-      <Heading variant="title-sm" font="ui">{questsCopy.title}</Heading>
+      <div className="flex items-center" style={{ justifyContent: 'space-between' }}>
+        <Heading variant="title-sm" font="ui">{questsCopy.title}</Heading>
+        <Text variant="caption" tone="secondary" numeric>
+          {wheelTaskCopy.progress(live.quests.filter((q) => questAction(q, 0).kind === 'done').length, live.quests.length)}
+        </Text>
+      </div>
       <Text variant="caption" tone="secondary">
         {todayLine(me, live.dailyBonusCap)}
       </Text>
-      <ul style={plainList}>{[...rows.filter((r) => !r.props.done), ...rows.filter((r) => r.props.done)]}</ul>
+      <TaskList
+        items={live.quests.map((q) => {
+          const a = questAction(q, Date.now() - loadedAt.current);
+          const label = a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? wheelTaskCopy.copyLink : a.label;
+          return {
+            key: q.id,
+            done: a.kind === 'done',
+            ready: a.kind === 'claim',
+            doneLabel: a.label,
+            row: {
+              ...questTask(q),
+              children: (
+                <Button
+                  variant={a.kind === 'claim' ? 'primary' : 'secondary'}
+                  style={taskButtonStyle}
+                  aria-label={a.kind === 'share' ? undefined : `${label}: ${q.title}`}
+                  disabled={a.kind === 'wait' || !live.open || (busyId !== null && busyId !== q.id)}
+                  loading={busyId === q.id}
+                  onPress={() => act(q)}
+                >
+                  {label}
+                </Button>
+              ),
+            },
+          };
+        })}
+      />
     </section>
   );
 }

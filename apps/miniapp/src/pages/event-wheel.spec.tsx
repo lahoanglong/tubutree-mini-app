@@ -231,7 +231,7 @@ describe('Trang quay quà (Mini App)', () => {
   it('nhiệm vụ kênh ngoài Zalo: không điều hướng ra ngoài, chép link, ghi mốc ở máy chủ, nút chuyển sang chờ', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const [open] = await screen.findAllByRole('button', { name: 'Chép link' });
+    const [open] = await screen.findAllByRole('button', { name: 'Chép link Pineboo trên Shopee' });
     m.post.mockResolvedValue(state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt', waitMs: 5000 })]) }));
     await act(async () => fireEvent.click(open!));
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/missions/FOLLOW_SHOPEE_PINEBOO/start', { slug: 'christmas-2026' });
@@ -247,7 +247,7 @@ describe('Trang quay quà (Mini App)', () => {
     m.copy.mockResolvedValue(copied);
     m.post.mockResolvedValue({ ...state({ groups: groups([maps]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Chép link' });
+    const btn = await screen.findByRole('button', { name: 'Chép link Tubu Tree trên Google Maps' });
     await act(async () => void fireEvent.click(btn));
     expect(m.copy).toHaveBeenCalledWith(url);
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/missions/FOLLOW_GOOGLEMAPS_TUBUTREE/start', { slug: 'christmas-2026' });
@@ -278,7 +278,7 @@ describe('Trang quay quà (Mini App)', () => {
     const zalo = mission('FOLLOW_ZALO_OA', 'Quan tâm Zalo OA', { url: 'https://zalo.me/tubutree' });
     m.post.mockResolvedValue({ ...state({ groups: groups([zalo]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const open = await screen.findByRole('button', { name: 'Theo dõi' });
+    const open = await screen.findByRole('button', { name: 'Theo dõi OA trên Zalo' });
     await act(async () => void fireEvent.click(open));
     expect(m.open).toHaveBeenCalledWith('https://zalo.me/tubutree');
     expect(m.copy).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe('Trang quay quà (Mini App)', () => {
     const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mời' });
+    const btn = await screen.findByRole('button', { name: 'Mời Mời bạn mới' });
     await act(async () => void fireEvent.click(btn));
     expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01');
     expect(m.navigate).not.toHaveBeenCalled();
@@ -298,7 +298,7 @@ describe('Trang quay quà (Mini App)', () => {
     const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mời' });
+    const btn = await screen.findByRole('button', { name: 'Mời Mời bạn mới' });
     m.shareWeb.mockRejectedValueOnce({ code: -2003 });
     await act(async () => void fireEvent.click(btn));
     expect(m.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
@@ -311,10 +311,23 @@ describe('Trang quay quà (Mini App)', () => {
     const shop = mission('ORDER_199K', 'Đơn từ 199k', { kind: 'go', label: 'Mua sắm', to: 'products', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([shop]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mua' });
+    const btn = await screen.findByRole('button', { name: 'Mua Đơn từ 199k' });
     await act(async () => void fireEvent.click(btn));
     expect(m.navigate).toHaveBeenCalledWith('/browse');
     expect(m.shareWeb).not.toHaveBeenCalled();
+  });
+
+  it('một thẻ Nhiệm vụ như web: việc xong không hiện, tối đa 5 việc, Xem thêm, tiến độ, 4 cột cố định', async () => {
+    const codes = ['SHOPEE_TUBUTREE', 'TIKTOK_TUBUTREE', 'X_TUBUTREE', 'YOUTUBE_TUBUTREE', 'INSTAGRAM_TUBUTREE', 'LAZADA_FUWA3E', 'FACEBOOK_TUBUTREE'];
+    const items = codes.map((c, i) => mission(`FOLLOW_${c}`, c, i === 0 ? { kind: 'done', label: 'Đã nhận' } : {}));
+    m.post.mockResolvedValue({ ...state({ groups: groups(items.slice(0, 2), items.slice(2)) }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const box = await screen.findByRole('region', { name: 'Nhiệm vụ' });
+    expect(box.textContent).toContain('Đã làm 1/7');
+    expect(box.querySelectorAll('li')).toHaveLength(5);
+    expect([...box.querySelectorAll('li > div')].every((x) => (x as HTMLElement).style.gridTemplateColumns === '1.75rem minmax(0,1fr) 2.5rem 6rem')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 1 nhiệm vụ' }));
+    expect(box.querySelectorAll('li')).toHaveLength(6);
   });
 
   it('túi quà: còn hạn thì có Nhận quà ngay, bấm đưa vào giỏ', async () => {

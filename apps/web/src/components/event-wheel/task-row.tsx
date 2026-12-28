@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarCheck, Check, Gift, Share2, ShoppingBag, Store, UserPlus, type LucideIcon } from 'lucide-react';
-import { WHEEL_CHANNELS, type WheelOwnTask, type WheelTask } from '@tubutree/app-core/commerce/wheel-tasks';
+import { prefersReducedMotion } from '@tubutree/app-core/commerce/wheel-fx';
+import { TASK_LEAVE_MS, WHEEL_CHANNELS, collapseRow, taskWindow, wheelTaskCopy, type WheelOwnTask, type WheelTask } from '@tubutree/app-core/commerce/wheel-tasks';
 import { ui, uiBar } from '@/lib/guest-ui';
 
 const OWN_ICON: Record<WheelOwnTask, LucideIcon> = { checkin: CalendarCheck, view: Store, invite: UserPlus, order: ShoppingBag, share: Share2, other: Gift };
@@ -26,47 +27,86 @@ export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; na
   );
 }
 
-/** Một nhiệm vụ trên đúng một dòng ở 360px: logo, tên ngắn, "+1", nút. Việc xong thì dòng mờ đi; `done` là chữ thì chữ đó thay nút, là `true` thì giữ nút (vẫn vào xem lại được). `note`: lời báo ngay dưới dòng vừa bấm. */
-export function TaskRow({
-  channel,
-  name,
-  reward,
-  done,
-  note,
-  children,
-}: Pick<WheelTask, 'channel' | 'name' | 'reward'> & { done?: string | boolean; note?: ReactNode; children?: ReactNode }) {
+type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'reward'> & { note?: ReactNode; children?: ReactNode };
+
+/** Một nhiệm vụ trên đúng một dòng: 4 cột cố định (logo, tên, số lượt, nút) nên mọi dòng thẳng nhau. `done`: chữ thay nút trong lúc dòng rời đi. `note`: lời báo ngay dưới dòng vừa bấm. */
+function TaskRow({ channel, name, reward, done, note, children }: TaskRowProps & { done?: string }) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (done && ref.current && !prefersReducedMotion()) collapseRow(ref.current);
+  }, [done]);
   return (
-    <li data-done={done ? '' : undefined}>
-      <div className="flex min-h-12 items-center gap-2">
-        <span className={done ? 'opacity-50 grayscale' : undefined}>
+    <li ref={ref} data-done={done ? '' : undefined}>
+      <div className="grid min-h-12 grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_6rem] items-center gap-2">
+        <span>
           <TaskLogo channel={channel} named={!!done} />
         </span>
-        <span className={`min-w-0 flex-1 truncate text-sm ${done ? 'text-[color:var(--color-text-secondary)]' : 'font-medium text-[color:var(--color-text-primary)]'}`}>{name}</span>
-        {reward && (
-          <span
-            title={`${reward} lượt`}
-            className={`shrink-0 rounded-full px-1.5 text-caption font-semibold tabular-nums ${
-              done ? 'text-[color:var(--color-text-secondary)]' : 'bg-[var(--color-promo-bg)] text-[color:var(--color-promo-fg)]'
-            }`}
-          >
-            {reward}
-          </span>
-        )}
-        {typeof done === 'string' ? (
-          <span className="inline-flex shrink-0 items-center gap-1 px-1 text-caption text-[color:var(--color-text-secondary)]">
-            <Check className="h-4 w-4" aria-hidden="true" />
-            {done}
-          </span>
-        ) : (
-          children
-        )}
+        <span className="truncate text-sm font-medium text-[color:var(--color-text-primary)]">{name}</span>
+        <span className="justify-self-center">
+          {reward && (
+            <span title={`${reward} lượt`} className="rounded-full bg-[var(--color-promo-bg)] px-1.5 text-caption font-semibold tabular-nums text-[color:var(--color-promo-fg)]">
+              {reward}
+            </span>
+          )}
+        </span>
+        <span className="grid">
+          {done ? (
+            <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap text-caption text-[color:var(--color-text-secondary)]">
+              <Check className="h-4 w-4" aria-hidden="true" />
+              {done}
+            </span>
+          ) : (
+            children
+          )}
+        </span>
       </div>
       {note}
     </li>
   );
 }
 
-/** Nút của dòng nhiệm vụ: đệm hẹp để cả dòng vừa 360px, chữ không xuống hàng. */
-export const taskButton = (strong: boolean) => `${(strong ? uiBar.primary : uiBar.secondary).replace('px-3', 'px-2')} shrink-0 whitespace-nowrap`;
+export interface TaskItem {
+  key: string;
+  done: boolean;
+  ready?: boolean;
+  doneLabel: string;
+  row: TaskRowProps;
+}
+
+/** Khoá vừa chuyển sang xong trong lúc màn đang mở; việc đã xong từ lúc mở màn thì không tính. */
+function useLeaving(doneKeys: string[]): ReadonlySet<string> {
+  const signature = doneKeys.join(' ');
+  const [gone, setGone] = useState(() => new Set(doneKeys));
+  useEffect(() => {
+    const t = setTimeout(() => setGone(new Set(signature.split(' '))), TASK_LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [signature]);
+  return new Set(doneKeys.filter((k) => !gone.has(k)));
+}
+
+/** Chỉ việc chưa làm, tối đa 5 dòng, còn lại sau nút Xem thêm. */
+export function TaskList({ items }: { items: readonly TaskItem[] }) {
+  const leaving = useLeaving(items.filter((i) => i.done).map((i) => i.key));
+  const [expanded, setExpanded] = useState(false);
+  const { shown, more, allDone } = taskWindow(items, leaving, expanded);
+  return (
+    <>
+      <ul>
+        {shown.map((i) => (
+          <TaskRow key={i.key} {...i.row} done={i.done ? i.doneLabel : undefined} />
+        ))}
+      </ul>
+      {more > 0 && (
+        <button type="button" className={`${ui.btnSecondary} mt-2 w-full`} onClick={() => setExpanded(true)}>
+          {wheelTaskCopy.more(more)}
+        </button>
+      )}
+      {allDone && <p className="mt-2 text-sm text-[color:var(--color-text-secondary)]">{wheelTaskCopy.allDone}</p>}
+    </>
+  );
+}
+
+/** Nút của dòng nhiệm vụ: đệm hẹp, rộng bằng cột, chữ không xuống hàng. */
+export const taskButton = (strong: boolean) => `${(strong ? uiBar.primary : uiBar.secondary).replace('px-3', 'px-1')} whitespace-nowrap`;
 export const taskCard = 'mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4';
 export const taskTitle = ui.blockTitle;

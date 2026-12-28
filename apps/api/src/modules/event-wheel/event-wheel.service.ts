@@ -20,7 +20,7 @@ import {
 import { normalizeEntryToken } from '../../common/attribution';
 import { isRealUser, isZaloAccountId, REAL_USER_WHERE } from '../../common/real-user';
 import { AnalyticsEventsService, type AnalyticsEventInput } from '../analytics/analytics-events.service';
-import { endOfVnDayAfterDays } from '../../common/vn-time';
+import { endOfVnDayAfterDays, vnDateKey } from '../../common/vn-time';
 import type { Env } from '../../config/env.validation';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
@@ -599,7 +599,7 @@ export class EventWheelService {
         (!isBuyerOnlyCode(m.code) || bought) &&
         (isFollowCode(m.code) ? !!m.url : true),
     );
-    const [user, ledger, spins, claims, progress] = await Promise.all([
+    const [user, ledger, spins, claims, progress, checkedInToday] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }),
       this.prisma.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId },
@@ -625,6 +625,9 @@ export class EventWheelService {
               : this.completionsOf(event, m, userId),
         ),
       ),
+      listed.some((m) => m.code === DAILY_CHECKIN)
+        ? this.prisma.loyaltyCheckIn.count({ where: { userId, dayKey: vnDateKey() } })
+        : 0,
     ]);
     const now = Date.now();
     const missions = listed.map((m, i) => {
@@ -643,6 +646,7 @@ export class EventWheelService {
         progress: Math.min(progress[i]!.progress, m.targetCount * m.maxCompletions),
         target: m.targetCount,
         claimable: plan.claimable,
+        doneToday: m.code === DAILY_CHECKIN && checkedInToday > 0,
         // Số mili giây còn phải chờ tính ở máy chủ, để đồng hồ máy khách lệch không làm sai nút.
         waitMs: started
           ? Math.max(0, started.createdAt.getTime() + FOLLOW_MIN_WAIT_MS - now)

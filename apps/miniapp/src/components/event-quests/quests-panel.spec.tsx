@@ -84,12 +84,32 @@ describe('Nhiệm vụ chia sẻ thẻ trúng (Mini App)', () => {
     expect(m.post).not.toHaveBeenCalled();
   });
 
-  it('mỗi việc một dòng như nhiệm vụ của vòng quay: logo, tên ngắn, +1, nút ngắn; kênh ngoài Zalo giữ "Chép link"; việc xong xuống cuối', async () => {
+  it('mỗi việc một dòng như nhiệm vụ của vòng quay: logo, tên ngắn, +1, nút ngắn; kênh ngoài Zalo giữ "Chép link"; việc xong không hiện', async () => {
     const shop = { ...shareQuest, id: 'q2', kind: 'SOCIAL', platform: 'shopee', title: 'Follow Shopee Tubu Tree', url: 'https://shopee.vn/x', period: 'ONCE' };
     m.get.mockResolvedValue({ ...state(), quests: [{ ...shareQuest, done: 1 }, shop, { ...shop, id: 'q3', title: 'Follow Shopee Fuwa3e', waitMs: 0 }] });
     render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
     const rows = await screen.findAllByRole('listitem');
-    expect(rows.map((r) => r.textContent)).toEqual(['Tubu Tree+1Chép link', 'Fuwa3e+1Nhận lượt', 'Chia sẻ thẻ trúng+1Đã nhận']);
+    expect(rows.map((r) => r.textContent)).toEqual(['Tubu Tree+1Chép link', 'Fuwa3e+1Nhận lượt']);
     expect(rows.every((r) => r.querySelector('svg'))).toBe(true);
+  });
+});
+
+describe('Thêm lượt quay (Mini App): cùng khuôn dòng với web', () => {
+  const many = (n: number, done: number) => ({ ...state(), quests: Array.from({ length: n }, (_, i) => ({ ...shareQuest, id: `q${i}`, done: i < done ? 1 : 0 })) });
+
+  it('việc xong không hiện, tối đa 5 việc chưa làm, Xem thêm mở phần còn lại, đầu khối có tiến độ', async () => {
+    m.get.mockResolvedValue(many(8, 1));
+    const { container } = render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    expect(await screen.findByText('Đã làm 1/8')).toBeInTheDocument();
+    expect(container.querySelectorAll('li')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 2 nhiệm vụ' }));
+    expect(container.querySelectorAll('li')).toHaveLength(7);
+    expect([...container.querySelectorAll('li > div')].every((x) => (x as HTMLElement).style.gridTemplateColumns === '1.75rem minmax(0,1fr) 2.5rem 6rem')).toBe(true);
+  });
+
+  it('làm hết thì còn một câu báo xong', async () => {
+    m.get.mockResolvedValue(many(2, 2));
+    render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    expect(await screen.findByText('Bạn đã làm hết nhiệm vụ.')).toBeInTheDocument();
   });
 });

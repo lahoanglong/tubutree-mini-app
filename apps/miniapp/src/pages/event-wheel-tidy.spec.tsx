@@ -69,16 +69,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Nhiệm vụ (Mini App)', () => {
-  it('một thẻ, mỗi việc một dòng: logo, tên ngắn, +1, nút ngắn; việc xong mờ và xuống cuối, có tiến độ', async () => {
+  it('một thẻ, mỗi việc một dòng: logo, tên ngắn, +1, nút ngắn; việc xong không hiện, có tiến độ', async () => {
     await open(state([{ ...SHOPEE, ...DONE }, FUWA], {}, [TIKTOK]));
     expect(screen.getByRole('region', { name: 'Nhiệm vụ' })).toHaveTextContent('Đã làm 1/3');
-    expect(rowText()).toEqual(['Fuwa3e+1Chép link', 'Tubu Tree+1Chép link', 'Tubu Tree+1Đã nhận']);
-    expect(tasks().map((r) => r.hasAttribute('data-done'))).toEqual([false, false, true]);
+    expect(rowText()).toEqual(['Fuwa3e+1Chép link', 'Tubu Tree+1Chép link']);
     expect(tasks().every((r) => r.querySelector('svg'))).toBe(true);
-    // Trên màn kênh chỉ là logo: tên nút, hoặc logo khi dòng hết nút, phải nói tên kênh.
+    // Trên màn kênh chỉ là logo nên tên nút phải nói tên kênh.
     expect(within(tasks()[1]!).getByRole('button', { name: 'Chép link Tubu Tree trên TikTok' })).toBeEnabled();
-    expect(within(tasks()[2]!).queryByRole('button')).toBeNull();
-    expect(within(tasks()[2]!).getByRole('img', { name: 'Shopee' })).toBeInTheDocument();
   });
 
   it('kênh ngoài Zalo giữ nút "Chép link" và không mở trang ngoài; kênh Zalo thì "Theo dõi" và mở được', async () => {
@@ -91,7 +88,7 @@ describe('Nhiệm vụ (Mini App)', () => {
     expect(m.open).toHaveBeenCalledWith('https://zalo.me/tubutree');
   });
 
-  it('vừa nhận lượt: dòng đứng yên dưới ngón tay, chưa nhảy xuống cuối', async () => {
+  it('vừa nhận lượt: dòng còn đứng tại chỗ trong lúc rời đi', async () => {
     await open(state([{ ...SHOPEE, kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 }, FUWA]));
     expect(rowText()).toEqual(['Tubu Tree+1Nhận lượt', 'Fuwa3e+1Chép link']);
     m.post.mockResolvedValue(state([{ ...SHOPEE, ...DONE }, FUWA], { tickets: 4 }));

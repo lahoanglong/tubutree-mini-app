@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WheelMission, WheelState } from '../api/event-wheel';
-import { WHEEL_CHANNELS, isMapsMission, mapsStoreUrl, prizeTiles, questTask, taskProgress, wheelTask, wheelTaskCopy, wheelTasks, type WheelChannel } from './wheel-tasks';
+import { WHEEL_CHANNELS, isMapsMission, mapsStoreUrl, prizeTiles, questTask, taskProgress, taskWindow, wheelTask, wheelTaskCopy, wheelTasks, type WheelChannel } from './wheel-tasks';
 
 const m = (code: string, title: string, over: Partial<WheelMission> = {}): WheelMission => ({
   code,
@@ -63,15 +63,46 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
     expect(wheelTask({ ...base, kind: 'done', label: 'Đã nhận' }, 3000)).toMatchObject({ kind: 'done', button: 'Đã nhận' });
   });
 
-  it('việc xong xuống cuối, còn lại giữ thứ tự máy chủ; việc vừa nhận đứng yên để khách thấy lời báo', () => {
+  it('gộp mọi nhóm, giữ thứ tự máy chủ để dòng đang rời đi đứng nguyên chỗ', () => {
     const items = [m('FOLLOW_A', 'a', { kind: 'done' }), m('FOLLOW_B', 'b'), m('FOLLOW_C', 'c', { kind: 'done' }), m('FOLLOW_D', 'd')];
     const groups = [
       { title: '1', collapsed: false, items: items.slice(0, 2) },
       { title: '2', collapsed: true, items: items.slice(2) },
     ];
-    expect(wheelTasks(groups).map((x) => x.code)).toEqual(['FOLLOW_B', 'FOLLOW_D', 'FOLLOW_A', 'FOLLOW_C']);
-    expect(wheelTasks(groups, 'FOLLOW_A').map((x) => x.code)).toEqual(['FOLLOW_A', 'FOLLOW_B', 'FOLLOW_D', 'FOLLOW_C']);
+    expect(wheelTasks(groups).map((x) => x.code)).toEqual(['FOLLOW_A', 'FOLLOW_B', 'FOLLOW_C', 'FOLLOW_D']);
     expect(taskProgress(wheelTasks(groups))).toEqual({ done: 2, total: 4, text: 'Đã làm 2/4' });
+  });
+
+  describe('dòng đang hiện', () => {
+    const rows = (done: string) => [...done].map((d, i) => ({ key: `k${i}`, done: d === 'x' }));
+    const keys = (r: { key: string }[]) => r.map((x) => x.key);
+
+    it('ẩn việc đã xong, hiện tối đa 5 việc chưa làm, đếm phần sau nút Xem thêm', () => {
+      const w = taskWindow(rows('x.x......'), new Set(), false);
+      expect(keys(w.shown)).toEqual(['k1', 'k3', 'k4', 'k5', 'k6']);
+      expect([w.more, w.allDone]).toEqual([2, false]);
+      expect(keys(taskWindow(rows('x.x......'), new Set(), true).shown)).toEqual(['k1', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']);
+    });
+
+    it('dòng đang rời đi đứng nguyên chỗ và còn chiếm một trong 5 chỗ, đi rồi dòng kế mới lên', () => {
+      const w = taskWindow(rows('.x.....'), new Set(['k1']), false);
+      expect(keys(w.shown)).toEqual(['k0', 'k1', 'k2', 'k3', 'k4']);
+      expect(w.more).toBe(2);
+      expect(keys(taskWindow(rows('.x.....'), new Set(), false).shown)).toEqual(['k0', 'k2', 'k3', 'k4', 'k5']);
+    });
+
+    it('lượt đang chờ nhận không nằm khuất sau Xem thêm, vẫn giữ thứ tự', () => {
+      const list = rows('.......').map((r, i) => ({ ...r, ready: i === 6 }));
+      const w = taskWindow(list, new Set(), false);
+      expect(keys(w.shown)).toEqual(['k0', 'k1', 'k2', 'k3', 'k6']);
+      expect(w.more).toBe(2);
+    });
+
+    it('báo xong khi mọi việc đã làm và không còn dòng nào đang rời đi', () => {
+      expect(taskWindow(rows('xx'), new Set(), false)).toEqual({ shown: [], more: 0, allDone: true });
+      expect(taskWindow(rows('xx'), new Set(['k1']), false).allDone).toBe(false);
+      expect(taskWindow([], new Set(), false).allDone).toBe(false);
+    });
   });
 
   it('nhiệm vụ thêm của sự kiện dùng cùng logo và cùng cách rút tên', () => {
