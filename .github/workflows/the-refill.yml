@@ -1,0 +1,32 @@
+name: Thẻ Refill Mini (nháp)
+on:
+  push:
+    branches: [test/tubu-the-refill-29-12]
+permissions:
+  contents: read
+jobs:
+  mini:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - run: pnpm --filter @tubutree/shared-types build
+    - run: pnpm --filter @tubutree/e2e exec playwright test refill-deals.miniapp zz-the-refill.miniapp --project="Zalo Mini App" --retries=0
+      env:
+        E2E_SCOPE: miniapp
+        REFILL_SHOTS_DIR: anh-refill
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-refill
+        path: apps/e2e/anh-refill/
+        retention-days: 7
