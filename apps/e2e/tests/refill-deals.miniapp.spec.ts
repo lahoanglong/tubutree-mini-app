@@ -54,6 +54,7 @@ test.describe('Mini /refill-deals: Tiết kiệm với Refill', () => {
       await expect(page.getByRole('button', { name: /Refill Sữa tắm Fuwa3e 5L/ })).toHaveCount(0);
       await expect(page.getByTestId('refill-landing-faq').getByRole('button', { name: 'Refill là gì?' })).toHaveAttribute('aria-expanded', 'false');
       expect(await noHorizontalScroll(page)).toBe(true);
+      expect((await rows.first().locator('.tubu-refill-offer-card').boundingBox())!.width, 'thẻ rộng bằng hàng').toBeCloseTo((await rows.first().boundingBox())!.width, 0);
       await shot(page, `refill-deals-${vp.width}`);
 
       const add = rows.first().getByTestId('pdp-refill-add');
