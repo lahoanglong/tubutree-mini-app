@@ -12,7 +12,7 @@ export const plainList: CSSProperties = { listStyle: 'none', margin: 0, padding:
 const logo: CSSProperties = { flexShrink: 0, width: '1.75rem', height: '1.75rem' };
 const ownLogo: CSSProperties = { ...logo, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '.5rem', background: 'var(--color-action-secondary-bg)', color: 'var(--color-action-secondary-fg)' };
 const line: CSSProperties = { display: 'grid', gridTemplateColumns: '1.75rem minmax(0,1fr) 6rem', alignItems: 'center', gap: '.5rem', minHeight: '3.25rem' };
-const title: CSSProperties = { display: 'flex', alignItems: 'center', columnGap: '.25rem', minWidth: 0, padding: '.25rem 0', fontSize: '.875rem', fontWeight: 500 };
+const title: CSSProperties = { display: 'flex', alignItems: 'flex-start', columnGap: '.25rem', minWidth: 0, padding: '.25rem 0', fontSize: '.875rem', fontWeight: 500 };
 const cut: CSSProperties = { maxWidth: '100%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const twoLines: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minWidth: 0 };
 const hintText: CSSProperties = { ...cut, flex: '1 1 calc(100% - 2.75rem)', fontSize: '.75rem', fontWeight: 400, color: 'var(--color-text-secondary)' };
@@ -58,7 +58,7 @@ function TaskRow({ channel, name, hint, reward, done, children }: TaskRowProps &
         <span>
           <TaskLogo channel={channel} named={!!done} />
         </span>
-        <span style={hint ? { ...title, flexWrap: 'wrap' } : title}>
+        <span style={hint ? { ...title, flexWrap: 'wrap', alignItems: 'center' } : title}>
           <span style={hint ? cut : twoLines}>{name}</span>
           {reward && <span style={pill}>{reward}</span>}
           {hint && <span style={hintText}>{hint}</span>}

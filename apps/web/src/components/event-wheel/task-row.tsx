@@ -50,7 +50,7 @@ function TaskRow({ channel, name, hint, reward, done, note, children }: TaskRowP
         <span>
           <TaskLogo channel={channel} named={!!done} />
         </span>
-        <span className={`flex min-w-0 items-center gap-x-1 py-1 ${hint ? 'flex-wrap' : ''}`}>
+        <span className={`flex min-w-0 gap-x-1 py-1 ${hint ? 'flex-wrap items-center' : 'items-start'}`}>
           <span className={`text-sm font-medium text-[color:var(--color-text-primary)] ${hint ? 'max-w-full truncate' : 'line-clamp-2 min-w-0'}`}>{name}</span>
           {pill}
           {hint && <span className="min-w-0 grow basis-[calc(100%-2.75rem)] truncate text-caption text-[color:var(--color-text-secondary)]">{hint}</span>}
