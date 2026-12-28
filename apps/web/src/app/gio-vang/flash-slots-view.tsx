@@ -82,7 +82,7 @@ function ListSkeleton() {
   return (
     // Cao tối thiểu một màn hình: danh sách thật dài hơn khung chờ bốn thẻ, nên không có chỗ này thì chân trang đang hiện trong màn hình bị đẩy ra ngoài khi món về (một lần xê dịch).
     // Thẻ thứ năm và sáu chỉ vẽ từ md để hai và ba cột đủ hàng; điện thoại vẫn bốn thẻ.
-    <div data-testid="flash-items-loading" aria-hidden="true" className={LIST_GRID} style={{ ...LIST_PADDING, minHeight: '100svh' }}>
+    <div data-testid="flash-items-loading" aria-hidden="true" className={`${LIST_GRID} md:content-start`} style={{ ...LIST_PADDING, minHeight: '100svh' }}>
       {[0, 1, 2, 3, 4, 5].map((i) =>
         i < 4 ? (
           <ProductTileSkeleton key={i} variant="line" note footerHeight={SOLD_FOOTER_HEIGHT} />
