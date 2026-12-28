@@ -12,10 +12,8 @@ export const TILE_METRICS = {
   label: 22,
   /** Tên 2 dòng body-sm. */
   name: 44,
-  /** Tên 2 dòng caption (thẻ hẹp rail-sm). */
+  /** Tên 2 dòng caption (thẻ hẹp rail-sm và thẻ Giờ vàng: một dòng thì tên chỉ còn vài chữ). */
   nameCaption: 40,
-  /** Tên 1 dòng caption: thẻ Giờ vàng ở Trang chủ chỉ có chỗ cho một dòng (thiết kế Q11), nên cắt "…" thay vì cao thêm 20px. */
-  nameFlash: 20,
   gap: 4,
   /** Khoảng giữa hàng giá và meta. */
   metaGap: 2,
@@ -36,7 +34,7 @@ export const TILE_METRICS = {
 export const META_SHORT_MAX_CHARS = 21;
 
 export interface TileBodyOptions {
-  /** Có dòng nhãn hiệu không; mặc định có ở grid và rail-md, không ở biến thể khác. */
+  /** Có dòng nhãn hiệu không; mặc định không: đa số tên món đã chứa nhãn, giữ chỗ trống thành khoảng trắng dưới ảnh. */
   brand?: boolean;
   /** Có hàng nhãn riêng trên tên (chỉ web, thẻ có nhãn); mặc định không, nên Mini và khung chờ giữ số đo cũ. */
   label?: boolean;
@@ -51,7 +49,7 @@ const M = TILE_METRICS;
 /** Chiều cao thân thẻ (phần dưới ảnh) theo biến thể: mọi thẻ cùng biến thể và cùng tuỳ chọn có đúng chiều cao này, kể cả khi thiếu meta. */
 export function tileBodyHeight(variant: CardVariant, o: TileBodyOptions = {}): number {
   if (variant === 'line') return M.line;
-  const brand = o.brand ?? (variant === 'grid' || variant === 'rail-md');
+  const brand = o.brand ?? false;
   const extra = (o.note ? M.note : 0) + (o.footer ?? 0) + (o.label ? M.label : 0);
   switch (variant) {
     case 'grid':
@@ -63,6 +61,6 @@ export function tileBodyHeight(variant: CardVariant, o: TileBodyOptions = {}): n
     case 'rail-sm':
       return M.inset + M.nameCaption + M.gap + M.price + M.compare + M.inset + extra;
     case 'flash':
-      return M.inset + M.nameFlash + M.gap + M.price + M.compare + M.inset + extra;
+      return M.inset + M.nameCaption + M.gap + M.price + M.compare + M.inset + extra;
   }
 }

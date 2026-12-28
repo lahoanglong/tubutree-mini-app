@@ -1766,18 +1766,21 @@ export class CatalogService {
     // `tagline` là dòng giới thiệu admin nhập ở trang nhãn; trống thì null và client tự lấy câu dự phòng từ bản đồ xuất xứ (`brand-origins.ts`).
     const published = await this.prisma.brand.findMany({
       where: { isPublished: true, name: { in: [...new Set([...counts.keys()].flatMap(catalogBrandSpellings))] } },
-      select: { name: true, slug: true, tagline: true },
+      select: { id: true, name: true, slug: true, tagline: true, logoUrl: true },
     });
     const isLegacyName = (name: string) => canonicalCatalogBrand(name) !== name;
     const slugByName = new Map<string, string>();
     const taglineByName = new Map<string, string>();
+    const logoByName = new Map<string, string>();
     for (const b of [...published].sort((x, y) => Number(isLegacyName(y.name)) - Number(isLegacyName(x.name)))) {
       const canonical = canonicalCatalogBrand(b.name);
       slugByName.set(canonical, b.slug);
       const tagline = b.tagline?.trim();
       if (tagline) taglineByName.set(canonical, tagline);
+      const logo = publicImage('brand', b.id, 'logo', b.logoUrl);
+      if (logo) logoByName.set(canonical, logo);
     }
-    const value = [...counts].map(([brand, count]) => ({ brand, count, slug: slugByName.get(brand) ?? null, tagline: taglineByName.get(brand) ?? null }));
+    const value = [...counts].map(([brand, count]) => ({ brand, count, slug: slugByName.get(brand) ?? null, tagline: taglineByName.get(brand) ?? null, logoUrl: logoByName.get(brand) ?? null }));
     this.brandsCache.set(cacheKey, { value, expiresAt: Date.now() + this.TTL_MS });
     return value;
   }

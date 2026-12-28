@@ -124,7 +124,7 @@ test.describe('Danh mục — hub', () => {
     await page.goto('/browse');
     const cats = hubTiles(page);
     await expect(cats.getByRole('button', { name: 'Xem tất cả Danh mục' })).toBeVisible({ timeout: 15_000 });
-    for (const tile of await cats.getByTestId('category-row').getByRole('button').all()) {
+    for (const tile of await cats.getByTestId('category-grid').getByRole('button').all()) {
       const box = (await tile.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(102); // đặt chỗ cho nhãn 2 dòng: bằng khung chờ, hàng không nhảy khi dữ liệu về
       expect(box.width).toBeGreaterThanOrEqual(44);

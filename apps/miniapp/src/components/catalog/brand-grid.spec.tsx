@@ -46,6 +46,11 @@ describe('BrandGrid', () => {
     expect(screen.getAllByTestId('initials-avatar')).toHaveLength(3);
   });
 
+  it('logo là đường dẫn /public-image của API thì ghép gốc API (Mini App không cùng nguồn với API)', () => {
+    const { container } = render(<BrandGrid brands={[{ brand: 'A', count: 9, logoUrl: '/public-image/brand/b1/logo?v=1' }, ...brands(3)]} onSelect={vi.fn()} />);
+    expect(container.querySelector('img')!.getAttribute('src')).toMatch(/\/img\?w=\d+&u=%2Fpublic-image%2Fbrand%2Fb1%2Flogo/);
+  });
+
   it('ô cao tối thiểu 44px; tên dài xuống tối đa hai dòng (không cắt cụt như "Le Platea…")', () => {
     render(<BrandGrid brands={[{ brand: 'Một thương hiệu có cái tên rất là dài', count: 9 }, ...brands(3)]} onSelect={vi.fn()} />);
     for (const b of screen.getAllByRole('button')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(44);

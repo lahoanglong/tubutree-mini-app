@@ -67,8 +67,6 @@ const BADGE_TONE: Record<CardBadge['kind'], BadgeTone> = {
 
 const STACKED: ReadonlySet<CardVariant> = new Set(['rail-sm', 'rail-md', 'flash', 'rank']);
 const CAPTION_NAME: ReadonlySet<CardVariant> = new Set(['rail-sm', 'flash']);
-/** Thẻ Giờ vàng cắt tên một dòng (Q11); các thẻ còn lại hai dòng. */
-const NAME_LINES = (variant: CardVariant): 1 | 2 => (variant === 'flash' ? 1 : 2);
 const FIXED_LINE = (px: number): CSSProperties => ({ lineHeight: `${px}px` });
 
 function rankBackground(rank: number, plain: boolean): { background: string; color: string } {
@@ -118,8 +116,8 @@ export function ProductTile({
   const descId = useId();
   const isLine = variant === 'line';
   const out = view.stock === 'out';
-  // Khe thương hiệu giữ chỗ cả khi chữ bị ẩn vì tên đã chứa thương hiệu (`brandLine` null, `brandSlot` true): tên thẻ cùng hàng không lệch nhau 16px.
-  const hasBrand = (view.brandSlot ?? view.brandLine !== null) && (variant === 'grid' || variant === 'rail-md');
+  // Tên đã chứa thương hiệu thì không giữ dòng trống dưới ảnh; giá vẫn thẳng hàng vì neo đáy thẻ.
+  const hasBrand = !!view.brandLine && (variant === 'grid' || variant === 'rail-md');
   const caption = CAPTION_NAME.has(variant);
   const hasMetaRow = variant === 'grid' || variant === 'rail-md' || variant === 'rank';
   const rankSpoken = view.rank !== null && variant === 'rank' ? (rankPlain ? fillTileCopy('rank.plain') : fillTileCopy('rank.spoken', { n: view.rank })) : null;
@@ -292,10 +290,10 @@ export function ProductTile({
             as="span"
             style={{
               display: '-webkit-box',
-              WebkitLineClamp: NAME_LINES(variant),
+              WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
-              minHeight: isLine ? undefined : variant === 'flash' ? TILE_METRICS.nameFlash : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
+              minHeight: isLine ? undefined : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
               ...FIXED_LINE(nameLine),
               ...(isLine ? { fontWeight: 600 } : null),
             }}

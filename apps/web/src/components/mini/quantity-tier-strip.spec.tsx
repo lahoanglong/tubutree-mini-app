@@ -41,7 +41,9 @@ describe('QuantityTierStrip (web)', () => {
     expect(onSelect).toHaveBeenCalledWith(3);
   });
 
-  it('PDP: nút có nhãn đủ cho điện thoại và nhãn ngắn từ md; đang giảm thì báo cho CSS để câu tiết kiệm thế chỗ tiêu đề', () => {
+  it('PDP: nút dùng một nhãn ngắn ở mọi khổ để ba bậc nằm một hàng; đang giảm thì báo cho CSS để câu tiết kiệm thế chỗ tiêu đề', () => {
+    expect(css).toMatch(/\.tubu-pdp-perks \.tubu-qty-tier-pills \{ gap: 6px; \}/);
+    expect(css).toMatch(/\.tubu-pdp-perks \.tubu-qty-tier-pill \{ padding-left: 8px; padding-right: 8px; \}/);
     const at = (qty: number) => {
       const r = render(<QuantityTierStrip tiers={TIERS} currentQty={qty} unitPrice={100_000} />);
       mounted.push(r);
@@ -49,10 +51,7 @@ describe('QuantityTierStrip (web)', () => {
     };
     const idle = at(1);
     const pill = idle.querySelector('[data-testid="qty-tier-pill-2"]')!;
-    expect(Array.from(pill.children).map((s) => [s.className, s.textContent])).toEqual([
-      ['md:hidden', 'Mua từ 2 giảm 5%'],
-      ['hidden md:inline', 'Từ 2 giảm 5%'],
-    ]);
+    expect(pill.textContent).toBe('Từ 2 giảm 5%');
     expect(pill.getAttribute('aria-label')).toBe('Chọn số lượng 2 để giảm 5%');
     expect(idle.hasAttribute('data-saving')).toBe(false);
     expect(at(2).getAttribute('data-saving')).toBe('true');
@@ -70,8 +69,8 @@ describe('QuantityTierStrip (web)', () => {
     expect(css).toMatch(/@media \(min-width: 1280px\) \{\s*\.tubu-qty-tier:not\(\[data-many\]\) \{ display: flex;/);
   });
 
-  it('máy tính: dòng Điểm Xanh ngay dưới dải không dôi vùng chạm lên trên, kẻo nuốt cú bấm ở mép dưới các nút bậc', () => {
-    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.tubu-qty-tier \+ \.tubu-points-earn \{ min-height: 24px; margin-top: 0; padding-top: 4px; \}/);
+  it('máy tính: dòng Điểm Xanh ngay dưới dải thấp lại, không lề âm nên không nuốt cú bấm ở mép dưới các nút bậc', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{[^@]*\.tubu-pdp-perks > \.tubu-qty-tier \+ \.tubu-points-earn \{ min-height: 28px; \}/);
   });
 
   it('compact (Giỏ hàng): vẽ dòng nhắc bấm được và nhãn đã giảm khi ở bậc cao nhất', () => {

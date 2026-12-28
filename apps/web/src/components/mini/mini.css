@@ -125,21 +125,35 @@
    xuống hai dòng (khổ 320px) thì nút cao thêm xuống dưới thay vì đè lên dòng giá. Cùng số đo với `.tubu-points-earn` của Mini App.
    `position: relative`: không có thì chữ giá vẽ trên nút và nuốt cú chạm ở 20px dôi lên (vùng chạm thật còn ~24px). */
 .tubu-points-earn {
-  position: relative;
   box-sizing: border-box;
-  margin-top: -20px;
-  padding-top: 20px;
-  padding-bottom: 4px;
+  width: 100%;
 }
-/* Ngay trên là dải bậc "Mua nhiều giảm sâu": dưới nút bậc chỉ trống 11px (đệm 10 + viền 1), dôi 20px thì đè 9px nút bậc và nuốt cú chạm. Chia phần dôi:
-   11px lên trên, 9px xuống đệm trống dưới dòng; vùng chạm vẫn 44px, chữ và khối dưới không dời chỗ. Cùng số đo với Mini App. */
+/* Một khối đầu trang món: giao hàng, mua nhiều, điểm là các hàng ngăn bằng vạch mảnh. Cùng số đo với Mini App. */
+.tubu-pdp-perks {
+  margin-top: var(--space-stack-sm);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+}
+.tubu-pdp-perks:empty { display: none; }
+.tubu-pdp-perks > * + * { border-top: 1px solid var(--color-border-subtle); }
+.tubu-pdp-perks > .tubu-qty-tier {
+  margin: 0;
+  padding: 8px 0;
+  border-width: 0;
+  border-radius: 0;
+  background: none;
+}
+.tubu-pdp-perks > * + .tubu-qty-tier { border-top-width: 1px; }
+.tubu-pdp-perks .tubu-qty-tier-pills { gap: 6px; }
+.tubu-pdp-perks .tubu-qty-tier-pill { padding-left: 8px; padding-right: 8px; }
+/* Không có dải mua nhiều thì khung chỉ bọc hai dòng mà đẩy Số lượng xuống, nên bỏ. Điểm Xanh dôi 8px lên dòng chữ (không bấm được) và vẫn cao 44px. */
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) { margin-top: 4px; padding: 0; border: 0; background: none; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > * + * { border-top-width: 0; }
+.tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > [data-testid='pdp-first-facts'] { padding: 0; }
 @media (max-width: 767.98px) {
-  .tubu-qty-tier + .tubu-points-earn {
-    margin-top: -11px;
-    margin-bottom: -9px;
-    padding-top: 11px;
-    padding-bottom: 13px;
-  }
+  .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > [data-testid='pdp-first-facts']:has(p) + .tubu-points-earn { position: relative; margin-top: -8px; padding-top: 8px; }
 }
 
 /* Ô chọn đầu dòng giỏ (điện thoại): khung chạm 44px chỉ chiếm 24px bề ngang bố cục như `.tubu-hit-flush` của Mini App (đệm 10px + lề âm 10px hai phía,
@@ -2891,13 +2905,16 @@ button.tubu-cart-total { cursor: pointer; }
 }
 /* Máy tính: dải thấp lại để nút mua có trong màn đầu; từ xl tiêu đề và tối đa 3 bậc chung một dòng. Câu "Đang giảm…" thế chỗ tiêu đề (tiêu đề vẫn là tên
    của nhóm nút) nên bấm + ở Số lượng không làm phần bên dưới nhảy; từ 4 bậc câu đó không vừa một dòng nên giữ hai dòng ở mọi khổ.
-   Dòng Điểm Xanh ngay dưới dải bỏ phần dôi 20px lên trên (chữ vẫn đúng chỗ cũ): phần dôi đó đè lên mép dưới các nút bậc và nuốt cú bấm. */
+   Dòng giao hàng ẩn từ md nên hàng ngay sau nó không kẻ vạch, và khối chỉ có nó thì ẩn cả khối. */
 @media (min-width: 768px) {
-  .tubu-qty-tier { padding: 4px 12px; }
+  .tubu-pdp-perks > .tubu-qty-tier { padding: 4px 0; }
   .tubu-qty-tier[data-saving] .tubu-qty-tier-title { display: none; }
   .tubu-qty-tier-pills { margin-top: 4px; }
   .tubu-qty-tier-pill { min-height: 36px; padding: 4px 8px; }
-  .tubu-qty-tier + .tubu-points-earn { min-height: 24px; margin-top: 0; padding-top: 4px; }
+  .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn { min-height: 28px; }
+  .tubu-pdp-perks > [data-testid='pdp-first-facts'] + * { border-top-width: 0; }
+  .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > .tubu-points-earn { min-height: 28px; }
+  .tubu-pdp-perks:not(:has(> :not([data-testid='pdp-first-facts']))) { display: none; }
 }
 @media (min-width: 1280px) {
   .tubu-qty-tier:not([data-many]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }

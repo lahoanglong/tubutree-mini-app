@@ -33,6 +33,8 @@ export interface CategoryRowProps {
   onSeeAll?: () => void;
   /** Số danh mục của lần tải trước; khung chờ vẽ số ô này cộng ô "Tất cả" (tối đa một hàng) để bằng chiều cao lưới thật. */
   placeholderCount?: number;
+  /** Đứng trong cột hẹp (dưới banner vòng quay): thẻ ngang từ lg không đủ chỗ cho tên nên giữ ô dọc. */
+  narrow?: boolean;
 }
 
 const cellStyle = {
@@ -70,7 +72,8 @@ function Label({ children, card = false }: { children: string; card?: boolean })
  * Bốn danh mục đầu (theo thứ tự `entries`) rồi ô "Tất cả" dẫn vào trang Danh mục, nơi có đủ danh mục; không xếp hai hàng, không cuộn ngang. Lề âm chỉ áp dưới md qua lớp `.tubu-bleed`
  * (bản cũ đặt lề âm inline ở mọi khổ nên từ md hàng cuộn tràn khung trang).
  */
-export function CategoryRow({ entries, isLoading, onSelect, onSeeAll, placeholderCount = MAX_CELLS - 1 }: CategoryRowProps) {
+export function CategoryRow({ entries, isLoading, onSelect, onSeeAll, placeholderCount = MAX_CELLS - 1, narrow = false }: CategoryRowProps) {
+  const cardClass = narrow ? '' : CARD_MD;
   const skeletonCells = categorySkeletonCells(placeholderCount);
   const shown = homeCategoryEntries(entries, onSeeAll !== undefined);
   return (
@@ -91,7 +94,7 @@ export function CategoryRow({ entries, isLoading, onSelect, onSeeAll, placeholde
             {shown.map((e, i) => {
               const tint = SHORTCUT_TINT_VARS[TINTS[i % TINTS.length]!];
               return (
-                <button key={`${e.kind}:${e.key}`} type="button" className={`tubu-press ${CARD_MD}`} onClick={() => onSelect(e)} style={cellStyle}>
+                <button key={`${e.kind}:${e.key}`} type="button" className={`tubu-press ${cardClass}`} onClick={() => onSelect(e)} style={cellStyle}>
                   <span
                     aria-hidden
                     data-testid="category-tile"
@@ -104,16 +107,16 @@ export function CategoryRow({ entries, isLoading, onSelect, onSeeAll, placeholde
                       <Icon icon={e.icon} size="lg" tone="current" />
                     )}
                   </span>
-                  <Label card>{e.label}</Label>
+                  <Label card={!narrow}>{e.label}</Label>
                 </button>
               );
             })}
             {onSeeAll && (
-              <button type="button" aria-label={homeCopy.categories.allAria} className={`tubu-press ${CARD_MD}`} onClick={onSeeAll} style={cellStyle}>
+              <button type="button" aria-label={homeCopy.categories.allAria} className={`tubu-press ${cardClass}`} onClick={onSeeAll} style={cellStyle}>
                 <span aria-hidden style={{ ...TILE_FIT, borderRadius: 'var(--radius-card)', background: 'var(--color-bg-subtle)', color: 'var(--color-text-secondary)', display: 'grid', placeItems: 'center' }}>
                   <Icon icon={LayoutGrid} size="lg" tone="current" />
                 </span>
-                <Label card>{homeCopy.categories.all}</Label>
+                <Label card={!narrow}>{homeCopy.categories.all}</Label>
               </button>
             )}
           </>

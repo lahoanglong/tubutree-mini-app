@@ -1,7 +1,6 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/quantity-tier-strip.tsx (cùng tên, cùng props, cùng lớp CSS tubu-qty-tier-* ở mini.css).
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { quantityTierCartNudge, quantityTierPdpView, type QuantityTier } from '@tubutree/app-core/commerce/quantity-tier';
 
 export interface QuantityTierStripProps {
@@ -23,7 +22,7 @@ export interface QuantityTierStripProps {
 
 /**
  * Dải bậc "Mua nhiều giảm sâu" (W85):
- * - Ở trang chi tiết sản phẩm (mặc định): các nút bậc bấm chọn số lượng ("Mua từ 2 giảm 5%") + dòng tiết kiệm khi đạt bậc.
+ * - Ở trang chi tiết sản phẩm (mặc định): các nút bậc bấm chọn số lượng ("Từ 2 giảm 5%") + dòng tiết kiệm khi đạt bậc.
  * - Ở dòng giỏ hàng (`compact`): một dòng nhắc gọn ("Thêm 1 giảm 5%" / "Đã giảm 10% mua nhiều").
  */
 export function QuantityTierStrip({
@@ -87,8 +86,7 @@ export function QuantityTierStrip({
               className="tubu-press tubu-hit-44 tubu-qty-tier-pill"
               onClick={() => clickable && onSelectQty?.(pill.minQty)}
             >
-              <span className="md:hidden">{pill.label}</span>
-              <span className="hidden md:inline">{fillWebCopy('pdp.tierShort', { n: pill.minQty, pct: pill.discountPct })}</span>
+              {pill.label}
             </button>
           );
         })}

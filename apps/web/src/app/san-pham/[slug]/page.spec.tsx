@@ -418,10 +418,17 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
     const tiers = c.querySelector('[data-testid="quantity-tier-strip"]')!;
     expect(c.querySelector('[data-section="pdp-main"]')!.contains(facts)).toBe(true);
     expect(facts.className).toContain('md:hidden');
+    // Món đối tác còn hàng không có dòng nào: hàng này phải ẩn, không để dải đệm rỗng trong khối.
+    expect([...facts.classList]).toContain('[&:not(:has(p))]:hidden');
     expect(facts.querySelector('[data-testid="pdp-low-stock"]')!.textContent).toBe('Chỉ còn 5 sản phẩm');
-    expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận dự kiến /);
+    expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận \d\d\/\d\d/);
     expect(facts.querySelector('[data-testid="pdp-freeship-gap"]')!.textContent).toBe('Món này + 49.000đ là miễn phí giao');
     expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Một khối: giao hàng, mua nhiều và điểm không còn là ba dòng rời.
+    const perks = c.querySelector('[data-testid="pdp-perks"]')!;
+    for (const id of ['pdp-first-facts', 'quantity-tier-strip', 'pdp-points-earn']) expect(perks.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+    for (const cls of ['text-xs', 'text-[var(--color-text-secondary)]']) expect([...facts.classList]).toContain(cls);
+    for (const cls of ['gap-1.5', 'text-left']) expect([...perks.querySelector('[data-testid="pdp-points-earn"]')!.classList]).toContain(cls);
     const desktop = c.querySelector('[data-section="pdp-offers"] [data-testid="pdp-freeship-gap"]')!;
     expect(desktop.closest('.hidden.md\\:contents'), 'mỗi khổ màn chỉ thấy câu này một lần').not.toBeNull();
     expect(c.querySelector('[data-testid="pdp-fulfiller"]')!.closest('.hidden')).toBeNull();

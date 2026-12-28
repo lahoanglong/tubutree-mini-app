@@ -127,7 +127,7 @@ export function PdpPointsEarn({ product, initialConfig }: { product: PointsEarnP
         aria-label={`${text}. ${POINTS_EARN_POPUP.rowAria}`}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="tubu-points-earn flex min-h-11 items-end gap-1.5 text-left text-xs font-semibold text-[var(--color-text-brand)]"
+        className="tubu-points-earn flex min-h-11 items-center gap-1.5 text-left text-xs font-semibold text-[var(--color-text-brand)]"
       >
         <Leaf className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
         <span className="tabular-nums">{text}</span>
@@ -383,9 +383,10 @@ export function PdpLowStock({ slug, variations }: { slug: string; variations: { 
   // Chip Refill đang chọn: tồn của chai không nói về gói.
   if (!selected || sel?.refillPrice != null) return null;
   const stock = stockQ.data?.[selected.id] ?? selected.stock;
-  const low = stock <= LOW_STOCK_NOTICE;
+  // Còn hàng bình thường thì dưới giá không thêm chữ: dòng này chỉ để báo sắp hết hoặc hết.
+  if (stock > LOW_STOCK_NOTICE) return null;
   return (
-    <p data-testid={stock <= 0 ? 'pdp-out-of-stock' : low ? 'pdp-low-stock' : 'pdp-stock-label'} className={`mt-1 text-xs md:hidden ${low ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}>
+    <p data-testid={stock <= 0 ? 'pdp-out-of-stock' : 'pdp-low-stock'} className="mt-1 text-xs font-medium text-warning-fg md:hidden">
       {stockText(stock)}
     </p>
   );
