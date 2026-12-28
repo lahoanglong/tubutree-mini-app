@@ -31,8 +31,8 @@ describe('tileBodyHeight', () => {
   it('line cố định 80 (ảnh 64 + 2 x 8)', () => {
     expect(tileBodyHeight('line')).toBe(80);
   });
-  it('không nói gì về thương hiệu thì không giữ khoảng trắng dưới ảnh', () => {
-    expect(tileBodyHeight('grid')).toBe(102);
-    expect(tileBodyHeight('rail-md')).toBe(118);
+  it('brand mặc định theo biến thể: grid và rail-md có, còn lại không', () => {
+    expect(tileBodyHeight('grid')).toBe(118);
+    expect(tileBodyHeight('rail-md')).toBe(134);
   });
 });

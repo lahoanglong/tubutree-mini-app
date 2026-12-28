@@ -34,7 +34,7 @@ export const TILE_METRICS = {
 export const META_SHORT_MAX_CHARS = 21;
 
 export interface TileBodyOptions {
-  /** Có dòng nhãn hiệu không; mặc định không: đa số tên món đã chứa nhãn, giữ chỗ trống thành khoảng trắng dưới ảnh. */
+  /** Có dòng nhãn hiệu không; mặc định có ở grid và rail-md, không ở biến thể khác. */
   brand?: boolean;
   /** Có hàng nhãn riêng trên tên (chỉ web, thẻ có nhãn); mặc định không, nên Mini và khung chờ giữ số đo cũ. */
   label?: boolean;
@@ -49,7 +49,7 @@ const M = TILE_METRICS;
 /** Chiều cao thân thẻ (phần dưới ảnh) theo biến thể: mọi thẻ cùng biến thể và cùng tuỳ chọn có đúng chiều cao này, kể cả khi thiếu meta. */
 export function tileBodyHeight(variant: CardVariant, o: TileBodyOptions = {}): number {
   if (variant === 'line') return M.line;
-  const brand = o.brand ?? false;
+  const brand = o.brand ?? (variant === 'grid' || variant === 'rail-md');
   const extra = (o.note ? M.note : 0) + (o.footer ?? 0) + (o.label ? M.label : 0);
   switch (variant) {
     case 'grid':
