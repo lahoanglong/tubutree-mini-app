@@ -242,6 +242,13 @@ describe('/cau-chuyen — Master–Detail từ md', () => {
     expect(list.querySelectorAll('[data-testid^="brand-card-"]')).toHaveLength(BRAND_ORIGINS.length);
   });
 
+  it('từ md bảng chi tiết nằm cột phải ngay dưới danh sách gấp, bản đồ chiếm hai hàng: không còn nửa trang trống', () => {
+    const c = mount();
+    expect(detail(c).className).toContain('md:col-start-2');
+    expect(detail(c).className).not.toContain('md:col-span-2');
+    expect(c.querySelector('[data-testid="brand-map"]')!.closest('.md\\:row-span-2')).not.toBeNull();
+  });
+
   it('chọn nhãn khác đổi bảng chi tiết, không mở tấm', async () => {
     const c = mount();
     click(card(c, 'Visante'));

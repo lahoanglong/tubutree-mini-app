@@ -111,15 +111,14 @@ export default function GuideArticlePage() {
 
   return (
     <Page className="tubu-guide-page">
-      <PageHeader title={a.title} dense actions={
-          <>
-            <IconButton icon={Bookmark} label={saved ? fillCopy('guide.saved') : fillCopy('guide.saveLater')} onPress={onSave} />
-            <IconButton icon={Share2} label={fillCopy('guide.share')} onPress={onShare} />
-          </>
-        }
-      />
+      <PageHeader title={a.title} dense />
       <article className="tubu-guide-main">
         {cover && <img className="tubu-guide-cover" src={cover} alt={a.coverAlt ?? ''} decoding="async" onError={hideBrokenImage} />}
+        {/* Nút nằm trong thân bài như web: để trên thanh đầu thì tên bài chỉ còn nửa bề ngang, bị cắt mất phần sau. */}
+        <div className="tubu-guide-tools">
+          <IconButton icon={Bookmark} label={saved ? fillCopy('guide.saved') : fillCopy('guide.saveLater')} onPress={onSave} />
+          <IconButton icon={Share2} label={fillCopy('guide.share')} onPress={onShare} />
+        </div>
         <div className="tubu-guide-byline">
           <Text variant="caption" tone="tertiary" as="span" numeric>
             {bylineLine}

@@ -220,6 +220,13 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
   });
 
+  it('Lưu và Chia sẻ nằm trong thân bài như web: tên bài trên thanh đầu được trọn bề ngang', async () => {
+    renderPage();
+    const save = await screen.findByRole('button', { name: 'Lưu đọc sau' });
+    expect(save.closest('article')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Chia sẻ bài viết' }).closest('article')).not.toBeNull();
+  });
+
   it('Lưu đọc sau: bấm lưu rồi bấm lại để bỏ, ghi đúng slug và tiêu đề vào máy', async () => {
     window.localStorage.clear();
     resetReadLaterMemoryForTest();

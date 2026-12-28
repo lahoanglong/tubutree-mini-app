@@ -182,8 +182,8 @@ export function BrandStoryView() {
         </div>
       </div>
 
-      <div className="mt-6 md:grid md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr]">
-        <div className="md:col-start-1 md:row-start-1 lg:row-span-2">
+      <div className="mt-6 md:grid md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:items-start md:gap-6 md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="md:col-start-1 md:row-start-1 md:row-span-2">
           <BrandMap onPick={pick} activeId={active.id} sheetOpen={sheetOpen} />
         </div>
 
@@ -224,7 +224,7 @@ export function BrandStoryView() {
           aria-live="polite"
           data-testid="brand-detail"
           style={accent(active.id)}
-          className="mt-4 hidden rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-6 [box-shadow:var(--elevation-1)] md:col-span-2 md:row-start-2 md:block lg:col-span-1 lg:col-start-2"
+          className="mt-4 hidden rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-6 [box-shadow:var(--elevation-1)] md:col-start-2 md:row-start-2 md:block"
         >
           <div className="flex items-start gap-4">
             <BrandBadge id={active.id} className="h-20 w-20" />
