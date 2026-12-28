@@ -368,6 +368,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'ops.health-alert': 'Kiểm tra sức khoẻ hệ thống và báo động',
   'ops.ledger-drift': 'Đối soát số dư Điểm Xanh và Ví Tubu với sổ cái mỗi đêm (chỉ báo lệch, không tự sửa)',
   'orders.staff-notice-resync': 'Gửi bù tin đơn mới cho quản trị và kho khi đơn chưa có tin (5 phút)',
+  'orders.waybill-reminder': 'Nhắc quản trị và kho đơn đã xác nhận mà chưa có vận đơn (từ 9:10, mỗi ngày kho mở một tin)',
   'orders.delivered-effects-resync': 'Chạy lại việc sau giao (cộng điểm, khoá hoa hồng, thưởng giới thiệu) cho đơn bị sót',
   'orders.pending-payment-expiry': 'Huỷ đơn quá hạn thanh toán',
   'orders.flash-hold-expiry': 'Huỷ đơn Giờ vàng quá hạn giữ hàng',

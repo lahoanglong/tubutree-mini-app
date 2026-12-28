@@ -247,6 +247,7 @@ export class SystemConfigService {
     'staff.grant_invite_ttl_days': { min: 1, max: 30, note: 'số ngày', integer: true },
     'orders.dealer_pending_payment_ttl_hours': { min: 1, max: 720, note: 'số giờ', integer: true },
     'orders.stuck_days': { min: 1, max: 60, note: 'số ngày', integer: true },
+    'orders.waybill_reminder_hours': { min: 1, max: 200, note: 'số giờ làm việc', integer: true },
     'dealer.min_order_value_vnd': { min: 0, max: 100_000_000, note: 'đồng tiền hàng tối thiểu của một đơn đại lý (0 = không chặn)', integer: true },
     'dealer.free_ship_threshold_vnd': { min: 0, max: 500_000_000, note: 'đồng tiền hàng từ mức này đơn đại lý miễn phí giao', integer: true },
     'dealer.shipping_fee_below_threshold_vnd': { min: 0, max: 1_000_000, note: 'đồng phí giao đơn đại lý dưới ngưỡng miễn phí', integer: true },

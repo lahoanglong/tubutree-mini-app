@@ -145,6 +145,7 @@ export const TEMPLATE_VARIABLES: Readonly<Record<string, readonly string[]>> = {
   OPS_B2B_INQUIRY: ['company', 'quantity', 'pct', 'phone'],
   OPS_ORDER_NEW: ['order_code', 'total', 'payment', 'stock_note'],
   OPS_ORDER_OVERDUE: ['order_code', 'store', 'step'],
+  OPS_ORDERS_NO_WAYBILL: ['count', 'hours', 'orders'],
   DEALER_APPLICATION_APPROVED: ['tier'],
   DEALER_APPLICATION_REJECTED: ['reason'],
   ACCOUNT_DELETION_REQUESTED: ['user', 'phone'],

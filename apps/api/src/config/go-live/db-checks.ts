@@ -241,6 +241,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261227170000_ops_order_overdue_template',
   // Chỉ INSERT khoá cấu hình `merch.refill_shelf_enabled`, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
   '20261228120000_merch_refill_shelf_flag',
+  // Chỉ INSERT mẫu tin nội bộ OPS_ORDERS_NO_WAYBILL, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
+  '20261229050000_ops_orders_no_waybill_template',
 ];
 
 /**
