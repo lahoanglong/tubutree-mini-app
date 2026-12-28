@@ -51,6 +51,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   next_step: 'gửi hàng về điểm nhận',
   note: 'ghi chú mẫu',
   order_code: 'TB20261204001',
+  orders: 'TB20261204001 (đặt 04/12/2026), TB20261205002 (đặt 05/12/2026)',
   order_note: ' cho đơn TB20261204001',
   owner: 'Nguyễn Văn An',
   paid: '300.000đ',

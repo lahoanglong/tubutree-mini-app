@@ -153,6 +153,8 @@ describe('Bảng biến khớp các chỗ gọi notify()', () => {
     ORDER_SHIPPING: ['refund_note'],
     // Chỉ cho mẫu admin đã sửa tay từ chữ cũ còn {{points}}; mẫu mặc định dùng {{taken_note}}.
     COMMISSION_MILESTONE_REVOKED: ['points'],
+    // Chỉ để nút "Mở đơn" mở đúng đơn khi tin có một đơn; rỗng khi nhiều đơn nên không mời dùng trong câu.
+    OPS_ORDERS_NO_WAYBILL: ['order_code'],
   };
 
   function sourceFiles(dir: string, out: string[] = []): string[] {

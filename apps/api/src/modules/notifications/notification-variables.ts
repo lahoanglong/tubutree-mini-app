@@ -208,6 +208,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, string>> = {
   next_step: 'việc khách cần làm trước hạn',
   note: 'ghi chú của người gửi',
   order_code: 'mã đơn hàng',
+  orders: 'các mã đơn kèm ngày đặt',
   order_note: 'câu "cho đơn <mã>" (rỗng khi không gắn đơn)',
   owner: 'tên chủ cơ sở',
   paid: 'số tiền đã nhận',
