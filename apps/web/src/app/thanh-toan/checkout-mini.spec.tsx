@@ -114,9 +114,11 @@ describe('/thanh-toan — thẻ địa chỉ như Mini App', () => {
     expect(radios[0]!.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('tấm chọn: "Thêm địa chỉ mới" không có dấu + ở cuối, "Quản lý sổ địa chỉ" ẩn ở điện thoại; "Sửa" cạnh dòng hiện ở mọi khổ, vùng chạm 44px', async () => {
+  it('tấm chọn: "Thêm địa chỉ mới" không có dấu + ở cuối, "Quản lý sổ địa chỉ" ẩn ở điện thoại; "Sửa" nằm trong tấm ở mọi khổ, vùng chạm 44px', async () => {
     const c = await mount();
-    const edit = c.querySelector<HTMLButtonElement>('button[aria-label="Sửa địa chỉ của An"]')!;
+    click(c.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!);
+    await flush(2);
+    const edit = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Sửa địa chỉ của An"]')!;
     expect(edit.className).not.toMatch(/(^|\s)(hidden|max-md:hidden)(\s|$)/);
     expect(edit.className).toMatch(/\bmin-h-11\b/);
     expect(edit.className).toMatch(/\bmin-w-11\b/);

@@ -84,7 +84,7 @@ export function AddressPicker({
 
       {selected && view && !editing && (
         <div data-testid="checkout-address-row">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center">
           <button
             type="button"
             data-ds="checkout-address-card"
@@ -100,18 +100,6 @@ export function AddressPicker({
               {fillCopy('checkout.addressChange')}
             </span>
             <span className="sr-only">{fillCopy('checkout.addressChangeAria')}</span>
-          </button>
-          {/* Sửa ngay tại thanh toán ở mọi khổ (BUYERWEB-14): khách điện thoại gõ sai số nhà không phải rời trang sang Sổ địa chỉ. */}
-          <button
-            type="button"
-            onClick={() => {
-              setAdding(false);
-              setEditingId(selected.id);
-            }}
-            aria-label={`Sửa địa chỉ của ${selected.recipient}`}
-            className={`${ui.btnText} shrink-0`}
-          >
-            Sửa
           </button>
           </div>
           {(legacy || quoteOutdated) && (
@@ -174,7 +162,26 @@ export function AddressPicker({
         selectedId={selectedId}
         userId={userId}
         onPick={pick}
-        addAction={<AddAddressButton onClick={openAdd} />}
+        // Sửa ngay tại thanh toán ở mọi khổ (BUYERWEB-14): khách gõ sai số nhà không phải rời trang sang Sổ địa chỉ.
+        addAction={
+          <>
+            <AddAddressButton onClick={openAdd} />
+            {selected && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPicking(false);
+                  setAdding(false);
+                  setEditingId(selected.id);
+                }}
+                aria-label={`Sửa địa chỉ của ${selected.recipient}`}
+                className={`${ui.btnText} shrink-0`}
+              >
+                Sửa địa chỉ đang chọn
+              </button>
+            )}
+          </>
+        }
       />
     </div>
   );

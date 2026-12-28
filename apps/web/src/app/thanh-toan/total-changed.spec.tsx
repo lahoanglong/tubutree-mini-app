@@ -121,7 +121,11 @@ describe('/thanh-toan — địa chỉ theo địa giới cũ (PANCAKE-16)', () 
     const LEGACY = { ...NEW_ADDR, id: 'old', provinceCode: '01', wardCode: '00004' };
     const OTHER = { ...NEW_ADDR, id: 'a2', recipient: 'Bình', isDefault: false };
     const alertOf = (r: Rendered) => Array.from(r.container.querySelectorAll('[role="alert"]')).find((e) => /địa giới cũ/.test(e.textContent ?? ''));
-    const editBtn = (r: Rendered, who: string) => r.container.querySelector<HTMLButtonElement>(`button[aria-label="Sửa địa chỉ của ${who}"]`)!;
+    const openEdit = async (r: Rendered, who: string) => {
+      click(r.container.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!);
+      await flush(2);
+      click(document.body.querySelector<HTMLButtonElement>(`[role="dialog"] button[aria-label="Sửa địa chỉ của ${who}"]`)!);
+    };
 
     it('hiện kèm nút "Cập nhật địa chỉ" mở form sửa đúng địa chỉ đó', async () => {
       m.addresses = [LEGACY, OTHER];
@@ -138,7 +142,7 @@ describe('/thanh-toan — địa chỉ theo địa giới cũ (PANCAKE-16)', () 
       m.addresses = [LEGACY, OTHER];
       const r = await mount();
       expect(alertOf(r)).toBeDefined();
-      click(editBtn(r, LEGACY.recipient));
+      await openEdit(r, LEGACY.recipient);
       await flush(2);
       expect(alertOf(r)).toBeUndefined();
       click([...r.container.querySelectorAll('button')].find((b) => /^Huỷ|^Huỷ|^Đóng/.test(b.textContent ?? ''))!);
