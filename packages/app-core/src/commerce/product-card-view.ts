@@ -48,6 +48,8 @@ export interface ProductCardView {
   name: string;
   /** Chữ dòng thương hiệu; null khi biến thể không có khe, trang tắt (`showBrand=false`) hoặc tên đã chứa thương hiệu. */
   brandLine: string | null;
+  /** Khe dòng thương hiệu có giữ chỗ không: true khi biến thể có khe và `showBrand !== false`, kể cả khi `brandLine` null vì tên đã chứa thương hiệu (thẻ cùng hàng giữ tên thẳng hàng, khung chờ khỏi lệch). Optional để fixture của gói khác vẫn biên dịch. */
+  brandSlot?: boolean;
   /** Ảnh của thẻ; optional để fixture của gói khác (không có ảnh) vẫn biên dịch. */
   thumbnail?: string | null;
   price: number;
@@ -156,6 +158,7 @@ export function productCardView(input: ProductCardInput): ProductCardView {
     slug: p.slug,
     name: p.name,
     brandLine: brandSlot && !carriesBrand(p.name, p.brand) ? p.brand : null,
+    brandSlot,
     thumbnail: p.thumbnail ?? null,
     price: pricing.price,
     compareAt: pricing.compareAt,
