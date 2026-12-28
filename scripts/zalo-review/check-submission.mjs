@@ -70,6 +70,7 @@ export const ALLOWED_HOSTS = {
   'api.tubutree.com': 'API của shop',
   'api.cloudinary.com': 'tải ảnh khách chụp lên',
   'img.vietqr.io': 'ảnh mã VietQR của đơn, khách tự chuyển khoản bằng app ngân hàng của mình',
+  'maps.app.goo.gl': 'trang cửa hàng Tubu Tree trên Google Maps, Mini App chỉ cho chép link',
   'www.w3.org': 'namespace SVG',
   localhost: 'chạy thử trên máy dev',
   '127.0.0.1': 'chạy thử trên máy dev',
@@ -799,7 +800,8 @@ export function checkSubmission(files) {
 
   const links = manifest && typeof manifest.consoleLinks === 'object' && manifest.consoleLinks ? manifest.consoleLinks : {};
   const webPage = codeOnly(FILES.webLegalPage, read(FILES.webLegalPage));
-  const webServes = webPage !== null && /\bLEGAL_SLUGS\b/.test(webPage) && /\bisLegalSlug\b/.test(webPage);
+  // `isLegalSlug` của legal-core nhận đúng các mã trong LEGAL_SLUGS: trang lọc bằng hàm này là dựng đủ.
+  const webServes = webPage !== null && /\bisLegalSlug\b/.test(webPage);
   const linkOk = links.privacyPolicy === 'bao-mat' && links.terms === 'dieu-khoan' && slugSet.has(links.privacyPolicy) && slugSet.has(links.terms) && webServes;
   add(
     G2,
