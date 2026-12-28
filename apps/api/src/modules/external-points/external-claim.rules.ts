@@ -289,6 +289,16 @@ export function waitsForGoodsOnly(c: { state: string; reviewReason: string | nul
   return c.state === 'REVIEW' && c.decidedById === null && parts.length > 0 && parts.every((p) => p === GOODS_PENDING_REVIEW_REASON);
 }
 
+/** `evaluateReprice` tự xét lại các lý do này theo dữ liệu mới, nên bản ghi lúc quét không được giữ: đơn có thể đã có SĐT, đã có tiền hàng. */
+const REPRICE_RECHECKED_REASONS: readonly string[] = [
+  GOODS_PENDING_REVIEW_REASON,
+  REOPENED_REVIEW_REASON,
+  STAFF_MEMBER_REVIEW_REASON,
+  PARTIAL_RETURN_REVIEW_REASON,
+  ABOVE_LIMIT_REVIEW_REASON,
+  NO_PHONE_REVIEW_REASON,
+];
+
 /**
  * Claim vào REVIEW vì thiếu tiền hàng, nay đơn đã có tiền hàng. Lúc gửi mã, lý do thiếu tiền hàng che các luật đứng sau nó (mã mở lại, nhân viên, hoàn
  * một phần, ngưỡng, đơn không có SĐT) và trần tháng, nên xét lại đủ. Lý do khác đã ghi (SĐT, tranh chấp) giữ nguyên cho người kiểm.
@@ -314,15 +324,16 @@ export function evaluateReprice(f: {
   const full = claimPoints(f.goodsValue, f.ratePct);
   if (full === null) return null;
   const points = Math.min(full, Math.max(0, f.cfg.monthlyPointsCap - f.otherMonthPoints));
-  const reasons = parts.filter((p) => p !== GOODS_PENDING_REVIEW_REASON);
+  const reasons = parts.filter((p) => !REPRICE_RECHECKED_REASONS.includes(p));
   if (full === 0) reasons.push(ZERO_POINTS_REVIEW_REASON);
   if (f.reopened) reasons.push(REOPENED_REVIEW_REASON);
   if (f.userIsStaff) reasons.push(STAFF_MEMBER_REVIEW_REASON);
   if (f.orderStatus === 'PARTIAL_RETURN') reasons.push(PARTIAL_RETURN_REVIEW_REASON);
   if ((f.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reasons.push(ABOVE_LIMIT_REVIEW_REASON);
   if (f.phoneMatch === 'NO_DATA') reasons.push(NO_PHONE_REVIEW_REASON);
-  // Lý do SĐT đã ghi (nhập sai 3 lần, bằng chứng yếu, tranh chấp) tự nói chuyện lệch rồi: chỉ thêm khi không còn lý do nào khác.
-  if (f.phoneMatch === 'MISMATCH' && !f.phoneConfirmed && reasons.length === 0) reasons.push(PHONE_MISMATCH_REVIEW_REASON);
+  // Khách nhập sai 3 lần, bằng chứng yếu, tranh chấp: lý do đã ghi tự nói chuyện SĐT, không nhắc thêm.
+  const phoneExplained = reasons.some((p) => p === PHONE_CONFIRM_FAILED_REVIEW_REASON || p === CONTEST_REVIEW_REASON || p.includes(PHONE_CONFIRM_WEAK_MARK));
+  if (f.phoneMatch === 'MISMATCH' && !f.phoneConfirmed && !phoneExplained) reasons.push(PHONE_MISMATCH_REVIEW_REASON);
   // Claim tạo trước luật R68 chưa mang lý do này; claim đã xác nhận SĐT yếu thì đã có sẵn đoạn chung trong lý do.
   if (f.phoneMatch === 'MATCH' && f.phoneVisibleDigits <= PHONE_CONFIRM_WEAK_DIGITS && !reasons.some((p) => p.includes(PHONE_CONFIRM_WEAK_MARK))) {
     reasons.push(PHONE_MATCH_WEAK_REVIEW_REASON);

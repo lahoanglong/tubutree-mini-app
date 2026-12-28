@@ -175,7 +175,7 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
     const d = await mkUser();
     await attempt(d.id, t(9), 'REJECTED_TOO_OLD', { resolvedAt: t(9) });
     const staff = await mkUser({ role: 'STAFF' });
-    await attempt(staff.id, t(9), 'REJECTED_TOO_OLD', { resolvedAt: t(9) });
+    await attempt(staff.id, t(9), 'UNMATCHED');
 
     await order(a.id, t(8), { total: 350_000, platform: 'miniapp' });
     await order(a.id, t(2), { total: 150_000, status: 'DELIVERED', platform: 'web' });
@@ -195,8 +195,8 @@ describe('Phễu tích điểm đơn sàn (real Postgres)', () => {
       goodsPending: { review: 1, waiting: 1 },
       // c có yêu cầu đã huỷ nhưng còn một mã đang tìm đơn: đang chờ, cùng khách chưa đăng nhập.
       people: { total: 5, credited: 2, waiting: 2, none: 1 },
-      rejections: [{ result: 'REJECTED_TOO_OLD', count: 2 }, { result: 'REJECTED_PHONE_MISMATCH', count: 1 }],
-      unmatched: 2,
+      rejections: [{ result: 'REJECTED_PHONE_MISMATCH', count: 1 }, { result: 'REJECTED_TOO_OLD', count: 1 }],
+      unmatched: 3,
       pending: { claims: 3, points: 2_000 },
       credited: { claims: 2, points: 2_900, users: 2 },
       converted: { users: 2, orders: 3, gmv: 1_020_000, rate: 1 },

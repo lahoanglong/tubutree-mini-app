@@ -66,8 +66,8 @@ export const REVIEW_NOTICE_FLAG = 'notify.review_notice_enabled';
 const DAY_MS = 864e5;
 export const UNMATCHED_RETRY_DAYS = UNMATCHED_RETRY_DAYS_FOR_ATTENTION;
 const REMATCH_BATCH = 50;
-/** Số claim thiếu tiền hàng được hỏi lại Pancake mỗi lượt cron, và tuổi tối đa còn hỏi: quá tuổi này là việc của nhân viên. */
 const REPRICE_EVERY_MS = 30 * 60_000;
+/** Số claim thiếu tiền hàng được hỏi lại Pancake mỗi lượt cron, và tuổi tối đa còn hỏi: quá tuổi này là việc của nhân viên. */
 const GOODS_REFETCH_BATCH = 20;
 const GOODS_REFETCH_DAYS = 60;
 const REPRICE_BATCH = 50;

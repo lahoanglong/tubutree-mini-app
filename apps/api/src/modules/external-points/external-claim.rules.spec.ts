@@ -81,6 +81,16 @@ describe('evaluateReprice: đơn đã có tiền hàng', () => {
     expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH' }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_MISMATCH_REVIEW_REASON });
     expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH', phoneConfirmed: true }))).toMatchObject({ state: 'PENDING' });
   });
+  it('SĐT lệch cùng lúc với lý do không nói về SĐT: người duyệt thấy cả hai', () => {
+    expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH', goodsValue: 2_500_000 }))?.reviewReason).toBe(`${ABOVE_LIMIT_REVIEW_REASON}; ${PHONE_MISMATCH_REVIEW_REASON}`);
+  });
+  it('lý do ghi lúc quét nay hết đúng (đơn đã có SĐT khớp, khách thôi là nhân viên) thì bỏ; còn đúng thì ghi một lần', () => {
+    const reviewReason = `${NO_PHONE_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}`;
+    expect(evaluateReprice(facts({ reviewReason }))).toEqual({ state: 'PENDING', points: 16_000, reviewReason: null });
+    expect(evaluateReprice(facts({ reviewReason: `${STAFF_MEMBER_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}` }))).toMatchObject({ state: 'PENDING' });
+    expect(evaluateReprice(facts({ reviewReason, phoneMatch: 'MISMATCH' }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_MISMATCH_REVIEW_REASON });
+    expect(evaluateReprice(facts({ reviewReason, phoneMatch: 'NO_DATA' }))).toMatchObject({ state: 'REVIEW', reviewReason: NO_PHONE_REVIEW_REASON });
+  });
   it.each<[string, () => Partial<ClaimFacts>, string]>([
     ['đơn không có SĐT', () => ({ order: { ...base().order!, goodsValue: null, phoneMatch: 'NO_DATA' } }), NO_PHONE_REVIEW_REASON],
     ['đơn hoàn một phần', () => ({ order: { ...base().order!, goodsValue: null, status: 'PARTIAL_RETURN' } }), PARTIAL_RETURN_REVIEW_REASON],

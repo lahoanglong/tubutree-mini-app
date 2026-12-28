@@ -56,6 +56,7 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
       ['loyalty.marketplace_earn_pct', 5],
       ['loyalty.external_since', '2020-01-01'],
       ['loyalty.marketplace_claim_max_age_days', 90],
+      ['loyalty.chat_unclaimed_hold_days', 30],
       ['loyalty.external_pending_days', 14],
       ['loyalty.marketplace_claim_monthly_points_cap', 200_000],
       ['loyalty.marketplace_claim_review_above_vnd', 2_000_000],
@@ -220,6 +221,21 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
     expect(held.holdUntil!.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
     await lapseExpiredScanClaims(prisma, config(), new Date());
     expect((await claimOf(order.id)).state).toBe('HELD_NO_MEMBER');
+  });
+
+  it('khách chưa đăng nhập, nhân viên duyệt trước lượt tính lại: hạn giữ tính từ lúc duyệt, không mất điểm', async () => {
+    const phone = newPhone();
+    guestPhones.push(phone);
+    const actor = await mkUser();
+    const code = `RP${randCode(12)}`;
+    const order = await send(code, 'shopee', { goods: null, deliveredDaysAgo: 50, updatedAt: new Date(Date.now() - DAY) });
+    await claims().submitGuest({ code, phone });
+    await send(code, 'shopee', { goods: 100_000, deliveredDaysAgo: 50 });
+    await admin().approve((await claimOf(order.id)).id, actor.id);
+    await release();
+    const held = await claimOf(order.id);
+    expect(held).toMatchObject({ state: 'HELD_NO_MEMBER', points: 5_000 });
+    expect(held.holdUntil!.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
   });
 
   it('mã nhân viên từng mở lại rồi gắn tay: có tiền hàng vẫn cần người khác duyệt', async () => {

@@ -14,8 +14,8 @@ function fakePrisma(rows: Rows) {
     const sql = strings.join('?');
     if (sql.includes('"analytics_events"')) return Promise.resolve(rows.submissions ?? []);
     if (sql.includes('WITH credited AS')) return Promise.resolve(rows.credited ?? []);
-    if (sql.includes('"external_points_claims"')) return Promise.resolve(rows.created ?? []);
     if (sql.includes('"external_claim_attempts"')) return Promise.resolve(rows.attempts ?? []);
+    if (sql.includes('"external_points_claims"')) return Promise.resolve(rows.created ?? []);
     return Promise.reject(new Error(`truy vấn lạ: ${sql}`));
   });
   return { $queryRaw } as unknown as { $queryRaw: jest.Mock } & Parameters<typeof loadExternalClaimFunnel>[0];

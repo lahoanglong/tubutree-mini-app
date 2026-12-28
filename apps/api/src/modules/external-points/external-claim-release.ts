@@ -135,9 +135,9 @@ export async function releaseClaim(
     if ((chat || ownerlessScan) && !row.userId) {
       // Chưa có thành viên: giữ điểm tới holdUntil (mốc cộng + loyalty.chat_unclaimed_hold_days), không ghi sổ.
       const dueAt = dueDelivered && order.deliveredAt ? releaseAtOf(order.deliveredAt, { pendingDays: opts.pendingDays }) : (row.releaseAt ?? now);
-      // Điểm chỉ có từ lúc tính lại (tiền hàng về muộn): giữ đủ số ngày kể từ đó, không để hạn tính theo ngày giao đã qua sẵn rồi mất điểm.
-      const repriced = chat ? null : await tx.externalClaimEvent.findFirst({ where: { claimId: row.id, action: 'REPRICE' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
-      const holdFrom = repriced && repriced.createdAt > dueAt ? repriced.createdAt : dueAt;
+      // Điểm chỉ có từ lúc tính lại hoặc được duyệt (tiền hàng về muộn): giữ đủ số ngày kể từ đó, không để hạn tính theo ngày giao đã qua sẵn rồi mất điểm.
+      const priced = chat ? null : await tx.externalClaimEvent.findFirst({ where: { claimId: row.id, action: { in: ['REPRICE', 'APPROVE'] } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+      const holdFrom = priced && priced.createdAt > dueAt ? priced.createdAt : dueAt;
       const holdUntil = holdUntilOf(holdFrom, opts.chat ?? { holdDays: CHAT_CONFIG_DEFAULTS.holdDays });
       const held = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING', userId: null }, data: { state: 'HELD_NO_MEMBER', holdUntil } });
       if (held.count !== 1) return skipped;
