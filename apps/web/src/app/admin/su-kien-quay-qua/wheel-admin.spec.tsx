@@ -13,8 +13,8 @@ import { ApiError, NetworkError } from '@/lib/client-api';
 import { WHEEL_TABS, WheelAdmin } from './wheel-admin';
 
 const event = (id: string, title: string, isActive: boolean) => ({ id, slug: id, title, themeKey: 'tet', bannerImage: null, startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-31T17:00:00.000Z', isActive, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1, configJson: {} });
-const OFF = event('evtet0000001', 'Tết', false);
-const ON = event('evnoel000001', 'Giáng Sinh', true);
+const OFF = { ...event('evtet0000001', 'Tết', false), themeKey: 'tet-am' };
+const ON = { ...event('evnoel000001', 'Giáng Sinh', true), themeKey: 'christmas' };
 const PRIZE = { id: 'p1', label: 'Ly tre', type: 'POINTS', sku: null, stock: null, couponCode: null, pointsAmount: 50, weight: 7, totalQuota: null, claimedCount: 0, isMilestoneReward: false, milestoneAt: null, sortOrder: 1, isActive: true };
 const MISSIONS = [
   { code: 'FOLLOW_X', title: 'Theo dõi X', url: 'https://x.vn', targetCount: 1, ticketsReward: 1, maxCompletions: 1, sortOrder: 1, isActive: true },
@@ -226,7 +226,7 @@ describe('tạo sự kiện: một nút, một biểu mẫu', () => {
 
   it.each([
     ['', '/admin/event-wheel/events', 'christmas'],
-    ['clone', `/admin/event-wheel/events/${ON.id}/clone`, 'tet-am'],
+    ['clone', `/admin/event-wheel/events/${ON.id}/clone`, 'christmas'],
   ])('từ "%s" gửi đủ tên, đường dẫn, mùa, ngày', async (from, url, themeKey) => {
     const { form } = await start(from);
     for (const [k, v] of [['title', 'Mới'], ['slug', 'moi'], ['startsAt', '2027-01-20T00:00'], ['endsAt', '2027-02-10T00:00']] as const) typeInto(form.querySelector(`[name=${k}]`), v);
@@ -243,7 +243,7 @@ describe('tạo sự kiện: một nút, một biểu mẫu', () => {
     expect(form.querySelector<HTMLSelectElement>('[name=from]')!.selectedOptions[0]!.textContent).toBe('Nhân bản “Tết”');
     m.post.mockResolvedValue(created);
     await send(form);
-    expect(m.post).toHaveBeenCalledWith(`/admin/event-wheel/events/${OFF.id}/clone`, expect.objectContaining({ title: 'Mới' }));
+    expect(m.post).toHaveBeenCalledWith(`/admin/event-wheel/events/${OFF.id}/clone`, expect.objectContaining({ title: 'Mới', themeKey: 'tet-am' }));
   });
 
   it('tạo xong mà tải lại danh sách hỏng: không để màn sự kiện cũ mở kèm câu "Đã tạo"; Thử lại thì mở sự kiện mới', async () => {

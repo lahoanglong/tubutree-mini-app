@@ -48,9 +48,18 @@ function round(ctx: WheelCardCtx, x: number, y: number, w: number, h: number, r:
 
 /** Hạt trang trí cố định (không ngẫu nhiên) để hai lần vẽ cùng quà ra cùng một ảnh. */
 function sprinkle(ctx: WheelCardCtx, theme: WheelTheme): void {
-  for (let i = 0; i < 36; i++) {
-    const x = (i * 337) % WHEEL_CARD_W;
-    const y = ((i * 211) % 300) + (i % 2 ? 1010 : 0);
+  // Hoa và bánh Tết to gấp đôi chấm tuyết, rơi vào chữ là khó đọc: chỉ đặt ở dải trên tên sự kiện và hai bên khung ảnh.
+  const spots =
+    theme.shape === 'tet'
+      ? [
+          ...Array.from({ length: 9 }, (_, i) => [60 + i * 120, 24 + ((i * 37) % 50)] as const),
+          ...Array.from({ length: 16 }, (_, i) => {
+            const inset = 40 + ((i * 67) % 130);
+            return [i % 2 ? WHEEL_CARD_W - inset : inset, 340 + (i >> 1) * 82] as const;
+          }),
+        ]
+      : Array.from({ length: 36 }, (_, i) => [(i * 337) % WHEEL_CARD_W, ((i * 211) % 300) + (i % 2 ? 1010 : 0)] as const);
+  for (const [i, [x, y]] of spots.entries()) {
     drawConfettiBit(
       ctx,
       { x, y, r: i, size: 14 + (i % 4) * 5, color: theme.confetti[i % theme.confetti.length]! },

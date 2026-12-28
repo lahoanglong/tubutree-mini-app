@@ -87,7 +87,7 @@ export function WheelShareCardImage({ wheel, title, description }: { wheel: Open
           {shapes(decor?.corners)}
           <circle r="166" fill={pal.rim[1]} />
           <circle r="156" fill={pal.stage[2]} />
-          {wheelLights(22, 156).map((l, i) => (
+          {wheelLights(22, 156, !!decor).map((l, i) => (
             <circle key={i} cx={l.x} cy={l.y} r="3.4" fill={l.phase ? pal.lightOff : pal.lightOn} />
           ))}
           {shapes(decor?.rim)}

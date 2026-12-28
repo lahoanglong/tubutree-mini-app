@@ -19,6 +19,7 @@ export interface EventRow {
   id: string;
   slug: string;
   title: string;
+  themeKey: string;
   isActive: boolean;
 }
 export interface MissionRow {

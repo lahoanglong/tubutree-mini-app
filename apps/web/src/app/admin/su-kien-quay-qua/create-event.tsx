@@ -60,7 +60,7 @@ export function CreateEvent({ current, onCreated }: { current: EventRow | null; 
           <Field label="Đường dẫn (vd tet-2027)"><input name="slug" maxLength={120} required className={input} /></Field>
           <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required className={input} /></Field>
           <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required className={input} /></Field>
-          <Field label="Mùa"><ThemeSelect key={clone ? 'clone' : 'blank'} value={clone ? 'tet-am' : 'christmas'} /></Field>
+          <Field label="Mùa"><ThemeSelect key={clone ? current.id : 'blank'} value={clone ? current.themeKey : 'christmas'} /></Field>
         </div>
       )}
       <button className={btn} disabled={busy}>Tạo</button>

@@ -94,10 +94,11 @@ export function wheelItemLayout(n: number, len1 = 8, len2 = 8): { imgR: number; 
   };
 }
 
-/** Đèn trên vành: xen kẽ hai pha sáng tắt. */
-export function wheelLights(count: number, r: number): { x: number; y: number; phase: 0 | 1 }[] {
-  return Array.from({ length: count }, (_, i) => {
-    const a = (i * 2 * Math.PI) / count;
+/** Đèn trên vành: xen kẽ hai pha sáng tắt. `flowers`: vành có hoa ở các chỗ lẻ (`WheelDecor.rim`) nên chỉ còn đèn ở chỗ chẵn. */
+export function wheelLights(count: number, r: number, flowers = false): { x: number; y: number; phase: 0 | 1 }[] {
+  const step = flowers ? 2 : 1;
+  return Array.from({ length: Math.ceil(count / step) }, (_, i) => {
+    const a = (i * step * 2 * Math.PI) / count;
     return { x: r2(Math.sin(a) * r), y: r2(-Math.cos(a) * r), phase: (i % 2) as 0 | 1 };
   });
 }

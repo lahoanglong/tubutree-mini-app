@@ -181,7 +181,7 @@ export function WheelFace({
         {shapes(decor?.corners)}
         <circle r="166" fill="url(#wf-rim)" filter="url(#wf-soft)" />
         <circle r="156" fill={pal.ring} />
-        {wheelLights(22, 156).map((l, i) => (
+        {wheelLights(22, 156, !!decor).map((l, i) => (
           <circle key={i} cx={l.x} cy={l.y} r="3.4" fill={l.phase ? pal.lightOff : pal.lightOn}>
             {!still && <animate attributeName="fill" values={`${pal.lightOn};${pal.lightOff};${pal.lightOn}`} dur="1.4s" begin={l.phase ? '.7s' : '0s'} repeatCount="indefinite" />}
           </circle>

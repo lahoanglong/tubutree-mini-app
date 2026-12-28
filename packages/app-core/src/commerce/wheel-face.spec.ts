@@ -114,6 +114,13 @@ describe('hình học mặt vòng', () => {
     for (const x of l) expect(Math.hypot(x.x, x.y)).toBeCloseTo(156, 1);
   });
 
+  it('đèn vành khi có hoa: bỏ đèn nằm dưới hoa, đèn còn lại vẫn xen kẽ hai pha', () => {
+    const all = wheelLights(22, 156);
+    const l = wheelLights(22, 156, true);
+    expect(l.map(({ x, y }) => ({ x, y }))).toEqual(all.filter((_, i) => i % 2 === 0).map(({ x, y }) => ({ x, y })));
+    expect(l.map((x) => x.phase)).toEqual(l.map((_, i) => i % 2));
+  });
+
   it('bảng màu theo mùa: mùa lạ dùng Giáng Sinh; mỗi mùa có 2 tông ô xen kẽ', () => {
     expect(wheelFacePalette('christmas')).toBe(WHEEL_FACE.noel);
     expect(wheelFacePalette('???')).toBe(WHEEL_FACE.noel);

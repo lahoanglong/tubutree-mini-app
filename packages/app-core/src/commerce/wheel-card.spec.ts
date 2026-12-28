@@ -79,6 +79,21 @@ describe('drawWheelCard', () => {
     expect(f.stops).toEqual([...WHEEL_THEMES['tet-am'].bg]);
   });
 
+  it('Tết: hoa và bánh không đè chữ hay khung ảnh, kể cả tên quà hai dòng', () => {
+    const f = fakeCtx();
+    const at: [number, number][] = [];
+    f.ctx.translate = (x, y) => void at.push([x, y]);
+    drawWheelCard(f.ctx, { ...base, theme: WHEEL_THEMES['tet-am'], photo: null });
+    expect(at.length).toBeGreaterThanOrEqual(20);
+    // Hình lớn nhất là bánh chưng nửa cạnh 29, xoay góc nào cũng nằm trong 41.
+    const R = 41;
+    for (const [x, y] of at) {
+      const aboveTitle = y + R <= 122;
+      const besidePhoto = y - R >= 265 && y + R <= 1010 && (x + R <= 220 || x - R >= 860);
+      expect(aboveTitle || besidePhoto, `${x},${y}`).toBe(true);
+    }
+  });
+
   it('tên quà dài xuống tối đa 2 dòng, dòng cuối cắt "…"', () => {
     const f = fakeCtx();
     drawWheelCard(f.ctx, { ...base, prize: `Bộ quà ${'rất '.repeat(40)}dài`, photo: null });

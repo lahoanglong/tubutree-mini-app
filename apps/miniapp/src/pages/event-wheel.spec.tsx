@@ -455,6 +455,13 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
     expect(m.haptic).toHaveBeenCalledWith('success');
   });
 
+  it('trúng ở mùa Tết: hình rơi là mai, đào, bánh chưng', async () => {
+    const out = winGift();
+    await spinTo({ ...out, state: { ...out.state, event: { ...out.state.event, themeKey: 'tet-am' } } });
+    const bits = [...screen.getByRole('dialog', { name: 'Ly tre' }).querySelectorAll('svg.tubu-confetti')];
+    expect(new Set(bits.map((b) => b.querySelector('path')!.getAttribute('fill')))).toEqual(new Set([TET_MAI, TET_DAO, TET_BANH]));
+  });
+
   it('trúng quà hiện vật: bảng có ảnh sản phẩm thật, nút chính Xem giỏ hàng, nút Chia sẻ mở share sheet Zalo với link mời WEB có mã của khách (không link Mini App)', async () => {
     await spinTo(winGift({ id: 'ckspin0000000000000001' }));
     const dialog = screen.getByRole('dialog', { name: 'Ly tre' });
