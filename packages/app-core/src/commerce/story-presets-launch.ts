@@ -1,212 +1,235 @@
-import { baseSlug, FUWA3E_SKUS, parseStoryConfig, type AssemblyStep, type FuwaRow, type HudCalloutPoint, type IngredientLayerSprite, type ProductStoryConfig, type StoryFrom } from '@tubutree/shared-types';
-import { STORY_PRESETS } from './story-presets';
-
-export { baseSlug, FUWA3E_SKUS, type FuwaRow };
+import { baseSlug, claimsIn, parseStoryConfig, STORY_PARTS, type ProductStoryConfig } from '@tubutree/shared-types';
+import { storyPartGaps, storyPartHeading } from './story-parts';
 
 /**
- * Kịch bản đợt đầu cho năm sản phẩm thật trên PROD (Sokfarm, BH.NONG, PƠ LANG, Fuwa3e, DURICA). Khoá theo slug gốc: slug PROD có thêm
- * hậu tố băm sáu ký tự (`duong-hoa-dua-sokfarm-d6c685`), `findStoryPreset` bỏ hậu tố đó rồi mới tra.
+ * Câu chuyện viết sẵn cho món thật trên PROD, mỗi món đủ 5 phần (`STORY_PARTS`): một câu ngắn và một ảnh thật cho từng phần. Khoá theo slug gốc,
+ * `findStoryPreset` bỏ hậu tố băm Pancake rồi mới tra. Thêm hay bớt món thì sửa cả `story-slugs.ts`.
  *
- * Nguồn sự thật duy nhất là chữ in trên bao bì và tên sản phẩm trong catalog PROD (docs/product-story-Rollout-Plan.md mục 4); giọng văn thì ấm và gần gũi, không chép
- * kiểu hồ sơ ("Bao bì ghi..."). Mỗi sự thật chỉ nói một lần trong phần thân chương, tiêu đề chương là lời dẫn, điểm nhấn (chip dưới ảnh) là nhãn ngắn. Cố ý KHÔNG có
- * nơi sản xuất, nguồn gốc vùng miền, chứng nhận hữu cơ, công dụng sức khoẻ hay thông số đo lường: PROD chưa có `ingredients` hay giấy tờ
- * của nhãn hàng, và những câu đó là tuyên bố cần chứng minh. `story-presets-launch.spec.ts` chặn chúng. Thêm câu mới thì phải có nguồn.
+ * Chữ chỉ lấy từ mô tả món trong catalog và chữ in trên nhãn; không có công dụng sức khoẻ, chứng nhận hay vùng miền (cần giấy tờ).
+ * Món chưa biết hạn dùng hoặc chưa đủ ảnh thì không đưa vào đây.
  *
- * Hình lấy từ thư viện 14 sprite; sprite chỉ gần đúng (không có hình dừa, bơ, chanh dây) nên đặt nhãn riêng theo đúng nguyên liệu,
- * không để lộ tên sprite ("Giọt mật ong") thành nhãn của thứ khác. Không có cảnh vòng cung: nó sinh từ phân loại thật lúc chạy.
+ * Ảnh đều đang có trong catalog. Đường dẫn `/public-image/...` trỏ theo ô ảnh của món, nên khi catalog thay ảnh ở ô đó thì ảnh của phần đổi theo:
+ * chạy `scripts/audit/story-images.mjs` trước khi lên bản để biết ô nào đã đổi.
  */
 
-let seq = 100;
-function L(spriteId: string, label: string, from: StoryFrom, xPct: number, yPct: number, scale = 1, rotateDeg = 0): IngredientLayerSprite {
-  seq += 1;
-  return { id: `p${seq}`, spriteId, label, from, xPct, yPct, scale, rotateDeg };
-}
-const step = (title: string, body: string, ...layers: IngredientLayerSprite[]): AssemblyStep => ({ title, body, layers });
-const pt = (id: string, xPct: number, yPct: number, side: 'left' | 'right', label: string): HudCalloutPoint => ({ id, xPct, yPct, label, side });
+/** Ảnh và vùng cắt: [url, xPct, yPct, wPct], xem `StoryPhotoCrop`. */
+type Photo = readonly [url: string, xPct: number, yPct: number, wPct: number];
+type Part = readonly [body: string, photo: Photo];
 
-function preset(steps: AssemblyStep[], points: HudCalloutPoint[], closing: string): ProductStoryConfig {
-  return {
-    version: 1,
-    enabled: true,
-    scenes: [
-      { kind: 'ingredient_assembly', steps },
-      { kind: 'hud_callouts', points, closing },
-    ],
-  };
-}
-
-/** Ba cỡ nước rửa chén Fuwa3e dùng chung câu chuyện: chỉ chương cuối (cỡ) và nhãn quy cách đổi theo cỡ. */
-function dishwashPreset(sizeTitle: string, sizeBody: string, sizeChip: string): ProductStoryConfig {
-  return preset(
-    [
-      step('Món quà của trái dứa', 'Enzyme từ vỏ dứa lên men đồng hành cùng bạn sau mỗi bữa cơm gia đình.', L('pineapple-enzyme', 'Vỏ dứa', 'top', 30, 24, 1.1, -15)),
-      step('Thoang thoảng hương dứa', 'Hương dứa nhẹ nhàng ở lại bên bồn rửa sau mỗi bữa ăn.', L('pineapple-enzyme', 'Hương dứa', 'right', 74, 30, 0.9, 10)),
-      step(sizeTitle, sizeBody),
-    ],
-    [pt('h1', 26, 34, 'left', 'Enzyme vỏ dứa lên men'), pt('h2', 74, 52, 'right', 'Hương dứa'), pt('h3', 26, 72, 'left', sizeChip)],
-    'Bữa cơm xong, bồn rửa cũng nhẹ lòng',
-  );
-}
-
-/**
- * Mỗi mục: slug gốc (không hậu tố) → kịch bản. Thứ tự theo Rollout Plan mục 4. Chỉ đặt lớp hình ở bước có sprite thật sự khớp nguyên liệu
- * (giọt mật, giọt dầu, lát dứa, hạt cà phê, hạt granola); bước chưa có hình phù hợp để trống thay vì gắn nhãn lên hình khác vật.
- * Cả năm kịch bản bật sẵn (`enabled: true`); admin tắt từng sản phẩm bằng ô "Bật câu chuyện sản phẩm" trong Story Studio rồi Lưu.
- */
-export const LAUNCH_STORY_PRESETS: Record<string, ProductStoryConfig> = {
-  'duong-hoa-dua-sokfarm': preset(
-    [
-      step('Ngọt dịu từ hoa dừa', 'Một thìa đường mang theo hương dừa, như buổi sáng bên hiên nhà.', L('honey-drop', 'Mật hoa dừa', 'top', 30, 24, 1.1, -15)),
-      step('Chậm rãi từng công đoạn', 'Chế biến ở nhiệt độ thấp, từ tốn như cách bạn chăm chút bữa cơm gia đình.'),
-      step('Giữ vẻ mộc mạc', 'Không qua tinh luyện, để vị ngọt giữ nguyên dáng vẻ ban đầu.'),
-    ],
-    [pt('h1', 26, 30, 'left', '100% nguyên chất'), pt('h2', 74, 46, 'right', 'Thơm hương dừa'), pt('h3', 26, 64, 'left', 'Chế biến nhiệt độ thấp'), pt('h4', 74, 80, 'right', 'Không qua tinh luyện')],
-    'Vị ngọt dịu cho căn bếp nhà bạn',
-  ),
-  'banh-mam-hat-yen-mach-bh-nong': preset(
-    [
-      step('Khởi đầu từ gạo lứt mầm', 'Gạo lứt mầm làm nên phần thân bánh, mộc mạc cho bữa ăn nhẹ của bạn.'),
-      step('Thêm một người bạn', 'Hạt yến mạch góp mặt cùng gạo lứt mầm, thêm vui cho buổi trà chiều.', L('granola-clusters', 'Hạt yến mạch', 'right', 74, 30, 1.1, 10)),
-      step('Từng lớp mỏng tỉ mỉ', 'Công nghệ 1000 lớp xếp chồng những lớp bánh mỏng, để mỗi miếng cắn thêm thú vị.'),
-    ],
-    [pt('h1', 26, 34, 'left', 'Gạo lứt mầm'), pt('h2', 74, 52, 'right', 'Hạt yến mạch'), pt('h3', 26, 72, 'left', 'Công nghệ 1000 lớp')],
-    'Bữa nhẹ cho một ngày thong thả',
-  ),
-  'dau-rua-mat-po-lang-100ml-55ml': preset(
-    [
-      step('Khởi đầu buổi sáng', 'Dầu bơ mở đầu cho thói quen rửa mặt mỗi sáng của bạn.', L('oil-drop', 'Dầu bơ', 'top', 30, 24, 1.1, -15)),
-      step('Thêm một người bạn', 'Dầu hạt chanh dây góp mặt cùng dầu bơ trong cùng một chai nhỏ gọn.', L('oil-drop', 'Dầu hạt chanh dây', 'right', 74, 30, 0.9, 10)),
-      step('Điểm nhấn cuối cùng', 'Và vitamin E, để chai dầu rửa mặt thêm trọn vẹn.'),
-    ],
-    [pt('h1', 26, 34, 'left', 'Dầu bơ'), pt('h2', 74, 52, 'right', 'Dầu hạt chanh dây'), pt('h3', 26, 72, 'left', 'Vitamin E')],
-    'Một chai nhỏ cho mỗi sáng của bạn',
-  ),
-  'dau-goi-thao-duoc-po-lang-300g': preset(
-    [
-      step('Ấm áp gừng bưởi', 'Một phiên bản mang hương gừng bưởi cho giờ gội đầu thư thả.', L('pomelo-peel', 'Vỏ bưởi', 'top', 30, 24, 1.1, -15)),
-      step('Dịu mát bạc hà', 'Phiên bản còn lại thoang thoảng hương bạc hà cho ngày dài của bạn.', L('ocimum-leaf', 'Lá bạc hà', 'right', 74, 30, 0.95, 10)),
-      step('Gọn trong tay', 'Chai 300g vừa gọn cho kệ nhà tắm của bạn.'),
-    ],
-    [pt('h1', 26, 34, 'left', 'Thảo dược Pơ Lang'), pt('h2', 74, 52, 'right', 'Bạc hà · Gừng bưởi'), pt('h3', 26, 72, 'left', 'Chai 300g')],
-    'Giờ gội đầu thư thả mỗi ngày',
-  ),
-  'nuoc-rua-chen-fuwa3e-3-8l': dishwashPreset('Can lớn cho nhà đông người', 'Can 3,8L dành cho những căn bếp dùng nhiều mỗi ngày.', 'Can 3,8L'),
-  'nuoc-rua-chen-fuwa3e-500ml': dishwashPreset('Chai vừa tay', 'Chai 500ml cho bồn rửa hằng ngày của bạn.', 'Chai 500ml'),
-  'nuoc-rua-chen-fuwa3e-100ml': dishwashPreset('Gọn để mang theo', 'Chai 100ml nhỏ gọn, mang theo khi bạn cần.', 'Chai 100ml'),
-  'ca-phe-sau-rieng-thom-beo-durica-le-plateau-hop-g-x-10-goi': preset(
-    [
-      step('Một tách cho buổi sáng', 'Buổi sáng của bạn bắt đầu từ một tách cà phê.', L('arabica-bean', 'Cà phê', 'top', 30, 24, 1.1, -15)),
-      step('Gặp gỡ sầu riêng', 'Cà phê hoà cùng sầu riêng, thơm béo như một món quà nhỏ cho chính bạn.'),
-      step('Mười gói, mười lần nghỉ chân', 'Mỗi hộp có mười gói, để bạn pha bất cứ lúc nào muốn dừng lại một chút.'),
-    ],
-    [pt('h1', 26, 34, 'left', 'Cà phê'), pt('h2', 74, 52, 'right', 'Sầu riêng'), pt('h3', 26, 72, 'left', 'Hộp 10 gói')],
-    'Một tách thơm béo cho khoảnh khắc nghỉ ngơi',
-  ),
-};
-
-const SCENT_SPRITE: Record<string, readonly [spriteId: string, label: string]> = { 'Sả chanh': ['lemongrass', 'Sả chanh'], Nhu: ['ocimum-leaf', 'Hương nhu'] };
-const SLOTS_3 = [[26, 34, 'left'], [74, 52, 'right'], [26, 72, 'left']] as const;
-const SLOTS_4 = [[26, 30, 'left'], [74, 46, 'right'], [26, 64, 'left'], [74, 80, 'right']] as const;
-const points = (labels: readonly string[]): HudCalloutPoint[] => {
-  const slots = labels.length > 3 ? SLOTS_4 : SLOTS_3;
-  return labels.map((label, i) => pt(`h${i + 1}`, slots[i]![0], slots[i]![1], slots[i]![2], label));
-};
-function fuwaPreset([type, size, tier, scent]: FuwaRow): ProductStoryConfig {
-  const scentSprite = scent ? SCENT_SPRITE[scent] : undefined;
-  const hương = scent ? `Hương ${scent.toLowerCase()}` : null;
-  return preset(
-    [
-      tier === 2
-        ? step('Món quà của trái dứa', 'Enzyme lên men từ vỏ dứa đồng hành cùng bạn trong từng lần dọn dẹp.', L('pineapple-enzyme', 'Vỏ dứa', 'top', 30, 24, 1.1, -15))
-        : tier === 1
-          ? step('Một dòng quen thuộc', 'Fuwa3e Enzyme Cleaner đồng hành cùng những việc nhà thường ngày của bạn.')
-          : step('Từ thương hiệu Fuwa3e', 'Sản phẩm của thương hiệu Fuwa3e, dành cho căn nhà của bạn.'),
-      hương
-        ? step('Thêm một làn hương', `${hương} dịu nhẹ lan trong căn nhà của bạn.`, ...(scentSprite ? [L(scentSprite[0], scentSprite[1], 'right', 74, 30, 0.95, 10)] : []))
-        : step('Cho việc nhà thường ngày', `${type}, một người bạn quen thuộc của gia đình.`),
-      step('Vừa đủ cho nhà bạn', 'Chọn đúng lượng cho nhịp dùng hằng ngày của gia đình bạn.', ...(tier !== 2 && !scentSprite ? [L('water-droplet', 'Giọt nước', 'right', 74, 30, 0.9, 10)] : [])),
-    ],
-    points([tier === 2 ? 'Enzyme từ vỏ dứa' : tier === 1 ? 'Enzyme Cleaner' : 'Thương hiệu Fuwa3e', type, ...(hương ? [hương] : []), `Quy cách ${size}`]),
-    'Fuwa3e, thêm gọn gàng cho căn nhà bạn',
-  );
-}
-
-function pinebooPreset(type: string, size: string, fact: string, ...extra: IngredientLayerSprite[]): ProductStoryConfig {
-  return preset(
-    [
-      step('Khởi đầu từ trái dứa', 'Eco-enzyme lên men từ vỏ dứa đồng hành cùng bé trong những thói quen nhỏ.', L('pineapple-enzyme', 'Vỏ dứa', 'top', 30, 24, 1.1, -15)),
-      step('Dành cho bé', fact, ...extra),
-      step('Vừa đủ cho nhà có bé', 'Chọn đúng lượng cho nhịp dùng hằng ngày của gia đình bạn.'),
-    ],
-    points(['Eco-enzyme', type, `Quy cách ${size}`]),
-    'Pineboo cùng bé lớn lên mỗi ngày',
-  );
-}
-
-export const CATALOG_STORY_PRESETS: Record<string, ProductStoryConfig> = {
-  'xit-tram-cho-be-pineboo-150ml': pinebooPreset('Xịt tràm cho bé', '150ml', 'Dạng bình xịt, gọn gàng trong túi đồ của bé.', L('cajeput-leaf', 'Tràm', 'right', 74, 30, 0.95, 10)),
-  'bot-rua-tay-cho-be-pineboo-300ml': pinebooPreset('Bọt rửa tay cho bé', '300ml', 'Dạng bọt, để giờ rửa tay của bé thêm vui.'),
-  'bot-tam-goi-cho-be-pineboo-500ml': pinebooPreset('Bọt tắm gội cho bé', '500ml', 'Một chai bọt từ ngô, tắm và gội trong một lần.'),
-  'nuoc-giat-cho-be-pineboo-2-1l': pinebooPreset('Nước giặt sinh học cho bé', '2,1L', 'Nước giặt sinh học dành cho đồ của bé.'),
-  'nuoc-giat-cho-be-pineboo-500ml': pinebooPreset('Nước giặt sinh học cho bé', '500ml', 'Nước giặt sinh học dành cho đồ của bé.'),
-  'bot-rua-binh-sua-cho-be-pineboo-500ml': pinebooPreset('Bọt rửa bình sữa cho bé', '500ml', 'Dạng bọt tạo từ bột ngô, cho những chiếc bình sữa của bé.'),
-  ...Object.fromEntries(Object.entries(FUWA3E_SKUS).map(([slug, row]) => [slug, fuwaPreset(row)])),
-};
-
-/**
- * Preset cho một slug: khớp thẳng theo slug chuẩn hoá trước (LAUNCH_STORY_PRESETS, CATALOG_STORY_PRESETS rồi STORY_PRESETS), sau đó thử slug gốc đã bỏ hậu tố
- * băm Pancake (`-[0-9a-f]{6,8}$`) trên cả ba bảng. Mọi khoá tra bằng `hasOwnProperty` (không khớp tiền tố hay khớp mờ) nên sản phẩm khác
- * không bao giờ vô tình nhận kịch bản.
- */
-export function findStoryPreset(slug: string): ProductStoryConfig | undefined {
-  const norm = slug.trim().toLowerCase();
-  if (!norm) return undefined;
-  const stripped = baseSlug(norm);
-  const candidates = stripped === norm ? [norm] : [norm, stripped];
-  for (const key of candidates) {
-    if (Object.prototype.hasOwnProperty.call(LAUNCH_STORY_PRESETS, key)) return LAUNCH_STORY_PRESETS[key];
-    if (Object.prototype.hasOwnProperty.call(CATALOG_STORY_PRESETS, key)) return CATALOG_STORY_PRESETS[key];
-    if (Object.prototype.hasOwnProperty.call(STORY_PRESETS, key)) return STORY_PRESETS[key];
-  }
-  return undefined;
-}
-
-/** Tuyên bố cần giấy tờ hoặc số liệu không có trong dữ liệu PROD: không được xuất hiện trong chữ kịch bản đợt đầu. */
-export const STORY_BANNED_CLAIMS =
-  /trà vinh|bến tre|quảng nam|đắk lắk|đắc lắc|thanh hoá|thanh hóa|tây nguyên|hữu cơ|organic|low ?gi|vegan|thuần chay|diệt khuẩn|kháng khuẩn|calo|protein|canxi|chất xơ|lành tính|an toàn|không hoá chất|không hóa chất|chữa|điều trị|mọc tóc|giảm |tốt nhất|số 1|số một|thượng hạng|tự nhiên 100|sấy thăng hoa|thăng hoa|đài loan|việt nam|nhập khẩu|xuất xứ|chứng nhận|tiêu chuẩn|sản xuất|thực vật|nguyên liệu|tinh khiết|không đường|không chất bảo quản|thanh lọc|detox|trẻ hoá|trẻ hóa|làm trắng|khử mùi|dưỡng ẩm|da |tóc/i;
-
-/** Con số duy nhất được in trên bao bì hay có trong tên sản phẩm đợt đầu: 100% / 100ml, 300g, 500ml, 1000 lớp, can 3,8L, hộp 10 gói. */
-const STORY_ALLOWED_NUMBERS = new Set(['100', '300', '500', '1000', '3', '8', '10']);
-const STORY_LEAKED_VALUE = /\[object Object\]|\bundefined\b|\bnull\b|\bNaN\b/i;
-
-function storyTextLines(cfg: ProductStoryConfig): string[] {
-  return cfg.scenes.flatMap((sc) => {
-    if (sc.kind === 'ingredient_assembly') return sc.steps.flatMap((st) => [st.title, st.body, ...st.layers.map((l) => l.label)]);
-    if (sc.kind === 'hud_callouts') return [sc.closing, ...sc.points.map((p) => p.label), ...sc.points.flatMap((p) => (p.value ? [p.value] : []))];
-    if (sc.kind === 'variant_arc') return sc.items.map((i) => i.label);
-    return [];
+function story(...parts: readonly [what: Part, made: Part, use: Part, size: Part, who: Part]): ProductStoryConfig {
+  const steps = STORY_PARTS.map((part, i) => {
+    const [body, [photoUrl, xPct, yPct, wPct]] = parts[i]!;
+    return { part, title: storyPartHeading(part), body, layers: [], photoUrl, crop: { xPct, yPct, wPct } };
   });
+  return { version: 1, enabled: true, scenes: [{ kind: 'ingredient_assembly', steps }] };
 }
 
-/**
- * Bộ kiểm cuối cho một kịch bản sắp ghi lên PROD (seed bản nháp): cấu hình hợp lệ, chữ không có từ cấm, không lọt `[object Object]` hay `undefined`, và con số chỉ
- * gồm số in trên bao bì. Rỗng là sạch. Nhãn vòng cung đọc từ tên phân loại thật nên chỉ bị chặn chữ lọt giá trị, không bị chặn từ cấm hay con số (tên phân loại do nhãn hàng đặt).
- */
+const cdn = (path: string): string => `https://content.pancake.vn/${path}.png`;
+const own = (idAndSlot: string, v: string): string => `/public-image/product/${idAndSlot}?v=${v}`;
+
+const shelfLife = (pack: string, months: number, opened?: number): string => `${pack}. Hạn dùng ${months} tháng${opened ? `, mở nắp thì dùng trong ${opened} tháng` : ''}.`;
+
+// ── Fuwa3e ──
+const PINEAPPLE: Photo = ['https://content.pancake.vn/2-25/2025/8/14/9cc2e9fd6fd3ae8035f1389ddeccdfab7588a246.jpg', 7.4, 55, 23.5];
+const DISH_SINK = own('cmvn81nxx002665jfr6lhogso/0', '3195010a23647612');
+const DISH_500 = own('cmvn81o9h005b65jfr4itzqbg/0', 'a7af5cab5ebee044');
+const DISH_CAN = cdn('2-2601/2026/1/5/67f9cb80ef3194d9bde5898bca7dcf6d27f62726');
+const DISH_RANGE = cdn('2-2601/2026/1/5/8e646aed270814150e9750d0831288fe7c579345');
+const DISH_REFILL = cdn('2-2601/2026/1/5/83990c4d5a39156cd509e7cef27e8a3b2d363c22');
+const SOAK_USE = own('cmvn81o9n005e65jfsyfj4hg9/0', 'e9dfd3c971c497b9');
+const SOAK_CAN = cdn('2-2601/2026/1/5/94595a54cec28fd424ee17334661c7eb010b782e');
+const SOAK_REFILL = cdn('2-2601/2026/1/5/e7e2536e5a00ed6f36203857a297cbf498e5e65c');
+const GEL_500 = cdn('2-2608/2026/8/14/0e4c1c9eebdb51f59c6a69ab04f7fc65fd2116e6');
+const GEL_2L = own('cmvn81oe9005n65jf9u1p0yan/0', '6fb6bc723f260c1f');
+const GEL_MACHINE = own('cmvn81nxl002065jfxr5zndt9/1', 'c8f8a183bb396aa5');
+const GEL_MACHINE_10L = own('cmvn81ofc006565jfalr1utya/1', 'f70f67f68255c8a4');
+const GEL_REFILL = cdn('2-2608/2026/8/14/aaf2863b97e211bbffea45e6055c230d0f5244d0');
+const WIPE_500_A = own('cmvn81o9t005h65jf62sf4s58/1', 'ba16ca5f07e9c030');
+const WIPE_500_B = own('cmvn81o9t005h65jf62sf4s58/2', 'dd40dd88b3e0da22');
+const WIPE_500_C = own('cmvn81o9t005h65jf62sf4s58/3', '0720626e206c3ca0');
+const WIPE_2L = cdn('2-2608/2026/8/14/a75383bd52ca5c4ff85e12da3125df7e244e9619');
+const WIPE_2L_USE = own('cmvn81o53003f65jfd0hoi95z/1', '56b8a29d443d3a55');
+const WIPE_REFILL = cdn('2-2601/2026/1/5/e65190ec186624017e2ab3cf39d3820d68d83b1f');
+const WIPE_REFILL_USE = own('cmvn81ofi006865jfoyqpj3kt/1', 'ffc8e4fb10b6060e');
+const FOAM_PAIR = cdn('2-2608/2026/8/14/186927e223c05bf5b211592435ca8d3d673cd22e');
+const FOAM_CAN = cdn('2-2608/2026/8/14/97e15b28e4f45b299dd60e0637ffd061ad3ebf9e');
+const FOAM_HANDS = own('cmvn81nx8001u65jf4jfrpsru/1', '140b4261574e85c7');
+const RINSE_INGREDIENTS = cdn('2-2601/2026/1/5/d4812a163d971253dcc6cdb40a6c4ab8bccecd57');
+const RINSE_A = own('cmvn81oez005z65jf1s4wv94c/2', 'b933220b91a1050c');
+const RINSE_B = own('cmvn81oez005z65jf1s4wv94c/3', '428ecd7d7f2b1c3f');
+
+const fromPineapple = (extra: string): Part => [`Enzyme lên men từ vỏ dứa${extra}.`, PINEAPPLE];
+
+const dish = (what: Part, size: Part, who: Part, use: Photo = [DISH_SINK, 22, 43, 62]): ProductStoryConfig =>
+  story(what, fromPineapple(', thêm bồ hòn và hương dứa'), ['Nhỏ vài giọt lên miếng rửa ướt, rửa chén rồi xả lại bằng nước.', use], size, who);
+
+const soak = (what: Photo, size: Part, who: Part): ProductStoryConfig =>
+  story(['Nước pha loãng để ngâm rửa rau củ, trái cây, thịt cá trước khi nấu.', what], fromPineapple(', không có mùi hắc'), ['Pha 50ml với 2 lít nước, ngâm 30 phút rồi rửa lại bằng nước.', [SOAK_USE, 36, 22, 62]], size, who);
+
+const gel = (what: Photo, machine: string, size: Part, who: string): ProductStoryConfig =>
+  story(['Gel rửa chén cho máy rửa chén, dùng thay viên rửa.', what], fromPineapple(', làm sạch chén bát trong máy'), ['Đổ gel vào ngăn chất rửa theo vạch, rồi chạy máy như mọi khi.', [machine, 3, 12, 94]], size, [who, [GEL_REFILL, 42, 71, 25]]);
+
+const wipe = (what: Part, use: string, size: Part, who: Part): ProductStoryConfig =>
+  story(what, fromPineapple(', thêm hương nhu'), ['Xịt lên bề mặt, chờ vài giây rồi lau bằng khăn ẩm.', [use, 3, 36, 78]], size, who);
+
+const FOAM_USE: Part = ['Nhấn lấy bọt, xoa đều hai tay rồi rửa sạch bằng nước.', [FOAM_PAIR, 34, 74, 22]];
+
+/** Slug gốc → câu chuyện đủ 5 phần. Admin tắt từng món bằng ô "Bật câu chuyện sản phẩm" trong Story Studio rồi Lưu. */
+export const FIVE_PART_STORIES: Record<string, ProductStoryConfig> = {
+  'nuoc-rua-chen-fuwa3e-100ml': dish(
+    ['Nước rửa chén ít bọt, chai nhỏ để dùng thử.', [DISH_RANGE, 26, 70, 36]],
+    [shelfLife('Chai 100ml', 24, 6), [DISH_RANGE, 2, 61, 48]],
+    ['Hợp khi bạn muốn thử trước rồi mới mua chai lớn.', [DISH_SINK, 2, 15.5, 78]],
+  ),
+  'nuoc-rua-chen-fuwa3e-500ml': dish(
+    ['Nước rửa chén ít bọt, thoảng hương dứa.', [DISH_500, 2, 15.5, 78]],
+    [shelfLife('Chai 500ml', 24, 6), [DISH_RANGE, 2, 61, 48]],
+    ['Hợp nhà ít người hoặc bếp nhỏ.', [DISH_REFILL, 45, 76.5, 24]],
+    [DISH_500, 22, 43, 62],
+  ),
+  'nuoc-rua-chen-fuwa3e-3-8l': dish(
+    ['Nước rửa chén ít bọt, can lớn có vòi nhấn.', [DISH_CAN, 3, 21, 94]],
+    [shelfLife('Can 3,8L', 24, 6), [DISH_RANGE, 2, 61, 48]],
+    ['Hợp nhà đông người, rửa chén nhiều mỗi ngày.', [DISH_REFILL, 45, 76.5, 24]],
+  ),
+  'refill-nuoc-rua-chen-fuwa3e-10l': dish(
+    ['Nước rửa chén ít bọt, loại 10L để rót lại chai cũ.', [DISH_REFILL, 6, 57, 47]],
+    [shelfLife('Loại 10L', 24, 6), [DISH_REFILL, 8, 31, 42]],
+    ['Hợp nhà đã quen dùng và muốn giữ lại chai cũ.', [DISH_RANGE, 2, 61, 48]],
+  ),
+  'nuoc-ngam-rua-thuc-pham-fuwa3e-1l': soak(
+    [SOAK_USE, 2, 14, 70],
+    [shelfLife('Chai 1L', 36, 6), [SOAK_CAN, 7, 54, 44]],
+    ['Hợp nhà nấu ăn thường xuyên, hay mua rau quả tươi.', [SOAK_REFILL, 37, 73, 28]],
+  ),
+  'nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l': soak(
+    [SOAK_CAN, 7, 54, 44],
+    [shelfLife('Can 3,8L', 36, 6), [SOAK_CAN, 9, 33, 44]],
+    ['Hợp nhà đông người, ngâm rau quả mỗi ngày.', [SOAK_REFILL, 37, 73, 28]],
+  ),
+  'refill-nuoc-ngam-rua-thuc-pham-fuwa3e-10l': soak(
+    [SOAK_REFILL, 6, 58, 46],
+    [shelfLife('Loại 10L', 36, 6), [SOAK_REFILL, 7, 31, 44]],
+    ['Hợp nhà đã quen dùng, muốn rót lại chai cũ.', [SOAK_USE, 48, 60, 48]],
+  ),
+  'gel-rua-chen-cho-may-fuwa3e-500ml': gel(
+    [GEL_500, 36, 33, 62],
+    GEL_MACHINE,
+    [shelfLife('Chai 500ml', 24, 6), [GEL_MACHINE, 13, 42, 50]],
+    'Hợp nhà mới có máy rửa chén hoặc muốn dùng thử gel.',
+  ),
+  'gel-rua-chen-cho-may-fuwa3e-2000ml': gel(
+    [GEL_2L, 10, 40, 36],
+    GEL_MACHINE,
+    [shelfLife('Can 2 lít (2000ml)', 24, 6), [GEL_MACHINE, 13, 42, 50]],
+    'Hợp nhà chạy máy rửa chén mỗi ngày.',
+  ),
+  'refill-gel-rua-chen-cho-may-fuwa3e-10l': gel(
+    [GEL_REFILL, 5, 57, 46],
+    GEL_MACHINE_10L,
+    [shelfLife('Loại 10L', 24, 6), [GEL_REFILL, 6, 32, 42]],
+    'Hợp nhà đã quen dùng, muốn rót lại chai cũ.',
+  ),
+  'nuoc-lau-da-nang-fuwa3e-500ml': wipe(
+    ['Chai xịt lau bếp, bàn ăn, tủ lạnh, lò vi sóng và đồ chơi.', [WIPE_500_B, 5, 27, 90]],
+    WIPE_500_C,
+    [shelfLife('Chai xịt 500ml', 24, 6), [WIPE_500_A, 8, 20, 88]],
+    ['Hợp nhà muốn một chai lau được nhiều chỗ.', [WIPE_500_C, 2, 14, 60]],
+  ),
+  'lau-da-nang-fuwa3e-2l': wipe(
+    ['Nước lau bếp, bàn ăn, tủ lạnh, loại 2L để rót vào chai xịt.', [WIPE_2L, 3, 52, 45]],
+    WIPE_2L_USE,
+    [shelfLife('Can 2L', 24, 6), [WIPE_2L, 6, 25, 41]],
+    ['Hợp nhà lau dọn mỗi ngày, đã có sẵn chai xịt.', [WIPE_2L_USE, 2, 14, 60]],
+  ),
+  'refill-lau-da-nang-fuwa3e-10l': wipe(
+    ['Nước lau bếp, bàn ăn, tủ lạnh, loại 10L để rót vào chai xịt.', [WIPE_REFILL, 6, 57, 46]],
+    WIPE_REFILL_USE,
+    [shelfLife('Loại 10L', 24, 6), [WIPE_REFILL, 8, 29, 43]],
+    ['Hợp nhà đông người, văn phòng hoặc quán ăn.', [WIPE_REFILL_USE, 2, 14, 60]],
+  ),
+  'nuoc-rua-tay-dang-bot-fuwa3e-300ml': story(
+    ['Nước rửa tay nhấn là ra bọt sẵn.', [FOAM_PAIR, 3, 56, 47]],
+    fromPineapple(', thêm hương quýt'),
+    FOAM_USE,
+    [shelfLife('Chai 300ml có vòi', 24, 6), [FOAM_CAN, 3, 34, 92]],
+    ['Hợp nhà có trẻ nhỏ, bé tự bấm lấy bọt được.', [FOAM_HANDS, 28, 45, 44]],
+  ),
+  'nuoc-rua-tay-dang-bot-fuwa3e-3-8l': story(
+    ['Nước rửa tay dạng bọt, can lớn để rót vào chai có vòi.', [FOAM_CAN, 3, 34, 92]],
+    fromPineapple(', thêm hương quýt'),
+    FOAM_USE,
+    [shelfLife('Can 3,8L', 24, 6), [FOAM_CAN, 20, 62, 60]],
+    ['Hợp nhà đông người, đã có sẵn chai 300ml.', [FOAM_PAIR, 3, 56, 47]],
+  ),
+  'nuoc-ho-tro-xa-lam-bong-fuwa3e-500ml': story(
+    ['Nước trợ xả làm bóng ly chén, dùng trong máy rửa chén.', [RINSE_A, 5, 29, 88]],
+    ['Nước, acid chanh, cồn từ ngô và chất tạo bọt từ dầu dừa.', [RINSE_INGREDIENTS, 28, 76, 26]],
+    ['Đổ đầy ngăn làm bóng của máy, rồi chạy máy như mọi khi.', [GEL_MACHINE, 3, 12, 94]],
+    [shelfLife('Chai 500ml', 24, 6), [RINSE_B, 12, 31, 80]],
+    ['Hợp nhà có máy rửa chén, dùng kèm gel rửa chén.', [GEL_REFILL, 42, 71, 25]],
+  ),
+
+  // ── Pơ Lang ──
+  'dau-goi-thao-duoc-po-lang-300g': story(
+    ['Dầu gội thảo dược, có hai loại Bạc hà và Gừng bưởi.', [own('cmvn81ogm006s65jfyibu07rv/1', 'b9651c53068aa0f7'), 8, 17, 90]],
+    ['Bồ kết, vỏ bưởi, hà thủ ô, sả chanh, hương nhu và dầu bơ.', ['https://down-vn.img.susercontent.com/file/vn-11134275-7ra0g-m9zjcp7stzx6d9', 30, 62, 40]],
+    ['Làm ướt tóc, nhấn 2 đến 4 lần, xoa đều rồi xả sạch.', [cdn('2-25/2025/5/30/53ccb50fa5c3550ae04b1953bec2339c04466f90'), 38, 17, 36]],
+    [shelfLife('Chai 300g', 18), [own('cmvn81ogm006s65jfyibu07rv/2', '828eb492a0852512'), 25, 38, 54]],
+    ['Hợp người thích gội bồ kết, vỏ bưởi mà không phải nấu.', ['https://down-vn.img.susercontent.com/file/vn-11134275-7ra0g-m9zjcp7stzzi57', 30, 62, 40]],
+  ),
+  'dau-rua-mat-po-lang-100ml-55ml': story(
+    ['Dầu rửa mặt, dùng ở bước đầu, trước sữa rửa mặt.', [cdn('2-25/2025/5/30/caa7a9bb93635c0f86299afceb80ad03cf288fff'), 10, 20, 86]],
+    ['Dầu hạt chanh dây, dầu olive, dầu bơ, vitamin E và hương thảo.', ['https://down-vn.img.susercontent.com/file/vn-11134275-7ra0g-m9zjcp7stzx6d9', 55, 72, 25]],
+    ['Tay và mặt khô, nhấn 3 đến 5 lần, xoa đều, thêm nước rồi rửa.', [cdn('2-25/2025/5/30/caa7a9bb93635c0f86299afceb80ad03cf288fff'), 36, 20, 30]],
+    [shelfLife('Chai 55ml và 100ml', 24, 12), [cdn('2-25/2025/5/30/c258377766ff6d51644e838ee3f77b9323b7725f'), 30, 50, 40]],
+    ['Hợp người trang điểm hoặc thoa kem chống nắng mỗi ngày.', [cdn('2-25/2025/5/30/a11aed28e27fe4e19162dd896129475f73b00e98'), 20, 22, 66]],
+  ),
+  'bo-3-chai-du-lich-po-lang-sua-rua-mat-nuoc-tay-trang-dau-goi': story(
+    ['Bộ ba chai nhỏ: sữa rửa mặt, nước tẩy trang và dầu gội.', [own('cmx38wyuz01mpew2ceturw106/1', 'c8092c44fdc92837'), 3, 20, 94]],
+    ['Rau má, tinh dầu cam, chanh; dầu gội có bồ kết, vỏ bưởi.', [own('cmx38wyuz01mpew2ceturw106/2', '02caf266d7c11487'), 30, 60, 40]],
+    ['Lau nước tẩy trang bằng bông, rồi rửa lại bằng sữa rửa mặt.', [own('cmx38wyuz01mpew2ceturw106/3', '39d4e56891dc8d68'), 30, 45, 40]],
+    [shelfLife('Mỗi chai khoảng 50ml', 24), [own('cmx38wyuz01mpew2ceturw106/0', '56c2dd148c89ee29'), 22, 42, 56]],
+    ['Hợp khi đi xa, hoặc muốn thử Pơ Lang trước khi mua chai lớn.', [own('cmx38wyuz01mpew2ceturw106/4', '70f877521750a30f'), 30, 45, 45]],
+  ),
+
+  // ── Thực phẩm ──
+  'banh-mam-hat-yen-mach-bh-nong': story(
+    ['Bánh giòn từ gạo lứt mầm và yến mạch, để ăn vặt.', [cdn('2-25/2025/5/30/ab9928450292e34f56ba03526827f8f28ed892c5'), 10, 25, 84]],
+    ['Gạo lứt mầm, yến mạch, mè đen, bột lúa mì, mật mía, muối hầm.', [cdn('2-25/2025/5/30/1fcd0d404106bca6c10ae1300cf2a806de94369d'), 46, 47, 40]],
+    ['Mở ra ăn liền. Ăn chưa hết thì đậy kín.', [cdn('2-25/2025/9/25/d4c1e051e7bf8c65e83187709b157aa618d466f5'), 32, 12, 50]],
+    [shelfLife('Túi 150g, 300g và hộp thiếc 210g', 6), [cdn('2-25/2025/9/25/9562bad7c028de8f82eea809380982c7a6d7f539'), 8, 25, 78]],
+    ['Hợp để ăn xế, mang đi làm, đi học. Bánh có mè và lúa mì.', [cdn('2-25/2025/5/30/5e66967d1e94cd59884e4b57ba632a111e8547da'), 43, 38, 34]],
+  ),
+  'ca-phe-sau-rieng-thom-beo-durica-le-plateau-hop-g-x-10-goi': story(
+    ['Cà phê hoà tan vị sầu riêng, uống nóng hay đá đều được.', [cdn('2-25/2025/9/25/13f5a36c03bcf3ca6fd77e46f638e72345420d95'), 28, 27, 58]],
+    ['Cà phê, bột sầu riêng sấy lạnh, đường vàng, bột kem thực vật.', [cdn('2-25/2025/5/30/cc6b083777bbc60f4e0e77deae9a9c7db662303b'), 45, 62, 44]],
+    ['Nóng: 1 gói với 75ml nước nóng. Đá: 2 gói với 75ml, thêm đá.', [cdn('2-25/2025/5/30/6e0e4c13a5f8a7048b3133cbec399c54df0f7f0b'), 12, 36, 52]],
+    [shelfLife('Hộp 10 gói, mỗi gói 20g', 18), [cdn('2-25/2025/9/25/b48edfbae1f5726c73bf4fdefcf72826d7388e33'), 54, 35, 42]],
+    ['Hợp người thích cà phê ngọt béo, cần pha nhanh.', [cdn('2-25/2025/5/30/145248997f9183cc8a5644a2e4f021bb6a328ae4'), 3, 60, 38]],
+  ),
+  'duong-hoa-dua-sokfarm': story(
+    ['Đường làm từ mật hoa dừa, dùng thay đường trắng.', [cdn('2-25/2025/5/30/f7e5b05bf2e2a3a74162f6520557208aa66df676'), 10, 14, 84]],
+    ['Mật hoa dừa, để lại hương thơm của dừa trong đường.', [own('cmvn81ow0009q65jfcrmibgsj/1', '20ac33760b755b00'), 12, 36, 80]],
+    ['Pha cà phê, sữa hạt, nấu chè, làm bánh như đường thường.', [own('cmvn81ow0009q65jfcrmibgsj/2', 'b1cb31ae814367c4'), 15, 37, 78]],
+    [shelfLife('Túi 300g, 1kg và 5kg', 24), [own('cmvn81ow0009q65jfcrmibgsj/3', '02a8fb1e4bc2ad9b'), 56, 36, 42]],
+    ['Hợp người hay pha đồ uống, nấu chè, làm bánh ở nhà.', [own('cmvn81ow0009q65jfcrmibgsj/2', 'b1cb31ae814367c4'), 50, 14, 46]],
+  ),
+};
+
+/** Câu chuyện viết sẵn của một slug. Tra bằng `hasOwnProperty` theo đúng slug gốc, không khớp mờ, nên món khác không vô tình nhận nhầm. */
+export function findStoryPreset(slug: string): ProductStoryConfig | undefined {
+  const key = baseSlug(slug);
+  return Object.prototype.hasOwnProperty.call(FIVE_PART_STORIES, key) ? FIVE_PART_STORIES[key] : undefined;
+}
+
+/** Bộ kiểm cuối cho một cấu hình sắp ghi lên PROD: hợp lệ, đủ 5 phần, chữ không có tuyên bố cần giấy tờ. Rỗng là sạch. */
 export function storyDraftProblems(cfg: ProductStoryConfig): string[] {
   const parsed = parseStoryConfig(cfg);
   if (!parsed.ok) return [`cấu hình không hợp lệ: ${parsed.error}`];
-  const problems: string[] = [];
-  for (const sc of cfg.scenes) {
-    if (sc.kind === 'variant_arc') {
-      for (const item of sc.items) if (STORY_LEAKED_VALUE.test(item.label)) problems.push(`"${item.label}": tên mục vòng cung lộ giá trị lỗi`);
-    }
-  }
-  const authored = storyTextLines({ ...cfg, scenes: cfg.scenes.filter((sc) => sc.kind !== 'variant_arc') });
-  for (const line of authored) {
-    if (STORY_LEAKED_VALUE.test(line)) problems.push(`"${line}": lộ giá trị lỗi`);
-    const banned = STORY_BANNED_CLAIMS.exec(line);
-    if (banned) problems.push(`"${line}": từ cấm "${banned[0]}"`);
-    for (const n of line.match(/\d+/g) ?? []) if (!STORY_ALLOWED_NUMBERS.has(n)) problems.push(`"${line}": số ${n} không có trên bao bì`);
-  }
-  return problems;
+  const texts = parsed.value.scenes.flatMap((sc) => (sc.kind === 'ingredient_assembly' ? sc.steps.map((s) => s.body) : []));
+  return [
+    ...storyPartGaps(parsed.value).map((g) => `phần "${storyPartHeading(g.part)}" thiếu ${g.missing.map((m) => (m === 'text' ? 'câu' : 'ảnh')).join(' và ')}`),
+    ...texts.filter((t) => claimsIn(t).length > 0).map((t) => `"${t}": có lời cần giấy tờ`),
+  ];
 }

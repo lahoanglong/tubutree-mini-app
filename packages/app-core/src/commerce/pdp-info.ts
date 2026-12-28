@@ -1,4 +1,3 @@
-import type { ProductStoryConfig } from '@tubutree/shared-types';
 import type { PurchasedItem } from '../api/orders';
 
 /**
@@ -45,20 +44,6 @@ export function subscribePct(fraction: number | null | undefined): number | null
   if (typeof fraction !== 'number' || !Number.isFinite(fraction) || fraction <= 0 || fraction >= 1) return null;
   const pct = Math.round(fraction * 100);
   return pct > 0 ? pct : null;
-}
-
-/**
- * Sản phẩm đưa vào khối câu chuyện: khi câu chuyện không có ảnh tách nền riêng, khung ảnh của khối lấy ảnh đầu của sản phẩm, tức lặp đúng ảnh lớn
- * đầu thư viện ngay phía trên. Bỏ ảnh đầu để khối dùng ảnh kế tiếp. Món chỉ có một ảnh (khoảng một nửa danh mục) giữ nguyên: bỏ ảnh duy nhất thì khối
- * rơi về ô giữ chỗ chữ cái (`product-image-fallback`), tệ hơn một ảnh lặp.
- */
-export function storyProductWithoutLead<P extends { images: string[]; thumbnail?: string | null }>(
-  p: P,
-  config: Pick<ProductStoryConfig, 'cutoutUrl'> | null | undefined,
-): P {
-  if (config?.cutoutUrl || p.images.length < 2) return p;
-  const rest = p.images.slice(1);
-  return { ...p, images: rest, thumbnail: rest[0] ?? null };
 }
 
 export interface PdpRebuy {

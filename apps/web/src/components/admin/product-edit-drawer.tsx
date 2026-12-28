@@ -242,7 +242,6 @@ function Form({
         product={studioProduct}
         value={story}
         onChange={setStory}
-        onAddImage={locked || images.length >= MAX_IMAGES ? undefined : (dataUrl) => setImages((prev) => [...prev, dataUrl])}
       />
 
       {footerSlot &&

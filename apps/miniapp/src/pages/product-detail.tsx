@@ -125,7 +125,7 @@ import { programOfferFor } from '@tubutree/app-core/api/subscriptions';
 import { clipsQuery } from '@tubutree/app-core/queries/clips';
 import { PdpVideoSlide } from '../components/product/pdp-video-slide';
 import { PdpRestockButton, useRestockStatus } from '../components/product/pdp-restock-button';
-import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
+import { resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
 import {
   needsVariationPicker,
   shouldOpenVariationPicker,
@@ -133,7 +133,6 @@ import {
 import {
   pdpAddOnSource,
   pdpRebuy,
-  storyProductWithoutLead,
   subscribePct,
   PDP_PURCHASED_LIMIT,
   type PdpAddOnSource,
@@ -403,11 +402,8 @@ export default function ProductDetailPage() {
     ...refillPairQuery(coreHttp, pdpProductId),
     enabled: refillFirstOn(config) && pdpProductId !== '',
   });
-  // Câu chuyện chỉ khi có cấu hình riêng đang bật; khối không lặp ảnh đầu thư viện ngay phía trên. Ghi nhớ theo dữ liệu để khối không dựng lại cảnh mỗi lần trang vẽ.
-  const storyProduct = useMemo(() => {
-    const d = product.data;
-    return d && hasOwnStory(d) ? storyProductWithoutLead(d, resolveStoryConfig(d)) : null;
-  }, [product.data]);
+  // Null khi câu chuyện chưa đủ 5 phần: trang không có khối nào.
+  const story = useMemo(() => (product.data ? resolveStoryConfig(product.data) : null), [product.data]);
   // Dòng Đến từ, Cách dùng, Bảo quản đọc lại mô tả (parseRichText): ghi nhớ theo dữ liệu, không đọc lại mỗi lần chọn phân loại hay đổi số lượng.
   const originView = useMemo(() => {
     const d = product.data;
@@ -1818,17 +1814,10 @@ export default function ProductDetailPage() {
       <RelatedGuides productSlug={p.slug} />
 
       {/* Dải câu chuyện chỉ khi sản phẩm có câu chuyện riêng đang bật (kịch bản mẫu hay tự sinh lặp lại khối Thành phần). Nút mua nằm ở thanh dưới nên dải không có nút/khung toàn màn riêng. */}
-      {storyProduct && (
+      {story && (
         <div data-pdp-block="story">
           <Suspense fallback={null}>
-            <ProductStoryShowcase
-              product={storyProduct}
-              selectedVariationId={selected?.id}
-              onSelectVariation={(id) => {
-                haptic('light');
-                setSelectedId(id);
-              }}
-            />
+            <ProductStoryShowcase product={p} config={story} />
           </Suspense>
         </div>
       )}

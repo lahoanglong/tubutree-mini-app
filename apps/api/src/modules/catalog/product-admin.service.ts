@@ -7,6 +7,7 @@ import { VARIATION_ORDER_BY } from './variation-order';
 import { Prisma } from '@prisma/client';
 import { parseQuantityTiers, parseStoryConfig, quantityTiersProblem, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
 import { ImageResizeService } from './image-resize.service';
+import { stampStoryPhotos } from './story-photos';
 
 export const PRODUCT_IMAGES_MAX = 8;
 /** Trần cứng của DTO: đồng bộ Pancake gộp ảnh của cả các phân loại nên một sản phẩm có thể có hơn 8 ảnh; admin vẫn lưu lại được (xem `update`) nhưng không thêm tới mức vô hạn. */
@@ -159,7 +160,9 @@ export class ProductAdminService {
       else {
         const parsed = parseStoryConfig(patch.storyConfig);
         if (!parsed.ok) throw new BadRequestException(`Cấu hình câu chuyện sản phẩm không hợp lệ: ${parsed.error}.`);
-        data.storyConfig = parsed.value as unknown as Prisma.InputJsonValue;
+        const stamped = stampStoryPhotos(parsed.value, id, patch.images?.map((i) => i.trim()) ?? current.images);
+        if (!stamped) throw new BadRequestException('Câu chuyện đang dùng một ảnh sản phẩm không còn. Chọn lại ảnh ở phần đó.');
+        data.storyConfig = stamped as unknown as Prisma.InputJsonValue;
       }
     }
     if (patch.isActive !== undefined && patch.isActive !== current.isActive) {

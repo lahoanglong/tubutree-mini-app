@@ -3,7 +3,7 @@ import { resolveStoryV2 } from './story-v2';
 import { pdpShownEcoKinds } from './pdp-highlights';
 import { ecoFactLines } from '../eco/fact-lines';
 import { resolveStoryConfig } from './product-story';
-import { LAUNCH_STORY_PRESETS } from './story-presets-launch';
+import { FIVE_PART_STORIES } from './story-presets-launch';
 
 const SRC = { kind: 'packaging_image', url: 'https://cdn.example.vn/pack.jpg', rightsNote: 'Hợp đồng số 12, anh A cho phép' };
 const fact = (o: Record<string, unknown> = {}) => ({
@@ -133,9 +133,7 @@ describe('resolveStoryV2: nhãn hàng, bước, rightsNote', () => {
 
 describe('cờ tắt: v1 y như cũ', () => {
   it('resolveStoryConfig với storyConfig v2 lưu sẵn vẫn rơi về preset như trước khi có v2', () => {
-    const slug = Object.keys(LAUNCH_STORY_PRESETS)[0]!;
-    const base = { slug, name: 'x', variations: [] };
-    const withV2 = resolveStoryConfig({ ...base, storyConfig: cfg([{ kind: 'brand_origin', show: ['story'] }]) });
-    expect(withV2).toEqual(resolveStoryConfig(base));
+    const slug = Object.keys(FIVE_PART_STORIES)[0]!;
+    expect(resolveStoryConfig({ slug, storyConfig: cfg([{ kind: 'brand_origin', show: ['story'] }]) })).toBe(FIVE_PART_STORIES[slug]);
   });
 });

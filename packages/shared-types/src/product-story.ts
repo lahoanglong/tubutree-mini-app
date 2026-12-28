@@ -17,27 +17,6 @@ export const STORY_LIMITS = {
   maxJsonBytes: 16 * 1024,
 } as const;
 
-/**
- * Mã và tên các sprite trong thư viện nguyên liệu (nguồn vẽ nằm ở app-core). API không import app-core nên giữ bản danh sách này để
- * dặn AI chỉ chọn mã có thật; `story-sprites.spec.ts` ở app-core giữ hai bên khớp nhau.
- */
-export const STORY_SPRITE_CHOICES = [
-  { id: 'pomelo-peel', label: 'Vỏ bưởi' },
-  { id: 'pomelo-slice', label: 'Lát bưởi' },
-  { id: 'gleditsia-pod', label: 'Quả bồ kết' },
-  { id: 'ocimum-leaf', label: 'Lá hương nhu' },
-  { id: 'lemongrass', label: 'Sả chanh' },
-  { id: 'centella-leaf', label: 'Lá rau má' },
-  { id: 'shea-butter', label: 'Bơ hạt mỡ' },
-  { id: 'arabica-bean', label: 'Hạt cà phê Arabica' },
-  { id: 'honey-drop', label: 'Giọt mật ong' },
-  { id: 'pineapple-enzyme', label: 'Lát dứa' },
-  { id: 'granola-clusters', label: 'Hạt granola' },
-  { id: 'cajeput-leaf', label: 'Lá tràm gió' },
-  { id: 'water-droplet', label: 'Giọt nước' },
-  { id: 'oil-drop', label: 'Giọt dầu' },
-] as const;
-
 export type StoryAmbient = 'leaf' | 'amber' | 'rose' | 'sky' | 'sand';
 export type StoryFrom = 'top' | 'left' | 'right' | 'bottom';
 
@@ -55,10 +34,29 @@ export interface IngredientLayerSprite {
   rotateDeg: number;
 }
 
+/**
+ * Năm phần của một câu chuyện, đúng thứ tự khách đọc: món là gì, làm từ gì, dùng thế nào, cỡ và hạn dùng, ai nên mua.
+ * Trang khách chỉ vẽ khi đủ cả năm, mỗi phần một câu và một ảnh (`storyParts` ở app-core).
+ */
+export const STORY_PARTS = ['what', 'made', 'use', 'size', 'who'] as const;
+export type StoryPart = (typeof STORY_PARTS)[number];
+
+/** Vùng ảnh lấy ra cho một phần, tính theo phần trăm BỀ RỘNG ảnh gốc (cả `yPct`); khung luôn 4:3 nên chiều cao suy ra từ `wPct`. */
+export interface StoryPhotoCrop {
+  xPct: number;
+  yPct: number;
+  wPct: number;
+}
+
 export interface AssemblyStep {
   title: string;
   body: string;
   layers: IngredientLayerSprite[];
+  /** Phần của khung 5 phần. Bước cũ không có phần thì không được vẽ cho khách. */
+  part?: StoryPart;
+  /** Ảnh thật của phần này. */
+  photoUrl?: string;
+  crop?: StoryPhotoCrop;
 }
 
 export interface HudCalloutPoint {
@@ -226,6 +224,14 @@ function layer(raw: unknown): IngredientLayerSprite {
   return out;
 }
 
+const MIN_CROP_PCT = 5;
+/** Kẹp vùng cắt trong bề ngang ảnh. Chiều dọc chỉ kẹp rộng tay vì ở đây không biết tỉ lệ ảnh. */
+function photoCrop(raw: unknown): StoryPhotoCrop {
+  if (!isObj(raw)) return fail('vùng ảnh không hợp lệ');
+  const wPct = num(raw.wPct, MIN_CROP_PCT, 100, 'wPct');
+  return { xPct: num(raw.xPct, 0, 100 - wPct, 'xPct'), yPct: num(raw.yPct, 0, 300, 'yPct'), wPct };
+}
+
 function scene(raw: unknown): StoryScene {
   if (!isObj(raw)) return fail('cảnh không hợp lệ');
   if (raw.kind === 'variant_arc') {
@@ -243,12 +249,21 @@ function scene(raw: unknown): StoryScene {
   if (raw.kind === 'ingredient_assembly') {
     const steps = arr(raw.steps, STORY_LIMITS.maxSteps, 'bước').map((st): AssemblyStep => {
       if (!isObj(st)) return fail('bước không hợp lệ');
-      return {
+      const out: AssemblyStep = {
         title: text(st.title, STORY_LIMITS.maxLabel, 'tiêu đề bước'),
         body: text(st.body, STORY_LIMITS.maxBody, 'nội dung bước', false),
         layers: arr(st.layers ?? [], STORY_LIMITS.maxLayersPerStep, 'lớp nguyên liệu').map(layer),
       };
+      if (st.part !== undefined) {
+        if (!STORY_PARTS.includes(st.part as StoryPart)) fail('phần câu chuyện không hợp lệ');
+        out.part = st.part as StoryPart;
+      }
+      if (st.photoUrl !== undefined) out.photoUrl = url(st.photoUrl, 'ảnh của phần');
+      if (st.crop !== undefined) out.crop = photoCrop(st.crop);
+      return out;
     });
+    const parts = steps.flatMap((s) => (s.part ? [s.part] : []));
+    if (new Set(parts).size !== parts.length) fail('mỗi phần câu chuyện chỉ có một bước');
     return { kind: 'ingredient_assembly', steps };
   }
   if (raw.kind === 'hud_callouts') {

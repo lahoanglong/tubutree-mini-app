@@ -3,12 +3,9 @@ import {
   PDP_BLOCK_ORDER,
   pdpAddOnSource,
   pdpRebuy,
-  storyProductWithoutLead,
   subscribePct,
   vnDayMonth,
 } from './pdp-info';
-import { hasOwnStory } from './product-story';
-import { LAUNCH_STORY_PRESETS } from './story-presets-launch';
 
 describe('pdpAddOnSource: một khối mua kèm', () => {
   it('combo/mua kèm thật thắng FBT và "khách thường mua cùng"', () => {
@@ -41,45 +38,6 @@ describe('subscribePct: % định kỳ theo cấu hình', () => {
     expect(subscribePct(1)).toBeNull();
     expect(subscribePct(12)).toBeNull();
     expect(subscribePct(0.001)).toBeNull();
-  });
-});
-
-describe('hasOwnStory', () => {
-  const NO_PRESET = 'san-pham-khong-co-kich-ban';
-  const PRESET = Object.keys(LAUNCH_STORY_PRESETS).find((slug) => LAUNCH_STORY_PRESETS[slug]!.enabled)!;
-  it('không có kịch bản riêng, cấu hình hỏng hoặc tắt: không vẽ', () => {
-    expect(hasOwnStory({ slug: NO_PRESET, storyConfig: null })).toBe(false);
-    expect(hasOwnStory({ slug: NO_PRESET, storyConfig: undefined })).toBe(false);
-    expect(hasOwnStory({ slug: NO_PRESET, storyConfig: { garbage: true } })).toBe(false);
-    expect(hasOwnStory({ slug: NO_PRESET, storyConfig: { version: 1, enabled: false, scenes: [] } })).toBe(false);
-  });
-  it('cấu hình đã lưu hợp lệ đang bật: vẽ', () => {
-    expect(hasOwnStory({ slug: NO_PRESET, storyConfig: { version: 1, enabled: true, scenes: [] } })).toBe(true);
-  });
-  it('chưa lưu gì nhưng có kịch bản viết tay theo slug đang bật: vẽ; admin đã lưu bản tắt thì không', () => {
-    expect(PRESET).toBeTruthy();
-    expect(hasOwnStory({ slug: PRESET, storyConfig: null })).toBe(true);
-    expect(hasOwnStory({ slug: PRESET, storyConfig: { version: 1, enabled: false, scenes: [] } })).toBe(false);
-  });
-});
-
-describe('storyProductWithoutLead', () => {
-  const p = { images: ['a.jpg', 'b.jpg'], thumbnail: 'a.jpg', name: 'x' };
-  it('không ảnh tách nền: bỏ ảnh đầu của thư viện', () => {
-    expect(storyProductWithoutLead(p, { cutoutUrl: undefined })).toEqual({ images: ['b.jpg'], thumbnail: 'b.jpg', name: 'x' });
-  });
-  it('một ảnh, không ảnh tách nền: giữ nguyên ảnh thật, không để khối rơi về ô giữ chỗ', () => {
-    const one = { images: ['a.jpg'], thumbnail: 'a.jpg' };
-    expect(storyProductWithoutLead(one, null)).toBe(one);
-    expect(storyProductWithoutLead(one, { cutoutUrl: undefined })).toBe(one);
-    expect(storyProductWithoutLead(one, null).images).toEqual(['a.jpg']);
-  });
-  it('không ảnh nào: giữ nguyên (không dựng thêm ảnh)', () => {
-    const none = { images: [] as string[], thumbnail: null };
-    expect(storyProductWithoutLead(none, null)).toBe(none);
-  });
-  it('có ảnh tách nền: giữ nguyên', () => {
-    expect(storyProductWithoutLead(p, { cutoutUrl: 'cut.png' })).toBe(p);
   });
 });
 

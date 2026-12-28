@@ -1,9 +1,8 @@
-/* Cảnh câu chuyện sản phẩm. Chuyển động chỉ bằng transform/opacity (không kích hoạt layout) và tắt hẳn khi khách chọn giảm chuyển động.
-   Giá trị đổi theo dữ liệu (vị trí lớp, độ nghiêng vòng cung) đi vào qua biến CSS đặt tại chỗ; mặc định khai ở css/tokens.css (nơi lint:vars đọc định nghĩa). */
+/* Câu chuyện sản phẩm: năm phần, mỗi phần một ảnh thật 4:3 và một câu ngắn. Cùng số đo với `.tubu-story-*` trong mini.css của web. */
 
 .tubu-story {
   background: var(--color-bg-surface);
-  /* Giá, trọng lượng (g/kg), kcal trong chữ bước và thẻ chỉ không rung bề rộng khi đổi chương. */
+  /* Cỡ, số giọt, số tháng trong câu không rung bề rộng. */
   font-variant-numeric: tabular-nums;
 }
 .tubu-story[data-inline='true'] {
@@ -11,239 +10,60 @@
   margin-top: var(--space-stack-sm);
 }
 
-.tubu-story-frame {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-.tubu-story-stage {
-  transition: background var(--dur-story) var(--ease-story);
-}
-.tubu-story-product {
-  position: absolute;
-  inset: 12%;
-}
-/* Ảnh có nền (poster, ảnh chụp bối cảnh) vào thẻ nổi: bo 24px, viền mảnh, bóng mềm, để không lộ cạnh vuông thô trên nền cảnh. */
-.tubu-story-frame[data-frame='floating-card'] .tubu-story-product {
-  border-radius: var(--radius-sheet);
-  overflow: hidden;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-bg-surface);
-  box-shadow: var(--elevation-2);
-}
-
-.tubu-story-layer {
-  position: absolute;
-  width: 24%;
-  aspect-ratio: 1 / 1;
-  left: var(--lx);
-  top: var(--ly);
-  transform: translate(-50%, -50%) rotate(var(--rot)) scale(var(--sc));
-  animation: tubu-story-drop var(--dur-story) var(--ease-story) both;
-  pointer-events: none;
-}
-.tubu-story-layer[data-static='true'] {
-  animation: none;
-}
-@keyframes tubu-story-drop {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -50%) translate(var(--fx), var(--fy)) rotate(var(--rot)) scale(0.6);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) rotate(var(--rot)) scale(var(--sc));
-  }
-}
-
-.tubu-story-arc {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--space-stack-sm);
-  padding: var(--space-block) 0 var(--space-stack-xs);
-}
-.tubu-story-arc-item {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-inline-sm);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  font-family: var(--font-ui);
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-lh);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transform: translateX(calc(var(--arc-offset) * 6px)) translateY(calc(var(--arc-lift) * 1px)) rotate(var(--arc-rot)) scale(var(--arc-scale));
-  transition: transform var(--dur-story) var(--ease-story);
-}
-.tubu-story-arc-item[aria-checked='true'] {
-  border: 2px solid var(--color-action-primary-bg);
-}
-/* Chip xa mục đang chọn co lại tới 0,6 (transform), vùng chạm phủ thêm phải lớn lên theo nghịch đảo để sau khi co vẫn đủ 44px. */
-.tubu-story-arc-item.tubu-hit-44-square::after {
-  width: calc(44px / var(--arc-scale, 1));
-  height: calc(44px / var(--arc-scale, 1));
-}
-
-.tubu-story-steps {
-  margin-top: var(--space-block);
-}
-/* Dòng thời gian các chương: mọi chương cùng hiện (không mốc cuộn), thẻ đang chọn nhấn viền và nền. */
-.tubu-story-timeline {
+.tubu-story-parts {
   display: grid;
-  gap: var(--space-stack-sm);
+  gap: var(--space-block);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.tubu-story-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-xs);
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-block);
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--color-bg-surface);
-  transition: background-color var(--dur-story) var(--ease-story), border-color var(--dur-story) var(--ease-story);
+.tubu-story-part {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-inline-md);
+  align-items: center;
 }
-.tubu-story-step[aria-current='step'] {
-  border-color: var(--color-action-primary-bg);
-  background: var(--color-bg-subtle);
+/* Ảnh đặt tuyệt đối theo vùng cắt (`photoStyle`): khung chỉ lộ đúng phần cần xem của tấm ảnh gốc. */
+.tubu-story-photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-media);
+  background: var(--color-bg-media);
 }
-.tubu-story-num {
-  margin: 0;
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-lh);
-  font-weight: 700;
-  color: var(--color-text-brand);
+.tubu-story-photo > img {
+  position: absolute;
+  max-width: none;
+  height: auto;
 }
-.tubu-story-step-title {
-  margin: 0;
+.tubu-story-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--color-media-outline);
+}
+.tubu-story-part-title {
+  margin: 0 0 var(--space-stack-xs);
   font-family: var(--font-ui);
   font-size: var(--type-title-sm-size);
   line-height: var(--type-title-sm-lh);
   font-weight: 700;
   color: var(--color-text-primary);
 }
-.tubu-story-step-body {
+.tubu-story-part-body {
   margin: 0;
   font-size: var(--type-body-md-size);
   line-height: var(--type-body-md-lh);
   color: var(--color-text-secondary);
+  text-wrap: pretty;
 }
-
-/* Điểm nhấn HUD của ảnh poster/ảnh chụp: dải chip dưới khung ảnh (ảnh tách nền mới vẽ chú thích đè lên ảnh). */
-.tubu-story-points {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-stack-xs) var(--space-stack-sm);
-  margin: var(--space-block) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.tubu-story-point {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  box-sizing: border-box;
-  max-width: 100%;
-  padding: var(--space-stack-xs) var(--space-inline-sm);
-  text-align: center;
-  border-radius: var(--radius-control);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
-  overflow-wrap: anywhere;
-}
-.tubu-story-point-label {
+.tubu-story-product-name {
+  margin: 0 0 var(--space-block);
+  font-size: var(--type-body-md-size);
+  line-height: var(--type-body-md-lh);
   font-weight: 600;
-  color: var(--color-text-primary);
-}
-.tubu-story-point-value {
-  color: var(--color-text-secondary);
-}
-
-.tubu-story-hud {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.tubu-story-hud-lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.tubu-story-dot {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  transform: translate(-50%, -50%);
-  border-radius: var(--radius-pill);
-  background: var(--color-action-primary-bg);
-  border: 2px solid var(--color-bg-surface);
-}
-.tubu-story-callout {
-  position: absolute;
-  width: 34%;
-  transform: translateY(calc(-100% - var(--space-stack-sm)));
-  padding: var(--space-stack-xs) var(--space-inline-sm);
-  border-radius: var(--radius-control);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  box-sizing: border-box;
-}
-.tubu-story-callout[data-side='left'] {
-  left: 3%;
-}
-.tubu-story-callout[data-side='right'] {
-  right: 3%;
-}
-.tubu-story-callout-label,
-.tubu-story-callout-value {
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
-  overflow-wrap: anywhere;
-}
-.tubu-story-callout-label {
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-.tubu-story-callout-value {
-  color: var(--color-text-secondary);
-}
-.tubu-story-callout-track {
-  height: 6px;
-  margin-top: var(--space-stack-xs);
-  border-radius: var(--radius-pill);
-  background: var(--color-track);
-  overflow: hidden;
-}
-.tubu-story-callout-fill {
-  height: 100%;
-  background: var(--color-action-primary-bg);
-}
-.tubu-story-closing {
-  margin: var(--space-block) 0 0;
-  text-align: center;
-  font-family: var(--font-display);
-  font-weight: var(--type-display-md-weight);
-  font-size: var(--type-display-md-size);
-  line-height: var(--type-display-md-lh);
   color: var(--color-text-primary);
 }
 
@@ -318,13 +138,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tubu-story-dialog .tubu-story,
-  .tubu-story-layer {
+  .tubu-story-dialog .tubu-story {
     animation: none;
-  }
-  .tubu-story-stage,
-  .tubu-story-arc-item,
-  .tubu-story-step {
-    transition: none;
   }
 }
