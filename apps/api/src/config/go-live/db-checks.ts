@@ -243,6 +243,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261228120000_merch_refill_shelf_flag',
   // Bảng mới rỗng article_ai_runs, không khoá ngoại; image cũ không đọc, không ghi.
   '20261228230000_article_ai_runs',
+  // Chỉ INSERT mẫu tin nội bộ OPS_ORDERS_NO_WAYBILL và khoá cấu hình `orders.waybill_reminder_hours`, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
+  '20261229050000_ops_orders_no_waybill_template',
 ];
 
 /**
