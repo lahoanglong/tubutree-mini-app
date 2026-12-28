@@ -474,6 +474,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
 
   it('(l2) gom nhiều mã rồi đăng ký, nối tài khoản cùng lúc với lượt quét mới: tổng điểm cộng không vượt trần', async () => {
     await pin('loyalty.marketplace_claim_monthly_points_cap', 100_000);
+    await pin('loyalty.marketplace_claim_daily_max', 50);
     const p = phone();
     const admin = await mkMember(phone(), { role: 'ADMIN' });
     const orders = [await deliveredOrder(p), await deliveredOrder(p), await deliveredOrder(p)];

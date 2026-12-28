@@ -131,7 +131,7 @@ function setup() {
       .rows('externalPointsClaim')
       .filter((c) => ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'].includes(c.state))
       .reduce((s, c) => s + c.points, 0);
-  return { db, config, admin, order, claim, reprice, link, guestScan, row, total };
+  return { db, config, claims, admin, codeFor, order, claim, reprice, link, guestScan, row, total };
 }
 
 const HELD = { state: 'HELD_NO_MEMBER', holdUntil: new Date(NOW.getTime() + 20 * DAY) };
@@ -209,6 +209,20 @@ describe('Nối tài khoản kiểm lại trần', () => {
   });
 });
 
+describe('Đăng nhập rồi quét lại mã đang giữ', () => {
+  it('hai mã đang giữ không chặn lẫn nhau: mã đầu dùng phần trần còn lại, mã sau mới báo hết trần', async () => {
+    const t = setup();
+    await t.db.client.user.update({ where: { id: 'khach' }, data: { phoneVerifiedAt: null } });
+    t.claim('co', { ...OWNED, points: 100_000 });
+    t.claim('aa', { ...HELD, points: 100_000 });
+    t.claim('bb', { ...HELD, points: 100_000 });
+    expect(await t.claims.submit('khach', t.codeFor('aa'))).toMatchObject({ status: 'CLAIMED', points: 100_000 });
+    expect(codeOf(await t.claims.submit('khach', t.codeFor('bb')).catch((e: unknown) => e))).toBe('MONTHLY_CAP');
+    expect(t.row('aa')).toMatchObject({ userId: 'khach', state: 'PENDING', points: 100_000 });
+    expect(t.row('bb')).toMatchObject({ userId: null, state: 'HELD_NO_MEMBER' });
+  });
+});
+
 describe('Hai lượt chạy cùng lúc', () => {
   type Run = () => Promise<unknown>;
   // Lệch nhau từng bước để hai giao dịch gặp nhau ở nhiều vị trí, không chỉ lúc cùng xuất phát.
@@ -221,8 +235,10 @@ describe('Hai lượt chạy cùng lúc', () => {
       const [a, b] = prepare(t);
       await Promise.all([later(Math.max(0, -offset)).then(a), later(Math.max(0, offset)).then(b)]);
       waits += t.db.stats.lockWaits;
+      // Đo cả trước khi nối: bước nối tự chốt theo trần nên che mất lượt đua đã vượt.
+      const beforeLink = t.total();
       await t.link();
-      if (t.total() > CAP) over++;
+      if (Math.max(beforeLink, t.total()) > CAP) over++;
     }
     expect({ over }).toEqual({ over: 0 });
     expect(waits).toBeGreaterThan(0);

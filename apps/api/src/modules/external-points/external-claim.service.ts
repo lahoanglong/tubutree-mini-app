@@ -895,9 +895,11 @@ export class ExternalClaimService {
     const owners = opts.guest ? guestCapOwners(opts.guest.phone, opts.guest.ownerId) : memberCapOwners(userId, user?.phone ?? null);
     // Trần tháng tính theo tháng tạo claim, nên claim gắn lại được so với tháng của chính nó.
     const adopting = claim?.adoptable ? { id: claim.id, monthOf: claim.adoptable.createdAt } : null;
+    // Gắn lại thì chỉ so với claim đã thuộc tài khoản, như lúc nối: claim cùng SĐT chưa có chủ sẽ tự kiểm khi tới lượt, đếm cả thì chúng chặn lẫn nhau.
+    const capOwners = adopting ? [{ userId }] : owners;
     const [claimsToday, monthPoints] = await Promise.all([
       tx.externalPointsClaim.count({ where: { OR: owners, ...(adopting ? { id: { not: adopting.id } } : {}), kind: 'SCAN', dayKey: vnDateKey(now) } }),
-      scanMonthPoints(tx, { owners, month: adopting?.monthOf ?? now, now, excludeId: adopting?.id }),
+      scanMonthPoints(tx, { owners: capOwners, month: adopting?.monthOf ?? now, now, excludeId: adopting?.id }),
     ]);
 
     const facts: ClaimFacts = {
