@@ -6,7 +6,7 @@ import { render, type Rendered } from '@/test-utils/dom';
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('./core-http', () => ({ coreHttp: { get: mocks.get } }));
 
-import { SUGGEST_DEBOUNCE_MS, SUGGEST_MIN_CHARS, useSuggest } from './use-suggest';
+import { SUGGEST_DEBOUNCE_MS, SUGGEST_MIN_CHARS, fetchSuggestMeta, useSuggest } from './use-suggest';
 
 const P = { slug: 'nrc', name: 'Nước rửa chén', thumbnail: null, basePrice: 65000 };
 
@@ -107,5 +107,16 @@ describe('useSuggest', () => {
     await advance(SUGGEST_DEBOUNCE_MS + 100);
     expect(result.products).toEqual([]);
     expect(result.isError).toBe(true);
+  });
+});
+
+describe('fetchSuggestMeta', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gọi công khai không header riêng, nên mỗi từ khoá không thêm một lượt OPTIONS', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchSuggestMeta('nuoc');
+    expect((fetchMock.mock.calls[0]![1] as RequestInit).headers).toBeUndefined();
   });
 });

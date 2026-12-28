@@ -84,6 +84,23 @@ describe('client-api — refresh token nằm ở cookie HttpOnly', () => {
     expect(lastCall(fetchMock).headers['x-client']).toBe('web');
   });
 
+  it('GET không phiên không gắn header riêng nào, nên trình duyệt không hỏi trước (OPTIONS)', async () => {
+    fetchMock.mockResolvedValue(jsonRes(200, {}));
+    await apiFetch('/products/rau-cai');
+    await apiFetch('/config/public', { auth: false, cache: 'no-store' });
+    expect(lastCall(fetchMock).headers).toEqual({});
+    expect(lastCall(fetchMock, 1).headers).toEqual({});
+  });
+
+  it('GET có phiên và mọi lời gọi không phải GET vẫn báo nền tảng web', async () => {
+    fetchMock.mockResolvedValue(jsonRes(200, {}));
+    await apiFetch('/events/web', { method: 'POST', body: {} });
+    await apiFetch('/cart/items/1', { method: 'DELETE' });
+    setAccessToken('at');
+    await apiFetch('/cart');
+    for (const i of [0, 1, 2]) expect(lastCall(fetchMock, i).headers['X-Client-Platform']).toBe('web');
+  });
+
   it('429 mang thời gian phải chờ theo header Retry-After; thiếu header hay giá trị lạ thì null', async () => {
     const refused = (retryAfter: string | null) =>
       ({ ...jsonRes(429, { message: 'x' }), headers: { get: (k: string) => (k.toLowerCase() === 'retry-after' ? retryAfter : null) } }) as unknown as Response;

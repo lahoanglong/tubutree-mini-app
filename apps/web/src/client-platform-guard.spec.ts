@@ -28,7 +28,7 @@ describe('web không bao giờ tự nhận là Mini App', () => {
         found.push({ file: rel, value: m[3] ?? null });
       }
     }
-    expect(found.length).toBeGreaterThanOrEqual(5);
+    expect(found.length).toBeGreaterThanOrEqual(4);
     expect(found.filter((f) => f.value !== 'web')).toEqual([]);
   });
 });
