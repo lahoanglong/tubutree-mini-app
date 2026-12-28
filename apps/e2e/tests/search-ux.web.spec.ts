@@ -182,6 +182,19 @@ for (const width of [360, 390]) {
       await expect(page).toHaveURL(/q=n%C6%B0%E1%BB%9Bc(\+|%20)gi%E1%BA%B7t/);
     });
 
+    test('tìm "quà tết" khi trang Tết mở: đầu kết quả có lối tới /tet', async ({ page, api }) => {
+      mockSearch(api);
+      api.get('/products', { data: [], meta: { page: 1, limit: 20, total: 0 } });
+      api.get('/campaigns/tet-landing', { enabled: true, countdownTo: null, coupon: null });
+      await page.goto(`/san-pham?q=${encodeURIComponent('quà tết')}`);
+      await refetchStale(page, api, 'GET', '/products');
+      const row = page.getByRole('button', { name: 'Xem bộ quà Tết' });
+      await expect(row).toBeVisible();
+      await shot(page, `${width}-web-qua-tet`);
+      await row.click();
+      await expect(page).toHaveURL(/\/tet$/);
+    });
+
     test('phần dính ≤ 104px; cuộn xuống chỉ còn hàng sắp xếp + Lọc, cuộn lên hiện lại ô tìm; không đổi chiều cao luồng', async ({ page, api }) => {
       mockSearch(api);
       await page.goto('/san-pham?q=tui+vai');

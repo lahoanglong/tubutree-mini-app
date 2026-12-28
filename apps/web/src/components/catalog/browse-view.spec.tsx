@@ -1718,6 +1718,37 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
     expect(railBeforeGrid(mounted.container)).toBe(false);
   });
 
+  describe('tìm quà Tết có lối tới bộ quà', () => {
+    const open = async (q: string, tetOpen: boolean) => {
+      nav.search = `q=${encodeURIComponent(q)}`;
+      routes['/products'] = () => pageOf([], 0);
+      routes['/campaigns/tet-landing'] = () => ({ enabled: tetOpen });
+      const view = mount();
+      await flush();
+      await flush();
+      return view;
+    };
+    const row = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLElement>('[role="button"]')].find((e) => e.textContent === label)!;
+
+    it.each(['quà tết', 'giỏ quà', 'hộp quà'])('"%s", trang Tết mở: chạm đầu kết quả tới /tet', async (q) => {
+      const { container } = await open(q, true);
+      click(row(container, 'Xem bộ quà Tết'));
+      expect(nav.pushes).toContain('/tet');
+    });
+
+    it('trang Tết đóng: tới /bo-qua-tang', async () => {
+      const { container } = await open('giỏ quà', false);
+      click(row(container, 'Xem bộ quà tặng'));
+      expect(nav.pushes).toContain('/bo-qua-tang');
+    });
+
+    it('từ khoá thường: không có lối quà, không hỏi trang Tết', async () => {
+      const { container } = await open('nước giặt', true);
+      expect(container.textContent).not.toContain('Xem bộ quà');
+      expect(http.get.mock.calls.some(([p]) => p === '/campaigns/tet-landing')).toBe(false);
+    });
+  });
+
   it('cờ tắt hay API lỗi: không có kệ, màn "Không tìm thấy" như cũ', async () => {
     nav.search = 'q=xyz';
     routes['/products'] = () => pageOf([], 0);

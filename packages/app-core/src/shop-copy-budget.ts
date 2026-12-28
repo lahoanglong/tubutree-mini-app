@@ -682,6 +682,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'search.bestInStock': 18,
   'search.askTubu': 34,
   'search.clearFilters': 10,
+  'search.tetGifts': 18,
+  'search.giftSets': 20,
   'discover.flower': 20,
   'discover.gift': 20,
   'combo.setLabel': 10,
