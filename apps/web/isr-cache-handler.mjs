@@ -2,7 +2,7 @@
 // .next/server không bao giờ bị xoá, bot quét vài giờ là đầy đĩa. Lớp này giữ trang 404 của đường dẫn chưa từng có bản lưu trong một LRU
 // bộ nhớ có trần và hạn, không ghi đĩa: link chết được hỏi lại (link Zalo cũ, Googlebot thử lại) vẫn trả từ cache, không dựng lại + gọi API.
 // Đường dẫn đã có bản (sản phẩm thật vừa bị gỡ) vẫn ghi 404 đè xuống đĩa: bỏ qua thì bản 200 cũ hết hạn nhưng vẫn được phục vụ mãi.
-// Bám vào cấu trúc nội bộ của Next 15.5.28 (giá trị { kind: 'APP_PAGE', status }); isr-cache-handler.spec.ts hỏng ngay nếu cấu trúc đổi.
+// Bám vào cấu trúc nội bộ của Next 15.5.31 (giá trị { kind: 'APP_PAGE', status }); isr-cache-handler.spec.ts hỏng ngay nếu cấu trúc đổi.
 import fileSystemCacheModule from 'next/dist/server/lib/incremental-cache/file-system-cache.js';
 
 // Node đưa nguyên module.exports (lớp nằm ở .default); vitest đã gỡ sẵn __esModule nên nhận thẳng lớp.

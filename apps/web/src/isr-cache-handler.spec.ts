@@ -37,9 +37,9 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe('Next 15.5.28: cấu trúc nội bộ mà isr-cache-handler.mjs dựa vào', () => {
+describe('Next 15.5.31: cấu trúc nội bộ mà isr-cache-handler.mjs dựa vào', () => {
   it('đúng phiên bản Next đã kiểm (đổi phiên bản thì đọc lại file-system-cache.js rồi sửa số ở đây)', () => {
-    expect(require('next/package.json').version).toBe('15.5.28');
+    expect(require('next/package.json').version).toBe('15.5.31');
   });
 
   it('tên loại cache là chuỗi APP_PAGE / APP_ROUTE / FETCH', () => {
