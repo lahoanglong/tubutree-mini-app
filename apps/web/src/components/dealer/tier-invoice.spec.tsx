@@ -46,7 +46,7 @@ describe('TierProgress: doanh số tháng tới mốc bậc kế', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('40');
     expect(bar?.getAttribute('aria-label')).toBe('Doanh số tháng 11/2026 tới mốc Đại lý Cấp 2');
     expect(c.textContent).toContain(`${formatVnd(12_000_000)} / ${formatVnd(30_000_000)}`);
-    expect(c.textContent).toContain(`Còn ${formatVnd(18_000_000)} trong tháng 11/2026 để được xét lên Đại lý Cấp 2 (chiết khấu 30%).`);
+    expect(c.textContent).toContain(`Còn ${formatVnd(18_000_000)} trong tháng 11/2026 để được xét lên Đại lý Cấp 2 (chiết khấu 30%). Doanh số chỉ tính tiền hàng, không gồm phí giao.`);
   });
 
   it('bậc cao nhất: không có thanh, chỉ một câu', async () => {

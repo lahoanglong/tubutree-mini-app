@@ -718,6 +718,8 @@ describe('/ctv — bảng điều khiển', () => {
     expect(strip.querySelector('[data-testid="ctv-metric-orders"]')?.textContent).toBe('31Đơn thành công');
     // đang chờ 30.000 + chờ chuyển 80.000
     expect(strip.querySelector('[data-testid="ctv-metric-pending"]')?.textContent).toBe('110.000đHoa hồng chờ rút');
+    // Tiền trăm triệu ở điện thoại: chữ "đ" không rớt xuống dòng riêng.
+    expect(strip.querySelector('[data-testid="ctv-metric-pending"]')!.firstElementChild!.className).toContain('whitespace-nowrap');
   });
 
   it('tab Chia sẻ: "Chia sẻ Zalo" gọi bridge với Trang chủ kèm mã, dòng ưu đãi đứng đầu; chép thay thế thì báo đã chép, thất bại thì báo chép thủ công', async () => {

@@ -696,7 +696,7 @@ export function OrdersTab({
                           {orderCustomerPhone(o) && <div className="text-xs text-stone-500">{orderCustomerPhone(o)}</div>}
                           <OrderRecipientLine order={o} />
                         </td>
-                        <td className="hidden px-3 py-3 md:table-cell">
+                        <td className="hidden min-w-[7rem] px-3 py-3 md:table-cell">
                           <div className="text-xs font-medium text-stone-700">
                             {PAYMENT_METHOD_LABELS[o.paymentMethod] ?? o.paymentMethod}
                           </div>

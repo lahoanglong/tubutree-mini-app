@@ -58,7 +58,7 @@ import {
   type ReorderRequest,
 } from './dealer-order-tools';
 import { LastMonthReorderSheet } from './last-month-reorder-sheet';
-import { basketMargin, basketTierLine, marginLine } from './dealer-tier-tools';
+import { basketMargin, basketTierLine, marginLine, overLimitText } from './dealer-tier-tools';
 import { DealerInvoiceSheet } from './dealer-invoice-sheet';
 import { CheckMark, miniCheckbox, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
 
@@ -393,7 +393,7 @@ export function PriceTab({
       {overLimit && (
         <p className="flex items-center gap-1 text-xs text-danger-fg">
           <AlertTriangle className="h-4 w-4 flex-none" aria-hidden="true" />
-          {transferPaused ? 'Vượt hạn mức công nợ. Bạn giảm số lượng nhé.' : 'Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.'}
+          {overLimitText(creditLimit, debt, transferPaused)}
         </p>
       )}
       <div className="flex items-center justify-between gap-2">

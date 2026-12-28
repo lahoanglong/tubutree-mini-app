@@ -187,6 +187,32 @@ describe('DealerService.lastMonthReorder', () => {
     });
   });
 
+  it('bậc không có hạn mức công nợ: OVER_LIMIT mời Trả trước, không bảo giảm số lượng', async () => {
+    const { svc } = build({ orders: OCT_ORDERS, variations: VARS, tier: { ...GOLD, creditLimit: 0 } });
+    expect((await svc.lastMonthReorder('d1', NOW)).block).toEqual({
+      code: 'OVER_LIMIT',
+      message: 'Bạn chưa có hạn mức công nợ. Bạn chọn Trả trước trong giỏ nhé.',
+    });
+  });
+
+  it('hạn mức 0đ mà đang dư do thưởng quý: vẫn nói số còn lại và mời giảm số lượng', async () => {
+    const { svc } = build({
+      orders: OCT_ORDERS,
+      variations: VARS,
+      tier: { ...GOLD, creditLimit: 0 },
+      ledger: [{ delta: -1_000, refType: 'BONUS', refId: 'q3', createdAt: NOW }],
+    });
+    expect((await svc.lastMonthReorder('d1', NOW)).block?.message).toMatch(/hạn mức công nợ còn lại 1\.000đ\. Bạn giảm số lượng hoặc chọn Trả trước/);
+  });
+
+  it('đang tạm dừng nhận chuyển khoản: OVER_LIMIT không mời Trả trước', async () => {
+    const paused = { 'checkout.bank_transfer_paused': true };
+    const zero = build({ orders: OCT_ORDERS, variations: VARS, tier: { ...GOLD, creditLimit: 0 } }, paused);
+    expect((await zero.svc.lastMonthReorder('d1', NOW)).block?.message).toBe('Bạn chưa có hạn mức công nợ. Bạn liên hệ Tubu Tree nhé.');
+    const small = build({ orders: OCT_ORDERS, variations: VARS, tier: { ...GOLD, creditLimit: 1_000 } }, paused);
+    expect((await small.svc.lastMonthReorder('d1', NOW)).block?.message).toMatch(/còn lại 1\.000đ\. Bạn giảm số lượng nhé\.$/);
+  });
+
   it('đúng bằng hạn mức còn lại vẫn đặt được (cùng điều kiện `debt + total > limit` của placeOrder)', async () => {
     const { svc } = build({ orders: OCT_ORDERS, variations: VARS, ledger: [{ delta: 8_080_000, refType: 'ORDER', refId: 'o0', createdAt: NOW }] });
     const r = await svc.lastMonthReorder('d1', NOW);

@@ -136,6 +136,8 @@ describe('MilestoneRewards — Nhận tất cả', () => {
   it('từ 2 mốc nhận được: nút ghi số mốc và tổng điểm', () => {
     mount(two());
     expect(btn(/Nhận tất cả/).textContent).toBe('Nhận tất cả (3 mốc, +350 điểm)');
+    // Lề nút hẹp hơn mặc định 24px để "+850.000 điểm" không bị cắt ở 390px.
+    expect(btn(/Nhận tất cả/).getAttribute('style')).toContain('padding-left: var(--space-inline-sm)');
   });
 
   it('gọi từng mốc tuần tự, tháng trước trước, mốc sau chỉ bắt đầu khi mốc trước xong', async () => {

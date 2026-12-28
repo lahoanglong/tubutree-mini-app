@@ -185,7 +185,15 @@ export function MilestoneRewards({ data }: { data: CtvMilestonesResponse }) {
       )}
 
       {targets.length >= 2 && (
-        <Button fullWidth icon={Check} disabled={claimOne.isPending} loading={claimAll.isPending} onPress={startClaimAll} className="mb-2 tabular-nums">
+        <Button
+          fullWidth
+          icon={Check}
+          disabled={claimOne.isPending}
+          loading={claimAll.isPending}
+          onPress={startClaimAll}
+          className="mb-2 tabular-nums"
+          style={{ paddingLeft: 'var(--space-inline-sm)', paddingRight: 'var(--space-inline-sm)' }}
+        >
           {`Nhận tất cả (${targets.length} mốc, +${formatPoints(totalPoints)})`}
         </Button>
       )}

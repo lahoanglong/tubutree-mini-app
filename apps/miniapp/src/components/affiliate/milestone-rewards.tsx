@@ -221,7 +221,7 @@ export function MilestoneRewards({ data }: { data: CtvMilestonesResponse }) {
             loading={claimAll.isPending}
             disabled={claimOne.isPending}
             onPress={startClaimAll}
-            style={{ marginBottom: 8 }}
+            style={{ marginBottom: 8, paddingLeft: 'var(--space-inline-sm)', paddingRight: 'var(--space-inline-sm)' }}
           >
             {`Nhận tất cả (${targets.length} mốc, +${formatPoints(totalPoints)})`}
           </Button>

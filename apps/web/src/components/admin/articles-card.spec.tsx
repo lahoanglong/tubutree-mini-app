@@ -195,6 +195,16 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+describe('ArticlesCard: dòng địa chỉ và ngày trong danh sách', () => {
+  it('ngày giờ đi liền một cụm, không ngắt giữa số ở điện thoại', async () => {
+    mocks.list.mockResolvedValue([row('p', 'PUBLISHED')]);
+    const c = await mount();
+    const line = Array.from(c.querySelectorAll('li p')).find((p) => p.textContent?.includes('/cam-nang/bai-p'))!;
+    expect(line.className).not.toContain('break-all');
+    expect(Array.from(line.querySelectorAll('.whitespace-nowrap')).map((s) => s.textContent)).toEqual(['sửa 08:00 20/11/2026', 'đăng 08:00 20/11/2026']);
+  });
+});
+
 describe('ArticlesCard: không mất chữ đang soạn', () => {
   const editTitle = async (c: HTMLElement) => {
     await openArticle(c, 'a');

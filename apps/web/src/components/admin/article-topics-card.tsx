@@ -61,7 +61,7 @@ export function ArticleTopicsCard({ role }: { role: 'ADMIN' | 'STAFF' }) {
               <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-medium text-stone-900">{t.name}</p>
-                  <p className="break-all text-xs text-stone-600">
+                  <p className="break-words text-xs text-stone-600">
                     /cam-nang/chu-de/{t.slug} · {t.articleCount} bài đang đăng
                   </p>
                 </div>
