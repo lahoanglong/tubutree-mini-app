@@ -17,6 +17,13 @@ export async function lockScanMember(tx: Tx, userId: string): Promise<void> {
   await advisoryUserLock(tx, userId);
 }
 
+/** Như `lockScanMember` cho nhiều tài khoản: MỌI SĐT trước, rồi mọi tài khoản, mỗi nhóm theo thứ tự đã xếp để hai lượt chạm chung không chờ ngược chiều. */
+export async function lockScanMembers(tx: Tx, userIds: string[]): Promise<void> {
+  const users = await tx.user.findMany({ where: { id: { in: userIds } }, select: { phone: true } });
+  for (const phone of users.flatMap((u) => (u.phone ? [u.phone] : [])).sort()) await advisoryPhoneLock(tx, phone);
+  for (const id of [...userIds].sort()) await advisoryUserLock(tx, id);
+}
+
 /** Như `lockScanMember` cho claim chưa có chủ: khoá SĐT gõ rồi khoá thành viên đã xác minh SĐT đó (nếu có). Trả về id thành viên. */
 export async function lockScanPhone(tx: Tx, phone: string, ownerOf: (tx: Tx, phone: string) => Promise<string | null>): Promise<string | null> {
   await advisoryPhoneLock(tx, phone);

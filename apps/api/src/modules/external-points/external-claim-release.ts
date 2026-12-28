@@ -93,6 +93,8 @@ export async function releaseClaim(
       SELECT "id", "userId", "externalOrderId", "ratePct"::text AS "ratePct", "multiplier"::text AS "multiplier", "points", "decidedById", "releaseAt", "createdAt", "countsForTier", "orderPhone", "creditedGoodsValue" FROM "external_points_claims"
        WHERE "id" = ${claimId} AND "state" = 'PENDING' FOR UPDATE`;
     if (!row || (!row.userId && !chat && !ownerlessScan)) return skipped;
+    // Claim vừa theo lần gộp sang tài khoản khác: khoá đang giữ là của chủ cũ, để lượt cron sau cộng.
+    if (!chat && head.userId && row.userId !== head.userId) return skipped;
     const order = await tx.externalOrder.findUniqueOrThrow({
       where: { id: row.externalOrderId },
       select: { pancakeOrderId: true, source: true, status: true, deliveredAt: true, goodsValue: true, trackingCode: true, phone: true, phoneMask: true, channel: true },

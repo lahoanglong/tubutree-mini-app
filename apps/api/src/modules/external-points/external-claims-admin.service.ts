@@ -151,6 +151,13 @@ export interface AdminClaimListQuery {
  * Xử lý claim và lần gửi mã của đơn ngoài app. Mọi thao tác ghi nhận `decidedById`; huỷ có lý do bắt buộc. SĐT luôn che, không trả payload.
  * Quyền do controller giữ (CSKH duyệt/huỷ khi chưa cộng; chỉ ADMIN đảo điểm đã cộng).
  */
+/** Duyệt khi tháng đã hết trần. Cùng mã với lượt khách gửi, nhưng câu viết cho nhân viên và nói bước tiếp theo. */
+const monthCapFullError = () =>
+  new ConflictException({
+    code: 'MONTHLY_CAP',
+    message: 'Khách đã đủ điểm tháng này nên duyệt không cộng thêm được. Huỷ yêu cầu để đóng, hoặc duyệt lại nếu một mã khác trong tháng bị huỷ.',
+  });
+
 /** Khách vãng lai mang SĐT trong id giả `guest:<SĐT>`; chỉ trả ra dạng đã che. */
 const phoneOfSubject = (userId: string, memberPhone: string | null | undefined): string | null | undefined =>
   userId.startsWith(GUEST_SUBJECT_PREFIX) ? userId.slice(GUEST_SUBJECT_PREFIX.length) : memberPhone;
@@ -181,7 +188,36 @@ export class ExternalClaimsAdminService {
     @Optional() private readonly loyalty?: LoyaltyService,
   ) {}
 
-  private rowOf(c: ClaimRowSource, user: MemberInfo | null, staleAfterMs: number, now: Date, scan: ScanSignal | null = null): AdminExternalClaimRow {
+  /**
+   * Claim quét chờ duyệt với 0 điểm mà tháng của nó đã hết trần: `approve` chắc chắn từ chối, màn nhân viên phải nói trước. Đếm đúng như `approve`; claim có
+   * sẵn điểm thì không xét vì điểm đó là mức sàn khi duyệt.
+   */
+  private async monthCapFullIds(rows: readonly ClaimRowSource[], users: ReadonlyMap<string, MemberInfo>, now: Date): Promise<Set<string>> {
+    const zero = rows.filter((r) => r.kind === 'SCAN' && r.state === 'REVIEW' && r.points === 0);
+    const full = new Set<string>();
+    if (zero.length === 0) return full;
+    const { monthlyPointsCap } = await loadClaimConfig(this.config);
+    const ownerless = zero.filter((r) => !r.userId).map((r) => r.id);
+    const phones = new Map(
+      ownerless.length ? (await this.prisma.externalPointsClaim.findMany({ where: { id: { in: ownerless } }, select: { id: true, orderPhone: true } })).map((r) => [r.id, r.orderPhone]) : [],
+    );
+    const usedByKey = new Map<string, number>();
+    for (const r of zero) {
+      const phone = phones.get(r.id) ?? null;
+      if (!r.userId && !phone) continue;
+      const key = `${r.userId ?? phone}:${vnDateKey(r.createdAt).slice(0, 7)}`;
+      let used = usedByKey.get(key);
+      if (used === undefined) {
+        const owners = r.userId ? memberCapOwners(r.userId, users.get(r.userId)?.phone ?? null) : guestCapOwners(phone!, await this.claims.guestOwnerId(this.prisma, phone!));
+        used = await scanMonthPoints(this.prisma, { owners, month: r.createdAt, now });
+        usedByKey.set(key, used);
+      }
+      if (used >= monthlyPointsCap) full.add(r.id);
+    }
+    return full;
+  }
+
+  private rowOf(c: ClaimRowSource, user: MemberInfo | null, staleAfterMs: number, now: Date, scan: ScanSignal | null, monthCapFull: boolean): AdminExternalClaimRow {
     const o = c.externalOrder;
     const scanMember = c.kind === 'SCAN' && !!c.userId && !!user;
     return {
@@ -221,6 +257,7 @@ export class ExternalClaimsAdminService {
       itemSummary: c.kind === 'SCAN' ? itemSummary(scan?.items) : null,
       recipientNameMatch: scanMember ? recipientNameMatch(scan?.recipient, user?.name) : null,
       weakPhoneConfirm: isWeakConfirmReview(c),
+      monthCapFull,
     };
   }
 
@@ -312,7 +349,8 @@ export class ExternalClaimsAdminService {
     const [users, signals] = await Promise.all([this.usersById(rows.map((r) => r.userId)), this.scanSignals(rows)]);
     const staleAfterMs = (await loadChatConfig(this.config)).phoneVerifiedMaxDays * 864e5;
     const now = new Date();
-    return paginated(rows.map((r) => this.rowOf(r, users.get(r.userId ?? '') ?? null, staleAfterMs, now, this.scanSignalOf(r, signals))), q.page, q.limit, total);
+    const capFull = await this.monthCapFullIds(rows, users, now);
+    return paginated(rows.map((r) => this.rowOf(r, users.get(r.userId ?? '') ?? null, staleAfterMs, now, this.scanSignalOf(r, signals), capFull.has(r.id))), q.page, q.limit, total);
   }
 
   async detail(id: string): Promise<AdminExternalClaimDetail> {
@@ -331,8 +369,10 @@ export class ExternalClaimsAdminService {
     ]);
     const contenders = await this.usersById(contested.filter((a) => !a.userId.startsWith(GUEST_SUBJECT_PREFIX)).map((a) => a.userId));
     const staleAfterMs = (await loadChatConfig(this.config)).phoneVerifiedMaxDays * 864e5;
+    const now = new Date();
+    const capFull = await this.monthCapFullIds([c], users, now);
     return {
-      ...this.rowOf(c, users.get(c.userId ?? '') ?? null, staleAfterMs, new Date(), this.scanSignalOf(c, signals)),
+      ...this.rowOf(c, users.get(c.userId ?? '') ?? null, staleAfterMs, now, this.scanSignalOf(c, signals), capFull.has(c.id)),
       events: events.map((e) => ({
         id: e.id,
         action: e.action,
@@ -477,6 +517,8 @@ export class ExternalClaimsAdminService {
       await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${id} FOR UPDATE`;
       const c = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id }, include: { externalOrder: true } });
       if (c.state !== 'REVIEW') throw new ConflictException('Claim không ở trạng thái chờ duyệt.');
+      // Claim vừa theo lần gộp sang tài khoản khác: khoá đang giữ là của chủ cũ nên trần tháng đếm không chắc.
+      if (c.kind === 'SCAN' && head.userId && c.userId !== head.userId) throw new ConflictException('Yêu cầu này vừa chuyển sang tài khoản khác. Tải lại danh sách rồi duyệt lại.');
       // Liên kết và releaseClaim chỉ đọc orderPhone của claim, không đọc SĐT hiện trên đơn (webhook đầy đủ có thể ghi lại SĐT đơn sau khi
       // retention đã xoá): claim chưa có chủ mà orderPhone đã mất thì không ai liên kết được, cron đưa về REVIEW mỗi lần và duyệt chỉ lặp vô ích.
       if (c.kind === 'PHONE' && !c.userId && !c.orderPhone) {
@@ -521,7 +563,7 @@ export class ExternalClaimsAdminService {
         if (capPhone) {
           const others = await chatMonthPoints(tx, { phone: capPhone, userId: c.userId, since: startOfVnMonth(c.createdAt), until: startOfNextVnMonth(c.createdAt), excludeClaimId: id });
           points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others, cap: chatCfg.monthlyPointsCap });
-          if (points <= 0) throw rejectionOf('MONTHLY_CAP');
+          if (points <= 0) throw monthCapFullError();
         }
       } else if (c.userId || c.orderPhone) {
         // R61 A6: claim quét chưa có chủ cũng kiểm trần tháng, đếm như lượt quét vãng lai (`gatherFacts`).
@@ -531,7 +573,7 @@ export class ExternalClaimsAdminService {
         const others = await scanMonthPoints(tx, { owners, month: c.createdAt, now, excludeId: id });
         // Duyệt ở mức chốt thay vì ném lỗi: khách không mất phần điểm hợp lệ. Hết chỗ trần (chốt = 0) thì mới từ chối.
         points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others, cap: cfg.monthlyPointsCap });
-        if (points <= 0) throw rejectionOf('MONTHLY_CAP');
+        if (points <= 0) throw monthCapFullError();
       }
       const releaseAt =
         o.status === 'DELIVERED' && o.deliveredAt ? new Date(o.deliveredAt.getTime() + cfg.pendingDays * 864e5) : o.status === 'PARTIAL_RETURN' ? new Date(now.getTime() + cfg.pendingDays * 864e5) : null;

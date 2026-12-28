@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CLAIM_STATE_LABEL, ATTENTION_PART_ORDER, EVENT_ACTION_LABEL, attentionPartView, firstAttentionPart, adminClaimErrorText, approveNeedsNote, approveNoteError, noteContentLength, attachDialogMessage, claimActions, creditedOnClosedOrder, groupThousands, isIntroducer } from './external-claims';
+import { CLAIM_STATE_LABEL, ATTENTION_PART_ORDER, EVENT_ACTION_LABEL, attentionPartView, firstAttentionPart, adminClaimErrorText, approveErrorText, MONTH_CAP_FULL_HINT, MONTH_CAP_FULL_LABEL, approveNeedsNote, approveNoteError, noteContentLength, attachDialogMessage, claimActions, creditedOnClosedOrder, groupThousands, isIntroducer } from './external-claims';
 
 const who = (over: Partial<Parameters<typeof claimActions>[1]> = {}) => ({ isAdmin: false, canAct: false, meId: 'x', ...over });
 const c = (over: Record<string, unknown> = {}) => ({ state: 'REVIEW' as const, userId: 'u1', reviewReason: null as string | null, ...over });
@@ -123,6 +123,13 @@ describe('các phần việc của thẻ Tích điểm đơn sàn', () => {
     expect(attentionPartView('closed')).toEqual({ state: '', attention: 'closed_credited' });
     expect(attentionPartView('stale')).toEqual({ state: '', attention: 'stale' });
     expect(attentionPartView('attempts')).toBeNull();
+  });
+});
+
+describe('approveErrorText', () => {
+  it('hết trần tháng: nói rõ khách đã đủ điểm và bước tiếp theo; lỗi khác dùng câu chung', () => {
+    expect(approveErrorText({ code: 'MONTHLY_CAP' })).toBe(`${MONTH_CAP_FULL_LABEL}. ${MONTH_CAP_FULL_HINT}`);
+    expect(approveErrorText({ code: 'SELF_ACTION' })).toBe(adminClaimErrorText({ code: 'SELF_ACTION' }));
   });
 });
 

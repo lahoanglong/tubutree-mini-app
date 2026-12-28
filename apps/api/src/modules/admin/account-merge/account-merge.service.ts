@@ -13,8 +13,12 @@ import { VouchersService } from '../../vouchers/vouchers.service';
 import { maskPhoneOrNull } from '../../../common/mask-pii';
 import { formatPoints } from '../../../common/format-points';
 import { vnDateKey } from '../../../common/vn-time';
+import { loadClaimConfig } from '../../external-points/external-claim.config';
+import { lockScanClaimsForMerge, moveScanClaimsForMerge } from '../../external-points/external-scan-merge';
 import {
   MERGE_BUSY_MESSAGE,
+  MERGE_LOCK_TIMEOUT,
+  MERGE_STATEMENT_TIMEOUT,
   isMergeBusy,
   lockMergeRows,
   lockSourceBalances,
@@ -98,6 +102,8 @@ export interface MergePreview {
   profileFilled: string[];
   /** Cột của nguồn bị bỏ mà không sang đích (SĐT khi đích đã có SĐT khác): dòng đã gộp không được còn tra ra theo SĐT. */
   sourceCleared: string[];
+  /** Mã tích điểm đơn sàn bị chốt xuống vì tổng hai tài khoản vượt trần điểm tháng, và số điểm bị bớt. */
+  scanPointsCut: { claims: number; points: number };
 }
 
 export interface MergeResult {
@@ -119,6 +125,8 @@ type Tx = Prisma.TransactionClient;
 
 interface RunContext {
   returnWindowDays: number;
+  /** Trần điểm tháng của mã quét đơn sàn. */
+  scanMonthlyCap: number;
   /** SĐT của nguồn bị bỏ (đích đã có SĐT khác): ghi dạng che vào sổ admin. */
   clearedPhone?: string;
 }
@@ -231,10 +239,10 @@ export class AccountMergeService {
 
   /** "Xem trước gộp": chạy lần gộp thật trong transaction rồi huỷ. Không ghi gì. */
   async preview(sourceId: string, targetId: string): Promise<MergePreview> {
-    const returnWindowDays = await this.returnWindowDays();
+    const limits = await this.limits();
     try {
       await this.prisma.$transaction(async (tx) => {
-        throw new DryRunRollback(await this.run(tx, sourceId, targetId, { returnWindowDays }));
+        throw new DryRunRollback(await this.run(tx, sourceId, targetId, { ...limits }));
       }, ADMIN_MERGE_TX_OPTIONS);
     } catch (err) {
       if (err instanceof DryRunRollback) return err.preview;
@@ -249,11 +257,11 @@ export class AccountMergeService {
       throw new BadRequestException(`Gõ "${MERGE_CONFIRM_WORD}" để xác nhận gộp.`);
     }
     const { sourceId, targetId } = input;
-    const returnWindowDays = await this.returnWindowDays();
+    const limits = await this.limits();
     let result: MergeResult;
     try {
       result = await this.prisma.$transaction(async (tx) => {
-        const ctx: RunContext = { returnWindowDays };
+        const ctx: RunContext = { ...limits };
         const run = await this.run(tx, sourceId, targetId, ctx);
         if (run.status === 'ALREADY_MERGED') {
           return { status: 'ALREADY_MERGED' as const, sourceId, targetId, planHash: null, moved: 0 };
@@ -269,6 +277,8 @@ export class AccountMergeService {
           });
         }
         const counts = summarizeCounts(run);
+        const cut = run.scanPointsCut;
+        const cutText = cut.claims > 0 ? ` ${cut.claims} mã tích điểm đơn sàn bớt ${cut.points} điểm vì vượt trần tháng, chuyển chờ duyệt.` : '';
         await recordUserAdminEvent(tx, {
           userId: sourceId,
           kind: 'ACCOUNT_MERGED',
@@ -284,7 +294,7 @@ export class AccountMergeService {
           kind: 'ACCOUNT_MERGED',
           from: JSON.stringify(counts.target.before),
           to: JSON.stringify(counts.target.after),
-          reason: `Nhận dữ liệu từ tài khoản Email ${sourceId} (ca Zalo đã thuộc tài khoản khác). Mã xem trước ${run.planHash}. ${counts.movedText}`,
+          reason: `Nhận dữ liệu từ tài khoản Email ${sourceId} (ca Zalo đã thuộc tài khoản khác). Mã xem trước ${run.planHash}. ${counts.movedText}${cutText}`,
           actorId: adminId,
         });
         return { status: 'MERGED' as const, sourceId, targetId, planHash: run.planHash, moved: counts.moved };
@@ -316,9 +326,13 @@ export class AccountMergeService {
       balances: null,
       profileFilled: [],
       sourceCleared: [],
+      scanPointsCut: { claims: 0, points: 0 },
     });
     if (sourceId === targetId) return bare('BLOCKED', [{ code: 'SAME_ACCOUNT', message: 'Hai bên là cùng một tài khoản.' }]);
 
+    // Khoá của mã tích điểm lấy trước mọi khoá của lõi gộp, nên hạn chờ khoá phải đặt từ đây (lõi đặt lại cùng giá trị).
+    await tx.$queryRaw`SELECT set_config('lock_timeout', ${MERGE_LOCK_TIMEOUT}, true), set_config('statement_timeout', ${MERGE_STATEMENT_TIMEOUT}, true)`;
+    await lockScanClaimsForMerge(tx, sourceId, targetId);
     await lockMergeRows(tx, sourceId, targetId);
     const src = await lockSourceBalances(tx, sourceId);
     const source = await tx.user.findUnique({ where: { id: sourceId } });
@@ -357,7 +371,7 @@ export class AccountMergeService {
     // Đích còn trong 24 giờ đầu thì cron chào mừng vẫn cấp voucher chào mừng của riêng nó: giữ voucher chào mừng của nguồn lại.
     await this.moveVouchers(tx, sourceId, targetId, target.createdAt.getTime() > Date.now() - VouchersService.WELCOME_WINDOW_MS);
     // Điểm của yêu cầu đã duyệt đã theo sổ điểm sang đích; yêu cầu đi theo để lần duyệt/đảo sau này ghi vào đúng tài khoản.
-    await tx.externalPointsClaim.updateMany({ where: { userId: sourceId }, data: { userId: targetId } });
+    const cuts = await moveScanClaimsForMerge(tx, { sourceId, targetId, cap: ctx.scanMonthlyCap });
     await moveBalances(tx, src, sourceId, targetId, {
       lockedTarget: { firstTouchSource: target.firstTouchSource },
       walletReason: { out: 'Admin gộp tài khoản Email vào tài khoản Zalo', in: 'Nhận số dư từ tài khoản Email (admin gộp)' },
@@ -417,7 +431,7 @@ export class AccountMergeService {
       sourceId,
       targetId,
       blockers: [],
-      planHash: planHash(tables, after),
+      planHash: planHash(tables, after, cuts),
       tables,
       kept: KEPT_TABLES.map((k) => ({ table: k.table, label: k.label, count: k.count ? (keptCounts.get(k.table) ?? 0) : null })).filter(
         (k) => k.count !== 0,
@@ -425,7 +439,13 @@ export class AccountMergeService {
       balances: { before, after },
       profileFilled,
       sourceCleared,
+      scanPointsCut: { claims: cuts.length, points: cuts.reduce((n, c) => n + c.from - c.to, 0) },
     };
+  }
+
+  /** Cấu hình lần gộp cần. Đọc ngoài tx: tx đang giữ khoá dòng. */
+  private async limits(): Promise<Pick<RunContext, 'returnWindowDays' | 'scanMonthlyCap'>> {
+    return { returnWindowDays: await this.returnWindowDays(), scanMonthlyCap: (await loadClaimConfig(this.config)).monthlyPointsCap };
   }
 
   /**

@@ -281,6 +281,11 @@ function PreviewResult({ p }: { p: AccountMergePreview }) {
       <p className="text-xs text-stone-600">
         Xem trước chỉ đọc, chưa ghi gì. Mã xem trước: <span className="font-mono text-stone-800">{p.planHash?.slice(0, 8)}</span>
       </p>
+      {p.scanPointsCut && p.scanPointsCut.claims > 0 && (
+        <Notice tone="warning">
+          Tổng điểm đơn sàn của hai tài khoản vượt trần tháng: {num(p.scanPointsCut.claims)} mã chưa cộng bớt {num(p.scanPointsCut.points)} điểm và chuyển chờ duyệt.
+        </Notice>
+      )}
       {p.tables.length > 0 && (
         <ul className="divide-y divide-stone-200 rounded-control border border-stone-200 text-sm">
           {p.tables.map((t) => (

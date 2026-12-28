@@ -273,9 +273,15 @@ export interface AccountBalances {
 /**
  * Mã xem trước: băm danh sách dòng sẽ chuyển và số dư sau gộp. Nút "Gộp" gửi lại mã này; lần gộp tính lại trong transaction
  * của nó, khác mã thì huỷ (dữ liệu đã đổi từ lúc admin xem). Dòng tạo mới chỉ tính số lượng vì id sinh mới mỗi lần.
+ * `cuts` là số điểm bị chốt xuống: danh sách dòng không mang số điểm, mà admin phải thấy đúng số sẽ bị bớt.
  */
-export function planHash(diff: TableDiff[], after: { source: AccountBalances; target: AccountBalances }): string {
+export function planHash(
+  diff: TableDiff[],
+  after: { source: AccountBalances; target: AccountBalances },
+  cuts: readonly { id: string; from: number; to: number }[] = [],
+): string {
   const body = {
+    cuts,
     tables: diff
       .filter((d) => d.inPlan)
       .map((d) => ({

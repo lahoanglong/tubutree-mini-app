@@ -82,6 +82,10 @@ describe('sổ bảng gộp tài khoản', () => {
     expect(planHash(diffSnapshots([...before, row('orders', 'o3', S)], [...after, row('orders', 'o3', T)], S, T), bal)).not.toBe(base);
     expect(planHash(diffSnapshots(before, after, S, T), { ...bal, target: { ...zero, pointsBalance: 11 } })).not.toBe(base);
     expect(planHash(diffSnapshots(before, [row('orders', 'o1', T), row('coupons', 'w1', T)], S, T), bal)).not.toBe(base);
+    // Số điểm mã đơn sàn bị bớt đổi sau lúc xem thì mã phải đổi, dù danh sách dòng y nguyên.
+    const cut = planHash(diffSnapshots(before, after, S, T), bal, [{ id: 'c1', from: 100, to: 40 }]);
+    expect(cut).not.toBe(base);
+    expect(planHash(diffSnapshots(before, after, S, T), bal, [{ id: 'c1', from: 100, to: 30 }])).not.toBe(cut);
     // Phiên đăng nhập mới của khách giữa lúc xem và lúc gộp không làm hỏng mã.
     expect(planHash(diffSnapshots([...before, row('refresh_tokens', 'r9', S)], [...after, row('refresh_tokens', 'r9', S, 'x')], S, T), bal)).toBe(base);
   });
