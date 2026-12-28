@@ -8,19 +8,20 @@ permissions:
 
 jobs:
   chup:
-    name: chụp (${{ matrix.ban }})
+    name: chụp (${{ matrix.ban }}, ${{ matrix.app.id }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { ban: truoc, ref: dc8ba82bed9ac84d66d54f8bf2802cefc1c91055 }
-          - { ban: sau, ref: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
+        ban: [truoc, sau]
+        app:
+          - { id: web, scope: web, project: 'Web Customer' }
+          - { id: mini, scope: miniapp, project: 'Zalo Mini App' }
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ref }}
+          ref: ${{ matrix.ban == 'truoc' && 'dc8ba82bed9ac84d66d54f8bf2802cefc1c91055' || '065f3b93154f0632eb15e6ae92e1cbf627f2121d' }}
       - uses: actions/checkout@v4
         with:
           path: .chup
@@ -55,14 +56,17 @@ jobs:
       - run: pnpm build --filter='!@tubutree/web'
         env:
           VITE_API_BASE_URL: https://api.tubutree.com/api
-      - run: pnpm --filter @tubutree/e2e exec playwright test chup-dang-nhap --project="Web Customer" --project="Zalo Mini App" --workers=2 --retries=1
+      - run: pnpm --filter @tubutree/e2e exec playwright test chup-dang-nhap --project="${{ matrix.app.project }}" --workers=2 --retries=1
         env:
           CHUP_OUT: ${{ github.workspace }}/chup-anh
           DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
           E2E_WEB_PROD: '1'
+          E2E_SCOPE: ${{ matrix.app.scope }}
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         with:
-          name: anh-${{ matrix.ban }}
-          path: chup-anh/
+          name: anh-${{ matrix.ban }}-${{ matrix.app.id }}
+          path: |
+            chup-anh/
+            apps/e2e/test-results/**/error-context.md
           retention-days: 7

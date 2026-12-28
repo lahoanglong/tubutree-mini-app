@@ -1,7 +1,10 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import path from 'path';
 import type { Page } from '@playwright/test';
+import type { MockApi } from './mock-api';
 import { solidPng } from './noise-png';
+import { shippingEstimate } from './shipping-estimate-mocks';
+import { tourCart, tourUser } from './tour-world';
 import { installVisualMode, settle } from './visual';
 
 /** Chụp các màn sau đăng nhập bằng dữ liệu mẫu, cùng một bộ cho hai bản mã. Chỉ chạy khi có CHUP_OUT. */
@@ -27,6 +30,32 @@ export async function prepare(page: Page, width: number): Promise<void> {
     const n = [...route.request().url()].reduce((s, c) => s + c.charCodeAt(0), 0);
     return route.fulfill({ contentType: 'image/png', body: solidPng(120, 120, COLORS[n % COLORS.length]!) });
   });
+}
+
+/** Các route mà màn sau đăng nhập gọi nhưng mockTourWorld chưa khai. Gọi SAU SETUPS vì đăng ký sau thắng. */
+export function mockSignedInExtras(api: MockApi): void {
+  const cart = tourCart();
+  const coupon = { code: 'GIAM20K', type: 'AMOUNT', value: 20_000, minOrder: 199_000, maxDiscount: null, endAt: '2027-01-31T05:00:00Z' };
+  let applied: string | null = null;
+  const discount = () => (applied ? coupon.value : 0);
+  const current = () => ({ ...cart, couponCode: applied, discount: discount() });
+  api.get('/auth/me', { ...tourUser('CUSTOMER'), ownsBrand: false });
+  api.get('/checkout/shipping-estimate', shippingEstimate(cart.subtotal));
+  api.get('/me/coupons', [coupon]);
+  api.post('/checkout/coupon-previews', { coupons: [{ code: coupon.code, eligible: true, discount: coupon.value }] });
+  api.get('/cart', current);
+  api.post('/cart/coupon', ({ call }) => {
+    applied = String((call.body as { code?: string } | null)?.code ?? '').toUpperCase() || null;
+    return current();
+  });
+  api.delete('/cart/coupon', () => {
+    applied = null;
+    return current();
+  });
+  api.post('/checkout/quote', () => ({
+    subtotal: cart.subtotal, discount: discount(), comboDiscount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 0,
+    total: cart.subtotal - discount(), pointsEarned: 11, pointsBalance: 1800,
+  }));
 }
 
 /** Ảnh màn đầu, ảnh cả trang, chữ trong trang và danh sách thứ bấm được (để đếm số chạm). */

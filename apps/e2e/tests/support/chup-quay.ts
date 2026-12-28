@@ -1,3 +1,4 @@
+import { mkdirSync } from 'fs';
 import type { Page } from '@playwright/test';
 import type { MockApi } from './mock-api';
 import { OUT, shot } from './chup-dang-nhap';
@@ -40,31 +41,56 @@ const state = (tickets: number, spins: number, gifts: object[] = [], allDone = f
   me: { tickets, spins, gifts, groups: allDone ? groups.map((g) => ({ ...g, items: g.items.map((m) => ({ ...m, ...got })) })) : groups },
 });
 
-/** Ba trạng thái: còn lượt, quay một lần rồi trúng quà, làm hết nhiệm vụ. */
-export async function wheelFlow(page: Page, api: MockApi, app: 'web' | 'mini', url: string): Promise<void> {
-  const base = '/event-wheel/events/tet-xanh-2027';
-  const spin = page.getByRole('button', { name: /QUAY NGAY/ });
+const BASE = '/event-wheel/events/tet-xanh-2027';
+const spinButton = (page: Page) => page.getByRole('button', { name: /QUAY NGAY/ });
+
+function serve(api: MockApi, s: object): void {
   api.get('/event-wheel/active', { slug: 'tet-xanh-2027' });
-  api.get(base, state(3, 0));
-  api.post(`${base}/enter`, state(3, 0));
-  await page.goto(url);
-  await spin.waitFor({ timeout: 90_000 });
-  await shot(page, app, 'quay-1-con-luot');
-
-  api.post(`${base}/spin`, {
-    result: { id: 's1', prizeId: 'p1', label: RAW[1]![0], type: 'PHYSICAL_GIFT', line: 'Quà đã nằm trong giỏ. Quà giao cùng đơn với giá 0đ.' },
-    state: state(2, 1, bag),
-  });
-  api.get(base, state(2, 1, bag));
-  api.post(`${base}/enter`, state(2, 1, bag));
-  await spin.click();
-  await page.getByRole('dialog').first().waitFor({ timeout: 25_000 }).catch(() => {});
-  await page.waitForTimeout(3000);
-  await page.screenshot({ path: `${OUT}/${app}-quay-2-trung-qua-${page.viewportSize()!.width}-dau.jpg`, type: 'jpeg', quality: 75 });
-
-  api.get(base, state(0, 3, bag, true));
-  api.post(`${base}/enter`, state(0, 3, bag, true));
-  await page.goto(url);
-  await page.getByText('Túi quà của tôi').first().waitFor({ timeout: 60_000 });
-  await shot(page, app, 'quay-3-het-nhiem-vu');
+  api.get(BASE, s);
+  api.post(`${BASE}/enter`, s);
 }
+
+async function openWithTickets(page: Page, api: MockApi, url: string): Promise<void> {
+  serve(api, state(3, 0));
+  await page.goto(url);
+  await spinButton(page).waitFor({ timeout: 90_000 });
+}
+
+/** Mỗi trạng thái là một ca riêng: ca này đỏ thì ảnh các ca kia vẫn còn. */
+export const WHEEL_SHOTS: Record<string, (page: Page, api: MockApi, app: 'web' | 'mini', url: string) => Promise<void>> = {
+  'con-luot': async (page, api, app, url) => {
+    await openWithTickets(page, api, url);
+    await shot(page, app, 'quay-1-con-luot');
+  },
+  'trung-qua': async (page, api, app, url) => {
+    await openWithTickets(page, api, url);
+    const after = state(2, 1, bag);
+    api.post(`${BASE}/spin`, {
+      result: { id: 's1', prizeId: 'p1', label: RAW[1]![0], type: 'PHYSICAL_GIFT', line: 'Quà đã nằm trong giỏ. Quà giao cùng đơn với giá 0đ.' },
+      state: after,
+    });
+    serve(api, after);
+    await spinButton(page).click();
+    await page.getByRole('dialog').first().waitFor({ timeout: 25_000 }).catch(() => {});
+    await page.waitForTimeout(3000);
+    mkdirSync(OUT, { recursive: true });
+    await page.screenshot({ path: `${OUT}/${app}-quay-2-trung-qua-${page.viewportSize()!.width}-dau.jpg`, type: 'jpeg', quality: 75 });
+  },
+  'het-nhiem-vu': async (page, api, app, url) => {
+    serve(api, state(0, 3, bag, true));
+    await page.goto(url);
+    await page.getByText('Túi quà của tôi').first().waitFor({ timeout: 60_000 });
+    await shot(page, app, 'quay-3-het-nhiem-vu');
+  },
+  'nhan-luot': async (page, api, app, url) => {
+    await openWithTickets(page, api, url);
+    const s = state(4, 0);
+    const missions = groups.map((g) => ({ ...g, items: g.items.map((m) => (m.code === 'FOLLOW_SHOPEE_FUWA3E_TQ' ? { ...m, ...got } : m)) }));
+    const after = { ...s, me: { ...s.me, groups: missions } };
+    api.post('/event-wheel/missions/:code/claim', after);
+    serve(api, after);
+    await page.getByRole('button', { name: /Nhận .*lượt/ }).first().click();
+    await page.waitForTimeout(1500);
+    await shot(page, app, 'quay-4-vua-nhan-luot');
+  },
+};

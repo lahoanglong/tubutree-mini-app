@@ -1,6 +1,6 @@
 import { mockSession, test } from './support/mock-api';
-import { OUT, SCREENS, prepare, shot } from './support/chup-dang-nhap';
-import { wheelFlow } from './support/chup-quay';
+import { OUT, SCREENS, mockSignedInExtras, prepare, shot } from './support/chup-dang-nhap';
+import { WHEEL_SHOTS } from './support/chup-quay';
 import { miniPath } from './support/pre-submit';
 import { SETUPS } from './support/tour-setups';
 import { mockTourWorld, tourUser } from './support/tour-world';
@@ -15,16 +15,20 @@ for (const s of SCREENS) {
     mockSession(api, user);
     mockTourWorld(api, user);
     SETUPS[s.key]?.(api);
+    mockSignedInExtras(api);
     await page.goto(miniPath(s.key));
     await page.waitForTimeout(3000);
     await shot(page, 'mini', s.id);
   });
 }
 
-test('chụp vòng quay', async ({ page, api }) => {
-  await prepare(page, 390);
-  const user = tourUser('CUSTOMER');
-  mockSession(api, user);
-  mockTourWorld(api, user);
-  await wheelFlow(page, api, 'mini', miniPath('/quay-qua'));
-});
+for (const [id, shoot] of Object.entries(WHEEL_SHOTS)) {
+  test(`chụp quay ${id}`, async ({ page, api }) => {
+    await prepare(page, 390);
+    const user = tourUser('CUSTOMER');
+    mockSession(api, user);
+    mockTourWorld(api, user);
+    mockSignedInExtras(api);
+    await shoot(page, api, 'mini', miniPath('/quay-qua'));
+  });
+}
