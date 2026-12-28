@@ -1,5 +1,6 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
+import { settleBeforeNavigation } from './settle-navigation';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
 import { RECYCLE_FUNNEL_STEPS } from '@tubutree/shared-types';
 import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, GoodwillCreditList, LaunchWatchDTO, LaunchWatchWindowDTO, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
@@ -349,6 +350,11 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
   // Web: page.goto trả về sau khi React đã gắn xong, để thao tác đầu tiên không bị nuốt (Mini App là SPA Vite, không có dấu này).
   page: async ({ page }, use, testInfo) => {
     if (testInfo.project.name.startsWith('Web ')) waitForHydrationAfterGoto(page);
+    else if (testInfo.project.name === 'Zalo Mini App') {
+      settleBeforeNavigation(page, {
+        onTimeout: (urls) => testInfo.annotations.push({ type: 'mở trang khi còn request dở', description: urls.slice(0, 5).join(' ') }),
+      });
+    }
     await use(page);
   },
   visualCapture: [
