@@ -80,11 +80,14 @@ const CARD = (slug: string) =>
 const PAGE = (name: string, price: string, availability = 'InStock') =>
   `<script type="application/ld+json">{"@type":"Product","name":"${name}","image":"/media/images/products/1/${name}.jpg","description":"Bó ${name}","category":"Hoa tươi > Bó hoa > ${name}","offers":{"price":"${price}","availability":"https://schema.org/${availability}"}}</script>`;
 
+// Rút từ trang thật đọc ngày 28/12/2026: mọi trang danh mục tự khai tổng số món, danh mục rỗng có thêm khối "Đang cập nhật".
+const TOTAL = (n: number) => `<div id=list-filter><script>var totalitem='${n}';</script>`;
+
 describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
   const pages: Record<string, string> = {
     'https://lavieestbelle.vn/': '<a href=/collections/bo-hoa title="Bó hoa">',
-    'https://lavieestbelle.vn/collections/bo-hoa': CARD('rose') + CARD('lily') + CARD('tulip') + CARD('contact'),
-    'https://lavieestbelle.vn/collections/bo-hoa?page=2': CARD('rose') + CARD('lily') + CARD('tulip') + CARD('contact'),
+    'https://lavieestbelle.vn/collections/bo-hoa': TOTAL(4) + CARD('rose') + CARD('lily'),
+    'https://lavieestbelle.vn/collections/bo-hoa?page=2': TOTAL(4) + CARD('rose') + CARD('lily') + CARD('tulip') + CARD('contact'),
     'https://lavieestbelle.vn/products/rose': PAGE('rose', '1000000'),
     'https://lavieestbelle.vn/products/lily': PAGE('lily', '800000', 'OutOfStock'),
     'https://lavieestbelle.vn/products/contact': PAGE('contact', ''),
@@ -111,8 +114,7 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
     const both: Record<string, string> = {
       ...pages,
       'https://lavieestbelle.vn/': '<a href=/collections/bo-hoa title="Bó hoa"><a href=/collections/ke-hoa-chia-buon title="Kệ hoa chia buồn">',
-      'https://lavieestbelle.vn/collections/ke-hoa-chia-buon': CARD('lily'),
-      'https://lavieestbelle.vn/collections/ke-hoa-chia-buon?page=2': CARD('lily'),
+      'https://lavieestbelle.vn/collections/ke-hoa-chia-buon': TOTAL(1) + CARD('lily'),
     };
     const f = await fetchLvebFeed(async (url) => (url in both ? { status: 200, text: both[url]! } : { status: 500, text: '' }));
     const tags = (sku: string) => f.items.find((i) => i.sku === sku)!.tags;
@@ -140,8 +142,6 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
     expect((await fetchLvebFeed(empty)).complete).toBe(false);
   });
 
-  // Rút từ trang thật đọc ngày 28/12/2026: mọi trang danh mục tự khai tổng số món, danh mục rỗng có thêm khối "Đang cập nhật".
-  const TOTAL = (n: number) => `<div id=list-filter><script>var totalitem='${n}';</script>`;
   const EMPTY = `${TOTAL(0)}<div class=empty-wrapper><p class=empty-text>&#x110;ang c&#x1EAD;p nh&#x1EAD;t</div>`;
   const EMPTY_URL = 'https://lavieestbelle.vn/collections/qua-tang-nghe-thuat';
   const withSecond = (second: { status: number; text: string }) => async (url: string) =>
@@ -175,6 +175,21 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
     });
     expect(f.complete).toBe(false);
     expect(f.errors![0]).toEqual({ url: EMPTY_URL, reason: 'đọc được 2/3 món' });
+  });
+
+  it('trang sau khai tổng tụt về 0: giữ tổng lớn nhất đã thấy, nguồn không trọn', async () => {
+    const f = await fetchLvebFeed(async (url) => {
+      if (url === EMPTY_URL) return { status: 200, text: TOTAL(3) + CARD('rose') + CARD('lily') };
+      return withSecond({ status: 200, text: EMPTY })(url);
+    });
+    expect(f.complete).toBe(false);
+    expect(f.errors![0]).toEqual({ url: EMPTY_URL, reason: 'đọc được 2/3 món' });
+  });
+
+  it('có thẻ nhưng trang không khai tổng (đổi giao diện): không đối chiếu được, nguồn không trọn', async () => {
+    const f = await fetchLvebFeed(withSecond({ status: 200, text: CARD('rose') + CARD('lily') }));
+    expect(f.complete).toBe(false);
+    expect(f.errors![0]).toEqual({ url: EMPTY_URL, reason: 'trang không khai tổng số món' });
   });
 
   it('danh mục hơn 30 trang (hoa-tuoi khai 409 món): đọc đủ, dừng ngay khi đủ số', async () => {

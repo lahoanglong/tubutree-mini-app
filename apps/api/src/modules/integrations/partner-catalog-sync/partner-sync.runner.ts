@@ -196,6 +196,6 @@ function feedErrorText({ errors, errorCount }: PartnerSyncReport['feed']): strin
   return `${first.url.replace(/^https?:\/\/[^/]+/, '')}: ${first.reason}${others > 0 ? `, và ${others} trang khác` : ''}`;
 }
 
-function view(r:{ id: string; mode: string; trigger: string; status: string; error: string | null; startedAt: Date; finishedAt: Date | null; report: unknown }): PartnerSyncRunView {
+function view(r: { id: string; mode: string; trigger: string; status: string; error: string | null; startedAt: Date; finishedAt: Date | null; report: unknown }): PartnerSyncRunView {
   return { ...r, startedAt: r.startedAt.toISOString(), finishedAt: r.finishedAt?.toISOString() ?? null, report: (r.report as PartnerSyncReport | null) ?? null };
 }

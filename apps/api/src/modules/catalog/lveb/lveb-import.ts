@@ -68,7 +68,9 @@ export async function crawlLvebCollections(fetchText: FetchText, onProgress?: (m
       }
       const before = found.size;
       for (const card of parseCollectionCards(res.text)) found.add(card.slug);
-      total = parseCollectionTotal(res.text) ?? total;
+      // Giữ tổng lớn nhất: trang sau lỗi tạm có thể khai 0 món và làm danh mục đọc dở trông như đã đủ.
+      const declared = parseCollectionTotal(res.text);
+      if (declared !== null) total = Math.max(total ?? 0, declared);
       if (page === 1) emptyAtSource = isEmptyCollectionPage(res.text);
       // Phân trang kiểu "xem thêm": trang N trả gộp cả các trang trước. Đủ số trang khai, hoặc không thêm thẻ mới, thì dừng.
       if (found.size === before || (total !== null && found.size >= total)) break;
@@ -76,6 +78,7 @@ export async function crawlLvebCollections(fetchText: FetchText, onProgress?: (m
     if (!failed) {
       if (total !== null && found.size < total) failures.push({ url: firstUrl, reason: `đọc được ${found.size}/${total} món` });
       else if (found.size === 0 && !emptyAtSource) failures.push({ url: firstUrl, reason: 'không thấy thẻ sản phẩm nào' });
+      else if (total === null) failures.push({ url: firstUrl, reason: 'trang không khai tổng số món' });
     }
     onProgress?.(`${c.slug}: ${found.size} sản phẩm`);
     collections.push({ ...c, productSlugs: [...found] });
