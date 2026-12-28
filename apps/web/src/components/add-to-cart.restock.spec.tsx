@@ -284,6 +284,24 @@ describe('AddToCart — Báo tôi khi có hàng', () => {
       expect(text).not.toContain('Món p1');
     });
 
+    it('món thay: món cùng loại với món đang xem đứng trước món bán chạy', async () => {
+      const named = (id: string, name: string) => ({ ...card(id), name });
+      mocks.fetchRestockAlternatives.mockResolvedValue([
+        named('a', 'Nước rửa chén 500ml'),
+        named('b', 'Nước ngâm rửa thực phẩm 1L'),
+        named('c', 'Nước lau sàn 1L'),
+        named('d', 'Nước rửa tay dạng Bọt 300ml'),
+      ]);
+      mocks.fetchRestockStatus.mockResolvedValue(WITH_CATEGORY);
+      const r = render(<AddToCart slug="nuoc-rua-tay" variations={OUT} productId="p1" productName="Nước rửa tay 2L" brand="Tubu" />);
+      mounted.push(r);
+      await flush();
+      await vi.waitFor(() => expect(alternatives(r.container)).not.toBeNull());
+      const text = alternatives(r.container)!.textContent!;
+      expect(text).toContain('Nước rửa tay dạng Bọt 300ml');
+      expect(text).not.toContain('Nước lau sàn 1L');
+    });
+
     it('món thay: không hỏi khi phân loại đang chọn còn hàng, khi không biết nhóm hoặc khi cờ khách tắt; rỗng thì không có tiêu đề trơ', async () => {
       for (const guestCategoryId of [null, undefined]) {
         mocks.fetchRestockStatus.mockResolvedValue({ ...WITH_CATEGORY, guestCategoryId });

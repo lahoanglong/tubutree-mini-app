@@ -360,6 +360,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     variations={product.variations}
                     blockedReason={unavailableText}
                     productName={product.name}
+                    brand={product.brand}
                     thumbnail={product.thumbnail}
                     pdpSlug={product.slug}
                     productId={product.id}

@@ -1,6 +1,5 @@
 import { RESTOCK_GUEST_CONSENT_VERSION, type RestockGuestResult } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
-import { shelf } from '../merch/shelves';
 import type { ProductCard, ProductPage } from './catalog';
 
 /**
@@ -14,11 +13,11 @@ export const registerRestockGuest = (http: HttpClient, input: { variationId: str
     { anonymous: true, headers: { 'x-guest-device': deviceId } },
   );
 
-/** Món cùng nhóm còn hàng, bán chạy trước. Hỏi dư một món vì chính món đang xem có thể nằm trong kết quả (phân loại khác của nó còn hàng). */
+/** Món cùng nhóm còn hàng, bán chạy trước. Lấy cả nhóm (trần 100 của API) vì món cùng loại có thể bán chậm, rồi nơi vẽ xếp lại. */
 export const fetchRestockAlternatives = async (http: HttpClient, categoryId: string): Promise<ProductCard[]> =>
   (
     await http.get<ProductPage>('/products', {
-      query: { category: categoryId, inStock: true, sort: 'best_seller', limit: shelf('pdp.restockAlternatives').maxItems + 1 },
+      query: { category: categoryId, inStock: true, sort: 'best_seller', limit: 100 },
       anonymous: true,
     })
   ).data;
