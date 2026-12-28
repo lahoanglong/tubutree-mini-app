@@ -127,7 +127,7 @@ describe('Trang quay quà (Mini App)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chạm vòng để quay' }));
     expect(scroll).toHaveBeenCalledTimes(2);
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    expect(screen.getByText('Follow Shopee Pineboo').compareDocumentPosition(screen.getByText('Đã quay 0 lượt')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Pineboo').compareDocumentPosition(screen.getByText('Đã quay 0 lượt')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('chạm vào vòng (chữ QUAY) cũng quay, đổi trạng thái ngay; quá 8 giây thì báo chậm và Thử lại gửi đúng khoá cũ', async () => {
@@ -166,7 +166,7 @@ describe('Trang quay quà (Mini App)', () => {
       m.post.mockResolvedValue({ ...state({ needsZalo: true }), welcomeText: '' });
       render(<EventWheelPage path="/su-kien/christmas-2026" />);
       const link = await screen.findByRole('button', { name: LINK });
-      expect(screen.queryByText('Follow Shopee Pineboo')).toBeNull();
+      expect(screen.queryByText('Pineboo')).toBeNull();
       m.linkZalo.mockResolvedValue(true);
       m.post.mockClear();
       m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng!' });
@@ -174,7 +174,7 @@ describe('Trang quay quà (Mini App)', () => {
       expect(m.post).toHaveBeenCalledWith(enter, undefined);
       expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'Chào mừng!' }));
       expect(screen.queryByRole('button', { name: LINK })).toBeNull();
-      expect(screen.getByText('Follow Shopee Pineboo')).toBeInTheDocument();
+      expect(screen.getByText('Pineboo')).toBeInTheDocument();
     });
 
     it('chưa nối được: báo thử lại, không gọi lại sự kiện, nút còn đó', async () => {
@@ -192,7 +192,7 @@ describe('Trang quay quà (Mini App)', () => {
     it('sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: nhận lượt bị từ chối thì hiện nút nối Zalo thay cho lỗi', async () => {
       m.post.mockResolvedValue({ ...state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt' })]) }), welcomeText: '' });
       render(<EventWheelPage path="/su-kien/christmas-2026" />);
-      const claim = await screen.findByRole('button', { name: 'Nhận +1 lượt' });
+      const claim = await screen.findByRole('button', { name: 'Nhận lượt' });
       m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { response: { status: 400, data: { code: 'NEED_ZALO' } } }));
       m.get.mockResolvedValue(state({ needsZalo: true }));
       await act(async () => fireEvent.click(claim));
@@ -231,7 +231,7 @@ describe('Trang quay quà (Mini App)', () => {
   it('nhiệm vụ kênh ngoài Zalo: không điều hướng ra ngoài, chép link, ghi mốc ở máy chủ, nút chuyển sang chờ', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const [open] = await screen.findAllByRole('button', { name: 'Chép link & Follow' });
+    const [open] = await screen.findAllByRole('button', { name: 'Chép link' });
     m.post.mockResolvedValue(state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt', waitMs: 5000 })]) }));
     await act(async () => fireEvent.click(open!));
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/missions/FOLLOW_SHOPEE_PINEBOO/start', { slug: 'christmas-2026' });
@@ -270,7 +270,7 @@ describe('Trang quay quà (Mini App)', () => {
 
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    await screen.findByText('Follow Shopee Pineboo');
+    await screen.findByText('Pineboo');
     expect(screen.queryByText(/đánh giá/)).toBeNull();
   });
 
@@ -278,7 +278,7 @@ describe('Trang quay quà (Mini App)', () => {
     const zalo = mission('FOLLOW_ZALO_OA', 'Quan tâm Zalo OA', { url: 'https://zalo.me/tubutree' });
     m.post.mockResolvedValue({ ...state({ groups: groups([zalo]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const open = await screen.findByRole('button', { name: 'Mở & Follow' });
+    const open = await screen.findByRole('button', { name: 'Theo dõi' });
     await act(async () => void fireEvent.click(open));
     expect(m.open).toHaveBeenCalledWith('https://zalo.me/tubutree');
     expect(m.copy).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe('Trang quay quà (Mini App)', () => {
     const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mời bạn' });
+    const btn = await screen.findByRole('button', { name: 'Mời' });
     await act(async () => void fireEvent.click(btn));
     expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01');
     expect(m.navigate).not.toHaveBeenCalled();
@@ -298,7 +298,7 @@ describe('Trang quay quà (Mini App)', () => {
     const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mời bạn' });
+    const btn = await screen.findByRole('button', { name: 'Mời' });
     m.shareWeb.mockRejectedValueOnce({ code: -2003 });
     await act(async () => void fireEvent.click(btn));
     expect(m.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
@@ -311,17 +311,10 @@ describe('Trang quay quà (Mini App)', () => {
     const shop = mission('ORDER_199K', 'Đơn từ 199k', { kind: 'go', label: 'Mua sắm', to: 'products', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([shop]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mua sắm' });
+    const btn = await screen.findByRole('button', { name: 'Mua' });
     await act(async () => void fireEvent.click(btn));
     expect(m.navigate).toHaveBeenCalledWith('/browse');
     expect(m.shareWeb).not.toHaveBeenCalled();
-  });
-
-  it('kênh còn lại nằm trong khối thu gọn', async () => {
-    m.post.mockResolvedValue({ ...state(), welcome: 0 });
-    render(<EventWheelPage path="/quay-qua" />);
-    const summary = await screen.findByText('Xem thêm kênh khác');
-    expect(summary.closest('details')).not.toHaveAttribute('open');
   });
 
   it('túi quà: còn hạn thì có Nhận quà ngay, bấm đưa vào giỏ', async () => {

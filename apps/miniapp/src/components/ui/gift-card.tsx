@@ -10,15 +10,17 @@ export interface GiftCardProps {
   busy?: boolean;
   /** Bấm "Đổi quà": nơi gọi mở tấm chọn quà. */
   onChange: () => void;
+  /** Quà vòng quay: nút làm việc ngay (Bỏ quà), không mở tấm chọn. */
+  event?: boolean;
 }
 
 /**
  * Thẻ quà tặng 0đ ở Giỏ, một dòng hàng như món thường: ảnh, nhãn "Quà tặng", tên, giá gốc gạch → 0đ, SL x1 và nút "Đổi quà".
  * Kiểu dáng ở `.tubu-gift-card` (css/checkout-pickup.css).
  */
-export function GiftCard({ card, state, busy = false, onChange }: GiftCardProps) {
+export function GiftCard({ card, state, busy = false, onChange, event = false }: GiftCardProps) {
   return (
-    <div className="tubu-gift-card" data-testid="gift-trial-row" data-state={state}>
+    <div className="tubu-gift-card" data-testid={event ? 'event-gift-row' : 'gift-trial-row'} data-state={state}>
       <div className="tubu-gift-card-main">
         <ProductThumb src={card.thumbnail} alt="" size={64} />
         <div className="tubu-gift-col">
@@ -38,8 +40,8 @@ export function GiftCard({ card, state, busy = false, onChange }: GiftCardProps)
         <button
           type="button"
           className="tubu-press tubu-hit-44 tubu-gift-trial-action"
-          data-testid="gift-trial-change"
-          aria-haspopup="dialog"
+          data-testid={event ? 'event-gift-drop' : 'gift-trial-change'}
+          aria-haspopup={event ? undefined : 'dialog'}
           disabled={busy}
           aria-busy={busy || undefined}
           onClick={onChange}

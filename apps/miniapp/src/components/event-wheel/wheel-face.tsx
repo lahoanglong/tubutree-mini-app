@@ -90,19 +90,19 @@ function GiftGlyph() {
   );
 }
 
-/** Ảnh sản phẩm của ô quà hiện vật: tải lười, ảnh lỗi thì thử ảnh gốc rồi rơi về hộp quà vẽ sẵn. */
-export function PrizeThumb({ url, ring }: { url?: string | null; ring: string }) {
+/** Ảnh sản phẩm của quà hiện vật: tải lười, ảnh lỗi thì thử ảnh gốc rồi rơi về hộp quà vẽ sẵn. Có `ring` là ô tròn trên vòng, không thì ô vuông rộng `px`. */
+export function PrizeThumb({ url, ring, px = 48, loading = 'lazy' }: { url?: string | null; ring?: string; px?: number; loading?: 'lazy' | 'eager' }) {
   const [broken, setBroken] = useState(false);
-  const { img, fallBack } = useSizedImage(url, 96);
+  const { img, fallBack } = useSizedImage(url, px * 2);
   return (
     <div
       style={{
         width: '100%',
         height: '100%',
-        borderRadius: '50%',
+        borderRadius: ring ? '50%' : '.75rem',
         overflow: 'hidden',
         background: ART.white,
-        border: `.1rem solid ${ring}`,
+        border: ring && `.1rem solid ${ring}`,
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
@@ -113,9 +113,9 @@ export function PrizeThumb({ url, ring }: { url?: string | null; ring: string })
         <img
           src={img.src}
           srcSet={img.srcSet}
-          sizes="3rem"
+          sizes={`${px / 16}rem`}
           alt=""
-          loading="lazy"
+          loading={loading}
           decoding="async"
           draggable={false}
           onError={() => {

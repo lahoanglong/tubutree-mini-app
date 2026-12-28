@@ -1363,12 +1363,6 @@
       "miniapp": "apps/miniapp/src/components/ui/gift-card.tsx",
       "web": "apps/web/src/components/mini/gift-card.tsx",
       "props": "GiftCardProps",
-      "propsDiff": {
-        "webOnly": [
-          "event"
-        ],
-        "reason": "`event` để thẻ quà vòng quay ở giỏ web dùng chung thẻ Quà tặng, nút Bỏ quà làm ngay chứ không mở tấm chọn; Mini chưa đổi thẻ quà vòng quay sang kiểu này"
-      },
       "screens": [
         "/cart"
       ]
