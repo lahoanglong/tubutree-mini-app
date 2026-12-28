@@ -79,6 +79,27 @@ describe('drawWheelCard', () => {
     expect(f.stops).toEqual([...WHEEL_THEMES['tet-am'].bg]);
   });
 
+  it('Tết: hoa và bánh không đè chữ hay khung ảnh, kể cả tên quà hai dòng', () => {
+    const f = fakeCtx();
+    const bits: { x: number; y: number; r: number }[] = [];
+    let bit: { x: number; y: number; r: number } | null = null;
+    // Tầm với tính từ nét vẽ thật (góc xa nhất, xoay hướng nào cũng nằm trong): đổi cỡ hình thì ca này tự siết theo.
+    const reach = (r: number) => void (bit && (bit.r = Math.max(bit.r, r)));
+    f.ctx.translate = (x, y) => void bits.push((bit = { x, y, r: 0 }));
+    f.ctx.restore = () => void (bit = null);
+    f.ctx.fillRect = (x, y, w, h) => reach(Math.hypot(Math.max(Math.abs(x), Math.abs(x + w)), Math.max(Math.abs(y), Math.abs(y + h))));
+    f.ctx.ellipse = (x, y, rx, ry) => reach(Math.hypot(x, y) + Math.max(rx, ry));
+    drawWheelCard(f.ctx, { ...base, prize: 'Sữa rửa mặt tạo bọt thảo dược PƠ LANG cho da dầu mụn 150ml', theme: WHEEL_THEMES['tet-am'], photo: null });
+    expect(f.texts.slice(2, -2)).toHaveLength(2);
+    expect(bits.length).toBeGreaterThanOrEqual(20);
+    for (const { x, y, r } of bits) {
+      expect(r).toBeGreaterThan(10);
+      const aboveTitle = y - r >= 0 && y + r <= 116;
+      const besidePhoto = y - r >= 265 && y + r <= 1010 && (x + r <= 220 || x - r >= 860);
+      expect(aboveTitle || besidePhoto, `${x},${y} tầm ${r}`).toBe(true);
+    }
+  });
+
   it('tên quà dài xuống tối đa 2 dòng, dòng cuối cắt "…"', () => {
     const f = fakeCtx();
     drawWheelCard(f.ctx, { ...base, prize: `Bộ quà ${'rất '.repeat(40)}dài`, photo: null });

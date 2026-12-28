@@ -319,6 +319,17 @@ describe('DTO tạo và sửa sự kiện', () => {
     expect(await errorsOf(UpdateSeasonalEventDto, {})).toEqual([]);
     expect(await errorsOf(UpdateSeasonalEventDto, { title: null, bannerImage: null })).toEqual(['title']);
   });
+
+  it('mùa: lưu và nhân bản được cả "tet" lẫn "tet-am", có màu Tết; mùa lạ thì bị chặn', async () => {
+    const { CloneSeasonalEventDto, UpdateSeasonalEventDto } = await import('./dto/event-wheel.dto');
+    const { presentEvent, WHEEL_THEMES } = await import('./event-wheel-view');
+    for (const themeKey of ['tet', 'tet-am']) {
+      expect(await errorsOf(UpdateSeasonalEventDto, { themeKey })).toEqual([]);
+      expect(await errorsOf(CloneSeasonalEventDto, { slug: 'tet-2028', title: 'Tết', startsAt: '2028-01-01', endsAt: '2028-02-01', themeKey })).toEqual([]);
+      expect(presentEvent(themeKey, null).colors).toEqual(WHEEL_THEMES.tet);
+    }
+    expect(await errorsOf(UpdateSeasonalEventDto, { themeKey: 'mua-la' })).toEqual(['themeKey']);
+  });
 });
 
 describe('Admin: số suất quà hiện vật không vượt tồn kho', () => {

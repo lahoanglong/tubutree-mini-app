@@ -107,6 +107,7 @@ const WORDS: Record<string, string> = {
   NONE: 'Chúc may mắn',
   christmas: 'Giáng Sinh',
   tet: 'Tết',
+  'tet-am': 'Tết Nguyên đán',
   womens_day: '8/3, 20/10',
   custom: 'Khác',
   ONCE: 'một lần cả mùa',

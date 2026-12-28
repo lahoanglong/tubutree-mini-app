@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
 import { getOpenWheel } from './api';
-import { WHEEL_SHARE_VARIANT, wheelPageMetadata, wheelShareText, type OpenWheel } from './wheel-share-meta';
+import { WHEEL_SHARE_VARIANT, wheelPageMetadata, wheelShareText, wheelShareVersion, type OpenWheel } from './wheel-share-meta';
 
 const NOW = Date.parse('2026-12-24T03:00:00Z');
 const prize = (type: string, i: number) => ({ id: `p${i}`, label: `Giải ${i}`, type });
@@ -90,6 +91,13 @@ describe('wheelShareText — chữ 2 phương án', () => {
       expect(wheelShareText(wheel({ themeKey }), 'A').title).toBe('Quay quà cùng Tubu Tree');
       expect(wheelShareText(wheel({ themeKey }), 'B').title).toBe('Vòng quay Tubu Tree: 3 lượt miễn phí');
     }
+  });
+
+  it('mã ảnh gồm cả hình trang trí của mùa: thẻ Tết có hoa thì địa chỉ ảnh khác bản chưa có hoa; thẻ Noel giữ địa chỉ cũ', () => {
+    const plain = (w: OpenWheel) =>
+      createHash('sha256').update(JSON.stringify([wheelShareText(w, WHEEL_SHARE_VARIANT), w.event.themeKey, w.prizes.map((p) => p.type)])).digest('hex').slice(0, 12);
+    for (const themeKey of ['tet', 'tet-am']) expect(wheelShareVersion(wheel({ themeKey }))).not.toBe(plain(wheel({ themeKey })));
+    expect(wheelShareVersion(wheel())).toBe(plain(wheel()));
   });
 
   it('không hứa điều sự kiện không có: lượt chào mừng, quà hiện vật', () => {

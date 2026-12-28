@@ -9,12 +9,15 @@ import {
   wheelLights,
   wheelSlicePath,
 } from '@tubutree/app-core/commerce/wheel-face';
+import { wheelDecor, type DecorShape } from '@tubutree/app-core/commerce/wheel-decor';
 import type { OpenWheel } from '@/lib/wheel-share-meta';
 
 const WHEEL_PX = 500;
 
 /** Tách tiêu đề thành cụm để "Giáng sinh", "Tubu Tree", "3 lượt" không bị ngắt đôi khi xuống dòng (satori đo sai bề rộng khi dùng dấu cách cứng). */
 const titleChunks = (s: string) => s.match(/(?:Giáng sinh|Tubu Tree|\d+ lượt|miễn phí|[^\s:]+):?/g) ?? [s];
+
+const shapes = (list: readonly DecorShape[] = []) => list.map((s, i) => <path key={i} d={s.d} fill={s.fill} transform={s.t} />);
 
 /** Hàm trả thẻ SVG chứ không phải thành phần React: satori báo lỗi khi gặp thành phần bên trong `<svg>`. */
 function glyph(type: OpenWheel['prizes'][number]['type'], r: number) {
@@ -62,6 +65,7 @@ function glyph(type: OpenWheel['prizes'][number]['type'], r: number) {
  */
 export function WheelShareCardImage({ wheel, title, description }: { wheel: OpenWheel; title: string; description: string }) {
   const pal = wheelFacePalette(wheel.event.themeKey);
+  const decor = wheelDecor(wheel.event.themeKey);
   const n = wheel.prizes.length;
   const { imgR } = wheelItemLayout(n);
   return (
@@ -80,11 +84,13 @@ export function WheelShareCardImage({ wheel, title, description }: { wheel: Open
       </div>
       <div style={{ display: 'flex', position: 'relative', width: WHEEL_PX, height: WHEEL_PX }}>
         <svg width={WHEEL_PX} height={WHEEL_PX} viewBox={`${-BOX} ${-BOX} ${BOX * 2} ${BOX * 2}`}>
+          {shapes(decor?.corners)}
           <circle r="166" fill={pal.rim[1]} />
           <circle r="156" fill={pal.stage[2]} />
-          {wheelLights(22, 156).map((l, i) => (
+          {wheelLights(22, 156, !!decor).map((l, i) => (
             <circle key={i} cx={l.x} cy={l.y} r="3.4" fill={l.phase ? pal.lightOff : pal.lightOn} />
           ))}
+          {shapes(decor?.rim)}
           <circle r="144" fill={pal.line} />
           {wheel.prizes.map((p, i) => (
             <g key={p.id}>

@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SFX_CUES } from '../game-hub/sfx';
 import { wheelStopAngle } from './event-wheel';
+import { WHEEL_FACE, wheelFacePalette } from './wheel-face';
 import {
   SPIN_ACCEL,
   animateSpin,
@@ -147,6 +150,20 @@ describe('wheelTheme', () => {
     expect(wheelTheme('')).toBe(WHEEL_THEMES.noel);
   });
 
+  // Khoá mùa mà trang quản trị lưu được, đọc thẳng từ mã máy chủ: thêm khoá mới mà quên khai bộ vẽ thì ca dưới đỏ.
+  const rules = readFileSync(resolve(__dirname, '../../../../apps/api/src/modules/event-wheel/event-wheel.rules.ts'), 'utf8');
+  const serverKeys = [...(/THEME_KEYS = \[([^\]]+)\]/.exec(rules)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1]!);
+  const DRAWN: Record<string, keyof typeof WHEEL_THEMES> = { christmas: 'noel', tet: 'tet-am', 'tet-am': 'tet-am', womens_day: 'noel', custom: 'noel' };
+
+  it('mọi khoá mùa của máy chủ đều đã khai bộ vẽ', () => {
+    expect([...serverKeys].sort()).toEqual(Object.keys(DRAWN).sort());
+  });
+
+  it.each(Object.entries(DRAWN))('khoá "%s" của máy chủ vẽ bộ "%s", mặt vòng và hiệu ứng cùng một mùa', (key, drawn) => {
+    expect(wheelTheme(key)).toBe(WHEEL_THEMES[drawn]);
+    expect(wheelFacePalette(key)).toBe(WHEEL_FACE[drawn]);
+  });
+
   it('pháo giấy dùng đúng màu theme, bay lên từ giữa', () => {
     const bits = confettiBits(WHEEL_THEMES['tet-am'], 360, 600, 20, () => 0.75);
     expect(bits).toHaveLength(20);
@@ -197,6 +214,7 @@ describe('wheelShareCardTitle — tiêu đề thẻ chia sẻ lượt trúng', (
   it('theo theme của sự kiện, tên quà nguyên văn', () => {
     expect(wheelShareCardTitle('Ly tre', 'christmas')).toBe('Mình vừa trúng Ly tre ở Vòng quay Giáng sinh Tubu Tree');
     expect(wheelShareCardTitle('Voucher 20k', 'tet-duong')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Dương lịch Tubu Tree');
+    expect(wheelShareCardTitle('Voucher 20k', 'tet')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Nguyên đán Tubu Tree');
     expect(wheelShareCardTitle('Voucher 20k', 'tet-am')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Nguyên đán Tubu Tree');
   });
 });

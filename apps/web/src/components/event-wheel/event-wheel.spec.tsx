@@ -30,6 +30,7 @@ vi.mock('@/components/login-required', () => ({
   SessionUnavailable: () => null,
 }));
 
+import { TET_BANH, TET_DAO, TET_MAI } from '@tubutree/app-core/commerce/wheel-decor';
 import EventGiftCard from './gift-card';
 import { EventWheelView } from './wheel-view';
 
@@ -77,6 +78,15 @@ async function openWheel(welcome = 0) {
 }
 
 describe('Trang quay quà (web)', () => {
+  it.each([['tet', true], ['tet-am', true], ['christmas', false]])('mùa "%s": mai, đào, bánh chưng quanh vòng = %s', async (themeKey, drawn) => {
+    const s = state();
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, themeKey }, welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    for (const c of [TET_MAI, TET_DAO, TET_BANH]) expect(root.querySelector(`svg path[fill="${c}"]`) !== null).toBe(drawn);
+  });
+
   it('vòng hiện ra thì tạo sẵn âm thanh lúc máy rảnh, khách chạm QUAY không phải chờ tạo', async () => {
     const made = vi.fn();
     vi.stubGlobal(

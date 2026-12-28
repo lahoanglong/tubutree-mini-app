@@ -37,6 +37,7 @@ vi.mock('../components/ui/bottom-sheet', () => ({
     open ? <div role="dialog" aria-label={title}>{children}{description}{footer}</div> : null,
 }));
 
+import { TET_BANH, TET_DAO, TET_MAI } from '@tubutree/app-core/commerce/wheel-decor';
 import EventWheelPage from './event-wheel';
 import NotFoundPage from './not-found';
 
@@ -82,6 +83,14 @@ describe('Trang quay quà (Mini App)', () => {
     render(<EventWheelPage path="/quay-qua" search="?card=2610&utm_campaign=noel" />);
     fireEvent.click(await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }));
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/events/christmas-2026/spin', { platform: 'miniapp', source: 'card-2610', campaign: 'noel', key: expect.any(String) });
+  });
+
+  it.each([['tet', true], ['tet-am', true], ['christmas', false]])('mùa "%s": mai, đào, bánh chưng quanh vòng = %s', async (themeKey, drawn) => {
+    const s = state();
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, themeKey }, welcomeText: '' });
+    const { container } = render(<EventWheelPage path="/quay-qua" />);
+    await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
+    for (const c of [TET_MAI, TET_DAO, TET_BANH]) expect(container.querySelector(`svg path[fill="${c}"]`) !== null).toBe(drawn);
   });
 
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {
@@ -444,6 +453,13 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
     expect(deg).toBeGreaterThanOrEqual(1800);
     expect(((deg % 360) + 360) % 360).toBeCloseTo(90);
     expect(m.haptic).toHaveBeenCalledWith('success');
+  });
+
+  it('trúng ở mùa Tết: hình rơi là mai, đào, bánh chưng', async () => {
+    const out = winGift();
+    await spinTo({ ...out, state: { ...out.state, event: { ...out.state.event, themeKey: 'tet-am' } } });
+    const bits = [...screen.getByRole('dialog', { name: 'Ly tre' }).querySelectorAll('svg.tubu-confetti')];
+    expect(new Set(bits.map((b) => b.querySelector('path')!.getAttribute('fill')))).toEqual(new Set([TET_MAI, TET_DAO, TET_BANH]));
   });
 
   it('trúng quà hiện vật: bảng có ảnh sản phẩm thật, nút chính Xem giỏ hàng, nút Chia sẻ mở share sheet Zalo với link mời WEB có mã của khách (không link Mini App)', async () => {

@@ -1,0 +1,56 @@
+{
+  "note": "Sự kiện này ĐÃ được tạo và bật trên PROD lúc 09:12 ngày 28/12/2026; tệp chỉ để lưu và chạy thử trên DB tạm, đừng chạy lại. Quà và trọng số chép từ giang-sinh-xanh-2026; số suất và trần điểm là phần còn lại lúc đó (Pineboo 500ml còn 29 trên 30, điểm còn 9.998.500 trên 10.000.000).",
+  "event": {
+    "slug": "tet-xanh-2027",
+    "title": "Tết Xanh",
+    "themeKey": "tet-am",
+    "startsAt": "2026-12-28T09:00:00+07:00",
+    "endsAt": "2027-02-08T23:59:00+07:00",
+    "freeshipThresholdVnd": 199000,
+    "giftClaimExpireDays": 7,
+    "maxPhysicalGiftsPerUser": 1,
+    "config": {
+      "color": null,
+      "milestones": [],
+      "pointsTotalCap": 9998500,
+      "pointsPerUserCap": 26000,
+      "dailyPacing": true,
+      "requireZalo": true,
+      "tiers": { "loyalOrders": 3, "loyalWindowDays": 180, "loyalSpendVnd": 1000000 },
+      "rules": [
+        "Đăng nhập bằng Zalo để nhận 3 lượt quay, không cần số điện thoại. Điểm danh mỗi ngày được thêm 1 lượt. Chương trình từ 28/12/2026 đến hết 08/02/2027.",
+        "Mỗi tài khoản Zalo và mỗi số điện thoại nhận hàng được tối đa 1 quà hiện vật. Quà mỗi ngày có hạn, hết quà thì lượt quay ra Chúc may mắn lần sau.",
+        "Quà hiện vật được thêm vào giỏ và giữ 7 ngày, giao cùng đơn với giá 0đ. Quá 7 ngày quà tự huỷ.",
+        "Đơn từ {nguong} được miễn phí giao (quà tặng không tính vào mức này). Đơn chỉ có quà: phí giao {phi}.",
+        "Điểm Xanh cộng ngay vào tài khoản, dùng trừ tiền ở lần mua tới."
+      ]
+    }
+  },
+  "prizes": [
+    { "label": "Nước giặt cho bé Pineboo 2,1L", "shortLabel": "Pineboo/2,1L", "type": "PHYSICAL_GIFT", "productId": "cmvn81nu1000c65jf47rltd22", "variationId": "cmvn81nu3000e65jfo9t7j1f8", "totalQuota": 10, "weight": 1, "sortOrder": 10 },
+    { "label": "Nước giặt cho bé Pineboo 500ml", "shortLabel": "Pineboo/500ml", "type": "PHYSICAL_GIFT", "productId": "cmvn81nu8000f65jf1nqt0son", "variationId": "cmvn81nua000h65jfjkjx7fb3", "totalQuota": 29, "weight": 3, "sortOrder": 20 },
+    { "label": "Xịt thơm hương Xuân Fuwa3e 300ml", "shortLabel": "Xịt thơm/Fuwa3e", "type": "PHYSICAL_GIFT", "productId": "cmvn81nv5000u65jfwfcw3i7s", "variationId": "cmvn81nv8000w65jfms5ulu3h", "totalQuota": 20, "weight": 2, "sortOrder": 30 },
+    { "label": "Dầu gội Fuselab 500g, Hoa cam", "shortLabel": "Dầu gội/Fuselab", "type": "PHYSICAL_GIFT", "productId": "cmx330rm1018eb4t3bncqa03o", "variationId": "cmx330rm8018ib4t3fzktg0ar", "totalQuota": 10, "weight": 1, "sortOrder": 40 },
+    { "label": "Dầu xả Fuselab 500g, Hoa cam", "shortLabel": "Dầu xả/Fuselab", "type": "PHYSICAL_GIFT", "productId": "cmx330rlm0189b4t33ejx6ull", "variationId": "cmx330rlv018db4t3g7sx9ex1", "totalQuota": 10, "weight": 1, "sortOrder": 50 },
+    { "label": "Dầu gội thảo dược PƠ LANG 300g", "shortLabel": "Dầu gội/Pơ Lang", "type": "PHYSICAL_GIFT", "productId": "cmvn81ogm006s65jfyibu07rv", "variationId": "cmvn81ogo006u65jfm9djsbw6", "totalQuota": 10, "weight": 1, "sortOrder": 60 },
+    { "label": "Sữa rửa mặt tạo bọt PƠ LANG 150ml", "shortLabel": "Rửa mặt/Pơ Lang", "type": "PHYSICAL_GIFT", "productId": "cmvn81oh4007265jfjzu76diy", "variationId": "cmvn81oh7007465jfgabqnt73", "totalQuota": 10, "weight": 1, "sortOrder": 70 },
+    { "label": "Nước tẩy trang PƠ LANG 300ml", "shortLabel": "Tẩy trang/Pơ Lang", "type": "PHYSICAL_GIFT", "productId": "cmvn81ogf006p65jfkfofmdyh", "variationId": "cmvn81ogi006r65jflyflhhhi", "totalQuota": 10, "weight": 1, "sortOrder": 80 },
+    { "label": "2.000 Điểm Xanh", "type": "POINTS", "pointsAmount": 2000, "weight": 30, "sortOrder": 90 },
+    { "label": "500 Điểm Xanh", "type": "POINTS", "pointsAmount": 500, "weight": 39, "sortOrder": 100 },
+    { "label": "Chúc may mắn lần sau", "type": "NONE", "weight": 20, "sortOrder": 110 }
+  ],
+  "missions": [
+    { "code": "LOGIN_BONUS", "title": "Lượt quay chào mừng", "ticketsReward": 3, "maxCompletions": 1, "sortOrder": 0, "isActive": true },
+    { "code": "FOLLOW_SHOPEE_TUBUTREE", "title": "Follow Shopee Tubu Tree", "url": "https://s.shopee.vn/5pzakfZnXC", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 10, "isActive": true },
+    { "code": "FOLLOW_SHOPEE_FUWA3E_TQ", "title": "Follow Shopee Fuwa3e Official (Toàn Quốc)", "url": "https://s.shopee.vn/AKS0423NoB", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 20, "isActive": true },
+    { "code": "FOLLOW_TIKTOK_TUBUTREE", "title": "Follow TikTok Tubu Tree", "url": "https://www.tiktok.com/@tubutree.com", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 60, "isActive": true },
+    { "code": "FOLLOW_TIKTOK_FUWA3E", "title": "Follow TikTok Fuwa3e", "url": "https://www.tiktok.com/@fuwa3e.com", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 70, "isActive": true },
+    { "code": "FOLLOW_FACEBOOK_TUBUTREE", "title": "Follow Fanpage Facebook Tubu Tree", "url": "https://www.facebook.com/tubutree", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 80, "isActive": true },
+    { "code": "FOLLOW_YOUTUBE_TUBUTREE", "title": "Subscribe YouTube Tubu Tree", "url": "https://www.youtube.com/@tubu_tree", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 110, "isActive": true },
+    { "code": "FOLLOW_LAZADA_TUBUTREE", "title": "Follow Lazada Tubu Tree", "url": "https://www.lazada.vn/shop/tubu-tree", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 120, "isActive": true },
+    { "code": "FOLLOW_LAZADA_FUWA3E", "title": "Follow Lazada Fuwa3e Vietnam", "url": "https://s.lazada.vn/s.WHi7I", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 130, "isActive": true },
+    { "code": "FOLLOW_INSTAGRAM_TUBUTREE", "title": "Follow Instagram Tubu Tree", "url": "https://www.instagram.com/tubutree", "ticketsReward": 1, "maxCompletions": 1, "sortOrder": 140, "isActive": true },
+    { "code": "DAILY_CHECKIN", "title": "Điểm danh mỗi ngày", "ticketsReward": 1, "maxCompletions": 40, "sortOrder": 170, "isActive": true }
+  ],
+  "deactivateOtherMissions": true
+}

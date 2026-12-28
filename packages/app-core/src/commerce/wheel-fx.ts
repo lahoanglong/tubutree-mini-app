@@ -3,15 +3,16 @@
  * Âm thanh dùng bộ phát chung `game-hub/sfx` (cue `tick`, `win`): một công tắc tắt tiếng cho cả app. Kiểu DOM viết dạng cấu trúc tối thiểu như `PosterCtx` để app-core không phụ thuộc thư viện DOM và spec chạy bằng bản giả.
  */
 import { posterUrl, PUBLIC_WEB_ORIGIN } from './share-poster-link';
+import { TET_BANH, TET_DAO, TET_LAT, TET_MAI, TET_PISTIL, wheelThemeKey, type WheelThemeKey } from './wheel-decor';
 
-export type WheelThemeKey = 'noel' | 'tet-duong' | 'tet-am';
+export type { WheelThemeKey } from './wheel-decor';
 
 export interface WheelTheme {
   key: WheelThemeKey;
   /** Màu pháo giấy và chấm trang trí trên ảnh chia sẻ. */
   confetti: readonly string[];
-  /** Dáng hạt: tuyết tròn (Noel), giấy chữ nhật (Tết Dương), cánh mai (Tết Âm). */
-  shape: 'snow' | 'paper' | 'petal';
+  /** Dáng hạt: tuyết tròn (Noel), giấy chữ nhật (Tết Dương), hoa mai, hoa đào và bánh chưng theo màu hạt (Tết Âm). */
+  shape: 'snow' | 'paper' | 'tet';
   /** Hai màu nền chuyển của ảnh chia sẻ, trên xuống dưới. */
   bg: readonly [string, string];
 }
@@ -31,18 +32,14 @@ export const WHEEL_THEMES: Record<WheelThemeKey, WheelTheme> = {
   },
   'tet-am': {
     key: 'tet-am',
-    confetti: ['#FFC300', '#FFD60A', '#E63946', '#FFFFFF', '#F77F00'],
-    shape: 'petal',
+    confetti: [TET_DAO, TET_BANH, TET_MAI],
+    shape: 'tet',
     bg: ['#8D0801', '#D62828'],
   },
 };
 
-/** `themeKey` của sự kiện (máy chủ lưu chuỗi tự do: `christmas`, `noel`, `tet-duong`, `tet-am`...) ra theme vẽ; chuỗi lạ dùng Noel. */
 export function wheelTheme(themeKey: string | null | undefined): WheelTheme {
-  const k = (themeKey ?? '').toLowerCase();
-  if (/tet-?am|lunar|nguyen-?dan/.test(k)) return WHEEL_THEMES['tet-am'];
-  if (/tet-?duong|new-?year/.test(k)) return WHEEL_THEMES['tet-duong'];
-  return WHEEL_THEMES.noel;
+  return WHEEL_THEMES[wheelThemeKey(themeKey)];
 }
 
 /** Phần đầu (theo thời gian) vòng quay tăng tốc; phần còn lại chậm dần. */
@@ -193,11 +190,31 @@ export function drawConfettiBit(
   ctx.translate(b.x, b.y);
   ctx.rotate(b.r);
   ctx.fillStyle = b.color;
-  if (shape === 'paper') ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
-  else {
+  const oval = (x: number, y: number, rx: number, ry: number, rot: number) => {
     ctx.beginPath();
-    ctx.ellipse(0, 0, b.size / 2, shape === 'petal' ? b.size / 4 : b.size / 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
     ctx.fill();
+  };
+  if (shape === 'paper') ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
+  else if (shape === 'snow') oval(0, 0, b.size / 2, b.size / 2, 0);
+  else {
+    // Hoa và bánh cần to hơn hạt tròn mới nhận ra hình.
+    const r = b.size;
+    if (b.color === TET_BANH) {
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.fillStyle = TET_LAT;
+      for (const at of [-0.42, 0.28]) {
+        ctx.fillRect(r * at, -r, r * 0.14, r * 2);
+        ctx.fillRect(-r, r * at, r * 2, r * 0.14);
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 2 * Math.PI) / 5;
+        oval(Math.sin(a) * r * 0.58, -Math.cos(a) * r * 0.58, r * 0.4, r * 0.46, a);
+      }
+      ctx.fillStyle = b.color === TET_DAO ? TET_PISTIL.dao : TET_PISTIL.mai;
+      oval(0, 0, r * 0.22, r * 0.22, 0);
+    }
   }
   ctx.restore();
 }

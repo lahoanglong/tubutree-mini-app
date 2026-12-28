@@ -31,9 +31,9 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('/quay-qua/anh-chia-se', () => {
-  it('đang mở: PNG 1200x630 dựng theo sự kiện, dưới 300 KB, khác ảnh mặc định', async () => {
+  it.each(['christmas', 'tet', 'tet-am'])('đang mở, mùa "%s": PNG 1200x630 dựng theo sự kiện, dưới 300 KB, khác ảnh mặc định', async (themeKey) => {
     const { GET } = await import('./anh-chia-se/route');
-    mocks.getOpenWheel.mockResolvedValue(WHEEL);
+    mocks.getOpenWheel.mockResolvedValue({ ...WHEEL, event: { ...WHEEL.event, themeKey } });
     const res = await GET();
     const png = await bytesOf(res);
     expect(res.status).toBe(200);
@@ -42,6 +42,7 @@ describe('/quay-qua/anh-chia-se', () => {
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
     expect(png.length).toBeLessThan(300_000);
     expect(png.equals(DEFAULT_PNG)).toBe(false);
+    expect(console.error).not.toHaveBeenCalled();
   }, 30_000);
 
   it('đã đóng hoặc API lỗi: ảnh mặc định, mã 200', async () => {
