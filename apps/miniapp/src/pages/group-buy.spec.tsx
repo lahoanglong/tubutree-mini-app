@@ -186,10 +186,10 @@ describe('GroupBuyPage — hành vi giữ nguyên khi chuyển DS v2', () => {
     expect((solo as HTMLElement).style.textDecoration).not.toContain('line-through');
   });
 
-  it('chưa đăng nhập: nút "Đăng nhập để tham gia" gọi login, không gửi yêu cầu tham gia, kể cả nhóm đã joined', async () => {
+  it('chưa đăng nhập: chạm "Tham gia" trên danh sách gọi login, không gửi yêu cầu tham gia, kể cả nhóm đã joined', async () => {
     mocks.auth.status = 'anonymous';
     renderPage();
-    const buttons = await screen.findAllByRole('button', { name: 'Đăng nhập để tham gia' });
+    const buttons = await screen.findAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ });
     expect(buttons).toHaveLength(2);
     expect(buttons[1]).not.toBeDisabled();
     fireEvent.click(buttons[0]!);
@@ -202,7 +202,7 @@ describe('GroupBuyPage — hành vi giữ nguyên khi chuyển DS v2', () => {
     let done!: () => void;
     mocks.login.mockReturnValue(new Promise<void>((r) => (done = r)));
     renderPage();
-    const btn = (await screen.findAllByRole('button', { name: 'Đăng nhập để tham gia' }))[0]!;
+    const btn = (await screen.findAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ }))[0]!;
     fireEvent.click(btn);
     fireEvent.click(btn);
     expect(mocks.joinGroupBuy).not.toHaveBeenCalled();
@@ -219,7 +219,7 @@ describe('GroupBuyPage — hành vi giữ nguyên khi chuyển DS v2', () => {
     let done!: () => void;
     mocks.login.mockReturnValue(new Promise<void>((r) => (done = r)));
     renderPage();
-    const btns = await screen.findAllByRole('button', { name: 'Đăng nhập để tham gia' });
+    const btns = await screen.findAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ });
     fireEvent.click(btns[0]!);
     fireEvent.click(btns[1]!);
     mocks.auth.status = 'authenticated';
@@ -236,7 +236,7 @@ describe('GroupBuyPage — hành vi giữ nguyên khi chuyển DS v2', () => {
     let done!: () => void;
     mocks.login.mockReturnValue(new Promise<void>((r) => (done = r)));
     renderPage();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Đăng nhập để tham gia' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ }))[0]!);
     mocks.auth.status = 'idle';
     done();
     await new Promise((r) => setTimeout(r, 20));
@@ -247,7 +247,7 @@ describe('GroupBuyPage — hành vi giữ nguyên khi chuyển DS v2', () => {
     mocks.auth.status = 'idle';
     mocks.auth.error = 'Tài khoản đã bị khoá. Liên hệ Tubu Tree để được hỗ trợ.';
     renderPage();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Đăng nhập để tham gia' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ }))[0]!);
     await waitFor(() =>
       expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Tài khoản đã bị khoá. Liên hệ Tubu Tree để được hỗ trợ.', type: 'error' }),
     );
@@ -257,7 +257,7 @@ describe('GroupBuyPage — hành vi giữ nguyên khi chuyển DS v2', () => {
   it('khách thường bấm "Đăng nhập để tham gia": không có thanh báo lỗi', async () => {
     mocks.auth.status = 'idle';
     renderPage();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Đăng nhập để tham gia' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ }))[0]!);
     await waitFor(() => expect(mocks.login).toHaveBeenCalledTimes(1));
     expect(mocks.openSnackbar).not.toHaveBeenCalled();
   });
@@ -441,7 +441,7 @@ describe('GroupBuyPage — nhóm của mình và mời bạn (ENGAGE-9)', () => 
     expect(await screen.findByText('Bạn được mời vào nhóm này')).toBeInTheDocument();
     expect(mocks.getGroupBuy).toHaveBeenCalledWith('b');
     expect(screen.getAllByText('Sản phẩm b')).toHaveLength(1);
-    const buttons = screen.getAllByRole('button', { name: 'Đăng nhập để tham gia' });
+    const buttons = screen.getAllByRole('button', { name: /^(Đăng nhập để tham gia|Tham gia mua chung)/ });
     fireEvent.click(buttons[0]!);
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(mocks.joinGroupBuy).not.toHaveBeenCalled();
@@ -964,6 +964,22 @@ describe('GroupBuyPage — lối thoát nhanh vào Giỏ (W163)', () => {
 });
 
 describe('GroupBuyPage — kệ Mở nhóm Mua chung mới (W173)', () => {
+  it('khách chưa đăng nhập: cả màn một nút Đăng nhập (thẻ mời chung), món mở nhóm không kèm nút', async () => {
+    mocks.auth.status = 'idle';
+    mocks.listGroupBuys.mockResolvedValue([]);
+    mocks.fetchGroupBuyStarterProducts.mockResolvedValue([
+      { id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true },
+      { id: 'p2', slug: 'p2', name: 'Món hai', thumbnail: null, basePrice: 20_000, salePrice: null, inStock: true },
+    ]);
+    renderPage();
+    expect(await screen.findByText('Món hai')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mở nhóm ngay/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Đăng nhập/ }).map((b) => b.textContent)).toEqual(['Đăng nhập']);
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await waitFor(() => expect(mocks.login).toHaveBeenCalledTimes(1));
+    mocks.auth.status = 'authenticated';
+  });
+
   it('danh sách trống vẫn hiện kệ Mở nhóm Mua chung mới và bấm Mở nhóm ngay tạo phòng 1 chạm', async () => {
     mocks.listGroupBuys.mockResolvedValue([]);
     mocks.fetchGroupBuyStarterProducts.mockResolvedValue([

@@ -212,7 +212,7 @@ function OffersContent() {
     panel = (
       <>
         <Suspense fallback={<Skeleton height={120} radius="var(--radius-card)" />}>
-          <RewardsView />
+          <RewardsView embedded />
         </Suspense>
         {authed && (
           <section aria-label={homeCopy.offers.pointsTitle}>

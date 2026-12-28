@@ -94,7 +94,6 @@ vi.mock('../services/account-api', () => ({
 }));
 
 import GamePage from './game';
-import { vi as viText } from '../i18n/vi';
 import { viGame } from '../i18n/vi-game';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 
@@ -187,7 +186,7 @@ describe('GamePage — trạng thái trang', () => {
   it('đang khôi phục phiên: không hiện cổng đăng nhập, không hiện hành động, không tải hồ sơ', async () => {
     mocks.auth.status = 'loading';
     renderPage();
-    expect(screen.queryByRole('button', { name: viText.auth.loginCta })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đăng nhập' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Điểm danh$/ })).not.toBeInTheDocument();
     expect(mocks.api.getGameProfile).not.toHaveBeenCalled();
   });
@@ -196,7 +195,7 @@ describe('GamePage — trạng thái trang', () => {
     mocks.auth.status = 'unauthenticated';
     renderPage();
     expect(screen.getByText(gameNewbieCopy.loginToView)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: viText.auth.loginCta }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /^Điểm danh$/ })).not.toBeInTheDocument();
     expect(mocks.api.getGameProfile).not.toHaveBeenCalled();
@@ -212,7 +211,7 @@ describe('GamePage — trạng thái trang', () => {
     });
     renderPage();
     expect(screen.getByText('Tài khoản đã bị khoá.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: viText.auth.loginCta }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Tài khoản đã bị khoá đến 05/11.', type: 'error' }));
     expect(mocks.login).toHaveBeenCalledTimes(1);
     expect(mocks.api.getGameProfile).not.toHaveBeenCalled();
@@ -224,7 +223,7 @@ describe('GamePage — trạng thái trang', () => {
       mocks.auth = { status: 'error', error: ERROR_NETWORK };
     });
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: viText.auth.loginCta }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     await waitFor(() => expect(mocks.login).toHaveBeenCalledTimes(1));
     await act(async () => {});
     expect(mocks.openSnackbar).not.toHaveBeenCalled();

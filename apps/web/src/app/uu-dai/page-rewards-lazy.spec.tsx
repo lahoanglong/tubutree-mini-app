@@ -30,7 +30,7 @@ vi.mock('next/navigation', async () => {
 vi.mock('@/components/rewards/rewards-view', async () => {
   const { createElement } = await import('react');
   state.loads += 1;
-  return { RewardsView: () => createElement('div', { 'data-testid': 'rewards-view' }, 'Kho quà') };
+  return { RewardsView: ({ embedded }: { embedded?: boolean }) => createElement('div', { 'data-testid': 'rewards-view', 'data-embedded': String(Boolean(embedded)) }, 'Kho quà') };
 });
 vi.mock('@/lib/core-http', () => ({
   coreHttp: { get: async (path: string) => (path === '/config/public' ? { waste: { enabled: false } } : []), post: async () => ({}) },
@@ -63,7 +63,8 @@ describe('/uu-dai — tab Đổi quà nạp lười', () => {
     expect(c.querySelector('[data-testid="rewards-view"]')).toBeNull();
     await open('Đổi quà');
     expect(state.loads).toBe(1);
-    expect(c.querySelector('[data-testid="rewards-view"]')).not.toBeNull();
+    // Đã có hàng tab của Ưu đãi: Kho quà nhúng phải lọc loại quà bằng chip, không chồng thêm hàng tab.
+    expect(c.querySelector('[data-testid="rewards-view"]')!.getAttribute('data-embedded')).toBe('true');
     await open('Săn mã');
     await open('Đổi quà');
     expect(state.loads).toBe(1);
