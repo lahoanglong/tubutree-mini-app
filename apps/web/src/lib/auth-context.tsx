@@ -29,6 +29,8 @@ import { clearGuestDraft } from './guest-checkout/draft';
 import { forgetRecipient, readSavedRecipient } from './guest-checkout/saved-recipient';
 import { peekReturnTo, rememberReturnTo } from './return-to';
 import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt } from './zalo-oauth-attempt';
+import { createZaloOAuthRequest, ZALO_APP_ID, type ZaloOAuthRequest } from './zalo-oauth-request';
+import { flushWithBeacon } from './analytics';
 import { trackZaloLogin } from './zalo-login-track';
 import { clearZaloLinkIntent, markZaloLinkIntent, ZALO_LINK_SIGNED_OUT } from './zalo-link-intent';
 import type { PhoneLinkOutcome, PhoneLinkVerifyBody } from '@tubutree/app-core/api/phone-otp';
@@ -84,6 +86,11 @@ export interface AuthState {
    */
   zaloLoginConfigured: boolean;
   startZaloLogin: () => Promise<void>;
+  /**
+   * Khách chạm vào liên kết Zalo đã tính sẵn (`createZaloOAuthRequest`): ghi lượt, đồng bộ trong cú chạm, rồi để chính liên kết đưa đi.
+   * false: chạm đúp, người gọi chặn liên kết. Ném lỗi (lời cho khách) khi mất mạng hoặc trình duyệt không cho lưu.
+   */
+  openZaloLogin: (req: ZaloOAuthRequest) => boolean;
   handleCallback: (code: string, state: string | null) => Promise<void>;
   /** Tài khoản Email bấm "Xác minh bằng Zalo": đi vòng Zalo OAuth như đăng nhập, xong quay lại `returnTo`. */
   startZaloLink: (returnTo: string) => Promise<void>;
@@ -105,28 +112,8 @@ export interface AuthState {
 }
 
 
-const ZALO_APP_ID = process.env.NEXT_PUBLIC_ZALO_APP_ID ?? '';
 /** Trong khoảng này một cú chạm thứ hai không mở thêm trang Zalo; dài hơn thì khách được bấm lại (trang Zalo không mở nổi). */
 const ZALO_REOPEN_MS = 4_000;
-// CSRF/replay guard cho luồng OAuth: state ngẫu nhiên theo lượt, đối chiếu lại ở callback
-// (trước đây hard-code "state=tubu" và callback không đọc lại — không chặn được login CSRF:
-// kẻ tấn công dùng code Zalo của chính họ dụ nạn nhân mở link callback để bị đăng nhập
-// nhầm vào tài khoản kẻ tấn công).
-
-function randomString(len: number): string {
-  const arr = new Uint8Array(len);
-  crypto.getRandomValues(arr);
-  return Array.from(arr, (b) => ('0' + b.toString(16)).slice(-2)).join('');
-}
-
-async function sha256Base64Url(input: string): Promise<string> {
-  const data = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  const bytes = new Uint8Array(digest);
-  let bin = '';
-  bytes.forEach((b) => (bin += String.fromCharCode(b)));
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
@@ -216,43 +203,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [initialized, status, user, restore]);
 
   const zaloOpenedAt = useRef(0);
-  const goToZaloOAuth = useCallback(async (link: string | null) => {
-    if (!ZALO_APP_ID) {
-      console.error('Thiếu NEXT_PUBLIC_ZALO_APP_ID: chưa thể đăng nhập bằng Zalo.');
-      throw new Error('Đăng nhập Zalo đang tạm ngưng. Bạn chọn cách đăng nhập khác nhé.');
+  const leaveForZalo = useCallback((req: ZaloOAuthRequest, link: string | null): boolean => {
+    if (Date.now() - zaloOpenedAt.current < ZALO_REOPEN_MS) return false;
+    if (navigator.onLine === false) throw new Error('Máy đang mất mạng. Bạn kiểm tra kết nối rồi bấm lại nhé.');
+    if (!saveZaloAttempt({ state: req.state, verifier: req.verifier, to: peekReturnTo(), link })) {
+      throw new Error('Trình duyệt đang chặn lưu dữ liệu nên chưa đăng nhập bằng Zalo được. Bạn chọn cách đăng nhập khác nhé.');
     }
-    if (Date.now() - zaloOpenedAt.current < ZALO_REOPEN_MS) return;
     zaloOpenedAt.current = Date.now();
-    const release = () => {
-      zaloOpenedAt.current = 0;
-    };
-    const verifier = randomString(48);
-    const state = randomString(16);
-    let challenge: string;
-    try {
-      challenge = await sha256Base64Url(verifier);
-      if (!saveZaloAttempt({ state, verifier, to: peekReturnTo(), link })) {
-        throw new Error('Trình duyệt đang chặn lưu dữ liệu nên chưa đăng nhập bằng Zalo được. Bạn chọn cách đăng nhập khác nhé.');
-      }
-    } catch (e) {
-      release();
-      throw e;
-    }
     // Đã rời trang: khách bấm lùi về (trang dựng lại từ bộ nhớ đệm) thì bấm được ngay, không vướng khoảng chặn chạm đúp.
-    window.addEventListener('pagehide', release, { once: true });
+    window.addEventListener('pagehide', () => (zaloOpenedAt.current = 0), { once: true });
     trackZaloLogin('start', { link: link !== null, to: peekReturnTo() });
-    const redirectUri = `${window.location.origin}/dang-nhap/callback`;
-    const url =
-      `https://oauth.zaloapp.com/v4/permission?app_id=${encodeURIComponent(ZALO_APP_ID)}` +
-      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-      `&code_challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}`;
-    window.location.href = url;
+    // Gửi ngay: máy có thể nhảy sang app Zalo rồi dọn trình duyệt chạy nền trước khi trang kịp có `pagehide`.
+    flushWithBeacon();
+    return true;
   }, []);
+
+  const goToZaloOAuth = useCallback(async (link: string | null) => {
+    const req = await createZaloOAuthRequest();
+    if (leaveForZalo(req, link)) window.location.href = req.url;
+  }, [leaveForZalo]);
 
   const startZaloLogin = useCallback(async () => {
     clearZaloLinkIntent();
     await goToZaloOAuth(null);
   }, [goToZaloOAuth]);
+
+  const openZaloLogin = useCallback((req: ZaloOAuthRequest) => {
+    clearZaloLinkIntent();
+    return leaveForZalo(req, null);
+  }, [leaveForZalo]);
 
   const startZaloLink = useCallback(
     async (returnTo: string) => {
@@ -395,6 +374,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         retrySession,
         zaloLoginConfigured: !!ZALO_APP_ID,
         startZaloLogin,
+        openZaloLogin,
         handleCallback,
         startZaloLink,
         completeZaloLink,

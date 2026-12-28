@@ -25,6 +25,7 @@ import {
   type ScanShopStep,
   type ZaloLoginFailReason,
   type ZaloLoginStep,
+  type ZaloOpenVia,
 } from '@tubutree/shared-types';
 import { isSellerLink } from '../../common/attribution';
 import { NOEL_ORNAMENT_SLOTS } from './noel-metrics-window';
@@ -48,6 +49,7 @@ export const SCAN_SHOP_STEPS = ['shelf', 'add', 'order'] as const satisfies read
 // Vòng đăng nhập Zalo trên web. Không có mảng này ở shared-types vì lý do trên.
 export const ZALO_LOGIN_STEPS = ['start', 'ok', 'error', 'back'] as const satisfies readonly ZaloLoginStep[];
 export const ZALO_LOGIN_FAIL_REASONS = ['denied', 'not_approved', 'zalo', 'no_code', 'state', 'exchange', 'network'] as const satisfies readonly ZaloLoginFailReason[];
+export const ZALO_OPEN_VIAS = ['zalo', 'desktop', 'app', 'no_app'] as const satisfies readonly ZaloOpenVia[];
 
 type Rule = (v: unknown) => boolean;
 
@@ -148,7 +150,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   login_started: { props: { from: ROUTE }, required: ['from'] },
   login_completed: { props: { from: ROUTE }, required: ['from'] },
   zalo_login: {
-    props: { step: oneOf(ZALO_LOGIN_STEPS), flow: oneOf(['login', 'link']), webview: bool, from: ROUTE, reason: oneOf(ZALO_LOGIN_FAIL_REASONS) },
+    props: { step: oneOf(ZALO_LOGIN_STEPS), flow: oneOf(['login', 'link']), webview: bool, via: oneOf(ZALO_OPEN_VIAS), from: ROUTE, reason: oneOf(ZALO_LOGIN_FAIL_REASONS) },
     required: ['step', 'flow', 'webview', 'from'],
   },
   review_started: { props: { orderAgeDays: AGE_DAYS }, required: ['orderAgeDays'] },

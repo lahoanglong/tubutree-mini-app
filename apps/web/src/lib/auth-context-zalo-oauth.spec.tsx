@@ -15,12 +15,14 @@ const APP_ID = '565779011239360460';
 const MINIAPP_ID = '2070857098114207963';
 
 // ZALO_APP_ID được đọc một lần lúc nạp module, nên mỗi ca nạp lại auth-context sau khi đặt env.
-async function startLogin(run: (start: () => Promise<void>) => Promise<void> = (start) => start()) {
+type Open = (req: { state: string; verifier: string; url: string }) => boolean;
+async function startLogin(run: (start: () => Promise<void>, open: Open) => Promise<void> = (start) => start()) {
   vi.resetModules();
   const { AuthProvider, useAuth } = await import('./auth-context');
   let start: () => Promise<void> = async () => {};
+  let open: Open = () => false;
   function Grab() {
-    start = useAuth().startZaloLogin;
+    ({ startZaloLogin: start, openZaloLogin: open } = useAuth());
     return null;
   }
   const host = document.createElement('div');
@@ -48,7 +50,7 @@ async function startLogin(run: (start: () => Promise<void>) => Promise<void> = (
   });
   try {
     await act(async () => {
-      await run(start);
+      await run(start, open);
     });
   } finally {
     Object.defineProperty(window, 'location', { configurable: true, value: original });
@@ -87,6 +89,39 @@ describe('startZaloLogin dùng App ID của Zalo App', () => {
     });
     expect(attempts()).toHaveLength(2);
     expect(new URL(opened).searchParams.get('state')).toBe(attempts()[1]!.state);
+  });
+
+  it('địa chỉ tính sẵn: ghi lượt ngay trong cú chạm (đồng bộ) và để liên kết tự đi; chạm lại cùng địa chỉ không ghi thêm dòng', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    localStorage.clear();
+    sessionStorage.setItem('tubu_return_to', '/quay-qua');
+    const href = await startLogin(async (_start, open) => {
+      const { createZaloOAuthRequest } = await import('./zalo-oauth-request');
+      const req = await createZaloOAuthRequest();
+      expect(open(req)).toBe(true);
+      expect(open(req)).toBe(false);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(open(req)).toBe(true);
+      const list = JSON.parse(localStorage.getItem('tubu_zalo_attempts') ?? '[]') as { state: string }[];
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({ state: req.state, verifier: req.verifier, to: '/quay-qua', link: null });
+      expect(new URL(req.url).searchParams.get('state')).toBe(req.state);
+    });
+    expect(href).toBe('');
+  });
+
+  it('mất mạng: không rời trang, không ghi lượt; có mạng lại thì bấm được ngay', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    localStorage.clear();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const href = await startLogin(async (start) => {
+      await expect(start()).rejects.toThrow('Máy đang mất mạng. Bạn kiểm tra kết nối rồi bấm lại nhé.');
+      expect(localStorage.getItem('tubu_zalo_attempts')).toBeNull();
+      online.mockReturnValue(true);
+      await start();
+    });
+    online.mockRestore();
+    expect(href).toContain('oauth.zaloapp.com');
   });
 
   it('chỉ có ID Mini App, thiếu App ID: không chuyển trang (không dùng ID Mini App thay thế)', async () => {

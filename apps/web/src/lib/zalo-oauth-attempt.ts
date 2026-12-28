@@ -67,7 +67,7 @@ function write(list: ZaloAttempt[]): boolean {
 }
 
 export function saveZaloAttempt(a: Pick<ZaloAttempt, 'state' | 'verifier' | 'to' | 'link'>): boolean {
-  return write([...read(), { ...a, at: Date.now() }]);
+  return write([...read().filter((x) => x.state !== a.state), { ...a, at: Date.now() }]);
 }
 
 export function findZaloAttempt(state: string | null): ZaloAttempt | null {

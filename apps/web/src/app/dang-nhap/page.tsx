@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -16,11 +16,12 @@ import { DEFAULT_SUPPORT, getPublicSupport } from '@/lib/api';
 import { loginFailureMessage, ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/login-errors';
 import { zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
 import { openLoginIntent, type LoginIntentKind } from '@/lib/login-intent';
-import { rememberReturnTo, safeReturnPath } from '@/lib/return-to';
+import { loginHref, rememberReturnTo, safeReturnPath } from '@/lib/return-to';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 import { markZaloBackSeen, pendingZaloLogin } from '@/lib/zalo-oauth-attempt';
 import { trackZaloLogin } from '@/lib/zalo-login-track';
-import { SHOW_IN_ZALO_WEBVIEW } from '@/lib/zalo-webview';
+import { createZaloOAuthRequest, type ZaloOAuthRequest } from '@/lib/zalo-oauth-request';
+import { useZaloOpenVia, ZaloAppHint, ZaloNoAppNotice } from '@/components/zalo-app-hint';
 import { ui } from '@/lib/guest-ui';
 import { formatPhoneDisplay } from '@/lib/phone-display';
 import { miniAppLink } from '@/lib/zalo-mini-app';
@@ -69,7 +70,13 @@ function LoginInner() {
     setReason(intent ? REASON[intent.kind] : null);
   }, [returnTo]);
   const zaloDown = zaloPending || zaloRemembered;
-  const { status, startZaloLogin, startGoogleLogin, zaloLoginConfigured } = useAuth();
+  const { status, startZaloLogin, openZaloLogin, startGoogleLogin, zaloLoginConfigured } = useAuth();
+  const via = useZaloOpenVia();
+  // Địa chỉ Zalo tính sẵn để nút là liên kết thật. Mỗi lượt một địa chỉ: tính lại khi khách bấm lùi về hoặc khi lượt trước mở quá lâu.
+  const [zaloReq, setZaloReq] = useState<ZaloOAuthRequest | null>(null);
+  const [zaloTurn, setZaloTurn] = useState(0);
+  // Lượt Zalo trước mở quá lâu: giữ hộp "Thử lại" kể cả lúc khách bấm lại, nút không được đổi chỗ dưới tay khách.
+  const [zaloStuck, setZaloStuck] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState<Redirecting>(null);
   const [slow, setSlow] = useState<Redirecting>(null);
@@ -134,12 +141,27 @@ function LoginInner() {
   }, []);
   useEffect(noteUnfinished, [noteUnfinished]);
 
+  useEffect(() => {
+    if (!zaloOk) return;
+    let live = true;
+    // Không tính được (trình duyệt cũ): nút thường vẫn chạy và báo lỗi khi khách bấm.
+    createZaloOAuthRequest().then((r) => live && setZaloReq(r), () => live && setZaloReq(null));
+    return () => {
+      live = false;
+    };
+  }, [zaloOk, zaloTurn]);
+
+  useEffect(() => {
+    if (via === 'no_app') setEmailOpen(true);
+  }, [via]);
+
   // Khách bấm lùi từ trang Zalo/Google về: trình duyệt dựng lại trang từ bộ nhớ đệm, nút không được kẹt ở "Đang chuyển…".
   useEffect(() => {
     const reset = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       setRedirecting(null);
       setSlow(null);
+      setZaloTurn((n) => n + 1);
       noteUnfinished();
     };
     window.addEventListener('pageshow', reset);
@@ -149,7 +171,12 @@ function LoginInner() {
   // Vẫn còn ở đây sau 5 giây: trang kia mở chậm, hoặc Zalo đã mở ở ứng dụng và trả khách về tab khác. Báo và cho bấm lại.
   useEffect(() => {
     if (redirecting === null || slow !== null) return;
-    const t = setTimeout(() => setSlow(redirecting), LOGIN_SLOW_MS);
+    const t = setTimeout(() => {
+      setSlow(redirecting);
+      if (redirecting !== 'zalo') return;
+      setZaloStuck(true);
+      setZaloTurn((n) => n + 1);
+    }, LOGIN_SLOW_MS);
     return () => clearTimeout(t);
   }, [redirecting, slow]);
 
@@ -160,19 +187,64 @@ function LoginInner() {
   };
 
   // Ghi (hoặc xoá) nơi quay lại trước khi rời trang: trang nhận mã đọc lại sau vòng chuyển hướng Zalo/Google.
-  const leaveFor = async (provider: Exclude<Redirecting, null>, go: () => void | Promise<void>) => {
+  const beforeLeave = (provider: Exclude<Redirecting, null>) => {
     trackStart();
     setError(null);
     setSlow(null);
     setRedirecting(provider);
     rememberReturnTo(returnTo);
+  };
+  const leaveFailed = (provider: Exclude<Redirecting, null>, e: unknown) => {
+    console.error(`[dang-nhap] không bắt đầu được đăng nhập ${provider}`, e);
+    setError(loginFailureMessage(e));
+    setRedirecting(null);
+  };
+  const leaveFor = async (provider: Exclude<Redirecting, null>, go: () => void | Promise<void>) => {
+    beforeLeave(provider);
     try {
       await go();
     } catch (e) {
-      console.error(`[dang-nhap] không bắt đầu được đăng nhập ${provider}`, e);
-      setError(loginFailureMessage(e));
-      setRedirecting(null);
+      leaveFailed(provider, e);
     }
+  };
+  const onZaloLink = (e: MouseEvent<HTMLAnchorElement>, req: ZaloOAuthRequest) => {
+    if (busy) return e.preventDefault();
+    beforeLeave('zalo');
+    try {
+      if (!openZaloLogin(req)) e.preventDefault();
+    } catch (err) {
+      e.preventDefault();
+      leaveFailed('zalo', err);
+    }
+  };
+  const zaloButton = (label: string, className: string) => {
+    const text = busy && redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : label;
+    if (!zaloReq) {
+      return (
+        <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={busy} className={className}>
+          {text}
+        </button>
+      );
+    }
+    // Lượt chỉ được ghi khi bấm thường, nên menu nhấn giữ (mở ở tab mới, chép địa chỉ) và chuột giữa bị tắt: địa chỉ mở lối đó quay về sẽ không đăng nhập được.
+    return (
+      <a
+        href={zaloReq.url}
+        role="button"
+        aria-disabled={busy || undefined}
+        onClick={(e) => onZaloLink(e, zaloReq)}
+        onKeyDown={(e) => {
+          if (e.key !== ' ') return;
+          e.preventDefault();
+          e.currentTarget.click();
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        onAuxClick={(e) => e.preventDefault()}
+        className={`${className} [-webkit-touch-callout:none]`}
+      >
+        {text}
+      </a>
+    );
   };
 
   const onEmailLoggedIn = () => trackPurchase('login_completed', { from: routeTemplate(returnTo ?? '/') });
@@ -180,9 +252,8 @@ function LoginInner() {
   // Một nút chính: Email khi có, không thì Zalo, không nữa thì Google.
   const zaloClass = emailOn || zaloDown ? ui.btnSecondary : ui.btnPrimary;
   // Lượt Zalo chưa xong: lời báo mang nút "Thử lại" thay cho nút Zalo thường, để trang luôn chỉ có một nút Zalo.
-  const zaloRetry = zaloOk && (unfinished !== null || slow === 'zalo');
+  const zaloRetry = zaloOk && (unfinished !== null || zaloStuck);
   const zaloShown = zaloOk && !zaloRetry;
-  const zaloHint = <p className={`${SHOW_IN_ZALO_WEBVIEW} text-xs text-stone-600`}>Ở trang Zalo, bạn bấm “Cho phép” một lần rồi chờ vài giây.</p>;
   const googleClass = emailOn || zaloOn ? ui.btnSecondary : ui.btnPrimary;
 
   return (
@@ -231,16 +302,19 @@ function LoginInner() {
               {phoneFirst ? ZALO_UNAVAILABLE_NOTICE_PHONE : ZALO_UNAVAILABLE_NOTICE}
             </p>
           )}
+          {zaloOn && via === 'no_app' && (
+            <div className="mt-5 w-full">
+              <ZaloNoAppNotice via={via} path={loginHref(returnTo)} others={emailOn || googleOn || phoneOn} />
+            </div>
+          )}
           {zaloRetry && (
             <div data-testid="zalo-retry" className="mt-5 flex w-full flex-col gap-3 rounded-card bg-info-bg p-3 text-left">
               <p role="status" className="text-sm font-medium text-info-fg">
-                {slow === 'zalo' ? 'Zalo mở hơi lâu.' : 'Đăng nhập Zalo chưa xong.'}{' '}
+                {zaloStuck ? 'Zalo mở hơi lâu.' : 'Đăng nhập Zalo chưa xong.'}{' '}
                 {emailOn || googleOn ? 'Bạn bấm Thử lại hoặc chọn cách khác bên dưới.' : 'Bạn bấm Thử lại nhé.'}
               </p>
-              <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={busy} className={`${ui.btnPrimary} w-full`}>
-                {busy && redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Thử lại'}
-              </button>
-              {zaloHint}
+              {zaloButton('Thử lại', `${ui.btnPrimary} w-full`)}
+              <ZaloAppHint via={via} retry />
             </div>
           )}
           {slow === 'google' && (
@@ -252,10 +326,8 @@ function LoginInner() {
             <div className="mt-8 flex w-full flex-col gap-3">
               {zaloFirst && !zaloRetry && (
                 <>
-                  <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={busy} className={`${ui.btnPrimary} w-full`}>
-                    {busy && redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
-                  </button>
-                  {zaloHint}
+                  {zaloButton('Đăng nhập với Zalo', `${via === 'no_app' && emailOn ? ui.btnSecondary : ui.btnPrimary} w-full`)}
+                  <ZaloAppHint via={via} />
                 </>
               )}
               {phoneOn && (
@@ -273,11 +345,7 @@ function LoginInner() {
                     Dùng email
                   </button>
                 ))}
-              {phoneFirst && zaloShown && (
-                <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={busy} className={`${INLINE_LINK} self-center`}>
-                  {busy && redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Thử đăng nhập Zalo'}
-                </button>
-              )}
+              {phoneFirst && zaloShown && zaloButton('Thử đăng nhập Zalo', `${INLINE_LINK} self-center`)}
               {googleOn && (
                 <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={busy} className={`${INLINE_LINK} self-center`}>
                   {busy && redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Dùng Google'}
@@ -301,9 +369,10 @@ function LoginInner() {
               )}
               <div className={`${emailOn ? 'mt-4' : 'mt-8'} flex w-full flex-col gap-3`}>
                 {zaloShown && (
-                  <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={busy} className={`${zaloClass} w-full`}>
-                    {busy && redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
-                  </button>
+                  <>
+                    {zaloButton('Đăng nhập với Zalo', `${zaloClass} w-full`)}
+                    <ZaloAppHint via={via} />
+                  </>
                 )}
                 {googleOn && (
                   <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={busy} className={`${googleClass} w-full`}>

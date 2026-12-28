@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { ProfileAvatar } from '@/components/account/profile-avatar';
+import { useZaloOpenVia, ZaloAppHint, ZaloNoAppNotice } from '@/components/zalo-app-hint';
 import { useAuth } from '@/lib/auth-context';
 import { ui } from '@/lib/guest-ui';
 import { needsPhoneForPlay } from '@/lib/play-account';
@@ -56,6 +57,7 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
   const [result, setResult] = useState<ZaloLinkResult | null>(null);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
+  const via = useZaloOpenVia();
   const cardRef = useRef<HTMLElement>(null);
   const needsVerify = !hideVerify && needsPhoneForPlay(me) && !!me?.zaloId?.startsWith('email_') && me?.zaloLinkOpen === true;
 
@@ -150,6 +152,8 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
           zaloVerifyCopy.button
         )}
       </button>
+      <ZaloAppHint via={via} retry={message !== null} />
+      <ZaloNoAppNotice via={via} path={ZALO_VERIFY_PATH} />
     </section>
   );
 }
