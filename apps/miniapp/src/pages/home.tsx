@@ -16,6 +16,7 @@ import {
   HomeInterleave,
   HomePurchasedRail,
   HomeRecentlyViewedRail,
+  HomeRefillRail,
   HomeSale1212,
   HomeSeason,
   HomeStories,
@@ -214,14 +215,17 @@ export default function HomePage() {
       </>
     ),
     bestSellers: (
-      <BestSellerBlock
-        items={shelves.bestSellers}
-        ranks={shelves.bestSellerRanks}
-        basis={shelves.bestSellerBasis}
-        loading={bestSellerQuery.isLoading}
-        error={bestSellerQuery.error}
-        onRetry={bestSellerQuery.refetch}
-      />
+      <>
+        <BestSellerBlock
+          items={shelves.bestSellers}
+          ranks={shelves.bestSellerRanks}
+          basis={shelves.bestSellerBasis}
+          loading={bestSellerQuery.isLoading}
+          error={bestSellerQuery.error}
+          onRetry={bestSellerQuery.refetch}
+        />
+        <HomeRefillRail />
+      </>
     ),
     suggest: <HomeSuggestFeed exclude={shelves.seen} interleave={interleave} kind={kind} />,
     }), [

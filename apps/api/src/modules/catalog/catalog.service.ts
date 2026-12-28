@@ -93,7 +93,9 @@ import { freeShipThreshold } from '../pricing/pricing.service';
 import { fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
 import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, cardKien, cardRegularPrice, rankComboFillers } from './combo-suggestions';
 import { prefetch } from '../../common/prefetch';
-import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
+import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, REFILL_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
+import { REFILL_SHELF_ENABLED_KEY, REFILL_SHELF_LIMIT, orderRefillShelf } from '../merch-shelves/refill-shelf';
+import { REFILL_PRODUCT_WHERE } from './refill/refill-pairs';
 import { ECO_HOME_QUIZ_KEY, ECO_QUIZ_POOL, ecoQuizCandidates, ecoQuizSegments, ecoQuizSettle, type EcoQuizAnswers } from './eco-home-quiz';
 
 /**
@@ -522,6 +524,20 @@ export class CatalogService {
       this.logger.warn(`Không đọc được nội dung MSS cho thẻ sản phẩm: ${err instanceof Error ? err.message : err}`);
       return new Map();
     }
+  }
+
+  /** Kệ "Can 10L và Refill" của Trang chủ: cùng bộ lọc công khai với `/products`, chỉ giữ món Refill. */
+  async refillShelf() {
+    if ((await this.config?.get<unknown>(REFILL_SHELF_ENABLED_KEY, true)) === false) return { items: [] };
+    const where = await this.listWhere({} as ProductQuery);
+    const rows = await this.prisma.product.findMany({
+      where: { AND: [where, REFILL_PRODUCT_WHERE] },
+      orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
+      take: REFILL_SHELF_LIMIT,
+      select: CARD_PRODUCT_SELECT,
+    });
+    const pins = (await this.merch.enabled()) ? await this.merch.livePins(REFILL_SHELF) : [];
+    return { items: orderRefillShelf(await this.toCards(rows), pins) };
   }
 
   /**
