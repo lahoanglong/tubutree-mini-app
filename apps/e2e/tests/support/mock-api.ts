@@ -352,7 +352,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
     if (testInfo.project.name.startsWith('Web ')) waitForHydrationAfterGoto(page);
     else if (testInfo.project.name === 'Zalo Mini App') {
       settleBeforeNavigation(page, {
-        onTimeout: (urls) => testInfo.annotations.push({ type: 'mở trang khi còn request dở', description: urls.slice(0, 5).join(' ') }),
+        onTimeout: (urls) => testInfo.annotations.push({ type: 'chờ trang lặng chạm trần', description: urls.slice(0, 5).join(' ') || 'không còn request dở, trang gọi lắt nhắt' }),
       });
     }
     await use(page);

@@ -5,6 +5,7 @@ interface SettleOptions {
   quietMs?: number;
   /** Trần chờ, cho spec cố ý giữ một phản hồi: quá hạn thì vẫn mở trang. */
   maxMs?: number;
+  /** Gọi khi chạm trần; danh sách rỗng nghĩa là trang gọi lắt nhắt, không lúc nào lặng đủ `quietMs`. */
   onTimeout?: (urls: string[]) => void;
 }
 
@@ -34,7 +35,7 @@ export function settleBeforeNavigation(page: Page, { quietMs = 300, maxMs = 5_00
     const deadline = Date.now() + maxMs;
     while (pending.size > 0 || Date.now() - lastActivity < quietMs) {
       if (Date.now() >= deadline) {
-        if (pending.size > 0) onTimeout?.([...pending].map((r) => r.url()));
+        onTimeout?.([...pending].map((r) => r.url()));
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));

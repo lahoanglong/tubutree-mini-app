@@ -63,3 +63,15 @@ test('request bị spec cố ý giữ: quá hạn thì vẫn mở và ghi rõ đ
   expect(opened).toEqual(['reload']);
   expect(leftovers).toEqual([['http://localhost/api/held']]);
 });
+
+test('trang gọi lắt nhắt không lúc nào lặng: quá hạn cũng phải báo', async () => {
+  const { page, bus, opened } = fakePage();
+  const leftovers: string[][] = [];
+  settleBeforeNavigation(page, { quietMs: 1_000, maxMs: 60, onTimeout: (urls) => leftovers.push(urls) });
+  const request = { url: () => 'http://localhost/x.js' };
+  bus.emit('request', request);
+  bus.emit('requestfinished', request);
+  await page.goto('/a');
+  expect(opened).toEqual(['/a']);
+  expect(leftovers).toEqual([[]]);
+});
