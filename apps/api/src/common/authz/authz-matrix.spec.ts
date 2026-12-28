@@ -93,6 +93,7 @@ const PUBLIC_ROUTES = [
   'GET /products/facets',
   'GET /products/merchant-feed',
   'GET /products/viewed-picks',
+  'GET /products/refill-shelf',
   'GET /public-image/:kind/:id/:slot',
   'GET /restock-alerts',
   'GET /returns/:id/images/:index',

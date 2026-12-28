@@ -14,7 +14,7 @@ function useRefillItems() {
   return useMemo(() => refillShelfItems(data), [data]);
 }
 
-/** Kệ can 10L và Refill ngay dưới Bán chạy nhất: thẻ cùng cỡ kệ hạng, thêm giá mỗi lít. Chưa về, lỗi hay ít món thì không vẽ gì. */
+/** Kệ can 10L và Refill ngay trên lưới Gợi ý: thẻ cùng cỡ kệ hạng, thêm giá mỗi lít. Chưa về, lỗi hay ít món thì không vẽ gì. */
 export function RefillRail() {
   const items = useRefillItems();
   if (items.length === 0) return null;

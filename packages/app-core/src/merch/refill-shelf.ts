@@ -1,4 +1,5 @@
 import type { ProductCard } from '../api/catalog';
+import { errorStatus } from '../api/error-status';
 import { vnd } from '../commerce/money';
 import { parseNetAmount, roundUnitPrice } from '../commerce/unit-price';
 import type { HttpClient } from '../http';
@@ -16,7 +17,7 @@ export const refillShelfQuery = (http: HttpClient) => ({
       return (await http.get<{ items: ProductCard[] }>('/products/refill-shelf')).items ?? [];
     } catch (e) {
       // API chưa lên đường này thì coi như không có kệ.
-      if ((e as { status?: number } | null)?.status === 404) return [];
+      if (errorStatus(e) === 404) return [];
       throw e;
     }
   },

@@ -215,19 +215,22 @@ export default function HomePage() {
       </>
     ),
     bestSellers: (
+      <BestSellerBlock
+        items={shelves.bestSellers}
+        ranks={shelves.bestSellerRanks}
+        basis={shelves.bestSellerBasis}
+        loading={bestSellerQuery.isLoading}
+        error={bestSellerQuery.error}
+        onRetry={bestSellerQuery.refetch}
+      />
+    ),
+    // Kệ Refill tải riêng và về muộn: đứng ở khối cuối (dưới màn đầu) thì không đẩy nội dung khách đang xem.
+    suggest: (
       <>
-        <BestSellerBlock
-          items={shelves.bestSellers}
-          ranks={shelves.bestSellerRanks}
-          basis={shelves.bestSellerBasis}
-          loading={bestSellerQuery.isLoading}
-          error={bestSellerQuery.error}
-          onRetry={bestSellerQuery.refetch}
-        />
         <HomeRefillRail />
+        <HomeSuggestFeed exclude={shelves.seen} interleave={interleave} kind={kind} />
       </>
     ),
-    suggest: <HomeSuggestFeed exclude={shelves.seen} interleave={interleave} kind={kind} />,
     }), [
     kind, sessionFailed, restoring, restore, unreadCount, navigate, contextVariant, todoData, flashLive, interleave,
     categories.entries, categories.isLoading, categories.placeholderCount,
