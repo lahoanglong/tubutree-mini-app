@@ -9,6 +9,7 @@ import { FlowerOrderFields } from './flower-order-fields';
 
 const post = vi.fn();
 vi.mock('@/lib/core-http', () => ({ coreHttp: { post: (...a: unknown[]) => post(...a) } }));
+vi.mock('@/components/catalog/wishlist-heart', () => ({ WishlistHeart: () => null }));
 
 const byText = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
 const flower = { id: 'p1', name: 'Bó hồng đỏ', slug: 'bo-hong-do', thumbnail: null, price: 480_000, variationId: 'v1' };

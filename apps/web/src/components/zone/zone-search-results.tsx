@@ -4,10 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { zoneSearchHref } from '@tubutree/app-core/browse/discover';
-import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { uniqueById } from '@tubutree/app-core/unique-by-id';
-import { FlowerCard } from '@/components/flower/flower-card';
+import { FlowerGrid } from '@/app/hoa-tuoi/flower-grid';
 import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { PRIORITY_CARDS } from '@/components/mini/priority-cards';
 import { ProductCard } from '@/components/mini/product-card';
@@ -16,16 +15,16 @@ import { ProductGridSkeleton } from '@/components/ui/skeleton';
 import { coreHttp } from '@/lib/core-http';
 import { loadErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
+import { GRID_PRODUCTS } from '@/lib/product-grid';
 import { ZoneSearch } from './zone-search';
 
 const PAGE_SIZE = 24;
-const FOOD_GRID = 'grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4';
 
 /**
  * Trang khu mở bằng `?q=` (nút "Xem tất cả" của kệ ở trang tìm): ô tìm điền sẵn và lưới đủ kết quả trong khu, kể cả món hết hàng như kệ. Tải ở trình duyệt để
  * mỗi từ khoá khách gõ không thành một mục trong Data Cache của máy chủ. `base` là đường dẫn trang khu.
  */
-export function ZoneSearchResults({ zone, storefront, base, q, badge }: { zone: 'food' | 'flower'; storefront: string; base: string; q: string; badge?: string }) {
+export function ZoneSearchResults({ zone, storefront, base, q }: { zone: 'food' | 'flower'; storefront: string; base: string; q: string }) {
   const router = useRouter();
   const found = useInfiniteQuery({
     queryKey: ['zone-search', storefront, q],
@@ -42,7 +41,7 @@ export function ZoneSearchResults({ zone, storefront, base, q, badge }: { zone: 
     <>
       <ZoneSearch storefront={storefront} zone={zone} initialQuery={q} onSearch={(term) => router.replace(term ? zoneSearchHref(base, term) : base)} />
       {found.isPending ? (
-        <ProductGridSkeleton count={8} className={FOOD_GRID} />
+        <ProductGridSkeleton count={8} className={GRID_PRODUCTS} />
       ) : found.isError && items.length === 0 ? (
         <ErrorState variant="inline" message={loadErrorText(found.error)} onRetry={() => found.refetch()} />
       ) : items.length === 0 ? (
@@ -50,19 +49,13 @@ export function ZoneSearchResults({ zone, storefront, base, q, badge }: { zone: 
           {fillCopy('zone.searchEmpty', { q })}
         </p>
       ) : zone === 'flower' ? (
-        <ul className="fz-grid">
-          {items.map((p) => (
-            <li key={p.id}>
-              <FlowerCard product={p} />
-            </li>
-          ))}
-        </ul>
+        <FlowerGrid products={items} />
       ) : (
         <HomeQuickAddProvider>
-          <ul data-zone-market="" role="list" className={FOOD_GRID}>
+          <ul data-zone-market="" role="list" className={GRID_PRODUCTS}>
             {items.map((p, i) => (
               <li key={p.id} className="min-w-0">
-                <ProductCard product={p} variant="grid" note={isChodeliProduct(p) ? badge : undefined} showWishlist={false} priority={i < PRIORITY_CARDS} shelf="foodZone" position={i + 1} />
+                <ProductCard product={p} variant="grid" zoneCard priority={i < PRIORITY_CARDS} shelf="foodZone" position={i + 1} />
               </li>
             ))}
           </ul>

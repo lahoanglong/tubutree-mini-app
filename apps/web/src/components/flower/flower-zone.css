@@ -17,19 +17,9 @@
 .fz-solemn { --fz-ivory: #f8f8f6; --fz-cream: #efefec; --fz-rose: #2a2522; --fz-mute: #66625f; --fz-hair: #dcdcd7; }
 .fz-wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem; }
 
-/* Đầu trang (FlowerTop): thấp để thẻ hoa đầu bắt đầu trong 300 px ở điện thoại, 320 px ở máy tính (flower-occasion.web.spec.ts đo). */
-.fz-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: 0.75rem 0 0; }
-.fz-top-title { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
-.fz-top-title h1 { font-family: var(--fz-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.25; margin: 0; }
-.fz-top-title span { flex: none; font-size: 0.75rem; color: var(--fz-mute); }
-/* Câu giờ giao dài ra khi biết giờ (sau hydrate) và xuống hai dòng ở khổ hẹp: giữ sẵn chỗ để lưới hoa không nhảy. */
-@media (max-width: 911.98px) { .fz-top > ul[data-testid='zone-delivery-notes'] { min-height: 4.875rem; } }
-@media (min-width: 768px) {
-  .fz-top { grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); column-gap: 1.5rem; align-items: center; }
-  .fz-top-title { justify-content: flex-start; }
-  .fz-top > * { grid-column: 1; }
-  .fz-top > [data-testid='zone-search'] { grid-column: 2; grid-row: 1 / span 2; }
-}
+/* Đầu trang là ZoneTop dùng chung; thẻ hoa đầu bắt đầu trong 300 px ở điện thoại, 320 px ở máy tính (flower-occasion.web.spec.ts đo). */
+/* Câu giờ giao dài ra khi biết giờ (sau hydrate) và xuống thêm dòng ở khổ hẹp: giữ sẵn chỗ để lưới hoa không nhảy. */
+@media (max-width: 911.98px) { .fz-top > ul[data-testid='zone-delivery-notes'] { min-height: 5rem; } }
 .fz-range { margin: 0.75rem 0 0; font-size: 0.9375rem; font-weight: 600; color: var(--fz-ink); }
 .fz-more { margin: -2rem 0 2.5rem; text-align: center; }
 .fz-more a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.5rem; border: 1px solid var(--fz-botanical); color: var(--fz-botanical); font-size: 0.875rem; text-decoration: none; }
@@ -51,7 +41,6 @@
 .fz-zones { padding: 1.25rem 0; }
 
 .fz-badge { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1.5rem; padding: 0.4rem 0.8rem; border: 1px solid var(--fz-botanical); border-radius: 999px; font-size: 0.75rem; letter-spacing: 0.04em; color: var(--fz-botanical); background: var(--fz-cream); }
-.fz-card .fz-badge { margin-top: 0.5rem; padding: 0.2rem 0.5rem; font-size: 0.625rem; letter-spacing: 0.02em; }
 
 /* Ba lời hứa: hàng chữ có đường kẻ, không dùng thẻ hộp. */
 .fz-promises { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--fz-hair); }
@@ -60,19 +49,6 @@
 .fz-promises strong { display: block; font-family: var(--fz-serif); font-weight: 400; font-size: 1rem; color: var(--fz-botanical); }
 @media (min-width: 768px) { .fz-promises { grid-template-columns: repeat(3, 1fr); } .fz-promises li { border-top: 0; border-left: 1px solid var(--fz-hair); padding: 1.25rem 1.5rem; } .fz-promises li:first-child { border-left: 0; padding-left: 0; } }
 
-/* Lưới ảnh dọc 3:4, khung có viền trong như ảnh in tạp chí; hàng le lệch ở màn rộng. */
-.fz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 0.875rem; margin: 0.75rem 0 0; padding: 0 0 4rem; list-style: none; }
-@media (min-width: 768px) { .fz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 1.25rem; } .fz-grid > li:nth-child(4n+2), .fz-grid > li:nth-child(4n+4) { margin-top: 2rem; } }
-.fz-card { display: block; color: inherit; text-decoration: none; }
-.fz-frame { position: relative; aspect-ratio: 3 / 4; background: var(--fz-cream); padding: 0.5rem; }
-.fz-frame::after { content: ''; position: absolute; inset: 0.5rem; border: 1px solid var(--fz-hair); pointer-events: none; }
-.fz-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Tên kẹp 2 dòng và luôn chiếm đủ 2 dòng: giá của các thẻ cùng hàng nằm thẳng nhau. */
-.fz-name { margin: 0.75rem 0 0.125rem; font-family: var(--fz-serif); font-size: 1rem; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.fz-meta { display: block; font-size: 0.75rem; color: var(--color-text-secondary); }
-.fz-price { display: block; font-size: 0.8125rem; color: var(--fz-rose); letter-spacing: 0.02em; }
-.fz-card:focus-visible { outline: 2px solid var(--fz-botanical); outline-offset: 4px; }
-.fz-card:hover .fz-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .fz-empty { padding: 3rem 0 5rem; color: var(--fz-mute); font-size: 0.9375rem; }
 
 .fz-foot { border-top: 1px solid var(--fz-hair); padding: 1.5rem 0 3rem; font-size: 0.75rem; color: var(--fz-mute); line-height: 1.6; }

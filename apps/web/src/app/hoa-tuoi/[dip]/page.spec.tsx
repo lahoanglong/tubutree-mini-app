@@ -12,6 +12,7 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => ({
   createServerHttp: () => ({ get: mocks.get }),
 }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('@/components/catalog/wishlist-heart', () => ({ WishlistHeart: () => null }));
 
 import { ApiUnavailableError } from '@/lib/api';
 import OccasionPage, { generateMetadata, generateStaticParams } from './page';

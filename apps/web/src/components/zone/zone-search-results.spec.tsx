@@ -31,7 +31,7 @@ const button = (root: ParentNode, name: string) => [...root.querySelectorAll('bu
 let mounted: Rendered | null = null;
 const mount = (zone: 'food' | 'flower' = 'food') => {
   mounted = render(
-    <ZoneSearchResults zone={zone} storefront="cho-deli" base="/thuc-pham" q="thịt bò" badge="Giao bởi Chợ Deli" />,
+    <ZoneSearchResults zone={zone} storefront="cho-deli" base="/thuc-pham" q="thịt bò" />,
     new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
   return mounted.container;
@@ -54,7 +54,6 @@ describe('ZoneSearchResults (trang khu mở bằng ?q=)', () => {
     await act(async () => void (await new Promise((r) => setTimeout(r, 350))));
     expect(root.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('thịt bò');
     expect(root.querySelectorAll('[data-zone-market] li')).toHaveLength(3);
-    expect(root.querySelector('[data-zone-market]')!.textContent).toContain('Giao bởi Chợ Deli');
     expect(root.querySelector('[data-testid="zone-search-results"]')).toBeNull();
     expect(mocks.get.mock.calls).toEqual([['/products', { query: { storefront: 'cho-deli', q: 'thịt bò', page: 1, limit: 24 } }]]);
   });

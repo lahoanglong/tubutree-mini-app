@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { FoodDeliveryLine } from '@/components/zone/zone-delivery-notes';
 import type { FoodZonePage } from '@tubutree/app-core/food-zone';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
-import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { ProductCard } from '@/components/mini/product-card';
@@ -11,7 +10,9 @@ import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { ZoneSearch } from '@/components/zone/zone-search';
 import { ZoneSearchResults } from '@/components/zone/zone-search-results';
 import { MealKitSection } from './meal-kit-section';
+import { ZoneTop } from '@/components/zone/zone-top';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { GRID_PRODUCTS } from '@/lib/product-grid';
 import type { StorefrontItem } from '@/lib/api';
 
 type Product = StorefrontItem['product'];
@@ -40,11 +41,13 @@ const toCard = (p: Product): ProductCardData => ({
 /** Đầu trang khu: tên, một dòng giao hàng, ô tìm (`search`). Giữ thấp để thẻ món đầu nằm trong 320 px ở điện thoại và máy tính. */
 function FoodZoneTop({ zone, now, search }: { zone: FoodZonePage; now: Date; search?: ReactNode }) {
   return (
-    <header data-fresh-market-hero="" className="grid gap-2 pb-3 pt-3 text-[var(--fm-leaf)] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:items-center md:gap-x-6">
-      <h1 className="text-xl font-extrabold">{fillCopy('zone.freshTitle')}</h1>
-      <FoodDeliveryLine badge={zone.badge} cutoff={zone.cutoff} daysOff={zone.daysOff} serverNow={now.toISOString()} />
-      {search && <div className="md:col-start-2 md:row-span-2 md:row-start-1">{search}</div>}
-    </header>
+    <ZoneTop
+      data-fresh-market-hero=""
+      className="pb-3"
+      title={fillCopy('zone.freshTitle')}
+      delivery={<FoodDeliveryLine badge={zone.badge} cutoff={zone.cutoff} daysOff={zone.daysOff} serverNow={now.toISOString()} />}
+      search={search}
+    />
   );
 }
 
@@ -54,18 +57,18 @@ export function FoodZoneSearchView({ zone, q, now }: { zone: FoodZonePage; q: st
     <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
       <div className={PAGE_WIDE}>
         <FoodZoneTop zone={zone} now={now} />
-        <ZoneSearchResults zone="food" storefront={zone.slug} base="/thuc-pham" q={q} badge={zone.badge} />
+        <ZoneSearchResults zone="food" storefront={zone.slug} base="/thuc-pham" q={q} />
       </div>
     </div>
   );
 }
 
-/** Số món đứng trước ô bữa cơm. Lưới xếp đặc (`dense`) nên ở 3 và 4 cột các món kế tiếp lấp đầy hàng đầu, ô bữa cơm vẫn nằm ngay dưới hàng đó. */
+/** Số món đứng trước ô bữa cơm. Lưới xếp đặc (`dense`) nên ở máy rộng các món kế tiếp lấp đầy hàng đầu, ô bữa cơm vẫn nằm ngay dưới hàng đó. */
 const BEFORE_INSERT = 2;
 
 /**
- * Trang khu Thực phẩm B2C trên web: cùng giao diện chợ tươi và nhãn "Giao bởi Chợ Deli" như Mini App (fresh-market.css ↔ globals.css `[data-zone-theme]`).
- * Server component: khung trang không hook; thẻ món là `ProductCard` dùng chung (nhãn đối tác đi qua `note`). `now` do trang truyền để giờ chốt kiểm thử được; trang dựng lại mỗi 5 phút nên chữ có thể lệch tới chừng đó.
+ * Trang khu Thực phẩm B2C trên web: nền chợ tươi (globals.css `[data-zone-theme]`), nhãn "Giao bởi Chợ Deli" nằm một lần ở đầu trang.
+ * Server component: khung trang không hook; thẻ món là `ProductCard` dùng chung. `now` do trang truyền để giờ chốt kiểm thử được; trang dựng lại mỗi 5 phút nên chữ có thể lệch tới chừng đó.
  */
 export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyText }: { zone: FoodZonePage; products: readonly Product[]; now: Date; filterBar?: ReactNode; concierge?: ReactNode; emptyText?: string }) {
   const meals = (
@@ -76,7 +79,7 @@ export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyT
   );
   const cell = (p: Product, i: number) => (
     <li key={p.id} className="min-w-0">
-      <ProductCard product={toCard(p)} variant="grid" note={isChodeliProduct(p) ? zone.badge : undefined} showWishlist={false} priority={i < PRIORITY_CARDS} shelf="foodZone" position={i + 1} />
+      <ProductCard product={toCard(p)} variant="grid" zoneCard priority={i < PRIORITY_CARDS} shelf="foodZone" position={i + 1} />
     </li>
   );
   return (
@@ -91,7 +94,7 @@ export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyT
           </>
         ) : (
           <HomeQuickAddProvider>
-            <ul data-zone-market="" role="list" className="grid grid-flow-row-dense grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
+            <ul data-zone-market="" role="list" className={`grid-flow-row-dense ${GRID_PRODUCTS}`}>
               {products.slice(0, BEFORE_INSERT).map(cell)}
               <li data-zone-insert="" className="col-span-full grid min-w-0 gap-3 empty:hidden">
                 {meals}
