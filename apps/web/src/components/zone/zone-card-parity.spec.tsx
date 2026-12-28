@@ -17,6 +17,7 @@ vi.mock('@/components/zone/zone-search-results', () => ({ ZoneSearchResults: () 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/hoa-tuoi' }));
 
 import { FlowerGrid } from '@/app/hoa-tuoi/flower-grid';
+import { FlowerZoneSearchView } from '@/app/hoa-tuoi/flower-zone-view';
 import { FlowerTop } from '@/components/flower/flower-top';
 import { FoodZoneView } from '@/components/food-zone/food-zone-view';
 import { ui } from '@/lib/guest-ui';
@@ -56,6 +57,20 @@ describe.each(Object.entries(GRIDS))('thẻ món khu %s là thẻ của lưới 
     expect(tile.querySelector('[data-ds-part="brand"]')).toBeNull();
     expect(tile.querySelector('[data-ds-part="label"]')).toBeNull();
     expect(tile.textContent).not.toMatch(/Giao bởi|Chợ Deli|Mới|Chỉ giao/);
+  });
+
+  it('giá đi ngay sau tên: tên một dòng không để trống dòng thứ hai', () => {
+    const tile = mount(grid()).querySelector('[data-ds="product-tile"]')!;
+    expect(tile.querySelector<HTMLElement>('a span:last-of-type')!.style.minHeight).toBe('');
+    expect(tile.querySelector<HTMLElement>('[data-ds-part="price"]')!.parentElement!.style.marginTop).toBe('');
+  });
+});
+
+describe('tìm trong khu hoa (?q=)', () => {
+  it('cùng đầu trang, ghi tiệm giao một lần', () => {
+    const c = mount(<FlowerZoneSearchView q="hoa hồng" config={CONFIG} />);
+    expect(c.querySelector('h1')!.className).toContain(ui.pageTitle);
+    expect(c.textContent!.split('Giao bởi La Vie Est Belle').length - 1).toBe(1);
   });
 });
 

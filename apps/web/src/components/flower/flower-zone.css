@@ -30,7 +30,6 @@
 .fz-faq summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-size: 0.9375rem; }
 .fz-faq p { margin: 0; padding: 0 0 1rem; font-size: 0.875rem; line-height: 1.6; color: var(--fz-ink); }
 
-.fz-kicker { font-size: 0.6875rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--fz-botanical); margin: 0 0 1rem; }
 
 /* Giới thiệu khu, đặt sau lưới hoa. */
 .fz-story { padding: 1.5rem 0; border-top: 1px solid var(--fz-hair); }

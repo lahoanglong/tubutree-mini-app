@@ -151,6 +151,7 @@ export function ProductCard({
       variant={variant}
       href={productHref(product.slug, view.isFlash ? flash?.variationId : undefined, product.pinnedVariationId)}
       note={note}
+      snugPrice={zoneCard}
       rankPlain={rankPlain}
       priority={priority}
       imageSizes={imageSizes}
