@@ -1,15 +1,13 @@
 'use client';
 
 import type { CSSProperties, ReactNode } from 'react';
-import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH, hubPlaceholderTiles } from '@tubutree/app-core/browse/hub';
+import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, hubPlaceholderTiles }from '@tubutree/app-core/browse/hub';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { CategoryEntry } from '@/lib/browse-categories';
 import { fallBackToOriginal, sizedImage } from '@/lib/image-src';
 import { Icon, Section, SectionHeader, Skeleton, Text } from '@/components/mini';
-import { ScrollRow } from '@/components/mini/scroll-row';
 
-/** Một hàng vuốt ngang chạm hai mép màn hình; đệm dọc 4px chừa chỗ cho vòng focus vì hàng cuộn cắt phần tràn. */
-const ROW = 'tubu-bleed gap-1 px-4 py-1';
+const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 };
 const MEDIA = 40;
 
 export interface CategoryTilesProps {
@@ -23,8 +21,7 @@ export interface CategoryTilesProps {
 
 const TILE_STYLE: CSSProperties = {
   minHeight: HUB_TILE_HEIGHT,
-  width: HUB_TILE_WIDTH,
-  flex: '0 0 auto',
+  minWidth: 0,
   padding: '8px 2px',
   boxSizing: 'border-box',
   display: 'flex',
@@ -59,8 +56,8 @@ function Tile({ label, onPress, children }: { label: string; onPress: () => void
 }
 
 /**
- * Ô danh mục ở hub (nguồn: apps/miniapp/src/components/catalog/category-tiles.tsx): một hàng vuốt ngang, tối đa `HUB_CATEGORY_MAX` ô.
- * Lối mở danh sách không lọc là "Xem tất cả" ở tiêu đề, luôn hiện: đặt ở cuối hàng thì khách phải vuốt mới thấy. Là `<button>` thật; tên truy cập là nhãn
+ * Ô danh mục ở hub (nguồn: apps/miniapp/src/components/catalog/category-tiles.tsx): lưới 4 cột để thấy đủ nhóm, tối đa `HUB_CATEGORY_MAX` ô.
+ * Lối mở danh sách không lọc là "Xem tất cả" ở tiêu đề, luôn hiện. Là `<button>` thật; tên truy cập là nhãn
  * (ảnh/icon trang trí). Chưa có cây danh mục thì `entries` là 4 phân khúc dự phòng, hub vẫn đủ lối vào.
  */
 export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, onSelectAll }: CategoryTilesProps) {
@@ -69,13 +66,13 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
     <Section id="browse-categories" label={title}>
       <SectionHeader title={title} action={{ onPress: onSelectAll }} />
       {isLoading ? (
-        <div data-testid="category-grid-loading" aria-hidden="true" className={`scroll-x ${ROW}`}>
+        <div data-testid="category-grid-loading" aria-hidden="true" style={GRID}>
           {Array.from({ length: hubPlaceholderTiles(placeholderCount) }, (_, i) => (
-            <Skeleton key={i} width={HUB_TILE_WIDTH} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" style={{ flex: '0 0 auto' }} />
+            <Skeleton key={i} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" />
           ))}
         </div>
       ) : (
-        <ScrollRow data-testid="category-row" label={`${title}, vuốt ngang để xem thêm`} className={ROW}>
+        <div data-testid="category-grid" style={GRID}>
           {entries.slice(0, HUB_CATEGORY_MAX).map((e) => (
             <Tile key={`${e.kind}:${e.key}`} label={e.label} onPress={() => onSelect(e)}>
               {e.image ? (
@@ -86,7 +83,7 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
               )}
             </Tile>
           ))}
-        </ScrollRow>
+        </div>
       )}
     </Section>
   );

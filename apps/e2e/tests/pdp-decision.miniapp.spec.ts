@@ -80,7 +80,7 @@ for (const vp of [
       const chips = page.getByRole('group', { name: 'Phân loại nhanh' }).getByTestId('variation-unit-price');
       await expect(chips).toHaveText(['≈ 15.800đ / 100ml', '≈ 10.700đ / 100ml', '≈ 9.900đ / 100ml · Lợi hơn 37% mỗi 100ml']);
       await expect(page.getByText(/Lợi hơn/)).toHaveCount(1);
-      await expect(page.getByTestId('pdp-eta')).toHaveText(`Nhận dự kiến ${checkoutEtaLabel(ETA, ['TUBU'])}`);
+      await expect(page.getByTestId('pdp-eta')).toHaveText(`Nhận ${checkoutEtaLabel(ETA, ['TUBU'])}`);
       await expect(page.getByTestId('pdp-freeship-gap')).toHaveText('Món này + 60.000đ là miễn phí giao');
       await expect(page.getByText('Miễn phí giao hàng cho đơn từ 199.000đ')).toHaveCount(0);
       if (vp.height === 844) {

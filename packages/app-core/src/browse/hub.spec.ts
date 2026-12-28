@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUB_BRAND_MAX, HUB_BRAND_MIN, HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH, hubBestSellers, hubBrands, hubPlaceholderTiles } from './hub';
+import { HUB_BRAND_MAX, HUB_BRAND_MIN, HUB_CATEGORY_MAX, HUB_TILE_HEIGHT,hubBestSellers, hubBrands, hubPlaceholderTiles } from './hub';
 
 const brand = (name: string, count: number) => ({ brand: name, count });
 const item = (id: string) => ({ id });
@@ -62,9 +62,5 @@ describe('hubPlaceholderTiles', () => {
   it('chiều cao ô đặt chỗ cho nhãn 2 dòng, lớn hơn vùng chạm tối thiểu', () => {
     expect(HUB_TILE_HEIGHT).toBe(8 + 40 + 6 + 2 * 20 + 8);
     expect(HUB_TILE_HEIGHT).toBeGreaterThanOrEqual(88);
-  });
-  it('ô đủ rộng để tên danh mục không cụt ("thiên nhiên" cần khoảng 74px chữ) mà 360px vẫn thấy đủ bốn ô', () => {
-    expect(HUB_TILE_WIDTH).toBeGreaterThanOrEqual(80);
-    expect(4 * HUB_TILE_WIDTH + 3 * 4 + 16).toBeLessThanOrEqual(360);
   });
 });

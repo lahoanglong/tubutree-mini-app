@@ -337,7 +337,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               {!unavailableText && (
                 <div
                   data-testid="pdp-first-facts"
-                  className="py-1.5 text-xs text-[var(--color-text-secondary)] empty:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
+                  className="py-1.5 text-xs text-[var(--color-text-secondary)] [&:not(:has(p))]:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
                 >
                   <PdpLowStock slug={product.slug} variations={product.variations} />
                   <PdpShipDecision compact product={product} initialConfig={publicConfig} freeship={!fromStore && <PdpFreeship initialConfig={publicConfig} />} />

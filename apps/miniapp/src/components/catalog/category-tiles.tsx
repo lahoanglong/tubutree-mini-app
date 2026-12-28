@@ -1,18 +1,16 @@
 import type { CSSProperties } from 'react';
-import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH, hubPlaceholderTiles } from '@tubutree/app-core/browse/hub';
+import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, hubPlaceholderTiles }from '@tubutree/app-core/browse/hub';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { CategoryEntry } from '../../hooks/use-categories';
 import { haptic } from '../../utils/haptic';
 import { Icon } from '../ui/icon';
-import { ScrollRow } from '../ui/scroll-row';
 import { Section } from '../ui/section';
 import { SectionHeader } from '../ui/section-header';
 import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 
-/** Một hàng vuốt ngang chạm hai mép màn hình; đệm dọc 4px chừa chỗ cho vòng focus vì hàng cuộn cắt phần tràn. */
-const ROW: CSSProperties = { gap: 'var(--space-stack-xs)', padding: 'var(--space-stack-xs) var(--space-gutter)' };
+const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 };
 const MEDIA = 40;
 
 export interface CategoryTilesProps {
@@ -36,8 +34,7 @@ function Tile({ label, onPress, children }: { label: string; onPress: () => void
       }}
       style={{
         minHeight: HUB_TILE_HEIGHT,
-        width: HUB_TILE_WIDTH,
-        flex: '0 0 auto',
+        minWidth: 0,
         padding: '8px 2px',
         boxSizing: 'border-box',
         display: 'flex',
@@ -69,8 +66,7 @@ function Tile({ label, onPress, children }: { label: string; onPress: () => void
 }
 
 /**
- * Ô danh mục ở hub: một hàng vuốt ngang, tối đa `HUB_CATEGORY_MAX` ô. Lối mở danh sách không lọc là "Xem tất cả" ở tiêu đề, luôn hiện: đặt ở cuối hàng thì
- * khách phải vuốt mới thấy. Là `<button>` thật; tên truy cập là nhãn (ảnh/icon trang trí). Chưa có cây danh mục thì `entries` là 4 phân khúc dự phòng, hub vẫn đủ lối vào.
+ * Ô danh mục ở hub: lưới 4 cột để thấy đủ nhóm, tối đa `HUB_CATEGORY_MAX` ô. Lối mở danh sách không lọc là "Xem tất cả" ở tiêu đề, luôn hiện. Là `<button>` thật; tên truy cập là nhãn (ảnh/icon trang trí). Chưa có cây danh mục thì `entries` là 4 phân khúc dự phòng, hub vẫn đủ lối vào.
  */
 export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, onSelectAll }: CategoryTilesProps) {
   const title = fillCopy('browse.categories');
@@ -79,13 +75,13 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
       <div style={{ padding: '0 16px' }}>
         <SectionHeader title={title} action={{ onPress: onSelectAll }} />
         {isLoading ? (
-          <div data-testid="category-grid-loading" aria-hidden="true" className="scroll-x tubu-bleed" style={ROW}>
+          <div data-testid="category-grid-loading" aria-hidden="true" style={GRID}>
             {Array.from({ length: hubPlaceholderTiles(placeholderCount) }, (_, i) => (
-              <Skeleton key={i} width={HUB_TILE_WIDTH} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" style={{ flex: '0 0 auto' }} />
+              <Skeleton key={i} height={HUB_TILE_HEIGHT} radius="var(--radius-control)" />
             ))}
           </div>
         ) : (
-          <ScrollRow data-testid="category-row" label={`${title}, vuốt ngang để xem thêm`} className="tubu-bleed" style={ROW}>
+          <div data-testid="category-grid" style={GRID}>
             {entries.slice(0, HUB_CATEGORY_MAX).map((e) => (
               <Tile key={`${e.kind}:${e.key}`} label={e.label} onPress={() => onSelect(e)}>
                 {e.image ? (
@@ -95,7 +91,7 @@ export function CategoryTiles({ entries, isLoading, placeholderCount, onSelect, 
                 )}
               </Tile>
             ))}
-          </ScrollRow>
+          </div>
         )}
       </div>
     </Section>

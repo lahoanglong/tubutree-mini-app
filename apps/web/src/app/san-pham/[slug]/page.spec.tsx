@@ -417,6 +417,8 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
     const tiers = c.querySelector('[data-testid="quantity-tier-strip"]')!;
     expect(c.querySelector('[data-section="pdp-main"]')!.contains(facts)).toBe(true);
     expect(facts.className).toContain('md:hidden');
+    // Món đối tác còn hàng không có dòng nào: hàng này phải ẩn, không để dải đệm rỗng trong khối.
+    expect([...facts.classList]).toContain('[&:not(:has(p))]:hidden');
     expect(facts.querySelector('[data-testid="pdp-low-stock"]')!.textContent).toBe('Chỉ còn 5 sản phẩm');
     expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận \d\d\/\d\d/);
     expect(facts.querySelector('[data-testid="pdp-freeship-gap"]')!.textContent).toBe('Món này + 49.000đ là miễn phí giao');

@@ -10,10 +10,7 @@ export const HUB_BRAND_MIN = 4;
  */
 export const HUB_TILE_HEIGHT = 102;
 
-/** Chiều rộng ô trong hàng vuốt ngang: đủ cho "thiên nhiên" không bị cắt (đệm ngang 2px) và 360px vẫn thấy đủ bốn ô. Hàng có mờ mép (`ScrollRow`) để khách biết còn ô nữa. */
-export const HUB_TILE_WIDTH = 80;
-
-/** Số khung chờ của hàng ô danh mục: số ô thật sẽ có (trần `HUB_CATEGORY_MAX`; số lần tải trước có thể lớn hơn), ít nhất một để hàng giữ chiều cao. */
+/** Số khung chờ của lưới ô danh mục: số ô thật sẽ có (trần `HUB_CATEGORY_MAX`; số lần tải trước có thể lớn hơn), ít nhất một để hàng giữ chiều cao. */
 export function hubPlaceholderTiles(placeholderCount: number): number {
   const n = Number.isFinite(placeholderCount) ? Math.floor(placeholderCount) : 0;
   return Math.min(Math.max(1, n), HUB_CATEGORY_MAX);
