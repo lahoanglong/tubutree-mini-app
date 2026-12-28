@@ -68,6 +68,7 @@ const state = vi.hoisted(() => ({
   categories: [] as unknown[],
   kit: null as unknown,
   me: { isAffiliate: true, canRegister: true, canOpenStorefront: true } as unknown,
+  role: undefined as string | undefined,
   fail: new Set<string>(),
   hold: new Set<string>(),
   gates: new Map<string, Promise<void>>(),
@@ -79,7 +80,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { id: 'ctv1' } }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { id: 'ctv1', role: state.role } }) }));
 vi.mock('@/components/mini/product-grid', () => ({
   ProductGrid: ({ items }: { items: { id: string; name: string }[] }) => (
     <div>
@@ -365,6 +366,19 @@ describe('đăng ký gian hàng 4 bước (404 = chưa có gian hàng)', () => {
     await flush();
     expect(text()).toContain('Tài khoản này không mở gian hàng Cộng tác viên được.');
     expect(hasBtn('Bắt đầu mở gian hàng')).toBe(false);
+    expect(text()).not.toContain('Bước 1/4');
+    expect(text()).not.toContain('đăng ký miễn phí');
+    expect(btn('Về Tài khoản').getAttribute('href')).toBe('/tai-khoan');
+    state.me = { isAffiliate: true, canRegister: true, canOpenStorefront: true };
+  });
+
+  it('đại lý không mở được gian hàng CTV: có nút sang Kênh đại lý', async () => {
+    state.me = { isAffiliate: false, canRegister: false };
+    state.role = 'DEALER';
+    mount();
+    await flush();
+    expect(btn('Kênh đại lý sỉ').getAttribute('href')).toBe('/dai-ly');
+    state.role = undefined;
     state.me = { isAffiliate: true, canRegister: true, canOpenStorefront: true };
   });
 });

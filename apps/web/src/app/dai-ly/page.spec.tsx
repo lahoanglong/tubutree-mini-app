@@ -177,11 +177,35 @@ describe('/dai-ly — khách, phiên và trạng thái hồ sơ, luôn đúng m�
     }
   });
 
-  it('lối sang cộng tác viên là dòng cuối trang, không còn hàng tab trên', async () => {
+  it('đại lý còn quyền CTV: lối sang cộng tác viên là dòng cuối trang, không còn hàng tab trên', async () => {
+    setup({ '/affiliate/me': { isAffiliate: true, canRegister: false } });
     const c = await mount();
     expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
     const links = Array.from(c.querySelectorAll('main a'));
     expect(links[links.length - 1]!.getAttribute('href')).toBe('/ctv');
+  });
+
+  it('đại lý không làm CTV được, hoặc chưa đọc được quyền: không có lối sang /ctv (ngõ cụt)', async () => {
+    setup({ '/affiliate/me': { isAffiliate: false, canRegister: false } });
+    let c = await mount();
+    expect(c.textContent).toContain('Bậc đại lý');
+    expect(c.querySelector('a[href="/ctv"]')).toBeNull();
+    mounted.pop()!.unmount();
+    m.fail.add('/affiliate/me');
+    c = await mount();
+    expect(c.textContent).toContain('Bậc đại lý');
+    expect(c.querySelector('a[href="/ctv"]')).toBeNull();
+  });
+
+  it('chưa là đại lý và khách chưa đăng nhập: vẫn có lối sang /ctv, không hỏi thêm quyền CTV', async () => {
+    setup({ '/dealer/me': { isDealer: false, status: 'PENDING', tier: null, currentDebt: 0 } });
+    let c = await mount();
+    expect(c.querySelector('a[href="/ctv"]')).not.toBeNull();
+    mounted.pop()!.unmount();
+    m.phase = 'guest';
+    c = await mount();
+    expect(c.querySelector('a[href="/ctv"]')).not.toBeNull();
+    expect(m.calls.some((x) => x.path === '/affiliate/me')).toBe(false);
   });
 
   it('đang tải hồ sơ: khung chờ, vẫn một h1', async () => {
@@ -844,6 +868,7 @@ describe('/dai-ly — đơn hàng, công nợ, báo cáo', () => {
     expect(t).toContain('Từ 100.000.000đ');
     expect(t).toContain('thưởng 2%');
     expect(t).toContain('chờ thanh toán/đóng gói — chưa tính thưởng');
+    expect(t).toContain('Doanh số chỉ tính tiền hàng, không gồm phí giao.');
     expect(t).toContain('Phần thưởng đại lý');
     expect(t).not.toContain('✓');
     expect(button('Yêu cầu nhận thưởng')).toBeTruthy();

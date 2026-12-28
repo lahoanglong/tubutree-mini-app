@@ -12,7 +12,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 /** Cao đủ cho một số + nhãn hai dòng ở 320px: khung chờ và số thật cùng chiều cao, trang không nhảy khi số về. */
 const TILE = 'min-h-14 min-w-0';
-const STRIP = 'mt-3 grid grid-cols-3 gap-2';
+/** Cột cuối là tiền: rộng theo số để hàng trăm triệu vẫn nằm trọn một dòng ở 375px. */
+const STRIP = 'mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2';
+const STRIP_LOADING = 'mt-3 grid grid-cols-3 gap-2';
 
 async function copyToClipboard(text: string): Promise<boolean> {
   try {
@@ -95,13 +97,13 @@ export function ReferralShareCard({
             <div role="group" aria-label={CTV_SHARE_CARD_COPY.metricsLabel} data-testid="ctv-metric-strip" className={STRIP}>
               {metrics.map((m) => (
                 <div key={m.key} data-testid={`ctv-metric-${m.key}`} className={TILE}>
-                  <div className="break-words text-base font-semibold tabular-nums text-stone-900">{m.value}</div>
+                  <div className="whitespace-nowrap text-base font-semibold tabular-nums text-stone-900">{m.value}</div>
                   <div className={`text-xs text-stone-600 ${phoneCaption}`}>{m.label}</div>
                 </div>
               ))}
             </div>
           ) : (
-            <div role="status" aria-label="Đang tải số liệu" className={STRIP}>
+            <div role="status" aria-label="Đang tải số liệu" className={STRIP_LOADING}>
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} height={56} />
               ))}

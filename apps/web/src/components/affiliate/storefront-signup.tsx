@@ -5,6 +5,8 @@ import { STOREFRONT_TEMPLATE_BUSY } from '@tubutree/app-core/client-copy';
 import Link from 'next/link';
 import { useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Check, Circle, Info, Plus, Trash2 } from 'lucide-react';
+import { PARTNER_SWITCH } from '@tubutree/app-core/ctv-dashboard';
+import { useAuth } from '@/lib/auth-context';
 import {
   SIGNUP_COPY,
   SIGNUP_STEPS,
@@ -70,6 +72,11 @@ interface Props {
 export function StorefrontSignupFlow({ sf, onOpenEditor }: Props) {
   const [step, setStep] = useState(sf ? 1 : 0);
   const last = SIGNUP_STEPS.length - 1;
+  const meQ = useQuery({ ...affiliateMeQuery(coreHttp), retry: false });
+
+  // Chờ biết quyền rồi mới vẽ các bước, để người không mở được khỏi thấy "Bước 1/4" chớp qua.
+  if (!sf && meQ.isLoading) return <Skeleton height={160} />;
+  if (!sf && signupGate(meQ.data) === 'CANNOT_BE_CTV') return <CannotOpenStorefront />;
 
   return (
     <div className="pb-24">
@@ -111,6 +118,20 @@ export function StorefrontSignupFlow({ sf, onOpenEditor }: Props) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Đại lý, nhân viên: không có bước nào làm được, nên chỉ một câu giải thích và một lối đi tiếp. */
+function CannotOpenStorefront() {
+  const isDealer = useAuth().user?.role === 'DEALER';
+  return (
+    <section className={`${ui.card} p-8 text-center`}>
+      <h2 className="font-display text-base font-semibold text-stone-900">{SIGNUP_COPY.cannotCtv}</h2>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-stone-600">{SIGNUP_COPY.cannotCtvHint}</p>
+      <Link href={isDealer ? '/dai-ly' : '/tai-khoan'} className={`${ui.btnPrimary} mt-4`}>
+        {isDealer ? PARTNER_SWITCH.toDealer : 'Về Tài khoản'}
+      </Link>
+    </section>
   );
 }
 

@@ -685,7 +685,10 @@ export class DealerService {
       if (credit.after < 0) {
         return {
           code: 'OVER_LIMIT',
-          message: `Đơn ${vnd(total)} vượt hạn mức công nợ còn lại ${vnd(credit.available)}. Bạn giảm số lượng hoặc chọn Trả trước trong giỏ nhé.`,
+          message:
+            creditLimit <= 0
+              ? 'Bậc của bạn chưa có hạn mức công nợ. Bạn chọn Trả trước trong giỏ nhé.'
+              : `Đơn ${vnd(total)} vượt hạn mức công nợ còn lại ${vnd(credit.available)}. Bạn giảm số lượng hoặc chọn Trả trước trong giỏ nhé.`,
         };
       }
       return null;

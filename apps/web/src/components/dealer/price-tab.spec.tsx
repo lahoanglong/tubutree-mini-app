@@ -93,6 +93,16 @@ describe('PriceTab: tạm dừng nhận chuyển khoản', () => {
     expect(byText(c, 'button', 'Trả trước')).not.toBeNull();
     expect(c.textContent).toContain('Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.');
   });
+
+  it('bậc không có hạn mức công nợ: mời Trả trước, không bảo giảm số lượng; tạm dừng chuyển khoản thì mời liên hệ', async () => {
+    let c = await show(0, {});
+    expect(c.textContent).toContain('Bậc của bạn chưa có hạn mức công nợ. Bạn chọn Trả trước nhé.');
+    expect(c.textContent).not.toContain('giảm số lượng');
+    mounted?.unmount();
+    c = await show(0, { bankTransferPaused: true });
+    expect(c.textContent).toContain('Bậc của bạn chưa có hạn mức công nợ. Bạn liên hệ Tubu Tree nhé.');
+    expect(c.textContent).not.toContain('Trả trước');
+  });
 });
 
 describe('PriceTab: dòng phân loại của từng mặt hàng', () => {

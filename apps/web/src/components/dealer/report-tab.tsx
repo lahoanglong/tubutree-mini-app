@@ -10,6 +10,7 @@ import { skin } from '@/components/pro-shared/mini-skin';
 import { ErrorState } from '@/components/ui/error-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errText } from './dealer-shell';
+import { VOLUME_SCOPE_TEXT } from './dealer-tier-tools';
 import { RewardsCard } from './rewards-card';
 
 /** Báo cáo quý: doanh số đã chốt, thưởng theo bậc, tiến tới bậc kế, kèm phần thưởng mốc. */
@@ -77,7 +78,7 @@ export function ReportTab() {
             })}
           </ul>
           <p className="mt-2 text-xs text-stone-600">
-            Thưởng tính trên đơn đại lý đặt trong quý đã thanh toán (hoặc ghi công nợ) và đã đóng gói/giao — không tính đơn chờ xử lý, huỷ, trả. Thưởng quý được cộng vào công nợ khoảng ngày 10 của quý kế tiếp.
+            {VOLUME_SCOPE_TEXT} Thưởng tính trên đơn đại lý đặt trong quý đã thanh toán (hoặc ghi công nợ) và đã đóng gói/giao — không tính đơn chờ xử lý, huỷ, trả. Thưởng quý được cộng vào công nợ khoảng ngày 10 của quý kế tiếp.
           </p>
         </section>
       </div>

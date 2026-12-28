@@ -94,7 +94,7 @@ describe('MilestoneRewards — Nhận tất cả', () => {
 
   it('từ 2 mốc nhận được trở lên: hiện nút ghi số mốc và tổng điểm', () => {
     renderRewards(two());
-    expect(screen.getByRole('button', { name: 'Nhận tất cả (3 mốc, +350 điểm)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nhận tất cả (3 mốc, +350 điểm)' }).getAttribute('style')).toContain('padding-left: var(--space-inline-sm)');
   });
 
   it('gọi API từng mốc tuần tự, tháng trước trước, mốc sau chỉ bắt đầu khi mốc trước xong', async () => {

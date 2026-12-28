@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import type { ReminderExcludeReason, ReminderPreviewCounts, ReminderPreviewItem, ReminderPreviewKey, ReminderPreviewTally } from '@tubutree/shared-types';
 import { getReminderPreviewCounts, getReminderPreviews } from '@/lib/admin-client';
 import { formatUpdatedAt } from '@/components/admin/launch-watch-format';
@@ -84,9 +85,10 @@ function Card({ item, q }: { item: ReminderPreviewItem; q: UseQueryResult<Remind
       </p>
       {item.sampleText && item.sampleNote && <p className="text-xs leading-relaxed text-stone-600">{item.sampleNote}</p>}
       <Counts q={q} />
-      <details className="mt-auto border-t border-stone-100">
+      <details className="group mt-auto border-t border-stone-100">
         <summary className="flex min-h-[44px] cursor-pointer items-center justify-between text-xs font-medium text-stone-700">
-          Điều kiện và cờ<span aria-hidden="true">▾</span>
+          Điều kiện và cờ
+          <ChevronDown className="h-4 w-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
         </summary>
         <ul className="list-disc space-y-1 pl-4 text-xs text-stone-700">
           {item.conditions.map((c) => (

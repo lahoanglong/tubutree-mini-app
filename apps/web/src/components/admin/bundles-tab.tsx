@@ -23,9 +23,11 @@ const msg = (e: unknown, fallback: string) => (e instanceof Error ? actionErrorT
 
 function summary(b: AdminBundle): string {
   const names = b.items.map((i) => i.productName).join(', ');
-  return b.kind === 'ADDON'
-    ? `${KIND_LABELS.ADDON} · khi mua ${b.anchorProductName ?? 'sản phẩm chính'} · ${names}`
-    : `${KIND_LABELS.BUNDLE_PCT} · giảm ${b.pct ?? 0}% mỗi món · ${names}`;
+  const parts =
+    b.kind === 'ADDON'
+      ? [KIND_LABELS.ADDON, `khi mua ${b.anchorProductName ?? 'sản phẩm chính'}`, names]
+      : [KIND_LABELS.BUNDLE_PCT, `giảm ${b.pct ?? 0}% mỗi món`, names];
+  return parts.filter(Boolean).join(' · ');
 }
 
 /** Form đang mở thì Sửa và Tắt/Bật của dòng bị khoá: Tắt rồi Lưu form sẽ bật lại bộ (form giữ giá trị lúc mở), Sửa dòng khác làm mất bản nháp. */

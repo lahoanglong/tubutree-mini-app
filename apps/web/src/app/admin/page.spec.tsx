@@ -1427,6 +1427,13 @@ describe('admin/page — bảng Đơn hàng: tiêu đề dính, cả hàng bấm
     expect(region.querySelector('tbody td')!.className).toContain('sticky');
   });
 
+  it('cột Thanh toán có bề rộng tối thiểu, chữ không bị bóp thành 4 đến 6 dòng', async () => {
+    const { container } = await openWithOrder();
+    const region = container.querySelector('[role="region"][aria-label="Danh sách đơn hàng"]')!;
+    const col = [...region.querySelectorAll('th')].findIndex((h) => h.textContent === 'Thanh toán');
+    expect(region.querySelectorAll('tbody tr:first-child td')[col]!.className).toContain('min-w-[7rem]');
+  });
+
   it('bấm vào ô bất kỳ của hàng mở chi tiết, bấm lần nữa thu lại; nút Xem & Sửa chỉ đổi một lần (không nổi bọt)', async () => {
     const { container } = await openWithOrder();
     const row = container.querySelector<HTMLElement>('tbody tr')!;

@@ -60,6 +60,13 @@ describe('ReminderPreviewBoard', () => {
     expect(zalo).not.toContain('Qua ZNS');
   });
 
+  it('mục "Điều kiện và cờ": mũi tên là biểu tượng, không phải ký tự nhỏ như dấu chấm', async () => {
+    const { container } = await mount();
+    const summary = card(container, 'Nhắc giỏ bỏ quên').querySelector('summary')!;
+    expect(summary.textContent).toBe('Điều kiện và cờ');
+    expect(summary.querySelector('svg')).not.toBeNull();
+  });
+
   it('chỉ đọc: chỉ gọi GET, đếm lần lượt theo thứ tự thẻ, không có nút hay ô nhập nào', async () => {
     const { container, calls } = await mount();
     expect(calls.every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);

@@ -187,6 +187,14 @@ describe('DealerService.lastMonthReorder', () => {
     });
   });
 
+  it('bậc không có hạn mức công nợ: OVER_LIMIT mời Trả trước, không bảo giảm số lượng', async () => {
+    const { svc } = build({ orders: OCT_ORDERS, variations: VARS, tier: { ...GOLD, creditLimit: 0 } });
+    expect((await svc.lastMonthReorder('d1', NOW)).block).toEqual({
+      code: 'OVER_LIMIT',
+      message: 'Bậc của bạn chưa có hạn mức công nợ. Bạn chọn Trả trước trong giỏ nhé.',
+    });
+  });
+
   it('đúng bằng hạn mức còn lại vẫn đặt được (cùng điều kiện `debt + total > limit` của placeOrder)', async () => {
     const { svc } = build({ orders: OCT_ORDERS, variations: VARS, ledger: [{ delta: 8_080_000, refType: 'ORDER', refId: 'o0', createdAt: NOW }] });
     const r = await svc.lastMonthReorder('d1', NOW);

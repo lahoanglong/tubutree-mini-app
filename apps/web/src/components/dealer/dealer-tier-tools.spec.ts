@@ -11,6 +11,7 @@ import {
   marginLine,
   tierProgressLines,
   tierProgressPct,
+  VOLUME_SCOPE_TEXT,
 } from './dealer-tier-tools';
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
@@ -41,6 +42,7 @@ describe('tierProgressPct / tierProgressLines', () => {
     const p = progress({ pendingVolume: 5_000_000 });
     expect(tierProgressPct(p)).toBe(40);
     expect(tierProgressLines(p, money)?.pending).toBe('+ 5.000.000đ đơn chờ thanh toán/đóng gói, chưa tính.');
+    expect(VOLUME_SCOPE_TEXT).toBe('Doanh số chỉ tính tiền hàng, không gồm phí giao.');
   });
 
   it('đủ mốc: thanh đầy, mời liên hệ để được xét (lên bậc không tự động)', () => {

@@ -11,7 +11,7 @@ import type { PickedItem } from './search-picker';
 import { UserPicker } from './user-picker';
 import { VnDateInput } from './vn-date-input';
 import { BTN_XS_SECONDARY, FIELD_CLASS, ScrollRegion, TOUCH_H, LoadError, TableSkeleton } from './ui';
-import { formatDateTime } from '@/lib/format-date';
+import { formatDate, formatDateTime } from '@/lib/format-date';
 import { loadErrorText } from '@/lib/admin-error-text';
 
 /** Tổng hợp nhanh cho dòng tóm tắt đầu bảng. */
@@ -78,7 +78,12 @@ export function PosCreditsTab() {
         </div>
       )}
       {q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>{loadErrorText(q.error)}</LoadError>}
-      {q.data && (
+      {q.data?.length === 0 && (
+        <p className="w-full rounded-card border border-stone-200 bg-stone-0 px-3 py-6 text-center text-xs text-stone-500">
+          Chưa có lượt tích điểm tại quầy nào{day ? ` ngày ${formatDate(day)}` : ''}.
+        </p>
+      )}
+      {q.data && q.data.length > 0 && (
         <>
           <p className="w-full text-xs text-stone-600">
             <b>{sum.count}</b> hoá đơn · <b>{sum.points.toLocaleString('vi-VN')}</b> điểm · doanh thu quầy{' '}
@@ -98,43 +103,35 @@ export function PosCreditsTab() {
                 </tr>
               </thead>
               <tbody>
-                {q.data.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-6 text-center text-xs text-stone-500">
-                      Chưa có lượt tích điểm tại quầy nào{day ? ` ngày ${day}` : ''}.
+                {q.data.map((r) => (
+                  <tr key={r.id} className="border-t border-stone-200 align-top">
+                    <td className="px-3 py-2 text-xs text-stone-500">{formatDateTime(r.createdAt)}</td>
+                    <td className="px-3 py-2">
+                      <div className="font-mono text-xs font-semibold">{r.receiptId}</div>
+                      {r.note && <div className="text-[11px] text-stone-500">{r.note}</div>}
+                    </td>
+                    <td className="px-3 py-2">
+                      <button type="button" className="min-h-[44px] text-left hover:underline sm:min-h-0" onClick={() => setMember({ id: r.member.id, label: personLabel(r.member.name, r.member.phone, 'Thành viên') })} title="Lọc theo thành viên này">
+                        <div className="font-medium">{r.member.name ?? 'Thành viên'}</div>
+                        <div className="text-[11px] text-stone-500">
+                          {r.member.memberCode}
+                          {r.member.phone ? ` · ${r.member.phone}` : ''}
+                        </div>
+                      </button>
+                    </td>
+                    <td className="px-3 py-2">
+                      <button type="button" className="min-h-[44px] text-left hover:underline sm:min-h-0" onClick={() => setStaff({ id: r.staff.id, label: personLabel(r.staff.name, r.staff.phone, 'Nhân viên') })} title="Lọc theo nhân viên này">
+                        <div className="font-medium">{r.staff.name ?? 'Nhân viên'}</div>
+                        {r.staff.phone && <div className="text-[11px] text-stone-500">{r.staff.phone}</div>}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2 text-right">{formatVnd(r.orderTotal)}</td>
+                    <td className="px-3 py-2 text-right font-semibold text-forest-700">
+                      +{r.points}
+                      {r.multiplier !== 1 && <div className="text-[11px] font-normal text-stone-500">×{r.multiplier}</div>}
                     </td>
                   </tr>
-                ) : (
-                  q.data.map((r) => (
-                    <tr key={r.id} className="border-t border-stone-200 align-top">
-                      <td className="px-3 py-2 text-xs text-stone-500">{formatDateTime(r.createdAt)}</td>
-                      <td className="px-3 py-2">
-                        <div className="font-mono text-xs font-semibold">{r.receiptId}</div>
-                        {r.note && <div className="text-[11px] text-stone-500">{r.note}</div>}
-                      </td>
-                      <td className="px-3 py-2">
-                        <button type="button" className="min-h-[44px] text-left hover:underline sm:min-h-0" onClick={() => setMember({ id: r.member.id, label: personLabel(r.member.name, r.member.phone, 'Thành viên') })} title="Lọc theo thành viên này">
-                          <div className="font-medium">{r.member.name ?? 'Thành viên'}</div>
-                          <div className="text-[11px] text-stone-500">
-                            {r.member.memberCode}
-                            {r.member.phone ? ` · ${r.member.phone}` : ''}
-                          </div>
-                        </button>
-                      </td>
-                      <td className="px-3 py-2">
-                        <button type="button" className="min-h-[44px] text-left hover:underline sm:min-h-0" onClick={() => setStaff({ id: r.staff.id, label: personLabel(r.staff.name, r.staff.phone, 'Nhân viên') })} title="Lọc theo nhân viên này">
-                          <div className="font-medium">{r.staff.name ?? 'Nhân viên'}</div>
-                          {r.staff.phone && <div className="text-[11px] text-stone-500">{r.staff.phone}</div>}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2 text-right">{formatVnd(r.orderTotal)}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-forest-700">
-                        +{r.points}
-                        {r.multiplier !== 1 && <div className="text-[11px] font-normal text-stone-500">×{r.multiplier}</div>}
-                      </td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </ScrollRegion>
