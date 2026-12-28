@@ -40,7 +40,6 @@ const DISHES: Photo = [DISH_REFILL, 45, 76.5, 24];
 const GEL_500 = cdn('2-2608/2026/8/14/0e4c1c9eebdb51f59c6a69ab04f7fc65fd2116e6');
 const GEL_2L = own('cmvn81oe9005n65jf9u1p0yan/0', '6fb6bc723f260c1f');
 const GEL_MACHINE = own('cmvn81nxl002065jfxr5zndt9/1', 'c8f8a183bb396aa5');
-const GEL_MACHINE_10L = own('cmvn81ofc006565jfalr1utya/1', 'f70f67f68255c8a4');
 const GEL_REFILL = cdn('2-2608/2026/8/14/aaf2863b97e211bbffea45e6055c230d0f5244d0');
 const RACK: Photo = [GEL_REFILL, 42.5, 71, 24];
 const WIPE_500_A = own('cmvn81o9t005h65jf62sf4s58/1', 'ba16ca5f07e9c030');
@@ -102,7 +101,7 @@ export const FIVE_PART_STORIES: Record<string, ProductStoryConfig> = {
   ),
   'refill-gel-rua-chen-cho-may-fuwa3e-10l': gel(
     [GEL_REFILL, 5, 57, 46],
-    [GEL_MACHINE_10L, 33, 10, 40],
+    [GEL_REFILL, 40, 66, 22],
     [shelfLife('Loại 10L', 24, 6), [GEL_REFILL, 6, 32, 42]],
     'Hợp nhà đã quen dùng, muốn rót lại chai cũ.',
   ),

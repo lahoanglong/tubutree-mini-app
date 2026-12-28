@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ http: vi.fn(), getFoodZonePage: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
 vi.mock('@/lib/api', () => ({ getFoodZonePage: mocks.getFoodZonePage }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.http }) }));
-vi.mock('next/link', () => ({ default: ({ href, rel, children, 'aria-current': current }: { href: string; rel?: string; children: unknown; 'aria-current'?: 'true' }) => <a href={href} rel={rel} aria-current={current}>{children as never}</a> }));
+vi.mock('next/link', () => ({ default: ({ href, rel, className, children, 'aria-current': current }: { href: string; rel?: string; className?: string; children: unknown; 'aria-current'?: 'true' }) => <a href={href} rel={rel} className={className} aria-current={current}>{children as never}</a> }));
 vi.mock('@/components/food-zone/meal-kit-section', () => ({ MealKitSection: () => null }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/components/home/home-quick-add', () => ({ HomeQuickAddProvider: ({ children }: { children: unknown }) => <>{children as never}</> }));
@@ -49,6 +49,14 @@ describe('/thuc-pham', () => {
     await expect(FoodZonePage({})).rejects.toThrow('NEXT_NOT_FOUND');
     expect(mocks.http).not.toHaveBeenCalled();
     expect(await generateMetadata({})).toEqual({ robots: { index: false, follow: false } });
+  });
+
+  it('"Trang trước" và "Trang sau" cao đủ 44px như /hoa-tuoi', async () => {
+    serve(FOOD_PAGE_SIZE * 3);
+    const doc = await render({ trang: '2' });
+    for (const rel of ['prev', 'next']) {
+      expect(doc.querySelector(`[data-zone-pager] > a[rel=${rel}]`)!.className.split(' '), rel).toEqual(expect.arrayContaining(['inline-flex', 'min-h-11', 'items-center']));
+    }
   });
 
   it('793 món: đọc cả danh mục theo trang 100 (8 lần gọi), HTML chỉ dựng 48 thẻ, canonical trang gốc, metadata đúng chữ', async () => {

@@ -4,6 +4,7 @@ import { Zap } from 'lucide-react';
 import type { CardBadge, CardVariant, ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
+import { tileName } from '@tubutree/app-core/commerce/tile-name';
 import { haptic } from '../../utils/haptic';
 import { Badge, type BadgeTone } from './badge';
 import { Button } from './button';
@@ -72,6 +73,19 @@ const FIXED_LINE = (px: number): CSSProperties => ({ lineHeight: `${px}px` });
 function rankBackground(rank: number, plain: boolean): { background: string; color: string } {
   if (!plain && rank >= 1 && rank <= 3) return { background: `var(--color-rank-${rank}-bg)`, color: 'var(--color-rank-fg)' };
   return { background: 'var(--color-rank-n-bg)', color: 'var(--color-rank-n-fg)' };
+}
+
+/** Tên món, có thể kèm nhãn đứng cùng dòng (`children`). Tên dài có dung tích thì tách dung tích ra để CSS ghim cuối dòng hai ở thẻ hẹp (`.tubu-name`). */
+function TileNameText({ name, line, labelText, children }: { name: string; line: number; labelText?: string; children?: ReactNode }) {
+  const sized = tileName(name, labelText);
+  if (!sized) return <>{children}{name}</>;
+  return (
+    <span className="tubu-name" data-size={sized.size} data-fit={sized.fit} style={{ '--name-line': `${line}px` } as CSSProperties}>
+      {children}
+      {sized.head}
+      <span className="tubu-name-tail">{sized.tail}</span>
+    </span>
+  );
 }
 
 /** Ảnh 64px của thẻ dòng không chứa được nhãn có lề: chú thích thành dải chữ ngang đáy ảnh. */
@@ -290,6 +304,7 @@ export function ProductTile({
           <Text
             variant={caption ? 'caption' : 'body-sm'}
             as="span"
+            className="tubu-name-box"
             style={{
               display: '-webkit-box',
               WebkitLineClamp: 2,
@@ -297,15 +312,18 @@ export function ProductTile({
               overflow: 'hidden',
               minHeight: isLine ? undefined : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
               ...FIXED_LINE(nameLine),
+              // Safari tính khối dung tích ghim thành dòng thứ ba, thiếu trần thì thẻ cao thêm một dòng.
+              maxHeight: nameLine * 2,
               ...(isLine ? { fontWeight: 600 } : null),
             }}
           >
-            {label && (
-              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 4px 0 0', lineHeight: '16px' }}>
-                {label.text}
-              </Badge>
-            )}
-            {view.name}
+            <TileNameText name={view.name} line={nameLine} labelText={label?.text}>
+              {label && (
+                <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 4px 0 0', lineHeight: '16px' }}>
+                  {label.text}
+                </Badge>
+              )}
+            </TileNameText>
           </Text>
         </button>
         <span id={descId} aria-hidden style={SR_ONLY}>
