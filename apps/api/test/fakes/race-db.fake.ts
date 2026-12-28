@@ -92,6 +92,8 @@ function scalarMatches(v: any, cond: any): boolean {
         return v != null && cmp(v, arg) <= 0;
       case 'lt':
         return v != null && cmp(v, arg) < 0;
+      case 'has':
+        return Array.isArray(v) && v.some((x) => same(x, arg));
       case 'startsWith':
         return typeof v === 'string' && v.startsWith(arg as string);
       case 'contains':
@@ -384,6 +386,15 @@ export class RaceDb {
           let count = 0;
           for (const d of asArray(args.data)) if (await this.insert(tx, table, d, args.skipDuplicates === true)) count += 1;
           return { count };
+        }),
+      createManyAndReturn: (args: any) =>
+        this.stmt(ctx, async (tx) => {
+          const out: Row[] = [];
+          for (const d of asArray(args.data)) {
+            const row = await this.insert(tx, table, d, args.skipDuplicates === true);
+            if (row) out.push(clone(row));
+          }
+          return out;
         }),
       update: (args: any) =>
         this.stmt(ctx, async (tx) => {
