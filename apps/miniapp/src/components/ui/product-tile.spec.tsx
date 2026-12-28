@@ -87,28 +87,6 @@ describe('ProductTile: biến thể và khung', () => {
     expect(text.style.lineHeight).toBe('22px');
   });
 
-  it('tên dài có dung tích: dung tích tách riêng để thẻ hẹp ghim cuối dòng hai, tên truy cập và chữ trong thẻ vẫn đủ', () => {
-    const name = 'Nước ngâm rửa thực phẩm Fuwa3e 3,8L';
-    const plain = render(<ProductTile view={{ ...viewOf({ name }, 'rank'), label: null }} variant="rank" href="/p" />);
-    const text = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
-    const box = text.querySelector<HTMLElement>('.tubu-name')!;
-    const cut = box.querySelector<HTMLElement>('.tubu-name-cut')!;
-    expect(text.style.maxHeight).toBe('44px');
-    expect(text.style.display, 'cắt bằng chiều cao: line-clamp vẽ thêm "…" của riêng nó').toBe('block');
-    expect(box.style.getPropertyValue('--name-line')).toBe('22px');
-    expect(box.firstChild!.textContent, 'chữ thật là cả tên, một nút văn bản như cũ').toBe(name);
-    expect(text.textContent).toBe(name);
-    expect(cut.getAttribute('aria-hidden')).toBe('true');
-    expect(cut.dataset.size).toBe('3,8L');
-    expect(cut.querySelector<HTMLElement>('.tubu-name-head')!.dataset.head).toBe('Nước ngâm rửa thực phẩm Fuwa3e');
-    plain.unmount();
-    // Nhãn đứng cùng dòng với tên: lớp phủ không vẽ lại được nhãn nên thẻ giữ cách cắt cũ.
-    render(<ProductTile view={{ ...viewOf({ name }, 'rank'), label: { kind: 'featured', text: 'Tubu chọn' } as ProductCardView['label'] }} variant="rank" href="/p" />);
-    const labelled = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
-    expect(labelled.style.display).toBe('-webkit-box');
-    expect(labelled.querySelector('.tubu-name-cut')).toBeNull();
-  });
-
   it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
     const name = 'Khăn ướt không cồn Bé Na';
     const flash = render(<ProductTile view={viewOf({ name }, 'flash')} variant="flash" href="/p" />);

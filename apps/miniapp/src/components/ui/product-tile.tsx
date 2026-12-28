@@ -4,7 +4,6 @@ import { Zap } from 'lucide-react';
 import type { CardBadge, CardVariant, ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
-import { tileName, type TileName } from '@tubutree/app-core/commerce/tile-name';
 import { haptic } from '../../utils/haptic';
 import { Badge, type BadgeTone } from './badge';
 import { Button } from './button';
@@ -75,18 +74,6 @@ function rankBackground(rank: number, plain: boolean): { background: string; col
   return { background: 'var(--color-rank-n-bg)', color: 'var(--color-rank-n-fg)' };
 }
 
-/** Tên món có dung tích: chữ thật như cũ, kèm lớp phủ rỗng mà CSS (`.tubu-name-cut`) chỉ cho hiện khi tên quá hai dòng, dòng hai kết bằng "… 3,8L". */
-function SizedName({ name, sized, line }: { name: string; sized: TileName; line: number }) {
-  return (
-    <span className="tubu-name" style={{ '--name-line': `${line}px` } as CSSProperties}>
-      {name}
-      <span aria-hidden className="tubu-name-cut" data-size={sized.size}>
-        <span className="tubu-name-head" data-head={sized.head} />
-      </span>
-    </span>
-  );
-}
-
 /** Ảnh 64px của thẻ dòng không chứa được nhãn có lề: chú thích thành dải chữ ngang đáy ảnh. */
 const LINE_CAPTION_BADGE: CSSProperties = { display: 'block', textAlign: 'center', borderRadius: 0, padding: '1px 0' };
 
@@ -142,8 +129,6 @@ export function ProductTile({
   const hasNote = note !== undefined;
   const bodyMin = tileBodyHeight(variant, { brand: brandRoom, note: hasNote, footer: footerHeight });
   const nameLine = caption ? 20 : 22;
-  // Nhãn đứng cùng dòng với tên thì lớp phủ không vẽ lại được nhãn: giữ cách cắt thường.
-  const sized = view.label ? null : tileName(view.name);
 
   const open = () => {
     haptic('light');
@@ -306,13 +291,12 @@ export function ProductTile({
             variant={caption ? 'caption' : 'body-sm'}
             as="span"
             style={{
-              display: sized ? 'block' : '-webkit-box',
+              display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
               minHeight: isLine ? undefined : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
               ...FIXED_LINE(nameLine),
-              ...(sized ? { maxHeight: nameLine * 2 } : null),
               ...(isLine ? { fontWeight: 600 } : null),
             }}
           >
@@ -321,7 +305,7 @@ export function ProductTile({
                 {label.text}
               </Badge>
             )}
-            {sized ? <SizedName name={view.name} sized={sized} line={nameLine} /> : view.name}
+            {view.name}
           </Text>
         </button>
         <span id={descId} aria-hidden style={SR_ONLY}>
