@@ -6,6 +6,12 @@ describe('shellPath: đường dẫn cho vỏ trang', () => {
     for (const p of ['/khoi-phuc/returning-1', '/khoi-phuc/new', '/khoi-phuc/unknown']) expect(shellPath(p)).toBe('/');
   });
 
+  it('mã gợi ý lạ và slug danh mục ngoài khuôn là trang 404: giữ nguyên đường dẫn để vỏ trang khớp HTML 404 của máy chủ', () => {
+    const slugTooLong = `/danh-muc/${'a'.repeat(121)}`;
+    for (const p of ['/khoi-phuc/abc', '/khoi-phuc/abc.php', '/khoi-phuc/returning-3', '/danh-muc/khong!co', '/danh-muc/a.b', slugTooLong]) expect(shellPath(p), p).toBe(p);
+    expect(shellPath('/danh-muc/tay-rua-sinh-hoc')).toBe('/san-pham');
+  });
+
   it('bản tĩnh của hub Danh mục tính là "/san-pham" (ô tìm ở header ẩn, URL ghi lại là đường dẫn thật)', () => {
     expect(shellPath('/hub-san-pham')).toBe('/san-pham');
     expect(shellPath('/hub-san-pham/x')).toBe('/hub-san-pham/x');
