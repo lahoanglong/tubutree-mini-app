@@ -125,13 +125,14 @@ export const wheelTaskCopy = {
   follow: 'Theo dõi',
   visit: 'Ghé xem',
   claim: 'Nhận lượt',
+  /** Nút của kênh ngoài Zalo trên Mini App, thay cho "Theo dõi" và "Ghé xem": ở đó chỉ chép được link. */
+  copyLink: 'Chép link',
   backMaps: 'Xem xong, bạn quay lại đây để nhận lượt nhé.',
   // Google cấm đổi quà lấy đánh giá: chữ nói lượt tính cho việc mở trang, không xin đánh giá hay số sao.
   mapsTitle: 'Tubu Tree trên Google Maps',
   mapsNote: 'Mở trang rồi quay lại đây là nhận được lượt, không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.',
   mapsStore: 'Xem trang cửa hàng',
   mapsStoreCopy: 'Chép link trang cửa hàng',
-  copyLink: 'Chép link',
   progress: (done: number, total: number) => `Đã làm ${done}/${total}`,
   more: (n: number) => `Xem thêm ${n} nhiệm vụ`,
   allDone: 'Bạn đã làm hết nhiệm vụ.',
@@ -227,7 +228,8 @@ export function questTask(q: Pick<EventQuest, 'platform' | 'title' | 'reward' | 
   const channel = CODE_CHANNEL[q.platform.toUpperCase()];
   const own: WheelOwnTask = q.kind === 'INVITE' ? 'invite' : q.kind === 'SHARE_WIN' ? 'share' : 'other';
   const name = channel ? shorten(q.title, WHEEL_CHANNELS[channel].label) : q.title;
-  return { channel: channel ?? own, name: q.kind === 'INVITE' ? `${name} · ${q.done}/${q.max}` : name, reward: `+${q.reward}` };
+  // Tên cố định: tên dài của nhiệm vụ mời bạn bị cắt ở 360px thì mất đúng số bạn đã mời.
+  return { channel: channel ?? own, name: q.kind === 'INVITE' ? `Mời bạn mới · ${q.done}/${q.max}` : name, reward: `+${q.reward}` };
 }
 
 const MAPS_STORE_URL = 'https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA';

@@ -183,7 +183,7 @@ describe('Trang quay quà (Mini App)', () => {
     it('sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: nhận lượt bị từ chối thì hiện nút nối Zalo thay cho lỗi', async () => {
       m.post.mockResolvedValue({ ...state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt' })]) }), welcomeText: '' });
       render(<EventWheelPage path="/su-kien/christmas-2026" />);
-      const claim = await screen.findByRole('button', { name: 'Nhận +1 lượt' });
+      const claim = await screen.findByRole('button', { name: 'Nhận lượt' });
       m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { response: { status: 400, data: { code: 'NEED_ZALO' } } }));
       m.get.mockResolvedValue(state({ needsZalo: true }));
       await act(async () => fireEvent.click(claim));

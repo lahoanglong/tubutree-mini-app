@@ -7,19 +7,21 @@ import { Button } from '../ui/button';
 const OWN_ICON: Record<WheelOwnTask, LucideIcon> = { checkin: CalendarCheck, view: Store, invite: UserPlus, order: ShoppingBag, share: Share2, other: Gift };
 
 // Style viết tay như trang quay: lớp Tailwind mới chỉ dùng ở đây sẽ thêm luật vào CSS của gói đầu.
-const logo: CSSProperties = { width: '1.75rem', height: '1.75rem' };
+export const taskCard: CSSProperties = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
+export const plainList: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
+const logo: CSSProperties = { flexShrink: 0, width: '1.75rem', height: '1.75rem' };
 const ownLogo: CSSProperties = { ...logo, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '.5rem', background: 'var(--color-action-secondary-bg)', color: 'var(--color-action-secondary-fg)' };
 const line: CSSProperties = { display: 'grid', gridTemplateColumns: '1.75rem minmax(0,1fr) 2.5rem 6rem', alignItems: 'center', gap: '.5rem', minHeight: '3.25rem' };
 const title: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '.875rem', fontWeight: 500 };
 const pill: CSSProperties = { borderRadius: '50rem', padding: '0 .375rem', fontSize: '.75rem', fontWeight: 600, background: 'var(--color-promo-bg)', color: 'var(--color-promo-fg)' };
 const doneText: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.25rem', whiteSpace: 'nowrap', fontSize: '.75rem', color: 'var(--color-text-secondary)' };
-const plain: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 const top2: CSSProperties = { marginTop: '.5rem' };
 const finished: CSSProperties = { margin: '.5rem 0 0', color: 'var(--color-text-secondary)' };
 /** Nút của dòng nhiệm vụ: đệm hẹp, rộng bằng cột, chữ không xuống hàng. */
 export const taskButtonStyle: CSSProperties = { width: '100%', minWidth: 0, padding: '0 .25rem', whiteSpace: 'nowrap', fontSize: '.8125rem' };
 
-function TaskLogo({ channel, named }: { channel: WheelTask['channel']; named: boolean }) {
+/** Logo kênh; việc trong Tubu Tree dùng biểu tượng nét. `named`: dòng không còn nút thì logo tự nói tên kênh. */
+export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; named?: boolean }) {
   if (channel in OWN_ICON) {
     const Icon = OWN_ICON[channel as WheelOwnTask];
     return (
@@ -96,7 +98,7 @@ export function TaskList({ items }: { items: readonly TaskItem[] }) {
   const { shown, more, allDone } = taskWindow(items, leaving, expanded);
   return (
     <>
-      <ul style={plain}>
+      <ul style={plainList}>
         {shown.map((i) => (
           <TaskRow key={i.key} {...i.row} done={i.done ? i.doneLabel : undefined} />
         ))}

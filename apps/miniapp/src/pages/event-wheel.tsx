@@ -7,9 +7,8 @@ import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
-import { isMapsMission, mapsStoreUrl, taskProgress, wheelTaskCopy, wheelTasks } from '@tubutree/app-core/commerce/wheel-tasks';
-import { TaskList, taskButtonStyle } from '../components/event-wheel/task-row';
-import { Volume2, VolumeX } from 'lucide-react';
+import { isMapsMission, mapsStoreUrl, prizeTiles } from '@tubutree/app-core/commerce/wheel-tasks';
+import { Gift, Share2, Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
 import { useAuthStore } from '../store/auth';
@@ -17,6 +16,8 @@ import { haptic } from '../utils/haptic';
 import { serverNow } from '../utils/server-clock';
 import { sfx, useSfxMuted } from '../utils/sfx';
 import { GiftBag } from '../components/event-wheel/gift-bag';
+import { MissionList, StoreReviewCard } from '../components/event-wheel/mission-list';
+import { PrizeGrid } from '../components/event-wheel/prize-grid';
 import { WinArt } from '../components/event-wheel/win-art';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from '../components/event-wheel/wheel-face';
 import { copyText } from '../utils/clipboard';
@@ -337,13 +338,12 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     if (btn.action === 'missions') return show(missions.current);
     setSay({ text: ended ? W.wheelCopy.ended(event) : btn.title });
   };
-  const tasks = wheelTasks(me.groups, Date.now() - loadedAt.current);
-  const progress = taskProgress(tasks);
   const storeUrl = mapsStoreUrl(me.groups);
   const copyStore = async () => {
     if (!storeUrl) return;
     notify((await copyText(storeUrl)) ? { text: 'Đã sao chép link. Bạn dán vào trình duyệt để xem.', type: 'success' } : { text: `Bạn mở ${storeUrl} trên trình duyệt.`, type: 'warning', duration: 8000 });
   };
+  const openProduct = (to: string) => navigate(`/product/${encodeURIComponent(to)}`);
   const pal = wheelFacePalette(event.themeKey);
   const subline = wheelSubline(event);
   const winPrize = win ? prizes.find((p) => p.id === win.prizeId) : undefined;
@@ -424,48 +424,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       )}
       {!me.needsZalo && (
         <div ref={missions}>
-          {tasks.length > 0 && (
-            <section aria-label={wheelTaskCopy.title} style={card}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '.5rem' }}>
-                <h3 style={h2}>{wheelTaskCopy.title}</h3>
-                <small style={sub}>{progress.text}</small>
-              </div>
-              <div aria-hidden="true" style={{ ...canvas, margin: '.5rem 0 .25rem', height: '.375rem', borderRadius: '.375rem', overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: `${(progress.done / progress.total) * 100}%`, background: 'var(--color-action-primary-bg)' }} />
-              </div>
-              <TaskList
-                items={tasks.map((t) => {
-                  const m = t.mission;
-                  const label = t.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? wheelTaskCopy.copyLink : t.button;
-                  return {
-                    key: t.code,
-                    done: t.kind === 'done',
-                    ready: t.kind === 'claim',
-                    doneLabel: t.button,
-                    row: {
-                      channel: t.channel,
-                      name: t.name,
-                      reward: t.reward,
-                      children: (
-                        <Button variant={t.kind === 'claim' ? 'primary' : 'secondary'} style={taskButtonStyle} aria-label={label + t.aria.slice(t.button.length)} disabled={t.kind === 'wait' || !event.open || busy || (pending !== null && pending !== t.code)} loading={pending === t.code} onPress={() => act(m, { kind: t.kind })}>
-                          {label}
-                        </Button>
-                      ),
-                    },
-                  };
-                })}
-              />
-            </section>
-          )}
-          {storeUrl && (
-            <div style={card}>
-              <h3 style={h2}>{wheelTaskCopy.mapsTitle}</h3>
-              <small style={sub}>{wheelTaskCopy.mapsNote}</small>
-              <Button fullWidth variant="secondary" style={top3} onPress={copyStore}>
-                {wheelTaskCopy.mapsStoreCopy}
-              </Button>
-            </div>
-          )}
+          <MissionList groups={me.groups} elapsedMs={Date.now() - loadedAt.current} pending={pending} disabled={!event.open || busy} onAct={(m, kind) => act(m, { kind })} />
           {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
         </div>
       )}
@@ -490,7 +449,8 @@ export default function EventWheelPage({ path, search }: { path: string; search?
           )}
         </div>
       )}
-      {me.gifts.length > 0 && <GiftBag gifts={me.gifts} onTake={take} />}
+      {me.gifts.length > 0 && <GiftBag gifts={me.gifts} onTake={take} slugOf={(g) => prizeTiles(st).find((t) => t.label === g.label)?.slug} onOpen={openProduct} />}
+      <PrizeGrid state={st} onOpen={openProduct} />
       {event.rules.length > 0 && (
         <details style={card}>
           <summary className={summary}>Thể lệ</summary>
@@ -499,6 +459,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
           ))}
         </details>
       )}
+      {!me.needsZalo && storeUrl && <StoreReviewCard onCopy={copyStore} />}
       <BottomSheet
         open={!!win}
         onClose={() => setWin(null)}
@@ -506,13 +467,14 @@ export default function EventWheelPage({ path, search }: { path: string; search?
         description={win?.line ?? ''}
         footer={
           <>
-            <Button fullWidth size="lg" loading={pending === 'gift'} onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
+            <Button fullWidth size="lg" icon={win?.type === 'PHYSICAL_GIFT' ? Gift : undefined} loading={pending === 'gift'} onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
               {win?.type !== 'PHYSICAL_GIFT' ? (me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
             </Button>
             {win && FX.wheelShareable(win.type) && (
               <Button
                 fullWidth
                 variant="secondary"
+                icon={Share2}
                 style={top2}
                 onPress={() =>
                   // Share sheet của Zalo gửi link trang sự kiện trên web (tubutree.com) kèm mã giới thiệu: Mini App chưa phát hành,

@@ -802,6 +802,13 @@ export default function CartPage() {
       }}
     />
   ) : null;
+  const eventGift = (inGroup: boolean) =>
+    hasEventGift &&
+    showFreeship && (
+      <Suspense fallback={null}>
+        <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship.reached} />
+      </Suspense>
+    );
 
   return (
     <Page
@@ -1007,6 +1014,7 @@ export default function CartPage() {
                   ))}
                   {loose.map(renderLine)}
                   {g.key === giftGroupKey && giftRow}
+                  {g.key === giftGroupKey && eventGift(true)}
                 </Box>
               </section>
             );
@@ -1021,11 +1029,7 @@ export default function CartPage() {
               <GiftNote />
             </Box>
           )}
-          {hasEventGift && showFreeship && (
-            <Suspense fallback={null}>
-              <EventGiftCard cart subtotal={freeshipBase} free={freeship.reached} />
-            </Suspense>
-          )}
+          {giftGroupKey === null && eventGift(false)}
           {giftRow && giftGroupKey === null && <Box px={3}>{giftRow}</Box>}
         </>
       )}

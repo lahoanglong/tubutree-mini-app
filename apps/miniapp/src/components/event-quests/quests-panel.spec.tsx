@@ -83,6 +83,15 @@ describe('Nhiệm vụ chia sẻ thẻ trúng (Mini App)', () => {
     await waitFor(() => expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'hỏng', type: 'error' })));
     expect(m.post).not.toHaveBeenCalled();
   });
+
+  it('mỗi việc một dòng như nhiệm vụ của vòng quay: logo, tên ngắn, +1, nút ngắn; kênh ngoài Zalo giữ "Chép link"; việc xong không hiện', async () => {
+    const shop = { ...shareQuest, id: 'q2', kind: 'SOCIAL', platform: 'shopee', title: 'Follow Shopee Tubu Tree', url: 'https://shopee.vn/x', period: 'ONCE' };
+    m.get.mockResolvedValue({ ...state(), quests: [{ ...shareQuest, done: 1 }, shop, { ...shop, id: 'q3', title: 'Follow Shopee Fuwa3e', waitMs: 0 }] });
+    render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows.map((r) => r.textContent)).toEqual(['Tubu Tree+1Chép link', 'Fuwa3e+1Nhận lượt']);
+    expect(rows.every((r) => r.querySelector('svg'))).toBe(true);
+  });
 });
 
 describe('Thêm lượt quay (Mini App): cùng khuôn dòng với web', () => {
