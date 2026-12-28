@@ -116,8 +116,10 @@ export function ProductTile({
   const descId = useId();
   const isLine = variant === 'line';
   const out = view.stock === 'out';
-  // Tên đã chứa thương hiệu thì không giữ dòng trống dưới ảnh; giá vẫn thẳng hàng vì neo đáy thẻ.
-  const hasBrand = !!view.brandLine && (variant === 'grid' || variant === 'rail-md');
+  // Tên đã chứa thương hiệu thì không vẽ dòng trống dưới ảnh, nhưng thân thẻ vẫn chừa chiều cao đó (`brandRoom`) để bằng khung chờ, lưới không nhảy.
+  const brandVariant = variant === 'grid' || variant === 'rail-md';
+  const hasBrand = !!view.brandLine && brandVariant;
+  const brandRoom = (view.brandSlot ?? view.brandLine !== null) && brandVariant;
   const caption = CAPTION_NAME.has(variant);
   const hasMetaRow = variant === 'grid' || variant === 'rail-md' || variant === 'rank';
   const rankSpoken = view.rank !== null && variant === 'rank' ? (rankPlain ? fillTileCopy('rank.plain') : fillTileCopy('rank.spoken', { n: view.rank })) : null;
@@ -125,7 +127,7 @@ export function ProductTile({
     .filter((x): x is string => Boolean(x))
     .join(', ');
   const hasNote = note !== undefined;
-  const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight });
+  const bodyMin = tileBodyHeight(variant, { brand: brandRoom, note: hasNote, footer: footerHeight });
   const nameLine = caption ? 20 : 22;
 
   const open = () => {

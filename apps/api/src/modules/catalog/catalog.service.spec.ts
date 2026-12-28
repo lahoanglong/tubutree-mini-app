@@ -488,8 +488,15 @@ describe('CatalogService.brands cache 60s', () => {
     const b = await svc.brands();
 
     expect(groupBy).toHaveBeenCalledTimes(1);
-    expect(a).toEqual([{ brand: 'TuBu', count: 3, slug: null, tagline: null }]);
+    expect(a).toEqual([{ brand: 'TuBu', count: 3, slug: null, tagline: null, logoUrl: null }]);
     expect(b).toEqual(a);
+  });
+
+  it('nhãn đã công khai có logo thì GET /brands trả link ảnh', async () => {
+    const groupBy = jest.fn().mockResolvedValue([{ brand: 'Hector', _count: { _all: 2 } }]);
+    const findMany = jest.fn().mockResolvedValue([{ id: 'b1', name: 'Hector', slug: 'hector', tagline: null, logoUrl: 'https://res.cloudinary.com/t/hector.png' }]);
+    const prisma = { product: { groupBy }, brand: { findMany } } as unknown as PrismaService;
+    expect(await new CatalogService(prisma).brands()).toEqual([{ brand: 'Hector', count: 2, slug: 'hector', tagline: null, logoUrl: 'https://res.cloudinary.com/t/hector.png' }]);
   });
 
   it('nhãn đã công khai kèm slug để trang chủ dẫn tới /brand/:slug; nhãn chưa công khai thì slug null (BUYERWEB-18)', async () => {
@@ -501,12 +508,12 @@ describe('CatalogService.brands cache 60s', () => {
     const prisma = { product: { groupBy }, brand: { findMany } } as unknown as PrismaService;
     const out = (await new CatalogService(prisma).brands()) as { brand: string; count: number; slug: string | null }[];
     expect(out).toEqual([
-      { brand: 'Hector', count: 2, slug: 'hector', tagline: null },
-      { brand: 'Gốm Bát Tràng', count: 1, slug: null, tagline: null },
+      { brand: 'Hector', count: 2, slug: 'hector', tagline: null, logoUrl: null },
+      { brand: 'Gốm Bát Tràng', count: 1, slug: null, tagline: null, logoUrl: null },
     ]);
     expect(findMany).toHaveBeenCalledWith({
       where: { isPublished: true, name: { in: ['Hector', 'Gốm Bát Tràng'] } },
-      select: { name: true, slug: true, tagline: true },
+      select: { id: true, name: true, slug: true, tagline: true, logoUrl: true },
     });
   });
 
@@ -526,10 +533,10 @@ describe('CatalogService.brands cache 60s', () => {
     const prisma = { product: { groupBy }, brand: { findMany } } as unknown as PrismaService;
     const out = await new CatalogService(prisma).brands();
     expect(out).toEqual([
-      { brand: 'Hector', count: 2, slug: 'hector', tagline: 'Đông trùng hạ thảo Lâm Đồng' },
-      { brand: 'Sokfarm', count: 3, slug: 'sokfarm', tagline: 'Mật hoa dừa Trà Vinh' },
-      { brand: 'Visante', count: 1, slug: 'visante', tagline: null },
-      { brand: 'Gốm Bát Tràng', count: 1, slug: null, tagline: null },
+      { brand: 'Hector', count: 2, slug: 'hector', tagline: 'Đông trùng hạ thảo Lâm Đồng', logoUrl: null },
+      { brand: 'Sokfarm', count: 3, slug: 'sokfarm', tagline: 'Mật hoa dừa Trà Vinh', logoUrl: null },
+      { brand: 'Visante', count: 1, slug: 'visante', tagline: null, logoUrl: null },
+      { brand: 'Gốm Bát Tràng', count: 1, slug: null, tagline: null, logoUrl: null },
     ]);
   });
 

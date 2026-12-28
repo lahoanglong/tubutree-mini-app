@@ -39,7 +39,7 @@ export interface ProductTileSkeletonProps {
  * mà không có các vạch chờ bên trong, để lưới nằm sẵn trong trang không thêm vài nút DOM mỗi ô. Padding nằm ngoài tỉ lệ ảnh nhờ `content-box`.
  */
 export function ProductTileReserve({ variant = 'grid', brand }: Pick<ProductTileSkeletonProps, 'variant' | 'brand'>) {
-  const body = tileBodyHeight(variant, { brand });
+  const body = tileBodyHeight(variant, { brand: brand ?? (variant === 'grid' || variant === 'rail-md') });
   const style: React.CSSProperties =
     variant === 'line'
       ? { height: body, borderRadius: 'var(--radius-card)', background: 'var(--color-bg-subtle)' }
@@ -52,7 +52,7 @@ export function ProductTileReserve({ variant = 'grid', brand }: Pick<ProductTile
  * thật làm trang nhảy) và ảnh giữ tỉ lệ 1:1. Từ md thẻ thật có viền nên khung chờ cũng thêm viền.
  */
 export function ProductTileSkeleton({ variant = 'grid', brand, note = false, footerHeight }: ProductTileSkeletonProps) {
-  const hasBrand = brand ?? false;
+  const hasBrand = brand ?? (variant === 'grid' || variant === 'rail-md');
   const height = tileBodyHeight(variant, { brand: hasBrand, note, footer: footerHeight });
   const caption = variant === 'rail-sm' || variant === 'flash';
   const stacked = variant === 'rail-sm' || variant === 'rail-md' || variant === 'flash' || variant === 'rank';

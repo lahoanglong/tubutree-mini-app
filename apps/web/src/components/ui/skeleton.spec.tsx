@@ -33,7 +33,7 @@ describe('Skeleton', () => {
     const card = mount(<ProductCardSkeleton />).container;
     expect(card.querySelectorAll('.tubu-skeleton').length).toBe(4);
     // Cùng số đo với thẻ thật (app-core), không phải số riêng của khung chờ.
-    expect((card.querySelector('[data-testid="catalog-tile-skeleton-body"]') as HTMLElement).style.height).toBe(`${tileBodyHeight('grid')}px`);
+    expect((card.querySelector('[data-testid="catalog-tile-skeleton-body"]') as HTMLElement).style.height).toBe(`${tileBodyHeight('grid', { brand: true })}px`);
     expect(mount(<LineItemSkeleton />).container.querySelectorAll('[data-skeleton]').length).toBe(4);
   });
 });

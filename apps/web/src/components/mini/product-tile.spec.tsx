@@ -70,11 +70,11 @@ describe('ProductTile: biến thể và khung', () => {
     expect(body(c).style.minHeight).toBe(`${tileBodyHeight('grid', { brand: false })}px`);
   });
 
-  it('tên đã chứa thương hiệu: bỏ luôn dòng thương hiệu, không để khoảng trắng giữa ảnh và tên (giá vẫn neo đáy thẻ)', () => {
+  it('tên đã chứa thương hiệu: tên đứng ngay dưới ảnh, chỗ của dòng thương hiệu dồn xuống đáy để thân thẻ bằng khung chờ', () => {
     for (const variant of ['grid', 'rail-md'] as const) {
       const c = tile(viewOf({ name: 'Serum Bã Trầu Tubu', brand: 'Tubu' }, variant), variant);
       expect(part(c, 'brand')).toBeNull();
-      expect(body(c).style.minHeight).toBe(`${tileBodyHeight(variant, { brand: false })}px`);
+      expect(body(c).style.minHeight).toBe(`${tileBodyHeight(variant, { brand: true })}px`);
     }
   });
 
