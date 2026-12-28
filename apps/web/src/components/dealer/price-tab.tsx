@@ -393,7 +393,7 @@ export function PriceTab({
       {overLimit && (
         <p className="flex items-center gap-1 text-xs text-danger-fg">
           <AlertTriangle className="h-4 w-4 flex-none" aria-hidden="true" />
-          {overLimitText(creditLimit, transferPaused)}
+          {overLimitText(creditLimit, debt, transferPaused)}
         </p>
       )}
       <div className="flex items-center justify-between gap-2">

@@ -17,8 +17,8 @@ const STRIP: CSSProperties = {
   gap: 'var(--space-stack-sm)',
   marginTop: 'var(--space-inset-card)',
 };
-/** Cột cuối là tiền: rộng theo số để hàng trăm triệu vẫn nằm trọn một dòng ở 375px. */
-const STRIP_VALUES: CSSProperties = { ...STRIP, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto' };
+/** Mỗi cột rộng theo chữ của nó: số tiền hàng trăm triệu và các nhãn đều nằm trọn một dòng ở 375px. */
+const STRIP_VALUES: CSSProperties = { ...STRIP, gridTemplateColumns: 'auto auto auto', justifyContent: 'space-between' };
 
 /** Cao đủ cho một số + nhãn hai dòng ở 320px: khung chờ và số thật cùng chiều cao, trang không nhảy khi số về. */
 const TILE_MIN_HEIGHT = 56;
@@ -82,7 +82,7 @@ export function ReferralShareCard({
           {metrics ? (
             <div role="group" aria-label={CTV_SHARE_CARD_COPY.metricsLabel} data-testid="ctv-metric-strip" style={STRIP_VALUES}>
               {metrics.map((m) => (
-                <div key={m.key} data-testid={`ctv-metric-${m.key}`} style={{ minWidth: 0, minHeight: TILE_MIN_HEIGHT }}>
+                <div key={m.key} data-testid={`ctv-metric-${m.key}`} style={{ minHeight: TILE_MIN_HEIGHT }}>
                   <Text variant="body-md" as="div" numeric style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                     {m.value}
                   </Text>

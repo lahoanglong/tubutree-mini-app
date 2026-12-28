@@ -9,6 +9,7 @@ import {
   invoiceResultNotice,
   invoiceTag,
   marginLine,
+  overLimitText,
   tierProgressLines,
   tierProgressPct,
   VOLUME_SCOPE_TEXT,
@@ -26,6 +27,14 @@ const progress = (over: Partial<DealerTierProgress> = {}): DealerTierProgress =>
   currentTier: CUR,
   nextTier: { ...NEXT, toGo: 18_000_000 },
   ...over,
+});
+
+describe('overLimitText', () => {
+  it('hạn mức 0đ mà đang dư do thưởng quý: vẫn giảm số lượng được nên vẫn mời giảm', () => {
+    expect(overLimitText(0, -8_000_000, false)).toBe('Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.');
+    expect(overLimitText(0, 0, false)).toBe('Bạn chưa có hạn mức công nợ. Bạn chọn Trả trước nhé.');
+    expect(overLimitText(0, 500_000, true)).toBe('Bạn chưa có hạn mức công nợ. Bạn liên hệ Tubu Tree nhé.');
+  });
 });
 
 describe('tierProgressPct / tierProgressLines', () => {

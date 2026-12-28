@@ -154,6 +154,7 @@ vi.mock('@/lib/core-http', () => {
   };
 });
 
+import { OTP_ONLY_ROLE_TEXT } from '@tubutree/app-core/api/affiliate';
 import BackButton from '@/components/mini/back-button';
 import StorefrontBuilderPage from './page';
 import { metadata } from './layout';
@@ -369,6 +370,15 @@ describe('đăng ký gian hàng 4 bước (404 = chưa có gian hàng)', () => {
     expect(text()).not.toContain('Bước 1/4');
     expect(text()).not.toContain('đăng ký miễn phí');
     expect(btn('Về Tài khoản').getAttribute('href')).toBe('/tai-khoan');
+    state.me = { isAffiliate: true, canRegister: true, canOpenStorefront: true };
+  });
+
+  it('tài khoản chỉ đăng nhập bằng SMS: nói cần liên kết Zalo, không nói về đại lý và nhân viên', async () => {
+    state.me = { isAffiliate: false, canRegister: false, registerBlockedReason: 'OTP_ONLY' };
+    mount();
+    await flush();
+    expect(text()).toContain(OTP_ONLY_ROLE_TEXT);
+    expect(text()).not.toContain('Tài khoản đại lý và nhân viên');
     state.me = { isAffiliate: true, canRegister: true, canOpenStorefront: true };
   });
 

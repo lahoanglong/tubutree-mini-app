@@ -197,6 +197,18 @@ describe('/dai-ly — khách, phiên và trạng thái hồ sơ, luôn đúng m�
     expect(c.querySelector('a[href="/ctv"]')).toBeNull();
   });
 
+  it('hồ sơ đại lý đang tải hoặc tải lỗi: chưa biết quyền nên chưa hiện lối sang /ctv', async () => {
+    m.hold.add('/dealer/me');
+    let c = await mount();
+    expect(c.querySelector('a[href="/ctv"]')).toBeNull();
+    mounted.pop()!.unmount();
+    m.hold.clear();
+    m.fail.add('/dealer/me');
+    c = await mount();
+    expect(c.querySelector('[role="alert"]')).not.toBeNull();
+    expect(c.querySelector('a[href="/ctv"]')).toBeNull();
+  });
+
   it('chưa là đại lý và khách chưa đăng nhập: vẫn có lối sang /ctv, không hỏi thêm quyền CTV', async () => {
     setup({ '/dealer/me': { isDealer: false, status: 'PENDING', tier: null, currentDebt: 0 } });
     let c = await mount();

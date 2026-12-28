@@ -11,9 +11,9 @@ import { phoneCaption, phoneCode } from '@/lib/phone-ui';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /** Cao đủ cho một số + nhãn hai dòng ở 320px: khung chờ và số thật cùng chiều cao, trang không nhảy khi số về. */
-const TILE = 'min-h-14 min-w-0';
-/** Cột cuối là tiền: rộng theo số để hàng trăm triệu vẫn nằm trọn một dòng ở 375px. */
-const STRIP = 'mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2';
+const TILE = 'min-h-14';
+/** Mỗi cột rộng theo chữ của nó: số tiền hàng trăm triệu và các nhãn đều nằm trọn một dòng ở 375px. */
+const STRIP = 'mt-3 grid grid-cols-[auto_auto_auto] justify-between gap-2';
 const STRIP_LOADING = 'mt-3 grid grid-cols-3 gap-2';
 
 async function copyToClipboard(text: string): Promise<boolean> {

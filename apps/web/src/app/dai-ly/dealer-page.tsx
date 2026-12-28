@@ -45,7 +45,7 @@ export default function DealerPage({ guestLanding }: { guestLanding?: ReactNode 
   // Đại lý thường không đăng ký CTV được, chỉ người còn gian hàng hoặc hoa hồng cũ mới vào được /ctv. Chưa biết quyền thì ẩn lối sang.
   const isDealer = phase === 'authenticated' && (meQ.data?.isDealer === true || meQ.data?.status === 'APPROVED');
   const ctvQ = useQuery({ ...affiliateMeQuery(coreHttp), enabled: isDealer, retry: false });
-  const ctvLink = !isDealer || ctvQ.data?.isAffiliate === true;
+  const ctvLink = phase === 'guest' || (meQ.data !== undefined && (!isDealer || ctvQ.data?.isAffiliate === true));
 
   // Một <DealerShell> cho mọi pha: hồ sơ về (khung chờ → hub, màn chờ duyệt hay form) chỉ đổi tiêu đề và phần thân, nên link lùi hay thanh
   // chương trình đang giữ focus bàn phím không bị gỡ khỏi cây và focus không rơi về <body>.

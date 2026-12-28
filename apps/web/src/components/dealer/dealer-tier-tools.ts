@@ -7,9 +7,12 @@ type Money = (n: number) => string;
 /** Doanh số tháng và quý lấy tổng đơn trừ phí giao, nên thấp hơn tổng các đơn ở tab Đơn hàng. */
 export const VOLUME_SCOPE_TEXT = 'Doanh số chỉ tính tiền hàng, không gồm phí giao.';
 
-/** Lời nhắc khi giỏ vượt hạn mức. Hạn mức 0đ thì giảm số lượng bao nhiêu cũng không ghi nợ được, nên không mời giảm. */
-export function overLimitText(creditLimit: number, transferPaused: boolean): string {
-  if (creditLimit <= 0) return `Bậc của bạn chưa có hạn mức công nợ. ${transferPaused ? 'Bạn liên hệ Tubu Tree nhé.' : 'Bạn chọn Trả trước nhé.'}`;
+/**
+ * Lời nhắc khi giỏ vượt hạn mức. Hạn mức 0đ và không có khoản dư thì giảm số lượng bao nhiêu cũng không ghi nợ được, nên không mời giảm.
+ * Công nợ âm là đại lý đang dư (thưởng quý trừ vào công nợ), vẫn đặt được trong phần dư đó.
+ */
+export function overLimitText(creditLimit: number, debt: number, transferPaused: boolean): string {
+  if (creditLimit <= 0 && debt >= 0) return `Bạn chưa có hạn mức công nợ. ${transferPaused ? 'Bạn liên hệ Tubu Tree nhé.' : 'Bạn chọn Trả trước nhé.'}`;
   return transferPaused ? 'Vượt hạn mức công nợ. Bạn giảm số lượng nhé.' : 'Vượt hạn mức công nợ — chọn Trả trước hoặc giảm số lượng.';
 }
 
