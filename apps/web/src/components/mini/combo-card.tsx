@@ -39,6 +39,8 @@ export interface ComboCardProps {
   onItemOpen?: (item: ComboCardItem) => void;
   /** Web: dòng món là liên kết thật (HTML máy chủ có đường dẫn tới sản phẩm). Có thì thắng `onItemOpen`. */
   itemHref?: (item: ComboCardItem) => string;
+  /** Trang món: hàng đáy ghi "Mua cả bộ" và số tiền tiết kiệm bằng chữ, thay nhãn % trên ảnh. */
+  showSaving?: boolean;
 }
 
 /** Tối đa 3 ảnh trong dải; món thứ 4 trở đi gộp thành một ô "+n" (critique-store 3.1b). */
@@ -141,6 +143,8 @@ const SAVE_BADGE: CSSProperties = {
   fontWeight: 700,
   fontVariantNumeric: 'tabular-nums',
 };
+const FOOT_LABEL: CSSProperties = { fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-secondary)' };
+const FOOT_SAVE: CSSProperties = { ...FOOT_LABEL, fontWeight: 600, color: 'var(--color-text-price-deal)', fontVariantNumeric: 'tabular-nums' };
 const FOOT: CSSProperties = {
   marginTop: 'auto',
   paddingTop: 'var(--space-stack-xs)',
@@ -177,6 +181,7 @@ export function ComboCard({
   itemRows = false,
   onItemOpen,
   itemHref,
+  showSaving = false,
 }: ComboCardProps) {
   if (items.length === 0) return null;
   const shown = items.slice(0, MAX_THUMBS);
@@ -266,7 +271,7 @@ export function ComboCard({
           ) : (
             strip
           )}
-          {savePct > 0 && !soldOut && (
+          {!showSaving && savePct > 0 && !soldOut && (
             <span data-testid="combo-save" style={rows ? { ...SAVE_BADGE, position: 'static', borderRadius: 'var(--radius-tag)' } : SAVE_BADGE}>
               <span aria-hidden="true">{fillCopy('combo.saveBadge', { pct: savePct })}</span>
               <span style={SR_ONLY}>{fillCopy('combo.save', { save: vnd(saving) })}</span>
@@ -352,6 +357,7 @@ export function ComboCard({
         {/* Hàng đáy: giá cả bộ bên trái, một nút bên phải. Tạm hết: khoản tiết kiệm không mua được nên không gạch giá cũ và không tô màu giảm. */}
         <div data-testid="combo-foot" style={FOOT}>
           <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+            {showSaving && <div style={FOOT_LABEL}>{fillCopy('combo.setLabel')}</div>}
             <PriceTag
               value={comboTotal}
               compareAt={soldOut ? undefined : total}
@@ -359,6 +365,7 @@ export function ComboCard({
               layout="stack"
               tone={saving > 0 && !soldOut ? 'deal' : 'default'}
             />
+            {showSaving && saving > 0 && !soldOut && <div style={FOOT_SAVE}>{fillCopy('combo.save', { save: vnd(saving) })}</div>}
           </div>
           {soldOut ? (
             // Tên nút kèm tên combo: hai combo cùng hết hàng trên một trang không trùng tên.

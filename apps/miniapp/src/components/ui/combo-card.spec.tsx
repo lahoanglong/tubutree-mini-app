@@ -17,6 +17,14 @@ const base = { title: 'Combo giặt sạch', pct: 10, total: 374000, comboTotal:
 const MOUNT = (ui: Parameters<typeof render>[0]): ParentNode => render(ui).container;
 
 describe('ComboCard', () => {
+  it('showSaving (Trang món): chữ "Mua cả bộ" và "Tiết kiệm x" hiện ở hàng đáy, không nhãn % đè ảnh', () => {
+    render(<ComboCard {...base} items={items(3)} onAddAll={() => {}} showSaving />);
+    const foot = screen.getByTestId('combo-foot');
+    expect(foot).toHaveTextContent('Mua cả bộ');
+    expect(foot).toHaveTextContent('Tiết kiệm 36.700đ');
+    expect(screen.queryByTestId('combo-save')).toBeNull();
+  });
+
   it('3 món: Tiết kiệm 36.700đ (không nhãn Combo -n%), nút thêm cả combo có tên đọc đủ và gọi onAddAll một lần', () => {
     const onAddAll = vi.fn();
     render(<ComboCard {...base} items={items(3)} onAddAll={onAddAll} />);

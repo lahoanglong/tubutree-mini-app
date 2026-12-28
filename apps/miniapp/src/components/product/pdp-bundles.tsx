@@ -174,6 +174,7 @@ export function PdpBundles({ slug, productName }: { slug: string; productName?: 
                     comboTotal={v.comboTotal}
                     busy={busyId === v.id}
                     itemPrices={!v.clamped}
+                    showSaving
                     onAddAll={() => {
                       if (combosHeld === null) addCombo(v.id, v.lines);
                     }}

@@ -20,6 +20,14 @@ const btn = (name: RegExp | string) =>
 const q = (id: string) => document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`);
 
 describe('ComboCard (web)', () => {
+  it('showSaving (Trang món): chữ "Mua cả bộ" và "Tiết kiệm x" hiện ở hàng đáy, không nhãn % đè ảnh', () => {
+    mount(<ComboCard {...base} items={items(3)} onAddAll={() => {}} showSaving />);
+    const foot = q('combo-foot')[0]!;
+    expect(foot.textContent).toContain('Mua cả bộ');
+    expect(foot.textContent).toContain('Tiết kiệm 36.700đ');
+    expect(q('combo-save')).toHaveLength(0);
+  });
+
   it('3 món: Tiết kiệm (không nhãn Combo -n%), giá, nút có tên đọc đủ và gọi onAddAll một lần', () => {
     const onAddAll = vi.fn();
     mount(<ComboCard {...base} items={items(3)} onAddAll={onAddAll} />);
