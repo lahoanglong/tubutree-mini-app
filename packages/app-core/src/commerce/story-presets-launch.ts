@@ -98,8 +98,8 @@ export const FIVE_PART_STORIES: Record<string, ProductStoryConfig> = {
     ['Hợp nhà đã quen dùng và muốn giữ lại chai cũ.', [DISH_RANGE, 2, 61, 48]],
   ),
   'nuoc-ngam-rua-thuc-pham-fuwa3e-1l': soak(
-    [SOAK_USE, 2, 14, 70],
-    [shelfLife('Chai 1L', 36, 6), [SOAK_CAN, 7, 54, 44]],
+    [SOAK_USE, 15, 14, 44],
+    [shelfLife('Chai 1L', 36, 6), [SOAK_USE, 15, 11, 80]],
     ['Hợp nhà nấu ăn thường xuyên, hay mua rau quả tươi.', [SOAK_REFILL, 37, 73, 28]],
   ),
   'nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l': soak(
@@ -152,8 +152,8 @@ export const FIVE_PART_STORIES: Record<string, ProductStoryConfig> = {
     ['Nước rửa tay nhấn là ra bọt sẵn.', [FOAM_PAIR, 3, 56, 47]],
     fromPineapple(', thêm hương quýt'),
     FOAM_USE,
-    [shelfLife('Chai 300ml có vòi', 24, 6), [FOAM_CAN, 3, 34, 92]],
-    ['Hợp nhà có trẻ nhỏ, bé tự bấm lấy bọt được.', [FOAM_HANDS, 28, 45, 44]],
+    [shelfLife('Chai 300ml có vòi', 24, 6), [FOAM_HANDS, 5, 19, 90]],
+    ['Hợp nhà có trẻ nhỏ, bé tự bấm lấy bọt được.', [FOAM_HANDS, 32, 19, 36]],
   ),
   'nuoc-rua-tay-dang-bot-fuwa3e-3-8l': story(
     ['Nước rửa tay dạng bọt, can lớn để rót vào chai có vòi.', [FOAM_CAN, 3, 34, 92]],
