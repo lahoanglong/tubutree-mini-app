@@ -7,6 +7,7 @@ import { Zap } from 'lucide-react';
 import type { CardBadge, CardVariant, ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
+import { tileName, type TileName } from '@tubutree/app-core/commerce/tile-name';
 import { GRID_IMAGE_SIZES, TILE_IMAGE_SIZES } from '@/lib/image-sizes';
 import { Badge, type BadgeTone } from './badge';
 import { Button } from './button';
@@ -86,6 +87,18 @@ function rankBackground(rank: number, plain: boolean): { background: string; col
   return { background: 'var(--color-rank-n-bg)', color: 'var(--color-rank-n-fg)' };
 }
 
+/** Tên món có dung tích: chữ thật như cũ, kèm lớp phủ rỗng mà CSS (`.tubu-name-cut`) chỉ cho hiện khi tên quá hai dòng, dòng hai kết bằng "… 3,8L". */
+function SizedName({ name, sized, line }: { name: string; sized: TileName; line: number }) {
+  return (
+    <span className="tubu-name" style={{ '--name-line': `${line}px` } as CSSProperties}>
+      {name}
+      <span aria-hidden className="tubu-name-cut" data-size={sized.size}>
+        <span className="tubu-name-head" data-head={sized.head} />
+      </span>
+    </span>
+  );
+}
+
 /** Ảnh 64px của thẻ dòng không chứa được nhãn có lề: chú thích thành dải chữ ngang đáy ảnh. */
 const LINE_CAPTION_BADGE: CSSProperties = { display: 'block', textAlign: 'center', borderRadius: 0, padding: '1px 0' };
 
@@ -149,6 +162,8 @@ export function ProductTile({
   const labelRow = !!label && !isLine;
   const hasNote = note !== undefined;
   const nameLine = caption ? 20 : 22;
+  // Nhãn đứng cùng dòng với tên thì lớp phủ không vẽ lại được nhãn: giữ cách cắt thường.
+  const sized = label && !labelRow ? null : tileName(view.name);
   const bodyMin = tileBodyHeight(variant, { brand: brandRoom, note: hasNote, footer: footerHeight, label: labelRow }) - (snugPrice ? nameLine : 0);
 
   const imageBadge = view.imageBadge;
@@ -337,13 +352,14 @@ export function ProductTile({
             variant={caption ? 'caption' : 'body-sm'}
             as="span"
             style={{
-              display: '-webkit-box',
+              display: sized ? 'block' : '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
               minHeight: isLine || snugPrice ? undefined : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
               color: 'inherit',
               ...FIXED_LINE(nameLine),
+              ...(sized ? { maxHeight: nameLine * 2 } : null),
               ...(isLine ? { fontWeight: 600 } : null),
             }}
           >
@@ -356,7 +372,7 @@ export function ProductTile({
                 {' '}
               </>
             )}
-            {view.name}
+            {sized ? <SizedName name={view.name} sized={sized} line={nameLine} /> : view.name}
           </Text>
         </Link>
         <span id={descId} aria-hidden className="sr-only">

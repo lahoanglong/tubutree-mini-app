@@ -360,6 +360,33 @@ html[data-sticky-bar] [data-bottom-nav] {
   }
 }
 
+/* Tên món ở thẻ hẹp: tên vừa hai dòng thì chữ thật hiện nguyên; tên quá hai dòng thì lớp phủ `.tubu-name-cut` che lên, dòng hai kết bằng "… 3,8L".
+   Chiều cao lớp phủ tự tính từ chiều cao chữ thật: tới hai dòng ra số âm nên bằng 0, từ ba dòng thì đủ hai dòng (mốc 2,5 để sai số lẻ px không bật nhầm).
+   Trong lớp phủ, float rộng 600px chỉ đứng ở dòng một nên dòng một ngắt đúng chỗ cũ, còn dòng hai chạy dài qua mép phải và luôn chạm tới dấu "…";
+   8px trước dấu đó mờ dần để không thấy chữ bị xén. Chữ lớp phủ đi qua attr() nên không lặp trong DOM. Khối này giống hệt ở Mini và web. */
+.tubu-name { --name-line: 22px; display: block; position: relative; }
+.tubu-name-cut {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(0px, calc((100% - 2.5 * var(--name-line)) * 999), calc(2 * var(--name-line)));
+  overflow: hidden;
+  background: var(--color-bg-surface);
+}
+.tubu-name-cut::after {
+  content: '… ' attr(data-size);
+  position: absolute;
+  top: var(--name-line);
+  right: 0;
+  padding-left: 8px;
+  white-space: nowrap;
+  background: linear-gradient(to right, transparent, var(--color-bg-surface) 8px);
+}
+.tubu-name-head { display: block; margin-right: -600px; }
+.tubu-name-head::before { content: ''; float: right; width: 600px; height: var(--name-line); }
+.tubu-name-head::after { content: attr(data-head); }
+
 /* Dòng meta của thẻ ("★ 4,7 · Đã bán 8,2k+"): ô meta là container; chữ đầy đủ xấu nhất ("★ 5,0 · Đã bán 99,9k+", 21 ký tự) rộng 127,25px (Inter 12px/500, đo
    ở Chromium) nên chỉ container hẹp hơn 132px (kệ hạng 112px, lưới 320px 122px) đổi sang chữ gọn ("Đã bán 8,2k+", thuộc tính data-compact), để không bao giờ cắt
    giữa số; kệ rail-md (132px), lưới 360px (142px) và 375px (149px) vẫn giữ nguyên "★ ... · Đã bán ..." (§4 Q4). Lượt bán từ 100k ("123,4k+", "99,9tr+") làm chữ dài hơn 21 ký tự,
