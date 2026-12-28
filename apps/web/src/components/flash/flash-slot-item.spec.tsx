@@ -207,9 +207,13 @@ describe('FlashSlotItem (web): dữ liệu xấu không làm vỡ dòng', () => 
   });
 
   it('quota 0 không in NaN hay Infinity', () => {
-    const c = show({ ...ITEM, quota: 0, soldCount: 0 });
+    const c = show({ ...ITEM, quota: 0, soldCount: 1 });
     expect(c.textContent).not.toMatch(/NaN|Infinity/);
     expect(c.textContent).toContain('Vừa mở bán');
+  });
+
+  it('chưa bán suất nào thì không vẽ thanh đã bán', () => {
+    expect(show({ ...ITEM, soldCount: 0 }).querySelector('[data-testid="flash-sold-bar"]')).toBeNull();
   });
 });
 

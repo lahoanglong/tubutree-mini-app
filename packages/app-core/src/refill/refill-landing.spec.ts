@@ -53,7 +53,7 @@ describe('refillLandingRows (trang Tiết kiệm với Refill)', () => {
     const dto: RefillLandingDTO = { enabled: true, pairs: [pair(SMALL, {}, 34), pair(SOAP, SOAP_REFILL, 33)] };
     const rows = refillLandingRows(dto);
     expect(rows.map((r) => r.key)).toEqual(['b-500:p-refill', 'b-soap:p-soap']);
-    expect(rows[0]).toEqual({ key: 'b-500:p-refill', bottle: { slug: SMALL.slug, name: SMALL.name }, bottles: [{ slug: SMALL.slug, name: SMALL.name }], view: pdpRefillOffer(SMALL, offer()) });
+    expect(rows[0]).toEqual({ key: 'b-500:p-refill', bottle: { slug: SMALL.slug, name: SMALL.name }, bottles: [{ slug: SMALL.slug, name: SMALL.name }], thumbnail: null, view: pdpRefillOffer(SMALL, offer()) });
     expect(rows[0]!.view.title).toBe('Chọn can Refill 10L tiết kiệm 470.000đ (~34%)');
     expect(rows[1]!.view.variationId).toBe('v-soap');
   });

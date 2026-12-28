@@ -28,6 +28,7 @@ import {
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { copyText } from '@/lib/copy-text';
+import { ThumbLine } from '@/components/mini/product-thumb';
 import { coreHttp } from '@/lib/core-http';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
@@ -90,18 +91,27 @@ function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: 
   const discountPct = realDiscountPct(row.retailPrice, row.dealerPrice);
   const variation = variationLabel(row.variation);
   return (
-    <li className="flex items-center gap-2 border-b border-stone-200 p-3">
-      <div className="min-w-0 flex-1">
-        {/* Tên cho hai dòng, phân loại ở dòng riêng ngay trên SKU: hai phân loại của cùng một món không còn trông giống hệt nhau. */}
+    <li className="flex items-start gap-3 border-b border-stone-200 p-3">
+      <ThumbLine src={row.thumbnail} className="min-w-0 flex-1">
         <div className="line-clamp-2 text-sm font-semibold text-stone-900">{row.product}</div>
-        {variation && <div className="text-xs font-[700] text-stone-900">{variation}</div>}
+        {/* Phân loại đậm đứng đầu dòng phụ: hai phân loại của cùng một món không trông giống nhau. SKU giữ lại vì "Dán đơn" khớp theo SKU. */}
         <div className="text-xs text-stone-600">
+          {variation && (
+            <>
+              <span className="font-[700] text-stone-900">{variation}</span> ·{' '}
+            </>
+          )}
           {row.sku} · {row.stock > 0 ? `tồn ${row.stock}` : OUT_OF_STOCK_PREORDER}
         </div>
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-sm font-bold tabular-nums text-stone-900 max-md:text-[var(--color-dealer-ink)]">{formatVnd(row.dealerPrice)}</span>
-          <span className="text-xs tabular-nums text-stone-600 line-through">{formatVnd(row.retailPrice)}</span>
-          {discountPct > 0 && <span className="text-xs font-semibold text-forest-700 max-md:font-normal max-md:text-[var(--color-text-brand)]">-{formatTierPct(discountPct)}</span>}
+        <div data-testid="dealer-row-foot" className="mt-1 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="text-sm font-bold tabular-nums text-stone-900 max-md:text-[var(--color-dealer-ink)]">{formatVnd(row.dealerPrice)}</span>
+            <span className="text-xs tabular-nums text-stone-600 line-through">{formatVnd(row.retailPrice)}</span>
+            {discountPct > 0 && <span className="text-xs font-semibold text-forest-700 max-md:font-normal max-md:text-[var(--color-text-brand)]">-{formatTierPct(discountPct)}</span>}
+          </div>
+          <div className="flex-none">
+            <QuantitySelector itemLabel={joinVariationLine(row.product, variation, ' ')} value={qty} min={0} max={DEALER_MAX_QTY} size="md" onChange={onQty} />
+          </div>
         </div>
         {preorder > 0 && (
           <div className="mt-1">
@@ -110,10 +120,7 @@ function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: 
             </Badge>
           </div>
         )}
-      </div>
-      <div className="flex-none">
-        <QuantitySelector itemLabel={joinVariationLine(row.product, variation, ' ')} value={qty} min={0} max={DEALER_MAX_QTY} size="md" onChange={onQty} />
-      </div>
+      </ThumbLine>
     </li>
   );
 }

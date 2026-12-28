@@ -200,7 +200,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
 test.describe('Web 375px: ghi chú Giờ vàng ở /gio-vang', () => {
   test('con số giới hạn đứng trước tên phân loại và hiện đủ', async ({ page, api }) => {
     mockNoSession(api);
-    mockFlashSlots(api, { items: { [SLOT_LIVE.id]: [liveItem(1, { variationName: 'Gói 80 tờ', perUserLimit: 2 }), liveItem(2, { variationName: 'Gói 80 tờ', perUserLimit: 2 })] } });
+    mockFlashSlots(api, { items: { [SLOT_LIVE.id]: [liveItem(1, { variationName: 'Gói 80 tờ', perUserLimit: 2 }), liveItem(2, { variationName: 'Gói 80 tờ', perUserLimit: 3 })] } });
     api.get('/config/public', { freeshipThreshold: 350000 });
     api.get('/products', pageOf([]));
     await page.setViewportSize({ width: 375, height: 812 });

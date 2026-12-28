@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LeafGlyph } from './product-image';
 import { useSizedImage } from '../../utils/image-src';
 
@@ -24,6 +24,16 @@ export function ProductThumbRow({ items, size = 76, testId }: { items: readonly 
  * Ảnh sản phẩm dạng ô vuông cho dòng hàng (giỏ, thanh toán, vòng Story). Sản phẩm chưa có ảnh (hay gặp với hàng Pancake chưa có
  * thumbnail) hoặc ảnh tải lỗi hiện lá xanh thay cho icon ảnh vỡ kèm chữ alt.
  */
+/** Khung dòng món dùng chung: ảnh 64px bên trái, nội dung bên phải chiếm hết bề ngang còn lại. Đặt trong một hàng flex. */
+export function ThumbLine({ src, className, children }: { src?: string | null; className?: string; children: ReactNode }) {
+  return (
+    <>
+      <ProductThumb src={src ?? null} alt="" />
+      <div className={className}>{children}</div>
+    </>
+  );
+}
+
 export function ProductThumb({ src, alt, size = 64 }: ProductThumbProps) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);

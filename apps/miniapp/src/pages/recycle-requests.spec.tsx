@@ -74,6 +74,15 @@ beforeEach(() => {
 });
 
 describe('/recycle/requests (§4.6, §16.1)', () => {
+  it('mỗi yêu cầu có ảnh món khai bên trái', async () => {
+    const me = makeWasteMe();
+    const row = makeRequestSummary({ id: 'r-open', status: 'OPEN' });
+    mocks.getWasteMe.mockResolvedValue({ ...me, items: [{ ...me.items[0]!, name: 'Món có ảnh', imageUrl: 'https://img.test/mon.jpg' }] });
+    mocks.listWasteRequests.mockResolvedValue([{ ...row, lines: [{ ...row.lines[0]!, itemName: 'Món có ảnh' }] }]);
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('img')?.getAttribute('src')).toContain('mon.jpg'));
+  });
+
   it('hai tab có số đếm; mặc định Đang xử lý', async () => {
     renderPage();
     expect(await screen.findByRole('tab', { name: /Đang xử lý/ })).toHaveAttribute('aria-selected', 'true');

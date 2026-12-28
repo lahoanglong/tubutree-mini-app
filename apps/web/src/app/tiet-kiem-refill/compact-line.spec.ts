@@ -27,17 +27,34 @@ describe('trang /tiet-kiem-refill (trang máy chủ)', () => {
 describe.each([
   ['web', 'components/mini/mini.css'],
   ['Mini App', '../../miniapp/src/css/refill-offer.css'],
-])('hàng gọn %s: cắt tên chai, không cắt giá', (_app, file) => {
+])('hàng gọn %s: tên chai đủ 2 dòng, không cắt giá', (_app, file) => {
   const css = read(file);
-  it('tên chai một dòng có dấu …', () => {
-    const r = rule(css, '.tubu-refill-offer-line .tubu-refill-offer-bottle');
-    expect(r).toContain('white-space: nowrap');
-    expect(r).toContain('text-overflow: ellipsis');
-    expect(r).toContain('overflow: hidden');
+  it('tên chai tối đa 2 dòng, không ép một dòng', () => {
+    const r = rule(css, '.tubu-refill-offer-title');
+    expect(r).toContain('-webkit-line-clamp: 2');
+    expect(r).not.toContain('nowrap');
   });
   it('giá là dòng riêng, không co, không cắt', () => {
-    const r = rule(css, '.tubu-refill-offer-line .tubu-refill-offer-price');
+    const r = rule(css, '.tubu-refill-offer-price');
     expect(r).toContain('white-space: nowrap');
     expect(r).not.toMatch(/overflow|ellipsis|line-clamp/);
+  });
+});
+
+describe('số đo đọc từ mã', () => {
+  it('Mini: chú thích "Thay cho" ở thẻ đầy đủ cũng 2 dòng, không cắt một dòng', () => {
+    const src = read('../../miniapp/src/pages/refill-deals.tsx');
+    const caption = src.slice(src.indexOf('!compact && ('), src.indexOf('<PdpRefillOffer'));
+    expect(caption).toContain('WebkitLineClamp: 2');
+    expect(caption).not.toContain('nowrap');
+  });
+
+  it.each([
+    ['web', 'app/gio-vang/flash-slots-view.tsx'],
+    ['Mini App', '../../miniapp/src/pages/flash-sale.tsx'],
+  ])('%s: câu giới hạn Giờ vàng thụt đúng lề trang như danh sách', (_app, file) => {
+    const src = read(file);
+    const at = src.indexOf('data-testid="flash-limit"');
+    expect(src.slice(at, src.indexOf('>', at))).toContain('var(--space-gutter)');
   });
 });

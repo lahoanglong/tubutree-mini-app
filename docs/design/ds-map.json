@@ -98,6 +98,12 @@
       "miniapp": "apps/miniapp/src/components/ui/combo-card.tsx",
       "web": "apps/web/src/components/mini/combo-card.tsx",
       "props": "ComboCardProps",
+      "propsDiff": {
+        "webOnly": [
+          "itemHref"
+        ],
+        "reason": "web cần liên kết thật tới trang món; Mini điều hướng bằng onItemOpen"
+      },
       "screens": [
         "/s/:slug",
         "/gift-combos",

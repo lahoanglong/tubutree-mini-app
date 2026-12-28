@@ -41,6 +41,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'flash.limit': 20,
   'flash.limitShort': 16,
   'flash.limitSpoken': null,
+  'flash.limitAll': 40,
   'flash.sheetOverLimit': 90,
   'flash.sheetOverQuota': 90,
   'flash.sheetOverInCart': 90,

@@ -152,6 +152,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
             comboTotal={v.comboTotal}
             busy={busyId === v.id}
             itemPrices={!v.clamped}
+            itemRows
+            onItemOpen={(it) => router.push(`/san-pham/${encodeURIComponent(it.slug)}`)}
             onAddAll={() => {
               setCue(null);
               add({ id: v.id, lines: comboBundleLines(v), errorKey: 'shop.comboError', successText: fillCopy('shop.comboAdded'), onDone });

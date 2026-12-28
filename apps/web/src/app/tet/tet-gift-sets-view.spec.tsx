@@ -56,7 +56,9 @@ describe('bộ quà Tết trên /tet', () => {
 
   it('món mua 2 đơn vị hiện tiền của cả 2, cộng các dòng bằng tổng bộ', async () => {
     const c = await mount();
-    expect(cards(c)[0]!.querySelector('a[href="/san-pham/sp-banh"]')!.textContent).toBe('Món banh × 2180.000đ');
+    const line = cards(c)[0]!.querySelector('a[href="/san-pham/sp-banh"]')!.textContent;
+    expect(line).toContain('Món banh × 2');
+    expect(line).toContain('180.000đ');
   });
 
   it('chọn người nhận thì chỉ còn bộ của người đó, bấm lại "Tất cả" thì đủ', async () => {

@@ -279,7 +279,9 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
     expect(text).toContain('175.000đ');
     expect(text).not.toContain('Combo -');
     // Giỏ cắt phần giảm theo dòng, không theo %: thẻ không ghi giá trong bộ của từng món.
-    expect(c.querySelectorAll('[data-testid="combo-item-price"]')).toHaveLength(0);
+    const lines = [...c.querySelectorAll('[data-testid="combo-item-price"]')].map((r) => r.textContent!);
+    expect(lines[0]).toContain('120.000đ');
+    expect(lines[0]).not.toContain('60.000đ');
   });
 
   it('số máy chủ khớp phép % từng món: thẻ ghi giá lẻ và giá trong bộ của từng món (cộng lại bằng giá cả bộ)', async () => {

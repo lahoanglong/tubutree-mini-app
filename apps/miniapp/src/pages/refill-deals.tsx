@@ -133,7 +133,7 @@ export default function RefillDealsPage() {
                         tone="secondary"
                         as="p"
                         data-testid="refill-landing-bottle"
-                        style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}
                       >
                         {refillLandingBottleCaption(row)}
                       </Text>
@@ -141,6 +141,7 @@ export default function RefillDealsPage() {
                     <PdpRefillOffer
                       view={row.view}
                       surface="landing"
+                      thumbnail={row.thumbnail}
                       compactLine={compact ? { bottle: refillLandingBottleCaption(row), price: formatVnd(row.view.price) } : undefined}
                       busy={busy === row.view.variationId}
                       blocked={busy !== null && busy !== row.view.variationId}
