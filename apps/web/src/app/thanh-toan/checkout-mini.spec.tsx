@@ -118,7 +118,7 @@ describe('/thanh-toan — thẻ địa chỉ như Mini App', () => {
     const c = await mount();
     click(c.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!);
     await flush(2);
-    const edit = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Sửa địa chỉ của An"]')!;
+    const edit = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Sửa địa chỉ đang chọn của An"]')!;
     expect(edit.className).not.toMatch(/(^|\s)(hidden|max-md:hidden)(\s|$)/);
     expect(edit.className).toMatch(/\bmin-h-11\b/);
     expect(edit.className).toMatch(/\bmin-w-11\b/);

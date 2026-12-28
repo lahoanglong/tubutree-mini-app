@@ -123,7 +123,7 @@ describe('/rewards/mine (§4.8)', () => {
     it.each([
       ['đã dùng', { couponEndAt: '2099-11-16T05:00:00.000Z', couponUsed: true }, 'Đã dùng'],
       ['hết hạn', { couponEndAt: '2020-01-01T00:00:00.000Z', couponUsed: false }, 'Đã hết hạn'],
-      ['đã bị dọn khỏi hệ thống', { couponCode: null }, 'Đã dùng'],
+      ['đã bị dọn khỏi hệ thống', { couponCode: null }, 'Đã hết hạn'],
     ])('mã %s: đóng dấu trên phiếu, không có nút', async (_name, over, stamp) => {
       mocks.getMyRedemptions.mockResolvedValue([voucher(over)]);
       renderPage();

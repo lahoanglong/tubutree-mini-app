@@ -124,7 +124,7 @@ describe('/thanh-toan — địa chỉ theo địa giới cũ (PANCAKE-16)', () 
     const openEdit = async (r: Rendered, who: string) => {
       click(r.container.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!);
       await flush(2);
-      click(document.body.querySelector<HTMLButtonElement>(`[role="dialog"] button[aria-label="Sửa địa chỉ của ${who}"]`)!);
+      click(document.body.querySelector<HTMLButtonElement>(`[role="dialog"] button[aria-label="Sửa địa chỉ đang chọn của ${who}"]`)!);
     };
 
     it('hiện kèm nút "Cập nhật địa chỉ" mở form sửa đúng địa chỉ đó', async () => {

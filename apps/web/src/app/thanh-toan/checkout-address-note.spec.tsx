@@ -177,7 +177,7 @@ describe('/thanh-toan — sửa địa chỉ ngay tại chỗ (BUYERWEB-14)', ()
   const openEdit = async (c: HTMLElement) => {
     click(c.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!);
     await flush(2);
-    click(document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Sửa địa chỉ của Nguyễn An"]')!);
+    click(document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Sửa địa chỉ đang chọn của Nguyễn An"]')!);
     await flush(4);
   };
 
@@ -187,7 +187,7 @@ describe('/thanh-toan — sửa địa chỉ ngay tại chỗ (BUYERWEB-14)', ()
     expect(row.querySelectorAll('button')).toHaveLength(1);
     click(row.querySelector('button')!);
     await flush(2);
-    expect(document.body.querySelector('[role="dialog"] button[aria-label="Sửa địa chỉ của Nguyễn An"]')?.textContent).toBe('Sửa địa chỉ đang chọn');
+    expect(document.body.querySelector('[role="dialog"] button[aria-label="Sửa địa chỉ đang chọn của Nguyễn An"]')?.textContent).toBe('Sửa địa chỉ đang chọn');
     expect(document.body.querySelector('[role="dialog"] a[href="/tai-khoan/dia-chi"]')?.textContent).toBe('Quản lý sổ địa chỉ');
   });
 

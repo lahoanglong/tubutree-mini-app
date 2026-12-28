@@ -12,7 +12,8 @@ describe('redemptionVoucherView', () => {
   it('đã dùng, hết hạn, mã đã bị dọn', () => {
     expect(redemptionVoucherView({ ...redemption, couponUsed: true }, NOW).state).toBe('used');
     expect(redemptionVoucherView({ ...redemption, couponEndAt: '2026-12-01T00:00:00.000Z' }, NOW).state).toBe('expired');
-    expect(redemptionVoucherView({ ...redemption, couponCode: null }, NOW)).toMatchObject({ state: 'used', code: '' });
+    expect(redemptionVoucherView({ ...redemption, couponCode: null }, NOW)).toMatchObject({ state: 'expired', code: '' });
+    expect(redemptionVoucherView({ ...redemption, couponCode: null, couponUsed: true }, NOW).state).toBe('used');
   });
 });
 

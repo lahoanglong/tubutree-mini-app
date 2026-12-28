@@ -174,7 +174,7 @@ export function AddressPicker({
                   setAdding(false);
                   setEditingId(selected.id);
                 }}
-                aria-label={`Sửa địa chỉ của ${selected.recipient}`}
+                aria-label={`Sửa địa chỉ đang chọn của ${selected.recipient}`}
                 className={`${ui.btnText} shrink-0`}
               >
                 Sửa địa chỉ đang chọn

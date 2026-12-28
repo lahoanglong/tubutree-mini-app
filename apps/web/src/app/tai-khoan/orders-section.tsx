@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchOrdersPage } from '@/lib/shop-client';
 import { OrderCard } from '@/components/orders/order-card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ReorderSheet } from '@/components/reorder/reorder-sheet';
 import { orderReorderTarget, type ReorderTarget } from '@/components/reorder/reorder-types';
 import { ui } from '@/lib/guest-ui';
@@ -23,7 +24,12 @@ export function RecentOrders() {
 
   return (
     <>
-      {q.isError && !q.data ? (
+      {q.isPending ? (
+        <div className="mt-3 flex flex-col gap-2.5" aria-hidden="true">
+          <Skeleton height={104} />
+          <Skeleton height={104} />
+        </div>
+      ) : q.isError && !q.data ? (
         <div role="alert" className="mt-2 flex items-center justify-between gap-2">
           <span className={ui.error}>Không tải được đơn gần đây.</span>
           <button type="button" onClick={retry.press} aria-busy={retry.busy || undefined} aria-disabled={retry.busy || undefined} className={`${ui.btnText} min-h-11 text-[color:var(--color-action-secondary-fg)]`}>

@@ -4,7 +4,7 @@ import { expiryText, type VoucherView } from './voucher';
 
 type RedemptionVoucher = Pick<GiftRedemptionDTO, 'giftId' | 'giftName' | 'couponCode' | 'couponEndAt' | 'couponUsed'>;
 
-/** Lượt đổi quà là mã giảm giá, vẽ bằng cùng phiếu mã với Ưu đãi. Mã đã bị dọn khỏi hệ thống coi như đã dùng. */
+/** Lượt đổi quà là mã giảm giá, vẽ bằng cùng phiếu mã với Ưu đãi. Mã không còn trong hệ thống mà chưa dùng thì báo hết hạn, không đổ cho khách đã dùng. */
 export function redemptionVoucherView(r: RedemptionVoucher, now: number): VoucherView {
   const parsed = r.couponEndAt ? Date.parse(r.couponEndAt) : Number.NaN;
   const endMs = Number.isNaN(parsed) ? null : parsed;
@@ -18,7 +18,7 @@ export function redemptionVoucherView(r: RedemptionVoucher, now: number): Vouche
     expiry: expiryText(endMs, now),
     name: null,
     quota: null,
-    state: r.couponUsed ? 'used' : expired ? 'expired' : r.couponCode ? 'saved' : 'used',
+    state: r.couponUsed ? 'used' : expired || !r.couponCode ? 'expired' : 'saved',
   };
 }
 
