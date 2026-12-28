@@ -3,65 +3,29 @@
 import { LineItemSkeleton } from '@/components/ui/skeleton';
 import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { orderCopy } from '@tubutree/app-core/account-copy';
-import { orderReviewCta, withReviewFocus } from '@tubutree/app-core/order-review-cta';
 import { normalizeOrderSearchInput } from '@tubutree/app-core/phone-input';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Search, Star } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { FIRST_PAGE, nextPageParam, uniqueByKey } from '@/lib/keyset-paging';
 import type { OrderView } from '@tubutree/app-core/api/orders';
-import { fetchOrdersPage, formatVnd, type OrderDTO } from '@/lib/shop-client';
-import {
-  ORDER_TABS,
-  buyerOrderStatusLabel,
-  orderDetailHref,
-  bankPaymentHref,
-  isReorderable,
-  orderStatusTone,
-  type OrderTabKey,
-} from '@/lib/order-view';
-import { reorderText } from '@/lib/home-text';
+import { fetchOrdersPage } from '@/lib/shop-client';
+import { ORDER_TABS, type OrderTabKey } from '@/lib/order-view';
+import { OrderCard } from '@/components/orders/order-card';
 import { ReorderSheet } from '@/components/reorder/reorder-sheet';
 import { useShallowTab } from '@/lib/use-shallow-tab';
 import { orderReorderTarget, type ReorderTarget } from '@/components/reorder/reorder-types';
 import { ui } from '@/lib/guest-ui';
 import { usePressLock } from '@/lib/use-press-lock';
-import { formatDate, formatDateTime } from '@/lib/format-date';
-import { canPayNow, showsPaymentDeadline } from '@/components/orders/order-rules';
-import { formatCount } from '@/lib/checkout-points';
-import { ProductThumb } from '@/components/mini';
 import { useScrollHints } from '@/components/mini/use-scroll-hints';
-import { variationLabel } from '@/lib/variation-label';
 
-/** Số sản phẩm đầu mỗi đơn hiện tên + ảnh; phần còn lại gộp thành "và N sản phẩm khác". */
-const PREVIEW_ITEMS = 2;
 const ORDER_TAB_KEYS: readonly OrderTabKey[] = ORDER_TABS.map((t) => t.key);
 
-function OrderItemsPreview({ items }: { items: OrderDTO['items'] }) {
-  const shown = items.slice(0, PREVIEW_ITEMS);
-  const more = items.length - shown.length;
-  return (
-    <div className="mt-2 space-y-1.5">
-      {shown.map((it, i) => {
-        const lineVariation = variationLabel(it.variationName);
-        return (
-          <div key={`${it.productName}-${it.variationName}-${i}`} className="flex items-center gap-2.5">
-            <ProductThumb src={it.thumbnail} alt="" size={40} />
-            <div className="min-w-0 flex-1 text-sm text-[color:var(--color-text-primary)]">
-              <span className="line-clamp-2 break-words">{it.productName}</span>
-              {lineVariation ? <span className="block text-xs text-[color:var(--color-text-secondary)]">{lineVariation}</span> : null}
-            </div>
-            {it.quantity > 1 && <span className="flex-none text-xs text-[color:var(--color-text-secondary)]">×{it.quantity}</span>}
-          </div>
-        );
-      })}
-      {more > 0 && <div className="text-xs text-[color:var(--color-text-secondary)]">và {formatCount(more)} sản phẩm khác</div>}
-    </div>
-  );
-}
-
-/** Danh sách đơn có lọc theo trạng thái, ô tìm theo mã/tên sản phẩm, tải thêm từng trang 20 đơn và hiện tổng số đơn. */
+/**
+ * Danh sách đơn nằm trong khối "Đơn của tôi" của Tổng quan (từ md), cùng thẻ với trang Đơn hàng: lọc theo trạng thái,
+ * ô tìm theo mã/tên sản phẩm, tải thêm từng trang 20 đơn.
+ */
 export function OrdersSection() {
   // `orders`, không phải `tab`: mục này nằm trong trang Cá nhân. Ghi vào URL để mở một đơn rồi lùi về vẫn đúng tab.
   const [tab, setTab] = useShallowTab<OrderTabKey>(ORDER_TAB_KEYS, 'all', 'orders');
@@ -101,10 +65,7 @@ export function OrdersSection() {
   };
 
   return (
-    <section className="mt-6" aria-labelledby="orders-title">
-      <h2 id="orders-title" className={ui.sectionTitle}>
-        Đơn hàng của tôi{ordersQ.data && total > 0 ? ` (${total})` : ''}
-      </h2>
+    <div className="mt-3">
 
       <form role="search" onSubmit={submitSearch} className="mt-3 flex gap-2">
         <label htmlFor="orders-search" className="sr-only">
@@ -154,7 +115,7 @@ export function OrdersSection() {
       </div>
 
       {ordersQ.isLoading ? (
-        <div role="status" aria-busy="true" className="mt-3 grid gap-3 xl:grid-cols-2">
+        <div role="status" aria-busy="true" className="mt-3 grid gap-3">
           <span className="sr-only">Đang tải…</span>
           <LineItemSkeleton />
           <LineItemSkeleton />
@@ -168,62 +129,9 @@ export function OrdersSection() {
         </div>
       ) : orders.length > 0 ? (
         <>
-          {/* Từ xl hai cột: một cột thẻ đơn kéo ngang gần 900px ở máy tính thì thưa và khó dò; nút "Xem chi tiết" dồn đáy để hai thẻ cùng hàng thẳng nút. */}
-          <ul className="mt-3 grid gap-3 xl:grid-cols-2">
+          <ul className="mt-3 flex flex-col gap-2.5">
             {orders.map((o) => (
-              <li key={o.code} className={`flex flex-col p-4 ${ui.card}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 break-all font-medium text-[color:var(--color-text-primary)]">#{o.code}</span>
-                  <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-medium ${orderStatusTone(o.status)}`}>
-                    {buyerOrderStatusLabel(o)}
-                  </span>
-                </div>
-                <div className="mt-1 text-xs text-[color:var(--color-text-secondary)]">
-                  {o.items.length} sản phẩm · {formatDate(o.createdAt)}
-                </div>
-                <OrderItemsPreview items={o.items} />
-                <div className="mt-1 font-semibold text-[color:var(--color-text-primary)]">{formatVnd(o.total)}</div>
-                {/* Đơn chuyển khoản còn chờ tiền: lối riêng "Thanh toán" vì đó là việc khách còn phải làm. */}
-                {canPayNow(o) && (
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    {showsPaymentDeadline(o) ? <span className="text-xs text-[color:var(--color-text-secondary)]">Hạn {formatDateTime(o.paymentDeadline)}</span> : <span />}
-                    <Link href={bankPaymentHref(o.code)} aria-label={`Thanh toán đơn ${o.code}`} className={ui.btnPrimary}>
-                      {orderCopy.payNow}
-                    </Link>
-                  </div>
-                )}
-                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                  <Link href={orderDetailHref(o.code)} aria-label={`Xem chi tiết đơn ${o.code}`} className={`${ui.btnText} -ml-2 text-[color:var(--color-action-secondary-fg)]`}>
-                    Xem chi tiết
-                  </Link>
-                  {/* Như thẻ đơn của Mini App: đơn đã nhận còn món chờ đánh giá có lối "Đánh giá (n SP)" ngay ở danh sách (mở chi tiết đơn, cuộn tới món đầu tiên còn chờ). */}
-                  {(() => {
-                    const review = orderReviewCta(o);
-                    return review ? (
-                      <Link
-                        href={withReviewFocus(orderDetailHref(o.code))}
-                        aria-label={review.ariaLabel}
-                        data-testid="order-review"
-                        className={`${ui.btnText} inline-flex items-center gap-1 text-[color:var(--color-action-secondary-fg)]`}
-                      >
-                        <Star className="h-4 w-4" aria-hidden="true" />
-                        {review.label}
-                      </Link>
-                    ) : null;
-                  })()}
-                  {/* Như thẻ đơn của Mini App: đơn đã xong mua lại ngay ở danh sách, sheet chọn dòng + số lượng rồi sang giỏ như ở chi tiết đơn. */}
-                  {isReorderable(o.status) && (
-                    <button
-                      type="button"
-                      aria-label={`Mua lại đơn ${o.code}`}
-                      onClick={() => reorder(o)}
-                      className={ui.btnSecondary}
-                    >
-                      {reorderText.cardCta}
-                    </button>
-                  )}
-                </div>
-              </li>
+              <OrderCard key={o.code} order={o} onReorder={() => reorder(o)} />
             ))}
           </ul>
           <p role="status" className="mt-3 text-center text-xs text-[color:var(--color-text-secondary)]">
@@ -267,6 +175,6 @@ export function OrdersSection() {
       )}
 
       {sheetUsed && <ReorderSheet target={reorderTarget} navigateToCart onClose={() => setReorderTarget(null)} />}
-    </section>
+    </div>
   );
 }

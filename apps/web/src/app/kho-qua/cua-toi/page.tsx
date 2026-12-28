@@ -3,11 +3,11 @@
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Ticket } from 'lucide-react';
 import type { GiftRedemptionDTO } from '@tubutree/shared-types';
 import { myRedemptionsQuery } from '@tubutree/app-core/queries/loyalty';
 import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, sortRedemptions } from '@tubutree/app-core/reward-rules';
-import { redemptionCouponLine } from '@tubutree/app-core/redemption-coupon';
+import { redemptionVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
+import { VoucherTicket } from '@/components/mini/voucher-ticket';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import { offersTabHref } from '@tubutree/app-core/commerce/offers-hub';
 import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
@@ -19,7 +19,6 @@ import { useCouponUse } from '@/lib/use-coupon-use';
 import { EmptyState } from '@/components/mini/empty-state';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ClaimPointInfo } from '@/components/loyalty/claim-point';
-import BackLink from '@/components/back-link';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -66,42 +65,19 @@ function RedemptionStatus({ r }: { r: GiftRedemptionDTO }) {
 type CouponUse = ReturnType<typeof useCouponUse>;
 
 function VoucherEntry({ r, isNew, couponUse }: { r: GiftRedemptionDTO; isNew?: boolean; couponUse: CouponUse }) {
-  const { use, notice, usingCode } = couponUse;
-  const line = redemptionCouponLine(r);
+  const { use: applyCode, notice, usingCode } = couponUse;
   const code = r.couponCode;
-  // Một khoá "Dùng ngay" cho cả ví: hàng đang chạy báo bận (không `disabled` vì đang giữ focus), các hàng khác tắt hẳn.
+  const view = redemptionVoucherView(r, Date.now());
+  // Một khoá "Dùng ngay" cho cả ví: phiếu đang chạy báo bận, các phiếu khác khoá (vẫn giữ được focus).
   const busy = Boolean(usingCode) && usingCode === code;
   const otherBusy = Boolean(usingCode) && usingCode !== code;
-  const body = (
-    <>
-      <Ticket className="h-5 w-5 flex-none text-forest-600" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-stone-900">
-          {r.giftName}
-          {isNew && <Badge tone="brand">{NEW_COUPON_BADGE}</Badge>}
-        </span>
-        <span className="block text-xs text-stone-700">{line.text}</span>
-      </span>
-    </>
-  );
-  // Chỉ mã còn hạn và chưa dùng mới bấm được, giống nút "Dùng ngay" ở Kho quà; mã đã dùng hay hết hạn chỉ để xem.
   return (
     <div data-redemption>
-      {line.usable && code ? (
-        <button
-          type="button"
-          onClick={() => void use(code)}
-          disabled={otherBusy}
-          aria-busy={busy || undefined}
-          aria-disabled={busy || undefined}
-          className={`flex min-h-11 w-full items-center gap-3 p-4 text-left hover:bg-stone-50 ${miniOutline}`}
-        >
-          {body}
-          <span className="flex-none text-caption font-semibold text-forest-700">{couponUseCopy.use}</span>
-        </button>
-      ) : (
-        <div className={`flex min-h-11 items-center gap-3 p-4 ${miniOutline}`}>{body}</div>
-      )}
+      <VoucherTicket
+        voucher={isNew ? { ...view, name: NEW_COUPON_BADGE } : view}
+        variant="ticket"
+        primary={code ? { label: couponUseCopy.use, onClick: () => void applyCode(code), busy, disabled: otherBusy } : undefined}
+      />
       {notice && notice.code === code && (
         <p role={notice.error ? 'alert' : 'status'} className={`mt-1.5 text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
           {notice.text}
@@ -147,17 +123,7 @@ export default function RewardsMinePage() {
   const phase = useAuthPhase();
   return (
     <main className={`${PAGE_WIDE} pb-6 pt-0 md:pt-6 tabular-nums`}>
-      <BackLink
-        href={REDEEM_HREF}
-        crumbs={[
-          { label: 'Trang chủ', href: '/' },
-          { label: wasteGiftLinks.redeem, href: REDEEM_HREF },
-          { label: TITLE },
-        ]}
-      >
-        ← {wasteGiftLinks.redeem}
-      </BackLink>
-      <PageHeader title={TITLE} parentHref={REDEEM_HREF} className="md:mt-1" />
+      <PageHeader title={TITLE} backHref={REDEEM_HREF} backLabel={wasteGiftLinks.redeem} />
       <div className="mt-4">
         {phase === 'loading' && <AuthLoading />}
         {phase === 'unavailable' && <SessionUnavailable />}

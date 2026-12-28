@@ -107,7 +107,7 @@ const openConfirm = async (c: HTMLElement, name: string) => {
 const confirmBtn = () => byText(dialog()!, 'button', 'Xác nhận đổi');
 /** Câu dài của thẻ quà nằm trong sheet chi tiết: bấm tên quà (nút phủ cả thẻ) để mở. */
 const openDetail = async (c: HTMLElement, name: string) => {
-  click(card(c, name).querySelector<HTMLElement>('button.tubu-reward-hit')!);
+  click(card(c, name).querySelector<HTMLElement>('button.tubu-reward-hit, button[data-testid="voucher-body"]')!);
   await flush(3);
   const d = document.querySelector<HTMLElement>('[data-testid="reward-detail"]');
   if (!d) throw new Error(`không mở được chi tiết ${name}`);
@@ -171,13 +171,12 @@ describe('/kho-qua — số dư, tab và thẻ quà', () => {
     expect(c.textContent).not.toContain('Đổi quà dùng được');
   });
 
-  it('thẻ quà: biểu tượng theo loại, giá và nút Đổi cùng một hàng', async () => {
+  it('quà là mã giảm giá vẽ bằng phiếu mã (giá điểm, nút Đổi); quà khác giữ biểu tượng theo loại', async () => {
     const c = await mount();
     const voucher = card(c, 'Miễn phí vận chuyển');
-    expect(voucher.querySelector('[data-testid="reward-icon"] svg.lucide-ticket')).not.toBeNull();
-    const price = voucher.querySelector<HTMLElement>('[data-testid="reward-points"]')!;
-    expect(price.textContent).toMatch(/điểm$/);
-    expect(price.closest('.tubu-reward-row')).toBe(byText(voucher, 'button', 'Đổi')!.closest('.tubu-reward-row'));
+    expect(voucher.querySelector('[data-testid="voucher-stub"]')).not.toBeNull();
+    expect(voucher.querySelector('[data-testid="voucher-meta"]')?.textContent).toMatch(/điểm/);
+    expect(byText(voucher, 'button', 'Đổi')).not.toBeNull();
     click(tab(c, 'Cây và hạt'));
     await flush(2);
     expect(card(c, 'Gói hạt giống Tubu').querySelector('[data-testid="reward-icon"] svg.lucide-leaf')).not.toBeNull();
@@ -262,7 +261,7 @@ describe('/kho-qua — số dư, tab và thẻ quà', () => {
     state.rewards = makeRewardCatalog({ redeemablePoints: 14_000, rewards: [makeRewardItem({ canRedeem: false, pointsCost: 10_000 })] });
     const c = await mount();
     const btn = byText(card(c, 'Miễn phí vận chuyển'), 'button', 'Chờ mở khoá điểm') as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
     expect(card(c, 'Miễn phí vận chuyển').textContent).not.toContain('Cần thêm');
   });
 });
@@ -412,7 +411,7 @@ describe('/kho-qua — quà thừa với hạng, quà nhận tại kho, Dùng ng
     expect(names[0]).toContain('Giảm 50.000đ');
     expect(names[1]).toContain('Miễn phí vận chuyển');
     const free = card(c, 'Miễn phí vận chuyển');
-    expect(free.querySelector('[data-testid="reward-pill"]')?.textContent).toBe('Trùng quyền lợi hạng');
+    expect(free.querySelector('[data-testid="voucher-name"]')?.textContent).toBe('Trùng quyền lợi hạng');
     expect(free.textContent).not.toContain('Phổ biến');
     expect((await openDetail(c, 'Miễn phí vận chuyển')).textContent).toContain('Hạng Lộc Biếc đã được miễn phí giao hàng cho đơn Tubu từ 99.000đ');
     click(document.querySelector<HTMLElement>('[role="dialog"] button[aria-label="Đóng"]')!);
@@ -619,16 +618,30 @@ describe('/kho-qua — trạng thái trang', () => {
     expect(smallTouchTargets(c)).toEqual([]);
     expect(c.querySelectorAll('h1')).toHaveLength(1);
     expect(c.querySelector('h1')?.textContent).toBe('Kho quà Điểm Xanh');
-    const crumbs = c.querySelector('nav[aria-label="Đường dẫn"]');
-    expect(crumbs?.textContent).toContain('Trang chủ');
-    expect(crumbs?.textContent).toContain('Kho quà Điểm Xanh');
-    expect(crumbs?.textContent).not.toContain('Tài khoản');
+    expect(c.querySelector('nav[aria-label="Đường dẫn"]')).toBeNull();
     expect(c.querySelector('h1')?.closest('header')?.getAttribute('data-back-href')).toBe('/');
-    // Một lối lùi: breadcrumb. PageHeader dùng parentHref nên không vẽ chevron "Về trang chủ" thứ hai.
-    expect(c.querySelector('a[aria-label="Về trang chủ"]')).toBeNull();
+    // Một lối lùi: mũi tên trên đầu trang.
+    expect(c.querySelectorAll('header a[aria-label="Trang chủ"]')).toHaveLength(1);
     // "Quà của tôi" chỉ còn ở dòng của RewardsView.
     expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
     expect(c.querySelectorAll('a[href="/kho-qua/cua-toi"]')).toHaveLength(1);
+  });
+});
+
+describe('/kho-qua — lối sang Đổi rác', () => {
+  const row = (c: HTMLElement) => byText(c, 'button', /Đổi rác lấy quà/);
+
+  it('cờ đổi rác bật: một chạm sang /doi-rac', async () => {
+    state.config = { waste: { enabled: true, dropoff: true, mailin: false, pickup: false } };
+    const c = await mount();
+    click(row(c)!);
+    expect(state.push).toHaveBeenCalledWith('/doi-rac');
+  });
+
+  it('cờ tắt: không có dòng', async () => {
+    state.config = { waste: { enabled: false, dropoff: false, mailin: false, pickup: false } };
+    const c = await mount();
+    expect(c.textContent).not.toContain('Đổi rác lấy quà');
   });
 });
 
@@ -651,7 +664,9 @@ describe('/kho-qua — giao diện điện thoại như Mini App', () => {
 
   it('thẻ quà viền mảnh không bóng như Card outline', async () => {
     const c = await mount();
-    expect(card(c, 'Miễn phí vận chuyển').className).toContain('max-md:shadow-none');
+    click(tab(c, 'Cây và hạt'));
+    await flush(2);
+    expect(card(c, 'Gói hạt giống Tubu').className).toContain('max-md:shadow-none');
   });
 
   it('trang bỏ đệm 48px của body và có thanh tiêu đề trắng', async () => {

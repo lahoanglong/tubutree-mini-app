@@ -254,9 +254,11 @@ describe('/tai-khoan/vi-tubu — thẻ số dư và nguồn tiền', () => {
     expect(c.textContent).toContain('Hoàn tiền đã duyệt, chờ về Ví');
   });
 
-  it('mẹo dưới ví nói tiền hoàn đơn và hoa hồng vào Ví để trả đơn sau, không nhắc rút ngân hàng', async () => {
+  it('không còn đoạn "Tích từ mỗi đơn" và khối Mẹo: số dư và thẻ tự nói đủ', async () => {
     const c = await mount();
-    expect(c.textContent).toContain('Mẹo: tiền hoàn đơn và hoa hồng CTV vào Ví Tubu, dùng trả đơn sau ở bước thanh toán.');
+    expect(c.textContent).toContain('Ví Tubu (số dư khả dụng)');
+    expect(c.textContent).not.toContain('Mẹo:');
+    expect(c.textContent).not.toContain('Tích từ mỗi đơn');
   });
 
   it('không còn nút hay sheet rút về ngân hàng, không gọi POST nào (chính sách Zalo 4.5)', async () => {
@@ -314,20 +316,18 @@ describe('/tai-khoan/vi-tubu — Mời bạn đã chuyển sang trang Cá nhân'
 describe('/tai-khoan/vi-tubu — Ví 0đ và chưa có biến động', () => {
   const EMPTY_NOTE = 'Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn.';
 
-  it('nói tiền vào Ví từ đâu, không nhắc rút tiền, không lặp thêm khối Mẹo', async () => {
+  it('nói tiền vào Ví từ đâu, không nhắc rút tiền', async () => {
     state.wallet = { ...WALLET, walletBalance: 0 };
     state.pages = [{ total: 0, data: [] }];
     const c = await mount();
     expect(c.textContent).toContain(EMPTY_NOTE);
-    expect(c.textContent).not.toContain('Mẹo:');
     expect(EMPTY_NOTE).not.toMatch(/rút|ngân hàng/i);
   });
 
-  it('Ví 0đ nhưng đã có biến động: giữ chú thích cũ và khối Mẹo', async () => {
+  it('Ví 0đ nhưng đã có biến động: giữ chú thích cũ', async () => {
     state.wallet = { ...WALLET, walletBalance: 0 };
     const c = await mount();
     expect(c.textContent).not.toContain(EMPTY_NOTE);
-    expect(c.textContent).toContain('Mẹo:');
   });
 });
 
@@ -419,7 +419,7 @@ describe('/tai-khoan/vi-tubu — truy cập', () => {
 describe('/tai-khoan/vi-tubu — giao diện điện thoại như Mini App', () => {
   const orderOf = (el: Element) => Number(/max-md:order-(\d+)/.exec(el.className)![1]);
 
-  it('thứ tự một cột ở điện thoại: thẻ Điểm Xanh rồi nguồn tiền, hoàn tiền, mẹo, lịch sử', async () => {
+  it('thứ tự một cột ở điện thoại: thẻ Điểm Xanh rồi nguồn tiền, hoàn tiền, lịch sử', async () => {
     const c = await mount();
     const items = Array.from(c.querySelectorAll('main *')).filter((el) => /max-md:order-\d+/.test(el.className.toString()));
     const labels = items.sort((a, b) => orderOf(a) - orderOf(b)).map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
@@ -428,8 +428,7 @@ describe('/tai-khoan/vi-tubu — giao diện điện thoại như Mini App', () 
     expect(at('Số dư Ví Tubu')).toBeLessThan(at('Điểm Xanh (đổi giảm giá)'));
     expect(at('Điểm Xanh (đổi giảm giá)')).toBeLessThan(at('Hoa hồng đang chờ'));
     expect(at('Hoa hồng đang chờ')).toBeLessThan(at('Hoàn tiền đã duyệt'));
-    expect(at('Hoàn tiền đã duyệt')).toBeLessThan(at('Mẹo: tiền hoàn đơn'));
-    expect(at('Mẹo: tiền hoàn đơn')).toBeLessThan(at('Lịch sử Ví'));
+    expect(at('Hoàn tiền đã duyệt')).toBeLessThan(at('Lịch sử Ví'));
   });
 
   it('hai cột giữ nguyên ở máy tính: DOM vẫn là cột trái rồi cột phải', async () => {

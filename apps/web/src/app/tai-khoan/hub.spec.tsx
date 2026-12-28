@@ -397,24 +397,23 @@ describe('hub /tai-khoan — hai số dư và hàng trạng thái đơn', () => 
 });
 
 describe('hub /tai-khoan — một thẻ danh sách', () => {
-  it('đúng một h1; h2 chỉ còn "Đơn của tôi" và khối "Đơn hàng của tôi" của máy tính (huy hiệu tắt); menu không có tiêu đề nhóm', async () => {
+  it('đúng một h1; h2 chỉ còn "Đơn của tôi" (huy hiệu tắt); menu không có tiêu đề nhóm', async () => {
     const c = await mount();
     expect(headingProblems(c)).toEqual([]);
     expect(c.querySelectorAll('h1')).toHaveLength(1);
-    expect(headings2(c)).toEqual(['Đơn của tôi', 'Đơn hàng của tôi']);
+    expect(headings2(c)).toEqual(['Đơn của tôi']);
     expect(menuList(c).querySelector('h2, h3')).toBeNull();
     for (const group of ['Kiếm tiền cùng Tubu', 'Công việc', 'Tài khoản', 'Mời bạn sống xanh']) {
       expect(headings2(c)).not.toContain(group);
     }
   });
 
-  it('menu là một ul duy nhất, không nằm trong vùng section có tên nhóm; OrdersSection còn nguyên', async () => {
+  it('menu là một ul duy nhất, không nằm trong vùng section có tên nhóm; chỉ một khối đơn', async () => {
     const c = await mount();
     expect(menuList(c).closest('section')).toBeNull();
-    // Chỉ còn hai vùng có tên: hàng đơn của Cá nhân (aria-label) và OrdersSection (từ md, aria-labelledby).
-    expect(Array.from(c.querySelectorAll('section[aria-labelledby]')).map((s) => s.querySelector('h2')?.textContent)).toEqual(['Đơn hàng của tôi']);
+    expect(c.querySelectorAll('section[aria-labelledby]')).toHaveLength(0);
     expect(Array.from(c.querySelectorAll('section[aria-label]')).map((s) => s.getAttribute('aria-label'))).toEqual(['Đơn của tôi']);
-    expect(c.textContent).toContain('Đơn hàng của tôi');
+    expect(c.textContent).not.toContain('Đơn hàng của tôi');
   });
 
   it('khách thường (chat, AI, đổi rác bật, đã đọc hết thông báo): đúng 7 dòng theo thứ tự, không có "Dành cho đối tác"', async () => {

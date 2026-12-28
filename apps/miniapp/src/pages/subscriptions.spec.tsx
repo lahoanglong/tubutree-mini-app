@@ -210,6 +210,30 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
     expect(mocks.getSubscriptions).toHaveBeenCalledTimes(2);
   });
 
+  it('cả kệ sản phẩm lẫn danh sách gói lỗi: chỉ một khối lỗi', async () => {
+    mocks.phase = 'authenticated';
+    mocks.getSubscriptions.mockRejectedValue(new Error('mạng'));
+    const shelf = mocks.bestSellers;
+    const failed = Promise.reject(new Error('mạng'));
+    failed.catch(() => {});
+    mocks.bestSellers = failed as never;
+    mount();
+    await screen.findByRole('button', { name: /Thử lại/ });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getAllByRole('button', { name: /Thử lại/ })).toHaveLength(1);
+    mocks.bestSellers = shelf;
+  });
+
+  it('chưa có sản phẩm định kỳ: tiêu đề nói đúng là chưa có', async () => {
+    const shelf = mocks.bestSellers;
+    mocks.bestSellers = { data: [], meta: { page: 1, totalPages: 1, total: 0 } } as never;
+    mount();
+    expect(await screen.findByText('Chưa có món nào đặt định kỳ')).toBeInTheDocument();
+    mocks.bestSellers = shelf;
+  });
+
   it('P-T2-505: kéo để làm mới tải lại cả danh sách gói (không chỉ kệ sản phẩm)', async () => {
     mocks.phase = 'authenticated';
     mocks.subscriptions = [{ status: 'ACTIVE' }];

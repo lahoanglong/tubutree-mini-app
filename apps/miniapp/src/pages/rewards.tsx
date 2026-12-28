@@ -32,6 +32,8 @@ import { useAuthStore } from '../store/auth';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useCouponUse } from '../hooks/use-coupon-use';
 import { useIdempotencyKey } from '../hooks/use-idempotency-key';
+import { rewardVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
+import { VoucherTicket } from '../components/ui/voucher-ticket';
 import { GuestLinkCard } from '../components/home/guest-link-card';
 import { AuthGate, useBlockedMessage } from '../components/ui/auth-gate';
 import { Chip } from '../components/ui/chip';
@@ -199,6 +201,22 @@ function RewardCard({ reward, catalog, onRedeem, onDetail, preview = false }: { 
   const freeNote = preview ? null : rewardFreeShipNote(reward, catalog, formatVnd);
   const pill = rewardPill(reward, { covered: freeNote !== null, formatNumber });
   const hasDetail = rewardDetailLines(reward, { freeNote, formatNumber }).length > 0;
+  if (reward.kind === 'VOUCHER') {
+    const { view, reason } = rewardVoucherView(reward, s, { price: formatPoints(reward.pointsCost), pill, formatNumber });
+    const primary = preview || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
+    return (
+      <div data-reward style={{ ...COLUMN, gap: 'var(--space-inline-sm)' }}>
+        <VoucherTicket
+          voucher={preview && s.kind !== 'soldOut' ? { ...view, state: 'saved' } : view}
+          variant="ticket"
+          primary={primary}
+          reason={!preview && s.kind === 'need' ? reason : undefined}
+          onDetail={hasDetail ? onDetail : undefined}
+        />
+        {!preview && s.kind === 'need' && <ProgressBar value={reward.pointsCost - s.missing} max={reward.pointsCost} ariaLabel={`${reward.name}: điểm đang có so với điểm cần để đổi`} />}
+      </div>
+    );
+  }
   return (
     <Card variant="outline" style={{ position: 'relative' }}>
       <div data-reward className="tubu-reward-card">
