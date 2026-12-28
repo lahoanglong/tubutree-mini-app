@@ -25,7 +25,7 @@ import {
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
-import { DISCOVER_SEARCH_FLAG, discoverPlan, mapLimit, nameHasTerm, pickRails, type DiscoverOpenZone, type DiscoverPlan } from './cross-zone-discover';
+import { DISCOVER_SEARCH_FLAG, discoverPlan, isSubstringOnlyHit, mapLimit, nameHasTerm, pickRails, type DiscoverOpenZone, type DiscoverPlan } from './cross-zone-discover';
 import { LAUNCH_STOREFRONT_SLUG } from './pilot/verticals-launch-plan';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -2103,8 +2103,9 @@ export class CatalogService {
       storefrontOf.set(r.id, r.storefrontId);
       nameOf.set(r.id, r.name);
     }
-    // Từ khoá của bảng phải có nguyên từ trong tên ("cá" không ra "cà rốt"); chữ khách gõ giữ nguyên kết quả khớp.
-    const accepted = new Map([...idsByTerm].map(([t, ids]) => [t, t === plan.raw ? ids : ids.filter((id) => nameHasTerm(nameOf.get(id) ?? '', t))]));
+    // Từ khoá của bảng phải có nguyên từ trong tên ("cá" không ra "cà rốt"); chữ khách gõ giữ kết quả khớp, trừ từ ngắn chỉ trùng chuỗi con.
+    const keeps = (t: string, name: string) => (t === plan.raw ? !isSubstringOnlyHit(name, t) : nameHasTerm(name, t));
+    const accepted = new Map([...idsByTerm].map(([t, ids]) => [t, ids.filter((id) => keeps(t, nameOf.get(id) ?? ''))]));
     const picked = pickRails(groups, accepted, storefrontOf, zones.zoneOf, zones.hidden);
     // Chữ khách gõ là từ khoá đầu của mọi khu, nên có món khớp trong khu thì món đó chắc chắn nằm trên kệ.
     const typedIds = new Set(accepted.get(plan.raw));

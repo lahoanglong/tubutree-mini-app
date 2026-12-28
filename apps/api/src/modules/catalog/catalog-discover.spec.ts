@@ -37,7 +37,8 @@ const BASE_CFG = {
 
 const listIn = (json: string, field: string) => json.match(new RegExp(`"${field}":\\{"in":\\[([^\\]]*)\\]`))?.[1]?.replace(/"/g, '').split(',');
 
-function build(cfg: Record<string, unknown>, opts: { failTerm?: string } = {}) {
+function build(cfg: Record<string, unknown>, opts: { failTerm?: string; rows?: Row[] } = {}) {
+  const catalogRows = opts.rows ?? ROWS;
   const active = { now: 0, max: 0 };
   const queryRaw = jest.fn(async (sql: Prisma.Sql) => {
     active.now++;
@@ -47,14 +48,14 @@ function build(cfg: Record<string, unknown>, opts: { failTerm?: string } = {}) {
     // textMatchSql: mỗi từ đã gấp dấu là một mẫu LIKE `%từ%` (nối AND); mẫu xếp hạng cả cụm nối từ bằng `_` nên bỏ qua.
     const words = [...new Set(sql.values.filter((v): v is string => typeof v === 'string' && /^%[^%_]+%$/.test(v)).map((v) => v.replace(/%/g, '')))];
     if (opts.failTerm && words.join(' ') === foldVietnamese(opts.failTerm)) throw new Error('db down');
-    return ROWS.filter((r) => words.every((w) => foldVietnamese(r.name).includes(w))).map((r) => ({ id: r.id }));
+    return catalogRows.filter((r) => words.every((w) => foldVietnamese(r.name).includes(w))).map((r) => ({ id: r.id }));
   });
   // Giả `findMany` đọc điều kiện thật: lọc theo `id in`, `storefrontId in`, và giữ điều kiện để test soi (công khai, kênh Mini).
   const findMany = jest.fn(async (args: { where: unknown }) => {
     const json = JSON.stringify(args.where);
     const ids = listIn(json, 'id');
     const sfs = listIn(json, 'storefrontId');
-    return ROWS.filter((r) => (!ids || ids.includes(r.id)) && (!sfs || (r.storefrontId !== null && sfs.includes(r.storefrontId)))).map((r) => ({
+    return catalogRows.filter((r) => (!ids|| ids.includes(r.id)) && (!sfs || (r.storefrontId !== null && sfs.includes(r.storefrontId)))).map((r) => ({
       id: r.id,
       storefrontId: r.storefrontId,
       name: r.name,
@@ -77,13 +78,22 @@ function build(cfg: Record<string, unknown>, opts: { failTerm?: string } = {}) {
   // Thẻ giả cùng thứ tự đầu vào: `toCards` thật đọc nhiều bảng phụ (ảnh, gian hàng, nhãn) đã có spec riêng.
   const toCards = jest
     .spyOn(svc as unknown as { toCards: (rows: { id: string }[]) => Promise<unknown[]> }, 'toCards')
-    .mockImplementation(async (rows) => rows.map((r) => ({ id: r.id, inStock: (ROWS.find((x) => x.id === r.id)?.stock ?? 0) > 0 })));
+    .mockImplementation(async (rows) => rows.map((r) => ({ id: r.id, inStock: (catalogRows.find((x) => x.id === r.id)?.stock ?? 0) > 0 })));
   return { svc, queryRaw, findMany, toCards, active, cfg };
 }
 
 const railIds = (out: { rails: { zone: string; items: unknown[] }[] }) => out.rails.map((r) => [r.zone, (r.items as { id: string }[]).map((c) => c.id)]);
 
 describe('CatalogService.discover: tìm theo nhu cầu liên khu', () => {
+  it('từ ngắn chỉ trùng chuỗi con ("trà" trong "Tràn", "Astral") không dựng kệ Hoa; trọn từ thì vẫn có kệ', async () => {
+    const rows: Row[] = [
+      { id: 'x1', storefrontId: 'sf_flower', name: 'Bó hoa Tràn Đầy', stock: 3 },
+      { id: 'x2', storefrontId: 'sf_flower', name: 'Hộp hoa Astral', stock: 3 },
+      { id: 'x3', storefrontId: 'sf_food', name: 'Trà gạo lứt', stock: 3 },
+    ];
+    for (const q of ['trà', 'tra']) expect(railIds(await build(BASE_CFG, { rows }).svc.discover(q))).toEqual([['food', ['x3']]]);
+  });
+
   it('cờ catalog.discover_search_enabled chưa là boolean true: rỗng, không đọc DB', async () => {
     for (const flag of [undefined, false, 'true', 1]) {
       const t = build({ ...BASE_CFG, [DISCOVER_SEARCH_FLAG]: flag });
