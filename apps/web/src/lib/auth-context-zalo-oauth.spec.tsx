@@ -124,6 +124,18 @@ describe('startZaloLogin dùng App ID của Zalo App', () => {
     expect(href).toContain('oauth.zaloapp.com');
   });
 
+  it('WebView báo mất mạng dù đang có: chỉ nhắc một lần, bấm lại là đi', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', APP_ID);
+    localStorage.clear();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const href = await startLogin(async (start) => {
+      await expect(start()).rejects.toThrow('Máy đang mất mạng.');
+      await start();
+    });
+    online.mockRestore();
+    expect(href).toContain('oauth.zaloapp.com');
+  });
+
   it('chỉ có ID Mini App, thiếu App ID: không chuyển trang (không dùng ID Mini App thay thế)', async () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_APP_ID', '');
     vi.stubEnv('NEXT_PUBLIC_ZALO_MINIAPP_ID', MINIAPP_ID);

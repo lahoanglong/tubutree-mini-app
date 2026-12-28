@@ -42,6 +42,10 @@ describe('zaloOpenVia: trang đăng nhập của Zalo có nút mở app cho trì
     expect(zaloOpenVia(WV, false)).toBe('no_app');
   });
 
+  it('Facebook trên máy tính bảng Android (User-Agent không có "Mobile"): vẫn là không mở được app', () => {
+    expect(zaloOpenVia(`${WV.replace(' Mobile', '')} [FB_IAB/FB4A;FBAV/540.0.0.40.70;]`, false)).toBe('no_app');
+  });
+
   it('web mở từ biểu tượng ở màn hình chính: Zalo giấu nút', () => {
     expect(zaloOpenVia(MEASURED[0]![1], true)).toBe('no_app');
     expect(zaloOpenVia(MEASURED[22]![1], true)).toBe('desktop');

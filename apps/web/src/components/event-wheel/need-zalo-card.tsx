@@ -23,6 +23,7 @@ export function NeedZaloCard({ returnTo, buttonRef }: { returnTo: string; button
   const [error, setError] = useState('');
   const [elsewhere, setElsewhere] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [tried, setTried] = useState(false);
   const via = useZaloOpenVia();
   // Vừa từ Zalo quay lại mà nối không được: trang nhận mã để lại lý do, đọc một lần.
   useEffect(() => {
@@ -46,6 +47,7 @@ export function NeedZaloCard({ returnTo, buttonRef }: { returnTo: string; button
   const go = async () => {
     setError('');
     setOpening(true);
+    setTried(true);
     try {
       if (!elsewhere) return await startZaloLink(returnTo);
       // Zalo này đã thuộc tài khoản khác: nối lại chỉ gặp đúng lỗi cũ, nên đưa khách vào thẳng tài khoản đó.
@@ -65,7 +67,7 @@ export function NeedZaloCard({ returnTo, buttonRef }: { returnTo: string; button
       {error && <p role="alert" className={`mt-2 ${ui.error}`}>{error}</p>}
       {!elsewhere && (
         <div className="mt-2 empty:hidden">
-          <ZaloAppHint via={via} retry={error !== ''} />
+          <ZaloAppHint via={via} retry={!opening && (tried || error !== '')} />
           <ZaloNoAppNotice via={via} path={returnTo} />
         </div>
       )}

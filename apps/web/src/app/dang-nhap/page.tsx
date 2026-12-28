@@ -98,6 +98,8 @@ function LoginInner() {
   const googleOn = cfg?.googleLoginConfigured === true;
   const zaloOk = zaloLoginConfigured !== false;
   const zaloOn = zaloOk && !zaloDown;
+  // Trình duyệt mà trang của Zalo không có nút mở app: báo trước và mở sẵn form Email.
+  const zaloNoApp = zaloOn && via === 'no_app';
   const welcome = cfg?.newCustomer?.welcomeVoucher;
   // Zalo chỉ là nút chính khi máy chủ bật `auth.login_zalo_first` (chủ bật sau khi Zalo duyệt đăng nhập web). Cờ tắt hoặc không có thì Email là lối chính
   // như trước và Zalo vẫn là nút phụ; Zalo chưa cấu hình/chưa duyệt (zalo_unavailable=1) thì zaloOn tắt.
@@ -150,10 +152,6 @@ function LoginInner() {
       live = false;
     };
   }, [zaloOk, zaloTurn]);
-
-  useEffect(() => {
-    if (via === 'no_app') setEmailOpen(true);
-  }, [via]);
 
   // Khách bấm lùi từ trang Zalo/Google về: trình duyệt dựng lại trang từ bộ nhớ đệm, nút không được kẹt ở "Đang chuyển…".
   useEffect(() => {
@@ -302,7 +300,7 @@ function LoginInner() {
               {phoneFirst ? ZALO_UNAVAILABLE_NOTICE_PHONE : ZALO_UNAVAILABLE_NOTICE}
             </p>
           )}
-          {zaloOn && via === 'no_app' && (
+          {zaloNoApp && (
             <div className="mt-5 w-full">
               <ZaloNoAppNotice via={via} path={loginHref(returnTo)} others={emailOn || googleOn || phoneOn} />
             </div>
@@ -326,7 +324,7 @@ function LoginInner() {
             <div className="mt-8 flex w-full flex-col gap-3">
               {zaloFirst && !zaloRetry && (
                 <>
-                  {zaloButton('Đăng nhập với Zalo', `${via === 'no_app' && emailOn ? ui.btnSecondary : ui.btnPrimary} w-full`)}
+                  {zaloButton('Đăng nhập với Zalo', `${zaloNoApp && emailOn ? ui.btnSecondary : ui.btnPrimary} w-full`)}
                   <ZaloAppHint via={via} />
                 </>
               )}
@@ -336,7 +334,7 @@ function LoginInner() {
                 </div>
               )}
               {emailOn &&
-                (emailOpen ? (
+                (emailOpen || zaloNoApp ? (
                   <div className="mt-2 w-full">
                     <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} focusSignal={emailFocus} />
                   </div>

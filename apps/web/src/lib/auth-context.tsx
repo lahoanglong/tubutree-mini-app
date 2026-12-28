@@ -203,9 +203,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [initialized, status, user, restore]);
 
   const zaloOpenedAt = useRef(0);
+  const offlineWarned = useRef(false);
   const leaveForZalo = useCallback((req: ZaloOAuthRequest, link: string | null): boolean => {
     if (Date.now() - zaloOpenedAt.current < ZALO_REOPEN_MS) return false;
-    if (navigator.onLine === false) throw new Error('Máy đang mất mạng. Bạn kiểm tra kết nối rồi bấm lại nhé.');
+    // Chỉ nhắc một lần: vài WebView báo mất mạng dù đang có, chặn mãi thì khách ở đó không bao giờ đăng nhập được.
+    if (navigator.onLine === false && !offlineWarned.current) {
+      offlineWarned.current = true;
+      throw new Error('Máy đang mất mạng. Bạn kiểm tra kết nối rồi bấm lại nhé.');
+    }
+    offlineWarned.current = false;
     if (!saveZaloAttempt({ state: req.state, verifier: req.verifier, to: peekReturnTo(), link })) {
       throw new Error('Trình duyệt đang chặn lưu dữ liệu nên chưa đăng nhập bằng Zalo được. Bạn chọn cách đăng nhập khác nhé.');
     }

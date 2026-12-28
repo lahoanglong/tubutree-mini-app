@@ -13,8 +13,10 @@ export function isEmbeddedBrowser(ua: string): boolean {
  */
 export function zaloOpenVia(ua: string, standalone: boolean): ZaloOpenVia {
   if (isZaloWebViewUserAgent(ua)) return 'zalo';
+  // Trước phép thử "Mobile": máy tính bảng Android không có chữ đó.
+  if (isEmbeddedBrowser(ua)) return 'no_app';
   if (!/mobile/i.test(ua)) return 'desktop';
-  if (standalone || isEmbeddedBrowser(ua) || /coc_coc|FxiOS|\bGSA\//i.test(ua)) return 'no_app';
+  if (standalone ||/coc_coc|FxiOS|\bGSA\//i.test(ua)) return 'no_app';
   return /Chrome\/|CriOS|EdgiOS|OPiOS|DuckDuckGo|Version\/[\d.]+ .*Safari/.test(ua) ? 'app' : 'no_app';
 }
 
