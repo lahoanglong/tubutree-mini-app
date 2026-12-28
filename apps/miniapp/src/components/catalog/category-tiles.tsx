@@ -10,7 +10,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 
-const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 };
+const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--space-stack-sm)' };
 const MEDIA = 40;
 
 export interface CategoryTilesProps {

@@ -7,7 +7,7 @@ import type { CategoryEntry } from '@/lib/browse-categories';
 import { fallBackToOriginal, sizedImage } from '@/lib/image-src';
 import { Icon, Section, SectionHeader, Skeleton, Text } from '@/components/mini';
 
-const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 };
+const GRID: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--space-stack-sm)' };
 const MEDIA = 40;
 
 export interface CategoryTilesProps {
