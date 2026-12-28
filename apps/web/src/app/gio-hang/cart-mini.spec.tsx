@@ -108,16 +108,15 @@ describe('/gio-hang — dòng "Thành tiền" như Mini App (544c9ad7, 7edb9c02)
   it('lệnh PATCH số lượng của dòng đang chạy: ẩn "Thành tiền" cho tới khi máy chủ trả số mới', async () => {
     let done!: (v: unknown) => void;
     state.update = () => new Promise((r) => (done = r));
-    // Máy chủ tính thấp hơn đơn giá × SL (một món hết suất Giờ vàng): lệch nên dòng "Thành tiền" hiện.
-    state.cart = cartOf([line({ quantity: 2, total: 560000 })]);
+    state.cart = cartOf([line({ quantity: 2, total: 578000 })]);
     const c = await mount();
     expect(thanhTien(c)).toHaveLength(1);
     click(c.querySelector('button[aria-label="Tăng số lượng Serum dưỡng ẩm"]'));
     await flush(2);
     expect(thanhTien(c)).toHaveLength(0);
-    done(cartOf([line({ quantity: 3, total: 850000 })], { subtotal: 850000 }));
+    done(cartOf([line({ quantity: 3, total: 867000 })], { subtotal: 867000 }));
     await flush(4);
-    expect(thanhTien(c).map((e) => e.textContent)).toEqual(['Thành tiền 850.000đ']);
+    expect(thanhTien(c).map((e) => e.textContent)).toEqual(['Thành tiền 867.000đ']);
   });
 });
 
@@ -396,7 +395,7 @@ describe('/gio-hang — khổ điện thoại xếp như Mini App', () => {
     const order = (el: Element | null) => Number(/max-md:order-(\d)/.exec(el?.className ?? '')?.[1] ?? 0);
     const badgeRow = lineEl.querySelector('[data-testid="cart-flash-badge"]')!.parentElement!;
     const priceRow = Array.from(lineEl.querySelectorAll('div')).find((d) => /max-md:order-3/.test(d.className) && d.textContent!.includes('79.000đ'))!;
-    const totalRow = Array.from(lineEl.querySelectorAll('div')).find((d) => d.textContent === 'Thành tiền 150.000đ')!;
+    const totalRow = Array.from(lineEl.querySelectorAll('div')).find((d) => d.textContent === 'Thành tiền 158.000đ')!;
     expect(order(badgeRow)).toBeLessThan(order(priceRow));
     expect(order(priceRow)).toBeLessThan(order(totalRow));
     expect(badgeRow.textContent).toContain('Giờ vàng');
@@ -475,44 +474,45 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 767px)', addEventListener: () => {}, removeEventListener: () => {} }));
   const apply = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cart-voucher-apply-cta"]');
 
-  it('điện thoại: hàng mã TRONG thanh dính ghi "Áp dụng giảm 45.000đ" (không mũi tên), không có nút "Áp dụng" riêng, tên truy cập nêu số giảm và mã', async () => {
+  it('điện thoại: nút "Áp dụng" là nút cuối hàng mã TRONG thanh dính, thay "Chọn mã", gợi ý "N mã · giảm đến X" giữ nguyên; cả màn chỉ một nút áp mã', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
     const c = await mount();
     await settle();
-    expect(apply(c)).toBeNull();
-    const saving = bar(c).querySelector('[data-testid="coupon-quick-saving"]')!;
-    expect(saving.textContent).toBe('Áp dụng giảm 45.000đ');
-    expect(saving.querySelector('svg')).toBeNull();
-    expect(bar(c).querySelector('[data-testid="coupon-row"]')!.getAttribute('aria-label')).toBe('Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45');
+    const cta = apply(c)!;
+    expect(cta.closest('[data-testid="sticky-bar"]')).not.toBeNull();
+    expect(cta.textContent).toBe('Áp dụng');
+    expect(cta.getAttribute('aria-label')).toBe('Áp dụng ngay mã GIAM45');
+    expect(c.querySelectorAll('[data-testid="cart-voucher-apply-cta"]')).toHaveLength(1);
     expect(bar(c).querySelector('[data-testid="coupon-cta"]')).toBeNull();
-    expect(bar(c).querySelector('[data-testid="coupon-hint"]')).toBeNull();
+    expect(bar(c).textContent).not.toContain('Chọn mã');
+    expect(bar(c).querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45.000đ');
+    expect(c.textContent).not.toContain('Bạn có mã giảm giá');
     expect(c.querySelector('[data-testid="cart-voucher-hint"]')).toBeNull();
   });
 
-  it('điện thoại: chạm cả hàng áp luôn mã giảm nhiều nhất bằng đúng một lệnh áp mã, không mở bảng chọn mã', async () => {
+  it('điện thoại: nút nằm NGOÀI nút mở bảng (không lồng nút trong nút), vùng chạm 44px, cùng hàng với chữ của hàng', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
-    const asked: string[] = [];
-    state.apply = async (code) => {
-      asked.push(code);
-      return state.cart;
-    };
     const c = await mount();
     await settle();
-    click(bar(c).querySelector('[data-testid="coupon-row"]'));
-    await flush(3);
-    expect(asked).toEqual(['GIAM45']);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const cta = apply(c)!;
+    const row = bar(c).querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+    expect(row.contains(cta)).toBe(false);
+    expect(row.querySelector('button')).toBeNull();
+    expect(row.parentElement).toBe(cta.parentElement);
+    expect(row.className).toMatch(/\bmin-h-11\b/);
+    expect(cta.style.minHeight).toBe('44px');
+    expect(cta.className).toContain('tubu-vhint-cta');
+    expect(c.querySelectorAll('[aria-haspopup="dialog"]')).toHaveLength(1);
   });
 
-  it('điện thoại: đã có mã thì chạm hàng mở bảng chọn mã để đổi và KHÔNG áp mã', async () => {
+  it('điện thoại: bấm chữ của hàng vẫn mở bảng chọn mã và KHÔNG áp mã', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
-    state.cart = cartOf([line({ quantity: 2, total: 578000 })], { couponCode: 'GIAM45', discount: 45000 });
     const asked: string[] = [];
     state.apply = async (code) => {
       asked.push(code);
@@ -520,7 +520,7 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     };
     const c = await mount();
     await settle();
-    click(bar(c).querySelector('[data-testid="coupon-row"]'));
+    click(bar(c).querySelector('button[aria-haspopup="dialog"]'));
     await flush(3);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(asked).toEqual([]);

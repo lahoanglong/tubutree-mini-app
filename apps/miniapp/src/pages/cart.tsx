@@ -1461,26 +1461,23 @@ function CartLineRow({
             }
           />
         </Box>
-        {/* Thành tiền chỉ khi số máy chủ khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng: vài món giá thường); còn lại khách tự thấy, bỏ dòng thừa.
+        {/* Số của máy chủ (line.total): máy chủ có thể tính lại giá cả dòng (Giờ vàng hết suất giữa chừng: vài món giá thường).
             Ẩn khi SL chưa khớp máy chủ (chờ debounce) và khi PATCH còn bay (số lúc đó do client tự nhân). */}
-        {line.quantity > 1 &&
-          localQty === line.quantity &&
-          !pending &&
-          line.total !== line.unitPrice * line.quantity && (
-            <Text
-              variant="caption"
-              tone="secondary"
-              as="div"
-              style={{
-                lineHeight: 18 / 13,
-                display: 'block',
-                fontVariantNumeric: 'tabular-nums',
-                marginTop: 2,
-              }}
-            >
-              Thành tiền {formatVnd(line.total)}
-            </Text>
-          )}
+        {line.quantity > 1 && localQty === line.quantity && !pending && (
+          <Text
+            variant="caption"
+            tone="secondary"
+            as="div"
+            style={{
+              lineHeight: 18 / 13,
+              display: 'block',
+              fontVariantNumeric: 'tabular-nums',
+              marginTop: 2,
+            }}
+          >
+            Thành tiền {formatVnd(line.total)}
+          </Text>
+        )}
         {line.quantityTiers && line.quantityTiers.length > 0 && (
           <QuantityTierStrip
             tiers={line.quantityTiers}
@@ -1527,7 +1524,7 @@ function CouponRow({
   /** Mở tấm chọn mã (do trang giữ, ngoài chân dính). */
   onOpen: () => void;
 }) {
-  // Chỉ gợi ý khi giỏ chưa có mã: không tự áp lúc mở giỏ, khách chạm hàng mã để áp mã tốt nhất hoặc chọn ở tấm chọn mã.
+  // Chỉ gợi ý khi giỏ chưa có mã: không tự áp, khách bấm "Áp dụng" hoặc chọn ở tấm chọn mã.
   const v = useCartVoucherHint({
     currentCode: summary.couponCode,
     subtotal,
@@ -1536,9 +1533,10 @@ function CouponRow({
     previewKey,
   });
   const hint = v.usable;
-  // Có mã đủ điều kiện chưa áp: cuối hàng ghi "Áp dụng giảm {số tiền}" (mã giảm nhiều nhất) và chạm cả hàng là áp luôn mã đó (một chạm);
-  // đã có mã hoặc chưa có mã dùng được thì chạm mở tấm chọn mã. Mỗi trạng thái một hành động, không nút phụ.
+  // Có mã đủ điều kiện chưa áp: hành động cuối hàng là "Áp dụng" (một chạm, mã giảm nhiều nhất) thay cho "Chọn mã", và là nút DUY NHẤT áp mã trên màn giỏ.
+  // Bấm phần chữ bên trái vẫn mở tấm chọn mã (nút nằm ngoài vùng bấm đó, không lồng nút trong nút).
   const quick = summary.couponCode ? null : (v.hint?.apply ?? null);
+  const errorId = useId();
 
   return (
     <>
@@ -1557,15 +1555,8 @@ function CouponRow({
           role="button"
           data-testid="coupon-row"
           {...rowKeyboardProps()}
-          aria-busy={v.applying || undefined}
-          aria-label={quick ? quick.rowAria : undefined}
           onClick={() => {
             haptic('light');
-            // Một chạm: có mã dùng được mà giỏ chưa áp thì áp luôn mã giảm nhiều nhất; còn lại mở tấm chọn mã.
-            if (quick) {
-              if (!v.applying) v.apply(quick.code);
-              return;
-            }
             onOpen();
           }}
           style={{
@@ -1578,7 +1569,6 @@ function CouponRow({
             justifyContent: 'space-between',
             gap: 8,
             cursor: 'pointer',
-            opacity: v.applying ? 0.6 : undefined,
           }}
         >
           <Box flex alignItems="center" style={{ gap: 8, minWidth: 0, flex: 1 }}>
@@ -1642,7 +1632,7 @@ function CouponRow({
                     </Text>
                   )}
                 </Box>
-              ) : quick ? null : hint ? (
+              ) : hint ? (
                 <Text
                   variant="caption"
                   tone="brand"
@@ -1666,39 +1656,47 @@ function CouponRow({
             </Box>
           </Box>
 
-          <Box
-            flex
-            alignItems="center"
-            style={{
-              gap: 2,
-              flexShrink: 0,
-              whiteSpace: 'nowrap',
-              color: 'var(--color-text-brand)',
-            }}
-          >
-            <Text
-              variant="caption"
-              tone={quick ? undefined : 'brand'}
-              as="div"
-              data-testid={quick ? 'coupon-quick-saving' : 'coupon-cta'}
+          {!quick && (
+            <Box
+              flex
+              alignItems="center"
               style={{
-                lineHeight: 18 / 13,
-                fontWeight: 500,
-                ...(quick ? { color: 'var(--color-text-price-deal)' } : null),
+                gap: 2,
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+                color: 'var(--color-text-brand)',
               }}
             >
-              {quick
-                ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) })
-                : summary.couponCode
-                  ? 'Thay đổi'
-                  : 'Chọn mã'}
-            </Text>
-            {!quick && <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />}
-          </Box>
+              <Text
+                variant="caption"
+                tone="brand"
+                as="div"
+                data-testid="coupon-cta"
+                style={{ lineHeight: 18 / 13, fontWeight: 500 }}
+              >
+                {summary.couponCode ? 'Thay đổi' : 'Chọn mã'}
+              </Text>
+              <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />
+            </Box>
+          )}
         </Box>
+
+        {quick && (
+          <Button
+            variant="secondary"
+            className="tubu-vhint-cta"
+            data-testid="cart-voucher-apply-cta"
+            aria-label={quick.ariaLabel}
+            aria-describedby={v.error ? errorId : undefined}
+            loading={v.applying}
+            onPress={() => v.apply(quick.code)}
+          >
+            {fillCopy('coupon.pickApply')}
+          </Button>
+        )}
       </Box>
       {v.error && (
-        <div role="alert" data-testid="cart-voucher-error">
+        <div id={errorId} role="alert" data-testid="cart-voucher-error">
           <Text variant="caption" tone="danger" as="div" style={{ lineHeight: 18 / 13 }}>
             {v.error}
           </Text>

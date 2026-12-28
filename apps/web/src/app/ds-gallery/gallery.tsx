@@ -92,7 +92,7 @@ const GALLERY_REEL_ITEMS = [
   { slug: 'nuoc-rua-chen', name: 'Nước rửa chén sinh học', thumbnail: null, seen: false },
 ];
 const GALLERY_VOUCHER_HINT: CartVoucherHint = {
-  apply: { code: 'GIAM45', label: 'GIAM45', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã GIAM45', rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45' },
+  apply: { code: 'GIAM45', label: 'GIAM45', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã GIAM45' },
   unlock: { code: 'GIAM80', missing: 30_000, pct: 90, text: 'Mua thêm 30.000đ để mở mã giảm giá 80.000đ', barAria: 'Đã đạt 90% đơn tối thiểu của mã giảm giá' },
 };
 const GALLERY_REFILL_OFFER = {

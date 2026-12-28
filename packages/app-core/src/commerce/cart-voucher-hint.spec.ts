@@ -32,7 +32,7 @@ const ctx = (previews: Map<string, CouponPreviewDTO>, over: Partial<PickerContex
 describe('cartVoucherHint: mã dùng được (apply)', () => {
   it('chọn mã giảm nhiều nhất theo số máy chủ, ghi đúng số đó, kèm mã thật để áp', () => {
     const h = cartVoucherHint([c('SMALL'), c('BIG', { value: 5_000 })], ctx(map(usable('SMALL', 20_000), usable('BIG', 45_000))));
-    expect(h.apply).toMatchObject({ code: 'BIG', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã BIG', rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã BIG' });
+    expect(h.apply).toMatchObject({ code: 'BIG', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã BIG' });
     expect(h.unlock).toBeNull();
   });
 
@@ -61,7 +61,6 @@ describe('cartVoucherHint: mã dùng được (apply)', () => {
   it('mã tự cấp có tên thân thiện: hiện tên, vẫn gửi mã thật', () => {
     const h = cartVoucherHint([c('MILESTONE5-u1')], ctx(map(usable('MILESTONE5-u1', 10_000)), { displayCode: () => 'Quà mốc 5 đơn' }));
     expect(h.apply).toMatchObject({ code: 'MILESTONE5-u1', label: 'Quà mốc 5 đơn', ariaLabel: 'Áp dụng ngay mã Quà mốc 5 đơn' });
-    expect(h.apply?.rowAria).toMatch(/^Mã giảm giá, áp dụng giảm .+ với mã Quà mốc 5 đơn$/);
   });
 });
 
