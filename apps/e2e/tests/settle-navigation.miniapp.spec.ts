@@ -67,7 +67,7 @@ test('request bị spec cố ý giữ: quá hạn thì vẫn mở và ghi rõ đ
 test('máy chậm: còn request dở mà vẫn tiến triển thì chờ quá trần, không mở sớm', async () => {
   const { page, bus, opened } = fakePage();
   const leftovers: string[][] = [];
-  settleBeforeNavigation(page, { quietMs: 20, maxMs: 300, onTimeout: (urls) => leftovers.push(urls) });
+  settleBeforeNavigation(page, { quietMs: 250, maxMs: 300, onTimeout: (urls) => leftovers.push(urls) });
   const slow = { url: () => 'http://localhost/slow.js' };
   bus.emit('request', slow);
   const opening = page.goto('/a');
@@ -78,9 +78,11 @@ test('máy chậm: còn request dở mà vẫn tiến triển thì chờ quá tr
     bus.emit('requestfinished', module);
   }
   expect(opened, 'đã quá 300 ms nhưng module vẫn về đều').toEqual([]);
+  const finishedAt = Date.now();
   bus.emit('requestfinished', slow);
   await opening;
   expect(opened).toEqual(['/a']);
+  expect(Date.now() - finishedAt, 'request cuối về rồi vẫn phải chờ đủ khoảng lặng').toBeGreaterThanOrEqual(250);
   expect(leftovers).toEqual([]);
 });
 

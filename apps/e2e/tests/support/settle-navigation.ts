@@ -33,9 +33,12 @@ export function settleBeforeNavigation(page: Page, { quietMs = 300, maxMs = 5_00
   const settle = async (): Promise<void> => {
     if (lastActivity === null) return;
     const start = Date.now();
+    let firstIdle: number | null = null;
     while (pending.size > 0 || Date.now() - lastActivity < quietMs) {
+      if (pending.size === 0) firstIdle ??= Date.now();
       // Trang còn request dở mà vẫn có tiến triển (máy chậm) thì chờ tiếp: mở lúc đó chính là huỷ hàng loạt.
-      const waitedFrom = pending.size > 0 ? Math.max(start, lastActivity) : start;
+      // Hết request dở thì trần tính từ lần rỗng đầu tiên, để trang tải lâu vẫn được chờ đủ `quietMs`.
+      const waitedFrom = pending.size > 0 ? Math.max(start, lastActivity) : (firstIdle ?? start);
       if (Date.now() - waitedFrom >= maxMs) {
         onTimeout?.([...pending].map((r) => r.url()));
         return;
