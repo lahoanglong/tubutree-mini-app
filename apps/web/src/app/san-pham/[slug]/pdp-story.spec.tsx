@@ -58,9 +58,12 @@ describe('PdpStory', () => {
   it('chưa lưu cấu hình riêng: món có câu chuyện viết sẵn mà ảnh còn đúng thì hiện; ảnh không còn trong món thì ẩn', async () => {
     const [slug, story] = Object.entries(FIVE_PART_STORIES)[0]!;
     const images = [...new Set(storyParts(story)!.map((p) => p.photoUrl))];
-    const own = { ...PRODUCT, storyConfig: null, slug, images } as unknown as ProductDetail;
+    const id = images.map((src) => /^\/public-image\/product\/([^/]+)\//.exec(src)?.[1]).find(Boolean)!;
+    const own = { ...PRODUCT, id, storyConfig: null, slug, images } as unknown as ProductDetail;
     expect((await mount(own)).querySelectorAll('[data-testid="story-step-card"]')).toHaveLength(5);
-    expect((await mount({ ...own, images: images.slice(1) } as ProductDetail)).querySelector('[data-testid="pdp-story"]')).toBeNull();
+    const gone = images.filter((src) => !src.startsWith(`/public-image/product/${id}/`));
+    expect(gone.length).toBeLessThan(images.length);
+    expect((await mount({ ...own, images: gone } as ProductDetail)).querySelector('[data-testid="pdp-story"]')).toBeNull();
   });
 
   it('một ảnh hỏng hẳn: ẩn cả khối, không để lại khung trống', async () => {
