@@ -600,7 +600,7 @@ describe('Trang Giờ vàng (web): trạng thái tải, rỗng, lỗi', () => {
     const r = render(<FlashSlotsView />);
     mounted.push(r);
     const list = r.container.querySelector('[data-testid="flash-items-loading"]') as HTMLElement;
-    for (const cls of ['flex', 'flex-col', 'md:grid', 'md:grid-cols-2', 'lg:grid-cols-3']) expect(list.className.split(/\s+/), cls).toContain(cls);
+    for (const cls of ['flex', 'flex-col', 'md:grid', 'md:grid-cols-2', 'lg:grid-cols-3', 'md:content-start']) expect(list.className.split(/\s+/), cls).toContain(cls);
     const kids = Array.from(list.children) as HTMLElement[];
     expect(kids).toHaveLength(6);
     expect(kids.slice(0, 4).every((k) => !k.className.includes('hidden'))).toBe(true);

@@ -32,6 +32,8 @@ for (const vp of [{ name: 'web375', width: 375, height: 812 }, { name: 'web1280'
     await page.waitForTimeout(500);
     slots.release();
     await expect(page.getByTestId('flash-items-loading')).toBeVisible();
+    const heights = await page.getByTestId('flash-items-loading').evaluate((el) => [...el.children].map((c) => c.getBoundingClientRect().height));
+    expect(Math.max(...heights), 'thẻ chờ không bị kéo cao cho đầy màn').toBeLessThan(160);
     await page.waitForTimeout(500);
     items.release();
     await expect(page.getByRole('button', { name: /^Mua ngay Sản phẩm Giờ vàng/ }).first()).toBeVisible({ timeout: 10_000 });
