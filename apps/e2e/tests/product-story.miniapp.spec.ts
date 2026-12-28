@@ -61,9 +61,17 @@ test.describe('Mini 375px', () => {
     mockStoryHome(api);
     await serveStoryPhotos(page);
     await page.route('https://cdn.test/use.jpg', (r) => r.fulfill({ status: 404, body: '' }));
+    let asked = false;
+    page.on('request', (r) => {
+      if (r.url() === 'https://cdn.test/use.jpg') asked = true;
+    });
     await page.goto(`/product/${SLUG}`);
     await expect(page.getByTestId('sticky-bar').getByRole('button', { name: 'Thêm vào giỏ' })).toBeVisible({ timeout: 20_000 });
-    for (let i = 0; i < 8; i++) await page.evaluate(() => window.scrollBy(0, 400));
+    // Đợi khối đã vẽ và đã hỏi ảnh hỏng: chưa vẽ thì số khối vốn bằng 0, ca này sẽ xanh giả.
+    await expect(async () => {
+      await page.evaluate(() => window.scrollBy(0, 200));
+      expect(asked).toBe(true);
+    }).toPass({ timeout: 20_000 });
     await expect(page.getByTestId('product-story')).toHaveCount(0);
   });
 

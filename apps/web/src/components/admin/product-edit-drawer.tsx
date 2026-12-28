@@ -99,8 +99,13 @@ function Form({
   if (isActive !== product.isActive) patch.isActive = isActive;
   if (isFeatured !== product.isFeatured) patch.isFeatured = isFeatured;
   if (JSON.stringify([...categoryIds].sort()) !== JSON.stringify([...product.categoryIds].sort())) patch.categoryIds = categoryIds;
-  // Câu chuyện trỏ ảnh theo ô: đổi ảnh của món thì gửi kèm để API đóng lại mã ảnh, không thì khách mất cả khối.
-  const storyFollowsImages = patch.images !== undefined && JSON.stringify(story).includes(`/public-image/product/${product.id}/`);
+  // Câu chuyện trỏ ảnh theo ô: thay ảnh tại chỗ thì gửi kèm để API đóng lại mã ảnh, không thì khách mất cả khối.
+  // Ảnh giữ lại mà dời ô (bỏ ảnh đứng trước) thì không gửi: đóng mã lại sẽ gắn nhầm ảnh cho phần, để khối ẩn tới khi chọn lại ảnh.
+  const slotsKept = cleanImages.every((url, slot) => {
+    const was = product.images.indexOf(url);
+    return was === -1 || was === slot;
+  });
+  const storyFollowsImages = patch.images !== undefined && slotsKept && JSON.stringify(story).includes(`/public-image/product/${product.id}/`);
   if (storyFollowsImages || JSON.stringify(story) !== JSON.stringify(product.storyConfig ?? null)) patch.storyConfig = story;
   const changed = Object.keys(patch).length > 0;
   // Cấu hình sai thì API từ chối 400: chặn ngay ở nút Lưu để admin thấy lỗi ở Story Studio thay vì sau khi bấm.

@@ -244,6 +244,17 @@ describe('ProductEditDrawer: câu chuyện sản phẩm', () => {
     expect(sent.storyConfig.scenes[0].steps[0].photoUrl).toBe('/public-image/product/p1/0?v=0123456789abcdef');
   });
 
+  it('bỏ ảnh đứng trước làm ảnh sau dời ô: không gửi kèm câu chuyện, để API không đóng mã nhầm sang ảnh khác', async () => {
+    const saved = fivePartStory();
+    if (saved.scenes[0]!.kind === 'ingredient_assembly') saved.scenes[0]!.steps[0]!.photoUrl = '/public-image/product/p1/1?v=0123456789abcdef';
+    const { m } = mount({ server: { ...withData(), images: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg', 'https://cdn.test/c.jpg'], storyConfig: saved } });
+    await flush();
+    typeInto(document.querySelector<HTMLInputElement>('input[value="https://cdn.test/a.jpg"]')!, '');
+    click(saveBtn());
+    await flush();
+    expect(patches(m)[0]).toEqual({ images: ['https://cdn.test/b.jpg', 'https://cdn.test/c.jpg'] });
+  });
+
   it('cấu hình sai chặn nút Lưu', async () => {
     const bad = { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: '', points: [{ id: 'a', xPct: Number.NaN, yPct: 1, label: 'x', side: 'left' }] }] };
     mount({ server: { ...withData(), storyConfig: bad as never } });
