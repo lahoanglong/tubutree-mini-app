@@ -113,7 +113,8 @@ const SHOPS: Record<string, string> = {
 
 const OWN: Record<string, { channel: WheelOwnTask; name?: string; button: string }> = {
   DAILY_CHECKIN: { channel: 'checkin', name: 'Mỗi ngày', button: 'Điểm danh' },
-  VIEW_PRODUCTS_3: { channel: 'view', name: 'Xem món', button: 'Xem' },
+  // Đọc 1 bài Cẩm nang cũng tính: tên phải nói cả hai đường, đủ ngắn để số đã làm không bị cắt ở 360px.
+  VIEW_PRODUCTS_3: { channel: 'view', name: '3 món/1 bài', button: 'Xem' },
   REFER_FRIEND: { channel: 'invite', name: 'Mời bạn mới', button: 'Mời' },
   FRIEND_FIRST_ORDER: { channel: 'invite', name: 'Bạn đặt đơn đầu', button: 'Mời' },
   ORDER_199K: { channel: 'order', button: 'Mua' },

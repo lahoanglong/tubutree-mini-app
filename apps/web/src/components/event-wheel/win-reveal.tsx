@@ -122,7 +122,7 @@ export function WinArt({ win, theme, glyph }: { win: WheelResult; theme: WheelTh
           data-testid="win-photo"
           className="absolute left-1/2 top-9 -ml-16 flex h-32 w-32 items-center justify-center rounded-2xl bg-white p-2 shadow-lg"
         >
-          {!win.imageUrl && glyph ? glyph : <PrizeThumb url={win.imageUrl} px={112} />}
+          {!win.imageUrl && glyph ? glyph : <PrizeThumb url={win.imageUrl} px={112} loading="eager" />}
         </div>
         <svg ref={body} viewBox="0 0 120 120" aria-hidden="true" data-testid="win-box" className={BOX} style={{ transformOrigin: '50% 95%' }}>
           <rect x="14" y="46" width="92" height="68" rx="6" fill={ART.ticketBg} />
