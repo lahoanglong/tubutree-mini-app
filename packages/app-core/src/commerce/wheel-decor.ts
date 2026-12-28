@@ -1,15 +1,17 @@
 /**
- * Hình trang trí theo mùa của vòng quay (hoa mai, hoa đào, bánh chưng cho Tết Nguyên đán), dùng chung cho web, Mini App và thẻ chia sẻ.
+ * Hình trang trí theo mùa của vòng quay (mai, đào, bánh chưng cho Tết Nguyên đán; đào hồng cho 8/3, 20/10), dùng chung cho web, Mini App và thẻ chia sẻ.
  * Chỉ là số liệu: app vẽ mỗi hình bằng một `<path>`. Mùa không có bộ hình thì `wheelDecor` trả null và mặt vòng giữ nguyên như cũ.
  */
-export type WheelThemeKey = 'noel' | 'tet-duong' | 'tet-am';
+export type WheelThemeKey = 'noel' | 'tet-duong' | 'tet-am' | 'phu-nu' | 'khac';
 
-/** `themeKey` của sự kiện (máy chủ lưu `christmas`, `tet`, `tet-am`, `womens_day`, `custom`; sự kiện cũ có thể là chuỗi khác) ra bộ vẽ; chuỗi lạ dùng Noel. */
+/** `themeKey` của sự kiện (máy chủ lưu `christmas`, `tet`, `tet-am`, `womens_day`, `custom`; sự kiện cũ có thể là chuỗi khác) ra bộ vẽ; chuỗi lạ dùng "Khác" để không gọi nhầm mùa. */
 export function wheelThemeKey(themeKey: string | null | undefined): WheelThemeKey {
   const k = (themeKey ?? '').toLowerCase();
   if (/^tet$|tet-?am|lunar|nguyen-?dan/.test(k)) return 'tet-am';
   if (/tet-?duong|new-?year/.test(k)) return 'tet-duong';
-  return 'noel';
+  if (/women|phu-?nu|8-3|20-10/.test(k)) return 'phu-nu';
+  if (/christmas|noel|xmas/.test(k)) return 'noel';
+  return 'khac';
 }
 
 export interface DecorShape {
@@ -33,6 +35,8 @@ export const TET_DAO = '#F9B4C2';
 export const TET_BANH = '#3C8C4C';
 /** Dây lạt buộc bánh. */
 export const TET_LAT = '#F6E7BC';
+/** Đào hồng đậm, đi cùng `TET_DAO` ở mùa 8/3, 20/10. */
+export const DAO_DAM = '#F06595';
 /** Nhuỵ của mai và đào. */
 export const TET_PISTIL = { mai: '#D9480F', dao: '#C2255C' } as const;
 
@@ -60,7 +64,7 @@ const BANH_LAT = 'M-6-14h2V14h-2ZM4-14h2V14h-2ZM-14-6H14v2H-14ZM-14 4H14v2H-14Z'
 type Kind = 'mai' | 'dao' | 'banh';
 
 /** Một hình đặt ở `t`, cỡ `r` (nửa bề ngang). */
-function put(kind: Kind, t: string, r = 14): DecorShape[] {
+function put(kind: Kind, t: string, r = 14, fill?: string): DecorShape[] {
   const at = r === 14 ? t : `${t} scale(${r2(r / 14)})`;
   if (kind === 'banh')
     return [
@@ -69,7 +73,7 @@ function put(kind: Kind, t: string, r = 14): DecorShape[] {
       { d: BANH_LAT, fill: TET_LAT, t: at },
     ];
   return [
-    { d: kind === 'mai' ? MAI : DAO, fill: kind === 'mai' ? TET_MAI : TET_DAO, t: at },
+    { d: kind === 'mai' ? MAI : DAO, fill: fill ?? (kind === 'mai' ? TET_MAI : TET_DAO), t: at },
     { d: PISTIL, fill: TET_PISTIL[kind], t: at },
   ];
 }
@@ -90,19 +94,46 @@ const TET: WheelDecor = {
   bits: [put('mai', ''), put('dao', ''), put('banh', '')],
 };
 
+/** 8/3, 20/10: cùng chỗ đặt như Tết, chỉ dùng hoa đào hai sắc hồng. */
+const PHU_NU: WheelDecor = {
+  corners: [
+    ...put('dao', 'translate(-142 -142) rotate(12)', 24),
+    ...put('dao', 'translate(-156 -104) rotate(-20)', 13, DAO_DAM),
+    ...put('dao', 'translate(142 -142) rotate(-12)', 24),
+    ...put('dao', 'translate(156 -104) rotate(20)', 13, DAO_DAM),
+    ...put('dao', 'translate(-140 142) rotate(-12)', 23, DAO_DAM),
+    ...put('dao', 'translate(-156 108) rotate(8)', 13),
+    ...put('dao', 'translate(140 142) rotate(12)', 23, DAO_DAM),
+    ...put('dao', 'translate(156 108) rotate(-8)', 13),
+  ],
+  rim: Array.from({ length: 11 }, (_, i) => put('dao', `rotate(${r2(((2 * i + 1) * 360) / 22)}) translate(0 -156)`, 8.5, i % 2 ? DAO_DAM : TET_DAO)).flat(),
+  bits: [put('dao', ''), put('dao', '', 14, DAO_DAM)],
+};
+
+const DECOR: Partial<Record<WheelThemeKey, WheelDecor>> = { 'tet-am': TET, 'phu-nu': PHU_NU };
+
 export function wheelDecor(themeKey: string | null | undefined): WheelDecor | null {
-  return wheelThemeKey(themeKey) === 'tet-am' ? TET : null;
+  return DECOR[wheelThemeKey(themeKey)] ?? null;
 }
 
-/** Nền rắc hoa mờ của khối vòng quay Tết: một ô lặp, để khối rộng bao nhiêu cũng đủ hoa. Căn giữa, và phần giữa trên của ô để trống cho tên sự kiện. */
-export const TET_STAGE_TILE = (() => {
-  const shapes = [
-    ...put('mai', 'translate(34 40) rotate(15)', 13),
-    ...put('dao', 'translate(196 26) rotate(-10)', 9),
-    ...put('dao', 'translate(96 118) rotate(30)', 12),
-    ...put('mai', 'translate(204 142) rotate(-25)', 10),
-    ...put('mai', 'translate(22 186) rotate(5)', 8),
-  ];
+/** Nền rắc hoa mờ của khối vòng quay: một ô lặp, để khối rộng bao nhiêu cũng đủ hoa. Căn giữa, và phần giữa trên của ô để trống cho tên sự kiện. */
+function stageTile(shapes: readonly DecorShape[]): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="216"><g opacity=".2">${shapes.map((s) => `<path d="${s.d}" fill="${s.fill}" transform="${s.t}"/>`).join('')}</g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") center top`;
-})();
+}
+
+export const TET_STAGE_TILE = stageTile([
+  ...put('mai', 'translate(34 40) rotate(15)', 13),
+  ...put('dao', 'translate(196 26) rotate(-10)', 9),
+  ...put('dao', 'translate(96 118) rotate(30)', 12),
+  ...put('mai', 'translate(204 142) rotate(-25)', 10),
+  ...put('mai', 'translate(22 186) rotate(5)', 8),
+]);
+
+export const PHU_NU_STAGE_TILE = stageTile([
+  ...put('dao', 'translate(34 40) rotate(15)', 13),
+  ...put('dao', 'translate(196 26) rotate(-10)', 9, DAO_DAM),
+  ...put('dao', 'translate(96 118) rotate(30)', 12),
+  ...put('dao', 'translate(204 142) rotate(-25)', 10, DAO_DAM),
+  ...put('dao', 'translate(22 186) rotate(5)', 8),
+]);

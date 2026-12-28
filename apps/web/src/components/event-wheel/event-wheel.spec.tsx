@@ -87,6 +87,16 @@ describe('Trang quay quà (web)', () => {
     for (const c of [TET_MAI, TET_DAO, TET_BANH]) expect(root.querySelector(`svg path[fill="${c}"]`) !== null).toBe(drawn);
   });
 
+  it.each([['womens_day', true], ['custom', false]])('mùa "%s": hoa đào hồng = %s, không mai, không bánh', async (themeKey, drawn) => {
+    const s = state();
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, themeKey }, welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.querySelector(`svg path[fill="${TET_DAO}"]`) !== null).toBe(drawn);
+    for (const c of [TET_MAI, TET_BANH]) expect(root.querySelector(`svg path[fill="${c}"]`)).toBeNull();
+  });
+
   it('vòng hiện ra thì tạo sẵn âm thanh lúc máy rảnh, khách chạm QUAY không phải chờ tạo', async () => {
     const made = vi.fn();
     vi.stubGlobal(

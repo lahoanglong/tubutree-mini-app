@@ -3,7 +3,7 @@
  * Chỉ là phần vẽ: không chạm vào việc chọn ô trúng, tỉ lệ hay sổ điểm.
  */
 import type { WheelPrizeType, WheelState } from '../api/event-wheel';
-import { TET_STAGE_TILE, wheelThemeKey } from './wheel-decor';
+import { PHU_NU_STAGE_TILE, TET_STAGE_TILE, wheelThemeKey } from './wheel-decor';
 
 const MAX_LINE = 12;
 const size = (s: string) => [...s].length;
@@ -128,6 +128,8 @@ export interface WheelFacePalette {
   sub: string;
   /** Lớp nền lặp của khối (cú pháp CSS `background`); thiếu thì rắc chấm tuyết. */
   tile?: string;
+  /** Nền trơn: mùa không có tuyết. */
+  plain?: boolean;
 }
 
 const GOLD = ['#FFE9A3', '#E0A93A', '#B8761A', '#FFE29A'] as const;
@@ -185,17 +187,55 @@ export const WHEEL_FACE = {
     title: '#FFF3D1',
     sub: '#E3CFF5',
   },
+  'phu-nu': {
+    stage: ['#C2255C', '#9D174D', '#6B0F35'],
+    sliceA: '#FFF5F8',
+    sliceB: '#FFE0EB',
+    sliceC: '#FFEEF3',
+    line: '#F3B6CB',
+    text1: '#831843',
+    text2: '#7A2E4A',
+    rim: GOLD,
+    ring: '#9D174D',
+    lightOn: '#FFF6C8',
+    lightOff: '#C9852A',
+    hubA: '#E64980',
+    hubB: '#A61E4D',
+    title: '#FFF3F7',
+    sub: '#FFE0EB',
+    tile: PHU_NU_STAGE_TILE,
+  },
+  // Xanh rừng của Tubu Tree (`--forest-*`).
+  khac: {
+    stage: ['#245E3E', '#1B4B31', '#0D291B'],
+    sliceA: '#F7FAF8',
+    sliceB: '#D6E6DA',
+    sliceC: '#EEF4EF',
+    line: '#B1CFB9',
+    text1: '#143A26',
+    text2: '#1B4B31',
+    rim: GOLD,
+    ring: '#143A26',
+    lightOn: '#FFF6C8',
+    lightOff: '#C9852A',
+    hubA: '#3B7552',
+    hubB: '#1B4B31',
+    title: '#FFF3D1',
+    sub: '#D6E6DA',
+    plain: true,
+  },
 } as const satisfies Record<string, WheelFacePalette>;
 
-/** Mùa của sự kiện ra bảng màu mặt vòng; chuỗi lạ dùng Giáng Sinh. */
+/** Mùa của sự kiện ra bảng màu mặt vòng; chuỗi lạ dùng bộ "Khác". */
 export function wheelFacePalette(themeKey: string | null | undefined): WheelFacePalette {
   return WHEEL_FACE[wheelThemeKey(themeKey)];
 }
 
-/** Nền khối vòng quay: gradient theo mùa, rắc hoa mờ (mùa có `tile`) hoặc vài chấm tuyết mờ. */
-export function wheelStageBackground(p: Pick<WheelFacePalette, 'stage' | 'tile'>): string {
+/** Nền khối vòng quay: gradient theo mùa, rắc hoa mờ (mùa có `tile`), để trơn (`plain`) hoặc vài chấm tuyết mờ. */
+export function wheelStageBackground(p: Pick<WheelFacePalette, 'stage' | 'tile' | 'plain'>): string {
   const glow = `radial-gradient(120% 80% at 50% 0%,${p.stage[0]} 0%,${p.stage[1]} 55%,${p.stage[2]} 100%)`;
   if (p.tile) return `${p.tile},${glow}`;
+  if (p.plain) return glow;
   const dot = (x: number, y: number, a: number) => `radial-gradient(circle at ${x}% ${y}%,rgba(255,255,255,${a}) 0,rgba(255,255,255,${a}) 1.5px,transparent 2px)`;
   return [
     dot(12, 14, 0.5),

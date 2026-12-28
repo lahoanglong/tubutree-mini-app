@@ -3,7 +3,7 @@
  * Âm thanh dùng bộ phát chung `game-hub/sfx` (cue `tick`, `win`): một công tắc tắt tiếng cho cả app. Kiểu DOM viết dạng cấu trúc tối thiểu như `PosterCtx` để app-core không phụ thuộc thư viện DOM và spec chạy bằng bản giả.
  */
 import { posterUrl, PUBLIC_WEB_ORIGIN } from './share-poster-link';
-import { TET_BANH, TET_DAO, TET_LAT, TET_MAI, TET_PISTIL, wheelThemeKey, type WheelThemeKey } from './wheel-decor';
+import { DAO_DAM, TET_BANH, TET_DAO,TET_LAT, TET_MAI, TET_PISTIL, wheelThemeKey, type WheelThemeKey } from './wheel-decor';
 
 export type { WheelThemeKey } from './wheel-decor';
 
@@ -11,8 +11,8 @@ export interface WheelTheme {
   key: WheelThemeKey;
   /** Màu pháo giấy và chấm trang trí trên ảnh chia sẻ. */
   confetti: readonly string[];
-  /** Dáng hạt: tuyết tròn (Noel), giấy chữ nhật (Tết Dương), hoa mai, hoa đào và bánh chưng theo màu hạt (Tết Âm). */
-  shape: 'snow' | 'paper' | 'tet';
+  /** Dáng hạt: tuyết tròn (Noel), giấy chữ nhật (Tết Dương, "Khác"), hoa năm cánh (8/3, 20/10), hoa và bánh chưng theo màu hạt (Tết Âm). */
+  shape: 'snow' | 'paper' | 'tet' | 'flower';
   /** Hai màu nền chuyển của ảnh chia sẻ, trên xuống dưới. */
   bg: readonly [string, string];
 }
@@ -35,6 +35,18 @@ export const WHEEL_THEMES: Record<WheelThemeKey, WheelTheme> = {
     confetti: [TET_DAO, TET_BANH, TET_MAI],
     shape: 'tet',
     bg: ['#8D0801', '#D62828'],
+  },
+  'phu-nu': {
+    key: 'phu-nu',
+    confetti: [TET_DAO, '#FFFFFF', DAO_DAM],
+    shape: 'flower',
+    bg: ['#6B0F35', '#C2255C'],
+  },
+  khac: {
+    key: 'khac',
+    confetti: ['#86B293', '#D6E6DA', '#F4C430', '#FFFFFF'],
+    shape: 'paper',
+    bg: ['#0D291B', '#245E3E'],
   },
 };
 
@@ -212,7 +224,7 @@ export function drawConfettiBit(
         const a = (i * 2 * Math.PI) / 5;
         oval(Math.sin(a) * r * 0.58, -Math.cos(a) * r * 0.58, r * 0.4, r * 0.46, a);
       }
-      ctx.fillStyle = b.color === TET_DAO ? TET_PISTIL.dao : TET_PISTIL.mai;
+      ctx.fillStyle = b.color === TET_MAI ? TET_PISTIL.mai : TET_PISTIL.dao;
       oval(0, 0, r * 0.22, r * 0.22, 0);
     }
   }
@@ -276,15 +288,16 @@ export function wheelInviteUrl(
   return spinId && WHEEL_SPIN_ID.test(spinId) ? `${url}&w=${spinId}` : url;
 }
 
-const SHARE_CARD_EVENT: Record<WheelThemeKey, string> = {
+/** Mùa không có ở đây (8/3, 20/10, "Khác") thì câu lấy tên sự kiện. */
+const SHARE_CARD_EVENT: Partial<Record<WheelThemeKey, string>> = {
   noel: 'Vòng quay Giáng sinh Tubu Tree',
   'tet-duong': 'Vòng quay Tết Dương lịch Tubu Tree',
   'tet-am': 'Vòng quay Tết Nguyên đán Tubu Tree',
 };
 
-/** Tiêu đề thẻ chia sẻ (Open Graph) của một lượt trúng; chỉ tên quà, không có gì của khách. */
-export const wheelShareCardTitle = (prize: string, themeKey: string | null | undefined): string =>
-  `Mình vừa trúng ${prize} ở ${SHARE_CARD_EVENT[wheelTheme(themeKey).key]}`;
+/** Tiêu đề thẻ chia sẻ (Open Graph) của một lượt trúng; chỉ tên quà và sự kiện, không có gì của khách. */
+export const wheelShareCardTitle = (prize: string, themeKey: string | null | undefined, eventTitle = ''): string =>
+  `Mình vừa trúng ${prize} ở ${SHARE_CARD_EVENT[wheelTheme(themeKey).key] ?? (eventTitle.trim() || 'Vòng quay Tubu Tree')}`;
 
 /** Quà nào mời chia sẻ: lượt quay thêm không phải quà để khoe. */
 export const wheelShareable = (type: string) => type !== 'EXTRA_SPIN' && type !== 'NONE';
