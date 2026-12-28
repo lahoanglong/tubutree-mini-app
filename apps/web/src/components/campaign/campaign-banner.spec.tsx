@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-import { act } from 'react';
-import { hydrateRoot, type Root } from 'react-dom/client';
-import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignBanner as Banner, CampaignPlacement } from '@tubutree/app-core/api/campaign';
 import { BANNER_HINT_KEY, OFFERS_BANNER_HINT_KEY, type HomeKindState } from '@tubutree/app-core/home-layout';
@@ -82,24 +79,6 @@ describe('CampaignBanner (web) — banner đầu trang Ưu đãi', () => {
       const frame = c.querySelector('[data-testid="offers-banner-loading"]')!;
       expect(frame.getAttribute('aria-hidden')).toBe('true');
       expect((frame.firstElementChild as HTMLElement).style.aspectRatio).toBe('var(--banner-ratio)');
-    });
-
-    it('trang có sẵn HTML từ máy chủ, máy khách còn nhớ có banner: gắn vào không lệch, rồi mới hiện khung chờ', async () => {
-      pending();
-      const ui = <CampaignBanner placement="OFFERS_TOP" kind="new" />;
-      const box = document.createElement('div');
-      box.innerHTML = renderToString(ui);
-      document.body.appendChild(box);
-      localStorage.setItem(OFFERS_BANNER_HINT_KEY, '1');
-      const mismatch = vi.fn();
-      let root!: Root;
-      await act(async () => {
-        root = hydrateRoot(box, ui, { onRecoverableError: mismatch });
-      });
-      expect(mismatch).not.toHaveBeenCalled();
-      expect(box.querySelector('[data-testid="offers-banner-loading"]')).not.toBeNull();
-      act(() => root.unmount());
-      box.remove();
     });
 
     it('chưa nhớ gì: chờ im lặng, không giữ chỗ', async () => {

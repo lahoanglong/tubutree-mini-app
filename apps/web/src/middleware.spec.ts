@@ -48,20 +48,6 @@ describe('middleware: Trang chủ cho khách đã có cookie phiên', () => {
     expect(rewriteOf(withCookie('tubu_web_session=0'))).toBeNull();
   });
 
-  it('vào thẳng đường dẫn nội bộ /khoi-phuc, kể cả mã lạ: 308 về "/", giữ query (utm, ref)', () => {
-    for (const [path, to] of [
-      ['/khoi-phuc', '/'],
-      ['/khoi-phuc/abc', '/'],
-      ['/khoi-phuc/new', '/'],
-      ['/khoi-phuc/abc?utm_source=zalo&ref=AN1', '/?utm_source=zalo&ref=AN1'],
-    ] as const) {
-      const res = withCookie('tubu_web_session=1', path);
-      expect(res.status, path).toBe(308);
-      expect(res.headers.get('location'), path).toBe(`https://tubutree.com${to}`);
-    }
-    expect(withCookie('', '/khoi-phuc-abc').status).toBe(200);
-  });
-
   it('chỉ rewrite "/": trang khác đi thẳng', () => {
     expect(rewriteOf(withCookie('tubu_web_session=1', '/gio-hang'))).toBeNull();
   });

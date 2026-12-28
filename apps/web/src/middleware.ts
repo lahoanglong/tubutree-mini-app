@@ -166,9 +166,6 @@ function route(request: NextRequest): NextResponse {
     return NextResponse.redirect(target, 308);
   }
 
-  // Bản Trang chủ dựng sẵn cũng chỉ đi qua rewrite bên dưới. Mã lạ mà để Next dựng 404 thì vỏ trang tưởng là Trang chủ (lib/shell-pathname.ts), lệch HTML máy chủ.
-  if (/^\/khoi-phuc(\/|$)/.test(pathname)) return redirectTo(request, 308, `/${url.search}`);
-
   // Bản dựng sẵn cho khách (app/gio-hang/khach, app/vuon-xanh/khach) cũng chỉ đi qua rewrite cuối hàm.
   const prebuiltOrigin = GUEST_PREBUILT_ORIGINS[pathname];
   if (prebuiltOrigin) return redirectTo(request, 308, `${prebuiltOrigin}${url.search}`);
