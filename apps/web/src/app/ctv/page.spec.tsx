@@ -38,6 +38,12 @@ const state = vi.hoisted(() => ({
   routeReady: { gianHang: true },
   courses: [{ id: 'c1' }] as unknown[],
   tab: undefined as string | undefined,
+  profile: null as Record<string, unknown> | null,
+  startZaloLink: vi.fn(async (_returnTo: string) => undefined),
+}));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
 
 vi.mock('@/components/ui/segmented-tabs', async (importOriginal) => {
@@ -51,7 +57,7 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
 vi.mock('@/components/affiliate/share-poster', () => ({
   SharePoster: ({ input }: { input: unknown }) => <div data-testid="poster">{JSON.stringify(input)}</div>,
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { id: 'ctv1' } }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { id: 'ctv1' }, startZaloLink: state.startZaloLink, logout: vi.fn() }) }));
 vi.mock('@/lib/platform-bridge', () => ({ platformBridge: { share: (...a: unknown[]) => state.share(...a) } }));
 vi.mock('@/lib/route-map', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/route-map')>()),
@@ -92,6 +98,7 @@ vi.mock('@/lib/core-http', () => ({
       if (path === '/affiliate/analytics/products') return state.products;
       if (path === '/storefront/me/products') return state.picker;
       if (path === '/config/public') return state.config;
+      if (path === '/me') return state.profile;
       if (path === '/me/wallet') {
         await state.walletGate;
         return { walletBalance: 50_000 };
@@ -161,6 +168,8 @@ beforeEach(() => {
   state.routeReady.gianHang = true;
   state.courses = [{ id: 'c1' }];
   state.tab = undefined;
+  state.profile = null;
+  state.startZaloLink.mockClear();
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void state.copied.push(t) } });
   state.copied = [];
 });
@@ -293,6 +302,32 @@ describe('/ctv — đăng ký CTV (điều khoản hoa hồng & thuế)', () => 
     expect(posts()).toHaveLength(1);
     release();
     await flush();
+  });
+
+  it('tài khoản Email chưa nối Zalo: thay form bằng nút nối Zalo rồi quay lại /ctv, vì API từ chối đăng ký', async () => {
+    state.me = { isAffiliate: false, canRegister: true, registerBlockedReason: null, referralCode: '', walletBalance: 0 };
+    state.profile = { id: 'ctv1', zaloId: 'email_3f9a0c1d2e', phone: '0900000999', phoneVerified: false };
+    const { container } = mount();
+    await flush();
+    await vi.waitFor(() => expect(container.textContent).toContain('Cộng tác viên cần có tài khoản Zalo'));
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(byText(container, 'button', 'Đăng ký miễn phí ngay')).toBeFalsy();
+    click(byText(container, 'button', 'Đăng nhập bằng Zalo'));
+    await flush();
+    expect(state.startZaloLink).toHaveBeenCalledWith('/ctv');
+    expect(posts()).toEqual([]);
+  });
+
+  it.each([
+    ['tài khoản Zalo', { id: 'ctv1', zaloId: '7812345678', phone: null, phoneVerified: false }],
+    ['tài khoản Email đã xác minh số', { id: 'ctv1', zaloId: 'email_3f9a0c1d2e', phone: '0900000999', phoneVerified: true }],
+  ])('%s: vẫn có form đăng ký', async (_ten, profile) => {
+    state.me = { isAffiliate: false, canRegister: true, registerBlockedReason: null, referralCode: '', walletBalance: 0 };
+    state.profile = profile;
+    const { container } = mount();
+    await flush();
+    expect(container.querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('cần có tài khoản Zalo');
   });
 
   it('tài khoản chỉ OTP (registerBlockedReason OTP_ONLY): nói rõ lý do chỉ-SMS, không có form, không hứa CSKH', async () => {

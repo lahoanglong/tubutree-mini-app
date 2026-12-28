@@ -13,10 +13,10 @@ import { takeZaloLinkResult } from '@/lib/zalo-link';
 const REOPEN_MS = 5_000;
 
 /**
- * Sự kiện chỉ cho tài khoản Zalo: lời báo và nút nối Zalo, nối xong quay lại `returnTo`. Dùng ở vòng quay, đố vui, phân loại rác.
+ * Việc chỉ cho tài khoản Zalo: lời báo và nút nối Zalo, nối xong quay lại `returnTo`. Dùng ở vòng quay, đố vui, phân loại rác, đăng ký CTV (`text` riêng).
  * Nút luôn hiện, không theo cờ `auth.zalo_link_public`: màn chỉ có chữ là ngõ cụt; Zalo từ chối thì trang nhận mã mang lý do về đây.
  */
-export function NeedZaloCard({ returnTo, buttonRef }: { returnTo: string; buttonRef?: Ref<HTMLButtonElement> }) {
+export function NeedZaloCard({ returnTo, buttonRef, text = wheelCopy.needZalo }: { returnTo: string; buttonRef?: Ref<HTMLButtonElement>; text?: string }) {
   const router = useRouter();
   const { startZaloLink, logout } = useAuth();
   const [error, setError] = useState('');
@@ -56,7 +56,7 @@ export function NeedZaloCard({ returnTo, buttonRef }: { returnTo: string; button
   };
   return (
     <div className="mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4">
-      <p className="text-sm text-[color:var(--color-text-primary)]">{wheelCopy.needZalo}</p>
+      <p className="text-sm text-[color:var(--color-text-primary)]">{text}</p>
       <button ref={buttonRef} type="button" className={`${ui.btnPrimary} mt-3 w-full`} disabled={opening} aria-busy={opening || undefined} onClick={() => void go()}>
         {opening ? wheelCopy.openingZalo : elsewhere ? wheelCopy.switchToZalo : wheelCopy.loginZalo}
       </button>
