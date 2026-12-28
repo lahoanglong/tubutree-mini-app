@@ -1,0 +1,68 @@
+name: Chụp màn sau đăng nhập
+on:
+  push:
+    branches: [test/tubu-man-dang-nhap-29-12]
+
+permissions:
+  contents: read
+
+jobs:
+  chup:
+    name: chụp (${{ matrix.ban }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ban: truoc, ref: dc8ba82bed9ac84d66d54f8bf2802cefc1c91055 }
+          - { ban: sau, ref: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/checkout@v4
+        with:
+          path: .chup
+      # Mã ứng dụng là của bản cần chụp; spec và dữ liệu mẫu luôn lấy từ nhánh này.
+      - run: cp -R .chup/apps/e2e/. apps/e2e/ && rm -rf .chup
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm install
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+      - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+      - run: |
+          cat > apps/api/.env <<EOF
+          NODE_ENV=test
+          PORT=3111
+          DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+          REDIS_URL=redis://localhost:6381
+          JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+          JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+          EOF
+      - run: |
+          pnpm --filter @tubutree/api exec prisma generate
+          pnpm --filter @tubutree/api exec prisma migrate deploy
+      - run: pnpm build --filter='!@tubutree/web'
+        env:
+          VITE_API_BASE_URL: https://api.tubutree.com/api
+      - run: pnpm --filter @tubutree/e2e exec playwright test chup-dang-nhap --project="Web Customer" --project="Zalo Mini App" --workers=2 --retries=1
+        env:
+          CHUP_OUT: ${{ github.workspace }}/chup-anh
+          DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+          E2E_WEB_PROD: '1'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: anh-${{ matrix.ban }}
+          path: chup-anh/
+          retention-days: 7
