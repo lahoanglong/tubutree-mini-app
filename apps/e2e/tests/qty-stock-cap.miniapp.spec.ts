@@ -32,7 +32,7 @@ test.describe('Zalo Mini App E2E - bộ chọn số lượng không lộ tồn t
 
     const plus = page.getByRole('button', { name: 'Tăng số lượng' });
     await expect(plus).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText('Còn hàng', { exact: true }).first()).toBeVisible();
+    await expect(page.getByTestId('pdp-low-stock')).toHaveCount(0);
     for (let i = 0; i < 25; i++) await plus.click();
     await expect(plus.locator('..')).toContainText('26');
     await expect(plus).toHaveAttribute('aria-disabled', 'false');

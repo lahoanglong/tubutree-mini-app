@@ -23,7 +23,6 @@ const cart = (items: ReturnType<typeof cartLine>[]) => ({
   items, couponCode: null, subtotal: items.reduce((s, l) => s + l.total, 0), discount: 0, freeship: false, freeshipThreshold: 199_000, itemCount: items.length, unavailableItems: [],
 });
 
-const HINT = '\u00a0· Đặt\u00a0trước\u00a015:00\u00a0giao\u00a0sớm\u00a0hơn';
 const SCHEDULE = { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: ['2026-11-21'], hcmDays: [1, 2] as [number, number], provinceDays: [2, 4] as [number, number] };
 
 function mock(api: MockApi, o: { flags: boolean; product?: Record<string, unknown>; schedule?: boolean }): void {
@@ -111,7 +110,8 @@ for (const vp of [
       mock(api, { flags: true, schedule: true });
       await page.reload();
       await openPdp(page);
-      await expect(page.getByTestId('pdp-eta')).toHaveText(`Dự kiến nhận T6 20/11 – T4 25/11${HINT}`);
+      await expect(page.getByTestId('pdp-eta')).toHaveText('Nhận T6 20/11 – T4 25/11');
+      await expect(page.getByTestId('pdp-cutoff')).toHaveText('Đặt trước 15:00 giao sớm hơn');
       const onHeight = await shipHeight(page);
       await shoot(page, `mini-${vp.width}-schedule`);
       // Mẫu PO duyệt (khoảng ngày + câu giờ cắt) không vừa một dòng ở khổ Mini: dòng ngày thành 2 dòng, ngắt ngay sau "·", nên khối
@@ -125,7 +125,7 @@ for (const vp of [
       await page.clock.setFixedTime(new Date('2026-11-19T08:00:00Z'));
       await page.reload();
       await openPdp(page);
-      await expect(page.getByTestId('pdp-eta')).toHaveText(`Dự kiến nhận T2 23/11 – T5 26/11${HINT}`);
+      await expect(page.getByTestId('pdp-eta')).toHaveText('Nhận T2 23/11 – T5 26/11');
     });
 
     test('bảng chọn phân loại: mỗi chip còn hàng có giá theo đơn vị, đổi chip thì nhãn tính lại', async ({ page, api }) => {
