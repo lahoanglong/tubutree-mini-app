@@ -312,6 +312,9 @@ describe('/ctv — đăng ký CTV (điều khoản hoa hồng & thuế)', () => 
     await vi.waitFor(() => expect(container.textContent).toContain('Cộng tác viên cần có tài khoản Zalo'));
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     expect(byText(container, 'button', 'Đăng ký miễn phí ngay')).toBeFalsy();
+    // Từ Zalo quay về, trang mở ở đầu: nút và lời báo phải đứng trước danh sách lợi ích.
+    const text = container.textContent ?? '';
+    expect(text.indexOf('Cộng tác viên cần có tài khoản Zalo')).toBeLessThan(text.indexOf('Gian hàng riêng với đường dẫn'));
     click(byText(container, 'button', 'Đăng nhập bằng Zalo'));
     await flush();
     expect(state.startZaloLink).toHaveBeenCalledWith('/ctv');
@@ -320,7 +323,8 @@ describe('/ctv — đăng ký CTV (điều khoản hoa hồng & thuế)', () => 
 
   it.each([
     ['tài khoản Zalo', { id: 'ctv1', zaloId: '7812345678', phone: null, phoneVerified: false }],
-    ['tài khoản Email đã xác minh số', { id: 'ctv1', zaloId: 'email_3f9a0c1d2e', phone: '0900000999', phoneVerified: true }],
+    ['phiên khách (API không cho nối Zalo)', { id: 'ctv1', zaloId: 'guest_abc', phone: null, phoneVerified: false }],
+    ['tài khoản Email đã xác minh số',{ id: 'ctv1', zaloId: 'email_3f9a0c1d2e', phone: '0900000999', phoneVerified: true }],
   ])('%s: vẫn có form đăng ký', async (_ten, profile) => {
     state.me = { isAffiliate: false, canRegister: true, registerBlockedReason: null, referralCode: '', walletBalance: 0 };
     state.profile = profile;

@@ -122,7 +122,7 @@ const CtvOrderSheet = dynamic(() => import('@/components/affiliate/ctv-order-she
 const TransferSheet = dynamic(() => import('@/components/affiliate/transfer-sheet').then((m) => m.TransferSheet), { ssr: false });
 const StorefrontShareSheet = dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.StorefrontShareSheet), { ssr: false });
 const NeedZaloCard = dynamic(() => import('@/components/event-wheel/need-zalo-card').then((m) => m.NeedZaloCard), { ssr: false });
-const LinkPosterSheet =dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.LinkPosterSheet), { ssr: false });
+const LinkPosterSheet = dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.LinkPosterSheet), { ssr: false });
 
 /**
  * `guestLanding`: màn khách do `page.tsx` dựng ở máy chủ (trong `PrebuiltGuest`, lượt vẽ đầu là 'guest'). Máy còn cờ phiên (`data-restoring` trên
@@ -236,6 +236,9 @@ function RegisterGate() {
         <p className="mt-1.5 text-sm">Chia sẻ sản phẩm sống xanh bạn yêu thích — nhận hoa hồng cho mỗi đơn thành công.</p>
       </section>
 
+      {/* Trước danh sách lợi ích: từ Zalo quay về, trang mở ở đầu nên lời báo phải nằm trong màn đầu. */}
+      {needsZalo && <NeedZaloCard returnTo="/ctv" text="Cộng tác viên cần có tài khoản Zalo để nhận hoa hồng. Bạn nối Zalo một lần rồi đăng ký nhé." />}
+
       <ul className="mt-4 space-y-3">
         {benefits.map(({ Icon, text }) => (
           <li key={text} className={`${ui.card} ${phoneFlatCard} flex items-center gap-3 p-4`}>
@@ -247,11 +250,9 @@ function RegisterGate() {
         ))}
       </ul>
 
-      {needsZalo ? (
-        <NeedZaloCard returnTo="/ctv" text="Cộng tác viên cần có tài khoản Zalo để nhận hoa hồng. Bạn nối Zalo một lần rồi đăng ký nhé." />
-      ) : (
+      {!needsZalo && (
       <>
-      <section aria-label={CTV_TERMS.heading}className={`${ui.card} ${phoneFlatCard} mt-4 p-4`}>
+      <section aria-label={CTV_TERMS.heading} className={`${ui.card} ${phoneFlatCard} mt-4 p-4`}>
         <h2 className="text-sm font-semibold text-stone-900">{CTV_TERMS.heading}</h2>
         <ul className="mt-2 space-y-1.5 pl-[18px]">
           {CTV_TERMS.items.map((item) => (
