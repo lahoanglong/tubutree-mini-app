@@ -54,17 +54,17 @@ export function MissionList({
   );
 }
 
-/** Lời mời viết đánh giá trên Google Maps: đứng ngoài thẻ nhiệm vụ, không cộng lượt và không ghi nhận gì khi bấm. */
+/** Nói rõ lượt Google Maps tính cho việc gì, kèm đường lùi về trang cửa hàng. Đứng ngoài thẻ nhiệm vụ, bấm không cộng lượt. */
 export function StoreReviewCard({ url }: { url: string }) {
   return (
-    <section aria-label={wheelTaskCopy.reviewTitle} className={taskCard}>
+    <section aria-label={wheelTaskCopy.mapsTitle} className={taskCard}>
       <div className="flex items-start gap-3">
         <TaskLogo channel="maps" />
         <div className="min-w-0 flex-1">
-          <h3 className={taskTitle}>{wheelTaskCopy.reviewTitle}</h3>
-          <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{wheelTaskCopy.reviewNote}</p>
+          <h3 className={taskTitle}>{wheelTaskCopy.mapsTitle}</h3>
+          <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{wheelTaskCopy.mapsNote}</p>
           <a href={url} target="_blank" rel="noopener noreferrer" className={`${ui.btnSecondary} mt-3`}>
-            {wheelTaskCopy.review}
+            {wheelTaskCopy.mapsStore}
           </a>
         </div>
       </div>

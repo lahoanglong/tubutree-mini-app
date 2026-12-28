@@ -20,8 +20,8 @@ vi.mock('@/components/event-quests/quests-panel', () => ({ EventQuestsPanel: () 
 import { EventWheelView } from './wheel-view';
 
 const mission = (code: string, title: string, over: Partial<WheelMission> = {}): WheelMission => ({ code, title, url: 'https://shopee.vn/x', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null, ...over });
-const MAPS = 'https://maps.app.goo.gl/abc';
-const maps = (over: Partial<WheelMission> = {}) => mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Xem cửa hàng trên Google Maps', { url: MAPS, label: 'Xem cửa hàng', ...over });
+const MAPS = 'https://search.google.com/local/writereview?placeid=x';
+const maps = (over: Partial<WheelMission> = {}) => mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps', { url: MAPS, label: 'Ghé xem', ...over });
 const DONE = { kind: 'done', label: 'Đã nhận' } as const;
 const slice = { d: 'M0 0Z', angle: 90, text: 'x', fill: '#8c1c13' };
 const state = (items: WheelMission[], gifts: object[] = []) =>
@@ -86,9 +86,10 @@ describe('Nhiệm vụ (web)', () => {
     expect(rows(root)[2]!.querySelector('button')).toBeNull();
   });
 
-  it('Google Maps: bấm mở cửa hàng và ghi nhận việc mở; lời báo sau đó không nhắc theo dõi hay đánh giá', async () => {
+  it('Google Maps: bấm mở đúng link của nhiệm vụ và ghi nhận việc mở; lời báo sau đó không nhắc theo dõi hay đánh giá', async () => {
     const w = vi.spyOn(window, 'open').mockReturnValue(null);
     const root = await open(state([maps()]));
+    expect(rows(root)[0]!.textContent).toBe('Tubu Tree+1Ghé xem');
     m.post.mockResolvedValue(state([maps({ kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 })]));
     await act(async () => click(rows(root)[0]!.querySelector('button')!));
     expect(w).toHaveBeenCalledWith(MAPS, '_blank', 'noopener,noreferrer');
@@ -98,21 +99,21 @@ describe('Nhiệm vụ (web)', () => {
     w.mockRestore();
   });
 
-  it.each([['chưa làm', {}], ['đã nhận lượt', DONE]])('lời mời đánh giá đứng riêng, nói không kèm quà, không nhắc sao; hiện như nhau khi %s', async (_n, over) => {
+  it.each([['chưa làm', {}], ['đã nhận lượt', DONE]])('thẻ Google Maps nói rõ lượt tính cho việc mở trang và có đường lùi về trang cửa hàng; hiện như nhau khi %s', async (_n, over) => {
     const root = await open(state([maps(over)]));
-    const box = region(root, 'Góp ý cho cửa hàng trên Google Maps');
-    expect(box.textContent).toContain('Đánh giá không kèm quà hay lượt quay.');
-    expect(box.textContent).not.toMatch(/ sao[ .]|\+1/);
+    const box = region(root, 'Tubu Tree trên Google Maps');
+    expect(box.textContent).toContain('không phụ thuộc bạn có viết đánh giá hay chấm mấy sao');
+    expect(box.textContent).not.toMatch(/không kèm quà|\+1/);
     const a = box.querySelector('a')!;
-    expect([a.textContent, a.getAttribute('href'), a.getAttribute('target')]).toEqual(['Viết đánh giá', MAPS, '_blank']);
+    expect([a.textContent, a.getAttribute('href'), a.getAttribute('target')]).toEqual(['Xem trang cửa hàng', 'https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA', '_blank']);
     const before = m.post.mock.calls.length;
     click(a);
     expect(m.post.mock.calls).toHaveLength(before);
   });
 
-  it('không có việc Google Maps thì không mời đánh giá', async () => {
+  it('máy chủ không trả việc Google Maps (khách chưa mua hàng): không có dòng, không có thẻ', async () => {
     const root = await open(state([mission('FOLLOW_X_TUBUTREE', 'Follow X')]));
-    expect(root.textContent).not.toMatch(/đánh giá/i);
+    expect(root.textContent).not.toMatch(/đánh giá|Ghé xem|Google Maps/i);
   });
 });
 

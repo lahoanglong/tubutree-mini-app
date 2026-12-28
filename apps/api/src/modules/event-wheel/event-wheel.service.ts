@@ -71,6 +71,7 @@ import {
 } from './event-wheel-view';
 import { MISSION_REVOKED, countQualifiedOrders, missionGrantPlan } from './event-wheel-tickets';
 import { capPointsPool, pointsGranted, pointsRoom } from './event-wheel-budget';
+import { hasBought, isBuyerOnlyCode } from './event-wheel-buyer';
 import { expireLapsedGiftClaims, giftImage } from './event-wheel-gift';
 import { friendFirstOrderCompletions, reconcileFriendFirstOrderTickets } from './friend-first-order';
 import { readViralRules } from '../referral/viral-config';
@@ -96,6 +97,7 @@ export const EVENT_WHEEL_MESSAGES = {
   notReached: 'Bạn chưa quay đủ lượt để mở rương này.',
   chestEmpty: 'Rương này đang được chuẩn bị. Bạn quay lại sau nhé.',
   notDone: 'Bạn chưa hoàn thành nhiệm vụ này.',
+  buyersOnly: 'Nhiệm vụ này dành cho khách đã nhận hàng từ Tubu Tree.',
   openFirst: 'Bạn bấm "Mở & Follow" trước nhé.',
   tooFast: 'Bạn chờ vài giây sau khi mở kênh rồi nhận lượt nhé.',
   giftGone: 'Món quà này không còn nhận được.',
@@ -589,10 +591,12 @@ export class EventWheelService {
     // Nhiệm vụ "Bạn bè đặt đơn đầu" chỉ hoàn thành được khi thưởng đơn đầu đang chạy: vòng giới thiệu tắt thì không hiện nhiệm vụ không làm được.
     const friendMission =
       event.missions.some((m) => m.code === FRIEND_FIRST_ORDER) && (await readViralRules(this.config)).enabled;
+    const bought = event.missions.some((m) => isBuyerOnlyCode(m.code)) && (await hasBought(this.prisma, userId));
     const listed = event.missions.filter(
       (m) =>
         m.code !== LOGIN_BONUS &&
         (m.code !== FRIEND_FIRST_ORDER || friendMission) &&
+        (!isBuyerOnlyCode(m.code) || bought) &&
         (isFollowCode(m.code) ? !!m.url : true),
     );
     const [user, ledger, spins, claims, progress] = await Promise.all([
@@ -669,6 +673,7 @@ export class EventWheelService {
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || !isFollowCode(code) || !mission.url) throw new NotFoundException(M.notDone);
     await this.participant(userId, parseEventConfig(event.configJson).requireZalo);
+    if (isBuyerOnlyCode(code) && !(await hasBought(this.prisma, userId))) throw new BadRequestException(M.buyersOnly);
     // skipDuplicates: bấm lại không dời mốc bắt đầu.
     await this.prisma.seasonalEventTicketLedger.createMany({
       data: [
@@ -695,6 +700,7 @@ export class EventWheelService {
     // đếm trước khoá thì đơn vừa trả vẫn được đếm và lượt bị cấp lại sau khi đã trừ.
     await this.prisma.$transaction(async (tx) => {
       await lockKey(tx, `event-wheel:user:${userId}`);
+      if (isBuyerOnlyCode(code) && !(await hasBought(tx, userId))) throw new BadRequestException(M.buyersOnly);
       let completions: number;
       if (isFollowCode(code)) {
         const started = await tx.seasonalEventTicketLedger.findFirst({

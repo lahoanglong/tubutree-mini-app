@@ -27,7 +27,7 @@ import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
-import { isMapsMission, mapsReviewUrl, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
+import { isMapsMission, mapsStoreUrl, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { Gift, Volume2, VolumeX } from 'lucide-react';
 import { hasSessionMarker } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
@@ -431,7 +431,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   };
   const pal = wheelFacePalette(event.themeKey);
   const subline = wheelSubline(event);
-  const reviewUrl = me && !me.needsZalo ? mapsReviewUrl(me.groups) : null;
+  const storeUrl = me && !me.needsZalo ? mapsStoreUrl(me.groups) : null;
   const winPrize = win ? prizes.find((p) => p.id === win.prizeId) : undefined;
   const winInCart = win?.type === 'PHYSICAL_GIFT' && liveGift(win.label)?.status === 'IN_CART';
   return (
@@ -604,7 +604,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
             ))}
           </details>
         )}
-        {reviewUrl && <StoreReviewCard url={reviewUrl} />}
+        {storeUrl && <StoreReviewCard url={storeUrl} />}
       </div>
     </main>
   );

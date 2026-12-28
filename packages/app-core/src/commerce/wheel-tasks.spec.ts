@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WheelMission, WheelState } from '../api/event-wheel';
-import { WHEEL_CHANNELS, isMapsMission, mapsReviewUrl, prizeTiles, questTask, taskProgress, wheelTask, wheelTasks, type WheelChannel } from './wheel-tasks';
+import { WHEEL_CHANNELS, isMapsMission, mapsStoreUrl, prizeTiles, questTask, taskProgress, wheelTask, wheelTaskCopy, wheelTasks, type WheelChannel } from './wheel-tasks';
 
 const m = (code: string, title: string, over: Partial<WheelMission> = {}): WheelMission => ({
   code,
@@ -39,9 +39,9 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
     expect(wheelTask(m('FOLLOW_ABC', 'Follow'))).toMatchObject({ name: 'Follow' });
   });
 
-  it('Google Maps: mở xem cửa hàng, không nói theo dõi, đánh giá hay sao', () => {
-    const t = wheelTask(m('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Xem cửa hàng trên Google Maps', { label: 'Xem cửa hàng' }));
-    expect(t).toMatchObject({ channel: 'maps', name: 'Tubu Tree', button: 'Xem cửa hàng', aria: 'Xem cửa hàng trên Google Maps' });
+  it('Google Maps: dòng nhiệm vụ không nói theo dõi, đánh giá hay sao', () => {
+    const t = wheelTask(m('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps', { label: 'Ghé xem' }));
+    expect(t).toMatchObject({ channel: 'maps', name: 'Tubu Tree', button: 'Ghé xem', aria: 'Ghé xem Tubu Tree trên Google Maps' });
     expect(JSON.stringify(t)).not.toMatch(/đánh giá| sao|Theo dõi/i);
     expect(isMapsMission('FOLLOW_GOOGLEMAPS_TUBUTREE')).toBe(true);
     expect(isMapsMission('FOLLOW_SHOPEE_TUBUTREE')).toBe(false);
@@ -80,11 +80,17 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
     expect(questTask({ ...q, platform: 'other', kind: 'SHARE_WIN', title: 'Chia sẻ quà vừa trúng' })).toMatchObject({ channel: 'share', name: 'Chia sẻ quà vừa trúng' });
   });
 
-  it('link mời viết đánh giá có khi có việc Google Maps, không phụ thuộc đã làm hay chưa', () => {
-    const maps = (kind: WheelMission['kind']) => [{ title: '', collapsed: false, items: [m('FOLLOW_GOOGLEMAPS_TUBUTREE', 'x', { url: 'https://maps.app.goo.gl/abc', kind })] }];
-    expect(mapsReviewUrl(maps('open'))).toBe('https://maps.app.goo.gl/abc');
-    expect(mapsReviewUrl(maps('done'))).toBe('https://maps.app.goo.gl/abc');
-    expect(mapsReviewUrl([{ title: '', collapsed: false, items: [m('FOLLOW_X_TUBUTREE', 'x')] }])).toBeNull();
+  it('đường lùi về trang cửa hàng có khi có việc Google Maps, đã làm hay chưa đều như nhau', () => {
+    const list = (code: string, kind: WheelMission['kind']) => [{ title: '', collapsed: false, items: [m(code, 'x', { url: 'https://search.google.com/local/writereview?placeid=x', kind })] }];
+    expect(mapsStoreUrl(list('FOLLOW_GOOGLEMAPS_TUBUTREE', 'open'))).toBe('https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA');
+    expect(mapsStoreUrl(list('FOLLOW_GOOGLEMAPS_TUBUTREE', 'done'))).toBe('https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA');
+    expect(mapsStoreUrl(list('FOLLOW_X_TUBUTREE', 'open'))).toBeNull();
+  });
+
+  it('chữ quanh việc Google Maps: lượt tính cho việc mở trang; không xin đánh giá, không xin 5 sao, không nhận là đã kiểm', () => {
+    expect(wheelTaskCopy.mapsNote).toBe('Lượt quay tính khi bạn bấm "Ghé xem", không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.');
+    const all = [wheelTaskCopy.visit, wheelTaskCopy.backMaps, wheelTaskCopy.mapsTitle, wheelTaskCopy.mapsNote, wheelTaskCopy.mapsStore].join(' ');
+    expect(all).not.toMatch(/5 sao|năm sao|đánh giá tốt|đã đánh giá|cảm ơn|đánh giá giúp|viết đánh giá để/i);
   });
 });
 

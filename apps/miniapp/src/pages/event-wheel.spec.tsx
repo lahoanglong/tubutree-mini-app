@@ -232,6 +232,22 @@ describe('Trang quay quà (Mini App)', () => {
     expect(await screen.findByRole('button', { name: /Chờ \d giây/ })).toBeDisabled();
   });
 
+  it.each([[true, 'success'], [false, 'warning']])('nhiệm vụ Google Maps: chép link, chữ không nói follow hay theo dõi (chép được: %s)', async (copied, type) => {
+    const url = 'https://search.google.com/local/writereview?placeid=x';
+    const maps = mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps', { url, label: 'Ghé xem' });
+    m.copy.mockResolvedValue(copied);
+    m.post.mockResolvedValue({ ...state({ groups: groups([maps]) }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const btn = await screen.findByRole('button', { name: 'Chép link' });
+    await act(async () => void fireEvent.click(btn));
+    expect(m.copy).toHaveBeenCalledWith(url);
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/missions/FOLLOW_GOOGLEMAPS_TUBUTREE/start', { slug: 'christmas-2026' });
+    const said = m.notify.mock.calls.at(-1)![0] as { text: string; type: string };
+    expect(said.type).toBe(type);
+    expect(said.text).toMatch(/quay lại nhận lượt/);
+    expect(said.text).not.toMatch(/theo dõi|follow|đánh giá/i);
+  });
+
   it('nhiệm vụ kênh Zalo: mở qua cầu nối Zalo, không chép link', async () => {
     const zalo = mission('FOLLOW_ZALO_OA', 'Quan tâm Zalo OA', { url: 'https://zalo.me/tubutree' });
     m.post.mockResolvedValue({ ...state({ groups: groups([zalo]) }), welcome: 0 });

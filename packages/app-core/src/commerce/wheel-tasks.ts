@@ -123,13 +123,13 @@ export const wheelTaskCopy = {
   title: 'Nhiệm vụ',
   prizes: 'Giải thưởng',
   follow: 'Theo dõi',
-  viewStore: 'Xem cửa hàng',
+  visit: 'Ghé xem',
   claim: 'Nhận lượt',
   backMaps: 'Xem xong, bạn quay lại đây để nhận lượt nhé.',
-  // Google cấm đổi quà lấy đánh giá: lời mời này đứng riêng, không cộng lượt, không gợi ý số sao.
-  reviewTitle: 'Góp ý cho cửa hàng trên Google Maps',
-  reviewNote: 'Bạn viết khi nào muốn. Đánh giá không kèm quà hay lượt quay.',
-  review: 'Viết đánh giá',
+  // Google cấm đổi quà lấy đánh giá: chữ nói lượt tính cho việc mở trang, không xin đánh giá hay số sao.
+  mapsTitle: 'Tubu Tree trên Google Maps',
+  mapsNote: 'Lượt quay tính khi bạn bấm "Ghé xem", không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.',
+  mapsStore: 'Xem trang cửa hàng',
   giftBadge: 'Quà vòng quay',
   dropGift: 'Bỏ quà',
 };
@@ -166,9 +166,9 @@ export function wheelTask(m: WheelMission, elapsedMs = 0): WheelTask {
   const step = /(\d+\/\d+)/.exec(m.sub)?.[1];
   const base = maps ? (SHOPS[shop] ?? label) : (own?.name ?? (channel && SHOPS[shop]) ?? shorten(m.title, label));
   const name = step ? `${base} · ${step}` : base;
-  const go = maps ? wheelTaskCopy.viewStore : m.code.startsWith('FOLLOW_') ? wheelTaskCopy.follow : (own?.button ?? now.label);
+  const go = maps ? wheelTaskCopy.visit : m.code.startsWith('FOLLOW_') ? wheelTaskCopy.follow : (own?.button ?? now.label);
   const button = now.kind === 'open' || now.kind === 'go' ? go : now.kind === 'claim' ? wheelTaskCopy.claim : now.label;
-  const where = maps ? `trên ${label}` : label ? `${name} trên ${label}` : name;
+  const where = label ? `${name} trên ${label}` : name;
   return {
     code: m.code,
     channel: channel ?? own?.channel ?? 'other',
@@ -200,10 +200,11 @@ export function questTask(q: Pick<EventQuest, 'platform' | 'title' | 'reward' | 
   return { channel: channel ?? own, name: q.kind === 'INVITE' ? `${name} · ${q.done}/${q.max}` : name, reward: `+${q.reward}` };
 }
 
-/** Link cho lời mời viết đánh giá. Hiện như nhau dù khách đã làm việc Google Maps hay chưa, để không ai hiểu là đánh giá đổi lấy lượt. */
-export function mapsReviewUrl(groups: readonly WheelMissionGroup[]): string | null {
-  const url = groups.flatMap((g) => g.items).find((m) => isMapsMission(m.code))?.url;
-  return url?.startsWith('https://') ? url : null;
+const MAPS_STORE_URL = 'https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA';
+
+/** Trang cửa hàng trên Google Maps, đường lùi khi link của nhiệm vụ đòi đăng nhập Google. Máy chủ chỉ trả nhiệm vụ này cho khách đã mua hàng; đã nhận lượt hay chưa đều thấy như nhau. */
+export function mapsStoreUrl(groups: readonly WheelMissionGroup[]): string | null {
+  return groups.some((g) => g.items.some((m) => isMapsMission(m.code))) ? MAPS_STORE_URL : null;
 }
 
 export interface PrizeTile {

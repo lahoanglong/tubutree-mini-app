@@ -7,6 +7,7 @@ import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
+import { isMapsMission } from '@tubutree/app-core/commerce/wheel-tasks';
 import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
@@ -316,10 +317,11 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       const copied = inZalo ? null : copyText(m.url);
       apply(await mission(slug, m.code, 'start'));
       if (copied === null) return void (await openExternal(m.url));
+      const why = isMapsMission(m.code) ? 'ghé Tubu Tree trên Google Maps' : 'theo dõi';
       notify(
         (await copied)
-          ? { text: 'Đã sao chép link kênh. Bạn dán vào trình duyệt để theo dõi, rồi quay lại nhận lượt.', type: 'success', duration: 5000 }
-          : { text: `Bạn mở ${m.url} trên trình duyệt để theo dõi, rồi quay lại nhận lượt.`, type: 'warning', duration: 8000 },
+          ? { text: `Đã sao chép link kênh. Bạn dán vào trình duyệt để ${why}, rồi quay lại nhận lượt.`, type: 'success', duration: 5000 }
+          : { text: `Bạn mở ${m.url} trên trình duyệt để ${why}, rồi quay lại nhận lượt.`, type: 'warning', duration: 8000 },
       );
     });
   };
@@ -427,7 +429,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
                     <small style={sub}>{m.sub}</small>
                   </span>
                   <Button variant={a.kind === 'claim' ? 'primary' : 'secondary'} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open || busy || (pending !== null && pending !== m.code)} loading={pending === m.code} onPress={() => act(m, a)}>
-                    {a.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? 'Chép link & Follow' : a.label}
+                    {a.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? (isMapsMission(m.code) ? 'Chép link' : 'Chép link & Follow') : a.label}
                   </Button>
                 </div>
               );
