@@ -133,7 +133,7 @@ export default function RefillDealsPage() {
                         tone="secondary"
                         as="p"
                         data-testid="refill-landing-bottle"
-                        style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}
                       >
                         {refillLandingBottleCaption(row)}
                       </Text>

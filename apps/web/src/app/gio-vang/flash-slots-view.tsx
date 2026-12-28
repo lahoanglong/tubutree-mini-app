@@ -373,7 +373,7 @@ export default function FlashSlotsView() {
       list = (
         <>
         {saidLimit !== null && (
-          <Text variant="body-sm" tone="secondary" as="p" data-testid="flash-limit" style={{ margin: 0, paddingTop: 'var(--space-stack-sm)' }}>
+          <Text variant="body-sm" tone="secondary" as="p" data-testid="flash-limit" style={{ margin: 0, padding: 'var(--space-stack-sm) var(--space-gutter) 0' }}>
             {fillCopy('flash.limitAll', { n: saidLimit })}
           </Text>
         )}

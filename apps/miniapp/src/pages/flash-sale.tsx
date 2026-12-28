@@ -298,7 +298,7 @@ export default function FlashSalePage() {
       list = (
         <>
         {saidLimit !== null && (
-          <Text variant="body-sm" tone="secondary" as="p" data-testid="flash-limit" style={{ margin: 0, padding: 'var(--space-stack-sm) var(--space-inline-md) 0' }}>
+          <Text variant="body-sm" tone="secondary" as="p" data-testid="flash-limit" style={{ margin: 0, padding: 'var(--space-stack-sm) var(--space-gutter) 0' }}>
             {fillCopy('flash.limitAll', { n: saidLimit })}
           </Text>
         )}
