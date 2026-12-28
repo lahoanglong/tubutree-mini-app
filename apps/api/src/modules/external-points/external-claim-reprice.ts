@@ -3,7 +3,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { confirmedByRecipientPhone } from './external-claim-release';
-import { evaluateReprice, GOODS_NOT_POSITIVE_REVIEW_REASON, GOODS_PENDING_REVIEW_REASON } from './external-claim.rules';
+import { evaluateReprice, withNotPositiveGoodsReason } from './external-claim.rules';
 import { goodsNotPositive } from './external-order.mapper';
 import type { CreatedClaim } from './external-claim.service';
 import { lockOrderThenClaim } from './external-claim-status';
@@ -28,8 +28,8 @@ export interface RepricedClaim {
 const CLOSED = ['CANCELLED', 'RETURNED', 'DELETED'];
 
 /**
- * Claim đang ghi "chưa tính được tiền hàng" mà sàn đã gửi 0 hoặc âm: đổi sang lý do nói đúng việc để nhân viên xử lý. Chỉ đổi lý do, không đổi trạng thái
- * hay điểm, không báo khách.
+ * Claim chờ duyệt (vì bất cứ lý do gì) hoặc đang giữ chờ thành viên mà sàn đã gửi tiền hàng 0 hoặc âm: ghi lý do nói đúng việc để nhân viên xử lý. Claim
+ * đang giữ chuyển sang chờ duyệt, nếu không sẽ hết hạn mà không ai thấy. Không đổi điểm, không báo khách.
  */
 export async function flagNotPositiveGoods(prisma: PrismaService, claimId: string): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
@@ -37,20 +37,19 @@ export async function flagNotPositiveGoods(prisma: PrismaService, claimId: strin
     await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${claimId} FOR UPDATE`;
     const claim = await tx.externalPointsClaim.findUniqueOrThrow({
       where: { id: claimId },
-      select: { kind: true, state: true, decidedById: true, userId: true, reviewReason: true, externalOrder: { select: { status: true, goodsValue: true, lastPayload: true } } },
+      select: { kind: true, state: true, userId: true, reviewReason: true, externalOrder: { select: { status: true, goodsValue: true, lastPayload: true } } },
     });
     const order = claim.externalOrder;
-    if (claim.kind !== 'SCAN' || claim.state !== 'REVIEW' || claim.decidedById !== null || CLOSED.includes(order.status)) return false;
+    if (claim.kind !== 'SCAN' || !(claim.state === 'REVIEW' || claim.state === 'HELD_NO_MEMBER') || CLOSED.includes(order.status)) return false;
     if (order.goodsValue !== null || !goodsNotPositive(order.lastPayload)) return false;
-    const parts = (claim.reviewReason ?? '').split('; ');
-    if (!parts.includes(GOODS_PENDING_REVIEW_REASON)) return false;
-    const reviewReason = parts.map((p) => (p === GOODS_PENDING_REVIEW_REASON ? GOODS_NOT_POSITIVE_REVIEW_REASON : p)).join('; ');
-    const moved = await tx.externalPointsClaim.updateMany({ where: { id: claimId, state: 'REVIEW', decidedById: null }, data: { reviewReason } });
+    const reviewReason = withNotPositiveGoodsReason(claim.reviewReason);
+    if (reviewReason === claim.reviewReason) return false;
+    const moved = await tx.externalPointsClaim.updateMany({ where: { id: claimId, state: claim.state }, data: { state: 'REVIEW', reviewReason, holdUntil: null } });
     if (moved.count !== 1) return false;
     await recordClaimEvent(tx, {
       claimId,
       action: 'TO_REVIEW',
-      fromState: 'REVIEW',
+      fromState: claim.state,
       toState: 'REVIEW',
       userIdBefore: claim.userId,
       userIdAfter: claim.userId,

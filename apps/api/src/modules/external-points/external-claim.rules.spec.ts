@@ -13,6 +13,7 @@ import {
   rotateBatch,
   STAFF_MEMBER_REVIEW_REASON,
   waitsForGoodsOnly,
+  withNotPositiveGoodsReason,
   ZERO_POINTS_REVIEW_REASON,
   PHONE_CONFIRM_FAILED_REVIEW_REASON,
   evaluateReviewPhoneRetry,
@@ -118,6 +119,14 @@ describe('evaluateReprice: đơn đã có tiền hàng', () => {
     expect(evaluateReprice(facts({ reviewReason }))).toEqual({ state: 'REVIEW', points: 16_000, reviewReason: GOODS_RECOVERED_REVIEW_REASON });
     expect(evaluateReprice(facts({ reviewReason: `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; ${reviewReason}` }))?.reviewReason).toBe(`${PHONE_CONFIRM_WEAK_REVIEW_REASON}; ${GOODS_RECOVERED_REVIEW_REASON}`);
     expect(evaluateReprice(facts({ reviewReason: GOODS_RECOVERED_REVIEW_REASON }))).toBeNull();
+  });
+  it('withNotPositiveGoodsReason: giữ lý do khác, thay lý do tiền hàng đã hết đúng, ghi rồi thì không đổi', () => {
+    const N = GOODS_NOT_POSITIVE_REVIEW_REASON;
+    expect(withNotPositiveGoodsReason(null)).toBe(N);
+    expect(withNotPositiveGoodsReason(ABOVE_LIMIT_REVIEW_REASON)).toBe(`${ABOVE_LIMIT_REVIEW_REASON}; ${N}`);
+    expect(withNotPositiveGoodsReason(`${NO_PHONE_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}`)).toBe(`${NO_PHONE_REVIEW_REASON}; ${N}`);
+    expect(withNotPositiveGoodsReason(GOODS_RECOVERED_REVIEW_REASON)).toBe(N);
+    expect(withNotPositiveGoodsReason(`${N}; ${MONTHLY_CAP_REVIEW_REASON}`)).toBe(`${N}; ${MONTHLY_CAP_REVIEW_REASON}`);
   });
   it('rotateBatch: qua các lượt cron, đơn nào cũng tới lượt hỏi lại', () => {
     const ids = Array.from({ length: 45 }, (_, i) => i);

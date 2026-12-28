@@ -132,6 +132,14 @@ export async function releaseClaim(
       await recordClaimEvent(tx, { claimId: row.id, action: 'TO_REVIEW', fromState: 'PENDING', toState: 'REVIEW', note: reason, orderStatus: order.status });
       return { outcome: 'TO_REVIEW' as const, userId: null, points: 0, code, kind: 'PHONE' as const };
     }
+    const noGoodsReason = goodsNotPositive(order.lastPayload) ? GOODS_NOT_POSITIVE_REVIEW_REASON : GOODS_PENDING_REVIEW_REASON;
+    if (ownerlessScan && order.goodsValue === null) {
+      // Giữ chờ thành viên thì mã hết hạn mà không nhân viên nào thấy: không có tiền hàng để tính thì phải vào hàng chờ duyệt.
+      const moved = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING', userId: null }, data: { state: 'REVIEW', reviewReason: noGoodsReason } });
+      if (moved.count !== 1) return skipped;
+      await recordClaimEvent(tx, { claimId: row.id, action: 'TO_REVIEW', fromState: 'PENDING', toState: 'REVIEW', note: noGoodsReason, orderStatus: order.status });
+      return { outcome: 'TO_REVIEW' as const, userId: null, points: 0, code, kind: 'SCAN' as const };
+    }
     if ((chat || ownerlessScan) && !row.userId) {
       // Chưa có thành viên: giữ điểm tới holdUntil (mốc cộng + loyalty.chat_unclaimed_hold_days), không ghi sổ.
       const dueAt = dueDelivered && order.deliveredAt ? releaseAtOf(order.deliveredAt, { pendingDays: opts.pendingDays }) : (row.releaseAt ?? now);
@@ -161,7 +169,7 @@ export async function releaseClaim(
     let reviewReason: string | null = null;
     if (!user) reviewReason = 'Tài khoản không còn';
     else if (user.isBlocked) reviewReason = 'Tài khoản đang bị khoá';
-    else if (points === null || points <= 0) reviewReason = !chat && points === null && goodsNotPositive(order.lastPayload) ? GOODS_NOT_POSITIVE_REVIEW_REASON : GOODS_PENDING_REVIEW_REASON;
+    else if (points === null || points <= 0) reviewReason = !chat && points === null ? noGoodsReason : GOODS_PENDING_REVIEW_REASON;
     else if (chat && row.decidedById === null && (row.orderPhone ?? order.phone) !== null && user.phone !== (row.orderPhone ?? order.phone)) reviewReason = 'SĐT thành viên không còn khớp SĐT trên đơn';
     // Đơn sàn (W42): khớp lúc gửi mã nhưng thành viên đổi SĐT Zalo trước lúc cộng. Claim đã có người duyệt (gắn tay khi lệch) thì thôi, claim
     // khách đã xác nhận 4 số cuối SĐT người nhận (W46) cũng thôi: SĐT tài khoản vốn khác SĐT trên đơn từ lúc gửi.

@@ -1256,8 +1256,7 @@ export class ExternalClaimService {
   async repriceGoodsPending(now: Date = new Date()): Promise<{ pending: number; review: number }> {
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) return { pending: 0, review: 0 };
-    const undecided = { kind: 'SCAN', state: 'REVIEW', decidedById: null } satisfies Prisma.ExternalPointsClaimWhereInput;
-    const waiting: Prisma.ExternalPointsClaimWhereInput = { ...undecided, OR: [GOODS_PENDING_REVIEW_REASON, GOODS_NOT_POSITIVE_REVIEW_REASON].map((r) => ({ reviewReason: { contains: r } })) };
+    const waiting: Prisma.ExternalPointsClaimWhereInput = { kind: 'SCAN', state: 'REVIEW', decidedById: null, OR: [GOODS_PENDING_REVIEW_REASON, GOODS_NOT_POSITIVE_REVIEW_REASON].map((r) => ({ reviewReason: { contains: r } })) };
     const missing = await this.prisma.externalPointsClaim.findMany({
       where: { ...waiting, createdAt: { gte: new Date(now.getTime() - GOODS_REFETCH_DAYS * DAY_MS) }, externalOrder: { goodsValue: null } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -1268,7 +1267,13 @@ export class ExternalClaimService {
       if (code) await this.lookup.lookupAndIngest(code, now);
     }
     const unpriced = await this.prisma.externalPointsClaim.findMany({
-      where: { ...undecided, reviewReason: { contains: GOODS_PENDING_REVIEW_REASON }, externalOrder: { goodsValue: null } },
+      where: {
+        kind: 'SCAN',
+        state: { in: ['REVIEW', 'HELD_NO_MEMBER'] },
+        // SQL bỏ qua dòng có lý do null khi chỉ dùng NOT ... contains.
+        OR: [{ reviewReason: null }, { NOT: { reviewReason: { contains: GOODS_NOT_POSITIVE_REVIEW_REASON } } }],
+        externalOrder: { goodsValue: null, status: { notIn: ['CANCELLED', 'RETURNED', 'DELETED'] } },
+      },
       select: { id: true, externalOrder: { select: { lastPayload: true } } },
     });
     for (const c of unpriced) {

@@ -297,6 +297,13 @@ export function waitsForGoodsOnly(c: { state: string; reviewReason: string | nul
 /** Claim chờ người kiểm vì sàn gửi tiền hàng bằng 0 hoặc âm: chưa có gì chắc để báo khách, nên không gửi tin "đang kiểm tra". */
 export const heldForNotPositiveGoods = (reviewReason: string | null): boolean => reasonParts(reviewReason).includes(GOODS_NOT_POSITIVE_REVIEW_REASON);
 
+/** Lý do chờ duyệt sau khi sàn gửi 0 hoặc âm: giữ mọi lý do khác, thay các lý do về tiền hàng đã hết đúng. Đã ghi rồi thì trả nguyên. */
+export function withNotPositiveGoodsReason(reviewReason: string | null): string {
+  if (reviewReason !== null && heldForNotPositiveGoods(reviewReason)) return reviewReason;
+  const kept = reasonParts(reviewReason).filter((p) => p !== GOODS_PENDING_REVIEW_REASON && p !== GOODS_RECOVERED_REVIEW_REASON);
+  return [...kept, GOODS_NOT_POSITIVE_REVIEW_REASON].join('; ');
+}
+
 /** `evaluateReprice` tự xét lại các lý do này theo dữ liệu mới, nên bản ghi lúc quét không được giữ: đơn có thể đã có SĐT, đã có tiền hàng. */
 const REPRICE_RECHECKED_REASONS: readonly string[] = [
   GOODS_PENDING_REVIEW_REASON,

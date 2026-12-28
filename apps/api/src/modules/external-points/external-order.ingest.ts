@@ -133,7 +133,8 @@ export async function ingestExternalOrder(
     data: {
       ...(carriesSource ? { source: klass.kind, channel: klass.channel, sourceKey } : {}),
       // Đọc đủ mà ra số không dương thì ghi null để claim về REVIEW thay vì cộng theo số cao đã lưu; dòng hàng thiếu số thì giữ số đã biết.
-      ...(readings && !lowerOnly ? { goodsValue: goods } : {}),
+      // Thiếu số sau giảm mà tiền món đã về 0 thì cũng vậy: không có cách tính nào còn ra số dương.
+      ...(readings && (!lowerOnly || readings.lines <= 0) ? { goodsValue: goods } : {}),
       ...(hasItems ? { lastPayload: stored } : {}),
       ...(codes.length > 0 ? { trackingCode: codes[0]!, trackingCodes: codes } : {}),
       ...(sn ? { marketplaceOrderSn: sn } : {}),
