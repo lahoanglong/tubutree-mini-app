@@ -371,6 +371,7 @@ export const FIELD_LABELS: Record<string, string> = {
   durationMs: 'Thời gian ván chơi',
   runId: 'Mã ván chơi',
   confirmRunId: 'Mã lượt xem thử',
+  clearPhotos: 'Đồng ý gỡ ảnh',
   family: 'Câu trả lời về gia đình',
   worry: 'Câu trả lời về nỗi lo',
   format: 'Câu trả lời về dạng sản phẩm',

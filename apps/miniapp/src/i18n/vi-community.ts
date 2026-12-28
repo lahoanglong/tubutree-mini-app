@@ -49,5 +49,6 @@ export const viCommunity = {
   eventJoinOnWeb: 'Tham gia trên web Tubu Tree',
   eventEnds: 'Kết thúc',
   noEvents: 'Chưa có sự kiện nào',
+  goFeed: 'Xem cộng đồng',
   eventEnded: 'Đã kết thúc',
 } as const;

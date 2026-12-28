@@ -26,6 +26,9 @@ export function partnerSyncChanges(r: PartnerSyncReport, which: 'planned' | 'wri
     n.create ? `thêm ${n.create}` : '',
     n.hide ? `ẩn ${n.hide}` : '',
     n.unhide ? `hiện lại ${n.unhide}` : '',
+    which === 'planned' && r.planned.photoClear ? `gỡ ảnh ${r.planned.photoClear}` : '',
+    which === 'planned' && r.planned.photoFill ? `thêm ảnh ${r.planned.photoFill}` : '',
+    which === 'written' && r.written.photo ? `đổi ảnh ${r.written.photo}` : '',
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : 'không đổi gì';
 }
@@ -62,7 +65,10 @@ const plannedTotal = (r: PartnerSyncReport) =>
   r.planned.adopt +
   r.planned.hideBlocked +
   r.planned.createBlocked +
-  r.planned.priceBlocked;
+  r.planned.priceBlocked +
+  (r.planned.photoClear ?? 0) +
+  (r.planned.photoFill ?? 0) +
+  (r.planned.photoBlocked ?? 0);
 
 const CONFIRMABLE_HALTS = ['SOURCE_SHORT', 'TOO_MANY_HIDES', 'TOO_MANY_CREATES', 'TOO_MANY_PRICES'] as const;
 
@@ -86,7 +92,7 @@ export function PartnerSyncCard() {
     refetchInterval: (query) => (pending || query.state.data?.sources.some((s) => s.latest?.status === 'RUNNING') ? POLL_MS : false),
   });
   const start = useMutation({
-    mutationFn: (p: { source: PartnerSyncSource; apply: boolean; confirmRunId?: string }) => {
+    mutationFn: (p: { source: PartnerSyncSource; apply: boolean; confirmRunId?: string; clearPhotos?: boolean }) => {
       const { source, ...body } = p;
       return runPartnerSync(source, body);
     },
@@ -140,10 +146,22 @@ export function PartnerSyncCard() {
       return;
     }
     void (async () => {
-      if (!(await confirm({ title: `Đồng bộ ${name}?`, message: partnerSyncConfirmText(r), confirmLabel: 'Ghi' }))) return;
+      const photos = r.planned.photoBlocked ?? 0;
+      const others = Boolean(short) || total > photos;
+      if (others && !(await confirm({ title: `Đồng bộ ${name}?`, message: partnerSyncConfirmText(r), confirmLabel: 'Ghi' }))) return;
+      // Hỏi riêng: ERP gửi ảnh rỗng cả khi chưa ai kiểm ảnh, nên người chỉ muốn khớp giá không được vô tình gỡ luôn ảnh đúng.
+      const clearPhotos =
+        photos > 0 &&
+        (await confirm({
+          title: `Gỡ ảnh ${photos} món?`,
+          message: `ERP không gửi ảnh cho các món này: ảnh bị đánh trượt, hoặc chưa ai kiểm nên có thể vẫn đúng. Gỡ rồi thì ô món hiện khung trống tới khi ERP có ảnh đạt.\n\n${(r.samples.photo ?? []).join('\n')}`,
+          confirmLabel: 'Gỡ ảnh',
+          cancelLabel: 'Giữ ảnh',
+        }));
+      if (!others && !clearPhotos) return;
       // Phần vượt ngưỡng chỉ ghi đúng các món lượt xem thử này đã liệt kê (máy chủ đối chiếu theo mã lượt); riêng nguồn hụt chỉ đối chiếu số món.
-      const needsConfirm = r.halted.some((h) => (CONFIRMABLE_HALTS as readonly string[]).includes(h));
-      start.mutate({ source, apply: true, ...(needsConfirm ? { confirmRunId: run.id } : {}) });
+      const needsConfirm = clearPhotos || r.halted.some((h) => (CONFIRMABLE_HALTS as readonly string[]).includes(h));
+      start.mutate({ source, apply: true, ...(needsConfirm ? { confirmRunId: run.id } : {}), ...(clearPhotos ? { clearPhotos } : {}) });
     })();
   }, [pending, run, enabled, confirm, start]);
 
@@ -206,6 +224,8 @@ function SourceRow({
   const failed = missingEnv.length === 0 && entry?.latest?.status === 'FAILED' ? entry.latest : null;
   // Lượt xem thử hay lượt ghi đều vừa đọc nguồn: lấy lượt đọc xong gần nhất.
   const read = (entry?.latest?.status === 'DONE' ? entry.latest.report : null) ?? last?.report;
+  const firstError = read?.feed.errors?.[0];
+  const moreErrors = (read?.feed.errorCount ?? 1) - 1;
   const line =
     running || entry?.latest?.status === 'RUNNING'
       ? 'Đang chạy…'
@@ -224,9 +244,23 @@ function SourceRow({
             Chưa ghi giá: {shortText(read.feed.short)}
           </p>
         )}
+        {read?.feed.complete === false && firstError && (
+          <p className="break-words text-xs text-danger-fg" data-partner-sync-errors>
+            Đọc chưa trọn:{' '}
+            <a href={firstError.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {firstError.url.replace(/^https?:\/\/[^/]+/, '')}
+            </a>{' '}
+            ({firstError.reason}){moreErrors > 0 ? ` và ${moreErrors} trang khác` : ''}
+          </p>
+        )}
         {!!read?.planned.missing && (
           <p className="text-xs text-stone-600" data-partner-sync-missing>
             {read.planned.missing} món không có giá ở nguồn
+          </p>
+        )}
+        {!!read?.planned.photoBlocked && (
+          <p className="text-xs text-stone-600" data-partner-sync-photos>
+            {read.planned.photoBlocked} món ERP không gửi ảnh, web còn giữ ảnh cũ
           </p>
         )}
         {missingEnv.length > 0 && (

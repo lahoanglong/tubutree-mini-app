@@ -593,7 +593,8 @@ test.describe('Web: mua chung', () => {
     await page.goto('/mua-chung');
     await expect(page.getByRole('heading', { level: 1, name: 'Mua chung giá tốt' })).toBeVisible();
     await expect(page.getByText('2/5 người')).toBeVisible();
-    await page.getByRole('button', { name: 'Đăng nhập để tham gia' }).click();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: /Tham gia mua chung/ }).click();
     await page.waitForURL(/\/dang-nhap/);
     expect(new URL(page.url()).searchParams.get('returnTo')).toBe('/mua-chung');
     expect(api.callsTo('POST', '/group-buy/:id/join')).toHaveLength(0);
@@ -729,6 +730,7 @@ test.describe('Web khách: Hành trình nguyên liệu /cau-chuyen', () => {
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cau-chuyen');
+    await page.getByTestId('brand-list').locator('summary').click();
     await page.getByTestId(CARD).click();
     const dialog = page.getByRole('dialog', { name: 'Le Plateau' });
     await expect(dialog.getByText(/Arabica Cầu Đất/)).toBeVisible();
@@ -743,6 +745,7 @@ test.describe('Web khách: Hành trình nguyên liệu /cau-chuyen', () => {
     await expect(detail).toBeVisible();
     await expect(page.locator('[data-testid^="brand-card-"][data-active="true"]')).toHaveCount(1);
     await expect(detail.getByText(/Arabica Cầu Đất/)).toHaveCount(0);
+    await page.getByTestId('brand-list').locator('summary').click();
     await page.getByTestId(CARD).click();
     await expect(page.getByTestId(CARD)).toHaveAttribute('data-active', 'true');
     await expect(detail.getByRole('heading', { name: 'Le Plateau' })).toBeVisible();

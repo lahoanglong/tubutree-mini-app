@@ -29,7 +29,7 @@ export function HomeSeasonSlot({ initialConfig }: { initialConfig?: PublicConfig
   if (!seasonHasHomeTheme(theme)) return null;
   return (
     <div data-home-block="season" style={SHELL}>
-      {theme === 'tet' ? <TetHome /> : <ChristmasHome />}
+      {theme === 'tet' ? <TetHome tetPageOpen={cfg.tetPageEnabled === true} /> : <ChristmasHome />}
     </div>
   );
 }

@@ -38,6 +38,12 @@ const state = vi.hoisted(() => ({
   routeReady: { gianHang: true },
   courses: [{ id: 'c1' }] as unknown[],
   tab: undefined as string | undefined,
+  profile: null as Record<string, unknown> | null,
+  startZaloLink: vi.fn(async (_returnTo: string) => undefined),
+}));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
 
 vi.mock('@/components/ui/segmented-tabs', async (importOriginal) => {
@@ -51,7 +57,7 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
 vi.mock('@/components/affiliate/share-poster', () => ({
   SharePoster: ({ input }: { input: unknown }) => <div data-testid="poster">{JSON.stringify(input)}</div>,
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { id: 'ctv1' } }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { id: 'ctv1' }, startZaloLink: state.startZaloLink, logout: vi.fn() }) }));
 vi.mock('@/lib/platform-bridge', () => ({ platformBridge: { share: (...a: unknown[]) => state.share(...a) } }));
 vi.mock('@/lib/route-map', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/route-map')>()),
@@ -92,6 +98,7 @@ vi.mock('@/lib/core-http', () => ({
       if (path === '/affiliate/analytics/products') return state.products;
       if (path === '/storefront/me/products') return state.picker;
       if (path === '/config/public') return state.config;
+      if (path === '/me') return state.profile;
       if (path === '/me/wallet') {
         await state.walletGate;
         return { walletBalance: 50_000 };
@@ -161,6 +168,8 @@ beforeEach(() => {
   state.routeReady.gianHang = true;
   state.courses = [{ id: 'c1' }];
   state.tab = undefined;
+  state.profile = null;
+  state.startZaloLink.mockClear();
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void state.copied.push(t) } });
   state.copied = [];
 });
@@ -293,6 +302,36 @@ describe('/ctv — đăng ký CTV (điều khoản hoa hồng & thuế)', () => 
     expect(posts()).toHaveLength(1);
     release();
     await flush();
+  });
+
+  it('tài khoản Email chưa nối Zalo: thay form bằng nút nối Zalo rồi quay lại /ctv, vì API từ chối đăng ký', async () => {
+    state.me = { isAffiliate: false, canRegister: true, registerBlockedReason: null, referralCode: '', walletBalance: 0 };
+    state.profile = { id: 'ctv1', zaloId: 'email_3f9a0c1d2e', phone: '0900000999', phoneVerified: false };
+    const { container } = mount();
+    await flush();
+    await vi.waitFor(() => expect(container.textContent).toContain('Cộng tác viên cần có tài khoản Zalo'));
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(byText(container, 'button', 'Đăng ký miễn phí ngay')).toBeFalsy();
+    // Từ Zalo quay về, trang mở ở đầu: nút và lời báo phải đứng trước danh sách lợi ích.
+    const text = container.textContent ?? '';
+    expect(text.indexOf('Cộng tác viên cần có tài khoản Zalo')).toBeLessThan(text.indexOf('Gian hàng riêng với đường dẫn'));
+    click(byText(container, 'button', 'Đăng nhập bằng Zalo'));
+    await flush();
+    expect(state.startZaloLink).toHaveBeenCalledWith('/ctv');
+    expect(posts()).toEqual([]);
+  });
+
+  it.each([
+    ['tài khoản Zalo', { id: 'ctv1', zaloId: '7812345678', phone: null, phoneVerified: false }],
+    ['phiên khách (API không cho nối Zalo)', { id: 'ctv1', zaloId: 'guest_abc', phone: null, phoneVerified: false }],
+    ['tài khoản Email đã xác minh số',{ id: 'ctv1', zaloId: 'email_3f9a0c1d2e', phone: '0900000999', phoneVerified: true }],
+  ])('%s: vẫn có form đăng ký', async (_ten, profile) => {
+    state.me = { isAffiliate: false, canRegister: true, registerBlockedReason: null, referralCode: '', walletBalance: 0 };
+    state.profile = profile;
+    const { container } = mount();
+    await flush();
+    expect(container.querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('cần có tài khoản Zalo');
   });
 
   it('tài khoản chỉ OTP (registerBlockedReason OTP_ONLY): nói rõ lý do chỉ-SMS, không có form, không hứa CSKH', async () => {
@@ -445,7 +484,7 @@ describe('/ctv — bảng điều khiển', () => {
     expect(text).not.toContain('tự vào');
   });
 
-  it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế thay vì hứa 8:00; có MST thì hứa 8:00', async () => {
+  it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế; có MST thì không thêm dòng', async () => {
     state.config = { affiliatePitWithhold: { pct: 0.1, threshold: 50_000 } };
     const a = mount();
     await flush();
@@ -455,18 +494,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.me = { isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0, personalTaxId: '079201001234' };
     const b = mount();
     await flush();
-    expect(b.container.textContent).toContain('Tự vào Ví Tubu lúc 8:00 sáng');
-  });
-
-  it('còn hoa hồng có thể chuyển: dưới số to có dòng nói đây là phần chưa tự vào Ví, bấm tay; hết thì không có dòng đó', async () => {
-    const a = mount();
-    await flush();
-    expect(a.container.textContent).toContain('Tự vào Ví Tubu lúc 8:00 sáng');
-    a.unmount();
-    state.dash = { ...DASH, withdrawableCommission: 0 };
-    const b = mount();
-    await flush();
-    expect(b.container.textContent).not.toContain('Phần này chưa tự vào Ví');
+    expect(b.container.textContent).not.toContain('cần mã số thuế');
   });
 
   it('dashboard đang tải: hero là khung chờ, không hiện "0đ" hay "Đang chờ: 0đ"; về rồi mới hiện số', async () => {
@@ -1096,8 +1124,8 @@ describe('/ctv — kiểu Mini App ở điện thoại (trạng thái rỗng, m�
     expect(of('125.000đ').className).toContain('max-md:text-[length:var(--type-body-md-size)]');
     expect(hero.parentElement!.className).toContain('max-md:space-y-3');
     const title = container.querySelector('section[aria-label="Mã giới thiệu của bạn"] h2')!;
-    expect(title.className).toContain('max-md:text-[length:var(--type-title-sm-size)]');
-    expect(title.className).toContain('text-lg');
+    expect(title.className).toContain('text-[length:var(--type-title-sm-size)]');
+    expect(title.className).not.toContain('text-lg');
   });
 
   it('mã giới thiệu: chữ Inter đậm 20px cách chữ 1px, màu thương hiệu như Mini App', async () => {
@@ -1529,5 +1557,38 @@ describe('/ctv: "Thử lại" trả refetch nên nút báo bận tới khi tải
     await act(async () => release());
     await flush();
     expect(byText(document.body, 'button', 'Thử lại')).toBeNull();
+  });
+});
+
+describe('/ctv: câu giải thích tiền nói một lần', () => {
+  const hero = (c: HTMLElement) => c.querySelector('section[aria-label="Hoa hồng có thể chuyển vào Ví"]')!.textContent ?? '';
+
+  it('tab Tổng quan có giải thích; tab khác chỉ còn số đang chờ', async () => {
+    const { container } = mount();
+    await flush();
+    expect(hero(container)).toContain('đơn chưa giao');
+    expect(hero(container).match(/8:00/g)).toHaveLength(1);
+    click(byText(container, '[role="tab"]', 'Hoa hồng'));
+    await flush();
+    expect(hero(container)).toContain('Đang chờ: 30.000đ');
+    expect(hero(container)).not.toContain('đơn chưa giao');
+    expect(hero(container)).not.toContain('8:00');
+  });
+
+  it('thiếu mã số thuế là lý do tiền kẹt: tab nào cũng thấy (thông báo hoa hồng mở thẳng tab Hoa hồng)', async () => {
+    state.tab = 'commission';
+    state.dash = { ...DASH, withdrawableCommission: 3_000_000, withdrawTaxPreview: 300_000 };
+    const { container } = mount();
+    await flush();
+    expect(hero(container)).toContain('cần mã số thuế');
+  });
+
+  it('tiêu đề thẻ cùng kiểu chữ với các màn đối tác khác (blockTitle)', async () => {
+    state.tab = 'commission';
+    const { container } = mount();
+    await flush();
+    const h2 = byText(container, 'h2', 'Lịch sử hoa hồng')!;
+    expect(h2.className).toContain('font-ui');
+    expect(h2.className).toContain('text-[length:var(--type-title-sm-size)]');
   });
 });

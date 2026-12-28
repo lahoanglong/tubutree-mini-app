@@ -46,6 +46,8 @@ export default function SubscriptionsPage() {
   const list = uniqueById(products.data?.pages.flatMap((pg) => pg.data) ?? []).filter(
     (p) => p.fulfiller?.kind !== 'MERCHANT' && p.fulfiller?.kind !== 'UNAVAILABLE',
   );
+  const subsFailed = authed && subsQ.isError && !subsQ.data;
+  const productsFailed = products.isError && list.length === 0;
 
   return (
     <Page className="tubu-subs-page">
@@ -62,8 +64,7 @@ export default function SubscriptionsPage() {
         </section>
         {noOpenSub && suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
 
-        {/* Kệ sản phẩm cũng lỗi thì khối lỗi của kệ nói thay, không chồng hai khối giống nhau. */}
-        {authed && subsQ.isError && !subsQ.data && !(products.isError && list.length === 0) && (
+        {subsFailed && !productsFailed && (
           <ErrorState variant="inline" message={getLoadErrorMessage(subsQ.error)} retrying={subsQ.isFetching} onRetry={() => subsQ.refetch()} />
         )}
 
@@ -77,12 +78,16 @@ export default function SubscriptionsPage() {
         <section aria-label="Sản phẩm đặt xoay vòng" data-testid="subscription-products" className="tubu-subs-section">
           {products.isLoading ? (
             <ProductGrid items={[]} variant="grid" loading skeletonCount={6} />
-          ) : products.isError && list.length === 0 ? (
-            <ErrorState message={getLoadErrorMessage(products.error)} retrying={products.isFetching} onRetry={() => products.refetch()} />
+          ) : productsFailed ? (
+            <ErrorState
+              message={getLoadErrorMessage(products.error)}
+              retrying={products.isFetching}
+              onRetry={() => Promise.all([products.refetch(), subsFailed ? subsQ.refetch() : undefined])}
+            />
           ) : list.length === 0 ? (
             <EmptyState
               art="leaf"
-              heading="Chưa có sản phẩm đặt định kỳ"
+              heading={fillCopy('subs.emptyHeading')}
               body="Mở chi tiết sản phẩm bất kỳ để chọn chu kỳ giao định kỳ."
               ctaLabel="Khám phá sản phẩm"
               onCta={() => goSmart('/browse?all=1')}

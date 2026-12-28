@@ -1,7 +1,10 @@
 /**
  * Kế hoạch đồng bộ danh mục đối tác (Chợ Deli B2C, Hoa La Vie Est Belle) vào gian hàng Tubu. THUẦN: không DB, không mạng, không đồng hồ,
  * không sửa đầu vào. Chỉ đụng bốn thứ chủ giao (16/12 10:35): giá, tồn, món mới, ẩn món ngừng bán (và hiện lại món chính bộ này đã ẩn).
- * Tên, mô tả, ảnh của món đã có KHÔNG bị ghi đè: đó là nội dung người đã biên tập trên Tubu.
+ * Tên, mô tả của món đã có KHÔNG bị ghi đè: đó là nội dung người đã biên tập trên Tubu.
+ *
+ * Ảnh (chỉ Chợ Deli, cả hai chế độ, chỉ món đang bán): ERP không gửi ảnh thì chờ người đồng ý từng món (`photoPending`) mới gỡ ảnh cũ lấy từ nguồn, ảnh
+ * người đăng trên Tubu thì giữ; món đang trống ảnh mà ERP có ảnh đạt thì lấy ảnh đó. Món đang có ảnh không bị thay ảnh khác.
  *
  * Luật an toàn:
  * - Món "đáng ngờ" (đơn vị nguồn khác đơn vị đã biết, hoặc giá lệch quá 5 lần): không đổi giá, khuyến mãi, không nâng tồn, không hiện lại
@@ -18,6 +21,8 @@
  * Nguồn hụt (`SOURCE_SHORT`, cả hai chế độ): số dòng nguồn, hoặc số món Tubu có giá ở nguồn, giảm hơn 10% so với lượt trước (`baseline`) thì không
  * đổi giá hay bỏ khuyến mãi món nào, tới khi người xem thử rồi bấm Ghi. Luật ẩn, tạo, tồn của chế độ đầy đủ không đổi.
  */
+
+import { allSourcePhotos } from '../chodeli/chodeli-photo';
 
 export type PartnerSource = 'chodeli' | 'lveb';
 
@@ -43,6 +48,10 @@ export interface FeedItem {
   price: number;
   inStock: boolean;
   images: string[];
+  /** Nguồn có gửi ảnh nhưng Tubu không đọc được: `images` rỗng ở đây không phải nguồn rút ảnh. */
+  photoUnreadable?: true;
+  /** Ảnh đầu chỉ để minh hoạ. */
+  illustrative?: boolean;
   description: string;
   tags: string[];
   slugBase: string;
@@ -57,6 +66,8 @@ export interface PartnerFeed {
   rejected: { key: string | null; reason: FeedRejectReason }[];
   /** SKU có ở nguồn nhưng dòng không cấp giá (giá hỏng, trang chi tiết lỗi, hàng Mua hộ): không đụng, và KHÔNG ẩn. */
   unreadable: string[];
+  /** Trang nguồn đọc lỗi; trang làm nguồn không trọn đứng trước. */
+  errors?: { url: string; reason: string }[];
 }
 
 /** Dấu của bộ đồng bộ trong `Variation.attributes.partnerSync`. */
@@ -64,6 +75,8 @@ export interface SyncMark {
   source?: PartnerSource;
   key?: string;
   unit?: string;
+  /** Ảnh đầu bộ này đã gắn cho món đang trống. Món lại trống mà nguồn vẫn gửi đúng ảnh đó thì người đã xoá: không gắn lại. */
+  photo?: string;
   /** Chính bộ này đã ẩn món vì vắng ở nguồn. */
   hold?: 'MISSING';
   /** Dấu vân tay trạng thái người sửa được ngay sau lúc ẩn: lệch nghĩa là người đã đụng món, dấu ẩn hết hiệu lực. */
@@ -90,6 +103,9 @@ export interface ExistingItem {
   variationSalePrice: number | null;
   productSalePrice: number | null;
   stock: number;
+  images: string[];
+  /** Ảnh đại diện, có thể được đặt riêng và không nằm trong `images`. */
+  thumbnail?: string | null;
   mark: SyncMark | null;
   /** Sản phẩm có hơn một biến thể: bộ này không quản (món của nguồn luôn một biến thể). */
   multiVariation: boolean;
@@ -108,6 +124,8 @@ export interface RowOp {
   clearVariationSale?: { from: number };
   clearProductSale?: { from: number };
   stock?: { from: number; to: number };
+  /** `to` rỗng: gỡ ảnh nguồn không còn gửi. `from` để ghi nhật ký. */
+  photo?: { from: string[]; to: string[]; illustrative: boolean };
   unit?: string;
   hide?: true;
   holdStamp?: string;
@@ -148,6 +166,7 @@ export interface ConfirmSkus {
   hide: string[];
   create: string[];
   price: string[];
+  photo: string[];
 }
 
 export interface PartnerPlan {
@@ -159,6 +178,10 @@ export interface PartnerPlan {
   hideBlocked: number;
   createBlocked: number;
   priceBlocked: number;
+  photoClear: number;
+  photoFill: number;
+  /** Tên món nguồn không gửi ảnh, còn giữ ảnh cũ vì chưa ai đồng ý gỡ. */
+  photoPending: string[];
   confirmable: ConfirmSkus;
   /** Món còn ở nguồn nhưng người đã tắt trên Tubu: giữ tắt. */
   keptOff: number;
@@ -186,6 +209,7 @@ export interface PlanOptions {
     hide: ReadonlySet<string>;
     create: ReadonlySet<string>;
     price: ReadonlySet<string>;
+    photo?: ReadonlySet<string>;
     /** Độ lớn nguồn người đã chấp nhận dù hụt; nguồn nhỏ hơn số này thì vẫn dừng. */
     short?: { items: number; priced: number };
   };
@@ -276,6 +300,20 @@ interface MatchedRow {
   priceHeld?: true;
 }
 
+type PhotoOp = NonNullable<RowOp['photo']>;
+
+function photoChange({ e, it, unitDiffers }: MatchedRow, feedComplete: boolean): PhotoOp | null {
+  // Món đang tắt: dấu ẩn của bộ này tính cả ảnh, đổi ảnh là lần sau không tự hiện lại được.
+  if (!isActive(e)) return null;
+  const shown = [...new Set([...e.images, ...(e.thumbnail ? [e.thumbnail] : [])])];
+  if (shown.length === 0) {
+    const fill = it.images.length > 0 && !unitDiffers && e.mark?.photo !== it.images[0];
+    return fill ? { from: [], to: it.images, illustrative: it.illustrative === true } : null;
+  }
+  const withdrawn = feedComplete && it.images.length === 0 && !it.photoUnreadable;
+  return withdrawn && allSourcePhotos(shown) ? { from: shown, to: [], illustrative: false } : null;
+}
+
 export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingItem[], opts: PlanOptions): PartnerPlan {
   const reject: PartnerPlan['reject'] = feed.rejected.map((r) => ({ key: r.key, reason: r.reason }));
   const managed: ExistingItem[] = [];
@@ -323,7 +361,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
   }
 
   const halted: HaltReason[] = [];
-  const confirmable: ConfirmSkus = { hide: [], create: [], price: [] };
+  const confirmable: ConfirmSkus = { hide: [], create: [], price: [], photo: [] };
 
   // Giá LVEB đọc từ trang web: lỗi đọc đồng loạt (đổi giao diện, giá "từ …") sẽ đổi giá mọi món cùng lúc. Chợ Deli đã có rào giá DAILY phía ERP.
   const priced = rows.filter((r) => r.price).map((r) => r.e.sku);
@@ -358,12 +396,26 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     }
   }
 
+  const photos = new Map<string, PhotoOp>();
+  const photoPending: string[] = [];
+  for (const r of opts.source === 'chodeli' && !short ? rows : []) {
+    const change = photoChange(r, feed.complete);
+    if (!change) continue;
+    if (change.to.length > 0 || opts.confirmed?.photo?.has(r.e.sku)) photos.set(r.e.sku, change);
+    else {
+      photoPending.push(r.e.productName);
+      confirmable.photo.push(r.e.sku);
+    }
+  }
+
   const ops: RowOp[] = [];
   let keptOff = 0;
   for (const { e, it, suspect, unitDiffers, price, priceHeld } of rows) {
     const op: RowOp = { productId: e.productId, variationId: e.variationId, sku: e.sku, key: it.key, productUpdatedAt: e.productUpdatedAt };
     // Món đang bị chính bộ này ẩn: đổi giá làm lệch dấu ẩn, lần đồng bộ đầy đủ sau sẽ tưởng người đã sửa và không hiện lại nữa.
     if (opts.priceOnly && (short || (e.mark?.hold && !isActive(e)))) continue;
+    const photo = photos.get(e.sku);
+    if (photo) op.photo = photo;
     if (adopt.has(e.sku) && !opts.priceOnly && !unitDiffers) op.newSku = it.sku;
     if (!suspect) {
       if (it.unit !== null && e.mark?.unit === undefined) op.unit = it.unit;
@@ -375,7 +427,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     }
     if (opts.priceOnly) {
       if (e.mark?.hold) op.clearHold = true;
-      if (op.price || op.clearVariationSale || op.clearProductSale || op.clearHold) ops.push(op);
+      if (op.price || op.clearVariationSale || op.clearProductSale || op.clearHold || op.photo) ops.push(op);
       continue;
     }
     if (!it.inStock && e.stock > 0) op.stock = { from: e.stock, to: 0 };
@@ -389,7 +441,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
       } else if (!suspect && !priceHeld) op.unhide = true;
     } else if (e.mark?.hold) op.clearHold = true;
 
-    if (op.newSku || op.price || op.clearVariationSale || op.clearProductSale || op.stock || op.unit || op.unhide || op.clearHold) ops.push(op);
+    if (op.newSku || op.price || op.clearVariationSale || op.clearProductSale || op.stock || op.unit || op.unhide || op.clearHold || op.photo) ops.push(op);
   }
 
   const create: CreateOp[] = [];
@@ -456,6 +508,9 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     hideBlocked,
     createBlocked,
     priceBlocked,
+    photoClear: ops.filter((o) => o.photo?.to.length === 0).length,
+    photoFill: ops.filter((o) => o.photo && o.photo.to.length > 0).length,
+    photoPending,
     confirmable,
     keptOff,
     newOutOfStock,

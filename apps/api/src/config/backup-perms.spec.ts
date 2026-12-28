@@ -14,7 +14,7 @@ describe('tools/backup/test-backup-perms.sh', () => {
 });
 
 describe('dấu bản sao lưu ngoài máy', () => {
-  it.each(['tools/backup/test-backup-offsite-marker.sh', 'ops/test-check-edge-backup.sh'])('%s đạt', (script) => {
+  it.each(['tools/backup/test-backup-offsite-marker.sh', 'ops/test-check-edge-backup.sh', 'tools/backup/test-may-khac.sh'])('%s đạt', (script) => {
     const res = spawnSync('bash', [join(REPO, script)], {
       encoding: 'utf8',
       env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TMPDIR: process.env.TMPDIR ?? '', LANG: process.env.LANG ?? 'C' },

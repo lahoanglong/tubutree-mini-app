@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const openSnackbar = vi.hoisted(() => vi.fn());
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
+  Page: ({ children, className }: { children: ReactNode; className?: string }) => <div data-testid="page" className={className}>{children}</div>,
   useSnackbar: () => ({ openSnackbar }),
   useLocation: () => ({ search: routerSearch.value }),
 }));
@@ -28,6 +28,13 @@ beforeEach(() => {
   openWebPortal.mockReset().mockResolvedValue(true);
   copyText.mockReset().mockResolvedValue(true);
   openSnackbar.mockReset();
+});
+
+describe('WebPortalRedirectPage — vị trí nút quay lại', () => {
+  it('không dùng lớp "page": lớp đó đệm 48px phía trên nên nút quay lại nổi nằm lệch trên thanh tiêu đề', () => {
+    render(<WebPortalRedirectPage screen="/storefront" />);
+    expect(screen.getByTestId('page').classList.contains('page')).toBe(false);
+  });
 });
 
 describe('WebPortalRedirectPage — thẻ chuyển sang website', () => {

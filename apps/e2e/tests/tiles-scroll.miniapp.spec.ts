@@ -205,7 +205,7 @@ test.describe('Mini 375px: ghi chú Giờ vàng ở /flash-sale', () => {
 
   test('con số giới hạn đứng trước tên phân loại và hiện đủ', async ({ page, api }) => {
     mockDiscovery(api);
-    mockFlashSlots(api, { items: { [SLOT_LIVE.id]: [liveItem(1, { variationName: 'Gói 80 tờ', perUserLimit: 2 }), liveItem(2, { variationName: 'Gói 80 tờ', perUserLimit: 2 })] } });
+    mockFlashSlots(api, { items: { [SLOT_LIVE.id]: [liveItem(1, { variationName: 'Gói 80 tờ', perUserLimit: 2 }), liveItem(2, { variationName: 'Gói 80 tờ', perUserLimit: 3 })] } });
     await page.goto('/flash-sale');
     const notes = page.locator('[data-ds-part="note"]');
     await expect(notes).toHaveCount(2, { timeout: 15_000 });

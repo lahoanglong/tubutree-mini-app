@@ -198,3 +198,11 @@ describe('WasteItemStep — diện mạo Mini App ở điện thoại', () => {
   });
 });
 
+describe('WasteItemStep (web): không có món nào', () => {
+  it('nói rõ và cho về trang Đổi rác', () => {
+    const { c } = mount({ items: [{ ...ITEM_MILK, status: 'HIDDEN' }] });
+    expect(c.textContent).toContain('Hiện chưa có món nào để đổi');
+    expect(c.querySelector('a[href="/doi-rac"]')).not.toBeNull();
+  });
+});
+

@@ -68,6 +68,24 @@ describe('SearchMatchService.refine', () => {
     expect(out.didYouMean).toBe('Nước giặt cho bé Pineboo 500ml');
   });
 
+  it.each(['quà tết', 'giỏ quà', 'hộp quà', 'mứt tết', 'MUT TET', 'quà tặng mẹ'])('tìm quà hay Tết "%s": không sửa chính tả, không gần đúng', async (q) => {
+    const { svc, prisma } = setup(true, { fuzzy: [{ id: 'f1', name: 'Bột hạt củ quả BH.NONG' }] });
+    await expect(svc.refine(q, [], async () => ['g1'])).resolves.toEqual({ ids: [], corrected: false, didYouMean: null });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.product.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['bánh tét', 'banh tet', 'quả cam'])('"%s" không phải tìm quà: vẫn chịu gõ sai', async (q) => {
+    const { svc, prisma } = setup(true, { fuzzy: [{ id: 'f1', name: 'Bánh tét' }] });
+    await expect(svc.refine(q, [], async () => [])).resolves.toMatchObject({ ids: ['f1'], corrected: true });
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('tìm quà: từ đồng nghĩa do admin khai vẫn áp dụng', async () => {
+    const { svc } = setup(true, { synonyms: [{ term: 'gio qua', canonical: 'hop qua' }] });
+    await expect(svc.refine('giỏ quà', [], async (q) => (q === 'hop qua' ? ['h1'] : []))).resolves.toEqual({ ids: ['h1'], corrected: false, didYouMean: null });
+  });
+
   it('chính xác ra 1–2 món: nối thêm gần đúng, không báo "đã sửa"', async () => {
     const { svc } = setup(true, { fuzzy: [{ id: 'a', name: 'A' }, { id: 'f', name: 'F' }] });
     await expect(svc.refine('nuoc giat cam', ['a'], async () => [])).resolves.toEqual({ ids: ['a', 'f'], corrected: false, didYouMean: null });

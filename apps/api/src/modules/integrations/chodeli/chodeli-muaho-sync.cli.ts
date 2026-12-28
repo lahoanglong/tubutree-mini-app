@@ -5,6 +5,7 @@
  *   pnpm --filter @tubutree/api chodeli:muaho-sync -- --branch=HCM --apply    # ghi; bị từ chối khi food.sync.enabled hoặc food.muaho.enabled tắt,
  *                                                                              # hoặc cầu đẩy đơn ERP (PARTNER_B2C_ORDER_WEBHOOK_*) tắt
  *
+ *   ... --branch=HCM --clear-photos=<mã>       # đồng ý gỡ ảnh đúng các món lượt xem thử vừa liệt kê (ERP không gửi ảnh); mã in ở lượt đó
  *   ... --branch=HCM --adopt-only [--apply]    # chỉ đổi mã cũ CDL-<8 ký tự cuối> của món Mua hộ đang bán về CDL-MH-<mã ERP>; không cần cờ food.*
  *   ... --branch=HCM --undo-adopt [--apply]    # trả các mã đó về như cũ (không đọc ERP)
  *
@@ -22,6 +23,7 @@ import {
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ChodeliMenuClient } from './chodeli-client';
 import { ChodeliMuaHoAdoptService } from './chodeli-muaho-adopt';
+import { photoClearCode } from './chodeli-muaho-plan';
 import { ChodeliMuaHoSyncService } from './chodeli-muaho-sync.service';
 import { ChodeliSyncError } from './chodeli-sync.service';
 
@@ -41,6 +43,11 @@ async function main(): Promise<number> {
   const adoptOnly = process.argv.includes('--adopt-only');
   if (undoAdopt && adoptOnly) {
     console.error('Chọn một: --adopt-only hoặc --undo-adopt.');
+    return 2;
+  }
+  const clearPhotos = argOf('clear-photos');
+  if (clearPhotos !== undefined && !/^[0-9a-f]{12}$/.test(clearPhotos)) {
+    console.error('--clear-photos phải là mã 12 ký tự in ở lượt xem thử.');
     return 2;
   }
   let dbTarget;
@@ -85,7 +92,7 @@ async function main(): Promise<number> {
       );
       return a.plan.ambiguous.length > 0 ? 3 : 0;
     }
-    const s = await new ChodeliMuaHoSyncService(prisma, reader, client).run({ apply, branchCode });
+    const s = await new ChodeliMuaHoSyncService(prisma, reader, client).run({ apply, branchCode, clearPhotos });
     const p = s.plan;
     console.log(
       `Gian hàng ${s.storefrontId} | tồn cho món mới: ${s.stockForNew} | bỏ qua ${p.skippedStandard} dòng hàng thường (đi đồng bộ thực đơn)`,
@@ -105,6 +112,11 @@ async function main(): Promise<number> {
     for (const d of p.deactivate) console.log(`  - ${d.sku} (${d.reason})`);
     for (const e of p.editedOnTubu)
       console.log(`  ? ${e.sku} giữ bản sửa trên Tubu: ${e.fields.join(', ')}`);
+    for (const sku of p.photoHeld) console.log(`  * ${sku} ERP không gửi ảnh, còn giữ ảnh cũ`);
+    if (p.photoHeld.length > 0)
+      console.log(
+        `CHÚ Ý: ERP không gửi ảnh cho ${p.photoHeld.length} món, vì ảnh bị đánh trượt hoặc chưa ai kiểm. Chưa gỡ món nào. Xem danh sách trên, đồng ý gỡ hết thì thêm --clear-photos=${photoClearCode(p.photoHeld)}`,
+      );
     for (const b of p.claimsBlocked)
       console.log(
         `  # ${b.sku} ${b.action === 'PENDING_REVIEW' ? 'tạo ở trạng thái chờ duyệt' : 'giữ chữ cũ'}: ${b.claims.join(', ')}`,
@@ -122,6 +134,7 @@ async function main(): Promise<number> {
       p.reject.length > 0 ||
       p.haltedReason ||
       p.editedOnTubu.length > 0 ||
+      p.photoHeld.length > 0 ||
       p.claimsBlocked.length > 0
     ) {
       console.error(

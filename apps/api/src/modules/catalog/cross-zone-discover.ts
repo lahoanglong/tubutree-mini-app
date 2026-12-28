@@ -1,4 +1,5 @@
 import type { DiscoverIntentKey, DiscoverZone } from '@tubutree/shared-types';
+import { wordRegex } from './search-relevance';
 import { foldVietnamese } from './search-text';
 
 /** Khu đối tác có cờ công khai riêng (Hoa La Vie Est Belle, Thực phẩm Chợ Deli). "gift" là hàng Tubu nên không cần cờ khu. */
@@ -54,7 +55,7 @@ export const DISCOVER_INTENTS: readonly DiscoverRule[] = [
   {
     key: 'gift',
     // Không có "do tang": gấp dấu thì "đồ tang" (viếng) trùng "đồ tặng".
-    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua'],
+    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua', 'qua tet'],
     groups: [
       { zone: 'gift', terms: GIFT_TERMS },
       { zone: 'flower', terms: ['bó hoa', 'hộp hoa', 'giỏ hoa'] },
@@ -141,6 +142,20 @@ export function nameHasTerm(name: string, term: string): boolean {
   const bare = wanted.map((w) => foldVietnamese(w));
   if (wanted.length === 1) return /(?:p|t|c|ch)$/.test(bare[0]!) && words.includes(bare[0]!);
   return words.some((_, at) => wanted.every((w, i) => words[at + i] === w || words[at + i] === bare[i]));
+}
+
+/** Từ đơn tới chừng này chữ thì trùng chuỗi con gần như luôn là trùng ngẫu nhiên. */
+const SHORT_WORD_MAX = 4;
+
+/**
+ * Chữ khách gõ là một từ ngắn chỉ nằm lọt trong từ khác ("trà" trong "Tràn", "Astral"): món đó không được dựng kệ. Món khớp nhờ thẻ, đồng nghĩa
+ * hay sửa chính tả (tên không chứa chữ gõ) giữ nguyên.
+ */
+export function isSubstringOnlyHit(name: string, typed: string): boolean {
+  const word = foldVietnamese(typed);
+  if (word.includes(' ') || word.length > SHORT_WORD_MAX) return false;
+  const folded = foldVietnamese(name);
+  return folded.includes(word) && !new RegExp(wordRegex(word)).test(folded);
 }
 
 /**

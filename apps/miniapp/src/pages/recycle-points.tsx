@@ -169,6 +169,21 @@ export default function RecyclePointsPage() {
     navigate(nav.returnTo, { replace: true, state });
   };
 
+  const otherMethods = switchMethods.map((m) => (
+    <Button key={m} variant="secondary" onPress={() => switchMethod(m)}>
+      {METHOD_LABELS[m]}
+    </Button>
+  ));
+
+  if (points.length === 0) {
+    return shell(
+      <>
+        <EmptyState art="search" heading="Chưa có điểm nhận nào" ctaLabel="Về trang Đổi rác" onCta={() => navigate('/recycle', { replace: true })} />
+        {otherMethods}
+      </>,
+    );
+  }
+
   return shell(
     <>
       {warehouseOnlyNames.length > 0 && (
@@ -200,7 +215,7 @@ export default function RecyclePointsPage() {
           showDistance={tab === NEAR_TAB}
         />
       ) : (
-        <EmptyState art="search" variant="inline" heading="Không tìm thấy điểm nhận nào" />
+        <EmptyState art="search" variant="inline" heading="Không tìm thấy điểm nhận nào" ctaLabel={q ? 'Xem tất cả điểm' : undefined} onCta={() => setQ('')} />
       )}
       <section style={{ ...COLUMN, gap: 8 }}>
         <Text variant="body-md" as="p" style={{ fontWeight: 600, margin: 0 }}>
@@ -209,11 +224,7 @@ export default function RecyclePointsPage() {
         <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 0 }}>
           Gửi gói nhỏ qua hãng vận chuyển thường tốn hơn giá trị điểm.
         </Text>
-        {switchMethods.map((m) => (
-          <Button key={m} variant="secondary" onPress={() => switchMethod(m)}>
-            {METHOD_LABELS[m]}
-          </Button>
-        ))}
+        {otherMethods}
       </section>
     </>,
     <StickyActionBar

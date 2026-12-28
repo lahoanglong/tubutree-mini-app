@@ -64,7 +64,7 @@ export interface TetLanding {
   orderBy?: string | null;
 }
 
-// wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /tet và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)
+// Chỉ web gọi (không có trong Mini App): máy chủ dựng trang /tet và sitemap, trình duyệt hỏi ở trang kết quả tìm khi từ khoá là tìm quà.
 export const fetchTetLanding = (http: HttpClient) => http.get<TetLanding>('/campaigns/tet-landing', { anonymous: true });
 
 /** Trang landing mùa lễ `/mua-le` (`GET /campaigns/holiday-landing`): cùng dạng với landing Tết, cờ tắt thì chỉ `enabled: false`. Chỉ web đọc. */

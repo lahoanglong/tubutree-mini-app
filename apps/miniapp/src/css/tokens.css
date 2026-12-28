@@ -97,6 +97,18 @@ body.with-back-btn .page {
 body.no-back-btn .tubu-ph-title {
   padding-left: 0 !important;
 }
+/* Tên bài, tên món dài không được đẩy thanh đầu quá 2 dòng; h1 vẫn giữ đủ chữ cho trình đọc màn hình. */
+.tubu-ph-title h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tubu-ph-title h1.tubu-ph-full {
+  display: block;
+  -webkit-line-clamp: none;
+  overflow: visible;
+}
 body.with-back-btn .sticky-below-back {
   top: calc(var(--safe-top) + 56px) !important;
 }
@@ -674,11 +686,16 @@ html[data-sticky-bar] [data-bottom-nav] {
   padding-left: 8px;
   padding-right: 8px;
 }
+/* Nền nút phụ rất nhạt, không viền thì trông như đang tắt. Viền vẽ bằng bóng trong nên không đổi kích thước. */
+.tubu-btn.zaui-btn-secondary {
+  box-shadow: inset 0 0 0 1px var(--color-action-primary-bg);
+}
 /* Nút phụ đang tắt: cặp token riêng thay cặp của nút chính (chữ be nhạt trên nền be, ~2:1). 4 lớp để thắng
  * `.zaui-btn-secondary.zaui-btn-disabled[disabled]` của ZaUI bất kể thứ tự nạp. */
 .tubu-btn.zaui-btn.zaui-btn-secondary[disabled] {
   background-color: var(--color-action-secondary-bg-disabled);
   color: var(--color-action-secondary-fg-disabled);
+  box-shadow: none;
 }
 /* Chiều cao đúng 44 (ZaUI `.zaui-btn` mặc định 48): thanh dính của màn dựng gian hàng bằng nút web (min-h-11). */
 .tubu-btn.tubu-btn-44 {

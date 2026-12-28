@@ -141,11 +141,13 @@ export class PartnerSyncRunner {
     if (report.halted.includes('TOO_MANY_PRICES')) parts.push(`${report.planned.priceBlocked} món đổi giá cùng lúc, quá ngưỡng nên chưa đổi giá món nào`);
     if (report.halted.includes('EMPTY_FEED')) parts.push(report.priceOnly ? 'nguồn không trả giá món nào nên chưa đổi giá' : 'nguồn trả danh mục trống nên chưa ẩn món nào');
     else if (report.halted.includes('FEED_INCOMPLETE') && !(short && report.priceOnly))
-      parts.push(`nguồn đọc chưa trọn (trang lỗi hoặc dòng sai khuôn) nên ${report.priceOnly ? 'có món chưa được khớp giá' : 'chưa ẩn món nào'}`);
+      parts.push(`nguồn đọc chưa trọn (${feedErrorText(report.feed)}) nên ${report.priceOnly ? 'có món chưa được khớp giá' : 'chưa ẩn món nào'}`);
     if (report.planned.reject > 0) {
       const refs = report.samples.reject.slice(0, 3).map((r) => r.ref);
       parts.push(`${report.planned.reject} dòng giữ nguyên (giá lệch quá 5 lần, đổi đơn vị, mã trùng…)${refs.length > 0 ? `: ${refs.join(', ')}` : ''}`);
     }
+    // Đứng cuối vì tin bị cắt ở 200 ký tự; món đã báo thì không báo lại, số đang chờ có ở thẻ Đồng bộ đối tác.
+    if (report.planned.photoNew) parts.push(`thêm ${report.planned.photoNew} món ERP không gửi ảnh, bấm "Đồng bộ ngay" để xem tên và chọn gỡ hay giữ`);
     if (parts.length > 0) await this.alert(source, parts.join('; '));
   }
 
@@ -153,10 +155,10 @@ export class PartnerSyncRunner {
     const w = r.written;
     this.logger.log(
       `partner sync ${r.source} ${r.mode}: kế hoạch giá ${r.planned.price}, tồn +${r.planned.stockUp}/-${r.planned.stockOut}, mới ${r.planned.create}, ẩn ${r.planned.hide}, hiện lại ${r.planned.unhide}, nhận mã ${r.planned.adopt}, bỏ ${r.planned.reject}` +
-        (r.mode === 'apply' ? `; đã ghi giá ${w.price}, tồn ${w.stock}, mới ${w.create}, ẩn ${w.hide}, hiện lại ${w.unhide}, nhận mã ${w.adopt}, va chạm ${w.conflict}` : '') +
+        (r.mode === 'apply' ? `; đã ghi giá ${w.price}, tồn ${w.stock}, mới ${w.create}, ẩn ${w.hide}, hiện lại ${w.unhide}, nhận mã ${w.adopt}, đổi ảnh ${w.photo ?? 0}, va chạm ${w.conflict}` : '') +
         (r.halted.length ? `; dừng ${r.halted.join(',')}` : ''),
     );
-    if (r.mode === 'apply' && w.price + w.stock + w.create + w.hide + w.unhide + w.adopt + (w.clearSale ?? 0) > 0) this.invalidateListings();
+    if (r.mode === 'apply' && w.price + w.stock + w.create + w.hide + w.unhide + w.adopt + (w.clearSale ?? 0) + (w.photo ?? 0) > 0) this.invalidateListings();
   }
 
   /** Danh sách/Trang chủ giữ bộ đệm vài chục giây: món vừa ẩn/đổi giá thì dựng lại ngay. Lấy lười qua ModuleRef để không kéo vòng import. */
@@ -186,6 +188,14 @@ export class PartnerSyncRunner {
       this.logger.warn(`Không báo được admin về đồng bộ ${source}: ${safeErrorText(err)}`);
     }
   }
+}
+
+/** Tin báo ngắn nên chỉ nêu trang đầu, bỏ tên miền; đủ danh sách nằm trong báo cáo lượt. */
+function feedErrorText({ errors, errorCount }: PartnerSyncReport['feed']): string {
+  const first = errors?.[0];
+  if (!first) return 'trang lỗi hoặc dòng sai khuôn';
+  const others = (errorCount ?? errors.length) - 1;
+  return `${first.url.replace(/^https?:\/\/[^/]+/, '')}: ${first.reason}${others > 0 ? `, và ${others} trang khác` : ''}`;
 }
 
 function view(r: { id: string; mode: string; trigger: string; status: string; error: string | null; startedAt: Date; finishedAt: Date | null; report: unknown }): PartnerSyncRunView {

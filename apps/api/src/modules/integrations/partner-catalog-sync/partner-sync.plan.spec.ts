@@ -32,6 +32,7 @@ const row = (n: number, over: Partial<ExistingItem> = {}): ExistingItem => ({
   variationSalePrice: null,
   productSalePrice: null,
   stock: 50,
+  images: [`https://mmpro.vn/media/${n}.webp`],
   mark: { source: 'chodeli', key: ID(n), unit: 'kg' },
   multiVariation: false,
   ...over,
@@ -405,6 +406,84 @@ describe('planPartnerSync', () => {
       const p = planPartnerSync(feed(items), range(10).map((n) => row(n, { sku: `LVEB-${n}`, mark: null })), priceOnly({ source: 'lveb' }));
       expect(p.halted).toEqual(['TOO_MANY_PRICES']);
       expect(p.ops).toEqual([]);
+    });
+  });
+
+  describe('ảnh ERP rút lại', () => {
+    const MM = 'https://mmpro.vn/media/bia-ho-so.webp';
+    const OK = 'https://erp.chodeli.com/api/products/image/k1';
+    const photos = (p: ReturnType<typeof planPartnerSync>) => p.ops.filter((o) => o.photo).map((o) => [o.sku, o.photo!.from, o.photo!.to]);
+    const four = (images: string[]) => feed([item(1, { images }), item(2), item(3), item(4)]);
+    const rows = (over: Partial<ExistingItem>) => [row(1, over), row(2), row(3), row(4)];
+
+    const ok = (...ns: number[]) => ({ hide: new Set<string>(), create: new Set<string>(), price: new Set<string>(), photo: new Set(ns.map((n) => `CDL-${ID(n)}`)) });
+
+    it.each([true, false])('ERP trả ảnh rỗng, người đã đồng ý: thôi hiện ảnh cũ lấy từ nguồn (priceOnly=%s)', (priceOnly) => {
+      const p = planPartnerSync(four([]), rows({ images: [MM] }), opts({ priceOnly, confirmed: ok(1) }));
+      expect(photos(p)).toEqual([[`CDL-${ID(1)}`, [MM], []]]);
+      expect(p).toMatchObject({ photoClear: 1, photoFill: 0, photoPending: [] });
+    });
+
+    it('lịch tự chạy không bao giờ gỡ, dù chỉ một món: để người xem tên món', () => {
+      const p = planPartnerSync(four([]), rows({ images: [MM] }), opts({ priceOnly: true }));
+      expect([photos(p), p.halted, p.photoPending, p.confirmable.photo]).toEqual([[], [], ['Món 1 (kg)'], [`CDL-${ID(1)}`]]);
+    });
+
+    it('lúc xem thử nguồn hụt nên chưa hỏi về ảnh: đồng ý ghi giá không thành đồng ý gỡ ảnh', () => {
+      const baseline = { items: 40, priced: 40 };
+      const dry = planPartnerSync(four([]), rows({ images: [MM] }), opts({ priceOnly: true, baseline }));
+      expect(dry.halted).toContain('SOURCE_SHORT');
+      const confirmed = { ...ok(), photo: new Set(dry.confirmable.photo), short: { items: 4, priced: 4 } };
+      expect(photos(planPartnerSync(four([]), rows({ images: [MM] }), opts({ priceOnly: true, baseline, confirmed })))).toEqual([]);
+    });
+
+    it('người vừa xoá đúng ảnh bộ này đã gắn: không gắn lại; ERP đổi ảnh khác thì gắn', () => {
+      const mine = row(1, { images: [], mark: { source: 'chodeli', key: ID(1), unit: 'kg', photo: OK } });
+      expect(photos(planPartnerSync(feed([item(1, { images: [OK] })]), [mine], opts({ priceOnly: true })))).toEqual([]);
+      expect(planPartnerSync(feed([item(1, { images: [`${OK}?v=2`] })]), [mine], opts({ priceOnly: true })).photoFill).toBe(1);
+    });
+
+    it('ERP đổi đơn vị bán: không gắn ảnh của gói khác', () => {
+      expect(photos(planPartnerSync(feed([item(1, { unit: 'thùng', images: [OK] })]), [row(1, { images: [] })], opts({ priceOnly: true })))).toEqual([]);
+    });
+
+    it.each<[string, Partial<ExistingItem>]>([
+      ['ảnh người đăng trên Tubu', { images: ['data:image/webp;base64,AAAA'] }],
+      ['ảnh nguồn lẫn ảnh người đăng', { images: [MM, 'https://res.cloudinary.com/x.webp'] }],
+      ['tên miền giả giống nguồn', { images: ['https://mmpro.vn.evil.example/x.webp'] }],
+      ['ảnh đại diện do người đặt riêng', { images: [MM], thumbnail: 'https://res.cloudinary.com/x.webp' }],
+      ['món đang tắt (dấu ẩn tính cả ảnh)', { images: [MM], productActive: false }],
+      ['món bị từ chối duyệt', { images: [MM], approvalStatus: 'REJECTED' }],
+    ])('ERP trả ảnh rỗng nhưng giữ nguyên: %s', (_name, over) => {
+      const p = planPartnerSync(four([]), rows(over), opts({ priceOnly: true, confirmed: ok(1) }));
+      expect([photos(p), p.photoPending]).toEqual([[], []]);
+    });
+
+    it('món đang trống ảnh, ERP có ảnh đạt: lấy ảnh ERP; món đang có ảnh thì không thay', () => {
+      const f = feed([item(1, { images: [OK], illustrative: true }), item(2, { images: [OK] })]);
+      const p = planPartnerSync(f, [row(1, { images: [] }), row(2)], opts({ priceOnly: true }));
+      expect(p.ops).toEqual([expect.objectContaining({ sku: `CDL-${ID(1)}`, photo: { from: [], to: [OK], illustrative: true } })]);
+      expect(p.photoFill).toBe(1);
+    });
+
+    it('nguồn hụt hoặc đọc không trọn: không gỡ ảnh', () => {
+      expect(photos(planPartnerSync({ ...four([]), complete: false }, rows({ images: [MM] }), opts({ priceOnly: true, confirmed: ok(1) })))).toEqual([]);
+      for (const priceOnly of [true, false])
+        expect(photos(planPartnerSync(four([]), rows({ images: [MM] }), opts({ priceOnly, confirmed: ok(1), baseline: { items: 40, priced: 40 } })))).toEqual([]);
+    });
+
+    it('LVEB: trang không đọc được ảnh thì giữ ảnh cũ', () => {
+      const p = planPartnerSync(feed([item(1, { sku: 'LVEB-1', unit: null, images: [] })]), [row(1, { sku: 'LVEB-1', mark: null, images: [MM] })], opts({ source: 'lveb', priceOnly: true }));
+      expect(photos(p)).toEqual([]);
+    });
+
+    it('chờ gỡ ảnh không chặn đổi giá; chỉ gỡ món người đã thấy tên, món mới thêm sau đó thì để lại', () => {
+      const f = feed(range(20).map((n) => item(n, { images: n <= 6 ? [] : [OK], price: n === 20 ? 55_000 : 50_000 })));
+      const all = range(20).map((n) => row(n));
+      const p = planPartnerSync(f, all, opts({ priceOnly: true }));
+      expect([p.photoClear, p.photoPending.length, p.confirmable.photo.length, p.counts.price]).toEqual([0, 6, 6, 1]);
+      const some = planPartnerSync(f, all, opts({ priceOnly: true, confirmed: ok(1, 2, 3, 4, 5) }));
+      expect([some.photoClear, some.photoPending]).toEqual([5, ['Món 6 (kg)']]);
     });
   });
 

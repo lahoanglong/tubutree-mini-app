@@ -178,6 +178,8 @@ describe('Trang chiến dịch (Mini)', () => {
     renderPage();
     expect(await screen.findByText('Chương trình chưa có sản phẩm')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Sản phẩm trong chương trình' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse?all=1');
   });
 
   it('có mã nhưng không có sản phẩm: chỉ khối mã, không báo "chưa có sản phẩm"', async () => {

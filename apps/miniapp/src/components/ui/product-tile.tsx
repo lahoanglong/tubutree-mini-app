@@ -327,7 +327,9 @@ export function ProductTile({
             <div style={{ position: 'absolute', right: 2, bottom: 2, pointerEvents: 'auto' }}>{imageOverlay}</div>
           </div>
         )}
-        <div style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0 }}>
+        {/* Thẻ `line`: nút đứng cùng hàng giá, dưới tên, để tên chiếm hết bề ngang cạnh ảnh. */}
+        <div data-ds-part={isLine ? 'foot' : undefined} style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0, ...(isLine ? LINE_FOOT : null) }}>
+          <div style={isLine ? LINE_FOOT_TEXT : { display: 'contents' }}>
           {/* Thẻ xếp chồng luôn giữ chỗ dòng giá gạch ngay dưới giá: thẻ giá thường đứng cạnh thẻ đang giảm vẫn có số giá cùng độ cao. */}
           <div data-ds-part="price" aria-hidden style={{ display: 'flex', minHeight: hidePrice || STACKED.has(variant) ? TILE_METRICS.price + (STACKED.has(variant) ? TILE_METRICS.compare : 0) : undefined }}>
             {price}
@@ -357,14 +359,18 @@ export function ProductTile({
               )}
             </Text>
           )}
+          </div>
+          {isLine && action ? <LineAction>{action}</LineAction> : onAdd && isLine && <AddButton label={addLabel} onAdd={onAdd} />}
         </div>
         {footer}
         {onAdd && !isLine && <AddButton block label={addLabel} onAdd={onAdd} />}
       </div>
-      {isLine && action ? <LineAction>{action}</LineAction> : onAdd && isLine && <AddButton label={addLabel} onAdd={onAdd} />}
     </div>
   );
 }
+
+const LINE_FOOT = { display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)' } as const;
+const LINE_FOOT_TEXT = { flex: '1 1 auto', minWidth: 0 } as const;
 
 /** Chỗ của `action` ở thẻ `line`: anh em của nút tên, nổi trên lớp phủ của nó; chặn click lan lên hàng cha như AddButton. */
 function LineAction({ children }: { children: ReactNode }) {

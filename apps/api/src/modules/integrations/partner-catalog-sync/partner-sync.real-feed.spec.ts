@@ -34,6 +34,7 @@ const rowsOf = (items: WebRow[]): ExistingItem[] => items.filter((w) => isManage
   variationSalePrice: null,
   productSalePrice: null,
   stock: 0,
+  images: [`https://mmpro.vn/media/${i}.webp`],
   mark: null,
   multiVariation: false,
 }));
@@ -62,7 +63,7 @@ describe('đồng bộ Chợ Deli trên bản chép thật 26/12', () => {
     const p = planPartnerSync(await feedOf(), existing, opts({ priceOnly: true }));
     expect(p.counts).toEqual({ create: 0, price: 124, stockUp: 0, stockOut: 0, hide: 0, unhide: 0, adopt: 0, reject: 1 });
     expect(p.halted).toEqual([]);
-    expect(p.confirmable).toEqual({ hide: [], create: [], price: [] });
+    expect(p.confirmable).toEqual({ hide: [], create: [], price: [], photo: [] });
     expect(p.missing).toBe(320);
     const erp = new Map(catalog.items.map((r) => [r.sku.slice(-8).toUpperCase(), r]));
     for (const op of p.ops) {

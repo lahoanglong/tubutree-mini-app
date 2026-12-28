@@ -31,6 +31,7 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.limitShort': 'Tối đa {n}/khách',
   // Bản đọc của 'flash.limitShort': trình đọc màn hình đọc dấu "/" thành "gạch chéo".
   'flash.limitSpoken': 'Tối đa {n} sản phẩm mỗi khách',
+  'flash.limitAll': 'Mỗi khách mua tối đa {n} mỗi món',
   'flash.buy': 'Mua ngay',
   'flash.reminded': 'Đã đặt nhắc',
   'flash.unremind': 'Bỏ nhắc',
@@ -234,6 +235,9 @@ export const SHOP_COPY: Record<string, string> = {
   'clip.empty': 'Chưa có video nào',
   'clip.emptyBody': 'Video mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
   'clip.failed': 'Video này chưa phát được',
+  // Mini /clips/:id không còn video. Web có khoá riêng ở `web-only-copy.ts` ('clip.notFound'), hai bảng không được trùng khoá.
+  'clip.goneTitle': 'Không tìm thấy video này',
+  'clip.goneBody': 'Video có thể đã được gỡ. Bạn xem sản phẩm trước nhé.',
 
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
@@ -301,6 +305,10 @@ export const SHOP_COPY: Record<string, string> = {
   'offers.guestPointsTitle': 'Điểm Xanh và điểm danh',
   'offers.guestPointsBody': 'Đăng nhập để xem điểm, hạng và điểm danh nhận thưởng mỗi ngày.',
   'offers.guestMineBody': 'Đăng nhập để xem mã bạn đã lưu và dùng ngay khi mua hàng.',
+  'rewards.guestTitle': 'Đổi quà bằng Điểm Xanh',
+  'garden.guestBody': 'Đăng nhập để giữ cây của bạn, nhận Giọt nước mỗi ngày và đổi quà.',
+  'groupBuy.guestTitle': 'Mở và tham gia nhóm',
+  'groupBuy.guestBody': 'Đăng nhập để mở nhóm mới hoặc tham gia nhóm của bạn bè.',
   // Trung tâm Ưu đãi: ba phân mục đổi tại chỗ (commerce/offers-hub.ts).
   'offers.tabsLabel': 'Các mục Ưu đãi',
   // Dải điểm danh mỏng ở Săn mã: điểm danh làm ở Vườn Xanh, đây chỉ báo trạng thái hôm nay.
@@ -387,6 +395,7 @@ export const SHOP_COPY: Record<string, string> = {
   'subs.heroEyebrowNoPct': 'Đặt định kỳ · Tiết kiệm mỗi kỳ',
   // Dải Mua xoay vòng một hàng (web /san-pham?filter=subscription, Mini /subscriptions): lối sang lịch định kỳ của khách.
   'subs.myScheduleLink': 'Lịch của tôi →',
+  'subs.emptyHeading': 'Chưa có món nào đặt định kỳ',
   // Video sản phẩm trong thư viện ảnh PDP (PdpVideoSlide): nút phát trên ô poster, nhãn đọc, nút ở dải ảnh nhỏ (web), câu khi không phát được.
   'pdp.videoPlayAria': 'Phát video của {name}',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
@@ -659,6 +668,8 @@ export const SHOP_COPY: Record<string, string> = {
   'search.bestInStock': 'Bán chạy còn hàng',
   'search.askTubu': 'Chưa thấy món cần tìm? Nhắn Tubu',
   'search.clearFilters': 'Xoá tất cả',
+  'search.tetGifts': 'Xem bộ quà Tết',
+  'search.giftSets': 'Xem bộ quà tặng',
   // Tiêu đề kệ liên khu trên lưới kết quả tìm (browse/discover.ts); kệ Thực phẩm dùng 'zone.freshTitle'.
   'discover.flower': 'Hoa tươi',
   'discover.gift': 'Hộp quà xanh',

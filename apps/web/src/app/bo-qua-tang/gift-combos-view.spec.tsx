@@ -9,12 +9,12 @@ import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // Trang Bộ quà tặng & combo khởi đầu (web): combo thật với giá tính từ giá món, hai mốc đọc từ máy chủ, thêm cả combo một chạm, trạng thái trống.
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), phase: 'authenticated' as string, referralCode: 'CTV123' as string | null, quiz: false }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), phase: 'authenticated' as string, referralCode: 'CTV123' as string | null, quiz: false, tet: undefined as boolean | undefined }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.referralCode ? { id: 'u1', referralCode: mocks.referralCode } : null, status: 'authenticated', initialized: true }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('@/lib/shop-combo', () => ({ addAllToCart: mocks.addAll }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
-vi.mock('@/lib/use-public-config', async (orig) => ({ ...(await orig<typeof import('@/lib/use-public-config')>()), usePublicConfig: () => ({ greenStarterQuizEnabled: mocks.quiz, seasonalTheme: null, isLoaded: true, isPending: false }) }));
+vi.mock('@/lib/use-public-config', async (orig) => ({ ...(await orig<typeof import('@/lib/use-public-config')>()), usePublicConfig: () => ({ greenStarterQuizEnabled: mocks.quiz, seasonalTheme: null, tetPageEnabled: mocks.tet, isLoaded: true, isPending: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/bo-qua-tang' }));
 
 import GiftCombosView from './gift-combos-view';
@@ -51,11 +51,44 @@ beforeEach(() => {
   mocks.addAll.mockReset().mockResolvedValue({});
   mocks.push.mockReset();
   mocks.phase = 'authenticated';
+  mocks.tet = undefined;
   localStorage.clear();
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+});
+
+describe('lối vào trang quà Tết', () => {
+  const link = (c: HTMLElement) => c.querySelector('a[href="/tet"]');
+  const mountWith = async (props: { bare?: boolean; tetPageOpen?: boolean }) => {
+    const r = render(<GiftCombosView initial={landing()} initialFetchedAt={Date.now()} {...props} />);
+    mounted.push(r);
+    await flush(8);
+    return r.container;
+  };
+
+  it('trang Tết mở: có liên kết "Xem quà Tết" tới /tet, đứng trên danh sách combo', async () => {
+    mocks.tet = true;
+    const c = await mountWith({});
+    expect(link(c)?.textContent).toContain('Xem quà Tết');
+    const list = c.querySelector('[data-testid="gift-combos-list"]')!;
+    expect(link(c)!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('trang Tết tắt: không có liên kết nào tới /tet', async () => {
+    expect(link(await mountWith({}))).toBeNull();
+  });
+
+  it('cấu hình máy chủ đã về thì thắng giá trị dựng sẵn: admin tắt trang thì liên kết mất', async () => {
+    mocks.tet = false;
+    expect(link(await mountWith({ tetPageOpen: true }))).toBeNull();
+  });
+
+  it('khối combo nằm trong trang khác (bare, như /tet): không tự dẫn về /tet', async () => {
+    mocks.tet = true;
+    expect(link(await mountWith({ bare: true }))).toBeNull();
+  });
 });
 
 describe('GiftCombosView có bộ lọc quà (trang /tet)', () => {
@@ -246,7 +279,9 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
     expect(text).toContain('175.000đ');
     expect(text).not.toContain('Combo -');
     // Giỏ cắt phần giảm theo dòng, không theo %: thẻ không ghi giá trong bộ của từng món.
-    expect(c.querySelectorAll('[data-testid="combo-item-price"]')).toHaveLength(0);
+    const lines = [...c.querySelectorAll('[data-testid="combo-item-price"]')].map((r) => r.textContent!);
+    expect(lines[0]).toContain('120.000đ');
+    expect(lines[0]).not.toContain('60.000đ');
   });
 
   it('số máy chủ khớp phép % từng món: thẻ ghi giá lẻ và giá trong bộ của từng món (cộng lại bằng giá cả bộ)', async () => {

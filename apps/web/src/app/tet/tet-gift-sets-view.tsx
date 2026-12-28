@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { GIFT_AI_RECIPIENTS, giftAiCopy, type GiftAiRecipient } from '@tubutree/app-core/commerce/gift-ai-combo';
 import { tetGiftGroups, tetGiftSetsQuery, type TetGiftSets } from '@tubutree/app-core/commerce/tet-gift-sets';
-import { vnd } from '@tubutree/app-core/commerce/money';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyState } from '@/components/empty-state';
@@ -77,11 +76,14 @@ export function TetGiftSetsView({ initial, initialFetchedAt }: { initial?: TetGi
                 <div key={s.id} data-testid="tet-gift-set">
                   <ComboCard
                     title={s.title}
-                    items={s.items}
+                    // Dòng món ghi tiền của cả số lượng trong bộ để các dòng cộng lại bằng giá bộ.
+                    items={s.items.map((it, i) => ({ ...it, price: it.price * s.lines[i]!.quantity }))}
                     pct={0}
                     total={s.total}
                     comboTotal={s.total}
                     busy={busyId === s.id}
+                    itemRows
+                    itemHref={(it) => `/san-pham/${encodeURIComponent(it.slug)}`}
                     onAddAll={() => add({ id: s.id, lines: comboBundleLines(s), errorKey: 'shop.comboError', successText: TET_GIFT_COPY.added })}
                   />
                   <div role="status" className={mine ? 'flex items-center gap-3 pt-1 text-sm' : undefined}>
@@ -92,19 +94,6 @@ export function TetGiftSetsView({ initial, initialFetchedAt }: { initial?: TetGi
                       </Link>
                     )}
                   </div>
-                  <details className="text-sm">
-                    <summary className="flex min-h-11 cursor-pointer items-center text-forest-800 underline">{TET_GIFT_COPY.details}</summary>
-                    <ul>
-                      {s.items.map((it, i) => (
-                        <li key={it.id}>
-                          <Link href={`/san-pham/${encodeURIComponent(it.slug)}`} className="flex min-h-11 items-center justify-between gap-3 text-stone-700">
-                            <span className="min-w-0">{it.name}</span>
-                            <span className="shrink-0">{vnd(it.price * s.lines[i]!.quantity)}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
                 </div>
               );
             })}

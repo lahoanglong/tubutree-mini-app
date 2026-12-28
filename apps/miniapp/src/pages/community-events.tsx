@@ -149,6 +149,7 @@ function EventsList({
   eventsQ: UseQueryResult<CommunityEvent[]>;
   onSelect: (event: CommunityEvent) => void;
 }) {
+  const navigate = useNavigate();
   if (eventsQ.isLoading) {
     return <CardSkeletons height={140} gap={12} />;
   }
@@ -156,7 +157,7 @@ function EventsList({
     return <ErrorState message={getLoadErrorMessage(eventsQ.error)} onRetry={() => eventsQ.refetch()} />;
   }
   if (!eventsQ.data || eventsQ.data.length === 0) {
-    return <EmptyState art="leaf" heading={viCommunity.noEvents} />;
+    return <EmptyState art="leaf" heading={viCommunity.noEvents} ctaLabel={viCommunity.goFeed} onCta={() => navigate('/feed')} />;
   }
   return (
     <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -292,7 +293,7 @@ function EventEntries({
       ) : entriesQ.isError ? (
         <ErrorState message={getLoadErrorMessage(entriesQ.error)} onRetry={() => entriesQ.refetch()} />
       ) : entries.length === 0 ? (
-        <EmptyState art="leaf" heading={viCommunity.emptyHeading} body={viCommunity.eventNoEntries} />
+        <EmptyState art="leaf" heading={viCommunity.emptyHeading} body={viCommunity.eventNoEntries} ctaLabel={viCommunity.goFeed} onCta={() => navigate('/feed')} />
       ) : (
         <>
           {entries.map((post) => (

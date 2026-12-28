@@ -147,7 +147,7 @@ test.describe('Đổi rác lấy quà — khách', () => {
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
-  test('Home, Vườn Xanh và Cá nhân không gọi /waste/*', async ({ page, api }) => {
+  test('Home, Vườn Xanh và Cá nhân không gọi /waste/* ngoài endpoint đếm nhẹ', async ({ page, api }) => {
     mockSession(api, makeUser({ id: 'u-wx' }));
     api.get('/game/profile', {
       totalSeeds: 340,
@@ -194,7 +194,8 @@ test.describe('Đổi rác lấy quà — khách', () => {
       await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 15_000 });
     }
 
-    expect(api.calls.filter((c) => c.path.startsWith('/waste/'))).toEqual([]);
+    // Chương trình tạm dừng (mặc định của publicConfig): chỉ được hỏi số yêu cầu đang mở bằng endpoint nhẹ (use-recycle-open-requests.ts).
+    expect(api.calls.map((c) => c.path).filter((p) => p.startsWith('/waste/') && p !== '/waste/me/open-count')).toEqual([]);
     expect(api.unmocked.filter((u) => u.includes(' /waste/'))).toEqual([]);
   });
 

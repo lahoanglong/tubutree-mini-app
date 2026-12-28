@@ -1,7 +1,7 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/product-thumb.tsx
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LeafGlyph } from './product-image';
 import { useSizedImage } from '@/lib/image-src';
 
@@ -15,6 +15,16 @@ export interface ProductThumbProps {
  * Ảnh sản phẩm dạng ô vuông cho dòng hàng (giỏ, thanh toán, vòng Story). Sản phẩm chưa có ảnh (hay gặp với hàng Pancake chưa có
  * thumbnail) hoặc ảnh tải lỗi (kể cả lỗi trước khi React hydrate ở SSR) hiện lá xanh thay cho icon ảnh vỡ kèm chữ alt.
  */
+/** Khung dòng món dùng chung: ảnh 64px bên trái, nội dung bên phải chiếm hết bề ngang còn lại. Đặt trong một hàng flex. */
+export function ThumbLine({ src, className, children }: { src?: string | null; className?: string; children: ReactNode }) {
+  return (
+    <>
+      <ProductThumb src={src ?? null} alt="" />
+      <div className={className}>{children}</div>
+    </>
+  );
+}
+
 export function ProductThumb({ src, alt, size = 64 }: ProductThumbProps) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
@@ -57,6 +67,18 @@ export function ProductThumb({ src, alt, size = 64 }: ProductThumbProps) {
       ) : (
         <LeafGlyph size={Math.round(size * 0.5)} />
       )}
+    </div>
+  );
+}
+
+/** Một hàng ảnh món để xem, không bấm được; tên món đọc qua `alt`. */
+export function ProductThumbRow({ items, size = 76, testId }: { items: readonly { id: string; name: string; src: string }[]; size?: number; testId?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div data-testid={testId} style={{ display: 'flex', gap: 'var(--space-inline-sm)', overflow: 'hidden' }}>
+      {items.map((t) => (
+        <ProductThumb key={t.id} src={t.src} alt={t.name} size={size} />
+      ))}
     </div>
   );
 }

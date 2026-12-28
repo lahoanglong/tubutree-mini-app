@@ -176,7 +176,8 @@ describe('/mua-chung — máy chủ từ chối tham gia 400/404/409/422: tải 
     await flush(8);
     expect(gets('/group-buy/inv')).toBe(2);
     expect(gets('/group-buy')).toBe(2);
-    expect(btn(c, 'Nhóm đã đủ người')!.disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã đủ người');
+    expect(btn(c, JOIN)).toBeUndefined();
   });
 
   describe('làm mới không bao giờ về: nhả khoá sau 4 giây', () => {
@@ -263,23 +264,20 @@ describe('/mua-chung — lỗi không nói gì về nhóm: báo lỗi, không t�
 describe('/mua-chung — nhóm OPEN quá hạn mà cron 15 phút chưa đóng (API vẫn trả OPEN)', () => {
   const PAST = () => new Date(Date.now() - 60_000).toISOString();
 
-  it('nhóm được mời qua liên kết: ghi "Nhóm đã hết hạn", nút bị khoá, không gửi yêu cầu tham gia', async () => {
+  it('nhóm được mời qua liên kết: ghi "Nhóm đã hết hạn", không có nút tham gia, không gửi yêu cầu', async () => {
     h.list = script([]);
     h.one = script(GROUP('late', { expiresAt: PAST() }));
     const c = await mount('late');
-    const closed = btn(c, 'Nhóm đã hết hạn')!;
-    expect(closed.disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
     expect(c.textContent).toContain('2/5 người · đã hết hạn');
     expect(btn(c, /^Tham gia mua chung/)).toBeUndefined();
-    click(closed);
-    await flush(2);
     expect(posts()).toBe(0);
   });
 
   it('thành viên của nhóm quá hạn: không còn nút "Mời bạn bè" (mời vào nhóm không tham gia được nữa)', async () => {
     h.list = script([GROUP('mine', { joined: true, isOwner: true, expiresAt: PAST() })]);
     const c = await mount();
-    expect(btn(c, 'Nhóm đã hết hạn')!.disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
     expect(btn(c, 'Mời bạn bè')).toBeUndefined();
     expect(c.textContent).not.toContain('Bạn đã ở trong nhóm');
   });
@@ -290,7 +288,7 @@ describe('/mua-chung — nhóm OPEN quá hạn mà cron 15 phút chưa đóng (A
     try {
       h.list = script([GROUP('edge', { expiresAt: new Date(now).toISOString() })]);
       const c = await mount();
-      expect(btn(c, 'Nhóm đã hết hạn')!.disabled).toBe(true);
+      expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
       expect(btn(c, /^Tham gia mua chung/)).toBeUndefined();
     } finally {
       clock.mockRestore();
@@ -313,7 +311,7 @@ describe('/mua-chung — nhóm OPEN quá hạn mà cron 15 phút chưa đóng (A
     syncServerClock(new Date(Date.now() + 10 * 60_000).toISOString());
     h.list = script([GROUP('skew', { expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() })]);
     const c = await mount();
-    expect(btn(c, 'Nhóm đã hết hạn')!.disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
     expect(c.textContent).toContain('2/5 người · đã hết hạn');
   });
 

@@ -50,10 +50,9 @@ describe('lveb-parser', () => {
 describe('crawlLveb + planLvebProducts', () => {
   const pages: Record<string, string> = {
     'https://lavieestbelle.vn/': '<a href=/collections/bo-hoa title="Bó hoa">',
-    'https://lavieestbelle.vn/collections/bo-hoa': CARD('rose', 'Rose', '1.000.000 &#x20AB;'),
-    // Trang 2 trả gộp trang 1 + thẻ mới; trang 3 không thêm gì thì dừng.
-    'https://lavieestbelle.vn/collections/bo-hoa?page=2': CARD('rose', 'Rose', '1.000.000 &#x20AB;') + CARD('noimg', 'NoImg', '1.000.000 &#x20AB;'),
-    'https://lavieestbelle.vn/collections/bo-hoa?page=3': CARD('rose', 'Rose', '1.000.000 &#x20AB;') + CARD('noimg', 'NoImg', '1.000.000 &#x20AB;'),
+    'https://lavieestbelle.vn/collections/bo-hoa': "<script>var totalitem='2';</script>" + CARD('rose', 'Rose', '1.000.000 &#x20AB;'),
+    // Trang 2 trả gộp trang 1 + thẻ mới; đủ số món trang khai thì dừng, không gọi trang 3.
+    'https://lavieestbelle.vn/collections/bo-hoa?page=2': "<script>var totalitem='2';</script>" + CARD('rose', 'Rose', '1.000.000 &#x20AB;') + CARD('noimg', 'NoImg', '1.000.000 &#x20AB;'),
     'https://lavieestbelle.vn/products/rose': PRODUCT_PAGE('Rose', '1000000'),
     'https://lavieestbelle.vn/products/noimg': PRODUCT_PAGE('NoImg', '500000').replace(/<img[^>]*>/g, '').replace('"image":"/media/images/products/102026/main.jpg",', ''),
   };

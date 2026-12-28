@@ -25,17 +25,17 @@ import { useCheckIn } from '@/lib/use-check-in';
  * design-tokens): thẻ cây mai hái lộc và dây đèn lồng ở mép dưới header điện thoại. Chunk riêng, chỉ tải khi `theme.seasonal` là "tet"
  * (home-season-slot.tsx, `next/dynamic` không dựng ở server).
  */
-export default function TetHome() {
+export default function TetHome({ tetPageOpen }: { tetPageOpen?: boolean }) {
   return (
     <>
-      <TetHomeHero />
+      <TetHomeHero tetPageOpen={tetPageOpen} />
       <LanternGarland />
     </>
   );
 }
 
 /** Thẻ "Cây Mai Tubu Tree Hái Lộc": chạm cây hay nút → mai rung, cánh mai rơi → bao lì xì rơi → "Mở lì xì" = điểm danh ngày (một lần mỗi ngày). */
-export function TetHomeHero() {
+export function TetHomeHero({ tetPageOpen }: { tetPageOpen?: boolean }) {
   const authPhase = useAuthPhase();
   const authed = authPhase === 'authenticated';
   const restoring = authPhase === 'loading';
@@ -156,16 +156,16 @@ export function TetHomeHero() {
           )}
         </div>
       </div>
-      <SeasonRowLink line={row.line} cta={row.cta} kind={row.kind} />
+      <SeasonRowLink line={row.line} cta={row.cta} kind={row.kind} tetPageOpen={tetPageOpen} />
       {burst > 0 && <PetalBurst key={burst} />}
     </section>
   );
 }
 
-/** Hàng dưới: "Còn N ngày đến Tết" / lời chúc mùng 1–3 / "Quà Tết xanh", cả hàng là một liên kết 44px tới Bộ quà tặng. */
-function SeasonRowLink({ line, cta, kind }: { line: string; cta: string; kind: string }) {
+/** Hàng dưới: "Còn N ngày đến Tết" / lời chúc mùng 1–3 / "Quà Tết xanh", cả hàng là một liên kết 44px tới trang quà Tết, trang đó tắt thì tới Bộ quà tặng. */
+function SeasonRowLink({ line, cta, kind, tetPageOpen }: { line: string; cta: string; kind: string; tetPageOpen?: boolean }) {
   return (
-    <Link href={liveRoute('/gift-combos', 'web')} className="tubu-tet-season-row" data-testid="tet-season-row" data-kind={kind}>
+    <Link href={tetPageOpen ? '/tet' : liveRoute('/gift-combos', 'web')} className="tubu-tet-season-row" data-testid="tet-season-row" data-kind={kind}>
       <span className="tubu-tet-season-row-line">{line}</span>
       <span className="tubu-tet-season-row-cta">
         {cta}

@@ -6,7 +6,7 @@ import { clipQuery, clipsFeedQuery } from '@tubutree/app-core/queries/clips';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '../services/core-http';
 import { useSmartNavigate } from '../lib/smart-nav';
-import { getLoadErrorMessage } from '../services/api';
+import { getLoadErrorMessage, isNotFoundError } from '../services/api';
 import { ClipSlide } from '../components/clips/clip-slide';
 import { HomeQuickAddProvider } from '../components/home/home-quick-add';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
@@ -109,6 +109,8 @@ export default function ClipsPage() {
       <div className="tubu-guide-main">
         {feedQ.isError ? (
           <ErrorState message={getLoadErrorMessage(feedQ.error)} onRetry={() => feedQ.refetch()} retrying={feedQ.isFetching} />
+        ) : isNotFoundError(firstQ.error) ? (
+          <EmptyState art="search" heading={fillCopy('clip.goneTitle')} body={fillCopy('clip.goneBody')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => goSmart('/browse')} />
         ) : (
           <EmptyState art="leaf" heading={fillCopy('clip.empty')} body={fillCopy('clip.emptyBody')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => goSmart('/browse')} />
         )}

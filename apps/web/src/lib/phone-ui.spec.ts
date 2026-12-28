@@ -34,4 +34,8 @@ describe('mini.css khớp luật nút của Mini (G6 #25 #26 #27)', () => {
     const r = rule('.tubu-btn.zaui-btn.zaui-btn-secondary[disabled]');
     expect(r).toContain('var(--color-action-secondary-bg-disabled)');
   });
+  it('nút phụ có viền màu nút chính để nhìn ra là nút, đang tắt thì không', () => {
+    expect(rule('\n.tubu-btn.zaui-btn-secondary')).toContain('box-shadow: inset 0 0 0 1px var(--color-action-primary-bg)');
+    expect(rule('.tubu-btn.zaui-btn.zaui-btn-secondary[disabled]')).toMatch(/box-shadow:\s*none/);
+  });
 });

@@ -9,6 +9,8 @@ import { communityEventsQuery, eventPostsQuery, feedCategoriesQuery } from '@tub
 import { PostCard } from '@/components/community/post-card';
 import { PostComposer } from '@/components/community/post-composer';
 import { safeMediaUrl } from '@/components/community/post-parts';
+import { EmptyState } from '@/components/empty-state';
+import { EmptyState as MiniEmptyState } from '@/components/mini/empty-state';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -68,15 +70,6 @@ function CardSkeletons({ height, columns = true }: { height: number; columns?: b
   );
 }
 
-function EmptyCard({ heading, body }: { heading: string; body?: string }) {
-  return (
-    <section className={`${ui.card} p-8 text-center`}>
-      <h2 className="font-display text-base font-semibold text-stone-900">{heading}</h2>
-      {body && <p className="mx-auto mt-1 max-w-sm text-sm text-stone-600">{body}</p>}
-    </section>
-  );
-}
-
 /** Hạn kết thúc + thưởng + nhãn đã kết thúc, dùng chung cho thẻ danh sách và trang chi tiết. */
 function EventMeta({ event, rewardPrefix }: { event: CommunityEvent; rewardPrefix?: string }) {
   return (
@@ -103,7 +96,7 @@ function Cover({ url }: { url: string | null }) {
 function EventsList({ eventsQ, onSelect }: { eventsQ: UseQueryResult<CommunityEvent[]>; onSelect: (e: CommunityEvent) => void }) {
   if (eventsQ.isLoading) return <CardSkeletons height={140} />;
   if (eventsQ.isError && !eventsQ.data) return <ErrorState message={errorText(eventsQ.error)} onRetry={() => eventsQ.refetch()} />;
-  if (!eventsQ.data || eventsQ.data.length === 0) return <EmptyCard heading="Chưa có sự kiện nào" />;
+  if (!eventsQ.data || eventsQ.data.length === 0) return <EmptyState title="Chưa có sự kiện nào" actionHref="/cong-dong" actionLabel="Về Cộng đồng" />;
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {eventsQ.data.map((event) => (
@@ -174,7 +167,12 @@ function EventEntries({
       ) : entriesQ.isError ? (
         <ErrorState message={errorText(entriesQ.error)} onRetry={() => entriesQ.refetch()} />
       ) : entries.length === 0 ? (
-        <EmptyCard heading="Chưa có bài viết nào" body="Hãy là người đầu tiên chia sẻ hoặc đặt câu hỏi!" />
+        // Sự kiện còn hạn đã có nút "Đăng bài dự thi" ở trên; chỉ khi đã kết thúc mới cần lối đi khác.
+        ended ? (
+          <EmptyState title="Chưa có bài dự thi nào" actionHref="/cong-dong" actionLabel="Về Cộng đồng" />
+        ) : (
+          <MiniEmptyState variant="inline" art="leaf" heading="Chưa có bài dự thi nào" />
+        )
       ) : (
         <>
           <div className="grid gap-3 md:grid-cols-2">

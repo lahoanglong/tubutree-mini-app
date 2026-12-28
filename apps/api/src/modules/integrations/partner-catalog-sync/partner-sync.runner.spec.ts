@@ -4,7 +4,8 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 import type { SystemConfigService } from '../../system-config/system-config.service';
 import { PartnerSyncAdminController } from './partner-sync.admin.controller';
 import { PartnerSyncRunner } from './partner-sync.runner';
-import { PartnerSyncError, type PartnerSyncReport } from './partner-sync.service';
+import { planPartnerSync, type PartnerFeed } from './partner-sync.plan';
+import { PartnerSyncError, toReport, type PartnerSyncReport } from './partner-sync.service';
 
 const report = (over: Partial<PartnerSyncReport> = {}): PartnerSyncReport => ({
   source: 'chodeli',
@@ -60,6 +61,27 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     expect(alert).toHaveBeenCalledWith('chodeli', expect.stringContaining('đọc chưa trọn'));
   });
 
+  it('nguồn chưa trọn: tin báo nêu đúng trang lỗi và lý do', async () => {
+    const errors = [
+      { url: 'https://lavieestbelle.vn/collections/bo-hoa', reason: 'HTTP 503' },
+      { url: 'https://lavieestbelle.vn/collections/nen', reason: 'đọc được 2/57 món' },
+    ];
+    const run = jest.fn().mockResolvedValue(report({ source: 'lveb', priceOnly: true, feed: { items: 10, complete: false, errors, errorCount: 7 }, halted: ['FEED_INCOMPLETE'] }));
+    const { runner, alert } = runnerWith(true, run);
+    await runner.daily('lveb');
+    expect(alert).toHaveBeenCalledWith('lveb', 'nguồn đọc chưa trọn (/collections/bo-hoa: HTTP 503, và 6 trang khác) nên có món chưa được khớp giá');
+  });
+
+  it('ảnh ERP không gửi: chỉ báo khi có món mới, và để sau cảnh báo khác; số cũ không báo lại mỗi tối', async () => {
+    const planned = { ...report().planned, photoBlocked: 81 };
+    const quiet = runnerWith(true, jest.fn().mockResolvedValue(report({ priceOnly: true, planned: { ...planned, photoNew: 0 } })));
+    await quiet.runner.daily('chodeli');
+    expect(quiet.alert).not.toHaveBeenCalled();
+    const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report({ priceOnly: true, planned: { ...planned, photoNew: 3, reject: 2 } })));
+    await runner.daily('chodeli');
+    expect(alert).toHaveBeenCalledWith('chodeli', expect.stringMatching(/^2 dòng giữ nguyên.*; thêm 3 món ERP không gửi ảnh/));
+  });
+
   it('LVEB dừng vì đổi giá hàng loạt: báo số món', async () => {
     const run = jest.fn().mockResolvedValue(report({ source: 'lveb', halted: ['TOO_MANY_PRICES'], planned: { ...report().planned, priceBlocked: 37 } }));
     const { runner, alert } = runnerWith(true, run);
@@ -111,6 +133,24 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report()));
     await runner.daily('chodeli');
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('toReport: trang nguồn lỗi', () => {
+  const build = (errors?: PartnerFeed['errors']) => {
+    const feed: PartnerFeed = { items: [], complete: false, rejected: [], unreadable: [], errors };
+    return toReport('lveb', 'dry-run', feed, planPartnerSync(feed, [], { source: 'lveb', priceOnly: true, stockLevel: 50, takenSkus: new Set() })).feed;
+  };
+
+  it('lưu 10 trang đầu, cắt lý do dài, giữ tổng số', () => {
+    const f = build(Array.from({ length: 12 }, (_, i) => ({ url: `https://lavieestbelle.vn/collections/c${i}`, reason: 'x'.repeat(300) })));
+    expect(f.errors).toHaveLength(10);
+    expect(f.errors![0]).toEqual({ url: 'https://lavieestbelle.vn/collections/c0', reason: 'x'.repeat(120) });
+    expect(f.errorCount).toBe(12);
+  });
+
+  it('không có trang lỗi: báo cáo không thêm trường', () => {
+    for (const f of [build(), build([])]) expect(Object.keys(f)).not.toEqual(expect.arrayContaining(['errors']));
   });
 });
 
@@ -182,6 +222,8 @@ describe('PartnerSyncAdminController', () => {
     expect(start).toHaveBeenLastCalledWith('lveb', { apply: false, confirmRunId: undefined }, 'admin-1');
     await c.run('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001' }, user);
     expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001' }, 'admin-1');
+    await c.run('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001', clearPhotos: true }, user);
+    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001', clearPhotos: true }, 'admin-1');
     await expect(c.run('chodeli', { apply: true }, user)).resolves.toEqual({ runId: 'r1' });
     expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: undefined }, 'admin-1');
   });

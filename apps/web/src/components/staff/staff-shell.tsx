@@ -32,8 +32,8 @@ export const staffLayout = {
 } as const;
 
 /**
- * Khung chung của màn nhân sự: mỗi nhánh render có đúng một h1. `wide` (Ca làm, Lương) nới khung từ lg lên bề rộng chuẩn của web
- * (`PAGE_WIDE`, 1200px) để đủ chỗ cho hai cột; không đặt thì giữ 1024px như cũ (màn Chủ thương hiệu dùng chung khung này).
+ * Khung chung của màn nhân sự: mỗi nhánh render có đúng một h1. `wide` (Ca làm, Lương, Chủ thương hiệu) nới khung từ lg lên bề rộng chuẩn của web
+ * (`PAGE_WIDE`, 1200px); không đặt thì giữ 1024px.
  */
 export function StaffShell({ title, wide = false, children }: { title: string; wide?: boolean; children: React.ReactNode }) {
   return (

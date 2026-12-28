@@ -270,7 +270,7 @@ export class DealerService {
     // Mini App hiện theo đúng thứ tự trả về; không sắp thì Postgres trả tuỳ ý và các dòng đổi chỗ giữa các lần tải.
     const variations = await this.prisma.variation.findMany({
       where: { AND: [SELLABLE_PANCAKE_VARIATION_WHERE, TUBU_OWNED_VARIATION_WHERE] },
-      include: { product: { select: { name: true, brand: true } } },
+      include: { product: { select: { name: true, brand: true, thumbnail: true } } },
       orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
     });
     return variations.map((v) => {
@@ -280,6 +280,7 @@ export class DealerService {
         sku: v.sku,
         product: v.product.name,
         brand: v.product.brand,
+        thumbnail: v.product.thumbnail ?? null,
         variation: v.name,
         retailPrice: v.retailPrice,
         dealerPrice,

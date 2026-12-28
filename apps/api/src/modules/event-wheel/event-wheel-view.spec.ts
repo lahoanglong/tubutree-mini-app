@@ -39,6 +39,11 @@ describe('phần hiển thị của vòng quay sự kiện', () => {
       for (const c of colors) expect(contrastWithWhite(c)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('thanh tiến độ: 8/3, 20/10 màu hồng, "Khác" màu xanh Tubu Tree', () => {
+    expect(WHEEL_THEMES.womens_day![1]).toBe('#be185d');
+    expect(WHEEL_THEMES.custom![1]).toBe('#245e3e');
+  });
+
   it.each([2, 3, 5, 7, 8])('%i múi: góc giữa từng múi chia đều từ 12 giờ', (n) => {
     expect(wheelSlices(n).map((s) => s.angle)).toEqual(
       Array.from({ length: n }, (_, i) => (i + 0.5) * (360 / n)),
@@ -83,6 +88,12 @@ describe('phần hiển thị của vòng quay sự kiện', () => {
     expect(missionButton(m)).toEqual({ kind: 'open', label: 'Mở & Follow' });
     expect(missionButton({ ...m, waitMs: 3200 })).toEqual({ kind: 'claim', label: 'Nhận +1 lượt' });
     expect(missionButton({ ...m, done: 1, waitMs: 0 })).toEqual({ kind: 'done', label: 'Đã nhận' });
+  });
+
+  it('Google Maps: lượt tính cho việc mở trang, nút không mời theo dõi hay đánh giá', () => {
+    const m = mission('FOLLOW_GOOGLEMAPS_TUBUTREE');
+    expect(missionButton(m)).toEqual({ kind: 'open', label: 'Ghé xem' });
+    expect(missionButton({ ...m, waitMs: 0 })).toEqual({ kind: 'claim', label: 'Nhận +1 lượt' });
   });
 
   it('nhiệm vụ trong app: chưa xong thì dẫn tới chỗ làm, xong thì nhận', () => {

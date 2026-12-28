@@ -32,6 +32,22 @@ async function placeWith(button: 'Trả trước' | 'Ghi công nợ', order: Rec
   return mounted.container.textContent ?? '';
 }
 
+describe('PriceTab: dòng món có ảnh', () => {
+  it('ảnh bên trái, tên 2 dòng, giữ mã SKU, nút số lượng ở hàng giá', async () => {
+    const { fn } = mockFetch({ '/dealer/pricelist': { body: [{ ...ROW, thumbnail: 'https://img/a.jpg' }] }, '/dealer/templates': { body: [] } });
+    vi.stubGlobal('fetch', fn);
+    mounted = render(<PriceTab creditLimit={50_000_000} debt={0} />);
+    await flush();
+    const li = mounted.container.querySelector('li')!;
+    expect(li.querySelector('img')).not.toBeNull();
+    expect(li.textContent).toContain('S1');
+    const foot = li.querySelector('[data-testid="dealer-row-foot"]')!;
+    expect(foot.querySelector('[aria-label^="Tăng số lượng"]')).not.toBeNull();
+    expect(foot.textContent).toContain('80.000');
+    expect(foot.textContent).not.toContain('Phân A');
+  });
+});
+
 describe('PriceTab: đơn của lần đặt trước trả lại do cùng Idempotency-Key', () => {
   it('bấm Ghi công nợ mà đơn trả về còn chờ chuyển khoản: báo hình thức Trả trước và mở trang chuyển khoản', async () => {
     const text = await placeWith('Ghi công nợ', { code: 'TUBU6', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', items: [{ variationId: 'v1', quantity: 1, backorderedQty: 0 }] });
@@ -86,7 +102,7 @@ describe('PriceTab: dòng phân loại của từng mặt hàng', () => {
     mounted = render(<PriceTab creditLimit={50_000_000} debt={0} />);
     await flush();
     const c = mounted.container;
-    const variationLines = Array.from(c.querySelectorAll('div')).filter((d) => d.className.includes('font-[700]'));
+    const variationLines = Array.from(c.querySelectorAll('span')).filter((d) => d.className.includes('font-[700]'));
     return { text: c.textContent ?? '', variationLines, qtyLabel: c.querySelector('[aria-label^="Tăng số lượng"]')?.getAttribute('aria-label') ?? '' };
   }
 

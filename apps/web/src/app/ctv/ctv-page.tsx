@@ -20,6 +20,7 @@ import {
   affiliateTaxStatementQuery,
 } from '@tubutree/app-core/queries/affiliate';
 import { academyCoursesQuery } from '@tubutree/app-core/queries/academy';
+import { meQuery } from '@tubutree/app-core/queries/account';
 import { walletQuery } from '@tubutree/app-core/queries/wallet';
 import { affiliateNextCursor, commissionPendingNote, CTV_TAB_KEYS, CTV_TABS, ctvHeadline, ctvHeroAmount, hasFirstOrder, heroShowsWalletBalance, isAutoWalletTransfer, isTransferRefreshing, lockTransferUntil, needsTaxIdForAutoTransfer, subscribeTransferRefreshing, transferBlockedText, transferHeroNote } from '@tubutree/app-core/ctv-dashboard';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -41,7 +42,7 @@ import { invalidateBalances } from '@/lib/balances';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
-import { phoneCaption, phoneFlatCard, phoneSecondary, phoneSectionTitle } from '@/lib/phone-ui';
+import { phoneCaption, phoneFlatCard, phoneSecondary } from '@/lib/phone-ui';
 import { SessionUnavailable } from '@/components/login-required';
 import { Badge } from '@/components/ui/badge';
 import { Sheet } from '@/components/ui/sheet';
@@ -72,6 +73,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_NARROW, PAGE_WIDE } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
+import { needsPhoneForPlay } from '@/lib/play-account';
 import { settleWithin } from '@/lib/settle-within';
 
 const TITLE = 'Cộng tác viên';
@@ -119,6 +121,7 @@ function Shell({
 const CtvOrderSheet = dynamic(() => import('@/components/affiliate/ctv-order-sheet').then((m) => m.CtvOrderSheet), { ssr: false });
 const TransferSheet = dynamic(() => import('@/components/affiliate/transfer-sheet').then((m) => m.TransferSheet), { ssr: false });
 const StorefrontShareSheet = dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.StorefrontShareSheet), { ssr: false });
+const NeedZaloCard = dynamic(() => import('@/components/event-wheel/need-zalo-card').then((m) => m.NeedZaloCard), { ssr: false });
 const LinkPosterSheet = dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.LinkPosterSheet), { ssr: false });
 
 /**
@@ -180,6 +183,9 @@ function CannotRegister({ otpOnly }: { otpOnly: boolean }) {
 
 function RegisterGate() {
   const qc = useQueryClient();
+  // Tài khoản Email chưa nối Zalo bị API từ chối đăng ký: đưa nút nối Zalo thay cho form gửi đi chỉ nhận lỗi.
+  const profile = useQuery(meQuery(coreHttp)).data;
+  const needsZalo = !!profile?.zaloId?.startsWith('email_') && needsPhoneForPlay(profile);
   const [agreed, setAgreed] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   // `disabled={isPending}` chỉ có hiệu lực sau lần render kế: hai cú bấm trong cùng khung hình vẫn gọi mutate hai lần.
@@ -230,6 +236,9 @@ function RegisterGate() {
         <p className="mt-1.5 text-sm">Chia sẻ sản phẩm sống xanh bạn yêu thích — nhận hoa hồng cho mỗi đơn thành công.</p>
       </section>
 
+      {/* Trước danh sách lợi ích: từ Zalo quay về, trang mở ở đầu nên lời báo phải nằm trong màn đầu. */}
+      {needsZalo && <NeedZaloCard returnTo="/ctv" text="Cộng tác viên cần có tài khoản Zalo để nhận hoa hồng. Bạn nối Zalo một lần rồi đăng ký nhé." />}
+
       <ul className="mt-4 space-y-3">
         {benefits.map(({ Icon, text }) => (
           <li key={text} className={`${ui.card} ${phoneFlatCard} flex items-center gap-3 p-4`}>
@@ -241,6 +250,8 @@ function RegisterGate() {
         ))}
       </ul>
 
+      {!needsZalo && (
+      <>
       <section aria-label={CTV_TERMS.heading} className={`${ui.card} ${phoneFlatCard} mt-4 p-4`}>
         <h2 className="text-sm font-semibold text-stone-900">{CTV_TERMS.heading}</h2>
         <ul className="mt-2 space-y-1.5 pl-[18px]">
@@ -272,6 +283,8 @@ function RegisterGate() {
         {reg.isPending ? 'Đang đăng ký…' : 'Đăng ký miễn phí ngay'}
       </button>
       {!agreed && <p className="mt-1.5 text-center text-xs text-stone-600">{CTV_TERMS.mustAgree}</p>}
+      </>
+      )}
     </div>
   );
 }
@@ -280,7 +293,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   return (
     <section aria-label={title} className={`${ui.card} ${phoneFlatCard} p-4`}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className={`${ui.sectionTitle} ${phoneSectionTitle}`}>{title}</h2>
+        <h2 className={ui.blockTitle}>{title}</h2>
         {action}
       </div>
       {children}
@@ -553,8 +566,8 @@ function Dashboard() {
               <div className="text-sm max-md:leading-[var(--type-body-sm-lh)] max-md:opacity-[0.85]">{hero.label}</div>
             </div>
             <div className="mt-1 font-display text-3xl font-semibold tabular-nums max-md:text-[length:var(--type-display-lg-size)] max-md:leading-10">{formatVnd(hero.amount)}</div>
-            <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>Đang chờ: {formatVnd(head.pending)} · {commissionPendingNote(autoTransfer)}</div>
-            {head.big > 0 && <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>{transferHeroNote(autoTransfer, needsTaxId)}</div>}
+            <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>Đang chờ: {formatVnd(head.pending)}{tab === 'overview' && ` · ${commissionPendingNote(autoTransfer)}`}</div>
+            {head.big > 0 && transferHeroNote(autoTransfer, needsTaxId) && <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>{transferHeroNote(autoTransfer, needsTaxId)}</div>}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
               <MiniStat label="Tạm tính tháng này" value={formatVnd(head.monthEstimate)} />
               <MiniStat label="Lượt bấm" value={String(d?.totalClicks ?? 0)} />
@@ -581,7 +594,7 @@ function Dashboard() {
           <>
             {d && !hasFirstOrder(d) && (
               <section aria-label="Việc đầu tiên" className={`${ui.card} ${phoneFlatCard} p-4`}>
-                <h2 className={`${ui.sectionTitle} ${phoneSectionTitle}`}>Việc đầu tiên</h2>
+                <h2 className={ui.blockTitle}>Việc đầu tiên</h2>
                 <p className={`mb-1 mt-0.5 text-xs text-stone-700 ${phoneCaption}`}>Làm lần lượt để có đơn đầu tiên. Thẻ này tự ẩn khi bạn có đơn.</p>
                 <ul>
                   {firstSteps.map((step, i) => {

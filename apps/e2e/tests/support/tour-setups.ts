@@ -141,6 +141,7 @@ export const SETUPS: Record<string, (api: MockApi) => void> = {
   '/eco-quiz': (api) => mockMatcherOn(api),
   // Cờ b2b.gifting_enabled bật: chụp bảng chiết khấu + form, không phải màn 404.
   '/corporate-gifts': (api) => {
+    api.get('/bundles/gift-landing', { combos: [], freeshipThreshold: null, giftTrialMinOrder: null });
     api.get('/config/public', publicConfig({ b2bGifting: { tiers: [{ minQty: 20, discountPct: 5 }, { minQty: 50, discountPct: 8 }, { minQty: 100, discountPct: 12 }, { minQty: 300, discountPct: 15 }] } } as never));
   },
   '/checkout': (api) => {

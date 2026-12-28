@@ -32,9 +32,28 @@ beforeEach(() => {
 });
 
 describe('Quà 0đ ở giỏ và thanh toán (Mini App)', () => {
-  it('giỏ dưới 199k: dòng quà 0đ, câu mua thêm, ba gợi ý một chạm', async () => {
+  it('thẻ quà cùng kiểu thẻ "Quà tặng": có ảnh, nhãn Quà vòng quay, giá gốc gạch, 0đ, x1; Bỏ quà gỡ ngay, không mở tấm chọn', async () => {
+    m.get.mockResolvedValue({ gift: { ...gift, imageUrl: 'https://cdn.example.vn/ly-tre.jpg', listPrice: 45_000 }, suggestions: [] });
     show({ cart: true, subtotal: 150_000 });
-    expect(await screen.findByText('Quà tặng sự kiện · 0đ · số lượng 1')).toBeInTheDocument();
+    const card = await screen.findByTestId('event-gift-row');
+    expect(card).toHaveClass('tubu-gift-card');
+    for (const text of ['Quà vòng quay', 'Ly tre Pineboo', '45.000', '0đ', 'x1']) expect(card).toHaveTextContent(text);
+    expect(card.querySelector('img')).toHaveAttribute('src', expect.stringContaining('ly-tre.jpg'));
+    expect(screen.getByRole('button', { name: 'Bỏ quà' })).not.toHaveAttribute('aria-haspopup');
+  });
+
+  it('chạm "Bỏ quà" hai lần khi máy chủ chưa trả lời: chỉ gửi một lệnh', async () => {
+    m.post.mockReturnValue(new Promise(() => undefined));
+    show({ cart: true, subtotal: 150_000 });
+    const drop = await screen.findByRole('button', { name: 'Bỏ quà' });
+    await act(async () => fireEvent.click(drop));
+    await act(async () => fireEvent.click(drop));
+    expect(m.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('giỏ dưới 199k: thẻ quà, câu mua thêm, ba gợi ý một chạm', async () => {
+    show({ cart: true, subtotal: 150_000 });
+    expect(await screen.findByText('Quà vòng quay')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/Mua thêm 49\.000.* để được miễn phí giao/);
     const add = screen.getAllByRole('button', { name: 'Thêm' });
     expect(add).toHaveLength(3);

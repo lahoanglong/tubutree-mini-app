@@ -48,6 +48,9 @@ export const BOOT_COPY = {
   'rank.basis': 'Theo lượt bán 30 ngày qua',
   'rank.basisAll': 'Theo tổng lượt bán',
   'rank.tabAll': 'Tất cả',
+  // Kệ can 10L và Refill
+  'shelf.refillTitle': 'Can 10L và Refill',
+  'shelf.perLitre': '≈ {price} / lít',
   // Nhãn, tồn kho, số liệu shop
   'stock.discontinued': 'Ngừng bán',
   'stats.followers': 'Theo dõi',

@@ -9,7 +9,7 @@ import { initialRoundState, roundReducer, submitDelayMs } from '@tubutree/app-co
 import { countsForWeeklyRun, recordWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
 import { useLoginWithNotice } from '../../ui/auth-gate';
 import { Button } from '../../ui/button';
-import { EmptyState } from '../../ui/empty-state';
+import { EmptyState, ErrorState } from '../../ui/empty-state';
 import { PageHeader } from '../../ui/page-header';
 import { Heading, Text } from '../../ui/text';
 import { useAuthPhase } from '../../../hooks/use-auth-phase';
@@ -227,15 +227,14 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
   } else {
     const view = miniFailureView(state.failure ?? 'network', state.failedStep ?? 'start');
     const act = { retry: () => dispatch({ type: 'retry', now: Date.now() }), new: start, back, login: () => void login() }[view.action];
-    const label = { retry: 'error.retry', new: 'error.newRound', back: 'result.done', login: 'result.login' } as const;
+    const label = { new: 'error.newRound', back: 'result.done', login: 'result.login' } as const;
     body = (
-      <div className="tubu-mg-panel" role="alert" data-testid="mini-error">
-        <Text variant="body-md" as="p">
-          {view.message}
-        </Text>
-        <Button fullWidth size="lg" onPress={act}>
-          {gameCopy(label[view.action])}
-        </Button>
+      <div role="alert" data-testid="mini-error">
+        {(state.failure ?? 'network') === 'network' || state.failure === 'too_fast' ? (
+          <ErrorState variant="inline" title={state.failedStep === 'submit' ? 'Chưa gửi được' : undefined} message={view.message} onRetry={act} />
+        ) : (
+          view.action !== 'retry' && <EmptyState art="leaf" heading={view.message} ctaLabel={gameCopy(label[view.action])} onCta={act} />
+        )}
       </div>
     );
   }

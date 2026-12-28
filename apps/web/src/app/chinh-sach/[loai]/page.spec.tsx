@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
+import { FOOTER_POLICY_LINKS, LEGAL_SLUGS } from '@/lib/legal';
 import LegalPage, { generateMetadata } from './page';
 
 let mounted: Rendered[] = [];
@@ -92,12 +93,10 @@ describe('/chinh-sach/[loai] (D5-01)', () => {
     expect(c.textContent).not.toContain('[Tên công ty]');
   });
 
-  it('có điều hướng sang bảy trang chính sách còn lại (không có liên kết tới chính trang đang xem)', async () => {
+  it('cuối bài không thêm khối link chính sách gần trùng: chân trang đã có đủ mọi trang', async () => {
     const c = await mount('bao-mat');
-    const nav = c.querySelector('nav[aria-label="Các chính sách khác"]')!;
-    const hrefs = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/chinh-sach/dieu-khoan', '/chinh-sach/doi-tra', '/chinh-sach/van-chuyen', '/chinh-sach/thanh-toan', '/chinh-sach/gia', '/chinh-sach/khieu-nai', '/chinh-sach/dieu-kien-cung-cap']);
-    for (const a of Array.from(nav.querySelectorAll('a'))) expect(a.className).toContain('min-h-11');
+    expect(c.querySelector('nav[aria-label="Các chính sách khác"]')).toBeNull();
+    for (const slug of LEGAL_SLUGS) expect(FOOTER_POLICY_LINKS.some((l) => l.slug === slug), slug).toBe(true);
   });
 
   it('đúng một h1, heading không nhảy cấp, với cả năm bản nháp', async () => {

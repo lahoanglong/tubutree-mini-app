@@ -173,6 +173,20 @@ describe('giỏ: quà tạm hết thay vì biến mất', () => {
     expect((await s.suggestions())[0]!.imageUrl).toBe('https://cdn/sp.jpg');
   });
 
+  it('món chỉ có ảnh tải thẳng (base64): quà trong giỏ vẫn có ảnh qua đường ảnh công khai, kèm giá đang bán để gạch', async () => {
+    const product = { id: 'p1', name: 'Nước giặt', slug: 'ng', thumbnail: '/public-image/product/p1/0?v=0123456789abcdef', images: ['data:image/png;base64,iVBORw0KGgo='] };
+    const v = { id: 'v1', name: 'Mặc định', retailPrice: 328_000, salePrice: 285_000, stock: 2, imageUrl: 'https://cdn/da-go.jpg', product };
+    const s = new EventWheelGiftService(
+      {
+        seasonalEventGiftClaim: { findFirst: async () => claim },
+        variation: { findFirst: async () => v, findMany: async () => [] },
+        seasonalEvent: { findUnique: async () => ({ freeshipThresholdVnd: 199_000, themeKey: 'christmas' }) },
+      } as never,
+      { get: async (_k: string, d: unknown) => d } as never,
+    );
+    expect((await cartGift(s)).gift).toMatchObject({ imageUrl: '/public-image/product/p1/0?v=0123456789abcdef', listPrice: 285_000 });
+  });
+
   it('không có quà trong giỏ, hoặc sự kiện không còn: không báo gì', async () => {
     expect(await cartGift(service({ claim: null }))).toEqual({ gift: null, suggestions: [] });
     expect(await cartGift(service({ event: false, stock: 0 }))).toEqual({ gift: null, suggestions: [] });

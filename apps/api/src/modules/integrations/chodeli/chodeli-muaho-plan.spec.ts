@@ -1,6 +1,7 @@
 import {
   isAgeRestrictedName,
   planMuaHoSync,
+  photoClearCode,
   muaHoSkuOf,
   type MuaHoExisting,
 } from './chodeli-muaho-plan';
@@ -444,6 +445,44 @@ describe('planMuaHoSync', () => {
   });
 });
 
+describe('ảnh ERP rút lại', () => {
+  const MM = 'https://mmpro.vn/media/bia-ho-so.webp';
+  const none = { imageUrl: null, images: [], realImageUrl: null, isIllustrativeImage: false };
+  const sku = (n: number) => `CDL-MH-X${n}`;
+  const changesOf = (mine: MuaHoExisting, over: Record<string, unknown> = none) =>
+    planMuaHoSync(feed([item('X1', over)]), [mine], { ...opts, clearPhotos: photoClearCode([mine.sku]) }).update[0]
+      ?.changes ?? {};
+
+  it('ERP trả ảnh rỗng: gỡ ảnh ERP lần trước, và ảnh nguồn của món cũ chưa có dấu', () => {
+    expect(changesOf(existing(sku(1)))).toMatchObject({ images: [], illustrative: false });
+    expect(changesOf(existing(sku(1), { images: [MM], feed: null })).images).toEqual([]);
+  });
+
+  it('ảnh người đăng trên Tubu và món đang tắt: giữ nguyên', () => {
+    const uploaded = existing(sku(1), { images: ['data:image/webp;base64,AAAA'] });
+    expect(changesOf(uploaded).images).toBeUndefined();
+    expect(changesOf(existing(sku(1), { isActive: false })).images).toBeUndefined();
+  });
+
+  it('món đang trống ảnh nhận ảnh ERP đạt, kể cả món cũ chưa có dấu', () => {
+    expect(changesOf(existing(sku(1), { images: [], feed: null }), {}).images).toEqual([IMG, REAL]);
+  });
+
+  it('không có mã đồng ý: giữ ảnh, báo tên món, dấu ảnh ERP cũ còn nguyên; mã của danh sách khác không dùng được', () => {
+    const ids = [1, 2];
+    const f = feed(ids.map((n) => item(`X${n}`, none)));
+    const mine = ids.map((n) => existing(sku(n)));
+    for (const clearPhotos of [undefined, photoClearCode([sku(1)])]) {
+      const held = planMuaHoSync(f, mine, { ...opts, clearPhotos });
+      expect(held.photoHeld).toEqual([sku(1), sku(2)]);
+      expect(held.update.every((u) => u.changes.images === undefined && u.feed.images.length === 2)).toBe(true);
+    }
+    const open = planMuaHoSync(f, mine, { ...opts, clearPhotos: photoClearCode([sku(2), sku(1)]) });
+    expect(open.photoHeld).toEqual([]);
+    expect(open.update.map((u) => [u.changes.images, u.photoLog])).toEqual([1, 2].map(() => [[], { from: [IMG, REAL] }]));
+  });
+});
+
 describe('ChodeliMuaHoSyncService', () => {
   const STAMP = new Date('2026-12-17T00:00:00Z');
   const row = (sku: string) => ({
@@ -511,6 +550,23 @@ describe('ChodeliMuaHoSyncService', () => {
     );
     return { svc, tx, client };
   }
+
+  it('ERP rút ảnh, có mã đồng ý: ghi ảnh rỗng, bỏ ảnh đại diện và chữ Hình minh hoạ, ảnh cũ vào nhật ký', async () => {
+    const gone = { imageUrl: null, images: [], realImageUrl: null, isIllustrativeImage: false };
+    const { svc, tx } = make([item('X1', gone)], { rows: [row('CDL-MH-X1')] });
+    await svc.run({ apply: true, branchCode: 'HCM', clearPhotos: photoClearCode(['CDL-MH-X1']) });
+    expect(tx.adminAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'CHODELI_PHOTO_REMOVE',
+        payload: { sku: 'CDL-MH-X1', from: [IMG, REAL], source: 'MUA_HO' },
+      }),
+    });
+    expect(tx.product.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ images: [], thumbnail: null, imageIllustrative: false }),
+      }),
+    );
+  });
 
   it('cầu đẩy đơn ERP tắt: --apply bị từ chối trước khi đọc ERP (chưa mở bán thêm món khi hàng thường chưa sang ERP); dry-run vẫn chạy', async () => {
     const off = make([item('X1')], { bridge: false });

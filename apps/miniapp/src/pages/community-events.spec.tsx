@@ -295,6 +295,22 @@ describe('CommunityEventsPage — tiêu đề, vùng chạm, biểu tượng (C-
   });
 });
 
+describe('CommunityEventsPage: trang trống có lối đi tiếp', () => {
+  it('chưa có sự kiện: nút sang cộng đồng', async () => {
+    mocks.listEvents.mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem cộng đồng' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/feed');
+  });
+  it('sự kiện chưa có bài dự thi: nút sang cộng đồng', async () => {
+    mocks.eventPosts.mockResolvedValue({ posts: [], nextCursor: null });
+    renderPage();
+    await openEvent('Sự kiện e1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem cộng đồng' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/feed');
+  });
+});
+
 describe('CommunityEventsPage: "Thử lại" chạm đúp (W74A)', () => {
   const deferred = () => {
     let resolve!: (v: unknown) => void;

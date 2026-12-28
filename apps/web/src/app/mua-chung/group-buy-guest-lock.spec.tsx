@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({ phase: 'guest' as string, push: vi.fn(), retrySess
 vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => [] }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => h.phase }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, retrySession: h.retrySession }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: h.push }), usePathname: () => '/mua-chung' }));
 vi.mock('@/lib/platform-bridge', () => ({ platformBridge: { share: vi.fn() } }));
 vi.mock('@/lib/core-http', () => ({
   coreHttp: {
@@ -47,7 +47,7 @@ const mount = async (invitedId?: string) => {
   await flush(6);
   return mounted.container;
 };
-const join = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => /^Đăng nhập để tham gia/.test((b.textContent ?? '').trim()))!;
+const join = (c: HTMLElement) => Array.from(c.querySelectorAll('button')).find((b) => /^(Đăng nhập để tham gia|Tham gia mua chung)/.test((b.textContent ?? '').trim()))!;
 const tapTogether = (el: HTMLElement) =>
   act(async () => {
     el.click();

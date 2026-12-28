@@ -871,9 +871,13 @@
   padding-left: 8px;
   padding-right: 8px;
 }
+.tubu-btn.zaui-btn-secondary {
+  box-shadow: inset 0 0 0 1px var(--color-action-primary-bg);
+}
 .tubu-btn.zaui-btn.zaui-btn-secondary[disabled] {
   background-color: var(--color-action-secondary-bg-disabled);
   color: var(--color-action-secondary-fg-disabled);
+  box-shadow: none;
 }
 .tubu-btn.tubu-btn-44 {
   height: 44px;
@@ -882,6 +886,9 @@
 /* Nút phụ đang tắt của trang web dựng bằng `ui.btnSecondary` + `phoneSecondary`: dưới md dùng cùng cặp token với Mini (chữ be nhạt trên nền xanh nhạt
  * không đọc nổi). Viết ở CSS thường để không thêm lớp `max-md:` cho bánh cóc; hai lớp lặp để thắng `disabled:text-stone-500` của Tailwind. */
 @media (max-width: 767.98px) {
+  .tubu-phone-secondary:not(:disabled):not([aria-disabled='true']) {
+    box-shadow: inset 0 0 0 1px var(--color-action-primary-bg);
+  }
   .tubu-phone-secondary.tubu-phone-secondary:disabled {
     background-color: var(--color-action-secondary-bg-disabled);
     color: var(--color-action-secondary-fg-disabled);
@@ -1280,9 +1287,11 @@
   color: var(--color-text-brand); font-size: var(--type-body-sm-size); line-height: var(--type-body-sm-lh); font-weight: var(--type-label-weight);
 }
 .tubu-refill-offer-meta { color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); overflow-wrap: anywhere; }
-/* Hàng gọn (trang Tiết kiệm với Refill): tên chai cắt "…", giá luôn hiện đủ. */
-.tubu-refill-offer-line .tubu-refill-offer-bottle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tubu-refill-offer-line .tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
+/* Trang Tiết kiệm với Refill: ảnh bên trái, tên đủ 2 dòng, giá và nút ở hàng dưới. */
+.tubu-refill-offer-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-stack-xs); }
+.tubu-refill-offer-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-inline-sm); }
+.tubu-refill-offer-foot .tubu-refill-offer-add:only-child { margin-left: auto; }
+.tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
 .tubu-refill-offer-add.zaui-btn { flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 var(--space-inline-md); }
 
 /* ── Nhắc mã sắp mở khoá dưới thanh Miễn phí giao hàng (W44B, CartVoucherHintStrip): chữ + thanh (+ nút "Mua thêm" 44px). Nút `.tubu-vhint-cta` cũng dùng cho "Áp dụng" ở hàng mã chân dính. ── */

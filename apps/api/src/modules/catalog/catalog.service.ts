@@ -25,7 +25,7 @@ import {
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
-import { DISCOVER_SEARCH_FLAG, discoverPlan, mapLimit, nameHasTerm, pickRails, type DiscoverOpenZone, type DiscoverPlan } from './cross-zone-discover';
+import { DISCOVER_SEARCH_FLAG, discoverPlan, isSubstringOnlyHit, mapLimit, nameHasTerm, pickRails, type DiscoverOpenZone, type DiscoverPlan } from './cross-zone-discover';
 import { LAUNCH_STOREFRONT_SLUG } from './pilot/verticals-launch-plan';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -93,7 +93,9 @@ import { freeShipThreshold } from '../pricing/pricing.service';
 import { fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
 import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, cardKien, cardRegularPrice, rankComboFillers } from './combo-suggestions';
 import { prefetch } from '../../common/prefetch';
-import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
+import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, REFILL_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
+import { REFILL_SHELF_ENABLED_KEY, REFILL_SHELF_LIMIT, orderRefillShelf } from '../merch-shelves/refill-shelf';
+import { REFILL_PRODUCT_WHERE } from './refill/refill-pairs';
 import { ECO_HOME_QUIZ_KEY, ECO_QUIZ_POOL, ecoQuizCandidates, ecoQuizSegments, ecoQuizSettle, type EcoQuizAnswers } from './eco-home-quiz';
 
 /**
@@ -522,6 +524,20 @@ export class CatalogService {
       this.logger.warn(`Không đọc được nội dung MSS cho thẻ sản phẩm: ${err instanceof Error ? err.message : err}`);
       return new Map();
     }
+  }
+
+  /** Kệ "Can 10L và Refill" của Trang chủ: cùng bộ lọc công khai với `/products`, chỉ giữ món Refill. */
+  async refillShelf() {
+    if ((await this.config?.get<unknown>(REFILL_SHELF_ENABLED_KEY, true)) === false) return { items: [] };
+    const where = await this.listWhere({} as ProductQuery);
+    const rows = await this.prisma.product.findMany({
+      where: { AND: [where, REFILL_PRODUCT_WHERE] },
+      orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
+      take: REFILL_SHELF_LIMIT,
+      select: CARD_PRODUCT_SELECT,
+    });
+    const pins = (await this.merch.enabled()) ? await this.merch.livePins(REFILL_SHELF) : [];
+    return { items: orderRefillShelf(await this.toCards(rows), pins) };
   }
 
   /**
@@ -2103,8 +2119,9 @@ export class CatalogService {
       storefrontOf.set(r.id, r.storefrontId);
       nameOf.set(r.id, r.name);
     }
-    // Từ khoá của bảng phải có nguyên từ trong tên ("cá" không ra "cà rốt"); chữ khách gõ giữ nguyên kết quả khớp.
-    const accepted = new Map([...idsByTerm].map(([t, ids]) => [t, t === plan.raw ? ids : ids.filter((id) => nameHasTerm(nameOf.get(id) ?? '', t))]));
+    // Từ khoá của bảng phải có nguyên từ trong tên ("cá" không ra "cà rốt"); chữ khách gõ giữ kết quả khớp, trừ từ ngắn chỉ trùng chuỗi con.
+    const keeps = (t: string, name: string) => (t === plan.raw ? !isSubstringOnlyHit(name, t) : nameHasTerm(name, t));
+    const accepted = new Map([...idsByTerm].map(([t, ids]) => [t, ids.filter((id) => keeps(t, nameOf.get(id) ?? ''))]));
     const picked = pickRails(groups, accepted, storefrontOf, zones.zoneOf, zones.hidden);
     // Chữ khách gõ là từ khoá đầu của mọi khu, nên có món khớp trong khu thì món đó chắc chắn nằm trên kệ.
     const typedIds = new Set(accepted.get(plan.raw));

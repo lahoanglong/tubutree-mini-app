@@ -4,6 +4,7 @@ import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { captureUnhandledRejections } from '@/test-utils/unhandled';
+import { ui } from '@/lib/guest-ui';
 import { ErrorState } from './error-state';
 
 vi.mock('@/lib/core-http', () => ({
@@ -31,12 +32,11 @@ describe('ErrorState', () => {
     expect(container.querySelector('button')!.textContent).toBe('Thử lại');
   });
 
-  it('nút Thử lại dưới md: khi rê chuột nền sáng đổi sang sáng khác, không rơi về nền xanh đậm của btnPrimary (chữ xanh đậm mất hút)', () => {
+  it('nút Thử lại là nút đặc ở mọi khổ: không lớp max-md đè nền hay chữ nhạt', () => {
     const { container } = mount(<ErrorState onRetry={() => {}} />);
-    const cls = container.querySelector('button')!.className.split(/\s+/);
-    expect(cls).toContain('max-md:text-forest-700');
-    expect(cls).toContain('max-md:hover:bg-forest-100');
-    expect(cls).not.toContain('max-md:border-forest-100');
+    const cls = container.querySelector('button')!.className;
+    expect(cls).toContain(ui.btnPrimary);
+    expect(cls).not.toMatch(/max-md:(hover:)?(bg|text-forest|shadow)-/);
   });
 
   it('không có onRetry thì không có nút; message tuỳ biến', () => {

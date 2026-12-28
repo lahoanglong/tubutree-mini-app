@@ -211,6 +211,7 @@ describe('MatcherFlow (Mini App)', () => {
     it('bộ rỗng (nhóm tạm hết hàng) không tính', async () => {
       mocks.post.mockResolvedValue({ ...RESULT, items: [], total: 0 });
       await play('matcher-result-empty');
+      expect(screen.getByTestId('matcher-result-empty').querySelector('svg[width="120"]')).not.toBeNull();
       await settle();
       expect(weekRuns()).toBe(0);
       expect(arcadeInvalidated()).toBe(false);
@@ -222,8 +223,19 @@ describe('MatcherFlow (Mini App)', () => {
     render(wrap(<MatcherFlow />));
     const off = await screen.findByTestId('matcher-off');
     expect(off).toHaveTextContent(matcherCopy('error.disabled'));
+    expect(off.querySelector('svg[width="120"]')).not.toBeNull();
+    expect(off.querySelectorAll('button.zaui-btn-primary')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: matcherCopy('error.home') }));
     expect(mocks.navigate).toHaveBeenCalledWith('/game');
     expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it('tải câu hỏi lỗi: biểu tượng lỗi, một câu, một "Thử lại" đặc', async () => {
+    mocks.get.mockRejectedValue(new Error('mạng'));
+    render(wrap(<MatcherFlow />));
+    const box = await screen.findByTestId('matcher-load-error', undefined, { timeout: 5000 });
+    expect(box.querySelector('[data-testid="error-state-icon"]')).not.toBeNull();
+    expect(box).toHaveTextContent(matcherCopy('error.load'));
+    expect(box.querySelectorAll('button.zaui-btn-primary')).toHaveLength(1);
   });
 });

@@ -92,6 +92,13 @@ export class CatalogController {
     return this.listCache.get(`${channelCacheKey()}|${stableQueryKey(query)}`, () => this.catalog.list(query));
   }
 
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('products/refill-shelf')
+  refillShelf() {
+    return this.catalog.refillShelf();
+  }
+
   // Đặt TRƯỚC ':slug' để không bị route param nuốt mất "facets".
   @Public()
   @PublicCache('CATALOG')

@@ -95,6 +95,8 @@ export interface PublicConfig {
   guestCartReminderEnabled?: true;
   /** Cờ `cart.share_enabled`: nút "Gửi giỏ này" và trang nhận `/gio/<mã>`. Chỉ có khoá khi bật. */
   cartShareEnabled?: true;
+  /** Trang quà Tết web `/tet` đang mở (`campaign.tet_landing_enabled` hoặc `campaign.tet_gift_sets_enabled`). Chỉ có khi mở; thiếu = tắt. */
+  tetPageEnabled?: true;
   /** ID Meta Pixel (15–16 chữ số) do admin đặt; rỗng hay thiếu = pixel tắt. Chỉ web đọc, gắn cho mọi khách. */
   metaPixelId?: string;
   /** Đặt hàng trên web không cần đăng nhập Zalo (`web.guest_checkout_enabled`). Thiếu khi API cũ → tắt, /thanh-toan mời đăng nhập như cũ. */

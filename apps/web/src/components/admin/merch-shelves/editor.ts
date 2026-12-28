@@ -22,7 +22,7 @@ export const WARNING_TEXT: Record<MerchPinWarning, string> = {
   NO_IMAGE: 'Chưa có ảnh: không ghim được',
   NO_SHORT_DESC: 'Thiếu mô tả ngắn',
   NO_CATEGORY: 'Chưa có danh mục',
-  OUTSIDE_CATEGORY: 'Không thuộc danh mục này: khách không thấy ở đầu danh mục',
+  OUTSIDE_CATEGORY: 'Không thuộc danh mục hoặc kệ này: khách không thấy ở đầu kệ',
 };
 
 /** Cảnh báo khiến món không đứng đầu kệ của khách lúc này (khác "thiếu mô tả", "chưa có danh mục" chỉ là nhắc). */

@@ -48,7 +48,6 @@ export const TET_GIFT_COPY = {
     family: 'Bộ quà cho gia đình',
     colleague: 'Bộ quà tặng đồng nghiệp',
   },
-  details: 'Xem từng món',
   added: 'Đã thêm cả bộ vào giỏ',
   viewCart: 'Xem giỏ hàng',
   empty: 'Bộ quà Tết đang tạm hết hàng.',

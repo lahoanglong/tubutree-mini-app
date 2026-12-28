@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined })
 
 import { HomeBlockError, HomeBlockErrorSuppressed } from './home-block-error';
 import { HomePageError } from './home-page-error';
+import { ui } from '@/lib/guest-ui';
 
 let mounted: Rendered | null = null;
 const mount = (ui: React.ReactElement) => (mounted = render(ui));
@@ -219,5 +220,39 @@ describe('HomeBlockError: Thử lại khoá chạm đúp (W79B, Mini ↔ web)', 
     await tap(retryButton(container));
     await tap(retryButton(container));
     expect(onRetry).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('HomeBlockError: nhiều khối lỗi gộp một', () => {
+  const two = (a: () => unknown, b: () => unknown) => (
+    <>
+      <HomeBlockError title="Bán chạy" error={new ApiError('Máy chủ đang bận', 503)} onRetry={a} />
+      <HomeBlockError title="Mua lại" error={new ApiError('Máy chủ đang bận', 503)} onRetry={b} />
+    </>
+  );
+
+  it('một khối lỗi: nút "Thử lại" là nút đặc', () => {
+    const { container } = mount(<HomeBlockError title="Bán chạy" onRetry={() => undefined} />);
+    expect(container.querySelector('button')!.className).toContain(ui.btnPrimary);
+  });
+
+  it('hai khối lỗi: đúng một hộp, không tiêu đề khối, một nút tải lại cả hai', async () => {
+    const a = vi.fn();
+    const b = vi.fn();
+    const { container } = mount(two(a, b));
+    expect(container.querySelectorAll('[data-testid="home-block-error"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(container.querySelectorAll('h2')).toHaveLength(0);
+    expect(container.textContent).not.toContain('Bán chạy');
+    expect(container.querySelectorAll('button')).toHaveLength(1);
+    await act(async () => click(container.querySelector('button')));
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).toHaveBeenCalledTimes(1);
+  });
+
+  it('còn lại một khối thì trở về khối có tiêu đề', () => {
+    const r = mount(two(() => undefined, () => undefined));
+    act(() => r.root.render(<HomeBlockError title="Mua lại" onRetry={() => undefined} />));
+    expect(r.container.querySelector('section[aria-label="Mua lại"]')).not.toBeNull();
   });
 });

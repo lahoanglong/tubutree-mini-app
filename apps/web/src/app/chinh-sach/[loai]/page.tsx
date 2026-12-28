@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getLegalDoc, getPublicSupport } from '@/lib/api';
-import { LEGAL_DRAFT_NOTICE, LEGAL_PAGES, LEGAL_SLUGS, defaultLegalContent, isLegalSlug, merchantIdentityOrDefault } from '@/lib/legal';
+import { LEGAL_DRAFT_NOTICE, LEGAL_PAGES, defaultLegalContent, isLegalSlug, merchantIdentityOrDefault } from '@/lib/legal';
 import { LegalMarkdown } from '@/components/legal-markdown';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { staticPageMetadata } from '@/lib/page-seo';
@@ -33,7 +32,6 @@ export default async function LegalPage({ params }: Params) {
   const [doc, support] = await Promise.all([getLegalDoc(loai), getPublicSupport()]);
   const isDraft = doc.content === null;
   const text = doc.content ?? defaultLegalContent(loai, { ...doc.vars, ...merchantIdentityOrDefault(doc.vars) }, support);
-  const others = LEGAL_SLUGS.filter((s) => s !== loai);
 
   return (
     <main className={`${PAGE_NARROW} py-8`}>
@@ -50,20 +48,6 @@ export default async function LegalPage({ params }: Params) {
       <div className="mt-4">
         <LegalMarkdown source={text} />
       </div>
-      <nav aria-label="Các chính sách khác" className="mt-10 border-t border-stone-200 pt-4">
-        <ul className="flex flex-wrap gap-x-6">
-          {others.map((s) => (
-            <li key={s}>
-              <Link
-                href={`/chinh-sach/${s}`}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-forest-700 hover:text-forest-800 hover:underline"
-              >
-                {LEGAL_PAGES[s].title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </main>
   );
 }

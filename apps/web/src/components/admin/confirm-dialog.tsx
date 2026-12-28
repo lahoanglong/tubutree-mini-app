@@ -144,7 +144,7 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
         <h2 id={titleId} className="font-display text-base font-semibold text-stone-900">
           {options.title}
         </h2>
-        <p id={bodyId} className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-600">
+        <p id={bodyId} className="mt-2 max-h-[50vh] overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-stone-600">
           {options.message}
         </p>
         {options.select && (

@@ -19,18 +19,20 @@ export const MERCH_SUGGEST_COUNT = 8;
 
 export const HOME_FEATURED_SHELF = 'home_featured';
 export const BEST_SELLERS_SHELF = 'best_sellers';
+/** Kệ can 10L và Refill ở Trang chủ (`GET /products/refill-shelf`). */
+export const REFILL_SHELF = 'refill';
 const CATEGORY_PREFIX = 'category:';
 /** Cùng dạng slug mà admin danh mục tạo (`categorySlugBase`): chữ thường không dấu, số và gạch nối. */
 const CATEGORY_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export type MerchShelfKey = typeof HOME_FEATURED_SHELF | typeof BEST_SELLERS_SHELF | `category:${string}`;
+export type MerchShelfKey = typeof HOME_FEATURED_SHELF | typeof BEST_SELLERS_SHELF | typeof REFILL_SHELF | `category:${string}`;
 
 export const categoryShelfKey = (slug: string): MerchShelfKey => `${CATEGORY_PREFIX}${slug}`;
 
 /** Khoá kệ hợp lệ, hoặc null. `category:<slug>` chỉ kiểm dạng; danh mục có thật hay không do nơi gọi kiểm. */
 export function parseShelfKey(raw: unknown): { key: MerchShelfKey; categorySlug: string | null } | null {
   if (typeof raw !== 'string') return null;
-  if (raw === HOME_FEATURED_SHELF || raw === BEST_SELLERS_SHELF) return { key: raw, categorySlug: null };
+  if (raw === HOME_FEATURED_SHELF || raw === BEST_SELLERS_SHELF || raw === REFILL_SHELF) return { key: raw, categorySlug: null };
   if (!raw.startsWith(CATEGORY_PREFIX)) return null;
   const slug = raw.slice(CATEGORY_PREFIX.length);
   return slug.length > 0 && slug.length <= 120 && CATEGORY_SLUG.test(slug) ? { key: categoryShelfKey(slug), categorySlug: slug } : null;

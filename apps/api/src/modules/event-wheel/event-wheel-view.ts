@@ -2,6 +2,7 @@ import { formatVndText } from '../../common/format-vnd';
 import { formatVnDate } from '../../common/vn-time';
 // Chữ, màu và hình múi của trang quay quà dựng ở máy chủ: web và Mini App đọc chung một nguồn, và gói Mini App (có trần dung lượng) không phải chở phần này.
 import type { SeasonalPrizeType } from '@prisma/client';
+import { isBuyerOnlyCode } from './event-wheel-buyer';
 import {
   DAILY_CHECKIN,
   FRIEND_FIRST_ORDER,
@@ -17,8 +18,8 @@ export const WHEEL_THEMES: Record<string, readonly [string, string, string]> = {
   christmas: ['#8c1c13', '#1f4d35', '#7a5608'],
   tet: ['#9b1c1c', '#7a5608', '#7c2d12'],
   'tet-am': ['#9b1c1c', '#7a5608', '#7c2d12'],
-  womens_day: ['#9d174d', '#6b21a8', '#1f4d35'],
-  custom: ['#1f4d35', '#365314', '#7a5608'],
+  womens_day: ['#9d174d', '#be185d', '#7a5608'],
+  custom: ['#1b4b31', '#245e3e', '#7a5608'],
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -74,8 +75,9 @@ const GO: Record<string, { label: string; to: MissionTarget }> = {
 export function missionButton(m: MissionFacts): MissionButton {
   if (m.done >= m.max) return { kind: 'done', label: 'Đã nhận' };
   const claim = { kind: 'claim' as const, label: `Nhận +${m.reward} lượt` };
+  // Google cấm đổi quà lấy đánh giá: lượt tính cho việc mở trang, nút không nhắc đánh giá.
   if (isFollowCode(m.code))
-    return m.waitMs === null ? { kind: 'open', label: 'Mở & Follow' } : claim;
+    return m.waitMs === null ? { kind: 'open', label: isBuyerOnlyCode(m.code) ? 'Ghé xem' : 'Mở & Follow' } : claim;
   if (m.claimable) return claim;
   const go = GO[m.code];
   return go ? { kind: 'go', ...go } : { kind: 'done', label: 'Sắp mở' };

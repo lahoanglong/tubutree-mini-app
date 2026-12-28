@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { wheelDecor } from '@tubutree/app-core/commerce/wheel-decor';
+import { wheelFacePalette, wheelLights } from '@tubutree/app-core/commerce/wheel-face';
 import { FORBIDDEN_TERMS } from '@tubutree/app-core/shop-copy';
 import { getOpenWheel } from './api';
-import { WHEEL_SHARE_VARIANT, wheelPageMetadata, wheelShareText, wheelShareVersion, type OpenWheel } from './wheel-share-meta';
+import { WHEEL_SHARE_VARIANT, wheelPageMetadata, wheelShareMetadata,wheelShareText, wheelShareVersion, type OpenWheel } from './wheel-share-meta';
 
 const NOW = Date.parse('2026-12-24T03:00:00Z');
 const prize = (type: string, i: number) => ({ id: `p${i}`, label: `Giải ${i}`, type });
@@ -93,11 +95,28 @@ describe('wheelShareText — chữ 2 phương án', () => {
     }
   });
 
-  it('mã ảnh gồm cả hình trang trí của mùa: thẻ Tết có hoa thì địa chỉ ảnh khác bản chưa có hoa; thẻ Noel giữ địa chỉ cũ', () => {
-    const plain = (w: OpenWheel) =>
-      createHash('sha256').update(JSON.stringify([wheelShareText(w, WHEEL_SHARE_VARIANT), w.event.themeKey, w.prizes.map((p) => p.type)])).digest('hex').slice(0, 12);
-    for (const themeKey of ['tet', 'tet-am']) expect(wheelShareVersion(wheel({ themeKey }))).not.toBe(plain(wheel({ themeKey })));
-    expect(wheelShareVersion(wheel())).toBe(plain(wheel()));
+  it('mã ảnh gồm cả màu, hình và cách xếp đèn: đổi cách vẽ thì địa chỉ ảnh đổi', () => {
+    const drawn = (w: OpenWheel) => {
+      const decor = wheelDecor(w.event.themeKey);
+      const parts = [
+        wheelShareText(w, WHEEL_SHARE_VARIANT),
+        w.event.themeKey,
+        w.prizes.map((p) => p.type),
+        wheelFacePalette(w.event.themeKey),
+        wheelLights(22, 156, !!decor),
+        decor?.corners ?? [],
+        decor?.rim ?? [],
+      ];
+      return createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 12);
+    };
+    for (const themeKey of ['christmas', 'tet', 'womens_day', 'custom']) expect(wheelShareVersion(wheel({ themeKey }))).toBe(drawn(wheel({ themeKey })));
+  });
+
+  it('tiêu đề thẻ lượt trúng của 8/3 và "Khác" lấy tên sự kiện', async () => {
+    for (const themeKey of ['womens_day', 'custom']) {
+      const meta = await wheelShareMetadata('s', 'ckspin0000000000000001', async () => ({ prize: 'Ly tre', themeKey, eventTitle: 'Quà tặng nàng', image: null }));
+      expect(meta.title).toEqual({ absolute: 'Mình vừa trúng Ly tre ở Quà tặng nàng' });
+    }
   });
 
   it('không hứa điều sự kiện không có: lượt chào mừng, quà hiện vật', () => {

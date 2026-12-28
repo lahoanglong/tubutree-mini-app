@@ -92,7 +92,6 @@ vi.mock('../services/game-api', () => ({
 }));
 
 import GamePage from './game';
-import { vi as viText } from '../i18n/vi';
 
 const GARDEN = {
   plots: [{ id: 'pa', slot: 2, isHome: false, treeType: 'Mận', speciesId: 's1', progress: 5, target: 20, treeStage: 1, treesPlanted: 1, treeHealth: 'HEALTHY' }],
@@ -169,7 +168,7 @@ describe('GamePage — một h1 ở mọi trạng thái (C-114)', () => {
     mocks.auth.status = 'unauthenticated';
     const { container } = renderPage();
     expect(container.querySelectorAll('h1')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: viText.auth.loginCta })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
   });
 
   it('lỗi tải hồ sơ: một h1 và nút Thử lại', async () => {

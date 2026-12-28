@@ -136,7 +136,7 @@ export interface CompareCell {
 }
 
 export interface CompareRow {
-  key: 'authentic' | 'price' | 'recycle' | 'support' | 'points' | 'welcome' | 'subscribe' | 'groupBuy';
+  key: 'authentic' | 'recycle' | 'support' | 'points' | 'welcome' | 'subscribe' | 'groupBuy';
   label: string;
   marketplace: CompareCell;
   web: CompareCell;
@@ -161,17 +161,17 @@ function pointsRow(loyalty: ChannelsConfig['loyalty']): CompareRow {
   // Chỉ ghi số khi web cộng nhiều hơn sàn: ghi số lúc web thấp hơn thì chính bảng kéo khách về sàn.
   const webHigher =
     typeof webPct === 'number' && webPct > 0 && (!claimOn || (typeof marketPct === 'number' && webPct > marketPct));
-  const multText = maxMult > 1 ? `, hạng cao nhân tới x${Number(maxMult.toFixed(1))}` : '';
+  const multText = maxMult > 1 ? `, hạng cao tới x${Number(maxMult.toFixed(1))}` : '';
   const marketplace: CompareCell = !claimOn
     ? NOT_AVAILABLE
     : webHigher && typeof marketPct === 'number'
       ? { mark: 'partial', text: `Tự quét đơn, nhận ${pctText(marketPct)}` }
-      : { mark: 'partial', text: 'Tự quét đơn để nhận' };
+      : { mark: 'partial', text: 'Tự quét đơn' };
   return {
     key: 'points',
     label: 'Điểm Xanh',
     marketplace,
-    web: { mark: 'yes', text: webHigher ? `Tự cộng ${pctText(webPct)} mỗi đơn${multText}` : `Tự cộng sau mỗi đơn${multText}` },
+    web: { mark: 'yes', text: webHigher ? `Tự cộng ${pctText(webPct)} mỗi đơn${multText}` : `Tự cộng mỗi đơn${multText}` },
   };
 }
 
@@ -182,7 +182,7 @@ function supportRow(chat: ChannelsConfig['chat']): CompareRow {
     marketplace: { mark: 'partial', text: 'Qua sàn' },
     web: {
       mark: 'yes',
-      text: chat?.enabled === true ? `Chat với Tubu ${chat.hours.start}–${chat.hours.end}` : 'Gọi, nhắn Zalo cho Tubu',
+      text: chat?.enabled === true ? `Chat với Tubu ${chat.hours.start}–${chat.hours.end}` : 'Gọi, nhắn Zalo Tubu',
     },
   };
 }
@@ -195,16 +195,15 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
   const rows: CompareRow[] = [
     {
       key: 'authentic',
-      label: 'Hàng chính hãng',
+      label: 'Chính hãng, giá tốt',
       marketplace: { mark: 'yes', text: 'Có' },
       web: { mark: 'yes', text: 'Có' },
     },
-    { key: 'price', label: 'Giá tốt', marketplace: { mark: 'yes', text: 'Có' }, web: { mark: 'yes', text: 'Có' } },
   ];
   const waste = cfg?.waste;
   if (waste?.enabled && (waste.pickup || waste.dropoff)) {
     // Không hứa người giao đơn thu mọi món: vỏ chai, hộp sữa chỉ nhận ở kho, pin chỉ nhận ở điểm nhận hoặc lấy tận nơi TP.HCM.
-    rows.push({ key: 'recycle', label: 'Đổi rác lấy quà', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: 'Đổi vỏ chai, bao bì, pin cũ lấy Điểm Xanh' } });
+    rows.push({ key: 'recycle', label: 'Đổi rác lấy quà', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: 'Vỏ chai, bao bì, pin cũ đổi Điểm Xanh' } });
   }
   rows.push(supportRow(cfg?.chat));
   // Chưa đọc được cấu hình điểm thì bỏ dòng: không biết chương trình quét đơn sàn bật hay tắt, ghi gì cũng có thể sai.
@@ -220,7 +219,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
   }
   const sub = cfg?.subscribeDiscountPct;
   if (typeof sub === 'number' && sub > 0) {
-    rows.push({ key: 'subscribe', label: 'Giao định kỳ', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: `Giảm ${pctText(sub < 1 ? sub * 100 : sub)} mỗi kỳ cho món Tubu` } });
+    rows.push({ key: 'subscribe', label: 'Giao định kỳ', marketplace: NOT_AVAILABLE, web: { mark: 'yes', text: `Giảm ${pctText(sub < 1 ? sub * 100 : sub)} mỗi kỳ, món Tubu` } });
   }
   const group = cfg?.groupBuy;
   if (group && group.discountPct > 0 && group.targetSize > 1) {
@@ -228,7 +227,7 @@ export function channelCompareRows(cfg?: Partial<ChannelsConfig>): CompareRow[] 
       key: 'groupBuy',
       label: 'Mua chung',
       marketplace: NOT_AVAILABLE,
-      web: { mark: 'yes', text: `Rủ ${group.targetSize} người, giảm ${pctText(group.discountPct)} cho món Tubu` },
+      web: { mark: 'yes', text: `Rủ ${group.targetSize} người, giảm ${pctText(group.discountPct)} món Tubu` },
     });
   }
   return rows;

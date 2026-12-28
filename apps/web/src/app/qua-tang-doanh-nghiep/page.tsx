@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { fetchGiftLanding } from '@tubutree/app-core/api/bundle';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
+import { b2bGiftPhotos } from '@tubutree/app-core/commerce/b2b-gifting';
 import { JsonLd } from '@/components/seo/json-ld';
 import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
@@ -25,6 +27,15 @@ async function loadTiers() {
   }
 }
 
+/** Ảnh chỉ để minh hoạ: đọc lỗi thì trang báo giá vẫn mở. */
+async function loadPhotos() {
+  try {
+    return b2bGiftPhotos((await fetchGiftLanding(createServerHttp({ revalidate })))?.combos ?? []);
+  } catch {
+    return [];
+  }
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   return (await loadTiers()) ? staticPageMetadata(SEO) : {};
 }
@@ -35,7 +46,7 @@ export default async function CorporateGiftsPage() {
   if (!tiers) notFound();
   return (
     <>
-      <CorporateGiftsView tiers={tiers} />
+      <CorporateGiftsView tiers={tiers} photos={await loadPhotos()} />
       <JsonLd data={staticPageJsonLd(SEO)} />
     </>
   );

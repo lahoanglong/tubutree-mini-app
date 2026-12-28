@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isGiftQuery } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
@@ -76,14 +77,14 @@ export class SearchMatchService {
   async refine(raw: string, exactIds: string[], exact: (q: string) => Promise<string[]>): Promise<TextMatch> {
     if (!(await this.enabled())) return exactMatch(exactIds);
     try {
-      return await this.refineOn(foldVietnamese(raw), exactIds, exact);
+      return await this.refineOn(foldVietnamese(raw), exactIds, exact, isGiftQuery(raw));
     } catch (err) {
       this.logger.warn(`Bước tìm gần đúng lỗi, giữ kết quả chính xác: ${err instanceof Error ? err.message : String(err)}`);
       return exactMatch(exactIds);
     }
   }
 
-  private async refineOn(folded: string, exactIds: string[], exact: (q: string) => Promise<string[]>): Promise<TextMatch> {
+  private async refineOn(folded: string, exactIds: string[], exact: (q: string) => Promise<string[]>, gift: boolean): Promise<TextMatch> {
     let ids = exactIds;
     const syn = synonymMatch(folded, await this.synonyms());
     if (syn) {
@@ -92,7 +93,8 @@ export class SearchMatchService {
       if (alt.length === 0 && syn.canonical !== syn.query) alt = await exact(syn.canonical);
       ids = union(ids, alt);
     }
-    if (!shouldTryFuzzy(folded, ids.length)) return exactMatch(ids);
+    // Tìm quà hay "tết" đã hiểu được ý khách: sửa chính tả chỉ ra món lạc đề, hai app đã có lối tới bộ quà.
+    if (gift || !shouldTryFuzzy(folded, ids.length)) return exactMatch(ids);
 
     const fix = correctPhrase(folded, await this.vocabulary());
     const fixIds = fix ? await exact(fix.folded) : [];

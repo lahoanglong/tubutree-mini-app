@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Metadata } from 'next';
 import type { WheelState } from '@tubutree/app-core/api/event-wheel';
 import { wheelDecor } from '@tubutree/app-core/commerce/wheel-decor';
+import { wheelFacePalette, wheelLights } from '@tubutree/app-core/commerce/wheel-face';
 import { WHEEL_SPIN_ID, wheelFxCopy, wheelShareCardTitle } from '@tubutree/app-core/commerce/wheel-fx';
 import { OG_IMAGE, ogBase } from './og';
 
@@ -29,7 +30,7 @@ export async function wheelShareMetadata(
   if (typeof w !== 'string' || !WHEEL_SPIN_ID.test(w)) return PLAIN;
   const card = await load(slug, w).catch(() => null);
   if (!card) return PLAIN;
-  const title = wheelShareCardTitle(card.prize, card.themeKey);
+  const title = wheelShareCardTitle(card.prize, card.themeKey, card.eventTitle);
   const description = wheelFxCopy.shareText;
   const images = card.image ? [{ url: card.image, alt: card.prize }] : ogBase.images;
   return {
@@ -89,8 +90,17 @@ export function wheelShareText({ event, prizes }: OpenWheel, variant: WheelShare
 
 /** Mã nội dung thẻ, gắn vào địa chỉ ảnh: Facebook và Zalo nhớ ảnh theo địa chỉ nên nội dung đổi thì địa chỉ phải đổi. */
 export function wheelShareVersion(wheel: OpenWheel): string {
-  const decor = wheelDecor(wheel.event.themeKey);
-  const drawn = [wheelShareText(wheel, WHEEL_SHARE_VARIANT), wheel.event.themeKey, wheel.prizes.map((p) => p.type), ...(decor ? [decor.corners, decor.rim] : [])];
+  const { themeKey } = wheel.event;
+  const decor = wheelDecor(themeKey);
+  const drawn = [
+    wheelShareText(wheel, WHEEL_SHARE_VARIANT),
+    themeKey,
+    wheel.prizes.map((p) => p.type),
+    wheelFacePalette(themeKey),
+    wheelLights(22, 156, !!decor),
+    decor?.corners ?? [],
+    decor?.rim ?? [],
+  ];
   return createHash('sha256').update(JSON.stringify(drawn)).digest('hex').slice(0, 12);
 }
 

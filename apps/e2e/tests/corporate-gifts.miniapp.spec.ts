@@ -25,6 +25,7 @@ test('cờ tắt: mở thẳng /corporate-gifts ra màn không tìm thấy trang
 test('cờ bật: gõ số phần quà thấy đúng mức, gửi xong thấy biên nhận', async ({ page, api }) => {
   api.get('/config/public', publicConfig({ b2bGifting: { tiers: TIERS } } as never));
   api.post('/b2b-gifting/inquiries', { id: 'inq1', discountPct: 8 });
+  api.get('/bundles/gift-landing', { combos: [], freeshipThreshold: null, giftTrialMinOrder: null });
   await page.goto('/corporate-gifts');
   await expect(page.getByTestId('b2b-tiers')).toContainText('Từ 300 phần');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

@@ -102,6 +102,18 @@ export function AddressPicker({
             <span className="sr-only">{fillCopy('checkout.addressChangeAria')}</span>
           </button>
           </div>
+          {/* Sửa một chạm ngay tại thanh toán (BUYERWEB-14), ở dòng riêng để không đứng cạnh "Đổi". */}
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(false);
+              setEditingId(selected.id);
+            }}
+            aria-label={`Sửa địa chỉ của ${selected.recipient}`}
+            className={`${ui.btnText} -ml-2`}
+          >
+            Sửa
+          </button>
           {(legacy || quoteOutdated) && (
             <div role="alert" className="mt-2 flex flex-col gap-2 rounded-control bg-warning-bg p-3">
               <span className="flex items-start gap-1.5 text-sm text-warning-fg">

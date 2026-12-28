@@ -62,6 +62,7 @@ Cần gì thì dùng đó. Mini ở `apps/miniapp/src/components/ui/`, web ở `
 | lưới hoặc kệ ngang thẻ | `ProductGrid`, `ProductRail` |
 | giá, giá gạch, "Tiết kiệm" | `PriceTag` (giá gạch chỉ được vẽ ở đây) |
 | ảnh sản phẩm, ảnh nhỏ | `ProductImage`, `ProductThumb` |
+| dòng món trong danh sách không phải thẻ sản phẩm (bảng giá đại lý, Refill): ảnh trái, tên đủ 2 dòng, giá và nút ở hàng dưới | `ThumbLine` (cùng tệp `ProductThumb`) |
 | khung chờ thẻ | `ProductTileSkeleton`, `Skeleton` |
 | khung chờ thẻ bài đăng của bảng tin | `PostCardSkeleton` (số đo `POST_CARD_SKELETON` ở `packages/app-core/src/community-skeleton.ts`, Mini và web cùng đọc) |
 | tim yêu thích | `WishlistHeart` |
@@ -138,7 +139,7 @@ Khung Reel là `ProductStoryShowcase` với `fullscreen` và `reel`: thanh đáy
 | các món cùng một combo ở giỏ, dưới đầu nhóm "Combo: {tên} · Tiết kiệm {số}" | `CartComboBlock` (chia khối ở `packages/app-core/src/commerce/cart-combo.ts`, chữ ở `cart.combo*` của shop-copy; điện thoại là khối nền `--color-bg-subtle` bo đồng tâm, từ md bỏ nền, đầu nhóm là dải nền dịu và vạch dọc 4px `--color-border-strong` bên trái chạy hết khối để thấy bộ kết thúc ở đâu (vạch là phần tử giả vẽ đè lên lề, không chiếm chỗ nên ô chọn thẳng cột với dòng lẻ); sản phẩm chính của "mua kèm" cũng nằm trong khối; số Tiết kiệm màu `--color-text-price-deal`, bỏ chọn món thì theo giá phần chọn của máy chủ) |
 | hộp hỏi một bước thay `window.confirm` (xoá món làm combo mất giảm) | `ConfirmSheet` (Mini `components/ui`, web dựng từ `Sheet`; nút xác nhận không ghi "Xoá" để khỏi lặp nhãn thùng rác) |
 | banner chiến dịch | `BannerCarousel` (nút dừng, tôn trọng giảm chuyển động, từ 5 giây mỗi ảnh) |
-| khối cần tài khoản khi chưa đăng nhập (Ưu đãi: Điểm Xanh và điểm danh, Mã của tôi) | `GuestLinkCard` (mỗi khối một thẻ, một nhãn nút "Đăng nhập" từ `login.cta`; Mini dùng lại thẻ mời liên kết Zalo cho tài khoản khách) |
+| khối cần tài khoản khi chưa đăng nhập (Ưu đãi: Điểm Xanh và điểm danh, Mã của tôi, Đổi quà; Mua chung; cổng Vườn Xanh) | `GuestLinkCard` (mỗi màn một thẻ, một nhãn nút "Đăng nhập" từ `login.cta`, không lặp nút đăng nhập trên từng món; Mini dùng lại thẻ mời liên kết Zalo cho tài khoản khách) |
 
 ### Trang shop
 
@@ -328,6 +329,7 @@ Trang chủ lúc lập tài liệu (nguồn thật là `shelves.ts`, đọc ở 
 | `home.purchased` | rail | 8 / 1 | 2 | `/orders` |
 | `home.combos` | rail | 4 / 2 | 3 | không |
 | `home.bestSellers` | rail | 10 / 3 | 4 | `/best-sellers` |
+| `home.refill` | rail | 6 / 4 còn hàng | không | `/browse?q=refill` |
 | `home.suggest` | feed | 12 / 4 | 6 | `/browse` |
 
 Thứ tự khối Trang chủ (tubu-w68-03, hàng lên trước): header dính (ô tìm kiếm) → dải ngữ cảnh (thẻ thành viên; khách mới `welcome`; mùa Noel: thẻ Cây Thông 160px) → danh mục (một hàng 5 ô, không còn hàng chip Thương hiệu: lối theo nhãn ở Danh mục và bộ lọc) → Bán chạy nhất → Mua lại (chỉ khách cũ) → lối tắt (hàng "Đổi rác lấy quà" + một hàng 4 ô) → dải Story (`stories`) → combo/Giờ vàng/banner (`promo`) → Gợi ý cho bạn (khối `suggest`: lưới 2 cột, trần cứng `SUGGEST_HOME_CAP` = 12 món, không cuộn tải thêm, một dải Góc Sống Xanh chen sau hàng thứ tư, cuối lưới nút "Khám phá tất cả (N sản phẩm)" sang `/browse` với N là tổng thật từ API) → Cẩm nang Sống Xanh (3 bài mới nhất, ảnh 16:9, nút "Xem tất cả" sang Cẩm nang; không có bài thì ẩn).

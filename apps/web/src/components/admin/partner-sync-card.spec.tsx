@@ -270,6 +270,82 @@ describe('PartnerSyncCard', () => {
     expect(note(r)).toBe('Chợ Deli: nguồn chỉ còn 3 món có giá, lượt trước 140. Chưa ghi giá món nào.');
   });
 
+  it('nguồn đọc chưa trọn: dòng nguồn nêu trang lỗi, lý do, và số trang còn lại', async () => {
+    const errors = [
+      { url: 'https://lavieestbelle.vn/collections/bo-hoa', reason: 'HTTP 503' },
+      { url: 'https://lavieestbelle.vn/collections/nen', reason: 'đọc được 2/57 món' },
+    ];
+    const { r } = mount({ enabled: false, reports: [report({ priceOnly: true, feed: { items: 120, complete: false, errors, errorCount: 5 }, halted: ['FEED_INCOMPLETE'] })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    const el = r.container.querySelector('[data-partner-sync-source="chodeli"] [data-partner-sync-errors]');
+    expect(el?.textContent).toBe('Đọc chưa trọn: /collections/bo-hoa (HTTP 503) và 4 trang khác');
+    expect(el?.querySelector('a')?.getAttribute('href')).toBe('https://lavieestbelle.vn/collections/bo-hoa');
+  });
+
+  it('nguồn đọc trọn mà có trang món lỗi: không báo chưa trọn', async () => {
+    const { r } = mount({ enabled: false, reports: [report({ feed: { items: 120, complete: true, errors: [{ url: 'https://lavieestbelle.vn/products/x', reason: 'HTTP 500' }], errorCount: 1 } })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(r.container.querySelector('[data-partner-sync-errors]')).toBeNull();
+  });
+
+  describe('ảnh ERP không còn gửi', () => {
+    const zero = { ...report().planned, price: 0, stockUp: 0, stockOut: 0, create: 0 };
+    const blocked = (price: number) => report({ priceOnly: true, planned: { ...zero, price, photoBlocked: 2 }, samples: { ...report().samples, photo: ['Lá é (kg)', 'Lá chuối (kg)'] } });
+    const wrote = report({ mode: 'apply', priceOnly: true });
+    const open = async (dry: PartnerSyncReport) => {
+      const x = mount({ reports: [dry, wrote] });
+      await flush();
+      click(runButton(x.r, 'chodeli'));
+      await flush();
+      await flush();
+      return x;
+    };
+    const answer = async (ok: boolean) => {
+      answerConfirm(ok);
+      await flush();
+      await flush();
+    };
+
+    it('nói số món gỡ và thêm ảnh', () => {
+      expect(partnerSyncChanges(report({ planned: { ...zero, photoClear: 3, photoFill: 2 } }), 'planned')).toBe('gỡ ảnh 3 · thêm ảnh 2');
+    });
+
+    it('đồng ý ghi giá không phải là đồng ý gỡ ảnh, câu gỡ ảnh hỏi riêng', async () => {
+      const { m } = await open(blocked(5));
+      expect(confirmDialog()?.textContent).toContain('Sẽ đổi giá 5.');
+      expect(confirmDialog()?.textContent).not.toContain('Gỡ ảnh');
+      await answer(true);
+      expect(confirmDialog()?.textContent).toContain('Gỡ ảnh 2 món?');
+      await answer(false);
+      expect(posts(m)[1]!.body).toEqual({ apply: true });
+    });
+
+    it('thẻ nói còn bao nhiêu món ERP không gửi ảnh', async () => {
+      const { r } = await open(blocked(0));
+      expect(r.container.querySelector('[data-partner-sync-photos]')?.textContent).toBe('2 món ERP không gửi ảnh, web còn giữ ảnh cũ');
+    });
+
+    it('đồng ý gỡ: hộp hỏi nêu tên từng món, gửi kèm mã lượt xem thử và clearPhotos', async () => {
+      const { m } = await open(blocked(0));
+      expect(confirmDialog()?.textContent).toContain('Gỡ ảnh 2 món?');
+      expect(confirmDialog()?.textContent).toContain('Lá é (kg)\nLá chuối (kg)');
+      await answer(true);
+      expect(posts(m)[1]!.body).toEqual({ apply: true, confirmRunId: 'run-1', clearPhotos: true });
+    });
+
+    it('chỉ có phần gỡ ảnh mà không đồng ý: không ghi gì', async () => {
+      const { m } = await open(blocked(0));
+      await answer(false);
+      expect(posts(m)).toHaveLength(1);
+    });
+  });
+
   it('câu số: bỏ mục 0; phần bị chặn vì nguồn chưa trọn', () => {
     expect(partnerSyncChanges(report(), 'written')).toBe('không đổi gì');
     expect(partnerSyncConfirmText(report({ halted: ['FEED_INCOMPLETE'], planned: { ...report().planned, reject: 3 } }))).toBe(

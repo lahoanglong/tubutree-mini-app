@@ -1,10 +1,14 @@
 import { useRef, useState, type CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Page, useNavigate } from 'zmp-ui';
+import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
+import { ProductThumbRow } from '../components/ui/product-thumb';
 import { submitB2bInquiry, type B2bInquiryReceipt } from '@tubutree/app-core/api/b2b-gifting';
 import {
   B2B_COMPANY_MAX,
   B2B_GIFTING_KINDS,
   b2bFormErrors,
+  b2bGiftPhotos,
   b2bQtyHint,
   b2bTierRows,
   newB2bClientKey,
@@ -34,7 +38,6 @@ const PAGE_STYLE: CSSProperties = { background: 'var(--color-bg-canvas)', paddin
 const BODY: CSSProperties = { padding: 'var(--space-inset-page) var(--space-inset-page) 0', display: 'grid', gap: 'var(--space-stack-md)' };
 const STACK: CSSProperties = { display: 'grid', gap: 'var(--space-stack-sm)' };
 const CHIPS: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-inline-sm)' };
-
 /**
  * Quà tặng doanh nghiệp (cờ `b2b.gifting_enabled`): bảng chiết khấu theo số phần quà, rồi ba ô (tên công ty, SĐT, số phần) và một nút
  * "Nhận báo giá". Dòng bảng khớp số đang gõ sáng lên. Cờ tắt thì như một đường dẫn không tồn tại, kể cả tên trang cũng không hiện. Cùng luật, chữ và bảng với web `/qua-tang-doanh-nghiep` (app-core `commerce/b2b-gifting`).
@@ -44,6 +47,8 @@ export default function CorporateGiftsPage() {
   const navigate = useNavigate();
   const { notify } = useNotify();
   const tiers = cfg.b2bGifting?.tiers;
+  const giftsQ = useQuery({ ...giftLandingQuery(coreHttp), enabled: Boolean(tiers) });
+  const photos = b2bGiftPhotos(giftsQ.data?.combos ?? []);
 
   const [company, setCompany] = useState('');
   const [phone, setPhone] = useState('');
@@ -138,6 +143,16 @@ export default function CorporateGiftsPage() {
           {fillB2b('b2b.lead')}
         </Text>
 
+        {/* Giữ chỗ lúc đang tải để hàng ảnh về không đẩy các nút bên dưới. */}
+        {giftsQ.isLoading ? <Skeleton height={76} /> : <ProductThumbRow items={photos} testId="b2b-photos" />}
+        <div role="group" aria-label={fillB2b('b2b.kindLabel')} style={CHIPS}>
+          {B2B_GIFTING_KINDS.map((k) => (
+            <Chip key={k} variant="choice" selected={kind === k} onPress={() => setKind((cur) => (cur === k ? null : k))}>
+              {fillB2b(`b2b.kind.${k}`)}
+            </Chip>
+          ))}
+        </div>
+
         <Card variant="outline" padding={16}>
           <section aria-labelledby="b2b-tiers-h" data-testid="b2b-tiers">
             <Heading id="b2b-tiers-h" variant="title-sm" font="ui" as="h2">
@@ -154,13 +169,6 @@ export default function CorporateGiftsPage() {
             <Heading id="b2b-form-h" variant="title-sm" font="ui" as="h2">
               {fillB2b('b2b.formTitle')}
             </Heading>
-            <div role="group" aria-label={fillB2b('b2b.kindLabel')} style={CHIPS}>
-              {B2B_GIFTING_KINDS.map((k) => (
-                <Chip key={k} variant="choice" selected={kind === k} onPress={() => setKind((cur) => (cur === k ? null : k))}>
-                  {fillB2b(`b2b.kind.${k}`)}
-                </Chip>
-              ))}
-            </div>
             <div>
               <Input
                 label={fillB2b('b2b.company')}
