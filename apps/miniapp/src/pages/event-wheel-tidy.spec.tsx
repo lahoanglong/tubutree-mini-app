@@ -88,6 +88,20 @@ describe('Nhiệm vụ (Mini App)', () => {
     expect(m.open).toHaveBeenCalledWith('https://zalo.me/tubutree');
   });
 
+  it('chỉ còn việc Google Maps: câu hướng dẫn nói ghé Google Maps, không bảo theo dõi', async () => {
+    const maps = mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps', { url: 'https://maps.app.goo.gl/x' });
+    await open(state([{ ...SHOPEE, ...DONE }, maps]));
+    const region = screen.getByRole('region', { name: 'Nhiệm vụ' });
+    expect(region).toHaveTextContent('Chép link, dán vào trình duyệt để ghé Google Maps, rồi quay lại nhận lượt.');
+    expect(region).not.toHaveTextContent('để theo dõi');
+  });
+
+  it('còn cả kênh theo dõi lẫn Google Maps: giữ câu hướng dẫn chung', async () => {
+    const maps = mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps', { url: 'https://maps.app.goo.gl/x' });
+    await open(state([SHOPEE, maps]));
+    expect(screen.getByRole('region', { name: 'Nhiệm vụ' })).toHaveTextContent('để theo dõi');
+  });
+
   it('vừa nhận lượt: dòng còn đứng tại chỗ trong lúc rời đi', async () => {
     await open(state([{ ...SHOPEE, kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 }, FUWA]));
     expect(rowText()).toEqual(['Tubu TreeTheo dõi Shopee+1Nhận lượt', 'Fuwa3eTheo dõi Shopee+1Chép link']);

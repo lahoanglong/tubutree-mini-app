@@ -244,15 +244,44 @@ describe('ProductEditDrawer: câu chuyện sản phẩm', () => {
     expect(sent.storyConfig.scenes[0].steps[0].photoUrl).toBe('/public-image/product/p1/0?v=0123456789abcdef');
   });
 
-  it('bỏ ảnh đứng trước làm ảnh sau dời ô: không gửi kèm câu chuyện, để API không đóng mã nhầm sang ảnh khác', async () => {
-    const saved = fivePartStory();
-    if (saved.scenes[0]!.kind === 'ingredient_assembly') saved.scenes[0]!.steps[0]!.photoUrl = '/public-image/product/p1/1?v=0123456789abcdef';
-    const { m } = mount({ server: { ...withData(), images: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg', 'https://cdn.test/c.jpg'], storyConfig: saved } });
+  const threePhotos = (slot: number) => {
+    const storyConfig = fivePartStory();
+    if (storyConfig.scenes[0]!.kind === 'ingredient_assembly') storyConfig.scenes[0]!.steps[0]!.photoUrl = `/public-image/product/p1/${slot}?v=0123456789abcdef`;
+    return { ...withData(), images: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg', 'https://cdn.test/c.jpg'], storyConfig };
+  };
+  const firstPhotoField = () => document.querySelector<HTMLInputElement>('input[value="https://cdn.test/a.jpg"]')!;
+
+  it('bỏ ảnh đứng trước: phần câu chuyện vẫn giữ đúng ảnh của mình, gửi kèm ô mới', async () => {
+    const { m } = mount({ server: threePhotos(1) });
     await flush();
-    typeInto(document.querySelector<HTMLInputElement>('input[value="https://cdn.test/a.jpg"]')!, '');
+    typeInto(firstPhotoField(), '');
     click(saveBtn());
     await flush();
-    expect(patches(m)[0]).toEqual({ images: ['https://cdn.test/b.jpg', 'https://cdn.test/c.jpg'] });
+    const sent = patches(m)[0];
+    expect(sent.images).toEqual(['https://cdn.test/b.jpg', 'https://cdn.test/c.jpg']);
+    expect(sent.storyConfig.scenes[0].steps[0].photoUrl).toBe('/public-image/product/p1/0?v=0123456789abcdef');
+    expect(saveBtn().disabled).toBe(true);
+  });
+
+  it('bỏ đúng ảnh mà một phần đang dùng: phần đó không nhận ảnh kế bên', async () => {
+    const { m } = mount({ server: threePhotos(0) });
+    await flush();
+    typeInto(firstPhotoField(), '');
+    click(saveBtn());
+    await flush();
+    expect(patches(m)[0].storyConfig.scenes[0].steps[0]).not.toHaveProperty('photoUrl');
+    expect(saveBtn().disabled).toBe(true);
+  });
+
+  it('xoá trống ô ảnh rồi dán link mới vào cùng ô: phần dùng ô đó vẫn dùng ô đó', async () => {
+    const { m } = mount({ server: threePhotos(0) });
+    await flush();
+    const field = firstPhotoField();
+    typeInto(field, '');
+    typeInto(field, 'https://cdn.test/d.jpg');
+    click(saveBtn());
+    await flush();
+    expect(patches(m)[0].storyConfig.scenes[0].steps[0].photoUrl).toBe('/public-image/product/p1/0?v=0123456789abcdef');
   });
 
   it('cấu hình sai chặn nút Lưu', async () => {

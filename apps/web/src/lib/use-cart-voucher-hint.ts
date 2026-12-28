@@ -2,7 +2,7 @@
 
 // Nguồn: apps/miniapp/src/components/checkout/use-cart-voucher-hint.ts (cùng đầu vào, cùng kết quả; khác chỗ lấy dữ liệu và cách báo áp thành công).
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { cartVoucherHint, type CartVoucherHint } from '@tubutree/app-core/commerce/cart-voucher-hint';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -11,7 +11,7 @@ import { COUPON_MUTATION_KEY, PREVIEW_DEBOUNCE_MS, useSettled } from '@/componen
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { autoCouponName } from '@/lib/coupon-name';
 import { actionErrorText } from '@/lib/error-text';
-import { useCartWrite } from '@/lib/use-cart-write';
+import { useCartWrite, type CartCommand } from '@/lib/use-cart-write';
 import { holdForCouponReload } from '@/lib/coupon-reload';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 
@@ -30,6 +30,23 @@ export interface CartVoucherHintState {
 }
 
 const NOTE_MS = 4000;
+
+interface ApplyVars {
+  code: string;
+  ahead: ReturnType<ReturnType<QueryClient['getMutationCache']>['findAll']>;
+  cmd?: CartCommand;
+}
+
+const settled = (qc: QueryClient, ahead: ApplyVars['ahead']) =>
+  new Promise<void>((resolve) => {
+    const done = () => ahead.every((m) => m.state.status !== 'pending');
+    if (done()) return resolve();
+    const stop = qc.getMutationCache().subscribe(() => {
+      if (!done()) return;
+      stop();
+      resolve();
+    });
+  });
 
 /**
  * Gợi ý mã giảm giá ở đầu Giỏ: mời áp mã đã đủ điều kiện và nhắc mã sắp mở khoá. Dùng chung khoá truy vấn `['my-coupons']` và `['coupon-previews', …]` với
@@ -88,23 +105,26 @@ export function useCartVoucherHint(opts: {
   const mut = useLockedMutation({
     // Khách chạm "Áp mã" ở giỏ rồi sang Thanh toán ngay: dải gợi ý bị gỡ nhưng lệnh vẫn bay, nút Đặt hàng đọc khoá này để chờ.
     mutationKey: COUPON_MUTATION_KEY,
-    mutationFn: (code: string) => applyCoupon(code.trim().toUpperCase()),
-    // Xoá lời báo cũ lúc bắt đầu: lỗi lặp lại cùng câu vẫn dựng lại lời báo.
-    onMutate: () => {
-      setFailed(null);
-      return cartWrite.begin();
+    // Lệnh đổi mã khác còn bay (vừa gỡ mã lúc mạng chậm, hoặc gửi từ bảng chọn mã) thì chờ nó xong rồi mới gửi, không thì trả lời về sau ghi đè giỏ.
+    // Mở sổ giỏ SAU khi chờ: lần tải lại của lệnh trước đợi mọi lệnh trong sổ, ghi sổ sớm là hai bên đợi nhau.
+    mutationFn: async (v: ApplyVars) => {
+      await settled(qc, v.ahead);
+      v.cmd = cartWrite.begin();
+      return applyCoupon(v.code.trim().toUpperCase());
     },
-    onSuccess: (cart, _code, cmd) => {
-      const held = cartWrite.write(cmd, cart);
+    // Xoá lời báo cũ lúc bắt đầu: lỗi lặp lại cùng câu vẫn dựng lại lời báo.
+    onMutate: () => setFailed(null),
+    onSuccess: (cart, v) => {
+      const held = cartWrite.write(v.cmd!, cart);
       void qc.invalidateQueries({ queryKey: ['quote'] });
       const code = cart.couponCode ?? '';
       setAppliedNote(fillCopy('cart.voucherHint.applied', { code: autoCouponName(code) ?? code }));
       return held;
     },
-    onError: (e, code, cmd) => {
+    onError: (e, v) => {
       const rejected = serverRejectedState(e);
-      const cartReloaded = cartWrite.fail(cmd, rejected);
-      setFailed({ code: code.trim().toUpperCase(), text: actionErrorText(e) });
+      const cartReloaded = cartWrite.fail(v.cmd, rejected);
+      setFailed({ code: v.code.trim().toUpperCase(), text: actionErrorText(e) });
       // Máy chủ vừa từ chối mã mà xem trước còn nói dùng được (hết lượt, bị tắt giữa chừng): hỏi lại để dải không giữ câu "đủ điều kiện" đã sai.
       // Từ chối vì màn đã cũ thì đọc thêm giỏ và báo giá, nút "Áp mã" giữ khoá tới khi dữ liệu về (xem `holdForCouponReload`). Lỗi khác chỉ hỏi lại xem trước, nhả khoá ngay.
       if (rejected) return holdForCouponReload(qc, cartReloaded);
@@ -117,10 +137,7 @@ export function useCartVoucherHint(opts: {
   const offered = hint?.apply?.code ?? null;
   return {
     hint: hint && (hint.apply || hint.unlock) ? hint : null,
-    // Lệnh gửi từ bảng chọn mã vẫn bay sau khi khách đóng bảng: chờ nó xong, không thì trả lời về sau ghi đè giỏ bằng mã cũ.
-    apply: (code) => {
-      if (qc.isMutating({ mutationKey: COUPON_MUTATION_KEY }) === 0) mut.mutate(code);
-    },
+    apply: (code) => mut.mutate({ code, ahead: qc.getMutationCache().findAll({ mutationKey: COUPON_MUTATION_KEY, status: 'pending' }) }),
     applying: mut.isPending,
     error: failed && !currentCode && (!offered || failed.code === offered.trim().toUpperCase()) ? failed.text : null,
     appliedNote,

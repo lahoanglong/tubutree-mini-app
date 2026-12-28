@@ -16,6 +16,46 @@ import { actionErrorText } from '@/lib/admin-error-text';
 const MAX_IMAGES = 8;
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? actionErrorText(e) : fallback);
 
+// Câu chuyện trỏ ảnh của món theo số thứ tự. Form giữ số theo Ô NHẬP (ô trống vẫn chiếm chỗ); Studio và API đếm theo danh sách đã bỏ ô trống.
+// Ô đang trống được đẩy lên dải 90+ để Studio không vẽ ảnh kế bên, và trả về đúng ô khi có link mới.
+const REMOVED_SLOT = 90;
+
+function mapStorySlots(story: ProductStoryConfig | null, productId: string, map: (slot: number) => number | null): ProductStoryConfig | null {
+  if (story === null) return null;
+  const own = new RegExp(`^(/public-image/product/${productId}/)(\\d{1,2})(\\?.*)?$`);
+  return {
+    ...story,
+    scenes: story.scenes.map((scene) => {
+      if (scene.kind !== 'ingredient_assembly') return scene;
+      return {
+        ...scene,
+        steps: scene.steps.map((step) => {
+          const m = step.photoUrl ? own.exec(step.photoUrl) : null;
+          if (!m) return step;
+          const slot = map(Number(m[2]));
+          if (slot !== null) return { ...step, photoUrl: `${m[1]}${slot}${m[3] ?? ''}` };
+          const { photoUrl: _photo, crop: _crop, ...rest } = step;
+          return rest;
+        }),
+      };
+    }),
+  };
+}
+
+const filledSlots = (images: readonly string[]) => images.flatMap((url, i) => (url.trim() ? [i] : []));
+
+const toSavedSlots = (story: ProductStoryConfig | null, productId: string, images: readonly string[]) => {
+  const filled = filledSlots(images);
+  return mapStorySlots(story, productId, (field) => (filled.includes(field) ? filled.indexOf(field) : REMOVED_SLOT + field));
+};
+
+const toFieldSlots = (story: ProductStoryConfig | null, productId: string, images: readonly string[]) => {
+  const filled = filledSlots(images);
+  return mapStorySlots(story, productId, (saved) => (saved >= REMOVED_SLOT ? saved - REMOVED_SLOT : (filled[saved] ?? saved)));
+};
+
+const dropRemovedPhotos = (story: ProductStoryConfig | null, productId: string) => mapStorySlots(story, productId, (slot) => (slot >= REMOVED_SLOT ? null : slot));
+
 /**
  * Sửa một sản phẩm. Tên và giá không sửa ở đây vì đồng bộ Pancake ghi đè hai chỗ này mỗi lần chạy; ảnh, mô tả, ẩn/hiện,
  * nổi bật, danh mục là phần của Tubu Tree. Hàng của đối tác thì đối tác tự sửa ảnh và mô tả qua bản nháp để chờ duyệt.
@@ -100,18 +140,15 @@ function Form({
   if (isFeatured !== product.isFeatured) patch.isFeatured = isFeatured;
   if (JSON.stringify([...categoryIds].sort()) !== JSON.stringify([...product.categoryIds].sort())) patch.categoryIds = categoryIds;
   // Câu chuyện trỏ ảnh theo ô: thay ảnh tại chỗ thì gửi kèm để API đóng lại mã ảnh, không thì khách mất cả khối.
-  // Ảnh giữ lại mà dời ô (bỏ ảnh đứng trước) thì không gửi: đóng mã lại sẽ gắn nhầm ảnh cho phần, để khối ẩn tới khi chọn lại ảnh.
-  const slotsKept = cleanImages.every((url, slot) => {
-    const was = product.images.indexOf(url);
-    return was === -1 || was === slot;
-  });
-  const storyFollowsImages = patch.images !== undefined && slotsKept && JSON.stringify(story).includes(`/public-image/product/${product.id}/`);
-  if (storyFollowsImages || JSON.stringify(story) !== JSON.stringify(product.storyConfig ?? null)) patch.storyConfig = story;
+  const studioStory = toSavedSlots(story, product.id, images);
+  const sentStory = dropRemovedPhotos(studioStory, product.id);
+  const storyFollowsImages = patch.images !== undefined && JSON.stringify(sentStory).includes(`/public-image/product/${product.id}/`);
+  if (storyFollowsImages || JSON.stringify(sentStory) !== JSON.stringify(product.storyConfig ?? null)) patch.storyConfig = sentStory;
   const changed = Object.keys(patch).length > 0;
   // Cấu hình sai thì API từ chối 400: chặn ngay ở nút Lưu để admin thấy lỗi ở Story Studio thay vì sau khi bấm.
   const storyError = (() => {
-    if (story === null) return null;
-    const r = parseStoryConfig(story);
+    if (sentStory === null) return null;
+    const r = parseStoryConfig(sentStory);
     return r.ok ? null : r.error;
   })();
   const storyInvalid = storyError !== null;
@@ -247,8 +284,8 @@ function Form({
 
       <ProductStoryStudio
         product={studioProduct}
-        value={story}
-        onChange={setStory}
+        value={studioStory}
+        onChange={(next) => setStory(toFieldSlots(next, product.id, images))}
       />
 
       {footerSlot &&
