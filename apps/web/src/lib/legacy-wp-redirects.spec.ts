@@ -73,6 +73,56 @@ const WP_PRODUCT_SLUGS = [
   'yen-nhung-huou-anbinest-kids', 'yen-nhung-huou-anbinest-king',
 ];
 
+// Địa chỉ /product/* không có trong sitemap 13/11 nhưng nhật ký web còn thấy có người mở (đo 28/12/2026).
+const WP_LOG_ONLY_SLUGS = [
+  'bo-san-pham-dung-thu-fuwa3e-100ml',
+  'can-10l-tiet-kiem-nuoc-rua-tay-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da',
+  'can-10l-tiet-kiem-nuoc-tay-bon-cau-nha-tam-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da',
+  'combo-2', 'combo-car-care', 'combo-don-loc-dau-nam', 'combo-nha-sach-don-xuan', 'combo-sach-thom-huong-tet',
+  'nuoc-lau-da-nang-fuwa3e-10l-2', 'nuoc-ngam-rua-rau-qua-fuwa3e-big-size', 'nuoc-rua-chen-fuwa3e-big-size', 'nuoc-rua-tay-dang-bot-fuwa3e',
+  'nuoc-rua-tay-fuwa3e', 'nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc', 'tay-bon-cau-fuwa3e', 'xit-khu-mui-bac-ha-huu-co-enzyme-sinh-hoc-dua-fuwa3e-10l',
+  'xit-khu-mui-da-nang', 'xit-khu-mui-da-nang-bac-ha-huu-co-fuwa3e-10l', 'xit-khu-mui-da-nang-thom-phong-fuwa3e', 'xit-khu-mui-fuwa3e',
+  'xit-khu-mui-khang-khuan-tinh-dau-tram-fuwa3e', 'xit-khu-mui-tinh-dau-tram-fuwa3e-10l', 'xit-noi-that-o-to-fuwa3e', 'xit-tinh-dau-tram-fuwa3e-10l',
+];
+const ALL_WP_SLUGS = [...WP_PRODUCT_SLUGS, ...WP_LOG_ONLY_SLUGS];
+
+// Đối chiếu tên và dung tích trên trang món ngày 28/12/2026.
+const SOLD_UNDER_NEW_SLUG: Readonly<Record<string, string>> = {
+  'giam-mat-hoa-dua-huu-co-sokfarm-256ml': 'giam-mat-hoa-dua-sokfarm-265ml-fd43c6',
+  'sua-tam-goi-ngua-rom-say-cho-be-sam-visante': 'sua-tam-goi-cho-be-visante-250ml-ae159d',
+  'sua-tam-ngua-mun-tu-sam-visante': 'sua-tam-visante-chiet-xuat-sam-400ml-2f0149',
+  'tam-goi-3in1-cho-nam-tu-sam-visante': 'tam-goi-3-trong-1-cho-nam-visante-300ml-ce4fbc',
+  'nuoc-tay-bon-cau-huu-co-fuwa3e': 've-sinh-nha-tam-va-toilet-fuwa3e-500ml-b6da92',
+  'tay-bon-cau-fuwa3e': 've-sinh-nha-tam-va-toilet-fuwa3e-500ml-b6da92',
+  'nuoc-ngam-rua-rau-qua-fuwa3e-big-size': 'nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l-7ececb',
+  'nuoc-rua-chen-fuwa3e-big-size': 'nuoc-rua-chen-fuwa3e-3-8l-ef3979',
+  'nuoc-rua-tay-dang-bot-fuwa3e': 'nuoc-rua-tay-dang-bot-fuwa3e-300ml-fdf345',
+  'nuoc-lau-da-nang-fuwa3e-10l-2': 'refill-lau-da-nang-fuwa3e-10l-a08433',
+  'xit-noi-that-o-to-fuwa3e': 'lau-noi-that-o-to-fuwa3e-300ml-b202d9',
+  'xit-ve-sinh-noi-that': 'lau-noi-that-o-to-fuwa3e-300ml-b202d9',
+  'tinh-dau-treo-xe-o-to-thien-nhienfuwa3e': 'tinh-dau-treo-xe-fuwa3e-10ml-69f1cd',
+  'can-10l-tiet-kiem-nuoc-tay-bon-cau-nha-tam-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da': 'refill-ve-sinh-bon-cau-fuwa3e-10l-9a032c',
+};
+
+// Không còn bán, hoặc tên cũ không đủ để chọn một món (nước rửa tay gel hay bọt, combo không rõ thành phần).
+const BRAND_ONLY: Readonly<Record<string, readonly string[]>> = {
+  fuwa3e: [
+    'bo-san-pham-dung-thu-fuwa3e-100ml', 'can-10l-tiet-kiem-nuoc-rua-tay-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da',
+    'combo-2', 'combo-car-care', 'combo-don-loc-dau-nam', 'combo-nha-sach-don-xuan', 'combo-sach-thom-huong-tet',
+    'dung-dich-rua-binh-sua-cho-be-fuwa3e', 'dung-dich-sat-khuan-do-choi-tre-em-fuwa3e',
+    'nuoc-rua-tay-fuwa3e', 'nuoc-rua-tay-fuwa3e-big-size', 'nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc',
+    'xit-khu-mui-bac-ha-huu-co-enzyme-sinh-hoc-dua-fuwa3e-10l', 'xit-khu-mui-da-nang', 'xit-khu-mui-da-nang-bac-ha-huu-co-fuwa3e-10l',
+    'xit-khu-mui-da-nang-thom-phong-fuwa3e', 'xit-khu-mui-fuwa3e', 'xit-khu-mui-khang-khuan-tinh-dau-tram-fuwa3e',
+    'xit-khu-mui-tinh-dau-tram-fuwa3e-10l', 'xit-tinh-dau-tram-fuwa3e-10l',
+  ],
+  bhnong: ['banh-mam-gao-lut-bh-nong', 'tra-gao-lut-dong-trung-bh-nong'],
+  'p-lang': [
+    'combo-dau-goi-bo-bac-ha-gel-tam', 'dau-gac-nguyen-chat-po-lang-30ml', 'gel-tam-thao-duoc-po-lang-300ml',
+    'muoi-tam-po-lang-tinh-chat-bo-ca-phe', 'phan-lanh-khu-mui-po-lang-huong-thao',
+  ],
+  pineboo: ['xit-lau-do-choi-pineboo-cho-be-500ml'],
+};
+
 // 40 trang thật trong page-sitemap.xml (đã bỏ 67 trang /elements/* và /demos/*), cùng ngày đo.
 const WP_PAGE_PATHS = [
   '/', '/checkout', '/cart', '/about-fuwa3e', '/home', '/car-fresh', '/chinh-sach-dai-ly', '/fuwa3e-x-fundiin', '/draf-main-page', '/lien-he-2',
@@ -97,6 +147,8 @@ const WP_CATEGORY_PATHS = [
 const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 const CATALOG_SLUGS = new Set(PROD_CATALOG_2026_11_12.map((p) => p.slug));
 const FOLDED_NAMES = PROD_CATALOG_2026_11_12.map((p) => fold(p.name));
+const LIVE_CATALOG = JSON.parse(read('scripts/ops/data/catalog-slugs-20261228.json')) as { slug: string; name: string }[];
+const LIVE_SLUGS = new Set(LIVE_CATALOG.map((p) => p.slug));
 const ROUTE_DIRS = new Set(readdirSync(APP_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
 const MINIAPP_REDIRECT_SOURCES = new Map<string, string>(buildMiniappRedirects(routeMap.routes).map((r: { source: string; destination: string }) => [r.source, r.destination]));
 
@@ -110,25 +162,52 @@ const redirectTo = (location: string) => ({ kind: 'redirect', location }) as con
 const firstSegment = (path: string): string => path.split('/').filter(Boolean)[0] ?? '';
 
 describe('chuyển hướng sản phẩm WordPress /product/<slug>', () => {
-  it('bảng có đủ 91 slug của sitemap, không thừa không thiếu', () => {
+  it('bảng có đủ 91 slug của sitemap và các slug thấy trong nhật ký, không thừa không thiếu', () => {
     expect(new Set(WP_PRODUCT_SLUGS).size).toBe(91);
-    expect(Object.keys(LEGACY_PRODUCT_REDIRECTS).sort()).toEqual([...WP_PRODUCT_SLUGS].sort());
+    expect(Object.keys(LEGACY_PRODUCT_REDIRECTS).sort()).toEqual([...ALL_WP_SLUGS].sort());
   });
 
   it('mọi URL /product/<slug>/ (có hoặc không có dấu / cuối) ra 301', () => {
-    for (const slug of WP_PRODUCT_SLUGS) {
+    for (const slug of ALL_WP_SLUGS) {
       for (const path of [`/product/${slug}/`, `/product/${slug}`]) {
         expect(resolveLegacyWpPath(path), path).toMatchObject({ kind: 'redirect', status: 301 });
       }
     }
   });
 
-  it('đích /san-pham/<slug> là sản phẩm có thật trong ảnh chụp catalog PROD 12/11/2026 (111 SP)', () => {
+  it('đích /san-pham/<slug> là sản phẩm có thật trong catalog công khai 28/12/2026', () => {
     const pdp = Object.entries(LEGACY_PRODUCT_REDIRECTS).filter(([, to]) => to.startsWith('/san-pham/'));
     expect(pdp.length).toBeGreaterThan(40);
     for (const [wp, to] of pdp) {
-      expect(CATALOG_SLUGS.has(to.slice('/san-pham/'.length)), `${wp} -> ${to}`).toBe(true);
+      expect(LIVE_SLUGS.has(to.slice('/san-pham/'.length)), `${wp} -> ${to}`).toBe(true);
     }
+  });
+
+  it('món đang bán dưới tên mới thì link cũ về đúng trang món', () => {
+    for (const [wp, slug] of Object.entries(SOLD_UNDER_NEW_SLUG)) {
+      expect(locationOf(`/product/${wp}/`), wp).toBe(`/san-pham/${slug}`);
+      expect(locationOf(`/product/${wp}/feed`), wp).toBe(`/san-pham/${slug}`);
+    }
+  });
+
+  it('món không còn bán thì link cũ về trang thương hiệu (được lập chỉ mục)', () => {
+    for (const [brand, slugs] of Object.entries(BRAND_ONLY)) {
+      for (const wp of slugs) expect(locationOf(`/product/${wp}/`), wp).toBe(`/brand/${brand}`);
+    }
+  });
+
+  it('không link sản phẩm cũ nào còn dẫn tới trang tìm kiếm noindex', () => {
+    for (const slug of ALL_WP_SLUGS) expect(locationOf(`/product/${slug}`), slug).not.toMatch(/^\/san-pham\?/);
+  });
+
+  it('link CTV /product/<slug đang bán>?ref= không bị luật cũ bắt', () => {
+    for (const slug of LIVE_SLUGS) expect(resolveLegacyWpPath(`/product/${slug}`), slug).toBeNull();
+  });
+
+  it('link cũ về trang thương hiệu vẫn giữ ?ref= và utm', () => {
+    const res = middleware(new NextRequest('https://tubutree.com/product/combo-car-care/?ref=CTV2&utm_source=zalo', { headers: { host: 'tubutree.com' } }));
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('https://tubutree.com/brand/fuwa3e?ref=CTV2&utm_source=zalo');
   });
 
   it('đích /san-pham?q=<từ khoá> có ít nhất một sản phẩm chứa mọi từ khoá (tìm không dấu): không rơi vào trang rỗng', () => {
@@ -210,7 +289,7 @@ describe('bản đồ sản phẩm WordPress sinh tự động (legacy-wp-produc
   it('đường con /feed và /&gsessionid=... của slug ở bảng tay về đích của bảng', () => {
     expect(locationOf('/product/thanh-gao-lut-rong-bien-an-vat-bh-nong-180g/feed/')).toBe('/san-pham/thanh-gao-lut-rong-bien-bh-nong-180g-da009b');
     expect(locationOf('/product/son-duong-moi-co-mau-bo-tuoi-po-lang/&gsessionid=X')).toBe('/san-pham/son-duong-co-mau-po-lang-a01-a03-a04-a05-ef066b');
-    expect(locationOf('/product/giam-mat-hoa-dua-huu-co-sokfarm-256ml/feed')).toBe('/san-pham?q=sokfarm');
+    expect(locationOf('/product/giam-mat-hoa-dua-huu-co-sokfarm-256ml/feed')).toBe('/san-pham/giam-mat-hoa-dua-sokfarm-265ml-fd43c6');
   });
 
   it('các cặp có bằng chứng rõ (tên trang cũ, giá biến thể) về đúng sản phẩm', () => {
@@ -589,7 +668,7 @@ describe('middleware: URL WordPress cũ', () => {
   it('URL WordPress có dấu / cuối đi MỘT chặng 301 thẳng tới đích (không 308 rồi 301), giữ cả utm và ref', () => {
     const cases: Array<[string, string]> = [
       ['/product/xit-tram-cho-be-pineboo-150ml/', '/san-pham/xit-tram-cho-be-pineboo-150ml-b70d1d'],
-      ['/product/giam-mat-hoa-dua-huu-co-sokfarm-256ml/?utm_source=gg&ref=CTV9', '/san-pham?q=sokfarm&utm_source=gg&ref=CTV9'],
+      ['/product/giam-mat-hoa-dua-huu-co-sokfarm-256ml/?utm_source=gg&ref=CTV9', '/san-pham/giam-mat-hoa-dua-sokfarm-265ml-fd43c6?utm_source=gg&ref=CTV9'],
       ['/shop/', '/san-pham'],
       ['/cart/', '/gio-hang'],
       ['/checkout/', '/thanh-toan'],
