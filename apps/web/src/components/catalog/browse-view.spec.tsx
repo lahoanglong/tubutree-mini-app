@@ -1736,6 +1736,16 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
       expect(nav.pushes).toContain('/tet');
     });
 
+    it('hỏi trang Tết chậm: kết quả vẫn hiện, lối quà tạm về /bo-qua-tang', async () => {
+      nav.search = `q=${encodeURIComponent('hộp quà')}`;
+      routes['/campaigns/tet-landing'] = () => new Promise(() => undefined);
+      const { container } = mount();
+      await flush();
+      await flush();
+      expect(container.querySelector('[data-testid="catalog-grid"]')).not.toBeNull();
+      expect(row(container, 'Xem bộ quà tặng')).toBeDefined();
+    });
+
     it('trang Tết đóng: tới /bo-qua-tang', async () => {
       const { container } = await open('giỏ quà', false);
       click(row(container, 'Xem bộ quà tặng'));

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { giftSearchLink } from './gift-search';
 
 describe('Lối tới bộ quà ở đầu kết quả tìm (app-core)', () => {
-  it.each(['quà tết', 'giỏ quà', 'hộp quà', 'Quà Tết', 'qua tet', 'mứt tết', 'set quà biếu sếp', 'tết'])('web, trang Tết mở: "%s" tới /tet', (q) => {
+  it.each(['quà tết', 'giỏ quà', 'hộp quà', 'Quà Tết', 'qua tet', 'mứt tết', 'set quà biếu sếp', 'tết', 'bộ quà', 'quà cho mẹ', 'quà tét', 'quà têt'])('web, trang Tết mở: "%s" tới /tet', (q) => {
     expect(giftSearchLink(q, 'web', true)).toEqual({ href: '/tet', label: 'Xem bộ quà Tết' });
   });
 

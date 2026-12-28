@@ -11,8 +11,8 @@ const bare = (w: string) => w.normalize('NFD').replace(/\p{M}/gu, '').replace(/�
 export function isGiftQuery(q: string): boolean {
   const words = q.normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const folded = words.map(bare);
-  // "tét" (bánh tét) giữ dấu nên không trùng "tết"; gõ không dấu thì "banh tet" vẫn là bánh tét.
-  if (words.some((w, i) => w === 'tết' || (w === 'tet' && folded[i - 1] !== 'banh'))) return true;
+  // "quà" có dấu thì không lẫn với "quả". "tét" (bánh tét) giữ dấu nên không trùng "tết"; gõ không dấu thì "banh tet" vẫn là bánh tét.
+  if (words.some((w, i) => w === 'quà' || w === 'tết' || (w === 'tet' && folded[i - 1] !== 'banh'))) return true;
   const hay = ` ${folded.join(' ')} `;
   return GIFT_PHRASES.some((p) => hay.includes(` ${p} `));
 }

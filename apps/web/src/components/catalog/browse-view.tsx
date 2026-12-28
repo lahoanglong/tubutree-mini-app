@@ -366,7 +366,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   // Lưới có hàng thì chờ kệ một nhịp ngắn, quá hạn thì hiện lưới và kệ về sau đứng dưới (không đẩy lưới); lưới rỗng thì chờ hẳn kệ để không loé màn
   // "Không tìm thấy". Kệ lỗi thì isLoading tắt.
   const railsPlace = useDiscoverPlace({ key: urlKey, gridReady: list.length > 0, railsPending: discover.isLoading, hasRails: rails !== null });
-  const resultsLoading = products.isLoading || pastLastPage || tetLanding.isLoading || (list.length === 0 ? discover.isLoading : railsPlace === null);
+  const resultsLoading = products.isLoading || pastLastPage ||(list.length === 0 ? discover.isLoading : railsPlace === null);
   const railsShelf = rails && !resultsLoading ? <DiscoverRails data={rails} q={state.q} /> : null;
   const railsBelow = list.length > 0 && railsPlace === 'bottom';
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
