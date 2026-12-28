@@ -33,6 +33,11 @@ export function MissionList({
       <div aria-hidden="true" style={{ margin: '.5rem 0 .25rem', height: '.375rem', borderRadius: '.375rem', overflow: 'hidden', background: 'var(--color-bg-canvas)' }}>
         <div style={{ height: '100%', width: `${(p.done / p.total) * 100}%`, background: 'var(--color-action-primary-bg)' }} />
       </div>
+      {tasks.some((t) => t.kind === 'open' && t.mission.url && !isAllowedExternalUrl(t.mission.url)) && (
+        <Text as="p" variant="caption" tone="secondary">
+          {wheelTaskCopy.copyNote}
+        </Text>
+      )}
       <TaskList
         items={tasks.map((t) => {
           // Chính sách Zalo cấm Mini App mở trang ngoài: kênh ngoài Zalo chỉ chép link, nên nút nói đúng việc đó.
@@ -45,6 +50,7 @@ export function MissionList({
             row: {
               channel: t.channel,
               name: t.name,
+              hint: t.hint,
               reward: t.reward,
               children: (
                 <Button

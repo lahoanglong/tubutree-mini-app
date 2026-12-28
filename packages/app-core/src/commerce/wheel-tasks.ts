@@ -111,12 +111,11 @@ const SHOPS: Record<string, string> = {
   SOKFARM: 'Sokfarm',
 };
 
-const OWN: Record<string, { channel: WheelOwnTask; name?: string; button: string }> = {
+const OWN: Record<string, { channel: WheelOwnTask; name?: string; hint?: string; button: string }> = {
   DAILY_CHECKIN: { channel: 'checkin', name: 'Mỗi ngày', button: 'Điểm danh' },
-  // Đọc 1 bài Cẩm nang cũng tính: tên phải nói cả hai đường, đủ ngắn để số đã làm không bị cắt ở 360px.
-  VIEW_PRODUCTS_3: { channel: 'view', name: '3 món/1 bài', button: 'Xem' },
+  VIEW_PRODUCTS_3: { channel: 'view', name: 'Xem 3 món', hint: 'hoặc đọc 1 bài', button: 'Xem' },
   REFER_FRIEND: { channel: 'invite', name: 'Mời bạn mới', button: 'Mời' },
-  FRIEND_FIRST_ORDER: { channel: 'invite', name: 'Bạn đặt đơn đầu', button: 'Mời' },
+  FRIEND_FIRST_ORDER: { channel: 'invite', name: 'Bạn bè đặt đơn đầu', button: 'Mời' },
   ORDER_199K: { channel: 'order', button: 'Mua' },
 };
 
@@ -128,6 +127,9 @@ export const wheelTaskCopy = {
   claim: 'Nhận lượt',
   /** Nút của kênh ngoài Zalo trên Mini App, thay cho "Theo dõi" và "Ghé xem": ở đó chỉ chép được link. */
   copyLink: 'Chép link',
+  copyNote: 'Chép link, dán vào trình duyệt để theo dõi, rồi quay lại nhận lượt.',
+  followOn: (channel: string) => `Theo dõi ${channel}`,
+  visitMaps: 'Ghé Google Maps',
   backMaps: 'Xem xong, bạn quay lại đây để nhận lượt nhé.',
   // Google cấm đổi quà lấy đánh giá: chữ nói lượt tính cho việc mở trang, không xin đánh giá hay số sao.
   mapsTitle: 'Tubu Tree trên Google Maps',
@@ -154,6 +156,8 @@ export interface WheelTask {
   code: string;
   channel: WheelChannel | WheelOwnTask;
   name: string;
+  /** Dòng phụ nói phải làm gì khi tên chỉ là tên kênh hay còn đường làm khác. */
+  hint?: string;
   /** "+1": số lượt nhận được. */
   reward: string;
   kind: ReturnType<typeof missionNow>['kind'];
@@ -180,10 +184,12 @@ export function wheelTask(m: WheelMission, elapsedMs = 0): WheelTask {
     code: m.code,
     channel: channel ?? own?.channel ?? 'other',
     name,
+    hint: maps ? wheelTaskCopy.visitMaps : channel ? wheelTaskCopy.followOn(label) : own?.hint,
     reward: /^\+\d+/.exec(m.sub)?.[0] ?? '',
     kind: now.kind,
     button,
-    aria: `${button} ${where}`,
+    // Tên đã mở đầu bằng chính động từ của nút thì không đọc lặp.
+    aria: where.startsWith(`${button} `) ? where : `${button} ${where}`,
     mission: m,
   };
 }
@@ -225,12 +231,14 @@ export function collapseRow(el: unknown): void {
   });
 }
 
-export function questTask(q: Pick<EventQuest, 'platform' | 'title' | 'reward' | 'kind' | 'done' | 'max'>): Pick<WheelTask, 'channel' | 'name' | 'reward'> {
+export function questTask(q: Pick<EventQuest, 'platform' | 'title' | 'reward' | 'kind' | 'done' | 'max'>): Pick<WheelTask, 'channel' | 'name' | 'hint' | 'reward'> {
   const channel = CODE_CHANNEL[q.platform.toUpperCase()];
+  const follows = channel && q.kind !== 'INVITE' && q.kind !== 'SHARE_WIN';
+  const hint = !follows ? undefined : channel === 'maps' ? wheelTaskCopy.visitMaps : wheelTaskCopy.followOn(WHEEL_CHANNELS[channel].label);
   const own: WheelOwnTask = q.kind === 'INVITE' ? 'invite' : q.kind === 'SHARE_WIN' ? 'share' : 'other';
   const name = channel ? shorten(q.title, WHEEL_CHANNELS[channel].label) : q.title;
   // Tên cố định: tên dài của nhiệm vụ mời bạn bị cắt ở 360px thì mất đúng số bạn đã mời.
-  return { channel: channel ?? own, name: q.kind === 'INVITE' ? `Mời bạn mới · ${q.done}/${q.max}` : name, reward: `+${q.reward}` };
+  return { channel: channel ?? own, name: q.kind === 'INVITE' ? `Mời bạn mới · ${q.done}/${q.max}` : name, hint, reward: `+${q.reward}` };
 }
 
 const MAPS_STORE_URL = 'https://maps.app.goo.gl/YvyHoDZ2NQi9TxuHA';

@@ -79,7 +79,7 @@ describe('Nhiệm vụ (web)', () => {
   it('một thẻ, mỗi việc một dòng: logo, tên ngắn, +1, nút ngắn; việc xong không còn hiện, có tiến độ', async () => {
     const root = await open(state([mission('FOLLOW_SHOPEE_TUBUTREE', 'Follow Shopee Tubu Tree', DONE), mission('FOLLOW_SHOPEE_FUWA3E_TQ', 'Follow Shopee Fuwa3e Official (Toàn Quốc)'), mission('FOLLOW_TIKTOK_TUBUTREE', 'Follow TikTok Tubu Tree')]));
     expect(region(root, 'Nhiệm vụ').textContent).toContain('Đã làm 1/3');
-    expect(rows(root).map((r) => r.textContent)).toEqual(['Fuwa3e+1Theo dõi', 'Tubu Tree+1Theo dõi']);
+    expect(rows(root).map((r) => r.textContent)).toEqual(['Fuwa3eTheo dõi Shopee+1Theo dõi', 'Tubu TreeTheo dõi TikTok+1Theo dõi']);
     expect(rows(root).every((r) => r.querySelector('svg'))).toBe(true);
     expect(rows(root)[1]!.querySelector('button')!.getAttribute('aria-label')).toBe('Theo dõi Tubu Tree trên TikTok');
     // 4 cột cố định, dòng nào cũng cùng một khuôn nên cột số lượt thẳng hàng.
@@ -130,7 +130,7 @@ describe('Nhiệm vụ (web)', () => {
   it('Google Maps: bấm mở đúng link của nhiệm vụ và ghi nhận việc mở; lời báo sau đó không nhắc theo dõi hay đánh giá', async () => {
     const w = vi.spyOn(window, 'open').mockReturnValue(null);
     const root = await open(state([maps()]));
-    expect(rows(root)[0]!.textContent).toBe('Tubu Tree+1Ghé xem');
+    expect(rows(root)[0]!.textContent).toBe('Tubu TreeGhé Google Maps+1Ghé xem');
     m.post.mockResolvedValue(state([maps({ kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 })]));
     await act(async () => click(rows(root)[0]!.querySelector('button')!));
     expect(w).toHaveBeenCalledWith(MAPS, '_blank', 'noopener,noreferrer');

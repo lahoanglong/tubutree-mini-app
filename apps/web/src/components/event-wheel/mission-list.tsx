@@ -45,6 +45,7 @@ export function MissionList({
           row: {
             channel: t.channel,
             name: t.name,
+            hint: t.hint,
             reward: t.reward,
             note: t.kind === 'done' ? undefined : note(t.code),
             children: (

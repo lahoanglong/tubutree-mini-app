@@ -89,7 +89,7 @@ describe('Nhiệm vụ chia sẻ thẻ trúng (Mini App)', () => {
     m.get.mockResolvedValue({ ...state(), quests: [{ ...shareQuest, done: 1 }, shop, { ...shop, id: 'q3', title: 'Follow Shopee Fuwa3e', waitMs: 0 }] });
     render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
     const rows = await screen.findAllByRole('listitem');
-    expect(rows.map((r) => r.textContent)).toEqual(['Tubu Tree+1Chép link', 'Fuwa3e+1Nhận lượt']);
+    expect(rows.map((r) => r.textContent)).toEqual(['Tubu TreeTheo dõi Shopee+1Chép link', 'Fuwa3eTheo dõi Shopee+1Nhận lượt']);
     expect(rows.every((r) => r.querySelector('svg'))).toBe(true);
   });
 });

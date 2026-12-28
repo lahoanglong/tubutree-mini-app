@@ -288,7 +288,7 @@ describe('Trang quay quà (Mini App)', () => {
     const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mời Mời bạn mới' });
+    const btn = await screen.findByRole('button', { name: 'Mời bạn mới' });
     await act(async () => void fireEvent.click(btn));
     expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01');
     expect(m.navigate).not.toHaveBeenCalled();
@@ -298,7 +298,7 @@ describe('Trang quay quà (Mini App)', () => {
     const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const btn = await screen.findByRole('button', { name: 'Mời Mời bạn mới' });
+    const btn = await screen.findByRole('button', { name: 'Mời bạn mới' });
     m.shareWeb.mockRejectedValueOnce({ code: -2003 });
     await act(async () => void fireEvent.click(btn));
     expect(m.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
