@@ -55,7 +55,7 @@ function build(cfg: Record<string, unknown>, opts: { failTerm?: string; rows?: R
     const json = JSON.stringify(args.where);
     const ids = listIn(json, 'id');
     const sfs = listIn(json, 'storefrontId');
-    return catalogRows.filter((r) => (!ids ||ids.includes(r.id)) && (!sfs || (r.storefrontId !== null && sfs.includes(r.storefrontId)))).map((r) => ({
+    return catalogRows.filter((r) => (!ids || ids.includes(r.id)) && (!sfs || (r.storefrontId !== null && sfs.includes(r.storefrontId)))).map((r) => ({
       id: r.id,
       storefrontId: r.storefrontId,
       name: r.name,
