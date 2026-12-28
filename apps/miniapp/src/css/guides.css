@@ -128,9 +128,16 @@
   gap: var(--space-stack-xs);
 }
 
+.tubu-guide-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline-sm);
+}
+
 .tubu-guide-tools {
   display: flex;
-  justify-content: flex-end;
+  flex: none;
   gap: var(--space-inline-sm);
 }
 
@@ -298,6 +305,12 @@
 .tubu-guide-table {
   margin: var(--space-stack-md) 0 0;
   overflow-x: auto;
+}
+
+/* Thân bài cho bẻ chữ ở bất cứ đâu (link dài); trong bảng thì cột bị bóp tới mức gãy giữa chữ. */
+.tubu-guide-body th,
+.tubu-guide-body td {
+  overflow-wrap: normal;
 }
 
 .tubu-guide-body table {

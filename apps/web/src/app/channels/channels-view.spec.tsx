@@ -41,12 +41,22 @@ describe('ChannelsView', () => {
 
   it('bảng có tiêu đề cột, mỗi dòng có tiêu đề hàng; dòng Điểm Xanh không ghi % khi web cộng ít hơn sàn', () => {
     view = render(<ChannelsView config={CONFIG} />);
-    expect(qa('[data-testid="channels-compare"] th[scope="col"]')).toHaveLength(2);
+    // 3 tiêu đề cột; cột nhãn chỉ hiện từ md.
+    expect(qa('[data-testid="channels-compare"] th[scope="col"]')).toHaveLength(3);
     // Tên quyền lợi chiếm cả hàng ngang: không còn cột nhãn hẹp làm gãy chữ ở 390px.
     const labels = qa('[data-testid="channels-compare"] tbody th[scope="rowgroup"]');
     expect(labels).toHaveLength(8);
     expect(labels.every((th) => th.getAttribute('colspan') === '2')).toBe(true);
     expect(q('[data-row="points"]')?.textContent).not.toMatch(/%/);
+  });
+
+  it('từ md bảng trở lại 3 cột: nhãn đứng cùng hàng, hàng tên riêng chỉ còn ở điện thoại', () => {
+    view = render(<ChannelsView config={CONFIG} />);
+    const row = q('[data-row="points"]')!;
+    const [title, marks] = Array.from(row.querySelectorAll('tr'));
+    expect(title?.className).toContain('md:hidden');
+    expect(marks?.querySelector('th[scope="row"]')?.className).toContain('md:table-cell');
+    expect(q('[data-testid="channels-compare"] thead th')?.className).toContain('md:table-cell');
   });
 
   it('link sàn và mạng xã hội mở thẻ mới an toàn, đúng số link', () => {
