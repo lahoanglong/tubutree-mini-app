@@ -214,6 +214,7 @@ function CourseDetailBody({
   completingId: string | undefined;
   failure?: { lessonId: string; message: string; key: number };
 }) {
+  const goSmart = useSmartNavigate();
   return (
     <div>
       <Heading variant="title-md" as="h2">{course.title}</Heading>
@@ -224,6 +225,9 @@ function CourseDetailBody({
       )}
 
       <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {course.lessons.length === 0 && (
+          <EmptyState art="leaf" heading={viAcademy.noLessons} ctaLabel={viAcademy.backToList} onCta={() => goSmart('/academy')} />
+        )}
         {course.lessons.map((lesson, i) => {
           const done = course.completedLessonIds.includes(lesson.id);
           return (

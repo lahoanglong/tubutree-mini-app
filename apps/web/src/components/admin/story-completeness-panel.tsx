@@ -1,47 +1,42 @@
 'use client';
 
-import type { CheckSource, CheckState, CompletenessRow, CompletenessVerdict, StoryCompleteness } from '@tubutree/app-core/commerce/story-completeness';
-import { STORY_MIN_CONTRAST } from '@tubutree/app-core/commerce/story-completeness';
+import type { CheckSource, CheckState, CompletenessRow, StoryCompleteness } from '@tubutree/app-core/commerce/story-completeness';
 import type { ProductStoryConfig } from '@tubutree/shared-types';
 import type { Tone } from '@/lib/recycling';
 import { Notice, ToneBadge } from './ui';
 
-const STATE_TEXT: Record<CheckState, string> = { ok: 'Đủ', warn: 'Cần xem', missing: 'Thiếu' };
-const STATE_TONE: Record<CheckState, Tone> = { ok: 'success', warn: 'warning', missing: 'danger' };
-const SOURCE_TEXT: Record<CheckSource, string> = { auto: 'Tự động từ sản phẩm', custom: 'Đã chỉnh tay' };
-const AMBIENT_TEXT = { leaf: 'Xanh lá', amber: 'Hổ phách', rose: 'Hồng', sky: 'Xanh trời', sand: 'Cát' } as const;
+const STATE_TEXT: Record<CheckState, string> = { ok: 'Đủ', missing: 'Thiếu' };
+const STATE_TONE: Record<CheckState, Tone> = { ok: 'success', missing: 'danger' };
+const SOURCE_TEXT: Record<CheckSource, string> = { auto: 'Bản mẫu', custom: 'Đã chỉnh tay' };
 
 /**
- * Trạng thái xuất bản của cấu hình đang soạn: đang bật công khai, bản nháp chờ duyệt (đã có cấu hình nhưng tắt),
- * đang hiện kịch bản mẫu hoặc tự sinh (chưa lưu cấu hình riêng nhưng khách vẫn thấy), hoặc không có gì để khách thấy.
+ * Trạng thái xuất bản của cấu hình đang soạn: đang bật công khai, đã bật mà thiếu phần nên khách chưa thấy, bản nháp chờ duyệt (đã có cấu hình nhưng tắt),
+ * đang hiện bản mẫu (chưa lưu cấu hình riêng nhưng khách vẫn thấy), hoặc không có gì để khách thấy.
  */
-export type StoryPublication = 'live' | 'draft' | 'runtime' | 'none';
+export type StoryPublication = 'live' | 'incomplete' | 'draft' | 'runtime' | 'none';
 
-/** `fallback` là kịch bản mà trang khách dùng khi chưa có cấu hình riêng (mẫu theo slug hoặc tự sinh), đúng như `resolveStoryConfig` với `storyConfig: null`. */
+/** `complete`: cấu hình đang soạn đủ 5 phần. `fallback`: bản mẫu trang khách dùng khi chưa có cấu hình riêng, đúng như `resolveStoryConfig` với `storyConfig: null`. */
 export function storyPublication(
   config: Pick<ProductStoryConfig, 'enabled'> | null | undefined,
+  complete: boolean,
   fallback?: Pick<ProductStoryConfig, 'enabled'> | null,
 ): StoryPublication {
   if (config === null || config === undefined) return fallback?.enabled ? 'runtime' : 'none';
-  return config.enabled ? 'live' : 'draft';
+  if (!config.enabled) return 'draft';
+  return complete ? 'live' : 'incomplete';
 }
 
 const PUBLICATION: Record<StoryPublication, { tone: Tone; label: string; note: string }> = {
   live: { tone: 'success', label: 'Đang bật công khai', note: 'Theo cấu hình đang soạn: khách đang thấy câu chuyện này trên trang sản phẩm sau khi bấm Lưu sản phẩm.' },
-  draft: { tone: 'warning', label: 'Bản nháp chờ duyệt', note: 'Theo cấu hình đang soạn: bản nháp, chưa hiển thị cho khách sau khi bấm Lưu sản phẩm. Xem thử toàn màn hình, đối chiếu chữ với bao bì, rồi bật ô "Bật câu chuyện sản phẩm" và Lưu để công bố.' },
-  runtime: { tone: 'info', label: 'Đang hiện kịch bản mẫu', note: 'Chưa lưu cấu hình riêng: khách đang thấy kịch bản mẫu hoặc tự sinh của sản phẩm này. Lưu cấu hình riêng (bật hoặc tắt) sẽ thay kịch bản đó; tắt rồi Lưu là ẩn câu chuyện khỏi khách.' },
-  none: { tone: 'neutral', label: 'Chưa có kịch bản', note: 'Chưa lưu cấu hình riêng và chưa đủ dữ liệu để tự sinh: khách chưa thấy câu chuyện nào cho sản phẩm này.' },
-};
-
-const VERDICT: Record<CompletenessVerdict, { tone: 'success' | 'warning' | 'danger'; text: (n: number) => string }> = {
-  ready: { tone: 'success', text: () => 'Sẵn sàng xuất bản: các chương đều đủ ảnh và nội dung, chữ đọc rõ trên nền cảnh.' },
-  review: { tone: 'warning', text: (n) => `Cần xem lại ${n} mục trước khi xuất bản.` },
-  blocked: { tone: 'danger', text: (n) => `Chưa nên xuất bản: còn ${n} mục thiếu hoặc chữ khó đọc trên nền cảnh.` },
+  incomplete: { tone: 'danger', label: 'Đã bật nhưng chưa hiện', note: 'Câu chuyện còn thiếu phần nên khách chưa thấy khối này. Bổ sung đủ 5 phần rồi Lưu.' },
+  draft: { tone: 'warning', label: 'Bản nháp chờ duyệt', note: 'Theo cấu hình đang soạn: bản nháp, chưa hiển thị cho khách sau khi bấm Lưu sản phẩm. Xem thử, đối chiếu chữ với bao bì, rồi bật ô "Bật câu chuyện sản phẩm" và Lưu để công bố.' },
+  runtime: { tone: 'info', label: 'Đang hiện bản mẫu', note: 'Chưa lưu cấu hình riêng: khách đang thấy bản mẫu của sản phẩm này. Lưu cấu hình riêng (bật hoặc tắt) sẽ thay bản đó; tắt rồi Lưu là ẩn câu chuyện khỏi khách.' },
+  none: { tone: 'neutral', label: 'Chưa có câu chuyện', note: 'Chưa lưu cấu hình riêng và chưa có bản mẫu: khách chưa thấy câu chuyện nào cho sản phẩm này.' },
 };
 
 function Row({ row }: { row: CompletenessRow }) {
   return (
-    <li data-testid="story-check-row" data-key={row.key} data-state={row.state} data-source={row.source} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-xs text-stone-800">
+    <li data-testid="story-check-row" data-key={row.part} data-state={row.state} data-source={row.source} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-xs text-stone-800">
       <ToneBadge tone={STATE_TONE[row.state]}>{STATE_TEXT[row.state]}</ToneBadge>
       <span className="font-medium text-stone-900">{row.label}</span>
       <ToneBadge tone={row.source === 'auto' ? 'info' : 'neutral'}>{SOURCE_TEXT[row.source]}</ToneBadge>
@@ -50,11 +45,10 @@ function Row({ row }: { row: CompletenessRow }) {
   );
 }
 
-/** Kiểm nhanh trước khi xuất bản: chương nào đủ, chương nào còn dùng nội dung tự sinh, chữ có đọc rõ trên nền cảnh. Chỉ báo, không chặn nút Lưu. */
+/** Kiểm trước khi xuất bản: phần nào đủ câu và ảnh, phần nào còn thiếu. Chỉ báo, không chặn nút Lưu; khách chỉ thấy khối khi đủ cả 5 phần. */
 export function StoryCompletenessPanel({ result, publication }: { result: StoryCompleteness; publication: StoryPublication }) {
-  const v = VERDICT[result.verdict];
   const pub = PUBLICATION[publication];
-  const rows = [result.stage, ...result.chapters, result.hud];
+  const ready = result.verdict === 'ready';
   return (
     <section data-testid="story-completeness" data-verdict={result.verdict} aria-label="Kiểm tra độ hoàn thiện câu chuyện" className="space-y-2 rounded-card border border-stone-200 p-3">
       <div className="text-sm font-medium text-stone-900">Kiểm tra độ hoàn thiện</div>
@@ -66,26 +60,14 @@ export function StoryCompletenessPanel({ result, publication }: { result: StoryC
           {pub.note}
         </span>
       </div>
-      <Notice tone={v.tone} role="status">
-        <span data-testid="story-completeness-verdict">{v.text(result.attention)}</span>
+      <Notice tone={ready ? 'success' : 'danger'} role="status">
+        <span data-testid="story-completeness-verdict">{ready ? 'Đủ 5 phần, mỗi phần có câu và ảnh.' : `Còn ${result.missing} phần thiếu: khách không thấy khối này cho tới khi đủ 5 phần.`}</span>
       </Notice>
       <ul className="divide-y divide-stone-100">
-        {rows.map((r) => (
-          <Row key={r.key} row={r} />
+        {result.rows.map((r) => (
+          <Row key={r.part} row={r} />
         ))}
       </ul>
-      <div className="space-y-1 text-xs text-stone-700">
-        <div className="font-medium text-stone-900">Độ tương phản chữ trên nền cảnh (cần từ {STORY_MIN_CONTRAST}:1)</div>
-        <ul className="flex flex-wrap gap-2">
-          {result.contrast.map((c) => (
-            <li key={c.ambient} data-testid="story-contrast-row" data-ambient={c.ambient} data-pass={c.pass ? 'true' : 'false'}>
-              <ToneBadge tone={c.pass ? 'success' : 'danger'}>
-                {AMBIENT_TEXT[c.ambient]} <span className="tabular-nums">{c.ratio.toFixed(1)}:1</span> · {c.pass ? 'Đạt' : 'Không đạt'}
-              </ToneBadge>
-            </li>
-          ))}
-        </ul>
-      </div>
     </section>
   );
 }

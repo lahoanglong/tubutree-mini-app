@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -82,12 +83,7 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 import ProductDetailPage from './product-detail';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
-const LAYER = { id: 'l', spriteId: 'honey-drop', label: 'Mật', from: 'top', xPct: 50, yPct: 50, scale: 1, rotateDeg: 0 };
-const OWN_STORY = {
-  version: 1,
-  enabled: true,
-  scenes: [{ kind: 'ingredient_assembly', steps: [{ title: 'Hái sả', body: 'Sả tươi', layers: [LAYER] }, { title: 'Ép lạnh', body: 'Giữ mùi', layers: [LAYER] }] }],
-};
+const OWN_STORY = fivePartStory();
 const INGREDIENTS = ['Sả chanh', 'Enzyme dứa', 'Muối biển', 'Bồ hòn', 'Tinh dầu bưởi'].map((name) => ({ name, percentage: null, benefit: null }));
 const product = (over: Record<string, unknown> = {}) => ({
   id: 'p1', slug: 'xa-phong', brand: 'Cô Lan', name: 'Xà phòng sả chanh', shortDesc: 'Lên men enzyme dứa.',

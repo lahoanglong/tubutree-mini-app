@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, render as mount, type Rendered } from '@/test-utils/dom';
 
 const m = vi.hoisted(() => ({ post: vi.fn() }));
-vi.mock('@/lib/core-http', () => ({ coreHttp: { post: m.post } }));
+const RULES = { enabled: true, open: true, dailyBonusCap: 3, quiz: { enabled: false }, game: { enabled: true, seconds: 30, passScore: 10, tickets: 1 }, quests: [], me: null };
+vi.mock('@/lib/core-http', () => ({ coreHttp: { post: m.post, get: async () => RULES } }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated' }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message }));
 vi.mock('@/components/event-wheel/need-zalo-card', () => ({ NeedZaloCard: () => null }));
@@ -40,6 +41,11 @@ afterEach(() => {
 });
 
 describe('Phân loại rác (web)', () => {
+  it('trước khi chơi: nói rõ thời gian, số điểm cần đạt và số lượt nhận', async () => {
+    await tick(0);
+    expect(text()).toContain('30 giây, đạt 10 điểm được +1 lượt quay mỗi ngày');
+  });
+
   // API cũ còn trả `bin` khi web lên trước: màn cũng không được dùng tới.
   it.each([
     ['API mới, không có thùng đúng', items],

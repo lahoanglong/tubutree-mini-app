@@ -54,7 +54,7 @@ export function ErrorState({
           onClick={onHome ?? retry}
           aria-busy={(!onHome && busy) || undefined}
           aria-disabled={(!onHome && busy) || undefined}
-          className={`${ui.btnPrimary} max-md:min-h-12 max-md:min-w-[7.5rem] max-md:rounded-full max-md:bg-forest-50 max-md:hover:bg-forest-100 max-md:px-6 max-md:text-base max-md:text-forest-700 max-md:shadow-none`}
+          className={`${ui.btnPrimary} max-md:min-h-12 max-md:min-w-[7.5rem] max-md:rounded-full max-md:px-6 max-md:text-base`}
         >
           {onHome ? GO_HOME_LABEL : retryLabel}
         </button>

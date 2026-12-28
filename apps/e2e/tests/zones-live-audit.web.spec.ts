@@ -186,11 +186,13 @@ test.describe('khu Hoa /hoa-tuoi (cỡ thật)', () => {
 
   test('lọc tầm giá: mọi thẻ trong dải; kết hợp dịp + giá; bỏ lọc', async ({ page }) => {
     await page.goto('/hoa-tuoi?gia=duoi-500k');
-    const prices = (await page.locator('.fz-grid .fz-price').allTextContents()).map((t) => Number(t.replace(/\D/g, '')));
+    // Giá đang bán đứng đầu ô giá; giá gạch (nếu có) đứng sau.
+    const price = (t: string) => Number((t.match(/[\d.]+đ/)?.[0] ?? '').replace(/\D/g, ''));
+    const prices = (await page.locator('.fz-grid [data-ds-part="price"]').allTextContents()).map(price);
     expect(prices.length).toBeGreaterThan(0);
     for (const p of prices) expect(p).toBeLessThan(500_000);
     await page.goto('/hoa-tuoi?dip=sinh-nhat&gia=tren-1tr');
-    for (const t of await page.locator('.fz-grid .fz-price').allTextContents()) expect(Number(t.replace(/\D/g, ''))).toBeGreaterThan(1_000_000);
+    for (const t of await page.locator('.fz-grid [data-ds-part="price"]').allTextContents()) expect(price(t)).toBeGreaterThan(1_000_000);
     await page.getByRole('link', { name: 'Bỏ lọc' }).click();
     await expect(page).toHaveURL(/\/hoa-tuoi$/);
   });

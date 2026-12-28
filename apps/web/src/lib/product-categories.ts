@@ -1,6 +1,7 @@
 'use client';
 
 import type { PriceAnomaly, ProductStoryConfig } from '@tubutree/shared-types';
+import { servedMediaPath } from '@tubutree/app-core/served-media';
 import { apiFetch } from './client-api';
 
 export interface CategoryProduct {
@@ -99,7 +100,7 @@ export interface ProductDetail {
   partnerOwned: boolean;
   cannotShowReason: string | null;
   slug?: string;
-  /** Cấu hình câu chuyện đã lưu; null = đang dùng kịch bản mẫu hoặc tự sinh. API cũ chưa trả → coi như null. */
+  /** Cấu hình câu chuyện đã lưu; null = chưa soạn (món có bản viết sẵn thì khách thấy bản đó). API cũ chưa trả → coi như null. */
   storyConfig?: ProductStoryConfig | null;
   /** Link YouTube đã lưu (dạng `youtube.com/watch?v=`); API cũ không trả thì coi là rỗng. */
   youtubeVideos?: string[];
@@ -117,11 +118,19 @@ export interface ProductPatch {
   isActive?: boolean;
   isFeatured?: boolean;
   categoryIds?: string[];
-  /** null = xoá cấu hình (quay về kịch bản mẫu/tự sinh). */
+  /** null = xoá cấu hình (quay về bản viết sẵn, không có thì ẩn khối). */
   storyConfig?: ProductStoryConfig | null;
   youtubeVideos?: string[];
 }
-export const getAdminProduct = (id: string) => apiFetch<ProductDetail>(`/admin/catalog-products/${encodeURIComponent(id)}`);
+/** Ảnh của món trong câu chuyện giữ ở dạng đường dẫn đã lưu (`apiFetch` ghép địa chỉ API vào): Studio nhận ra ô ảnh và lưu lại đúng dạng API đóng mã được. */
+export async function getAdminProduct(id: string): Promise<ProductDetail> {
+  const p = await apiFetch<ProductDetail>(`/admin/catalog-products/${encodeURIComponent(id)}`);
+  for (const scene of p.storyConfig?.scenes ?? []) {
+    if (scene.kind !== 'ingredient_assembly') continue;
+    for (const step of scene.steps) if (step.photoUrl) step.photoUrl = servedMediaPath(step.photoUrl);
+  }
+  return p;
+}
 export const patchAdminProduct = (id: string, body: ProductPatch) =>
   apiFetch<ProductDetail>(`/admin/catalog-products/${encodeURIComponent(id)}`, { method: 'PATCH', body });
 

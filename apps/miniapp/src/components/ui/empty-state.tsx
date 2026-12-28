@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { Button as ZmpButton } from 'zmp-ui';
 import { TriangleAlert, type LucideIcon } from 'lucide-react';
 import { GO_HOME_LABEL } from '@tubutree/app-core/client-copy';
 import { vi } from '../../i18n/vi';
@@ -188,19 +187,9 @@ export function ErrorState({
       <Text variant="body-sm" tone="secondary" as="div" style={{ lineHeight: 18 / 14, maxWidth: 260 }}>
         {message}
       </Text>
-      <ZmpButton
-        variant="secondary"
-        loading={retrying}
-        aria-busy={retrying || undefined}
-        onClick={retrying ? undefined : press}
-        style={{
-          minHeight: 44,
-          color: 'var(--color-action-secondary-fg)',
-          borderColor: 'var(--color-action-secondary-border)',
-        }}
-      >
+      <Button loading={retrying} onPress={press}>
         {onHome ? GO_HOME_LABEL : 'Thử lại'}
-      </ZmpButton>
+      </Button>
       {(showSupport ?? !inline) && <SupportHotline />}
     </div>
   );

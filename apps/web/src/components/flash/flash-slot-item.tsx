@@ -34,6 +34,8 @@ export interface FlashSlotItemProps {
   buyLocked?: boolean;
   onBuy: () => void;
   onToggleRemind: () => void;
+  /** Giới hạn mua trang đã nói ở đầu: có thì dòng không nhắc lại. */
+  saidLimit?: number | null;
 }
 
 /**
@@ -42,7 +44,7 @@ export interface FlashSlotItemProps {
  * chiều cao nên thẻ không nhảy khi khung mở). Món hết suất vẫn hiện nhưng ảnh và nút mờ, nút khoá (aria-disabled, không `disabled` thật để vẫn nằm trong
  * thứ tự Tab; lý do đọc qua thanh "Đã bán hết" ở khung đang diễn ra, còn khung sắp mở không có thanh nên dòng "Hết hàng" thay chỗ và nút trỏ aria-describedby tới nó); chữ giữ nguyên độ đậm vì chữ thông tin mờ đi thì tụt dưới tương phản 4,5:1. Chạm nút không mở sản phẩm.
  */
-export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPending = false, buyLocked = false, onBuy, onToggleRemind }: FlashSlotItemProps) {
+export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPending = false, buyLocked = false, onBuy, onToggleRemind, saidLimit = null }: FlashSlotItemProps) {
   const view = productCardView({ product: flashCardProduct(item), flash: item, variant: 'line', now: serverNow() });
   const upcoming = slotStatus === 'UPCOMING';
   const outOfStockId = useId();
@@ -87,13 +89,13 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
       variant="line"
       // Sản phẩm nhiều phân loại thì Giờ vàng chỉ gắn vào MỘT phân loại: `?v=` mở trang chi tiết đúng phân loại đó (chỉ khi suất thật sự rẻ hơn), không ra giá thường.
       href={productHref(encodeURIComponent(item.productSlug), view.isFlash ? item.variationId : null)}
-      note={slotItemNote(item)}
-      noteSpoken={slotItemNoteSpoken(item)}
+      note={slotItemNote(item, saidLimit)}
+      noteSpoken={slotItemNoteSpoken(item, saidLimit)}
       dimMedia={item.soldOut}
       footerHeight={SOLD_FOOTER_HEIGHT}
       footer={
         <div style={{ height: SOLD_FOOTER_HEIGHT, paddingTop: 4, boxSizing: 'border-box' }}>
-          {!upcoming && <FlashSoldBar soldPct={soldPercent(item.soldCount, item.quota)} soldOut={item.soldOut} left={item.stockLeft} />}
+          {!upcoming && (item.soldCount > 0 || item.soldOut) && <FlashSoldBar soldPct={soldPercent(item.soldCount, item.quota)} soldOut={item.soldOut} left={item.stockLeft} />}
           {upcoming && item.soldOut && (
             <span id={outOfStockId} style={OUT_OF_STOCK_STYLE}>
               {fillCopy('flash.outOfStock')}

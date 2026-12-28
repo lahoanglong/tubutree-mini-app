@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ProductStoryConfig } from '@tubutree/shared-types';
 import { checkStoryCompleteness } from '@tubutree/app-core/commerce/story-completeness';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import { render, type Rendered } from '@/test-utils/dom';
-import { StoryCompletenessPanel, storyPublication } from './story-completeness-panel';
+import { StoryCompletenessPanel, storyPublication, type StoryPublication } from './story-completeness-panel';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -12,78 +12,46 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const cfg = (enabled: boolean): ProductStoryConfig => ({ version: 1, enabled, scenes: [] });
-const result = () => checkStoryCompleteness(cfg(true), { unsaved: false, baseline: null, hasProductImage: true, cutoutResolvable: true });
+const on = fivePartStory();
+const off = fivePartStory({ enabled: false });
+const show = (publication: StoryPublication, drop = 0) => {
+  const r = render(<StoryCompletenessPanel result={checkStoryCompleteness(fivePartStory({ drop }), { unsaved: false, baseline: null })} publication={publication} />);
+  mounted.push(r);
+  return r.container;
+};
+const text = (c: ParentNode, id: string) => c.querySelector(`[data-testid="${id}"]`)?.textContent ?? '';
 
 describe('storyPublication', () => {
-  it('không có cấu hình riêng (null hoặc undefined) là "none"', () => {
-    expect(storyPublication(null)).toBe('none');
-    expect(storyPublication(undefined)).toBe('none');
-  });
-
-  it('có cấu hình và bật là "live"; có cấu hình mà tắt là "draft"', () => {
-    expect(storyPublication(cfg(true))).toBe('live');
-    expect(storyPublication(cfg(false))).toBe('draft');
-  });
-
-  it('chưa lưu cấu hình riêng nhưng kịch bản mẫu hoặc tự sinh đang chạy cho khách là "runtime", không phải "none"', () => {
-    expect(storyPublication(null, cfg(true))).toBe('runtime');
-    expect(storyPublication(undefined, cfg(true))).toBe('runtime');
-    expect(storyPublication(null, cfg(false))).toBe('none');
-    expect(storyPublication(null, null)).toBe('none');
-  });
-
-  it('cấu hình đã lưu thắng kịch bản dự phòng', () => {
-    expect(storyPublication(cfg(false), cfg(true))).toBe('draft');
-    expect(storyPublication(cfg(true), null)).toBe('live');
+  it.each([
+    ['không có gì', null, false, null, 'none'],
+    ['chưa lưu, bản mẫu đang bật', null, true, on, 'runtime'],
+    ['chưa lưu, bản mẫu tắt', undefined, true, off, 'none'],
+    ['đã lưu, bật, đủ 5 phần', on, true, null, 'live'],
+    ['đã lưu, bật, thiếu phần', on, false, null, 'incomplete'],
+    ['đã lưu mà tắt thắng bản mẫu', off, true, on, 'draft'],
+  ] as const)('%s', (_name, config, complete, fallback, want) => {
+    expect(storyPublication(config, complete, fallback)).toBe(want);
   });
 });
 
-describe('StoryCompletenessPanel — dòng trạng thái xuất bản', () => {
-  const cases = [
-    ['live', 'Đang bật công khai'],
-    ['draft', 'Bản nháp chờ duyệt'],
-    ['runtime', 'Đang hiện kịch bản mẫu'],
-    ['none', 'Chưa có kịch bản'],
-  ] as const;
-
-  for (const [state, text] of cases) {
-    it(`"${state}" hiện chip "${text}" kèm lời giải thích cho người duyệt`, () => {
-      const r = render(<StoryCompletenessPanel result={result()} publication={state} />);
-      mounted.push(r);
-      const chip = document.querySelector('[data-testid="story-status"]')!;
-      expect(chip.getAttribute('data-status')).toBe(state);
-      expect(chip.textContent).toContain(text);
-      expect(document.querySelector('[data-testid="story-status-note"]')?.textContent?.length).toBeGreaterThan(20);
-    });
-  }
-
-  it('bốn chip có chữ khác nhau để không nhầm bản nháp với bản đang chạy', () => {
-    const texts = cases.map(([state]) => {
-      const r = render(<StoryCompletenessPanel result={result()} publication={state} />);
-      mounted.push(r);
-      return r.container.querySelector('[data-testid="story-status"]')!.textContent;
-    });
-    expect(new Set(texts).size).toBe(4);
+describe('StoryCompletenessPanel', () => {
+  it.each([
+    ['live', 'Đang bật công khai', 'khách đang thấy'],
+    ['incomplete', 'Đã bật nhưng chưa hiện', 'khách chưa thấy'],
+    ['draft', 'Bản nháp chờ duyệt', 'chưa hiển thị cho khách'],
+    ['runtime', 'Đang hiện bản mẫu', 'khách đang thấy bản mẫu'],
+    ['none', 'Chưa có câu chuyện', 'khách chưa thấy'],
+  ] as const)('"%s": chip "%s" kèm lời nói rõ khách thấy gì', (state, label, note) => {
+    const c = show(state);
+    expect(c.querySelector('[data-testid="story-status"]')!.getAttribute('data-status')).toBe(state);
+    expect(text(c, 'story-status')).toBe(label);
+    expect(text(c, 'story-status-note')).toContain(note);
   });
 
-  it('"runtime" nói khách đang thấy kịch bản mẫu và lưu cấu hình riêng sẽ thay nó; "none" nói khách không thấy gì', () => {
-    const rt = render(<StoryCompletenessPanel result={result()} publication="runtime" />);
-    mounted.push(rt);
-    const note = rt.container.querySelector('[data-testid="story-status-note"]')?.textContent ?? '';
-    expect(note).toContain('khách đang thấy');
-    expect(note).toContain('thay');
-    const none = render(<StoryCompletenessPanel result={result()} publication="none" />);
-    mounted.push(none);
-    expect(none.container.querySelector('[data-testid="story-status-note"]')?.textContent).toContain('khách chưa thấy');
-  });
-
-  it('bản nháp nói rõ khách chưa thấy; đang bật nói rõ khách đang thấy', () => {
-    const draft = render(<StoryCompletenessPanel result={result()} publication="draft" />);
-    mounted.push(draft);
-    expect(draft.container.querySelector('[data-testid="story-status-note"]')?.textContent).toContain('chưa hiển thị cho khách');
-    const live = render(<StoryCompletenessPanel result={result()} publication="live" />);
-    mounted.push(live);
-    expect(live.container.querySelector('[data-testid="story-status-note"]')?.textContent).toContain('khách đang thấy');
+  it('kết luận theo số phần thiếu, mỗi phần một dòng', () => {
+    expect(text(show('live'), 'story-completeness-verdict')).toBe('Đủ 5 phần, mỗi phần có câu và ảnh.');
+    const c = show('incomplete', 2);
+    expect(text(c, 'story-completeness-verdict')).toContain('Còn 2 phần thiếu');
+    expect(Array.from(c.querySelectorAll('[data-testid="story-check-row"]')).map((r) => r.getAttribute('data-state'))).toEqual(['ok', 'ok', 'ok', 'missing', 'missing']);
   });
 });

@@ -371,4 +371,13 @@ describe('/doi-rac/yeu-cau/[id]/sua — khoá Lưu thay đổi (cùng một act)
     const c = await mount();
     expect(c.querySelector('main')?.className).toContain('tabular-nums');
   });
+
+  it('không có món nào: có lối về Đổi rác, không còn thanh "Lưu thay đổi" bị khoá', async () => {
+    state.me = makeWasteMe({ items: [] });
+    state.request = makeRequestDetail({ lines: [] });
+    const c = await mount();
+    expect(c.querySelector('a[href="/doi-rac"][class*="bg-forest-600"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="sticky-bar"]')).toBeNull();
+    expect(button(c, 'Lưu thay đổi')).toBeNull();
+  });
 });

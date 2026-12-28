@@ -1,33 +1,32 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/product-story-showcase.tsx (cùng props, cùng test-id).
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
 import { ChevronRight } from 'lucide-react';
-import type { HudCalloutPoint, IngredientLayerSprite, ProductStoryConfig } from '@tubutree/shared-types';
-import { arcSlot, ambientVar, resolveStoryConfig, stageLayers, storyView } from '@tubutree/app-core/commerce/product-story';
-import { preloadImages, STORY_PRELOAD_ROOT_MARGIN, storyPreloadUrls } from '@tubutree/app-core/commerce/story-preload';
-import { resolveReelStoryConfig } from '@tubutree/app-core/commerce/story-reel';
+import type { ProductStoryConfig } from '@tubutree/shared-types';
+import { photoStyle, photoWidth, storyParts, type StoryPartView } from '@tubutree/app-core/commerce/story-parts';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { servedImageUrl, useSizedImage } from '@/lib/image-src';
 import { usePressLock } from '@/lib/use-press-lock';
-import { ProductImage } from './product-image';
-import { StorySprite } from './story-sprite';
+import { ProductImageFallback } from './product-image';
+import { SectionTitle } from './section-title';
 
 export interface ProductStoryShowcaseProps {
   product: ProductDetail;
-  selectedVariationId?: string;
-  onSelectVariation?: (id: string) => void;
   /** Trả Promise thì nút khoá chạm lại tới khi xong (như `Button` của Mini); trả void thì không khoá. */
   onAddToCart?: () => void | Promise<unknown>;
   onBuyNow?: () => void | Promise<unknown>;
   /** Hết hàng hoặc chưa mua được: khoá hai nút ở thanh dưới của khung toàn màn. */
   buyDisabled?: boolean;
-  /** Ghi đè cấu hình (Live Preview của Admin): có thì vẽ kể cả khi `enabled: false`. */
-  previewConfig?: ProductStoryConfig;
+  /** Câu chuyện để vẽ: `resolveStoryConfig(product)` ở trang khách, bản đang soạn ở Admin. Null hoặc thiếu phần thì không vẽ gì. */
+  config: ProductStoryConfig | null;
+  /** Một ảnh hỏng hẳn (đã thử cả bản gốc): trang sản phẩm ẩn cả khối. Không truyền (Reel đang mở, xem thử ở Admin) thì phần đó hiện ô thay thế. */
+  onPhotoError?: () => void;
   /** Khung 100dvh dạng Reel, có nút đóng và thanh mua ghim đáy. */
   fullscreen?: boolean;
   onClose?: () => void;
-  /** Reel của Trang chủ: luôn có kịch bản (không cần cấu hình riêng), bỏ cảnh chọn phân loại, thanh đáy là "Thêm vào giỏ · giá" và "Câu chuyện kế" (không có "Mua ngay"). */
+  /** Reel của Trang chủ: thanh đáy là "Thêm vào giỏ · giá" và "Câu chuyện kế" (không có "Mua ngay"). */
   reel?: boolean;
   /** Giá đã định dạng ghi trên nút thêm giỏ của Reel; thiếu thì nút chỉ ghi "Thêm vào giỏ". */
   addPrice?: string;
@@ -37,119 +36,52 @@ export interface ProductStoryShowcaseProps {
   position?: string;
 }
 
-const STAGE_SIZES = '(min-width: 48rem) 28rem, 100vw';
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-const REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
+/** Bề rộng khung ảnh của một phần (CSS px): hàng ngang ở điện thoại, cột ở máy tính (xem `.tubu-story-part` trong mini.css). */
+const FRAME_PHONE = 150;
+const FRAME_DESKTOP = 210;
 
-function reducedMotionQuery(): MediaQueryList | null {
-  try {
-    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(REDUCE_QUERY) : null;
-  } catch {
-    return null;
-  }
-}
-
-function prefersReducedMotion(): boolean {
-  return reducedMotionQuery()?.matches ?? false;
-}
-
-function Layer({ layer, animated }: { layer: IngredientLayerSprite; animated: boolean }) {
-  const style = {
-    left: `${layer.xPct}%`,
-    top: `${layer.yPct}%`,
-    transform: `translate(-50%, -50%) rotate(${layer.rotateDeg}deg) scale(${layer.scale})`,
-  } as CSSProperties;
+function StoryPhoto({ part, brand, onError }: { part: StoryPartView; brand: string; onError?: () => void }) {
+  const src = servedImageUrl(part.photoUrl);
+  const wide = photoWidth(part.crop, FRAME_DESKTOP);
+  const { img, fallBack } = useSizedImage(src, wide, `(min-width: 64rem) ${wide}px, ${photoWidth(part.crop, FRAME_PHONE)}px`);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const ref = useRef<HTMLImageElement>(null);
+  const fail = () => {
+    if (fallBack()) return;
+    setFailedSrc(src);
+    onError?.();
+  };
+  // Ảnh trong HTML dựng sẵn có thể đã lỗi trước khi React hydrate; sự kiện lỗi đó không phát lại.
+  useEffect(() => {
+    const el = ref.current;
+    if (el?.complete && el.naturalWidth === 0 && el.currentSrc) fail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
   return (
-    <span data-testid="story-layer" aria-hidden="true" data-from={layer.from} data-animated={animated ? 'true' : 'false'} className="tubu-story-layer" style={style}>
-      <StorySprite layer={layer} />
+    <span className="tubu-story-photo">
+      {img && failedSrc !== src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- ảnh cắt theo vùng, cỡ đã đổi qua API
+        <img ref={ref} src={img.src} srcSet={img.srcSet} sizes={img.sizes} alt="" loading="lazy" decoding="async" style={photoStyle(part.crop)} onError={fail} />
+      ) : (
+        <ProductImageFallback brand={brand} compact />
+      )}
     </span>
   );
 }
 
-function Callout({ point }: { point: HudCalloutPoint }) {
-  const left = point.side === 'left';
-  return (
-    <div
-      data-testid="story-callout"
-      data-side={point.side}
-      className="tubu-story-callout"
-      style={{ top: `${point.yPct}%`, ...(left ? { left: '3%' } : { right: '3%' }) }}
-    >
-      <span className="tubu-story-callout-label">{point.label}</span>
-      {point.value ? <span className="tubu-story-callout-value">{point.value}</span> : null}
-      {typeof point.barPct === 'number' ? (
-        <span aria-hidden="true" className="tubu-story-callout-bar">
-          <span style={{ width: `${Math.min(100, Math.max(0, point.barPct))}%` }} />
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-/** Mục Story đã vào (hoặc sắp vào) khung nhìn. Môi trường không có IntersectionObserver coi như đã thấy, để vẫn tải trước. */
-function useSeen(ref: RefObject<Element | null>, active: boolean): boolean {
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
-  useEffect(() => {
-    const el = ref.current;
-    if (seen || !active || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        setSeen(true);
-        io.disconnect();
-      },
-      { rootMargin: STORY_PRELOAD_ROOT_MARGIN },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref, seen, active]);
-  return seen;
-}
-
-export function ProductStoryShowcase({ product, selectedVariationId, onSelectVariation, onAddToCart, onBuyNow, buyDisabled = false, previewConfig, fullscreen = false, onClose, reel = false, addPrice, onNext, position }: ProductStoryShowcaseProps) {
-  const config = useMemo(() => previewConfig ?? (reel ? resolveReelStoryConfig(product) : resolveStoryConfig(product)), [previewConfig, product, reel]);
-  // Mặc định bản có chuyển động: HTML dựng sẵn và lần hydrate đầu phải khớp nhau; thiết lập giảm chuyển động chỉ biết ở trình duyệt.
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = reducedMotionQuery();
-    if (!mq) return;
-    setReduced(mq.matches);
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
+export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabled = false, config, onPhotoError, fullscreen = false, onClose, reel = false, addPrice, onNext, position }: ProductStoryShowcaseProps) {
+  const parts = useMemo(() => storyParts(config), [config]);
   const addPress = usePressLock(onAddToCart);
   const buyPress = usePressLock(onBuyNow);
-  const view = useMemo(() => (config ? storyView(config, { reducedMotion: reduced }) : null), [config, reduced]);
-
-  const [step, setStep] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
-  useEffect(() => setPicked(null), [selectedVariationId]);
-  const arcItems = view?.arc ?? null;
-  const fromProp = arcItems ? arcItems.findIndex((a) => a.variationId !== undefined && a.variationId === selectedVariationId) : -1;
-  const arcActive = arcItems ? Math.min(arcItems.length - 1, picked ?? Math.max(0, fromProp)) : 0;
-
   const rootRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const stepCount = view?.steps.length ?? 0;
-  const animated = view?.animated ?? true;
-
-  // Bản tĩnh (giảm chuyển động) đã vẽ mọi lớp ngay nên không còn gì để tải trước; bản động tải ảnh nguyên liệu của chương kế để chuyển chương không chớp trắng.
-  // `reduced` mặc định false ở lần render đầu (để hydrate khớp HTML dựng sẵn) nên đọc thiết lập thật trực tiếp ở đây, không tin `animated` của lần đó.
-  // Chỉ tải khi mục Story đã gần khung nhìn: khách không cuộn tới thì không tốn dữ liệu. Ảnh poster không vẽ lớp nguyên liệu nên không có gì để tải.
-  const storySteps = view?.steps;
-  const overlay = view?.overlay ?? false;
-  const seen = useSeen(rootRef, view !== null);
-  useEffect(() => {
-    if (animated && overlay && seen && storySteps && !prefersReducedMotion()) preloadImages(storyPreloadUrls(storySteps, step));
-  }, [animated, overlay, seen, storySteps, step]);
-
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const hasConfig = config !== null;
+  const shown = parts !== null;
   useEffect(() => {
-    if (!fullscreen || !hasConfig) return;
+    if (!fullscreen || !shown) return;
     const before = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -178,136 +110,38 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
       document.body.style.overflow = prevOverflow;
       if (before && typeof before.focus === 'function') before.focus();
     };
-  }, [fullscreen, hasConfig]);
+  }, [fullscreen, shown]);
 
-  const pickArc = useCallback(
-    (i: number) => {
-      setPicked(i);
-      const id = arcItems?.[i]?.variationId;
-      if (id && onSelectVariation) onSelectVariation(id);
-    },
-    [arcItems, onSelectVariation],
-  );
-
-  if (!config || !view) return null;
-
-  const activeStep = Math.min(Math.max(step, 0), Math.max(stepCount - 1, 0));
-  const layers = stageLayers(view, activeStep);
-  const ambient = arcItems ? ambientVar(arcItems[arcActive]!.ambient) : 'var(--color-bg-media)';
-  const image = config.cutoutUrl ?? product.images[0] ?? product.thumbnail;
+  if (!parts) return null;
   const title = fillCopy('story.title');
 
-  const visual = (
-    <div className="tubu-story-visual min-w-0">
-      <div data-testid="story-stage" data-frame={view.frame} className="tubu-story-stage" style={{ background: ambient }}>
-        <ProductImage src={image} brand={product.brand} alt={fillCopy('story.stageAlt', { name: product.name })} width={448} sizes={STAGE_SIZES} fit="contain" className="tubu-story-product" />
-        {layers.map((l) => (
-          <Layer key={l.id} layer={l} animated={view.animated} />
-        ))}
-        {view.overlay && view.hud ? (
-          <div data-testid="story-hud" role="group" aria-label={fillCopy('story.hudLabel')} className="tubu-story-hud">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false" className="tubu-story-hud-lines">
-              {view.hud.points.map((p) => (
-                <line key={p.id} x1={p.xPct} y1={p.yPct} x2={p.side === 'left' ? 37 : 63} y2={p.yPct} vectorEffect="non-scaling-stroke" />
-              ))}
-            </svg>
-            {view.hud.points.map((p) => (
-              <span key={`dot-${p.id}`} aria-hidden="true" className="tubu-story-dot" style={{ left: `${p.xPct}%`, top: `${p.yPct}%` }} />
-            ))}
-            {view.hud.points.map((p) => (
-              <Callout key={p.id} point={p} />
-            ))}
-          </div>
-        ) : null}
-      </div>
-      {arcItems ? (
-        <div role="radiogroup" aria-label={fillCopy('story.arcLabel')} className="tubu-story-arc">
-          {arcItems.map((item, i) => {
-            const slot = arcSlot(i, arcActive, arcItems.length);
-            const on = i === arcActive;
-            return (
-              <button
-                key={`${item.variationId ?? 'x'}-${i}`}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                data-testid="story-arc-item"
-                className="tubu-story-arc-item tubu-hit-44-square"
-                style={
-                  {
-                    '--arc-offset': slot.offset,
-                    '--arc-lift': slot.lift,
-                    '--arc-rot': `${slot.rotateDeg}deg`,
-                    '--arc-scale': slot.scale,
-                    ...(on ? { background: ambientVar(item.ambient) } : null),
-                  } as CSSProperties
-                }
-                onClick={() => pickArc(i)}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-      {view.points.length > 0 ? (
-        <ul data-testid="story-points" aria-label={fillCopy('story.hudLabel')} className="tubu-story-points">
-          {view.points.map((p) => (
-            <li key={p.id} data-testid="story-point" className="tubu-story-point">
-              <span className="tubu-story-point-label">{p.label}</span>
-              {p.value ? <span className="tubu-story-point-value">{p.value}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {view.hud ? <p data-testid="story-closing" className="tubu-story-closing">{view.hud.closing}</p> : null}
-    </div>
-  );
-
-  // Mọi chương cùng hiện, bấm một thẻ để chọn: không còn mốc cuộn rỗng, chiều cao cột chữ do chính các thẻ quyết định.
-  const chapters =
-    stepCount === 0 ? null : (
-      <nav aria-label={fillCopy('story.stepsLabel')} className="tubu-story-chapters min-w-0">
-        <ol className="tubu-story-timeline">
-          {view.steps.map((s, i) => (
-            <li key={s.num}>
-              <button type="button" data-testid="story-step-card" aria-current={i === activeStep ? 'step' : undefined} className="tubu-story-step tubu-hit-44" onClick={() => setStep(i)}>
-                <span className="tubu-story-num">{s.num}</span>
-                <span className="tubu-story-step-title">{s.title}</span>
-                <span className="tubu-story-step-body">{s.body}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
-    );
-
   const body = (
-    <div className={stepCount > 0 ? 'tubu-story-split' : 'tubu-story-split tubu-story-split-single'}>
-      {visual}
-      {chapters}
-    </div>
+    <ol className="tubu-story-parts">
+      {parts.map((p) => (
+        <li key={p.part} data-testid="story-step-card" data-part={p.part} className="tubu-story-part">
+          <StoryPhoto part={p} brand={product.brand} onError={onPhotoError} />
+          <div className="tubu-story-part-text">
+            <h3 className="tubu-story-part-title">{p.heading}</h3>
+            <p className="tubu-story-part-body">{p.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 
   if (!fullscreen) {
     return (
-      <section ref={rootRef} data-testid="product-story" aria-label={title} data-animated={view.animated ? 'true' : 'false'} className="tubu-story">
+      <section ref={rootRef} data-testid="product-story" aria-label={title} className="tubu-story">
+        <SectionTitle block style={{ marginBottom: 'var(--space-stack-sm)' }}>
+          {title}
+        </SectionTitle>
         {body}
       </section>
     );
   }
 
   return (
-    <section
-      ref={rootRef}
-      data-testid="product-story"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-animated={view.animated ? 'true' : 'false'}
-      data-fullscreen="true"
-      className="tubu-story tubu-story-full"
-    >
+    <section ref={rootRef} data-testid="product-story" role="dialog" aria-modal="true" aria-label={title} data-fullscreen="true" className="tubu-story tubu-story-full">
       <header className="tubu-story-header">
         {position ? (
           <div className="tubu-story-headline">
@@ -321,7 +155,10 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
           <span aria-hidden="true">×</span>
         </button>
       </header>
-      <div className="tubu-story-scroll">{body}</div>
+      <div data-testid="story-scroll" tabIndex={0} className="tubu-story-scroll">
+        <p className="tubu-story-product-name">{product.name}</p>
+        {body}
+      </div>
       {reel ? (
         <div className="tubu-story-bar tubu-story-bar-reel" data-reel="true">
           {onNext && (

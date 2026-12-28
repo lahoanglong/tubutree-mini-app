@@ -163,7 +163,7 @@ test.describe('Web khách: Điểm Xanh và hạng thành viên', () => {
     api.get('/cart', { items: [], itemCount: 2, subtotal: 150000, discount: 0, freeship: false, freeshipThreshold: 199000, couponCode: null });
     api.post('/cart/coupon', () => reply(400, { message: 'Đơn tối thiểu 199.000đ' }));
     await page.goto('/kho-qua/cua-toi');
-    await page.locator('[data-redemption]').filter({ hasText: 'Mã FREESHIP1 · Dùng đến 31/12' }).getByRole('button').click();
+    await page.locator('[data-redemption]').filter({ hasText: 'FREESHIP1' }).getByRole('button').click();
     await expect(page.getByRole('alert').filter({ hasText: 'Chưa chọn sẵn được mã: Đơn tối thiểu 199.000đ' })).toBeVisible();
     expect(api.callsTo('POST', '/cart/coupon')).toHaveLength(1);
   });
@@ -336,11 +336,11 @@ test.describe('Web khách: Kho quà và Hoàn tiền', () => {
     await expect(page.getByText('Hạn nhận 17/12/2026')).toBeVisible();
   });
 
-  test('khách chưa đăng nhập xem được quà và có nút Đăng nhập để đổi, không có nút Đổi, không gọi API kho quà', async ({ page, api }) => {
+  test('khách chưa đăng nhập xem được quà và có một nút Đăng nhập, không có nút Đổi, không gọi API kho quà', async ({ page, api }) => {
     api.post('/auth/refresh', () => reply(401, { message: 'Hết phiên' }));
     api.get('/loyalty/preview', GUEST_PREVIEW);
     await page.goto('/kho-qua');
-    await expect(page.getByRole('main').getByRole('link', { name: 'Đăng nhập để đổi' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveCount(1);
     await expect(page.getByText('Miễn phí vận chuyển')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Đổi', exact: true })).toHaveCount(0);
     expect(api.callsTo('GET', '/me/loyalty/rewards')).toHaveLength(0);

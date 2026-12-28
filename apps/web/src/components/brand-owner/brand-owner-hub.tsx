@@ -98,7 +98,7 @@ export function BrandOwnerHub() {
   else if (phase === 'guest') body = <LoginRequired message="Đăng nhập để quản lý thương hiệu của bạn." returnTo="/chu-thuong-hieu" />;
   else body = <Editor />;
   return (
-    <StaffShell title={TITLE}>
+    <StaffShell title={TITLE} wide>
       <Suspense fallback={null}>{body}</Suspense>
     </StaffShell>
   );

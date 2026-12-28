@@ -19,7 +19,7 @@ import {
 } from '@tubutree/app-core/commerce/offers-hub';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { isCouponExpiring, RECYCLE_REQUESTS_LABEL } from '@tubutree/app-core/home-layout';
-import { couponsQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
+import { collectableCouponsQuery, couponsQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
 import { offersEmptyLinks } from '@tubutree/app-core/loyalty-page';
 import { isWebRouteReady } from '@/lib/route-map';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -72,6 +72,9 @@ function OffersContent() {
   const { use: applyCoupon, notice: couponNotice, usingCode, toCart } = useCouponUse({ stayOnFailure: true });
   const loyaltyQ = useQuery({ ...loyaltyQuery(coreHttp), enabled: authed });
   const couponsQ = useQuery({ ...couponsQuery(coreHttp), enabled: authed });
+  // Chỉ đọc trạng thái truy vấn của khối Nhận mã (không tự tải): khối đó đã có "Thử lại" thì dải điểm không thêm nút thứ hai.
+  const collectQ = useQuery({ ...collectableCouponsQuery(coreHttp), enabled: false });
+  const collectFailed = collectQ.isError && !collectQ.data;
   const emptyLinks = offersEmptyLinks(cfg.isLoaded && cfg.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma'));
   const tab = parseOffersTab(params?.get('tab'), params?.get('section'));
 
@@ -120,13 +123,17 @@ function OffersContent() {
         {/* Lối vào Vườn Xanh nổi ngay dưới banner cho mọi khách (W42: Vườn Xanh không còn là tab giữa thanh đáy). */}
         <OffersCheckInStrip authed={authed} showGuest onOpenGarden={() => go('/vuon-xanh')} />
         <OffersFlash />
-        <OffersCollect wallet={couponsQ} openAll={offersCodesOpen(params?.get(OFFERS_CODES_PARAM))} />
+        <OffersCollect
+          wallet={couponsQ}
+          openAll={offersCodesOpen(params?.get(OFFERS_CODES_PARAM))}
+          alsoRetry={loyaltyQ.isError ? () => loyaltyQ.refetch() : undefined}
+        />
         {phase === 'loading' && pageSkeleton}
         {phase === 'unavailable' && <SessionUnavailable />}
         {phase === 'guest' && <GuestLinkCard title={fillCopy('offers.guestPointsTitle')} body={fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
         {authed && (
           <div data-testid="offers-points-row">
-            <OffersPointsStrip loyalty={loyaltyQ} />
+            <OffersPointsStrip loyalty={loyaltyQ} hideRetry={collectFailed} />
           </div>
         )}
         {phase !== 'loading' && shownUtilities.length > 0 && (
@@ -212,7 +219,7 @@ function OffersContent() {
     panel = (
       <>
         <Suspense fallback={<Skeleton height={120} radius="var(--radius-card)" />}>
-          <RewardsView />
+          <RewardsView embedded />
         </Suspense>
         {authed && (
           <section aria-label={homeCopy.offers.pointsTitle}>

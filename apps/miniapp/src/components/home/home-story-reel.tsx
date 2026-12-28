@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { markReelSeen, readReelSeen, reelDisabled, reelItems, reelNeighbor } from '@tubutree/app-core/commerce/story-reel';
+import { resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
+import { markReelSeen, readReelSeen, reelItems, reelNeighbor } from '@tubutree/app-core/commerce/story-reel';
 import { QUICK_ADD_SOLD_OUT, quickAddPlan } from '@tubutree/app-core/quick-add';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useNotify } from '../../hooks/use-notify';
@@ -89,7 +90,8 @@ function ReelOverlay({ slug, cards, flash, onShow, onClose, onAdd }: ReelOverlay
   const slugs = useMemo(() => cards.map((c) => c.slug), [cards]);
   const next = reelNeighbor(slugs, slug, 1);
   const detail = detailQ.data;
-  const skip = detail ? reelDisabled(detail) : false;
+  const story = useMemo(() => (detail ? resolveStoryConfig(detail) : null), [detail]);
+  const skip = !!detail && !story;
   const show = useRef(onShow);
   show.current = onShow;
   const close = useRef(onClose);
@@ -119,6 +121,7 @@ function ReelOverlay({ slug, cards, flash, onShow, onClose, onAdd }: ReelOverlay
         fullscreen
         reel
         product={detail}
+        config={story}
         buyDisabled={soldOut}
         addPrice={formatVnd(cardAddTarget(card, flash, serverNow()).price)}
         position={fillCopy('reel.position', { n: slugs.indexOf(slug) + 1, total: slugs.length })}

@@ -247,6 +247,7 @@ describe('MerchShelvesService.overview', () => {
     expect(r.shelves.map((s) => [s.key, s.pinCount])).toEqual([
       ['home_featured', 3],
       ['best_sellers', 0],
+      ['refill', 0],
       ['category:cham-soc-be', 0],
       ['category:tam-goi', 0],
       ['category:nha-cua', 0],

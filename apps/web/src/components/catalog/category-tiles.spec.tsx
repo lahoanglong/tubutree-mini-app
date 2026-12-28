@@ -4,7 +4,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { click, render, type Rendered } from '@/test-utils/dom';
 import type { CategoryEntry } from '@/lib/browse-categories';
-import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH } from '@tubutree/app-core/browse/hub';
+import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT } from '@tubutree/app-core/browse/hub';
 import { CategoryTiles } from './category-tiles';
 
 const entry = (i: number, image: string | null = null): CategoryEntry => ({ kind: 'category', key: `c${i}`, label: `Danh mục ${i}`, icon: LayoutGrid, image });
@@ -18,7 +18,7 @@ const mount = (props: Partial<Parameters<typeof CategoryTiles>[0]> = {}) => {
 };
 const names = (c: ParentNode) => [...c.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
 const tiles = (c: ParentNode) => {
-  const list = [...c.querySelectorAll<HTMLElement>('[data-testid="category-row"] > button')];
+  const list = [...c.querySelectorAll<HTMLElement>('[data-testid="category-grid"] > button')];
   expect(list.length).toBeGreaterThan(0);
   return list;
 };
@@ -110,17 +110,15 @@ describe('CategoryTiles', () => {
     expect(label.style.overflow).toBe('hidden');
   });
 
-  it('một hàng vuốt ngang như Mini: ô rộng cố định, không co, không xuống hàng; khung chờ cùng khổ', () => {
+  it('lưới 4 cột như Mini: đủ mọi nhóm cùng thấy, không phải vuốt; khung chờ cùng lưới', () => {
+    const grid = (el: Element) => (el as HTMLElement).style;
     const { c } = mount({ entries: many(8) });
-    // Mờ mép: ở 412px năm ô vừa khít màn, thiếu nó thì khách tưởng chỉ có năm nhóm.
-    expect(c.querySelector('[data-testid="category-row"]')!.className).toContain('scroll-x tubu-scroll-fade');
-    for (const b of tiles(c)) {
-      expect(b.style.width).toBe(`${HUB_TILE_WIDTH}px`);
-      expect(b.style.flex).toBe('0 0 auto');
-    }
+    const real = c.querySelector('[data-testid="category-grid"]')!;
+    expect(grid(real).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    expect(real.className).not.toContain('scroll-x');
+    for (const b of tiles(c)) expect(b.style.width).toBe('');
     mounted?.unmount();
     const loading = mount({ isLoading: true }).c.querySelector('[data-testid="category-grid-loading"]')!;
-    expect(loading.className).toContain('scroll-x');
-    expect((loading.children[0] as HTMLElement).style.width).toBe(`${HUB_TILE_WIDTH}px`);
+    expect(grid(loading).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
   });
 });

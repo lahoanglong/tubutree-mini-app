@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { parseStoryConfig, youtubeVideoId, type ProductStoryConfig } from '@tubutree/shared-types';
+import { parseStoryConfig, STORY_PARTS, youtubeVideoId, type ProductStoryConfig } from '@tubutree/shared-types';
 
 /**
  * Nội dung bổ sung MSS đã kiểm và lọc, đúng như lưu ở `product_mss_enrichment.payload` (hợp đồng commerce v0.9 mục 1.2). Quy ước:
@@ -116,6 +116,11 @@ function storedStory(raw: unknown): { storyConfig?: ProductStoryConfig } {
   return parsed.ok ? { storyConfig: parsed.value } : {};
 }
 
+function hasAllStoryParts(config: ProductStoryConfig): boolean {
+  const steps = config.scenes.flatMap((s) => (s.kind === 'ingredient_assembly' ? s.steps : []));
+  return STORY_PARTS.every((part) => steps.some((s) => s.part === part && s.body.trim() && s.photoUrl));
+}
+
 /** Ảnh chung trước, ảnh riêng biến thể sau (thư viện ảnh PDP mở bằng ảnh chung). */
 export function orderedImageUrls(images: readonly MssEnrichmentImage[]): string[] {
   return [...images.filter((i) => !i.variationId), ...images.filter((i) => i.variationId)].map((i) => i.url);
@@ -161,8 +166,8 @@ export function mergeEnrichment<T extends EnrichableProduct>(product: T, e: MssE
   if (e.metaTitle !== null) out.metaTitle = e.metaTitle;
   if (e.metaDesc !== null) out.metaDesc = e.metaDesc;
   if (e.categoryIds !== null) out.categoryIds = [...e.categoryIds];
-  // Câu chuyện MSS đang tắt thì giữ câu chuyện admin soạn trên Tubu, không ẩn nó.
-  if (e.storyConfig?.enabled) out.storyConfig = e.storyConfig as unknown as Prisma.JsonValue;
+  // Câu chuyện MSS đang tắt, hoặc chưa đủ 5 phần (khách không thấy), thì giữ câu chuyện của Tubu, không ẩn nó.
+  if (e.storyConfig?.enabled && hasAllStoryParts(e.storyConfig)) out.storyConfig = e.storyConfig as unknown as Prisma.JsonValue;
   return out;
 }
 

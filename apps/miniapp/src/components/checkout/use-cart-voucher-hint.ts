@@ -87,7 +87,10 @@ export function useCartVoucherHint(opts: {
   return {
     hint: hint && (hint.apply || hint.unlock) ? hint : null,
     usable: data ? couponHint(data.previews) : null,
-    apply: (code) => mut.mutate(code),
+    // Lệnh gửi từ tấm chọn mã vẫn bay sau khi khách đóng tấm: chờ nó xong, không thì trả lời về sau ghi đè giỏ bằng mã cũ.
+    apply: (code) => {
+      if (queryClient.isMutating({ mutationKey: COUPON_CHANGE_KEY }) === 0) mut.mutate(code);
+    },
     applying: mut.isPending,
     error: failed && !currentCode && (!offered || failed.code === offered.trim().toUpperCase()) ? failed.text : null,
   };

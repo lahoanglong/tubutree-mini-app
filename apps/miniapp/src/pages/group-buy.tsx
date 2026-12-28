@@ -23,7 +23,9 @@ import { serverNow } from '../utils/server-clock';
 import { settleWithin } from '../utils/settle-within';
 import { formatVnd } from '../utils/format';
 import { useAuthStore } from '../store/auth';
-import { useLoginWithNotice } from '../components/ui/auth-gate';
+import { useBlockedMessage, useLoginWithNotice } from '../components/ui/auth-gate';
+import { useAuthPhase } from '../hooks/use-auth-phase';
+import { GuestLinkCard } from '../components/home/guest-link-card';
 import { isGuestUser } from '../utils/guest-user';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { LineItemSkeleton } from '../components/ui/skeleton';
@@ -71,6 +73,8 @@ export default function GroupBuyPage() {
   const queryClient = useQueryClient();
   const { id: invitedId } = useParams<{ id: string }>();
   const authed = useAuthStore((s) => s.status) === 'authenticated';
+  const phase = useAuthPhase();
+  const blocked = useBlockedMessage();
   const login = useLoginWithNotice();
   const user = useAuthStore((s) => s.user);
   const ensurePhone = useAuthStore((s) => s.ensurePhone);
@@ -179,29 +183,35 @@ export default function GroupBuyPage() {
   };
   const join = async (id: string) => {
     if (!authed) {
-      if (useAuthStore.getState().status === 'loading') {
-        if (pendingJoin.current) return;
-        pendingJoin.current = id;
-        setWaitingJoinId(id);
-        void login().finally(() => {
-          pendingJoin.current = null;
-          if (!mounted.current) return;
-          setWaitingJoinId(null);
-          if (useAuthStore.getState().status === 'authenticated') void joinSignedIn(id);
-        });
-        return;
-      }
-      void login();
+      if (pendingJoin.current) return;
+      pendingJoin.current = id;
+      setWaitingJoinId(id);
+      void login().finally(() => {
+        pendingJoin.current = null;
+        if (!mounted.current) return;
+        setWaitingJoinId(null);
+        if (useAuthStore.getState().status === 'authenticated') void joinSignedIn(id);
+      });
       return;
     }
     await joinSignedIn(id);
   };
 
+  const pendingRoom = useRef(false);
   const startRoom = async (productId: string) => {
     if (!authed) {
-      void login();
+      if (pendingRoom.current) return;
+      pendingRoom.current = true;
+      void login().finally(() => {
+        pendingRoom.current = false;
+        if (mounted.current && useAuthStore.getState().status === 'authenticated') void startSignedIn(productId);
+      });
       return;
     }
+    await startSignedIn(productId);
+  };
+
+  const startSignedIn = async (productId: string) => {
     const current = useAuthStore.getState().user;
     if (current && isGuestUser(current)) {
       if (linking.current) return;
@@ -290,7 +300,6 @@ export default function GroupBuyPage() {
           {!invitedId && starters.length > 0 && (
             <MiniStarterShelf
               items={starters}
-              authed={authed}
               creatingId={createM.isPending ? (createM.variables as string) : null}
               onOpen={(slug) => navigate(`/product/${slug}`)}
               onStart={(productId) => void startRoom(productId)}
@@ -310,7 +319,6 @@ export default function GroupBuyPage() {
             <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-page)' }}>
               <MiniStarterShelf
                 items={starters}
-                authed={authed}
                 creatingId={createM.isPending ? (createM.variables as string) : null}
                 onOpen={(slug) => navigate(`/product/${slug}`)}
                 onStart={(productId) => void startRoom(productId)}
@@ -319,19 +327,20 @@ export default function GroupBuyPage() {
           )}
         </>
       )}
+      {phase === 'guest' && !invitedId && !isLoading && !isError && !startersQ.isLoading && (
+        <GuestLinkCard title={fillCopy('groupBuy.guestTitle')} body={blocked ?? fillCopy('groupBuy.guestBody')} cta={fillCopy('login.cta')} onLogin={login} />
+      )}
     </Page>
   );
 }
 
 function MiniStarterShelf({
   items,
-  authed,
   creatingId,
   onOpen,
   onStart,
 }: {
   items: readonly ProductCard[];
-  authed: boolean;
   creatingId: string | null;
   onOpen: (slug: string) => void;
   onStart: (productId: string) => void;
@@ -356,7 +365,7 @@ function MiniStarterShelf({
                 key={p.id}
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  flexDirection: 'column',
                   gap: 'var(--space-inline-sm)',
                   padding: 'var(--space-inline-sm)',
                   borderRadius: 'var(--radius-control)',
@@ -373,7 +382,6 @@ function MiniStarterShelf({
                     display: 'flex',
                     alignItems: 'center',
                     gap: 'var(--space-inline-sm)',
-                    flex: 1,
                     minWidth: 0,
                     padding: 0,
                     border: 'none',
@@ -392,13 +400,8 @@ function MiniStarterShelf({
                     </Text>
                   </span>
                 </button>
-                <Button
-                  size="md"
-                  variant="secondary"
-                  loading={creatingId === p.id}
-                  onPress={() => onStart(p.id)}
-                >
-                  {authed ? 'Mở nhóm ngay' : 'Đăng nhập'}
+                <Button size="md" variant="secondary" fullWidth loading={creatingId === p.id} onPress={() => onStart(p.id)}>
+                  Mở nhóm ngay
                 </Button>
               </div>
             );
@@ -452,7 +455,8 @@ function GroupCard({
   const isOpen = g.status === 'OPEN' && !expired;
   const member = authed && g.joined;
   const closedLabel = g.status === 'SUCCESS' ? 'Nhóm đã đủ người' : 'Nhóm đã hết hạn';
-  const label = !isOpen ? closedLabel : !authed ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
+  // Chỉ thẻ được mời (trang link nhóm, không có thẻ mời chung) nói "Đăng nhập"; các thẻ khác giữ tên hành động, chạm vẫn đi đăng nhập.
+  const label = !isOpen ? closedLabel : !authed && landing ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
   // Chỉ đọc cache Giờ vàng (nhịp tải lại do useFlashSalesPoller lo): "Mua một mình" theo giá hiện nay, không theo giá lưu lúc tạo nhóm.
   const flash = useQuery({ queryKey: ['flash-sales', 'active'], queryFn: fetchActiveFlashSales, staleTime: 30_000 }).data;
   const prices = groupPriceLabels(g, formatVnd, flash, now);
@@ -544,10 +548,19 @@ function GroupCard({
             Mời bạn bè
           </Button>
         </>
+      ) : !isOpen ? (
+        <>
+          <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 'var(--space-stack-sm)', textAlign: 'center' }}>
+            {label}
+          </Text>
+          <Button fullWidth onPress={onOpen} style={{ marginTop: 'var(--space-stack-sm)' }}>
+            {fillCopy('guide.seeProducts')}
+          </Button>
+        </>
       ) : (
         <>
-          {landing && isOpen && shareContent && <SharePreview content={shareContent} productName={g.product.name} onShare={onShare} />}
-          <Button fullWidth disabled={!isOpen || member} loading={joining} onPress={onJoin} style={{ marginTop: 10 }}>
+          {landing && shareContent && <SharePreview content={shareContent} productName={g.product.name} onShare={onShare} />}
+          <Button fullWidth disabled={member} loading={joining} onPress={onJoin} style={{ marginTop: 10 }}>
             {label}
           </Button>
         </>

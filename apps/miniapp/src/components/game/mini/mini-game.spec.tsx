@@ -151,6 +151,20 @@ describe('MiniRoundShell', () => {
   });
 });
 
+describe('MiniRoundShell: khối lỗi dùng chung', () => {
+  it('không bắt đầu được ván vì mạng: biểu tượng lỗi, một câu, một nút đặc "Thử lại"', async () => {
+    mocks.get.mockResolvedValue(today());
+    mocks.post.mockRejectedValue(new Error('mạng'));
+    render(wrap(<MiniRoundShell game="sort" />));
+    const start = await screen.findByRole('button', { name: gameCopy('intro.start') });
+    await waitFor(() => expect(start).not.toBeDisabled());
+    fireEvent.click(start);
+    const box = await screen.findByTestId('mini-error');
+    expect(box.querySelector('[data-testid="error-state-icon"]')).not.toBeNull();
+    expect(box.querySelectorAll('button.zaui-btn-primary')).toHaveLength(1);
+  });
+});
+
 describe('mini-game.css', () => {
   it('Mini App và web dùng cùng một file CSS game mini', () => {
     const mini = readFileSync(join(__dirname, 'mini-game.css'), 'utf8');

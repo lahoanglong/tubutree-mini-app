@@ -20,7 +20,7 @@ const input: StoryDraftInput = {
   note: '',
 };
 
-const GOOD = JSON.stringify({ steps: [{ title: 'Quả bơ', body: 'Dầu từ quả bơ.', sprite: 'oil-drop' }], callouts: [{ label: 'Dịu nhẹ' }], closing: 'Sạch mà êm' });
+const GOOD = JSON.stringify({ what: 'Dầu rửa mặt.', made: 'Dầu từ quả bơ.', use: '', size: '', who: '' });
 
 function make(opts: { configured: AdvisorProvider[]; claude?: boolean; via?: (p: readonly AdvisorProvider[]) => Promise<string>; claudeComplete?: () => Promise<string> }) {
   const calls: string[] = [];
@@ -47,7 +47,7 @@ describe('StoryAiService.draft', () => {
     const out = await svc.draft(input);
     expect(out.provider).toBe('antigravity');
     expect(calls).toEqual(['antigravity']);
-    expect(out.config.scenes.map((s) => s.kind)).toEqual(['ingredient_assembly', 'hud_callouts']);
+    expect(out.config.scenes.map((s) => s.kind)).toEqual(['ingredient_assembly']);
   });
 
   it('gateway được chọn mà lỗi thì sang Claude, rồi mới tới deepseek và gemini, đúng thứ tự', async () => {

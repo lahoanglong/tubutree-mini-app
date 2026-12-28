@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUB_BRAND_MAX, HUB_BRAND_MIN, HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, hubBestSellers, hubBrands, hubPlaceholderTiles } from './hub';
+import { HUB_BRAND_MAX, HUB_BRAND_MIN, HUB_CATEGORY_MAX, HUB_TILE_HEIGHT,hubBestSellers, hubBrands, hubPlaceholderTiles } from './hub';
 
 const brand = (name: string, count: number) => ({ brand: name, count });
 const item = (id: string) => ({ id });

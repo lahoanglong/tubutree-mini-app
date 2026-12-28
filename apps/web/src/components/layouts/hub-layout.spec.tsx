@@ -61,7 +61,9 @@ describe('HubLayout — lưới 12 cột cho Trang chủ máy tính', () => {
     const c = mounted.container;
     expect(follows(part(c, 'banner'), part(c, 'below'))).toBe(true);
     expect(follows(part(c, 'below'), part(c, 'aside'))).toBe(true);
-    for (const cls of ['contents', 'lg:block', 'lg:col-span-12', 'lg:row-start-2']) expect(wrapperOf(c, 'below').className.split(' ')).toContain(cls);
+    for (const cls of ['contents', 'lg:block', 'lg:col-span-8', 'lg:row-start-2']) expect(wrapperOf(c, 'below').className.split(' ')).toContain(cls);
+    expect(wrapperOf(c, 'aside').className.split(' ')).toContain('lg:row-span-2');
+    expect(part(c, 'hub-layout').className.split(' ')).toContain('lg:grid-rows-[auto_1fr]');
   });
 
   it('dưới lg mọi khung bọc là display: contents (không thêm khung, bố cục như Mini)', () => {

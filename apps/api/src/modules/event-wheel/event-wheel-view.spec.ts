@@ -90,6 +90,12 @@ describe('phần hiển thị của vòng quay sự kiện', () => {
     expect(missionButton({ ...m, done: 1, waitMs: 0 })).toEqual({ kind: 'done', label: 'Đã nhận' });
   });
 
+  it('Google Maps: lượt tính cho việc mở trang, nút không mời theo dõi hay đánh giá', () => {
+    const m = mission('FOLLOW_GOOGLEMAPS_TUBUTREE');
+    expect(missionButton(m)).toEqual({ kind: 'open', label: 'Ghé xem' });
+    expect(missionButton({ ...m, waitMs: 0 })).toEqual({ kind: 'claim', label: 'Nhận +1 lượt' });
+  });
+
   it('nhiệm vụ trong app: chưa xong thì dẫn tới chỗ làm, xong thì nhận', () => {
     expect(missionButton(mission('REFER_FRIEND', { reward: 2, max: 3 }))).toEqual({
       kind: 'go',

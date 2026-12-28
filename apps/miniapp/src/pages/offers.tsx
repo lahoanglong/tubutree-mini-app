@@ -15,6 +15,8 @@ import {
   type OffersTab,
 } from '@tubutree/app-core/commerce/offers-hub';
 import { homeCopy } from '@tubutree/app-core/home-copy';
+import { collectableCouponsQuery } from '@tubutree/app-core/queries/loyalty';
+import { coreHttp } from '../services/core-http';
 import { isCouponExpiring, RECYCLE_REQUESTS_LABEL } from '@tubutree/app-core/home-layout';
 import { offersEmptyLinks } from '@tubutree/app-core/loyalty-page';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -88,6 +90,9 @@ export default function OffersPage() {
   const couponsQ = useQuery({ queryKey: ['coupons'], queryFn: getCoupons, enabled: authed });
   const query = new URLSearchParams(location.search);
   const tab = parseOffersTab(query.get('tab'), query.get('section'));
+  // Cùng khoá với khối Nhận mã: khối đó đã có "Thử lại" (tải lại cả hạng điểm) thì dải điểm không vẽ nút thứ hai.
+  const collectQ = useQuery({ ...collectableCouponsQuery(coreHttp), enabled: tab === 'deals' });
+  const collectFailed = collectQ.isError && !collectQ.data;
 
   const go = (to: string) => {
     haptic('light');
@@ -135,12 +140,12 @@ export default function OffersPage() {
         {/* Lối vào Vườn Xanh nổi ngay dưới banner cho mọi khách (W42: Vườn Xanh không còn là tab giữa thanh đáy). */}
         <OffersCheckInStrip authed={authed} showGuest onOpenGarden={() => go('/game')} />
         <OffersFlash />
-        <OffersCollect wallet={couponsQ} openAll={offersCodesOpen(query.get(OFFERS_CODES_PARAM))} />
+        <OffersCollect wallet={couponsQ} openAll={offersCodesOpen(query.get(OFFERS_CODES_PARAM))} onRetryAlso={loyaltyQ.isError ? () => loyaltyQ.refetch() : undefined} onBrowse={() => go('/browse?all=1')} />
         {phase === 'guest' && <GuestLinkCard title={fillCopy('offers.guestPointsTitle')} body={blocked ?? fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
         {authed && (
           <>
             <GuestLinkCard title={homeCopy.offers.guestTitle} body={homeCopy.offers.guestBody} cta={homeCopy.profile.guestCta} />
-            <OffersPointsStrip loyalty={loyaltyQ} />
+            <OffersPointsStrip loyalty={loyaltyQ} hideRetry={collectFailed} />
           </>
         )}
         {phase !== 'loading' && shownUtilities.length > 0 && (

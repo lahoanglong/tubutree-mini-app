@@ -35,6 +35,11 @@ export function isRefillProduct(p: { slug: string; name: string }): boolean {
   return (p.slug ?? '').toLowerCase().startsWith('refill-') || foldVietnamese(p.name ?? '').startsWith('refill');
 }
 
+/** Điều kiện DB cùng quy ước với `isRefillProduct`. */
+export const REFILL_PRODUCT_WHERE = {
+  OR: [{ slug: { startsWith: 'refill-' } }, { name: { startsWith: 'refill', mode: 'insensitive' as const } }],
+};
+
 // Chạy trên chữ đã gấp dấu. Cùng dạng số đo với `product-compare.unit`: số không dính sau chữ ("fuwa3e"), đơn vị không là đầu từ khác.
 const MEASURE_WORD_RE = /(?<![a-z0-9.,])\d+(?:[.,]\d+)?\s*(?:ml|lit|l|kg|gram|gr|g)(?![a-z0-9])/g;
 const PACKAGING_WORDS = new Set(['chai', 'binh', 'can', 'tui']);

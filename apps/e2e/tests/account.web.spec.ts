@@ -74,8 +74,10 @@ test.describe('Web khách: tài khoản', () => {
     } else {
       await expect(page.getByTestId('account-shell-nav').getByRole('link', { name: 'Sổ địa chỉ' })).toHaveAttribute('href', '/tai-khoan/dia-chi');
       await expect(main.getByRole('link', { name: /^Sổ địa chỉ/ })).toBeHidden();
-      await expect(orders).toBeVisible();
-      await expect(orders.getByRole('heading', { name: /Đơn hàng của tôi/ })).toBeVisible();
+      // Chưa có đơn: khối đơn gần đây không vẽ gì; tiêu đề đơn duy nhất là "Đơn của tôi".
+      await expect(orders.getByTestId('order-card')).toHaveCount(0);
+      await expect(main.getByRole('heading', { name: /Đơn hàng của tôi/ })).toHaveCount(0);
+      await expect(main.getByRole('heading', { name: 'Đơn của tôi' })).toBeVisible();
     }
     // Khách thường không có dòng "Dành cho đối tác".
     await expect(main.getByRole('button', { name: /^Dành cho đối tác/ })).toHaveCount(0);

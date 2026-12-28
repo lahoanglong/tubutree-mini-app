@@ -29,7 +29,7 @@ const dialog = (page: Page) => page.getByRole('dialog');
 
 async function openPicker(page: Page): Promise<void> {
   await page.goto('/cart');
-  // Giỏ đã có mã (DACO) nên chạm hàng mã mở tấm chọn mã; giỏ chưa có mã mà ví có mã dùng được thì chạm hàng là áp luôn mã tốt nhất.
+  // Chạm hàng mã luôn mở tấm chọn mã; áp luôn mã tốt nhất là việc của nút "Áp dụng" riêng, chỉ có khi giỏ chưa có mã.
   await page.getByTestId('coupon-row').click();
   await expect(dialog(page).getByRole('heading', { name: 'Chọn mã giảm giá' })).toBeVisible({ timeout: 15_000 });
   await expect(dialog(page).getByTestId('voucher-reason').first()).toBeVisible({ timeout: 15_000 });

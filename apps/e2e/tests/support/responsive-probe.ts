@@ -150,7 +150,8 @@ export async function probeResponsive(page: Page): Promise<ResponsiveFindings> {
         heightSpread = Math.max(heightSpread, spread(row.map((t) => t.getBoundingClientRect().height)));
         const prices = row.map((t) => t.querySelector('[data-ds-part="price"]')?.getBoundingClientRect().top).filter((x): x is number => typeof x === 'number');
         priceSpread = Math.max(priceSpread, spread(prices));
-        const ctas = row.map((t) => cellOf(t).querySelector('button')?.getBoundingClientRect().top).filter((x): x is number => typeof x === 'number');
+        // Ở Mini App tên món cũng là <button> (`tubu-tile-link`) và đứng trước nút thêm nhanh.
+        const ctas = row.map((t) => cellOf(t).querySelector('button:not(.tubu-tile-link)')?.getBoundingClientRect().top).filter((x): x is number => typeof x === 'number');
         if (ctas.length >= 2) ctaSpread = Math.max(ctaSpread ?? 0, spread(ctas));
       }
       grids.push({

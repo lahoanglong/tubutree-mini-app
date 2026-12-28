@@ -1,12 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { bestSellersHeading, bestSellersPageRanks, curatedShelfItems } from '@tubutree/app-core/browse/best-sellers';
 import { hubBestSellers } from '@tubutree/app-core/browse/hub';
 import { seeAllHref } from '@tubutree/app-core/merch/home-shelves';
 import { shelf } from '@tubutree/app-core/merch/shelves';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import type { CategoryEntry } from '../../hooks/use-categories';
+import { CATEGORIES_KEY, type CategoryEntry } from '../../hooks/use-categories';
+import { getLoadErrorMessage } from '../../services/api';
 import { homeBestSellerQuery } from '../home/home-best-seller-query';
 import { Button } from '../ui/button';
+import { ErrorState } from '../ui/empty-state';
 import { ProductRail } from '../ui/product-rail';
 import { Section } from '../ui/section';
 import { SectionHeader } from '../ui/section-header';
@@ -33,6 +35,9 @@ export interface BrowseHubProps {
 export function BrowseHub({ entries, categoriesLoading, placeholderCount, brands, onPickCategory, onPickAll, onPickBrand }: BrowseHubProps) {
   // Cùng khoá với kệ Trang chủ: vào Danh mục sau Trang chủ dùng lại dữ liệu đã tải; `hubBestSellers` tự cắt còn maxItems của kệ.
   const q = useQuery({ ...homeBestSellerQuery, staleTime: 60_000, retry: false });
+  const qc = useQueryClient();
+  const offline = q.isError && !q.data && brands === undefined;
+  const retryAll = () => Promise.all([q.refetch(), ...[['brands'], CATEGORIES_KEY].map((queryKey) => qc.refetchQueries({ queryKey }))]);
   const ranked = hubBestSellers(q.data?.data);
   // Chưa đủ số bán mà admin đã ghim kệ: "Tubu chọn cho bạn", chỉ món ghim, không số hạng (xem `bestSellersHeading`).
   const heading = bestSellersHeading(ranked);
@@ -46,6 +51,7 @@ export function BrowseHub({ entries, categoriesLoading, placeholderCount, brands
       <CategoryTiles entries={entries} isLoading={categoriesLoading} placeholderCount={placeholderCount} onSelect={onPickCategory} onSelectAll={onPickAll} />
       <ZoneEntryCards />
       <RecentlyViewedRail />
+      {offline && <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} retrying={q.isFetching} onRetry={retryAll} />}
       {showBestSellers && (
         <Section id="browse-best-sellers">
           <div style={{ padding: '0 16px' }}>

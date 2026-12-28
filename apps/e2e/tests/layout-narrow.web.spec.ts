@@ -15,9 +15,8 @@ const user = {
   pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0,
 };
 
-// Bỏ qua: số giảm trong hàng mã giữ số tỉ lệ (số đều rộng hơn vài px, mà hàng mã ở 320px chỉ còn độ dư 12px, xem coupon-row-checkout-320);
-// số thứ tự 01..05 của câu chuyện sản phẩm là số trang trí cỡ lớn, không phải số tiền hay số đếm.
-const NOT_FIGURES = ['[data-testid="coupon-discount"]', '.tubu-story-num'];
+// Bỏ qua: số giảm trong hàng mã giữ số tỉ lệ (số đều rộng hơn vài px, mà hàng mã ở 320px chỉ còn độ dư 12px, xem coupon-row-checkout-320).
+const NOT_FIGURES = ['[data-testid="coupon-discount"]'];
 
 async function expectClean(page: Page, screen: string, width: number): Promise<void> {
   // Chân trang web dài hơn Mini có chủ ý (DESIGN.md, Khuôn trang web): chỉ dò phần thân trang.

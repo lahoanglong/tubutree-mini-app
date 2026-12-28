@@ -80,17 +80,14 @@ describe('/rewards/mine (§4.8)', () => {
     expect(within(row).getByTestId('qr-center')).toHaveStyle({ justifyContent: 'center' });
     expect(within(row).getByTestId('qr-center')).toContainElement(within(row).getByTestId('qr'));
   });
-  it('mã giảm giá nằm trong cùng kiểu thẻ viền với các lượt quà; lượt đã nhận hoặc đã huỷ không có nhãn Chờ nhận', async () => {
+  it('mã giảm giá vẽ bằng phiếu mã; lượt đã nhận hoặc đã huỷ không có nhãn Chờ nhận', async () => {
     mocks.getMyRedemptions.mockResolvedValue([
       makeGiftRedemption({ id: 'v', giftKind: 'VOUCHER', giftName: 'Miễn phí vận chuyển', status: 'FULFILLED', code: null, couponCode: 'FS-E2E1', claimPoint: null, fulfilledAt: '2026-10-17T03:00:00.000Z' }),
       makeGiftRedemption({ id: 'f', giftName: 'Túi vải Tubu', status: 'FULFILLED', claimPoint: null, fulfilledAt: '2026-10-25T17:30:00.000Z' }),
     ]);
     renderPage();
     const voucher = (await screen.findByText('Miễn phí vận chuyển')).closest('[data-redemption]') as HTMLElement;
-    const gift = screen.getByText('Túi vải Tubu').closest('[data-redemption]') as HTMLElement;
-    const border = (el: HTMLElement) => (el.firstElementChild as HTMLElement).style.border;
-    expect(border(voucher)).toContain('--color-border-subtle');
-    expect(border(voucher)).toBe(border(gift));
+    expect(voucher.querySelector('[data-testid="voucher-stub"]')).not.toBeNull();
     expect(screen.queryByText('Chờ nhận')).toBeNull();
   });
   it('CANCELLED: lý do và số điểm đã hoàn (kể cả 0)', async () => {
@@ -113,36 +110,25 @@ describe('/rewards/mine (§4.8)', () => {
     const voucher = (over: Partial<Parameters<typeof makeGiftRedemption>[0]> = {}) =>
       makeGiftRedemption({ giftKind: 'VOUCHER', giftName: 'Miễn phí vận chuyển', status: 'FULFILLED', code: null, couponCode: 'FREESHIP-ABC', claimPoint: null, fulfilledAt: '2026-10-17T03:00:00.000Z', ...over });
 
-    it('còn hạn, chưa dùng: "Mã X · Dùng đến dd/mm", bấm là dùng mã như nút "Dùng ngay" (không đi trang khác)', async () => {
+    it('còn hạn, chưa dùng: phiếu mã như ở Ưu đãi, nút "Dùng ngay" dùng mã (không đi trang khác)', async () => {
       mocks.getMyRedemptions.mockResolvedValue([voucher({ couponEndAt: '2099-11-16T05:00:00.000Z', couponUsed: false })]);
       renderPage();
-      expect(await screen.findByText('Mã FREESHIP-ABC · Dùng đến 16/11')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /Miễn phí vận chuyển/ }));
+      expect((await screen.findByTestId('voucher-code')).textContent).toBe('FREESHIP-ABC');
+      expect(screen.getByTestId('voucher-expiry').textContent).toContain('16/11');
+      fireEvent.click(screen.getByRole('button', { name: 'Dùng ngay' }));
       expect(mocks.useCoupon).toHaveBeenCalledWith('FREESHIP-ABC');
       expect(mocks.navigate).not.toHaveBeenCalled();
     });
 
-    it('đã dùng: "Mã X · Đã dùng", không bấm được', async () => {
-      mocks.getMyRedemptions.mockResolvedValue([voucher({ couponEndAt: '2099-11-16T05:00:00.000Z', couponUsed: true })]);
+    it.each([
+      ['đã dùng', { couponEndAt: '2099-11-16T05:00:00.000Z', couponUsed: true }, 'Đã dùng'],
+      ['hết hạn', { couponEndAt: '2020-01-01T00:00:00.000Z', couponUsed: false }, 'Đã hết hạn'],
+      ['đã bị dọn khỏi hệ thống', { couponCode: null }, 'Đã hết hạn'],
+    ])('mã %s: đóng dấu trên phiếu, không có nút', async (_name, over, stamp) => {
+      mocks.getMyRedemptions.mockResolvedValue([voucher(over)]);
       renderPage();
-      expect(await screen.findByText('Mã FREESHIP-ABC · Đã dùng')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Miễn phí vận chuyển/ })).toBeNull();
-      fireEvent.click(screen.getByText('Miễn phí vận chuyển'));
-      expect(mocks.useCoupon).not.toHaveBeenCalled();
-    });
-
-    it('hết hạn: "Mã X · Hết hạn", không bấm được', async () => {
-      mocks.getMyRedemptions.mockResolvedValue([voucher({ couponEndAt: '2020-01-01T00:00:00.000Z', couponUsed: false })]);
-      renderPage();
-      expect(await screen.findByText('Mã FREESHIP-ABC · Hết hạn')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Miễn phí vận chuyển/ })).toBeNull();
-    });
-
-    it('mã đã bị dọn khỏi hệ thống: báo đã dùng hoặc hết hạn, không bấm được', async () => {
-      mocks.getMyRedemptions.mockResolvedValue([voucher({ couponCode: null })]);
-      renderPage();
-      expect(await screen.findByText('Mã đã dùng hoặc hết hạn')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Miễn phí vận chuyển/ })).toBeNull();
+      expect((await screen.findByTestId('voucher-stamp')).textContent).toBe(stamp);
+      expect(screen.queryByRole('button', { name: 'Dùng ngay' })).toBeNull();
     });
   });
   it('rỗng → EmptyState dẫn về tab Đổi quà', async () => {

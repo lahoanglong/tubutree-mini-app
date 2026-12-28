@@ -272,3 +272,22 @@ describe('/recycle/points — món chỉ kho nhận (B-36)', () => {
     expect(screen.queryByText(/Cho Tubu số điện thoại/)).toBeNull();
   });
 });
+
+describe('/recycle/points: trạng thái rỗng', () => {
+  it('chưa có điểm nhận nào: một nút về Đổi rác, không thanh "Chọn điểm này"', async () => {
+    mocks.getWastePoints.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('Chưa có điểm nhận nào')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chọn điểm này' })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Về trang Đổi rác' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/recycle', { replace: true });
+  });
+  it('tìm không ra: nút xem tất cả điểm đưa danh sách trở lại', async () => {
+    renderPage();
+    await screen.findAllByRole('radio');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm điểm nhận' }), { target: { value: 'zzzz' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả điểm' }));
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+  });
+});

@@ -69,6 +69,23 @@ describe('ZaloVerifyCard: ô "Xác minh SĐT để nhận quà" ở trang hồ s
     expect(mocks.auth.startZaloLink).toHaveBeenCalledTimes(1);
   });
 
+  it('Zalo không mở nổi, trang không rời đi: 5 giây sau bấm lại được và có lời chỉ cách', async () => {
+    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
+    );
+    const r = mount(EMAIL_ME);
+    await flush();
+    expect(card(r)!.textContent).not.toContain('Không thấy nút đó?');
+    vi.useFakeTimers();
+    click(button(r));
+    act(() => void vi.advanceTimersByTime(5_000));
+    vi.useRealTimers();
+    ua.mockRestore();
+    expect(card(r)!.textContent).toContain('Không thấy nút đó?');
+    click(button(r));
+    expect(mocks.auth.startZaloLink).toHaveBeenCalledTimes(2);
+  });
+
   it('mở Zalo lỗi: hiện lỗi, nút bấm lại được', async () => {
     mocks.auth.startZaloLink.mockRejectedValue(new Error('Đăng nhập Zalo đang tạm ngưng. Bạn chọn cách đăng nhập khác nhé.'));
     const r = mount(EMAIL_ME);

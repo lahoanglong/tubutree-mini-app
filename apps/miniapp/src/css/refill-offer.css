@@ -5,6 +5,8 @@
   padding: 0 var(--space-inset-page) var(--space-inset-card);
   background: var(--color-bg-surface);
 }
+/* Trang Tiết kiệm với Refill: hàng đã có đệm trang, thẻ đứng riêng không cần dải trắng. */
+.tubu-refill-landing-list .tubu-refill-offer { padding: 0; background: none; }
 .tubu-refill-offer-card {
   box-sizing: border-box;
   display: flex;
@@ -51,9 +53,11 @@
   line-height: var(--type-caption-lh);
   overflow-wrap: anywhere;
 }
-/* Hàng gọn (trang Tiết kiệm với Refill): tên chai cắt "…", giá luôn hiện đủ. */
-.tubu-refill-offer-line .tubu-refill-offer-bottle { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tubu-refill-offer-line .tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
+/* Trang Tiết kiệm với Refill: ảnh bên trái, tên đủ 2 dòng, giá và nút ở hàng dưới. */
+.tubu-refill-offer-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-stack-xs); }
+.tubu-refill-offer-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-inline-sm); }
+.tubu-refill-offer-foot .tubu-refill-offer-add:only-child { margin-left: auto; }
+.tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
 .tubu-refill-offer-add.zaui-btn {
   flex: 0 0 auto;
   min-width: 44px;

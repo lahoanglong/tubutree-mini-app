@@ -65,6 +65,24 @@ describe('/gio-hang: quà vòng quay khi cờ vòng quay tắt', () => {
     expect((await mount()).textContent).toContain('Ly tre Pineboo');
   });
 
+  it('thẻ quà cùng kiểu thẻ "Quà tặng", có ảnh, nằm trong nhóm hàng Tubu Tree ngay sau món cuối', async () => {
+    state.gift = { ...GIFT, imageUrl: 'https://cdn.example.vn/ly-tre.jpg', listPrice: 45_000 };
+    const c = await mount();
+    const card = c.querySelector('.tubu-gift-card')!;
+    expect(card.textContent).toContain('Quà vòng quay');
+    expect(card.textContent).toContain('Ly tre Pineboo');
+    expect(card.textContent).toContain('45.000');
+    expect(card.textContent).toContain('x1');
+    expect(card.querySelector('img')?.getAttribute('src')).toContain('ly-tre.jpg');
+    const group = card.closest('.tubu-cart-group')!;
+    expect(group.textContent).toContain('Dầu gội bồ kết');
+    expect(group.lastElementChild!.contains(card)).toBe(true);
+    // "Bỏ quà" gỡ ngay, không mở tấm chọn quà.
+    const drop = [...card.querySelectorAll('button')].find((b) => b.textContent === 'Bỏ quà')!;
+    expect(drop.hasAttribute('aria-haspopup')).toBe(false);
+    expect(c.querySelectorAll('[aria-label="Quà tặng sự kiện"]')).toHaveLength(1);
+  });
+
   it('giỏ chỉ có quà: vẫn có lối đặt đơn nhận quà', async () => {
     state.items = [];
     const c = await mount();

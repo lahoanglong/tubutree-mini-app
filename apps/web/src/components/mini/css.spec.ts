@@ -226,13 +226,21 @@ describe('mini.css: sheet từ md là hộp thoại giữa màn (K7)', () => {
     }
   });
 
-  it('dòng Điểm Xanh PDP: đệm trên bằng đúng phần lề âm dôi lên, nên chữ xuống hai dòng thì nút cao thêm xuống dưới, không đè dòng giá', () => {
+  it('máy tính: khối đầu trang món không có dải mua nhiều thì bỏ khung, không để một hộp rỗng quanh một dòng', () => {
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) \{ margin-top: 4px; padding: 0; border: 0; background: none; \}/);
+    expect(plain).toMatch(/@media \(min-width: 1024px\) \{\s*\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \.tubu-points-earn \{ min-height: 28px; \}/);
+  });
+
+  it('điện thoại, món không có dải mua nhiều: bỏ khung và vạch, Điểm Xanh dôi 8px lên để Số lượng không tụt', () => {
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \* \+ \* \{ border-top-width: 0; \}/);
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \[data-testid='pdp-first-facts'\] \{ padding: 0; \}/);
+    expect(plain).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \[data-testid='pdp-first-facts'\]:has\(p\) \+ \.tubu-points-earn \{ position: relative; margin-top: -8px; padding-top: 8px; \}/);
+  });
+
+  it('dòng Điểm Xanh PDP: là một hàng trong khối đầu trang món, không lề âm nên không đè dòng giá hay nút bậc', () => {
     const row = /\.tubu-points-earn\s*\{([^}]*)\}/.exec(plain)?.[1] ?? '';
-    const margin = /margin-top:\s*-(\d+)px/.exec(row)?.[1];
-    expect(margin).toBeDefined();
-    expect(row).toMatch(new RegExp(`padding-top:\\s*${margin}px`));
-    // Không định vị thì chữ giá vẽ trên nút và nuốt cú chạm ở phần dôi lên: vùng chạm thật chỉ còn ~24px.
-    expect(row).toMatch(/position:\s*relative/);
+    expect(row).toMatch(/box-sizing:\s*border-box/);
+    expect(plain).not.toMatch(/(^|\n)\.tubu-points-earn\s*\{[^}]*margin[^;]*:\s*-\d/);
   });
 
   it('--dialog-w là 480px trong tokens.css', () => {

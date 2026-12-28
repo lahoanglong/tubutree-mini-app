@@ -149,35 +149,26 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     const voucher = (extra: Record<string, unknown> = {}) =>
       makeGiftRedemption({ giftKind: 'VOUCHER', giftName: 'Miễn phí vận chuyển', status: 'FULFILLED', code: null, couponCode: 'FREESHIP-ABC', claimPoint: null, ...extra });
 
-    it('mã còn hạn: ghi hạn dùng, cả hàng là nút "Dùng ngay" và gọi dùng mã', async () => {
+    it('mã còn hạn: phiếu mã như ở Ưu đãi, nút "Dùng ngay" gọi dùng mã', async () => {
       state.mine = [voucher({ couponEndAt: '2099-12-31T10:00:00.000Z', couponUsed: false })];
       const c = await mount();
       const row = entry(c, 'Miễn phí vận chuyển');
-      expect(row.textContent).toContain('Mã FREESHIP-ABC · Dùng đến 31/12');
+      expect(row.querySelector('[data-testid="voucher-code"]')?.textContent).toBe('FREESHIP-ABC');
+      expect(row.querySelector('[data-testid="voucher-expiry"]')?.textContent).toContain('31/12');
       const btn = row.querySelector<HTMLButtonElement>('button')!;
       expect(btn.textContent).toContain('Dùng ngay');
       click(btn);
       expect(state.use).toHaveBeenCalledWith('FREESHIP-ABC');
     });
 
-    it('mã đã dùng: ghi "Đã dùng", không có nút', async () => {
-      state.mine = [voucher({ couponEndAt: '2099-12-31T10:00:00.000Z', couponUsed: true })];
+    it.each([
+      ['đã dùng', { couponEndAt: '2099-12-31T10:00:00.000Z', couponUsed: true }, 'Đã dùng'],
+      ['hết hạn', { couponEndAt: '2020-01-01T10:00:00.000Z', couponUsed: false }, 'Đã hết hạn'],
+      ['đã bị dọn khỏi hệ thống', { couponCode: null }, 'Đã hết hạn'],
+    ])('mã %s: đóng dấu trên phiếu, không có nút', async (_name, extra, stamp) => {
+      state.mine = [voucher(extra)];
       const row = entry(await mount(), 'Miễn phí vận chuyển');
-      expect(row.textContent).toContain('Mã FREESHIP-ABC · Đã dùng');
-      expect(row.querySelector('button')).toBeNull();
-    });
-
-    it('mã hết hạn: ghi "Hết hạn", không có nút', async () => {
-      state.mine = [voucher({ couponEndAt: '2020-01-01T10:00:00.000Z', couponUsed: false })];
-      const row = entry(await mount(), 'Miễn phí vận chuyển');
-      expect(row.textContent).toContain('Mã FREESHIP-ABC · Hết hạn');
-      expect(row.querySelector('button')).toBeNull();
-    });
-
-    it('mã đã bị dọn khỏi hệ thống: nói rõ, không có nút', async () => {
-      state.mine = [voucher({ couponCode: null })];
-      const row = entry(await mount(), 'Miễn phí vận chuyển');
-      expect(row.textContent).toContain('Mã đã dùng hoặc hết hạn');
+      expect(row.querySelector('[data-testid="voucher-stamp"]')?.textContent).toBe(stamp);
       expect(row.querySelector('button')).toBeNull();
     });
 
@@ -269,13 +260,9 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     expect(unnamedControls(c)).toEqual([]);
     expect(smallTouchTargets(c)).toEqual([]);
     expect(c.querySelector('h1')?.textContent).toBe('Quà của tôi');
-    const crumbs = c.querySelector('nav[aria-label="Đường dẫn"]');
-    expect(Array.from(crumbs?.querySelectorAll('a') ?? []).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Trang chủ', '/'],
-      ['Đổi quà', '/uu-dai?tab=rewards'],
-    ]);
-    expect(crumbs?.textContent).not.toContain('Tài khoản');
-    // Nút lùi nổi ở điện thoại (mở thẳng bằng link) về cùng đích với đường dẫn.
+    expect(c.querySelector('nav[aria-label="Đường dẫn"]')).toBeNull();
+    expect(c.querySelector('header a[aria-label="Đổi quà"]')?.getAttribute('href')).toBe('/uu-dai?tab=rewards');
+    // Nút lùi nổi ở điện thoại (mở thẳng bằng link) về cùng đích với link đầu trang.
     expect(c.querySelector('h1')?.closest('header')?.getAttribute('data-back-href')).toBe('/uu-dai?tab=rewards');
     expect(c.querySelector('[data-testid="ecosystem-nav-pills"]')).toBeNull();
     expect(c.querySelector('a[href="/kho-qua/cua-toi"]')).toBeNull();

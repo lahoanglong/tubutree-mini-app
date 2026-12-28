@@ -102,6 +102,16 @@ describe('BrandStoryPage — cấu trúc và vùng chạm (C-076, C-114)', () =>
     expect(within(screen.getByTestId('sheet')).getByRole('heading', { level: 2, name: 'Cobote' })).toBeTruthy();
   });
 
+  it('gọn: danh sách 8 thương hiệu gấp lại, một cột; ba thẻ chương xếp dọc', () => {
+    render(<BrandStoryPage />);
+    const list = screen.getByTestId('brand-list') as HTMLDetailsElement;
+    expect(list.tagName).toBe('DETAILS');
+    expect(list.open).toBe(false);
+    expect((card('Fuwa3e').parentElement as HTMLElement).style.gridTemplateColumns).toBe('minmax(0, 1fr)');
+    const pillars = screen.getByText('Tuần hoàn vỏ chai').parentElement!.parentElement!;
+    expect(pillars.style.gridTemplateColumns).toBe('minmax(0, 1fr)');
+  });
+
   it('thẻ và nhãn bản đồ cao ít nhất 44px (khai trong CSS)', () => {
     const block = (sel: string) => new RegExp(`${sel.replace('.', '\\.')}\\s*\\{[^}]*min-height:\\s*44px`).test(MAP_CSS);
     expect(block('.brandcard')).toBe(true);

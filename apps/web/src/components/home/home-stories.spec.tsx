@@ -5,6 +5,7 @@ import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { newTestClient } from '@/test-utils/render-hook';
 
 const net = vi.hoisted(() => ({ apiFetch: vi.fn(), push: vi.fn() }));
+vi.mock('@tubutree/app-core/commerce/story-slugs', () => ({ hasStorySlug: () => true }));
 vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/client-api')>()), apiFetch: net.apiFetch }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated', useAuthRestoring: () => false }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, status: 'authenticated', initialized: true }) }));

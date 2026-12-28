@@ -32,6 +32,8 @@ import {
   rewardCardState,
   warehouseConfirmText,
 } from '@tubutree/app-core/reward-rules';
+import { rewardVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
+import { VoucherTicket } from '@/components/mini/voucher-ticket';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { miniAppPathLink } from '@/lib/zalo-mini-app';
@@ -45,7 +47,9 @@ import { useCouponUse } from '@/lib/use-coupon-use';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ui } from '@/lib/guest-ui';
 import { AuthLoading, SessionUnavailable } from '@/components/login-required';
-import { GuestLoginLink } from '@/components/loyalty/guest-tiers';
+import { Chip } from '@/components/mini/chip';
+import { GuestLinkCard } from '@/components/mini/guest-link-card';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { PhoneLinkCard } from '@/components/account/phone-link-card';
 import { canLinkPhone, phoneLinkCopy } from '@/lib/phone-link';
 import { formatPhoneDisplay } from '@/lib/phone-display';
@@ -221,6 +225,22 @@ function RewardCard({ reward, catalog, onRedeem, onDetail, preview = false }: { 
   const pill = rewardPill(reward, { covered: freeNote !== null, formatNumber: formatCount });
   const hasDetail = rewardDetailLines(reward, { freeNote, formatNumber: formatCount }).length > 0;
   const KindIcon = KIND_ICON[reward.kind];
+  if (reward.kind === 'VOUCHER') {
+    const { view, reason } = rewardVoucherView(reward, s, { price: points(reward.pointsCost), pill, formatNumber: formatCount });
+    const primary = preview || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
+    return (
+      <div data-reward className="flex flex-col gap-1.5">
+        <VoucherTicket
+          voucher={preview && s.kind !== 'soldOut' ? { ...view, state: 'saved' } : view}
+          variant="ticket"
+          primary={primary}
+          reason={!preview && s.kind === 'need' ? reason : undefined}
+          onDetail={hasDetail ? onDetail : undefined}
+        />
+        {!preview && s.kind === 'need' && <ProgressBar value={reward.pointsCost - s.missing} max={reward.pointsCost} ariaLabel={`${reward.name}: điểm đang có so với điểm cần để đổi`} />}
+      </div>
+    );
+  }
   return (
     <div data-reward className={`tubu-reward-card relative p-3 ${miniOutline}`}>
       <div className="tubu-reward-row">
@@ -371,7 +391,7 @@ function RewardResult({ outcome, onClose }: { outcome: RedeemOutcome | null; onC
   );
 }
 
-function RewardsBody() {
+function RewardsBody({ embedded }: { embedded: boolean }) {
   const verifyBannerRef = useRef<HTMLDivElement | null>(null);
   const rewardsQ = useQuery(rewardsQuery(coreHttp));
   const loyaltyQ = useQuery(loyaltyQuery(coreHttp));
@@ -447,7 +467,7 @@ function RewardsBody() {
         <span className="flex-1 text-sm font-semibold text-stone-900">Quà của tôi</span>
         <ChevronRight className="h-4 w-4 flex-none text-stone-500" aria-hidden="true" />
       </Link>
-      <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />
+      <KindFilter embedded={embedded} value={tab} onChange={setTab} />
       {showPhoneBanner && (
         <div ref={verifyBannerRef} data-testid="rewards-phone-verify-banner" className={`space-y-3 p-4 ${ui.card}`}>
           <p className="text-sm font-semibold text-stone-900">{rewardPhoneVerifyCopy.notice}</p>
@@ -498,7 +518,7 @@ function RewardsBody() {
 }
 
 /** Khách chưa đăng nhập: xem được quà đổi bằng Điểm Xanh nhưng chưa đổi được. */
-function GuestRewards() {
+function GuestRewards({ embedded }: { embedded: boolean }) {
   // Trang đang đứng (kèm query) làm nơi quay về: RewardsView nhúng ở tab Đổi quà của /uu-dai thì đăng nhập xong phải về đúng hub, không nhảy sang /kho-qua.
   // Hai hook đọc ở đây (không ở RewardsView) vì GuestRewards chỉ vẽ sau hydrate, nên trang /kho-qua dựng tĩnh không bị buộc bọc Suspense.
   const pathname = usePathname();
@@ -511,15 +531,16 @@ function GuestRewards() {
   const catalog = q.data ? previewAsCatalog(q.data) : null;
   return (
     <div className="space-y-4 pb-12">
-      <p className="text-base text-stone-700">{guestPreviewCopy.hint}</p>
-      <GuestLoginLink returnTo={returnTo} />
       {q.isError && !q.data ? (
         <ErrorState message={errText(q.error)} onRetry={() => void q.refetch()} />
       ) : !catalog ? (
-        <Skeleton height={120} />
+        // Giữ gần trọn màn đầu: khối nằm dưới danh sách (thẻ đăng nhập, dòng Đổi rác) không hiện sớm rồi bị quà đẩy xuống.
+        <div style={{ minHeight: '75vh' }}>
+          <Skeleton height={120} />
+        </div>
       ) : (
         <>
-          <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />
+          <KindFilter embedded={embedded} value={tab} onChange={setTab} />
           {shown.length === 0 ? (
             <p className="text-sm text-stone-700">Chưa có quà trong mục này</p>
           ) : (
@@ -527,6 +548,22 @@ function GuestRewards() {
           )}
         </>
       )}
+      {(catalog || q.isError) && <GuestLinkCard title={fillCopy('rewards.guestTitle')} body={guestPreviewCopy.hint} cta={fillCopy('login.cta')} returnTo={returnTo} />}
+    </div>
+  );
+}
+
+/** Loại quà. Nhúng trong Ưu đãi (đã có một hàng tab ngay trên) thì lọc bằng chip; trang Kho quà đứng riêng giữ hàng tab. */
+function KindFilter({ embedded, value, onChange }: { embedded: boolean; value: RewardTabKey; onChange: (key: RewardTabKey) => void }) {
+  if (!embedded)
+    return <SegmentedTabs value={value} onChange={(k) => onChange(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} label="Loại quà" />;
+  return (
+    <div role="group" aria-label="Loại quà" className="flex flex-wrap gap-2">
+      {REWARD_TABS.map((t) => (
+        <Chip key={t.key} selected={t.key === value} onPress={() => onChange(t.key)}>
+          {t.label}
+        </Chip>
+      ))}
     </div>
   );
 }
@@ -535,14 +572,14 @@ function GuestRewards() {
  * Thân Kho quà dùng chung cho trang `/kho-qua` và tab Đổi quà của Ưu đãi (một nguồn, không chép logic đổi quà). Bản web của `RewardsView` ở Mini App
  * (`pages/rewards.tsx`). Tự đọc phiên: đang tải, phiên không khả dụng, khách chưa đăng nhập (xem được quà, chưa đổi được) hay đã đăng nhập.
  */
-export function RewardsView() {
+export function RewardsView({ embedded = false }: { embedded?: boolean }) {
   const phase = useAuthPhase();
   return (
     <>
       {phase === 'loading' && <AuthLoading />}
       {phase === 'unavailable' && <SessionUnavailable />}
-      {phase === 'guest' && <GuestRewards />}
-      {phase === 'authenticated' && <RewardsBody />}
+      {phase === 'guest' && <GuestRewards embedded={embedded} />}
+      {phase === 'authenticated' && <RewardsBody embedded={embedded} />}
     </>
   );
 }

@@ -967,3 +967,14 @@ describe('/recycle/new: Tạo yêu cầu bị máy chủ từ chối thì tải 
     }
   });
 });
+
+describe('bước 1: không có món nào', () => {
+  it('trạng thái rỗng kèm nút về Đổi rác, không có thanh "Tiếp tục" mờ', async () => {
+    mocks.getWasteMe.mockResolvedValue(makeWasteMe({ items: [] }));
+    renderPage();
+    expect(await screen.findByText('Chưa có món nào đang nhận')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tiếp tục' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Về trang Đổi rác' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/recycle', { replace: true });
+  });
+});

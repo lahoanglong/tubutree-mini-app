@@ -410,6 +410,9 @@ function AccountContent() {
               </div>
             )}
           </Card>
+          <div data-testid="account-orders-section" className="max-md:hidden">
+            <OrdersSection />
+          </div>
         </section>
 
         <BadgeRow />
@@ -501,10 +504,6 @@ function AccountContent() {
               </BelowFoldRow>
             )}
           </ul>
-        </div>
-
-        <div data-testid="account-orders-section" className="max-md:hidden lg:col-span-full">
-          <OrdersSection />
         </div>
 
         <div className="h-4" />

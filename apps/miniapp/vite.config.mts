@@ -4,7 +4,6 @@ import react from '@vitejs/plugin-react';
 import zaloMiniApp from 'zmp-vite-plugin';
 import { restructureCssPlugin } from './src/build-css-restructure';
 import { dropOverriddenRootVarsPlugin } from './src/build-css-root-vars';
-import { dropDemoStoryPresetsPlugin } from './src/build-demo-story-presets';
 import { assertMiniappBuildEnv } from './src/build-env';
 import { hoistRepeatedStringsPlugin } from './src/build-hoist-strings';
 import { PREACT_ALIASES } from './src/build-preact-alias';
@@ -64,7 +63,6 @@ export default defineConfig(({ command, mode }) => {
       react(),
       pruneUnusedZauiCssPlugin(),
       vendorShimsPlugin(),
-      dropDemoStoryPresetsPlugin(),
       stripTestIdsPlugin(fileURLToPath(new URL('../..', import.meta.url))),
       trim.plugin,
       apiPreconnect(env.VITE_API_BASE_URL),

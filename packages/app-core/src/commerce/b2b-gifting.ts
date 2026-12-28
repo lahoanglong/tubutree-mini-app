@@ -11,6 +11,24 @@ import { fillB2b } from '../b2b-gifting-copy';
 
 export { B2B_COMPANY_MAX, B2B_GIFTING_KINDS, type B2bGiftingKind, type B2bGiftingTier } from '@tubutree/shared-types';
 
+export interface B2bGiftPhoto {
+  id: string;
+  name: string;
+  src: string;
+}
+
+/** Ảnh món thật lấy từ các bộ quà đang bán, mỗi món một lần; trang báo giá doanh nghiệp không có ảnh riêng. */
+export function b2bGiftPhotos(
+  combos: readonly { items: readonly { product: { id: string; name: string; thumbnail?: string | null } }[] }[],
+  max = 4,
+): B2bGiftPhoto[] {
+  const seen = new Map<string, B2bGiftPhoto>();
+  for (const { product } of combos.flatMap((c) => c.items)) {
+    if (product.thumbnail && !seen.has(product.id)) seen.set(product.id, { id: product.id, name: product.name, src: product.thumbnail });
+  }
+  return [...seen.values()].slice(0, max);
+}
+
 export interface B2bTierRowView {
   key: string;
   range: string;

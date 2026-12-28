@@ -13,7 +13,6 @@ const APPLY = {
   saving: 45_000,
   text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện',
   ariaLabel: 'Áp dụng ngay mã GIAM45',
-  rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45',
 };
 const UNLOCK = {
   code: 'GIAM80',

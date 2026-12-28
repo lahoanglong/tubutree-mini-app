@@ -21,6 +21,8 @@ export interface PageHeaderProps {
   subtitleClassName?: string;
   /** Tiêu đề dài (vd "Cộng đồng Vườn Tubu"): chữ 18px ở điện thoại để nằm gọn một dòng ở 375px, như `dense` của Mini. */
   dense?: boolean;
+  /** Trang bài: tên bài hiện đủ dòng, vì thân bài không nhắc lại tên. */
+  fullTitle?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface PageHeaderProps {
  * chừa 48px bên trái cho nút lùi nổi (BackButton ở layout) trừ ở trang gốc của thanh đáy nơi nút ẩn.
  * `data-page-bleed` bỏ đệm 48px của body vì dải đã nằm ngang hàng nút. Từ md giữ link quay lại và tiêu đề của giao diện máy tính.
  */
-export function PageHeader({ title, subtitle, backHref, backLabel = 'Quay lại', parentHref, actions, variant = 'plain', className = '', subtitleClassName = '', dense = false }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, backHref, backLabel = 'Quay lại', parentHref, actions, variant = 'plain', className = '', subtitleClassName = '', dense = false, fullTitle = false }: PageHeaderProps) {
   const hero = variant === 'hero';
   const floatingBack = !isWebRootPath(useOptionalPathname());
   return (
@@ -50,7 +52,7 @@ export function PageHeader({ title, subtitle, backHref, backLabel = 'Quay lại'
       )}
       <div className={`tubu-ph-title min-w-0 flex-1 ${floatingBack ? 'max-md:pl-12' : ''}`}>
         <h1
-          className={`${ui.pageTitle} ${dense ? 'tubu-ph-dense ' : ''}max-md:text-[length:var(--type-title-lg-size)] max-md:leading-[var(--type-title-lg-lh)] max-md:tracking-[-0.01em] ${
+          className={`${ui.pageTitle} ${dense ? 'tubu-ph-dense ' : ''}${fullTitle ? 'tubu-ph-full ' : ''}max-md:text-[length:var(--type-title-lg-size)] max-md:leading-[var(--type-title-lg-lh)] max-md:tracking-[-0.01em] ${
             hero ? 'text-stone-0 max-md:text-[color:var(--color-text-inverse)]' : ''
           }`}
         >

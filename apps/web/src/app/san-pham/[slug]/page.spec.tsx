@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
@@ -417,10 +418,17 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
     const tiers = c.querySelector('[data-testid="quantity-tier-strip"]')!;
     expect(c.querySelector('[data-section="pdp-main"]')!.contains(facts)).toBe(true);
     expect(facts.className).toContain('md:hidden');
+    // Món đối tác còn hàng không có dòng nào: hàng này phải ẩn, không để dải đệm rỗng trong khối.
+    expect([...facts.classList]).toContain('[&:not(:has(p))]:hidden');
     expect(facts.querySelector('[data-testid="pdp-low-stock"]')!.textContent).toBe('Chỉ còn 5 sản phẩm');
-    expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận dự kiến /);
+    expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận \d\d\/\d\d/);
     expect(facts.querySelector('[data-testid="pdp-freeship-gap"]')!.textContent).toBe('Món này + 49.000đ là miễn phí giao');
     expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Một khối: giao hàng, mua nhiều và điểm không còn là ba dòng rời.
+    const perks = c.querySelector('[data-testid="pdp-perks"]')!;
+    for (const id of ['pdp-first-facts', 'quantity-tier-strip', 'pdp-points-earn']) expect(perks.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+    for (const cls of ['text-xs', 'text-[var(--color-text-secondary)]']) expect([...facts.classList]).toContain(cls);
+    for (const cls of ['gap-1.5', 'text-left']) expect([...perks.querySelector('[data-testid="pdp-points-earn"]')!.classList]).toContain(cls);
     const desktop = c.querySelector('[data-section="pdp-offers"] [data-testid="pdp-freeship-gap"]')!;
     expect(desktop.closest('.hidden.md\\:contents'), 'mỗi khổ màn chỉ thấy câu này một lần').not.toBeNull();
     expect(c.querySelector('[data-testid="pdp-fulfiller"]')!.closest('.hidden')).toBeNull();
@@ -528,7 +536,7 @@ describe('/san-pham/[slug] — khối "Cẩm nang liên quan"', () => {
     api.product = {
       ...PRODUCT,
       ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
-      storyConfig: { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }] },
+      storyConfig: fivePartStory(),
     };
     const c = await mount();
     const blocks = c.querySelectorAll('[data-pdp-block="guides"]');
@@ -709,11 +717,7 @@ describe('/san-pham/[slug] — thư viện ảnh (BUYERWEB-17)', () => {
     api.product = {
       ...PRODUCT,
       ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
-      storyConfig: {
-        version: 1,
-        enabled: true,
-        scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }],
-      },
+      storyConfig: fivePartStory(),
     };
     const c = await mount();
     expect(c.querySelector('[data-testid="product-story"]')).not.toBeNull();
@@ -727,11 +731,7 @@ describe('/san-pham/[slug] — thư viện ảnh (BUYERWEB-17)', () => {
     api.product = {
       ...PRODUCT,
       ingredients: [{ name: 'Bồ kết', percentage: '12%', benefit: 'Sạch dịu' }],
-      storyConfig: {
-        version: 1,
-        enabled: true,
-        scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }],
-      },
+      storyConfig: fivePartStory(),
     };
     const c = await mount();
     const all = c.querySelectorAll('[data-pdp-block="story"]');
@@ -1212,7 +1212,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
       fulfilment: 'TUBU',
       ingredients: [{ name: 'Bồ kết', percentage: null, benefit: null }],
       description: `${PRODUCT.description}<p>Bảo quản: nơi khô ráo, thoáng mát.</p>`,
-      storyConfig: { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', closing: 'An lành', points: [{ id: 'p1', xPct: 40, yPct: 40, label: 'Bồ kết', side: 'left' }] }] },
+      storyConfig: fivePartStory(),
     };
     api.bundles = BUNDLES_FOR_ORDER;
     api.compare = COMPARE;

@@ -41,7 +41,10 @@ import { useDiscoverPlace } from '@/lib/use-discover-place';
 import { usePressLock } from '@/lib/use-press-lock';
 import { usePopularSearches, useSuggest } from '@/lib/use-suggest';
 import { GRID_PRODUCTS_WITH_FILTER } from '@/lib/product-grid';
-import { PRIORITY_CARDS, ProductGrid, SortBar } from '@/components/mini';
+import { Card, ListRow, PRIORITY_CARDS, ProductGrid, SortBar } from '@/components/mini';
+import { isGiftQuery } from '@tubutree/shared-types';
+import { fetchTetLanding } from '@tubutree/app-core/api/campaign';
+import { giftSearchLink } from '@tubutree/app-core/browse/gift-search';
 import { ListingBreadcrumb, ListingLayout, type BreadcrumbItem } from '@/components/layouts/listing-layout';
 import { ErrorState } from '@/components/ui/error-state';
 import { ProductGridSkeleton } from '@/components/ui/skeleton';
@@ -251,6 +254,9 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const plainQuery = isKeywordOnly(state);
   const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery });
   const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
+  // Tìm quà hay "tết": đầu kết quả có lối tới bộ quà. Chỉ những từ khoá đó mới hỏi trang /tet có đang mở; lỗi thì dẫn về /bo-qua-tang.
+  const tetLanding = useQuery({ queryKey: ['tet-landing'], queryFn: () => fetchTetLanding(coreHttp), enabled: !hubState && isGiftQuery(state.q), staleTime: 60_000, retry: false });
+  const giftLink = hubState ? null : giftSearchLink(state.q, 'web', tetLanding.data?.enabled === true);
   // Bước chịu gõ sai đã thay kết quả: "Đang hiện kết quả cho …" trên lưới, hay "Ý bạn là …?" khi bộ lọc khác loại hết.
   const didYouMean = firstPage?.corrected ? (firstPage.didYouMean ?? null) : null;
   // Link phân trang cũ (?page=9 khi danh sách chỉ còn 3 trang) mà máy chủ không dựng sẵn: về trang cuối thay vì báo "không có sản phẩm"
@@ -640,6 +646,11 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 });
               }}
             />
+            {giftLink && !resultsLoading && (
+              <Card padding={0} style={{ overflow: 'hidden', marginTop: 'var(--space-stack-sm)' }}>
+                <ListRow title={giftLink.label} trailing="chevron" onPress={() => router.push(giftLink.href)} style={{ padding: 'var(--space-inset-card)' }} />
+              </Card>
+            )}
             {!railsBelow && railsShelf}
             {/* Đích nhận focus của ActiveFilters: nằm ngoài khung có `key` để không mất focus. */}
             <h2 id="danh-sach-san-pham" tabIndex={-1} className="sr-only">

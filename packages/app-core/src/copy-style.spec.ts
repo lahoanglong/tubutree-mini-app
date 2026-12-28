@@ -21,7 +21,6 @@ const MATCH_TABLE_FILES = [
   'apps/miniapp/src/services/zmp-bridge.ts',
   'packages/app-core/src/address-paste.ts',
   'packages/app-core/src/notification-form.ts',
-  'packages/app-core/src/commerce/story-presets-launch.ts',
   'packages/app-core/src/game-mini/origin-map.ts',
   'packages/shared-types/src/article-claims.ts',
   'packages/shared-types/src/copy-claims-guard.ts',

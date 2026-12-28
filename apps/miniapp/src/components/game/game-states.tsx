@@ -1,9 +1,9 @@
 import { Skeleton } from '../ui/skeleton';
 import { Card } from '../ui/card';
-import { EmptyState } from '../ui/empty-state';
 import { Heading, Text } from '../ui/text';
 import { useBlockedMessage } from '../ui/auth-gate';
-import { vi } from '../../i18n/vi';
+import { GuestLinkCard } from '../home/guest-link-card';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 
 export function GameSkeleton() {
@@ -24,12 +24,12 @@ const MINI_STAGES = [
   { num: '04', name: 'Thu hoạch', note: 'Nhận Điểm Xanh & quà 0đ' },
 ] as const;
 
-export function GameLoginGate({ onLogin }: { onLogin: () => void }) {
+export function GameLoginGate({ onLogin }: { onLogin: () => Promise<unknown> | void }) {
   // Tài khoản bị khoá: nói lý do ngay trên cổng như feed/cộng đồng, không chỉ trong thanh báo sau khi bấm.
   const blocked = useBlockedMessage();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
-      <EmptyState art="sprout" heading={gameNewbieCopy.loginToView} body={blocked ?? undefined} ctaLabel={vi.auth.loginCta} onCta={onLogin} />
+      <GuestLinkCard title={gameNewbieCopy.loginToView} body={blocked ?? fillCopy('garden.guestBody')} cta={fillCopy('login.cta')} onLogin={onLogin} />
       <div style={{ padding: '0 var(--space-inset-page)' }}>
         <Card variant="outline">
           <Heading variant="title-sm" font="ui">

@@ -2,6 +2,7 @@ import { render, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORY_SLUGS } from '@tubutree/app-core/commerce/story-slugs';
 import { HOME_SETTLING_HEIGHTS } from '@tubutree/app-core/home-layout';
 import { stubHangingFetch } from '../test/fetch-stub';
 
@@ -57,7 +58,7 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 vi.mock('../components/home/home-below', async () => {
   await chunk.gate;
-  return { FlashSale: () => null, UpcomingFlashSales: () => null, PurchasedRail: () => null, BestSellerRail: () => null, HomeQuiz: () => null, CommunityPreview: () => null, NewCustomerGift: () => null, SuggestFeed: () => null, HomeStories: () => null, HomeScrollRestoration: () => null, HomeSeasonSlot: () => null };
+  return { RefillRail: () => null, FlashSale: () => null,UpcomingFlashSales: () => null, PurchasedRail: () => null, BestSellerRail: () => null, HomeQuiz: () => null, CommunityPreview: () => null, NewCustomerGift: () => null, SuggestFeed: () => null, HomeStories: () => null, HomeScrollRestoration: () => null, HomeSeasonSlot: () => null };
 });
 
 import HomePage from './home';
@@ -110,7 +111,7 @@ describe('HomePage — chunk khối dưới màn đầu chưa về', () => {
   });
 
   it('dữ liệu đã về hết mà chunk treo mãi: khung chờ chung vẫn tắt (thẻ sản phẩm không đợi chunk), chunk về sau cũng không bật lại', async () => {
-    const card = (n: number) => ({ id: `p${n}`, slug: `p${n}`, brand: 'Tubu', name: `Món ${n}`, thumbnail: `https://img.test/${n}.png`, basePrice: 50_000, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v${n}` });
+    const card = (n: number) => ({ id: `p${n}`, slug: STORY_SLUGS[n]!, brand: 'Tubu', name: `Món ${n}`, thumbnail: `https://img.test/${n}.png`, basePrice: 50_000, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v${n}` });
     mocks.fetchProducts.mockResolvedValue({ data: [1, 2, 3, 4].map(card), meta: { page: 1, limit: 6, total: 4 } });
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
     mocks.fetchPurchasedItems.mockResolvedValue({ items: [], nextCursor: null });

@@ -104,7 +104,7 @@ import {
   fbtAnchorPrice,
   pickFbtPartners,
 } from '@tubutree/app-core/commerce/frequently-bought';
-import { pdpEtaText, pdpFreeshipGap, pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
+import { pdpEtaParts, pdpFreeshipGap,pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
 import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
 import { UnitPriceLine } from '../components/pdp-decision/unit-price-line';
 import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-strip';
@@ -125,7 +125,7 @@ import { programOfferFor } from '@tubutree/app-core/api/subscriptions';
 import { clipsQuery } from '@tubutree/app-core/queries/clips';
 import { PdpVideoSlide } from '../components/product/pdp-video-slide';
 import { PdpRestockButton, useRestockStatus } from '../components/product/pdp-restock-button';
-import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
+import { resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
 import {
   needsVariationPicker,
   shouldOpenVariationPicker,
@@ -133,7 +133,6 @@ import {
 import {
   pdpAddOnSource,
   pdpRebuy,
-  storyProductWithoutLead,
   subscribePct,
   PDP_PURCHASED_LIMIT,
   type PdpAddOnSource,
@@ -403,11 +402,9 @@ export default function ProductDetailPage() {
     ...refillPairQuery(coreHttp, pdpProductId),
     enabled: refillFirstOn(config) && pdpProductId !== '',
   });
-  // Câu chuyện chỉ khi có cấu hình riêng đang bật; khối không lặp ảnh đầu thư viện ngay phía trên. Ghi nhớ theo dữ liệu để khối không dựng lại cảnh mỗi lần trang vẽ.
-  const storyProduct = useMemo(() => {
-    const d = product.data;
-    return d && hasOwnStory(d) ? storyProductWithoutLead(d, resolveStoryConfig(d)) : null;
-  }, [product.data]);
+  // Null khi câu chuyện chưa đủ 5 phần: trang không có khối nào.
+  const story = useMemo(() => (product.data ? resolveStoryConfig(product.data) : null), [product.data]);
+  const [brokenStory, setBrokenStory] = useState<typeof story>(null);
   // Dòng Đến từ, Cách dùng, Bảo quản đọc lại mô tả (parseRichText): ghi nhớ theo dữ liệu, không đọc lại mỗi lần chọn phân loại hay đổi số lượng.
   const originView = useMemo(() => {
     const d = product.data;
@@ -791,8 +788,8 @@ export default function ProductDetailPage() {
       ? variationUnitPrices(variations, flashList, p.name, selected?.id)
       : null;
   const decideShip = config.pdpEtaEnabled === true && !unavailable;
-  const etaText = decideShip
-    ? pdpEtaText(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
+  const eta = decideShip
+    ? pdpEtaParts(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
     : null;
   // Mini chỉ có giỏ khi đã đăng nhập: khách chưa đăng nhập giỏ rỗng; đang khôi phục phiên hay lỗi thì chưa biết giỏ, giữ câu tĩnh.
   const bottleGapText =
@@ -1172,6 +1169,12 @@ export default function ProductDetailPage() {
         Tubu Tree giao hàng
       </div>,
     );
+    if (eta?.cutoff)
+      shippingLines.push(
+        <div key="cutoff" data-testid="pdp-cutoff">
+          {eta.cutoff}
+        </div>,
+      );
   }
   const retailNote = (who: string) =>
     programOffer
@@ -1256,7 +1259,7 @@ export default function ProductDetailPage() {
     );
   }
   // Chip Refill đang chọn: tồn của chai không nói về gói.
-  const stockShown = Boolean(selected) && !refillActive;
+  const stockShown = Boolean(selected) && !refillActive && (lowStock || !inStock);
   const infoRows: {
     key: string;
     icon: ReactNode;
@@ -1551,30 +1554,29 @@ export default function ProductDetailPage() {
 
         {units && !refillActive && <UnitPriceLine text={units.line} />}
 
-        {!unavailable && (stockShown || etaText || freeshipLines.length > 0) && (
+        <div data-testid="pdp-perks" className="tubu-pdp-perks">
+        {!unavailable && (stockShown || eta || freeshipLines.length > 0) && (
           <Text
             variant="caption"
             tone="secondary"
             as="div"
             data-testid="pdp-first-facts"
-            style={{ marginTop: 4 }}
+            className="tubu-pdp-facts"
           >
             {stockShown && (
               <Text
                 variant="caption"
-                tone={lowStock || !inStock ? 'warning' : 'secondary'}
+                tone="warning"
                 as="span"
-                data-testid={
-                  !inStock ? 'pdp-out-of-stock' : lowStock ? 'pdp-low-stock' : 'pdp-stock-label'
-                }
+                data-testid={!inStock ? 'pdp-out-of-stock' : 'pdp-low-stock'}
               >
                 {vi.product.lowStock(selected!.stock)}
               </Text>
             )}
-            {stockShown && etaText && ' · '}
-            {etaText && (
+            {stockShown && eta && ' · '}
+            {eta && (
               <span data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {etaText}
+                {eta.short}
               </span>
             )}
             {freeshipLines}
@@ -1598,6 +1600,7 @@ export default function ProductDetailPage() {
         {!refillActive && (
           <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />
         )}
+        </div>
 
       </Box>
 
@@ -1817,18 +1820,11 @@ export default function ProductDetailPage() {
 
       <RelatedGuides productSlug={p.slug} />
 
-      {/* Dải câu chuyện chỉ khi sản phẩm có câu chuyện riêng đang bật (kịch bản mẫu hay tự sinh lặp lại khối Thành phần). Nút mua nằm ở thanh dưới nên dải không có nút/khung toàn màn riêng. */}
-      {storyProduct && (
+      {/* Khối câu chuyện chỉ khi đủ 5 phần và cả 5 ảnh mở được. Nút mua nằm ở thanh dưới nên khối không có nút hay khung toàn màn riêng. */}
+      {story && story !== brokenStory && (
         <div data-pdp-block="story">
           <Suspense fallback={null}>
-            <ProductStoryShowcase
-              product={storyProduct}
-              selectedVariationId={selected?.id}
-              onSelectVariation={(id) => {
-                haptic('light');
-                setSelectedId(id);
-              }}
-            />
+            <ProductStoryShowcase product={p} config={story} onPhotoError={() => setBrokenStory(story)} />
           </Suspense>
         </div>
       )}

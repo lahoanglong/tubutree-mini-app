@@ -381,6 +381,13 @@ describe('ProductAdminService — câu chuyện sản phẩm (storyConfig)', () 
     expect(update).not.toHaveBeenCalled();
   });
 
+  it('ảnh của câu chuyện trỏ vào ô không còn ảnh: 400, không ghi', async () => {
+    const { svc, update } = setup();
+    const broken = { version: 1, enabled: true, scenes: [{ kind: 'ingredient_assembly', steps: [{ title: 't', body: 'b', layers: [], part: 'what', photoUrl: '/public-image/product/p1/9' }] }] };
+    await expect(svc.update('a1', 'p1', { storyConfig: broken })).rejects.toThrow('ảnh sản phẩm không còn');
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('hàng đối tác vẫn được admin gắn storyConfig (khác ảnh và mô tả)', async () => {
     const { svc, update } = setup(row({ storefrontId: 'sf1' }));
     await svc.update('a1', 'p1', { storyConfig: story });

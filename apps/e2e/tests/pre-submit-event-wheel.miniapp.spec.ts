@@ -20,9 +20,15 @@ test.describe('Vòng quay quà (Mini App)', () => {
     mockWheel(api);
     await page.goto(miniPath('/quay-qua'));
     await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: 'Chép link & Follow' }).first()).toBeVisible();
+    const tasks = page.getByRole('region', { name: 'Nhiệm vụ', exact: true });
+    await expect(tasks.getByRole('button', { name: 'Chép link Pineboo trên Shopee' })).toHaveText('Chép link');
+    await expect(tasks).toContainText('Đã làm 0/2');
+    // Tên và dòng phụ được xuống dòng (không cắt "…") nhưng một nhiệm vụ không cao quá 88px, như web.
+    for (const row of await tasks.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(88);
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
-    await expect(page.locator('details').filter({ hasText: 'Xem thêm kênh khác' })).not.toHaveAttribute('open', '');
+    const tiles = page.getByRole('region', { name: 'Giải thưởng' }).getByRole('listitem');
+    await expect(tiles).toHaveCount(4);
+    await expect(tiles.locator('img, svg')).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     await page.waitForTimeout(600);
     expect(await runAxeRules(page, ['color-contrast'])).toEqual([]);
@@ -54,7 +60,8 @@ test.describe('Vòng quay quà (Mini App)', () => {
     api.post('/event-wheel/gifts/c1/cart', { ok: true });
     await page.goto(miniPath('/cart'));
     const card = page.getByRole('region', { name: 'Quà tặng sự kiện' });
-    await expect(card).toContainText('Quà tặng sự kiện · 0đ · số lượng 1', { timeout: 30_000 });
+    await expect(card).toContainText('Quà vòng quay', { timeout: 30_000 });
+    await expect(card).toContainText('x1');
     await expect(card.getByRole('status')).toContainText(/Mua thêm .+ để được miễn phí giao/);
     await expect(card.getByText('Món gợi ý')).toBeVisible();
     const removed = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');

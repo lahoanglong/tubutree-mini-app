@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { ProfileAvatar } from '@/components/account/profile-avatar';
+import { useZaloOpenVia, ZaloAppHint, ZaloNoAppNotice } from '@/components/zalo-app-hint';
 import { useAuth } from '@/lib/auth-context';
 import { ui } from '@/lib/guest-ui';
 import { needsPhoneForPlay } from '@/lib/play-account';
@@ -51,11 +52,15 @@ function LinkedZaloRow({ zalo }: { zalo: LinkedZalo }) {
  * Zalo chưa duyệt đăng nhập web thì khách thường bấm vào chỉ gặp -14029, nên ô chỉ hiện khi /me trả `zaloLinkOpen` (W81-03); khách khác dùng
  * ô SĐT liên hệ ngay dưới. `hideVerify`: trang đang mở ô gắn số bằng mã (tubu-r60) nên không hiện thêm nút Zalo; lời báo kết quả Zalo vẫn hiện.
  */
+const REOPEN_MS = 5_000;
+
 export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | undefined; hideVerify?: boolean }) {
   const { zaloLoginConfigured, startZaloLink } = useAuth();
   const [result, setResult] = useState<ZaloLinkResult | null>(null);
   const [opening, setOpening] = useState(false);
+  const [tried, setTried] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
+  const via = useZaloOpenVia();
   const cardRef = useRef<HTMLElement>(null);
   const needsVerify = !hideVerify && needsPhoneForPlay(me) && !!me?.zaloId?.startsWith('email_') && me?.zaloLinkOpen === true;
 
@@ -71,6 +76,12 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
     window.addEventListener('pageshow', reset);
     return () => window.removeEventListener('pageshow', reset);
   }, []);
+  // Zalo không mở nổi thì trang không rời đi, không có `pageshow`: nút phải tự mở lại.
+  useEffect(() => {
+    if (!opening) return;
+    const t = setTimeout(() => setOpening(false), REOPEN_MS);
+    return () => clearTimeout(t);
+  }, [opening]);
 
   // Ô "Xác minh SĐT để nhận quà" của Nhiệm vụ tuần mở trang này kèm #xac-minh-zalo; ô chỉ hiện sau khi hồ sơ về nên tự cuộn tới.
   useEffect(() => {
@@ -114,6 +125,7 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
   const start = () => {
     if (opening) return;
     setOpening(true);
+    setTried(true);
     setOpenError(null);
     startZaloLink(ZALO_VERIFY_PATH).catch((e: unknown) => {
       setOpening(false);
@@ -150,6 +162,8 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
           zaloVerifyCopy.button
         )}
       </button>
+      <ZaloAppHint via={via} retry={!opening && (tried || message !== null)} />
+      <ZaloNoAppNotice via={via} path={ZALO_VERIFY_PATH} />
     </section>
   );
 }

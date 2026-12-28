@@ -1,8 +1,8 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1349,
+  "total": 1333,
   "byGroup": {
-    "a": 1172,
+    "a": 1156,
     "b": 169,
     "c": 8
   },
@@ -83,8 +83,6 @@
     "pre-submit-bank-qr.web.spec.ts": 2,
     "pre-submit-order-code.web.spec.ts": 6,
     "pre-submit-web-budget.web.spec.ts": 1,
-    "product-story-flow.web.spec.ts": 8,
-    "product-story.visual.web.spec.ts": 8,
     "profile-calls.web.spec.ts": 3,
     "profile-touch-count.web.spec.ts": 3,
     "public-stock.web.spec.ts": 4,

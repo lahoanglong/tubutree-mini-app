@@ -1,3 +1,4 @@
+import { STORY_PARTS } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { MssFlagsService } from '../integrations/mss/mss-flags';
 import { CatalogService } from './catalog.service';
@@ -144,9 +145,12 @@ describe('mergeEnrichment: ghép từng trường', () => {
     expect(readStoredPayload(JSON.parse(JSON.stringify(fullPayload())))).toEqual(fullPayload());
   });
 
-  it('câu chuyện xanh MSS thay câu chuyện Tubu; không gửi hoặc MSS tắt thì giữ của Tubu; dòng đã lưu hỏng khung thì coi như không có ý kiến', () => {
-    const storyConfig = { version: 1 as const, enabled: true, scenes: [{ kind: 'variant_arc' as const, items: [{ variationId: 'v1', label: '2L', ambient: 'leaf' as const }] }] };
+  it('câu chuyện MSS đủ 5 phần thay câu chuyện Tubu; không gửi, MSS tắt hoặc thiếu phần thì giữ của Tubu; dòng đã lưu hỏng khung thì coi như không có ý kiến', () => {
+    const steps = STORY_PARTS.map((part) => ({ part, title: part, body: `Câu ${part}.`, layers: [], photoUrl: `https://mss.test/${part}.jpg` }));
+    const storyConfig = { version: 1 as const, enabled: true, scenes: [{ kind: 'ingredient_assembly' as const, steps }] };
     expect(mergeEnrichment(tubu(), { ...EMPTY_MSS_PAYLOAD, storyConfig }).storyConfig).toEqual(storyConfig);
+    const half = { ...storyConfig, scenes: [{ kind: 'ingredient_assembly' as const, steps: steps.slice(1) }] };
+    expect(mergeEnrichment(tubu(), { ...EMPTY_MSS_PAYLOAD, storyConfig: half }).storyConfig).toEqual(tubu().storyConfig);
     expect(mergeEnrichment({ ...tubu(), storyConfig: { version: 1, enabled: false, scenes: [] } }, EMPTY_MSS_PAYLOAD).storyConfig).toEqual({ version: 1, enabled: false, scenes: [] });
     const admin = { version: 1 as const, enabled: true, scenes: [] };
     expect(mergeEnrichment({ ...tubu(), storyConfig: admin }, { ...EMPTY_MSS_PAYLOAD, storyConfig: { ...storyConfig, enabled: false } }).storyConfig).toEqual(admin);

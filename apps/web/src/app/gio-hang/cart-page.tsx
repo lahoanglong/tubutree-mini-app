@@ -965,9 +965,9 @@ export default function CartPage() {
               </span>
             </div>
           )}
-          {/* Thành tiền chỉ khi số máy chủ (it.total) khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng); còn lại là dòng thừa. Ẩn khi lệnh đổi số lượng
+          {/* Số của máy chủ (it.total): máy chủ có thể tính lại giá cả dòng (Giờ vàng hết suất giữa chừng). Ẩn khi lệnh đổi số lượng
               của dòng còn bay, vì lúc đó số chưa phải của máy chủ. Từ md đã có cột tổng bên phải. */}
-          {it.quantity > 1 && !qtyPending && it.total !== it.unitPrice * it.quantity && (
+          {it.quantity > 1 && !qtyPending && (
             <div className="basis-full text-caption tabular-nums text-[color:var(--color-text-secondary)] max-md:order-4 max-md:mt-0.5 md:hidden">
               Thành tiền {formatVnd(it.total)}
             </div>
@@ -1164,6 +1164,8 @@ export default function CartPage() {
       )}
     </>
   );
+  const eventGift = (inGroup: boolean) =>
+    eventGiftOn && showFreeship && <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship?.reached} />;
   return (
     <Shell lines={allItems}>
       {mergeNote && (
@@ -1362,14 +1364,13 @@ export default function CartPage() {
                     ))}
                     {loose.map((it) => renderLine(it, g.items))}
                     {g.key === giftGroupKey && giftRow}
+                    {g.key === giftGroupKey && eventGift(true)}
                   </section>
                 );
               })}
             </div>
+            {giftGroupKey === null && eventGift(false)}
             <CartNudges lines={allItems} swapSlugs={swapSlugs} account />
-            {eventGiftOn && showFreeship && (
-              <EventGiftCard cart subtotal={freeshipBase} free={freeship?.reached} />
-            )}
             {(cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
             {giftGroupKey === null && giftRow}
           </div>
@@ -1815,9 +1816,7 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
         quickApply={
           offer
             ? {
-                saving: offer.saving,
                 ariaLabel: offer.ariaLabel,
-                rowAriaLabel: offer.rowAria,
                 applying: v.applying,
                 error: v.error,
                 onApply: () => v.apply(offer.code),

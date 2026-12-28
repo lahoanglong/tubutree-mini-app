@@ -3,6 +3,7 @@ import { expect, test, type MockApi } from './support/mock-api';
 import { HOME_ME, HOME_PUBLIC } from './support/home-merged';
 import { THUMB } from './support/buy-flow-mocks';
 import { refetchStale } from './support/refetch-stale';
+import { fivePartStory, STORY_SLUGS } from './support/story-mocks';
 
 /**
  * W42A, web khách (project di động) ở 320/360/375/393px: dải Story đầu Trang chủ và Reel toàn màn.
@@ -33,8 +34,8 @@ async function seededBestSellers(request: APIRequestContext): Promise<SeedCard[]
     const r = await request.get(`${API_ORIGIN}/api/products?sort=${sort}&limit=10`).catch(() => null);
     if (!r?.ok()) continue;
     const page = (await r.json()) as { data?: SeedCard[] };
-    // Dải Story chỉ lấy món có ảnh (`reelItems`), mà seed e2e chưa có ảnh: gắn ảnh nhỏ để dải còn đủ vòng.
-    const cards = (page.data ?? []).filter((c) => c.inStock !== false && c.slug && c.name?.trim()).map((c) => ({ ...c, thumbnail: c.thumbnail ?? THUMB }));
+    // Dải Story chỉ lấy món có ảnh và có câu chuyện (`reelItems`), mà seed e2e chưa có cả hai: gắn ảnh nhỏ và slug của món có câu chuyện.
+    const cards = (page.data ?? []).filter((c) => c.inStock !== false && c.slug && c.name?.trim()).map((c, i) => ({ ...c, slug: STORY_SLUGS[i] ?? c.slug, thumbnail: c.thumbnail ?? THUMB }));
     return cards.length >= 3 ? cards : null;
   }
   return null;
@@ -76,7 +77,7 @@ function mockHome(api: MockApi, cards: SeedCard[]): { added: () => { variationId
     const price = c ? priceOf(c) : 100000;
     return {
       id: slug, slug, brand: 'Tubu', name: c?.name ?? slug, shortDesc: null, description: 'Mô tả ngắn.', images: [], thumbnail: null,
-      basePrice: c?.basePrice ?? price, salePrice: c?.salePrice ?? null, certifications: [], ingredients: null, storyConfig: null,
+      basePrice: c?.basePrice ?? price, salePrice: c?.salePrice ?? null, certifications: [], ingredients: null, storyConfig: fivePartStory(),
       variations: [{ id: `v-${slug}`, sku: slug, name: 'Mặc định', attributes: {}, retailPrice: c?.basePrice ?? price, salePrice: c?.salePrice ?? null, stock: 9 }],
     };
   });
@@ -247,7 +248,7 @@ for (const vp of VIEWPORTS) {
 
       await rings(page).first().click();
       const dialog = page.getByRole('dialog', { name: 'Câu chuyện sản phẩm' });
-      const split = dialog.locator('.tubu-story-split');
+      const split = dialog.locator('.tubu-story-parts');
       await expect(split).toBeVisible();
       expect(await enterMotion(split)).toEqual({ name: 'tubu-story-enter', duration: '0.22s', easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
       for (const id of ['story-close', 'story-next', 'story-add-to-cart']) await expectTouchTarget44(dialog.getByTestId(id));
@@ -263,7 +264,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test.describe('khách bật giảm chuyển động', () => {
-      test('Reel mở ngay không nhịp hiện lên, lớp nguyên liệu và cung phân loại đứng yên', async ({ page, api, request }) => {
+      test('Reel mở ngay không nhịp hiện lên', async ({ page, api, request }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         const cards = await seededBestSellers(request);
         test.skip(!cards, 'DB e2e chưa có từ 3 món Bán chạy nhất còn hàng');
@@ -272,10 +273,7 @@ for (const vp of VIEWPORTS) {
 
         await rings(page).first().click();
         const dialog = page.getByRole('dialog', { name: 'Câu chuyện sản phẩm' });
-        await expect(dialog).toHaveAttribute('data-animated', 'false');
-        expect((await enterMotion(dialog.locator('.tubu-story-split'))).name).toBe('none');
-        for (const layer of await dialog.locator('.tubu-story-layer').all()) expect(await layer.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-        for (const chip of await dialog.locator('.tubu-story-arc-item').all()) expect(await chip.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
+        expect((await enterMotion(dialog.locator('.tubu-story-parts'))).name).toBe('none');
         expect(await noHorizontalScroll(page)).toBe(true);
       });
     });

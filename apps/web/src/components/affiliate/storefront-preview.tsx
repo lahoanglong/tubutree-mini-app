@@ -13,7 +13,7 @@ export function StorefrontPreview({ sf }: { sf: StorefrontEdit }) {
   const sections = planShopSections(sf.collections.map(visibleCollection)).main;
 
   return (
-    <div data-testid="storefront-preview" inert className="overflow-hidden rounded-card border border-stone-200 bg-stone-50">
+    <div data-testid="storefront-preview" inert className="mx-auto w-full max-w-sm overflow-hidden rounded-card border border-stone-200 bg-stone-50">
       {sf.coverUrl && <div className="h-[72px] bg-forest-700 bg-cover bg-center" style={{ backgroundImage: cssUrl(sf.coverUrl) }} />}
       <div className={`${sf.coverUrl ? '-mt-6' : 'pt-3'} px-4 pb-3`}>
         <div

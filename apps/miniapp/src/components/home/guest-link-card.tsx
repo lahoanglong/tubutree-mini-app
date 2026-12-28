@@ -14,7 +14,7 @@ import { isGuestUser } from '../../utils/guest-user';
  * người chưa đăng nhập (pha `guest`) đăng nhập Zalo. Tài khoản thật không thấy thẻ này; đang khôi phục phiên hay mất mạng (`loading`, `unavailable`) cũng không,
  * vì người đó có thể đang có phiên. Trang gọi truyền `body` là lời máy chủ khi tài khoản bị khoá.
  */
-export function GuestLinkCard({ title, body, cta }: { title: string; body: string; cta: string }) {
+export function GuestLinkCard({ title, body, cta, onLogin }: { title: string; body: string; cta: string; onLogin?: () => Promise<unknown> | void }) {
   const phase = useAuthPhase();
   const user = useAuthStore((s) => s.user);
   const authed = useAuthStore((s) => s.status === 'authenticated');
@@ -28,7 +28,7 @@ export function GuestLinkCard({ title, body, cta }: { title: string; body: strin
     setState('busy');
     try {
       if (visitor) {
-        await useAuthStore.getState().login();
+        await (onLogin ? onLogin() : useAuthStore.getState().login());
         setState('idle');
         return;
       }

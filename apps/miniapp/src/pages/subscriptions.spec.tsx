@@ -59,7 +59,10 @@ vi.mock('@tubutree/app-core/queries/browse', () => ({
   bestSellersListQuery: () => ({
     queryKey: ['best-sellers', 'subscription-spec'],
     initialPageParam: 1,
-    queryFn: async () => mocks.bestSellers,
+    queryFn: async () => {
+      if (!mocks.bestSellers) throw new Error('mạng');
+      return mocks.bestSellers;
+    },
     getNextPageParam: () => undefined,
   }),
 }));
@@ -207,6 +210,30 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
     expect(mocks.getSubscriptions).toHaveBeenCalledTimes(2);
   });
 
+  it('cả kệ sản phẩm lẫn danh sách gói lỗi: chỉ một khối lỗi', async () => {
+    mocks.phase = 'authenticated';
+    mocks.getSubscriptions.mockRejectedValue(new Error('mạng'));
+    const shelf = mocks.bestSellers;
+    const failed = Promise.reject(new Error('mạng'));
+    failed.catch(() => {});
+    mocks.bestSellers = failed as never;
+    mount();
+    await screen.findByRole('button', { name: /Thử lại/ });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getAllByRole('button', { name: /Thử lại/ })).toHaveLength(1);
+    mocks.bestSellers = shelf;
+  });
+
+  it('chưa có sản phẩm định kỳ: tiêu đề nói đúng là chưa có', async () => {
+    const shelf = mocks.bestSellers;
+    mocks.bestSellers = { data: [], meta: { page: 1, totalPages: 1, total: 0 } } as never;
+    mount();
+    expect(await screen.findByText('Chưa có món nào đặt định kỳ')).toBeInTheDocument();
+    mocks.bestSellers = shelf;
+  });
+
   it('P-T2-505: kéo để làm mới tải lại cả danh sách gói (không chỉ kệ sản phẩm)', async () => {
     mocks.phase = 'authenticated';
     mocks.subscriptions = [{ status: 'ACTIVE' }];
@@ -217,6 +244,31 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
       await mocks.onRefresh!();
     });
     expect(mocks.getSubscriptions.mock.calls.length).toBe(before + 1);
+  });
+
+  it('mất mạng cả gói lẫn sản phẩm: MỘT khối lỗi, "Thử lại" tải lại cả hai', async () => {
+    mocks.phase = 'authenticated';
+    const prev = mocks.bestSellers;
+    mocks.bestSellers = null as never;
+    mocks.getSubscriptions.mockRejectedValue(new Error('mạng'));
+    mount();
+    await screen.findByRole('button', { name: 'Thử lại' });
+    await act(async () => {});
+    expect(screen.getAllByRole('button', { name: 'Thử lại' })).toHaveLength(1);
+    mocks.bestSellers = prev;
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('Nước rửa chén sinh học')).toBeInTheDocument();
+    expect(mocks.getSubscriptions).toHaveBeenCalledTimes(2);
+  });
+
+  it('không có món định kỳ nào: tiêu đề nói đúng việc đó, có nút đi tiếp', async () => {
+    const prev = mocks.bestSellers;
+    mocks.bestSellers = { data: [], meta: { page: 1, limit: 20, total: 0 } };
+    mount();
+    expect(await screen.findByText('Chưa có món nào đặt định kỳ')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Khám phá sản phẩm' }));
+    expect(mocks.goSmart).toHaveBeenCalledWith('/browse?all=1');
+    mocks.bestSellers = prev;
   });
 
   it('khách chưa đăng nhập: không có khung lỗi gói và kéo làm mới không gọi danh sách gói', async () => {

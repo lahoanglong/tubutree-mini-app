@@ -1,23 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EventQuest, EventQuestsState } from '@tubutree/app-core/api/event-quests';
-import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
+import { questAction, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
 import { isNeedZaloError } from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { questTask, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { coreHttp } from '../../services/core-http';
 import { useAuthStore } from '../../store/auth';
 import { followOA, isAllowedExternalUrl, openExternal, shareWebLink } from '../../services/zmp-bridge';
 import { getErrorMessage } from '../../services/api';
 import { copyText } from '../../utils/clipboard';
 import { useNotify } from '../../hooks/use-notify';
+import { TaskList, taskButtonStyle, taskCard } from '../event-wheel/task-row';
 import { Button } from '../ui/button';
-
-// Style viết tay như trang quay: lớp Tailwind mới chỉ dùng ở đây sẽ thêm luật vào CSS của gói đầu.
-const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
-const row = 'flex items-center gap-3';
-const tall = { minHeight: '3.5rem' };
-const grow = { flex: 1 };
-const sub = { display: 'block', color: 'var(--color-text-secondary)' };
-const h2 = { margin: 0 };
+import { Heading, Text } from '../ui/text';
 
 const ZMP_USER_CANCEL = -2003;
 
@@ -114,28 +109,48 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
   };
 
   return (
-    <div style={card}>
-      <h3 style={h2}>{questsCopy.title}</h3>
-      <small style={sub}>{todayLine(me, live.dailyBonusCap)}</small>
-      {live.quests.map((q) => {
-        const a = questAction(q, Date.now() - loadedAt.current);
-        return (
-          <div key={q.id} className={row} style={tall}>
-            <span style={grow}>
-              {q.title}
-              <small style={sub}>{questSub(q)}</small>
-            </span>
-            <Button
-              variant={a.kind === 'claim' ? 'primary' : 'secondary'}
-              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || (busyId !== null && busyId !== q.id)}
-              loading={busyId === q.id}
-              onPress={() => act(q)}
-            >
-              {a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? 'Chép link & Follow' : a.label}
-            </Button>
-          </div>
-        );
-      })}
-    </div>
+    <section aria-label={questsCopy.title} style={taskCard}>
+      <div className="flex items-center" style={{ justifyContent: 'space-between' }}>
+        <Heading variant="title-sm" font="ui">{questsCopy.title}</Heading>
+        <Text variant="caption" tone="secondary" numeric>
+          {wheelTaskCopy.progress(live.quests.filter((q) => questAction(q, 0).kind === 'done').length, live.quests.length)}
+        </Text>
+      </div>
+      <Text variant="caption" tone="secondary">
+        {todayLine(me, live.dailyBonusCap)}
+      </Text>
+      {live.quests.some((q) => q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) && questAction(q, 0).kind === 'open') && (
+        <Text as="p" variant="caption" tone="secondary">
+          {wheelTaskCopy.copyNote}
+        </Text>
+      )}
+      <TaskList
+        items={live.quests.map((q) => {
+          const a = questAction(q, Date.now() - loadedAt.current);
+          const label = a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? wheelTaskCopy.copyLink : a.kind === 'claim' ? wheelTaskCopy.claim : a.label;
+          return {
+            key: q.id,
+            done: a.kind === 'done',
+            ready: a.kind === 'claim',
+            doneLabel: a.label,
+            row: {
+              ...questTask(q),
+              children: (
+                <Button
+                  variant={a.kind === 'claim' ? 'primary' : 'secondary'}
+                  style={taskButtonStyle}
+                  aria-label={a.kind === 'share' ? undefined : `${label}: ${q.title}`}
+                  disabled={a.kind === 'wait' || !live.open || (busyId !== null && busyId !== q.id)}
+                  loading={busyId === q.id}
+                  onPress={() => act(q)}
+                >
+                  {label}
+                </Button>
+              ),
+            },
+          };
+        })}
+      />
+    </section>
   );
 }

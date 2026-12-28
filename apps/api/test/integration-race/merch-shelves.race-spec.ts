@@ -101,11 +101,12 @@ describe('Xếp kệ (real Postgres)', () => {
     return svc.save({ key, version, pins }, admin);
   }
 
-  it('migration trên DB trống đã nạp ba khoá cấu hình, cờ TẮT', async () => {
+  it('migration trên DB trống đã nạp bốn khoá cấu hình: cờ Xếp kệ TẮT, kệ Can 10L và Refill BẬT', async () => {
     const cfgRows = await prisma.systemConfig.findMany({ where: { key: { startsWith: 'merch.' } }, orderBy: { key: 'asc' } });
     expect(cfgRows.map((r) => [r.key, r.value])).toEqual([
       ['merch.best_seller_min_products', 6],
       ['merch.best_seller_min_sold', 3],
+      ['merch.refill_shelf_enabled', true],
       ['merch.shelves_enabled', false],
     ]);
   });

@@ -4,7 +4,7 @@ import { Page } from 'zmp-ui';
 import { useInfiniteQuery, useQuery, type UseInfiniteQueryResult, type InfiniteData } from '@tanstack/react-query';
 import { walletCopy } from '@tubutree/app-core/account-copy';
 import { loadMoreFailed } from '@tubutree/app-core/client-copy';
-import { CheckCircle2, ChevronRight, Clock, History, Leaf, ShoppingBag, Wallet, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Clock, History, Leaf, ShoppingBag, type LucideIcon } from 'lucide-react';
 import { getWallet, getWalletTransactions, getLoyalty, type WalletTxnPage } from '../services/account-api';
 import { getLoadErrorMessage } from '../services/api';
 import { useAuthStore } from '../store/auth';
@@ -63,7 +63,7 @@ export default function WalletPage() {
   const points = loyalty ? pointsSummary(loyalty) : null;
   const convertedNote = convertedPointsNote(points?.converted);
   const marketplaceNote = marketplacePointsNote(points?.marketplace);
-  // Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu thay cho câu chung chung và khối Mẹo (trùng ý).
+  // Ví 0đ và chưa có biến động: nói tiền vào Ví từ đâu thay cho câu chung chung.
   const walletEmpty = !!w && w.walletBalance === 0 && txQ.isSuccess && (txQ.data?.pages[0]?.data.length ?? 0) === 0;
 
   const pageSkeleton = (
@@ -153,9 +153,6 @@ export default function WalletPage() {
               </div>
               <Icon icon={ChevronRight} size="sm" tone="muted" style={{ flex: '0 0 auto' }} />
             </div>
-            <Text variant="caption" tone="tertiary" as="div" style={CAPTION_BELOW}>
-              Tích từ mỗi đơn đã giao — đổi giảm giá cho đơn sau &amp; lên hạng thành viên.
-            </Text>
             {convertedNote && (
               <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 2, paddingLeft: 4 }}>
                 Điểm không hết hạn dùng trả đơn hàng tới 100% giá trị hàng và góp quỹ trồng cây. Không rút ra tiền.
@@ -192,24 +189,6 @@ export default function WalletPage() {
               {/* Cùng lý do với màn Hoàn tiền: đây là khoản sàn ĐÃ duyệt, đang chờ về Ví —
                   không phải đơn đang chờ sàn duyệt. */}
               <SourceCard label="Hoàn tiền đã duyệt, chờ về Ví" value={w.cashbackPending} Icon={ShoppingBag} wide />
-            </div>
-          )}
-
-          {!walletEmpty && (
-            <div
-              style={{
-                margin: '0 16px 16px',
-                padding: 16,
-                display: 'flex',
-                gap: 8,
-                background: 'var(--color-promo-bg)',
-                borderRadius: 'var(--radius-card)',
-              }}
-            >
-              <Icon icon={Wallet} size="md" style={{ flex: '0 0 auto', color: 'var(--color-promo-fg)' }} />
-              <Text variant="caption" as="div" style={{ color: 'var(--color-promo-fg)' }}>
-                Mẹo: tiền hoàn đơn và hoa hồng CTV vào Ví Tubu, dùng <b>trả đơn sau</b> ở bước thanh toán.
-              </Text>
             </div>
           )}
 

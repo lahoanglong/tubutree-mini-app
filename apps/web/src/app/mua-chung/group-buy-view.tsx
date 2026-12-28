@@ -21,6 +21,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { groupBuyListQuery, groupBuyOneQuery } from '@tubutree/app-core/queries/groupbuy';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { EmptyState } from '@/components/empty-state';
+import { GuestLinkCard } from '@/components/mini/guest-link-card';
 import { PhoneCartButton } from '@/components/phone-cart-button';
 import { GameNoticeBar, useGameNotice } from '@/components/game/game-notice';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -285,7 +286,9 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             Nhóm này không còn hoặc đã đóng. Bạn xem các nhóm khác nhé.
           </p>
         ) : (
-          <ErrorState variant="inline" title="Chưa tải được nhóm bạn được mời" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
+          !listQ.isError && (
+            <ErrorState variant="inline" title="Chưa tải được nhóm bạn được mời" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
+          )
         ))}
 
       <div className="mt-4">
@@ -295,7 +298,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             <LineItemSkeleton />
           </div>
         ) : listQ.isError ? (
-          <ErrorState message={errorText(listQ.error)} onRetry={() => listQ.refetch()} />
+          <ErrorState message={errorText(listQ.error)} onRetry={() => Promise.all([listQ.refetch(), invitedQ.isError ? invitedQ.refetch() : null])} />
         ) : invited || others.length > 0 || done.length > 0 ? (
           <div className="flex flex-col gap-6">
             {(invited || others.length > 0) && (
@@ -311,7 +314,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
               </section>
             )}
             {!invitedId && starters.length > 0 && (
-              <StarterShelf items={starters} authed={authed} startingIds={startingIds} onStart={startRoom} />
+              <StarterShelf items={starters} startingIds={startingIds} onStart={startRoom} />
             )}
           </div>
         ) : (
@@ -327,7 +330,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
                 {startersQ.isPending ? (
                   <StarterShelfSkeleton />
                 ) : (
-                  <StarterShelf items={starters} authed={authed} startingIds={startingIds} onStart={startRoom} />
+                  <StarterShelf items={starters} startingIds={startingIds} onStart={startRoom} />
                 )}
               </div>
             )}
@@ -343,6 +346,11 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
           </>
         )}
       </div>
+      {phase === 'guest' && !invitedId && !listQ.isLoading && !listQ.isError && (
+        <div className="mt-6">
+          <GuestLinkCard title={fillCopy('groupBuy.guestTitle')} body={fillCopy('groupBuy.guestBody')} cta={fillCopy('login.cta')} />
+        </div>
+      )}
     </main>
   );
 }
@@ -395,12 +403,10 @@ function StarterShelfSkeleton() {
 
 function StarterShelf({
   items,
-  authed,
   startingIds,
   onStart,
 }: {
   items: readonly ProductCard[];
-  authed: boolean;
   startingIds: readonly string[];
   onStart: (productId: string) => void;
 }) {
@@ -429,14 +435,14 @@ function StarterShelf({
                 type="button"
                 aria-busy={starting || undefined}
                 aria-disabled={starting || undefined}
-                aria-label={`${authed ? 'Mở nhóm ngay' : 'Đăng nhập để mở nhóm'} cho ${p.name}`}
+                aria-label={`Mở nhóm ngay cho ${p.name}`}
                 onClick={() => {
                   if (starting) return;
                   onStart(p.id);
                 }}
                 className={`${ui.btnSecondary} w-full`}
               >
-                {authed ? 'Mở nhóm ngay' : 'Đăng nhập để mở nhóm'}
+                Mở nhóm ngay
               </button>
             </article>
           );
@@ -492,7 +498,8 @@ function GroupCard({
   const member = authed && g.joined;
   const productHref = `/san-pham/${encodeURIComponent(g.product.slug)}`;
   const closedLabel = g.status === 'SUCCESS' ? 'Nhóm đã đủ người' : 'Nhóm đã hết hạn';
-  const label = !isOpen ? closedLabel : !authed ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
+  // Chỉ thẻ được mời (trang link nhóm, không có thẻ mời chung) nói "Đăng nhập"; các thẻ khác giữ tên hành động, chạm vẫn đi đăng nhập.
+  const label = !authed && landing ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
   const flash = useActiveFlashSales();
   const prices = groupPriceLabels(g, formatVnd, flash);
   const inOpenGroup = member && isOpen;
@@ -570,12 +577,18 @@ function GroupCard({
             Mời bạn bè
           </button>
         </>
+      ) : !isOpen ? (
+        <>
+          <p className="mt-2 text-caption font-semibold text-[var(--color-text-secondary)]">{closedLabel}</p>
+          <Link href={productHref} className={`${ui.btnPrimary} mt-2 w-full`}>
+            Xem sản phẩm
+          </Link>
+        </>
       ) : (
         <>
-          {shareContent && isOpen && <SharePreview content={shareContent} productName={g.product.name} sharing={sharing} onShare={onShare} />}
+          {shareContent && <SharePreview content={shareContent} productName={g.product.name} sharing={sharing} onShare={onShare} />}
           <button
             type="button"
-            disabled={!isOpen || member}
             aria-busy={joining || undefined}
             aria-disabled={joining || undefined}
             onClick={() => {

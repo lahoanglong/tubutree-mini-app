@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as baseRender, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ cfg: {} as Record<string, unknown>, post: vi.fn(), notify: vi.fn(), navigate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ cfg: {} as Record<string, unknown>, get: vi.fn(), post: vi.fn(), notify: vi.fn(), navigate: vi.fn() }));
+const render = (ui: ReactNode) => baseRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -12,7 +14,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
 vi.mock('../components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => mocks.cfg }));
 vi.mock('../hooks/use-notify', () => ({ useNotify: () => ({ notify: mocks.notify }) }));
-vi.mock('../services/core-http', () => ({ coreHttp: { post: mocks.post } }));
+vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
 
 import CorporateGiftsPage from './corporate-gifts';
 
@@ -26,9 +28,17 @@ const TIERS = [
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.cfg = { isSettled: true, b2bGifting: { tiers: TIERS } };
+  mocks.get.mockResolvedValue({ combos: [{ items: [{ productId: 'a', product: { id: 'a', name: 'Quà a', thumbnail: 'https://x/a.jpg' } }] }] });
 });
 
 describe('/corporate-gifts', () => {
+  it('có ảnh quà; 3 nút loại quà đứng ngoài khối "Thông tin công ty"', async () => {
+    render(<CorporateGiftsPage />);
+    expect(await screen.findByRole('img', { name: 'Quà a' })).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Loại quà' });
+    expect(group.closest('section[aria-labelledby="b2b-form-h"]')).toBeNull();
+  });
+
   it('cờ tắt: đúng màn "không tìm thấy trang", không lộ tên trang', () => {
     mocks.cfg = { isSettled: true };
     const { container } = render(<CorporateGiftsPage />);

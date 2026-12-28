@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseStoryConfig, STORY_LIMITS, STORY_V2_FLAG, STORY_V2_LIMITS } from '@tubutree/shared-types';
-import { STORY_PRESETS } from './story-presets';
-import { LAUNCH_STORY_PRESETS } from './story-presets-launch';
+import { FIVE_PART_STORIES } from './story-presets-launch';
 
 const ON = { allowV2: true } as const;
 const SRC = { kind: 'packaging_image', url: 'https://cdn.example.vn/pack.jpg', rightsNote: 'Ảnh bao bì do nhãn gửi, cho phép dùng' };
@@ -17,16 +16,9 @@ describe('story v1 không đổi', () => {
   it('khoá cờ đúng tên', () => expect(STORY_V2_FLAG).toBe('product_story.v2_enabled'));
   it('giới hạn v1 giữ nguyên', () => expect(STORY_LIMITS.maxScenes).toBe(3));
 
-  const all = { ...STORY_PRESETS, ...LAUNCH_STORY_PRESETS };
-  it('đủ preset launch và demo để snapshot', () => {
-    expect(Object.keys(LAUNCH_STORY_PRESETS).length).toBeGreaterThanOrEqual(5);
-    expect(Object.keys(STORY_PRESETS).length).toBeGreaterThanOrEqual(10);
-  });
-  it.each(Object.keys(all))('preset %s: kết quả parse y như bản trước (snapshot), có hoặc không allowV2', (key) => {
-    const plain = parseStoryConfig(all[key]);
-    expect(plain.ok).toBe(true);
-    expect(plain).toMatchSnapshot();
-    expect(parseStoryConfig(all[key], ON)).toEqual(plain);
+  it.each(Object.entries(FIVE_PART_STORIES))('câu chuyện %s: parse ra đúng chính nó, có hoặc không allowV2', (_key, cfg) => {
+    expect(parseStoryConfig(cfg)).toEqual({ ok: true, value: cfg });
+    expect(parseStoryConfig(cfg, ON)).toEqual({ ok: true, value: cfg });
   });
 });
 

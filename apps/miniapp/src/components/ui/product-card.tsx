@@ -24,6 +24,8 @@ export interface ProductCardProps {
   inCombo?: boolean;
   showBrand?: boolean;
   note?: string;
+  /** Dòng ghi chú tính từ giá thẻ đang in (đã gồm Giờ vàng), vd giá mỗi lít; thay `note`. */
+  noteOfPrice?: (price: number) => string | undefined;
   /** Ghi vào state điều hướng, thành `product_viewed.listSource` ở trang chi tiết; cũng là `shelf` của `product_card_click`. */
   listSource?: string;
   /** Vị trí 1-based của thẻ trong kệ/lưới; thiếu thì không phát `product_card_click` (không đoán vị trí). */
@@ -59,6 +61,7 @@ export const ProductCard = memo(function ProductCard({
   inCombo,
   showBrand,
   note,
+  noteOfPrice,
   listSource,
   position,
   showWishlist = true,
@@ -108,7 +111,7 @@ export const ProductCard = memo(function ProductCard({
       view={view}
       variant={variant}
       href={`/product/${encodeURIComponent(product.slug)}`}
-      note={note}
+      note={noteOfPrice ? (noteOfPrice(view.price) ?? '') : note}
       rankPlain={rankPlain}
       onAdd={onAdd}
       addLabel={addLabel}

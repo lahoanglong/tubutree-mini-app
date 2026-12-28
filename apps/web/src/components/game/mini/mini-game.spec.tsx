@@ -94,11 +94,19 @@ describe('MiniRoundShell (web)', () => {
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
-  it('cờ tắt (404): báo game tạm nghỉ, không có nút Bắt đầu', async () => {
+  it('từ lg cột Cách chơi đã nói luật: câu luật ở khung bắt đầu chỉ dành cho màn hẹp', async () => {
+    mocks.get.mockResolvedValue(today());
+    mounted = render(<MiniRoundShell game="sort" />);
+    await waitFor(() => expect(q('mini-intro')).not.toBeNull());
+    expect(q('mini-intro')!.querySelector('p')!.className).toContain('lg:hidden');
+  });
+
+  it('cờ tắt (404): báo game tạm nghỉ, không có nút Bắt đầu, không bày Cách chơi', async () => {
     mocks.get.mockRejectedValue({ status: 404, code: 'GAME_DISABLED' });
     mounted = render(<MiniRoundShell game="sort" />);
     await waitFor(() => expect(q('mini-disabled')).not.toBeNull());
     expect(buttonByText(gameCopy('intro.start'))).toBeNull();
+    expect(mounted.container.querySelector('.tubu-mg-aside')).toBeNull();
   });
 
   it('bấm Bắt đầu hai lần liền chỉ xin một ván', async () => {
@@ -112,5 +120,18 @@ describe('MiniRoundShell (web)', () => {
     await flush();
     expect(mocks.post).toHaveBeenCalledTimes(1);
     expect(mocks.post).toHaveBeenCalledWith('/game/mini/sort/start', {});
+  });
+
+  it('không xin được ván: hình, câu lỗi, một nút', async () => {
+    mocks.get.mockResolvedValue(today());
+    mocks.post.mockRejectedValue(new Error('mất mạng'));
+    mounted = render(<MiniRoundShell game="sort" />);
+    await waitFor(() => expect(buttonByText(gameCopy('intro.start'))?.hasAttribute('disabled')).toBe(false));
+    click(buttonByText(gameCopy('intro.start')));
+    await waitFor(() => expect(q('mini-error')).not.toBeNull());
+    expect(q('mini-error')!.querySelector('svg')).not.toBeNull();
+    expect(q('mini-error')!.textContent).toContain(gameCopy('error.start'));
+    expect(q('mini-error')!.querySelectorAll('button')).toHaveLength(1);
+    expect(q('mini-error')!.getAttribute('role')).toBe('alert');
   });
 });

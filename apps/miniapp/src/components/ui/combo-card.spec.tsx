@@ -17,6 +17,14 @@ const base = { title: 'Combo giặt sạch', pct: 10, total: 374000, comboTotal:
 const MOUNT = (ui: Parameters<typeof render>[0]): ParentNode => render(ui).container;
 
 describe('ComboCard', () => {
+  it('showSaving (Trang món): chữ "Mua cả bộ" và "Tiết kiệm x" hiện ở hàng đáy, không nhãn % đè ảnh', () => {
+    render(<ComboCard {...base} items={items(3)} onAddAll={() => {}} showSaving />);
+    const foot = screen.getByTestId('combo-foot');
+    expect(foot).toHaveTextContent('Mua cả bộ');
+    expect(foot).toHaveTextContent('Tiết kiệm 36.700đ');
+    expect(screen.queryByTestId('combo-save')).toBeNull();
+  });
+
   it('3 món: Tiết kiệm 36.700đ (không nhãn Combo -n%), nút thêm cả combo có tên đọc đủ và gọi onAddAll một lần', () => {
     const onAddAll = vi.fn();
     render(<ComboCard {...base} items={items(3)} onAddAll={onAddAll} />);
@@ -213,9 +221,9 @@ describe('ComboCard', () => {
       expect(struck(r[0]!)).toEqual(['89.000đ']);
       expect(struck(r[1]!)).toEqual(['125.500đ']);
       expect(r[2]!.textContent).toContain('41.400đ');
-      // Dòng có giá cao bằng dòng tên (price-sm 14/1.43 = caption 13/1.54 = 20px): thẻ không cao thêm.
-      expect(r[0]!.style.display).toBe('flex');
-      expect(r[0]!.style.gap).toBe('var(--space-inline-sm)');
+      // Ảnh bên trái, tên 2 dòng và giá xếp dọc bên phải.
+      expect(r[0]!.querySelector('[data-testid="combo-thumb"]')).not.toBeNull();
+      expect((r[0]!.firstElementChild as HTMLElement).style.display).toBe('flex');
     });
 
     it('mặc định tắt (Trang chủ, gian hàng): danh sách chỉ có tên', () => {

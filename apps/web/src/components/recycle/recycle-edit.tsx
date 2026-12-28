@@ -171,6 +171,15 @@ export function RecycleEdit({ id }: { id: string }) {
     </div>
   );
 
+  // Không còn món nào để chọn thì không còn gì để lưu: chỉ hiện trạng thái rỗng của bước chọn món.
+  if (!me.items.some((i) => i.status !== 'HIDDEN')) {
+    return (
+      <Shell id={id} subtitle={r.code}>
+        <WasteItemStep items={me.items} lines={lines} onChange={setLine} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell
       id={id}

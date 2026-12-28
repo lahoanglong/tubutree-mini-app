@@ -84,19 +84,12 @@ describe('ProductDetailPage: nhãn tồn kho thông minh', () => {
     expect(screen.queryByTestId('pdp-stock-label')).toBeNull();
   });
 
-  it('tồn 21–99.999: "Còn hàng" màu phụ, không có số', async () => {
-    await openPdp(245);
-    const note = await screen.findByTestId('pdp-stock-label');
-    expect(note).toHaveTextContent(/^Còn hàng$/);
-    expect(note.getAttribute('style')).toContain('--color-text-secondary');
-    expect(note.getAttribute('style')).not.toContain('--color-text-warning');
+  it.each([245, 99_999_988])('còn hàng bình thường (tồn %i): dưới giá không thêm chữ nào, không lộ con số', async (stock) => {
+    await openPdp(stock);
+    await screen.findByTestId('pdp-perks');
+    expect(screen.queryByTestId('pdp-stock-label')).toBeNull();
     expect(screen.queryByTestId('pdp-low-stock')).toBeNull();
-  });
-
-  it('tồn ảo 99.999.988 (Pancake): "Còn hàng — Sẵn sàng giao ngay", không lộ con số nào trên cả trang', async () => {
-    await openPdp(99_999_988);
-    const note = await screen.findByTestId('pdp-stock-label');
-    expect(note).toHaveTextContent(/^Còn hàng — Sẵn sàng giao ngay$/);
+    expect(document.body.textContent).not.toContain('Sẵn sàng giao ngay');
     expect(document.body.textContent).not.toMatch(/99\.?999\.?988/);
   });
 

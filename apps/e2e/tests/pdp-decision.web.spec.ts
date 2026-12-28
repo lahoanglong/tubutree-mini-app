@@ -96,7 +96,7 @@ test.describe(`Web khách: trang sản phẩm giúp chốt nhanh (DB cờ ${MODE
       await expect(page.getByTestId('pdp-unit-price')).toHaveText('≈ 55.000đ / 100ml');
       await expect(page.locator('[data-pdp-block="variations"]').getByTestId('variation-unit-price')).toHaveText(['≈ 55.000đ / 100ml', '≈ 43.800đ / 100ml · Lợi hơn 20% mỗi 100ml']);
       await expect(page.getByText(/Lợi hơn/)).toHaveCount(1);
-      await expect(seen(page, 'pdp-eta')).toHaveText(`Nhận dự kiến ${checkoutEtaLabel(ETA, ['TUBU'])}`);
+      await expect(seen(page, 'pdp-eta')).toHaveText(`${width < 768 ? 'Nhận' : 'Nhận dự kiến'} ${checkoutEtaLabel(ETA, ['TUBU'])}`);
       await expect(seen(page, 'pdp-freeship-gap')).toHaveText('Món này + 34.000đ là miễn phí giao');
       await expect(page.getByTestId('pdp-freeship')).toHaveCount(0);
       const before = METRICS && existsSync(METRICS) ? (JSON.parse(readFileSync(METRICS, 'utf8')) as Metrics)[String(width)] : undefined;

@@ -305,7 +305,7 @@ describe('zaui.css thật — cắt không đụng thành phần app đang dùng
       visit(sf);
       if (aliases.size) buttonUsers.push(rel);
     }
-    expect(buttonUsers.sort()).toEqual([path.join('components', 'ui', 'button.tsx'), path.join('components', 'ui', 'empty-state.tsx')]);
+    expect(buttonUsers.sort()).toEqual([path.join('components', 'ui', 'button.tsx')]);
     expect(offenders).toEqual([]);
     // `aria` là phần còn lại sau khi tách mọi prop đã biết của ButtonProps, kiểu AriaAttributes, nên không mang type/size/suffixIcon.
     expect(spreads).toEqual([`${path.join('components', 'ui', 'button.tsx')}: <ZButton {...aria}>`]);

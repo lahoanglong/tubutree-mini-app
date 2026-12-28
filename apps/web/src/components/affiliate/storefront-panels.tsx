@@ -48,7 +48,7 @@ export function StatsSection() {
         </span>
       </p>
       {rows.length === 0 ? (
-        <p className={`mt-3 text-xs text-stone-600 ${phoneCaption}`}>Chưa có đơn nào qua gian hàng — chia sẻ link để bắt đầu bán nhé.</p>
+        data.orders30d === 0 && <p className={`mt-3 text-xs text-stone-600 ${phoneCaption}`}>Chưa có đơn nào qua gian hàng — chia sẻ link để bắt đầu bán nhé.</p>
       ) : (
         <>
           <button

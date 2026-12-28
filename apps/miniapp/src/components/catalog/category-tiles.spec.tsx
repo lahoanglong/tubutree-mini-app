@@ -7,7 +7,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<typeof Z
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import type { CategoryEntry } from '../../hooks/use-categories';
-import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT, HUB_TILE_WIDTH } from '@tubutree/app-core/browse/hub';
+import { HUB_CATEGORY_MAX, HUB_TILE_HEIGHT } from '@tubutree/app-core/browse/hub';
 import { CategoryTiles } from './category-tiles';
 
 const entry = (i: number, image: string | null = null): CategoryEntry => ({ kind: 'category', key: `c${i}`, label: `Danh mục ${i}`, icon: LayoutGrid, image });
@@ -52,19 +52,14 @@ describe('CategoryTiles', () => {
     expect(screen.getByTestId('category-grid-loading').children).toHaveLength(HUB_CATEGORY_MAX);
   });
 
-  it('một hàng vuốt ngang: ô rộng cố định, không co, không xuống hàng; khung chờ cùng khổ', () => {
+  it('lưới 4 cột: đủ mọi nhóm cùng thấy, không phải vuốt; khung chờ cùng lưới', () => {
     const { rerender } = render(<CategoryTiles entries={many(8)} isLoading={false} placeholderCount={4} onSelect={vi.fn()} onSelectAll={vi.fn()} />);
-    const row = screen.getByTestId('category-row');
-    // Mờ mép: ở 412px năm ô vừa khít màn, thiếu nó thì khách tưởng chỉ có năm nhóm.
-    expect(row).toHaveClass('scroll-x', 'tubu-scroll-fade');
-    for (const b of within(row).getAllByRole('button')) {
-      expect(b.style.width).toBe(`${HUB_TILE_WIDTH}px`);
-      expect(b.style.flex).toBe('0 0 auto');
-    }
+    const grid = screen.getByTestId('category-grid');
+    expect(grid.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    expect(grid).not.toHaveClass('scroll-x');
+    for (const b of within(grid).getAllByRole('button')) expect(b.style.width).toBe('');
     rerender(<CategoryTiles entries={[]} isLoading placeholderCount={4} onSelect={vi.fn()} onSelectAll={vi.fn()} />);
-    const loading = screen.getByTestId('category-grid-loading');
-    expect(loading).toHaveClass('scroll-x');
-    expect((loading.children[0] as HTMLElement).style.width).toBe(`${HUB_TILE_WIDTH}px`);
+    expect(screen.getByTestId('category-grid-loading').style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
   });
 
   it('khung chờ cao đúng bằng ô thật (đặt chỗ cho nhãn 2 dòng): hàng không nhảy khi dữ liệu về', () => {
@@ -72,13 +67,13 @@ describe('CategoryTiles', () => {
     const placeholderHeights = [...screen.getByTestId('category-grid-loading').children].map((c) => (c as HTMLElement).style.height);
     expect(new Set(placeholderHeights)).toEqual(new Set([`${HUB_TILE_HEIGHT}px`]));
     rerender(<CategoryTiles entries={many(3)} isLoading={false} placeholderCount={3} onSelect={vi.fn()} onSelectAll={vi.fn()} />);
-    for (const b of within(screen.getByTestId('category-row')).getAllByRole('button')) expect(b.style.minHeight).toBe(`${HUB_TILE_HEIGHT}px`);
+    for (const b of within(screen.getByTestId('category-grid')).getAllByRole('button')) expect(b.style.minHeight).toBe(`${HUB_TILE_HEIGHT}px`);
   });
 
   it('ô cao tối thiểu 88px (vùng chạm), ảnh danh mục thay icon và chỉ để trang trí', () => {
     const entries = [entry(1, 'https://img.test/a.jpg'), entry(2)];
     const { container } = render(<CategoryTiles entries={entries} isLoading={false} placeholderCount={4} onSelect={vi.fn()} onSelectAll={vi.fn()} />);
-    for (const b of within(screen.getByTestId('category-row')).getAllByRole('button')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(88);
+    for (const b of within(screen.getByTestId('category-grid')).getAllByRole('button')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(88);
     const img = container.querySelector('img');
     expect(img).toHaveAttribute('src', 'https://img.test/a.jpg');
     expect(img).toHaveAttribute('alt', '');

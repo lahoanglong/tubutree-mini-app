@@ -67,4 +67,40 @@ describe('/qua-tang-doanh-nghiep', () => {
     expect(meta.description).toMatch(/quà Tết/);
     expect(JSON.stringify(meta)).not.toMatch(/hộp quà/i);
   });
+
+  const dom = async () => {
+    const box = document.createElement('div');
+    box.innerHTML = renderToStaticMarkup(await CorporateGiftsPage());
+    return box;
+  };
+  const item = (id: string, thumbnail: string | null) => ({ productId: id, product: { id, name: `Quà ${id}`, thumbnail } });
+  const answer = (combos: unknown[]) => mocks.get.mockImplementation(async (path: string) => (path === '/bundles/gift-landing' ? { combos } : { b2bGifting: { tiers: TIERS } }));
+
+  it('có ảnh quà thật từ các bộ quà, không lặp món, tối đa 4, bỏ món không ảnh', async () => {
+    answer([
+      { items: [item('a', 'https://x/a.jpg'), item('b', null), item('c', 'https://x/c.jpg')] },
+      { items: [item('a', 'https://x/a.jpg'), item('d', 'https://x/d.jpg'), item('e', 'https://x/e.jpg'), item('f', 'https://x/f.jpg')] },
+    ]);
+    const imgs = [...(await dom()).querySelectorAll('[data-testid="b2b-photos"] img')];
+    expect(imgs.map((i) => i.getAttribute('alt'))).toEqual(['Quà a', 'Quà c', 'Quà d', 'Quà e']);
+  });
+
+  it('không đọc được bộ quà thì trang vẫn mở, chỉ không có ảnh', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/bundles/gift-landing') throw new Error('x');
+      return { b2bGifting: { tiers: TIERS } };
+    });
+    const box = await dom();
+    expect(box.querySelector('[data-testid="b2b-photos"]')).toBeNull();
+    expect(box.querySelector('form')).not.toBeNull();
+  });
+
+  it('3 nút loại quà đứng ngoài khối "Thông tin công ty"; trang rộng như cụm đối tác và có link quay lại', async () => {
+    answer([]);
+    const box = await dom();
+    expect(box.querySelector('[role="group"][aria-label="Loại quà"]')).not.toBeNull();
+    expect(box.querySelector('form [role="group"][aria-label="Loại quà"]')).toBeNull();
+    expect(box.innerHTML).toContain('max-w-frame');
+    expect(box.querySelector('a[data-back-link]')?.getAttribute('href')).toBe('/');
+  });
 });
