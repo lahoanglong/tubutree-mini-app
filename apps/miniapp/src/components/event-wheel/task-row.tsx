@@ -11,10 +11,11 @@ export const taskCard: CSSProperties = { margin: '.75rem 1rem 0', borderRadius: 
 export const plainList: CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 const logo: CSSProperties = { flexShrink: 0, width: '1.75rem', height: '1.75rem' };
 const ownLogo: CSSProperties = { ...logo, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '.5rem', background: 'var(--color-action-secondary-bg)', color: 'var(--color-action-secondary-fg)' };
-const line: CSSProperties = { display: 'grid', gridTemplateColumns: '1.75rem minmax(0,1fr) 2.5rem 6rem', alignItems: 'center', gap: '.5rem', minHeight: '3.25rem' };
+const line: CSSProperties = { display: 'grid', gridTemplateColumns: '1.75rem minmax(0,1fr) 6rem', alignItems: 'center', gap: '.5rem', minHeight: '3.25rem' };
 const title: CSSProperties = { minWidth: 0, padding: '.25rem 0', fontSize: '.875rem', fontWeight: 500 };
-const hintText: CSSProperties = { display: 'block', fontSize: '.75rem', fontWeight: 400, color: 'var(--color-text-secondary)' };
-const pill: CSSProperties = { borderRadius: '50rem', padding: '0 .375rem', fontSize: '.75rem', fontWeight: 600, background: 'var(--color-promo-bg)', color: 'var(--color-promo-fg)' };
+const titleWithHint: CSSProperties = { ...title, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '.25rem' };
+const hintText: CSSProperties = { flex: '1 1 calc(100% - 2rem)', fontSize: '.75rem', fontWeight: 400, color: 'var(--color-text-secondary)' };
+const pill: CSSProperties = { whiteSpace: 'nowrap', borderRadius: '50rem', padding: '0 .375rem', fontSize: '.75rem', fontWeight: 600, background: 'var(--color-promo-bg)', color: 'var(--color-promo-fg)' };
 const doneText: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.25rem', whiteSpace: 'nowrap', fontSize: '.75rem', color: 'var(--color-text-secondary)' };
 const top2: CSSProperties = { marginTop: '.5rem' };
 const finished: CSSProperties = { margin: '.5rem 0 0', color: 'var(--color-text-secondary)' };
@@ -44,7 +45,7 @@ export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; na
 
 type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'hint' | 'reward'> & { children?: ReactNode };
 
-/** Một nhiệm vụ trên đúng một dòng: 4 cột cố định (logo, tên, số lượt, nút) như web. `done`: chữ thay nút trong lúc dòng rời đi. */
+/** Một nhiệm vụ: 3 cột cố định (logo, chữ, nút) như web, phần chữ tối đa hai dòng ở máy 360px. Có dòng phụ mà tên dài thì số lượt xuống đứng đầu dòng phụ. `done`: chữ thay nút trong lúc dòng rời đi. */
 function TaskRow({ channel, name, hint, reward, done, children }: TaskRowProps & { done?: string }) {
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -56,11 +57,12 @@ function TaskRow({ channel, name, hint, reward, done, children }: TaskRowProps &
         <span>
           <TaskLogo channel={channel} named={!!done} />
         </span>
-        <span style={title}>
+        <span style={hint ? titleWithHint : title}>
           <span>{name}</span>
+          {!hint && ' '}
+          {reward && <span style={pill}>{reward}</span>}
           {hint && <span style={hintText}>{hint}</span>}
         </span>
-        <span style={{ justifySelf: 'center' }}>{reward && <span style={pill}>{reward}</span>}</span>
         <span style={{ display: 'grid' }}>
           {done ? (
             <span style={doneText}>

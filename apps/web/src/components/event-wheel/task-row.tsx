@@ -29,29 +29,38 @@ export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; na
 
 type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'hint' | 'reward'> & { note?: ReactNode; children?: ReactNode };
 
-/** Một nhiệm vụ trên đúng một dòng: 4 cột cố định (logo, tên, số lượt, nút) nên mọi dòng thẳng nhau. `done`: chữ thay nút trong lúc dòng rời đi. `note`: lời báo ngay dưới dòng vừa bấm. */
+/**
+ * Một nhiệm vụ: 3 cột cố định (logo, chữ, nút), phần chữ cao tối đa hai dòng ở máy 360px. Có dòng phụ thì chữ xếp kiểu flex-wrap: số lượt đứng cạnh tên,
+ * tên dài quá thì số lượt xuống đứng đầu dòng phụ (dòng phụ chừa đúng 2rem cho nó) chứ không chiếm thêm một dòng.
+ * `done`: chữ thay nút trong lúc dòng rời đi. `note`: lời báo ngay dưới dòng vừa bấm.
+ */
 function TaskRow({ channel, name, hint, reward, done, note, children }: TaskRowProps & { done?: string }) {
+  const pill = reward && (
+    <span title={`${reward} lượt`} className="whitespace-nowrap rounded-full bg-[var(--color-promo-bg)] px-1.5 text-caption font-semibold tabular-nums text-[color:var(--color-promo-fg)]">
+      {reward}
+    </span>
+  );
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (done && ref.current && !prefersReducedMotion()) collapseRow(ref.current);
   }, [done]);
   return (
     <li ref={ref} data-done={done ? '' : undefined}>
-      <div className="grid min-h-12 grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_6rem] items-center gap-2">
+      <div className="grid min-h-12 grid-cols-[1.75rem_minmax(0,1fr)_6rem] items-center gap-2">
         <span>
           <TaskLogo channel={channel} named={!!done} />
         </span>
-        <span className="min-w-0 py-1">
-          <span className="block text-sm font-medium text-[color:var(--color-text-primary)]">{name}</span>
-          {hint && <span className="block text-caption text-[color:var(--color-text-secondary)]">{hint}</span>}
-        </span>
-        <span className="justify-self-center">
-          {reward && (
-            <span title={`${reward} lượt`} className="rounded-full bg-[var(--color-promo-bg)] px-1.5 text-caption font-semibold tabular-nums text-[color:var(--color-promo-fg)]">
-              {reward}
-            </span>
-          )}
-        </span>
+        {hint ? (
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1 py-1">
+            <span className="text-sm font-medium text-[color:var(--color-text-primary)]">{name}</span>
+            {pill}
+            <span className="grow basis-[calc(100%-2rem)] text-caption text-[color:var(--color-text-secondary)]">{hint}</span>
+          </span>
+        ) : (
+          <span className="min-w-0 py-1 text-sm font-medium text-[color:var(--color-text-primary)]">
+            {name} {pill}
+          </span>
+        )}
         <span className="grid">
           {done ? (
             <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap text-caption text-[color:var(--color-text-secondary)]">

@@ -29,6 +29,8 @@ export interface VoucherTicketProps {
   saving?: string;
   /** Sắp hết hạn: dòng hạn dùng tông cảnh báo (chữ vẫn là "Còn 2 ngày", không chỉ màu). */
   expiring?: boolean;
+  /** Chỉ cho `ticket` không có `onDetail`: bấm đâu trên phiếu cũng là bấm nút chính (Quà của tôi). */
+  wholeTap?: boolean;
 }
 
 const KIND: Record<VoucherView['kind'], { icon: LucideIcon; stubBg: string; stubFg: string; bodyBg: string; fg: string; edge: string }> = {
@@ -53,7 +55,7 @@ const NOTCH = 'radial-gradient(circle at 64px 0, transparent 6px, black 6.5px) t
  * vạch đứt chỉ để trang trí (a11y B6), mọi thông tin quan trọng là chữ. Mã không dùng được viết lý do bằng chữ và nút `aria-disabled`
  * (vẫn Tab tới được, đọc được lý do) thay vì `disabled`.
  */
-export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, selected, saving, expiring }: VoucherTicketProps) {
+export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, selected, saving, expiring, wholeTap }: VoucherTicketProps) {
   const uid = useId();
   const palette = KIND[v.kind];
   const inactive = v.state === 'used' || v.state === 'expired' || v.state === 'soldout';
@@ -184,10 +186,12 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
     </div>
   );
 
+  const cover = Boolean(wholeTap && showPrimary && ticket && !onDetail);
   const primaryNode = showPrimary && (
     <button
       type="button"
-      className="tubu-press tubu-hit-44"
+      // Phủ cả phiếu thì cả phiếu co khi nhấn: nút tự co (transform) sẽ thành khung của lớp phủ, lớp phủ thu về bằng nút giữa lúc nhấn và mất cú bấm.
+      className={cover ? 'tubu-hit-44' : 'tubu-press tubu-hit-44'}
       aria-disabled={blocked || undefined}
       aria-busy={primary.busy || undefined}
       aria-label={primary.ariaLabel}
@@ -213,8 +217,10 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
         background: blocked ? 'var(--color-action-primary-bg-disabled)' : 'var(--color-action-primary-bg)',
         color: blocked ? 'var(--color-text-secondary)' : 'var(--color-action-primary-fg)',
         marginRight: variant === 'ticket' ? 10 : 0,
+        ...(cover ? { position: 'static' } : null),
       }}
     >
+      {cover && <span data-testid="voucher-cover" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} />}
       {primary.label}
     </button>
   );
@@ -227,7 +233,8 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       <div
         role="group"
         aria-label={label}
-        style={{ display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
+        className={cover && !blocked ? 'tubu-press-card' : undefined}
+        style={{ position: 'relative', display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
       >
         <div
           data-testid="voucher-stub"
