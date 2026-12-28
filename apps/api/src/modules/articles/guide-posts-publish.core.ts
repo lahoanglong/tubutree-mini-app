@@ -120,7 +120,23 @@ export interface GuidePostPlan {
   notes: string[];
 }
 
-const targets = (html: string, kind: string): string[] => [...new Set([...html.matchAll(new RegExp(`href="/${kind}/([a-z0-9-]+)"`, 'g'))].map((x) => x[1]!))];
+export const guideLinkTargets = (html: string, kind: 'cam-nang' | 'san-pham'): string[] => [...new Set([...html.matchAll(new RegExp(`href="/${kind}/([a-z0-9-]+)"`, 'g'))].map((x) => x[1]!))];
+
+/** Món gắn vào bài và món có link trong thân bài đều phải đang bán, đã duyệt, còn hàng. */
+export async function guideProductCheck(db: Pick<Prisma.TransactionClient, 'product'>, post: Pick<GuidePost, 'productSlugs' | 'bodyHtml'>): Promise<{ productIds: string[]; problems: string[] }> {
+  const slugs = [...new Set([...post.productSlugs, ...guideLinkTargets(post.bodyHtml, 'san-pham')])];
+  const rows = await db.product.findMany({
+    where: { slug: { in: slugs } },
+    select: { id: true, slug: true, isActive: true, approvalStatus: true, variations: { where: { isActive: true, stock: { gt: 0 } }, select: { id: true }, take: 1 } },
+  });
+  const bySlug = new Map(rows.map((p) => [p.slug, p]));
+  const problems = slugs.flatMap((slug) => {
+    const p = bySlug.get(slug);
+    if (!p) return [`không có món ${slug}`];
+    return [...productProblems([p.id], new Map([[p.id, p]])).map((x) => `${slug}: ${x}`), ...(p.variations.length === 0 ? [`món ${slug} đang hết hàng`] : [])];
+  });
+  return { productIds: post.productSlugs.flatMap((s) => bySlug.get(s)?.id ?? []), problems };
+}
 
 /** Đọc DB và nêu mọi lý do chưa đăng được. Chạy trong giao dịch chỉ đọc. */
 export function planGuidePost(db: PrismaClient, post: GuidePost): Promise<GuidePostPlan> {
@@ -148,25 +164,12 @@ export function planGuidePost(db: PrismaClient, post: GuidePost): Promise<GuideP
     else plan.problems.push(`không có chủ đề "${post.topicSlug}" đang bật`);
     if (!post.coverImage.startsWith('https://') || !post.coverAlt) plan.problems.push('chưa có ảnh bìa (link https) hoặc chữ mô tả ảnh');
 
-    const productSlugs = [...new Set([...post.productSlugs, ...targets(post.bodyHtml, 'san-pham')])];
-    const rows = await tx.product.findMany({
-      where: { slug: { in: productSlugs } },
-      select: { id: true, slug: true, isActive: true, approvalStatus: true, variations: { where: { isActive: true, stock: { gt: 0 } }, select: { id: true }, take: 1 } },
-    });
-    const bySlug = new Map(rows.map((p) => [p.slug, p]));
-    for (const slug of productSlugs) {
-      const p = bySlug.get(slug);
-      if (!p) {
-        plan.problems.push(`không có món ${slug}`);
-        continue;
-      }
-      plan.problems.push(...productProblems([p.id], new Map([[p.id, p]])).map((x) => `${slug}: ${x}`));
-      if (p.variations.length === 0) plan.problems.push(`món ${slug} đang hết hàng`);
-    }
-    plan.productIds = post.productSlugs.flatMap((s) => bySlug.get(s)?.id ?? []);
+    const goods = await guideProductCheck(tx, post);
+    plan.problems.push(...goods.problems);
+    plan.productIds = goods.productIds;
 
     const live = new Set((await tx.article.findMany({ where: publicArticleWhere(new Date()), select: { slug: true } })).map((a) => a.slug));
-    for (const s of targets(post.bodyHtml, 'cam-nang')) if (!live.has(s)) plan.problems.push(`link tới bài chưa đăng /cam-nang/${s}`);
+    for (const s of guideLinkTargets(post.bodyHtml, 'cam-nang')) if (!live.has(s)) plan.problems.push(`link tới bài chưa đăng /cam-nang/${s}`);
     const peers = await tx.article.findMany({ where: approvedArticleWhere, select: { slug: true, title: true, focusKeyword: true, bodyHtml: true, coverImage: true } });
     const same = peers.find((a) => post.coverImage && a.coverImage === post.coverImage);
     if (same) plan.notes.push(`ảnh bìa đang dùng chung với bài ${same.slug}`);
