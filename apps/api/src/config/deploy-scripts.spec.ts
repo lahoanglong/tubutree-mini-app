@@ -52,7 +52,9 @@ exit 0
   for (const name of opts.stubs ?? []) {
     // rclone giả: `listremotes --long` trả mọi remote là loại $FAKE_RCLONE_TYPE (mặc định crypt) để backup-db.sh chịu đẩy.
     const listRemotes = name === 'rclone' ? `if [ "$1 $2" = "listremotes --long" ]; then for r in gdrive r2 plain; do echo "$r:  \${FAKE_RCLONE_TYPE:-crypt}"; done; exit 0; fi\n` : '';
-    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${listRemotes}echo "${name} $*" >> "${log}"\nif [ -n "$FAIL_ON" ] && [[ "$*" == *"$FAIL_ON"* ]]; then exit 1; fi\nexit 0\n`);
+    // Tệp đã copy thì `lsf` thấy: backup-db.sh kiểm tệp có ở remote rồi mới coi là đẩy xong.
+    const remoteFiles = name === 'rclone' ? `case "$1" in copy) basename "$2" >> "${log}.remote";; lsf) cat "${log}.remote";; esac\n` : '';
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${listRemotes}echo "${name} $*" >> "${log}"\nif [ -n "$FAIL_ON" ] && [[ "$*" == *"$FAIL_ON"* ]]; then exit 1; fi\n${remoteFiles}exit 0\n`);
     chmodSync(join(dir, name), 0o755);
   }
   mkdirSync(join(dir, 'backups'));
@@ -601,7 +603,7 @@ describe('tools/backup/backup-db.sh', () => {
     expect(status).toBe(0);
     expect(out).not.toMatch(/WARN: (RCLONE_REMOTE|HEALTHCHECK_URL)/);
     expect(calls.find((c) => c.startsWith('rclone copy'))).toMatch(/rclone copy \S+tubutree_\d{8}_\d{6}_cron\.sql\.gz r2:bk\/db$/);
-    expect(files).toHaveLength(1);
+    expect(files).toEqual(['.last-offsite-ok', expect.stringMatching(/^tubutree_\d{8}_\d{6}_cron\.sql\.gz$/)]);
     expect(calls.filter((c) => c.startsWith('curl')).pop()).toMatch(/https:\/\/hc\.test\/abc$/);
   });
 

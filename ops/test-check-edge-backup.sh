@@ -20,9 +20,14 @@ ago() { date -d "$1 hours ago" +%Y%m%d%H%M 2>/dev/null || date -v-"$1"H +%Y%m%d%
 fresh_file() { printf '%s' "${2:-x}" > "$1"; }
 aged_file() { fresh_file "$1" "${3:-x}"; touch -t "$(ago "$2")" "$1"; }
 
+# crontab giả: in $FAKE_CRONTAB (rỗng thì như user không có crontab), để kết quả không phụ thuộc crontab của máy chạy test.
+mkdir "$WORK/bin"
+printf '%s\n' '#!/usr/bin/env bash' '[ -n "${FAKE_CRONTAB:-}" ] || exit 1' 'printf "%s\n" "$FAKE_CRONTAB"' > "$WORK/bin/crontab"
+chmod +x "$WORK/bin/crontab"
+
 # run_check [BIẾN=giá-trị ...]: chạy check_backup trên $D, đặt OUT.
 run_check() {
-  OUT="$(env BACKUP_DIR="$D" "$@" bash -c 'f="$1"; shift; source "$f"; check_backup' _ "$SCRIPT" 2>&1)"
+  OUT="$(env PATH="$WORK/bin:$PATH" BACKUP_DIR="$D" "$@" bash -c 'f="$1"; shift; source "$f"; check_backup' _ "$SCRIPT" 2>&1)"
 }
 setup() { D="$WORK/$1"; mkdir -p "$D"; }
 
@@ -149,5 +154,43 @@ lacks "có dấu: không WARN chưa từng" "$OUT" "chưa từng đẩy thành c
 echo "--- 14. chạy từ stdin (ssh vps 'bash -s' < check-edge.sh): guard không chết vì BASH_SOURCE[0] chưa đặt (set -u)"
 OUT="$({ echo 'set -u; main() { echo MAIN_RAN; }'; grep '^if \[ "\${BASH_SOURCE' "$SCRIPT"; } | bash -s 2>&1)"
 check "stdin: guard gọi main, không lỗi unbound" "$OUT" "MAIN_RAN"
+
+echo "--- 15. cron 6 giờ (backup-db.sh) có RCLONE_REMOTE mà chưa có dấu: WARN, không lộ giá trị trong dòng cron"
+CRON='17 */6 * * * BACKUP_LABEL=cron RCLONE_REMOTE=tubucrypt: HEALTHCHECK_URL=https://hc.test/bi-mat /opt/tubutree/tools/backup/backup-db.sh >> /var/log/tubutree-backup.log 2>&1'
+setup t15
+fresh_file "$D/tubutree_20261114_000000_cron.sql.gz"
+run_check FAKE_CRONTAB="$CRON"
+contains "WARN chưa có dấu" "$OUT" "[WARN] backup offsite: cron backup-db.sh có RCLONE_REMOTE nhưng chưa có dấu đẩy thành công"
+contains "câu báo có số giờ" "$OUT" "30 giờ"
+contains "chỉ đúng log của cron" "$OUT" "/var/log/tubutree-backup.log"
+lacks "không còn ghi chú chưa bật" "$OUT" "chưa bật"
+lacks "không lộ healthcheck" "$OUT" "bi-mat"
+run_check FAKE_CRONTAB='RCLONE_REMOTE="tubucrypt:"
+17 */6 * * * /opt/tubutree/tools/backup/backup-db.sh'
+contains "RCLONE_REMOTE đặt ở dòng riêng của crontab: WARN" "$OUT" "[WARN] backup offsite: cron backup-db.sh có RCLONE_REMOTE"
+
+echo "--- 15b. dòng cron bị comment, để trống remote, hoặc remote thuộc lệnh khác: không tính là đã bật"
+for c in "# $CRON" "17 */6 * * * RCLONE_REMOTE= /opt/tubutree/tools/backup/backup-db.sh" "17 */6 * * * RCLONE_REMOTE='' /opt/tubutree/tools/backup/backup-db.sh" \
+  "17 */6 * * * /opt/tubutree/tools/backup/backup-db.sh
+5 1 * * * RCLONE_REMOTE=khac: /opt/khac/sao-luu.sh"; do
+  run_check FAKE_CRONTAB="$c"
+  contains "INFO chưa bật" "$OUT" "[INFO] backup offsite: chưa bật"
+  lacks "không WARN" "$OUT" "[WARN]"
+done
+
+echo "--- 16. cron có remote và có dấu: 1 giờ OK, 40 giờ WARN, 100 giờ FAIL, câu báo ghi số giờ thật"
+setup t16
+fresh_file "$D/tubutree_20261114_000000_cron.sql.gz"
+aged_file "$D/.last-offsite-ok" 1
+run_check FAKE_CRONTAB="$CRON"
+contains "OK" "$OUT" "[ OK ] backup offsite"
+lacks "không WARN" "$OUT" "[WARN]"
+aged_file "$D/.last-offsite-ok" 40
+run_check FAKE_CRONTAB="$CRON"
+contains "WARN 40 giờ" "$OUT" "[WARN] backup offsite: lần đẩy ra ngoài máy gần nhất cũ hơn 30 giờ (đã 40 giờ)"
+contains "WARN chỉ log của cron" "$OUT" "/var/log/tubutree-backup.log"
+aged_file "$D/.last-offsite-ok" 100
+run_check FAKE_CRONTAB="$CRON"
+contains "FAIL 100 giờ" "$OUT" "[FAIL] backup offsite: lần đẩy ra ngoài máy gần nhất cũ hơn 90 giờ (đã 100 giờ)"
 
 exit "$FAILED"

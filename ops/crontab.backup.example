@@ -14,9 +14,11 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # Bản TRƯỚC mỗi deploy không đặt trong cron: chạy tay `bash ops/backup-predeploy.sh` ngay trước deploy
 # (nhãn predeploy, giữ 10 bản, không ping healthcheck của cron này).
 
-# TUỲ CHỌN, bản offsite hằng ngày có dấu thời điểm (ops/backup-offsite.sh): dòng cron 6 giờ ở trên đã đẩy bản ra ngoài máy qua backup-db.sh nhưng không ghi
-# dấu /var/backups/tubutree/.last-offsite-ok, nên `ops/check-edge.sh --local` không theo dõi được tuổi của đường đó. Bản này dump riêng (nhãn offsite), đẩy lên
-# RCLONE_REMOTE (PHẢI là remote rclone crypt, như dòng trên), kiểm file đã có ở remote rồi mới ghi dấu; check-edge WARN khi dấu quá 30 giờ, FAIL quá 90 giờ.
+# Đẩy xong và thấy file ở remote thì dòng cron trên ghi dấu /var/backups/tubutree/.last-offsite-ok. `ops/check-edge.sh --local` (chạy bằng đúng user của crontab này)
+# WARN khi có RCLONE_REMOTE mà chưa có dấu hoặc dấu quá 30 giờ, FAIL khi quá 90 giờ.
+
+# TUỲ CHỌN, thêm một bản offsite hằng ngày (ops/backup-offsite.sh): dump riêng (nhãn offsite), đẩy lên RCLONE_REMOTE (PHẢI là remote rclone crypt, như dòng trên)
+# và ghi CÙNG dấu đó. Bật cả hai thì dấu cho biết bản ngoài máy mới nhất, không cho biết đường nào đang hỏng (xem log từng đường).
 # Giữ 14 ngày ở máy và 30 ngày ở remote (RETENTION_DAYS, OFFSITE_RETENTION_DAYS), CHỈ dọn file nhãn offsite của chính nó: không đụng bản cron hay predeploy.
 # Bỏ dấu # đầu dòng để bật; chưa đặt RCLONE_REMOTE thì script chỉ giữ bản local và in `SKIP offsite (RCLONE_REMOTE unset)`.
 # 47 3 * * * COMPOSE_FILE=/opt/tubutree/docker-compose.vietnix.yml RCLONE_REMOTE=tubucrypt: /opt/tubutree/ops/backup-offsite.sh >> /var/log/tubutree-backup-offsite.log 2>&1

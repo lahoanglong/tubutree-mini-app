@@ -91,7 +91,7 @@ cd /opt/tubutree && COMPOSE_FILE=docker-compose.vietnix.yml RCLONE_REMOTE=tubucr
 
 Script này gọi `backup-db.sh` với `BACKUP_LABEL=predeploy BACKUP_KEEP_COUNT=10` và KHÔNG ping `HEALTHCHECK_URL` của cron (ping bất thường sẽ che việc cron ngừng chạy); đặt `PREDEPLOY_HEALTHCHECK_URL` nếu muốn một check riêng. Bước sao lưu lần cuối khi API đã dừng, trong [runbook deploy](../../docs/launch/deploy-rollback-runbook.md) mục 5 bước 6, vẫn dùng `backup-db.sh` trực tiếp như cũ.
 
-Kiểm tra: `crontab -l | grep backup-db`, sau 6 giờ xem `tail /var/log/tubutree-backup.log` (không có dòng `WARN`) và `rclone ls tubucrypt: | tail`. Kiểm cả VPS: `bash ops/check-edge.sh --local` (dòng `backup:` báo khi bản mới nhất quá 8 giờ).
+Kiểm tra: `crontab -l | grep backup-db`, sau 6 giờ xem `tail /var/log/tubutree-backup.log` (không có dòng `WARN`) và `rclone ls tubucrypt: | tail`. Kiểm cả VPS: `bash ops/check-edge.sh --local` (dòng `backup:` báo khi bản mới nhất quá 8 giờ; dòng `backup offsite:` WARN khi chưa đẩy ra ngoài máy được lần nào hoặc quá 30 giờ, FAIL khi quá 90 giờ).
 
 ## Mã hoá bản ngoài máy (rclone crypt)
 

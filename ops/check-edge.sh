@@ -47,8 +47,8 @@ Tuỳ chọn (có thể đặt bằng biến môi trường cùng tên viết ho
   --disk-fail PCT        đĩa đầy từ PCT% thì FAIL (90)               DISK_FAIL_PCT
   --backup-dir DIR       thư mục backup (/var/backups/tubutree)      BACKUP_DIR
   --backup-max-hours N   bản backup mới nhất cũ hơn N giờ thì WARN (8, cron 6 giờ/lần)  BACKUP_MAX_AGE_HOURS
-  --offsite-max-hours N  dấu .last-offsite-ok (ops/backup-offsite.sh) cũ hơn N giờ thì WARN, hơn 3N thì FAIL (30, chạy hằng ngày)
-                         OFFSITE_MAX_AGE_HOURS; không có dấu = offsite chưa bật, chỉ ghi chú (không WARN/FAIL)
+  --offsite-max-hours N  dấu .last-offsite-ok (backup-db.sh, backup-offsite.sh ghi) cũ hơn N giờ thì WARN, hơn 3N thì FAIL (30)
+                         OFFSITE_MAX_AGE_HOURS; chưa có dấu: WARN nếu cron backup-db.sh có RCLONE_REMOTE, không thì chỉ ghi chú
   --timeout SECONDS      thời gian chờ mỗi request (15)              CURL_TIMEOUT
   --local                chạy trên VPS: thêm đĩa, docker, cron certbot, backup, cổng loopback 14001/14000
   -h, --help             in trợ giúp này
@@ -346,10 +346,25 @@ check_local() {
   check_backup
 }
 
-# Backup local (tubutree_*.sql.gz): có file, file mới nhất không rỗng và không quá cũ. Dấu .last-offsite-ok do ops/backup-offsite.sh ghi sau mỗi lần đẩy ra
-# ngoài máy thành công: CÓ dấu thì kiểm tuổi (WARN quá OFFSITE_MAX_AGE_HOURS, FAIL quá 3 lần); KHÔNG có dấu thì offsite chưa bật, chỉ ghi chú, không WARN/FAIL.
+# Crontab của user đang chạy có dòng backup-db.sh kèm RCLONE_REMOTE khác rỗng (trong dòng đó, hoặc ở dòng biến phía trên).
+# Chỉ trả mã thoát: dòng cron có URL healthcheck nên không được in ra.
+cron_pushes_offsite() {
+  crontab -l 2>/dev/null | awk '
+    /^[ \t]*#/ { next }
+    /^[ \t]*RCLONE_REMOTE[ \t]*=/ { v = $0; sub(/^[^=]*=/, "", v); gsub(/["\047 \t]/, "", v); shared = v; next }
+    /backup-db\.sh/ {
+      v = shared
+      if (match($0, /RCLONE_REMOTE=[^ \t]*/)) { v = substr($0, RSTART + 14, RLENGTH - 14); gsub(/["\047]/, "", v) }
+      if (v != "") found = 1
+    }
+    END { exit !found }'
+}
+
+# Backup local (tubutree_*.sql.gz): có file, file mới nhất không rỗng và không quá cũ. Dấu .last-offsite-ok do tools/backup/backup-db.sh (cron 6 giờ) và
+# ops/backup-offsite.sh ghi sau mỗi lần đẩy ra ngoài máy thành công: CÓ dấu thì kiểm tuổi (WARN quá OFFSITE_MAX_AGE_HOURS, FAIL quá 3 lần).
+# KHÔNG có dấu: WARN khi cron có RCLONE_REMOTE hoặc đã có bản nhãn offsite; còn lại là chưa bật, chỉ ghi chú.
 check_backup() {
-  local newest newest_any fresh marker
+  local newest newest_any fresh marker marked_at age_min cron_offsite=0 offsite_log=/var/log/tubutree-backup-offsite.log
   if [ -d "$BACKUP_DIR" ]; then
     newest_any="$(ls -t "$BACKUP_DIR"/tubutree_*.sql.gz 2>/dev/null | head -1)"
     # Bản mới nhất KHÔNG rỗng: backup-db.sh tạo file 0 byte trước khi dump, nên file rỗng mới nhất có thể là lần dump đang chạy hoặc đã lỗi.
@@ -370,19 +385,25 @@ check_backup() {
       fi
     fi
     marker="$BACKUP_DIR/.last-offsite-ok"
+    if cron_pushes_offsite; then cron_offsite=1; offsite_log=/var/log/tubutree-backup.log; fi
     if [ -e "$marker" ]; then
-      if [ -n "$(find "$marker" -mmin "-$((OFFSITE_MAX_AGE_HOURS * 60))" 2>/dev/null)" ]; then
+      # `date -r TỆP` cho mtime trên cả GNU lẫn BSD. Không đọc được thì coi như 1970: thà báo quá cũ còn hơn báo yên.
+      marked_at="$(date -r "$marker" +%s 2>/dev/null || echo 0)"
+      age_min=$((($(date +%s) - marked_at) / 60))
+      if [ "$age_min" -lt $((OFFSITE_MAX_AGE_HOURS * 60)) ]; then
         ok "backup offsite: lần đẩy ra ngoài máy gần nhất trong ${OFFSITE_MAX_AGE_HOURS} giờ qua"
-      elif [ -n "$(find "$marker" -mmin "-$((OFFSITE_MAX_AGE_HOURS * 180))" 2>/dev/null)" ]; then
-        warn "backup offsite: lần đẩy ra ngoài máy gần nhất cũ hơn ${OFFSITE_MAX_AGE_HOURS} giờ, tail /var/log/tubutree-backup-offsite.log (token rclone hết hạn? RCLONE_REMOTE?)"
+      elif [ "$age_min" -lt $((OFFSITE_MAX_AGE_HOURS * 180)) ]; then
+        warn "backup offsite: lần đẩy ra ngoài máy gần nhất cũ hơn ${OFFSITE_MAX_AGE_HOURS} giờ (đã $((age_min / 60)) giờ), tail $offsite_log (token rclone hết hạn? RCLONE_REMOTE?)"
       else
-        fail "backup offsite: lần đẩy ra ngoài máy gần nhất cũ hơn $((OFFSITE_MAX_AGE_HOURS * 3)) giờ: bản sao ngoài máy đã dừng, đĩa VPS hỏng là mất dữ liệu"
+        fail "backup offsite: lần đẩy ra ngoài máy gần nhất cũ hơn $((OFFSITE_MAX_AGE_HOURS * 3)) giờ (đã $((age_min / 60)) giờ): bản sao ngoài máy đã dừng, đĩa VPS hỏng là mất dữ liệu, tail $offsite_log"
       fi
+    elif [ "$cron_offsite" = 1 ]; then
+      warn "backup offsite: cron backup-db.sh có RCLONE_REMOTE nhưng chưa có dấu đẩy thành công ($marker không có; phải có một lần trong ${OFFSITE_MAX_AGE_HOURS} giờ), tail $offsite_log (token rclone hết hạn? remote có phải crypt?)"
     elif [ -n "$(find "$BACKUP_DIR" -maxdepth 1 -name 'tubutree_*_offsite.sql.gz' 2>/dev/null | head -1)" ]; then
       # Đã có bản nhãn offsite nhưng chưa từng ghi dấu: cron đã bật mà upload lỗi mỗi đêm (thiếu rclone, remote không phải crypt, token hỏng).
       warn "backup offsite: có bản nhãn offsite nhưng chưa từng đẩy thành công ($marker không có): tail /var/log/tubutree-backup-offsite.log (rclone cài chưa? RCLONE_REMOTE có phải remote crypt?)"
     else
-      info "backup offsite: chưa bật (không có $marker; ops/backup-offsite.sh chưa chạy thành công lần nào)"
+      info "backup offsite: chưa bật (không có $marker; crontab của $(id -un 2>/dev/null || echo '?') không có dòng backup-db.sh kèm RCLONE_REMOTE, cron của user khác thì chạy lại bằng user đó)"
     fi
   else
     warn "backup: không thấy thư mục $BACKUP_DIR (chưa cài backup, hoặc chạy bằng user không đọc được)"

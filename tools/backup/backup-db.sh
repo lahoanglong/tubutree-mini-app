@@ -145,11 +145,26 @@ if [ -n "$RCLONE_REMOTE" ]; then
     UPLOAD_FAILED=1
   else
     log "Đang đẩy lên ${RCLONE_REMOTE} ..."
+    BACKUP_NAME="$(basename "$BACKUP_FILE")"
+    REMOTE_LISTING=""
     if ! rclone copy "$BACKUP_FILE" "$RCLONE_REMOTE"; then
       log "ERROR: đẩy bản backup ra ngoài máy thất bại — bản local vẫn giữ"
       UPLOAD_FAILED=1
     else
-      log "OK: đã đẩy ra ngoài máy"
+      # Gán vào biến rồi mới grep: `grep -q` thoát sớm cộng pipefail có thể báo sai "không thấy" vì SIGPIPE.
+      REMOTE_LISTING="$(rclone lsf "$RCLONE_REMOTE" --files-only --include "$BACKUP_NAME" || true)"
+      if ! grep -qxF "$BACKUP_NAME" <<<"$REMOTE_LISTING"; then
+        log "ERROR: rclone báo đẩy xong nhưng không thấy ${BACKUP_NAME} ở ${RCLONE_REMOTE} — bản local vẫn giữ"
+        UPLOAD_FAILED=1
+      fi
+    fi
+    if [ "$UPLOAD_FAILED" -eq 0 ]; then
+      log "OK: đã đẩy và thấy ${BACKUP_NAME} ở ngoài máy"
+      # Dấu cho `ops/check-edge.sh --local` đo tuổi bản ngoài máy, dùng chung với ops/backup-offsite.sh.
+      # Ghi tệp tạm rồi mv để không ai đọc phải dấu dở dang.
+      MARKER="$BACKUP_DIR/.last-offsite-ok"
+      { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$BACKUP_NAME" > "$MARKER.$$" && mv -f "$MARKER.$$" "$MARKER"; } \
+        || log "WARN: không ghi được ${MARKER}, check-edge sẽ báo bản ngoài máy quá cũ"
       rclone delete "$RCLONE_REMOTE" --min-age "${REMOTE_KEEP_DAYS}d" --include 'tubutree_*.sql.gz' \
         || log "WARN: dọn bản cũ trên ${RCLONE_REMOTE} lỗi"
     fi
