@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { fetchGiftLanding, type GiftLanding } from '@tubutree/app-core/api/bundle';
+import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { giftCombosProducts, giftCombosViews } from '@tubutree/app-core/commerce/gift-combos';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { createServerHttp } from '@/lib/core-http-server';
@@ -33,13 +34,15 @@ export default async function GiftCombosPage() {
     if (!isBuild()) throw e;
     await createServerHttp({ revalidate: BUILD_GAP_REVALIDATE_S }).get('/config/public').catch(() => undefined);
   }
+  // Lỗi đọc cấu hình thì coi như trang Tết tắt: không dẫn khách vào 404, combo vẫn hiện.
+  const tetPageOpen = await getPublicConfig(createServerHttp()).then((c) => c.tetPageEnabled === true).catch(() => false);
   const fetchedAt = Date.now();
   const products = giftCombosProducts(giftCombosViews(initial, fetchedAt));
   const ld = browseCollectionJsonLd(metadata, [{ name: 'Trang chủ', href: '/' }, { name: TITLE }], products);
   return (
     <main className={`${PAGE_WIDE} py-6`}>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
-      <GiftCombosView initial={initial} initialFetchedAt={fetchedAt} />
+      <GiftCombosView initial={initial} initialFetchedAt={fetchedAt} tetPageOpen={tetPageOpen} />
     </main>
   );
 }

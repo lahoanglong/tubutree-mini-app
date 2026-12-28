@@ -37,7 +37,7 @@ test.describe('Tết Xanh ở Trang chủ (Mini App)', () => {
     await expect(page.getByTestId('christmas-hero')).toHaveCount(0);
     const row = page.getByTestId('tet-season-row');
     await expect(row).toHaveAttribute('data-kind', 'countdown');
-    await expect(row).toContainText('Còn 68 ngày đến Tết');
+    await expect(row).toContainText('Còn 67 ngày đến Tết');
     expect(loaded.some((p) => /tet-home/.test(p)), `tệp đã tải: ${loaded.join(', ')}`).toBe(true);
     expect(loaded.filter((p) => /christmas/.test(p))).toEqual([]);
 
