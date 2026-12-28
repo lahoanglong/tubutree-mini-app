@@ -163,6 +163,33 @@ describe('HomeBlockError', () => {
     expect(refetch).not.toHaveBeenCalled();
   });
 
+  it('hai khối lỗi trở lên: chỉ MỘT khối chung không tiêu đề, "Thử lại" tải lại tất cả', () => {
+    const a = vi.fn();
+    const b = vi.fn();
+    wrap(
+      <>
+        <HomeBlockError title="Bán chạy" error={new Error('x')} onRetry={a} />
+        <HomeBlockError title="Giờ vàng" error={new Error('x')} onRetry={b} />
+      </>,
+    );
+    expect(screen.getAllByTestId('home-block-error')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Bán chạy' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Giờ vàng' })).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(a).toHaveBeenCalledTimes(1);
+    expect(b).toHaveBeenCalledTimes(1);
+  });
+
+  it('một khối lỗi còn lại sau khi khối kia hết lỗi: về lại dạng có tiêu đề, nút đặc', () => {
+    const qc = new QueryClient();
+    const block = (title: string) => <HomeBlockError key={title} title={title} error={new Error('x')} onRetry={vi.fn()} />;
+    const view = render(<QueryClientProvider client={qc}>{[block('Bán chạy'), block('Giờ vàng')]}</QueryClientProvider>);
+    view.rerender(<QueryClientProvider client={qc}>{[block('Giờ vàng')]}</QueryClientProvider>);
+    const btn = screen.getByRole('button', { name: 'Thử lại Giờ vàng' });
+    expect(btn.className).toContain('zaui-btn-primary');
+  });
+
   it('thông báo lỗi theo loại lỗi (mất mạng / máy chủ) giống getErrorMessage', () => {
     const server = Object.assign(new Error('x'), { isHttpError: true, response: { status: 503, data: {} } });
     wrap(<HomeBlockError title="Bán chạy" error={server} onRetry={vi.fn()} />);

@@ -285,7 +285,9 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             Nhóm này không còn hoặc đã đóng. Bạn xem các nhóm khác nhé.
           </p>
         ) : (
-          <ErrorState variant="inline" title="Chưa tải được nhóm bạn được mời" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
+          !listQ.isError && (
+            <ErrorState variant="inline" title="Chưa tải được nhóm bạn được mời" message={errorText(invitedQ.error)} onRetry={() => invitedQ.refetch()} />
+          )
         ))}
 
       <div className="mt-4">
@@ -295,7 +297,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             <LineItemSkeleton />
           </div>
         ) : listQ.isError ? (
-          <ErrorState message={errorText(listQ.error)} onRetry={() => listQ.refetch()} />
+          <ErrorState message={errorText(listQ.error)} onRetry={() => Promise.all([listQ.refetch(), invitedQ.isError ? invitedQ.refetch() : null])} />
         ) : invited || others.length > 0 || done.length > 0 ? (
           <div className="flex flex-col gap-6">
             {(invited || others.length > 0) && (
@@ -492,7 +494,7 @@ function GroupCard({
   const member = authed && g.joined;
   const productHref = `/san-pham/${encodeURIComponent(g.product.slug)}`;
   const closedLabel = g.status === 'SUCCESS' ? 'Nhóm đã đủ người' : 'Nhóm đã hết hạn';
-  const label = !isOpen ? closedLabel : !authed ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
+  const label = !authed ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
   const flash = useActiveFlashSales();
   const prices = groupPriceLabels(g, formatVnd, flash);
   const inOpenGroup = member && isOpen;
@@ -570,12 +572,18 @@ function GroupCard({
             Mời bạn bè
           </button>
         </>
+      ) : !isOpen ? (
+        <>
+          <p className="mt-2 text-caption font-semibold text-[var(--color-text-secondary)]">{closedLabel}</p>
+          <Link href={productHref} className={`${ui.btnPrimary} mt-2 w-full`}>
+            Xem sản phẩm
+          </Link>
+        </>
       ) : (
         <>
-          {shareContent && isOpen && <SharePreview content={shareContent} productName={g.product.name} sharing={sharing} onShare={onShare} />}
+          {shareContent && <SharePreview content={shareContent} productName={g.product.name} sharing={sharing} onShare={onShare} />}
           <button
             type="button"
-            disabled={!isOpen || member}
             aria-busy={joining || undefined}
             aria-disabled={joining || undefined}
             onClick={() => {

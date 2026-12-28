@@ -336,3 +336,15 @@ describe('/recycle/r/:id/edit: Lưu bị máy chủ từ chối thì tải lại
     expect(mocks.getWasteRequest).not.toHaveBeenCalled();
   });
 });
+
+describe('/recycle/r/:id/edit: không có món nào', () => {
+  it('trạng thái rỗng kèm nút về Đổi rác, không có thanh "Lưu thay đổi"', async () => {
+    mocks.getWasteMe.mockResolvedValue(makeWasteMe({ items: [] }));
+    mocks.getWasteRequest.mockResolvedValue(makeRequestDetail({ lines: [] }));
+    renderPage();
+    expect(await screen.findByText('Chưa có món nào đang nhận')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Về trang Đổi rác' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/recycle', { replace: true });
+  });
+});

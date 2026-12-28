@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { ErrorState } from '@/components/ui/error-state';
 import { homeText } from '@/lib/home-text';
 import { ui } from '@/lib/guest-ui';
 import { loadErrorText } from '@/lib/error-text';
@@ -27,9 +28,30 @@ export interface HomeBlockErrorProps {
   retrying?: boolean;
 }
 
+interface FailedBlock {
+  retry: () => unknown;
+}
+
+// Các khối lỗi đang có trên trang, theo thứ tự gắn vào cây: từ hai khối trở lên thì khối đầu danh sách đứng ra báo chung.
+const NO_BLOCKS: readonly FailedBlock[] = [];
+let failedBlocks = NO_BLOCKS;
+const listeners = new Set<() => void>();
+const publish = (next: readonly FailedBlock[]) => {
+  failedBlocks = next;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+const retryAll = () => {
+  const runs = failedBlocks.map((b) => b.retry()).filter(isThenable);
+  return runs.length > 0 ? Promise.all(runs) : undefined;
+};
+
 /**
  * Khối lỗi gọn của Trang chủ (C-084): giữ tiêu đề + một dòng thông báo + "Thử lại" ngay tại chỗ để khách không tưởng
- * cửa hàng ít hàng. Mỗi khối lỗi độc lập — thử lại chỉ tải lại đúng khối này.
+ * cửa hàng ít hàng. Nhiều khối cùng lỗi (mất mạng) thì gộp một hộp, một nút tải lại tất cả, không xếp chồng các hộp giống nhau.
  */
 export function HomeBlockError({ title, error, onRetry, retrying = false }: HomeBlockErrorProps) {
   const suppressed = useContext(HomeBlockErrorSuppressed);
@@ -38,7 +60,25 @@ export function HomeBlockError({ title, error, onRetry, retrying = false }: Home
     const result = onRetry();
     return isThenable(result) ? result : undefined;
   });
+  const [own] = useState<FailedBlock>(() => ({ retry: onRetry }));
+  useLayoutEffect(() => {
+    own.retry = onRetry;
+  });
+  useLayoutEffect(() => {
+    if (suppressed) return;
+    publish([...failedBlocks, own]);
+    return () => publish(failedBlocks.filter((b) => b !== own));
+  }, [suppressed, own]);
+  const blocks = useSyncExternalStore(subscribe, () => failedBlocks, () => NO_BLOCKS);
   if (suppressed) return null;
+  if (blocks.length > 1 && blocks.includes(own)) {
+    if (blocks[0] !== own) return null;
+    return (
+      <div data-testid="home-block-error" className="py-2">
+        <ErrorState variant="inline" message={homeErrorMessage(error)} onRetry={retryAll} />
+      </div>
+    );
+  }
   const waiting = retrying || busy;
   return (
     <section aria-label={title} data-testid="home-block-error" className="py-2">
@@ -54,7 +94,7 @@ export function HomeBlockError({ title, error, onRetry, retrying = false }: Home
             if (retrying) return;
             press();
           }}
-          className={`${ui.btnSecondary} flex-none`}
+          className={`${ui.btnPrimary} flex-none`}
         >
           {homeText.retry}
         </button>

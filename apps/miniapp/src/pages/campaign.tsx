@@ -8,6 +8,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { campaignProductsQuery, campaignQuery } from '@tubutree/app-core/queries/campaign';
 import { coreHttp } from '../services/core-http';
 import { getLoadErrorMessage, isNotFoundError } from '../services/api';
+import { useSmartNavigate } from '../lib/smart-nav';
 import { trackEvent } from '../services/analytics';
 import { useCouponUse } from '../hooks/use-coupon-use';
 import { serverNow } from '../utils/server-clock';
@@ -58,6 +59,7 @@ function Products({ slug }: { slug: string }) {
 export default function CampaignPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const goSmart = useSmartNavigate();
   const { copy } = useCouponUse();
   const [brokenImage, setBrokenImage] = useState<string | null>(null);
   const q = useQuery({ ...campaignQuery(coreHttp, slug), staleTime: STALE_MS });
@@ -157,9 +159,7 @@ export default function CampaignPage() {
           </section>
         ) : (
           vouchers.length === 0 && (
-            <Text variant="body-sm" tone="secondary" style={{ textAlign: 'center', padding: '24px 0' }}>
-              {fillCopy('campaign.productsEmpty')}
-            </Text>
+            <EmptyState art="leaf" heading={fillCopy('campaign.productsEmpty')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => goSmart('/browse?all=1')} />
           )
         )}
       </div>

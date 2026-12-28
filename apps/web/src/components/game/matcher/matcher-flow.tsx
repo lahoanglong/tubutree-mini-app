@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
@@ -34,7 +34,8 @@ import {
 } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
-import { Button, Heading, Text } from '@/components/mini';
+import { Button, EmptyState, Heading, Text } from '@/components/mini';
+import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -219,6 +220,7 @@ export default function MatcherFlow() {
   const me = useQuery({ ...meQuery(coreHttp), enabled: phase === 'authenticated', staleTime: 60_000 });
   const countsPlay = phase === 'authenticated' && !needsPhoneForPlay(me.data);
   const qc = useQueryClient();
+  const router = useRouter();
   const contentQ = useQuery(matcherContentQuery(coreHttp));
   const [view, setView] = useState<View>({ kind: 'intro' });
   const [state, setState] = useState<MatcherState>(matcherStart);
@@ -307,35 +309,20 @@ export default function MatcherFlow() {
   } else if (loadFailure === 'disabled' || loadFailure === 'no_content' || (view.kind === 'failed' && view.reason !== 'network' && view.reason !== 'invalid')) {
     const reason = loadFailure ?? (view.kind === 'failed' ? view.reason : 'disabled');
     body = (
-      <div className="tubu-mg-panel" data-testid="matcher-off">
-        <Text variant="body-md" as="p">
-          {matcherCopy(FAILURE_TEXT[reason])}
-        </Text>
-        <Link href={GAME_PATH} className="tubu-mg-link">
-          {matcherCopy('error.home')}
-        </Link>
+      <div data-testid="matcher-off">
+        <EmptyState art="sprout" heading={matcherCopy(FAILURE_TEXT[reason])} ctaLabel={matcherCopy('error.home')} onCta={() => router.push(GAME_PATH)} />
       </div>
     );
   } else if (loadFailure) {
     body = (
-      <div className="tubu-mg-panel" data-testid="matcher-load-error">
-        <Text variant="body-md" as="p">
-          {matcherCopy('error.load')}
-        </Text>
-        <Button fullWidth size="lg" onPress={() => void contentQ.refetch()}>
-          {matcherCopy('error.retry')}
-        </Button>
+      <div data-testid="matcher-load-error">
+        <ErrorState message={matcherCopy('error.load')} retryLabel={matcherCopy('error.retry')} onRetry={() => contentQ.refetch()} />
       </div>
     );
   } else if (view.kind === 'failed') {
     body = (
-      <div className="tubu-mg-panel" data-testid="matcher-result-error">
-        <Text variant="body-md" as="p">
-          {matcherCopy(FAILURE_TEXT[view.reason])}
-        </Text>
-        <Button fullWidth size="lg" onPress={retry}>
-          {matcherCopy('error.retry')}
-        </Button>
+      <div role="alert" data-testid="matcher-result-error">
+        <EmptyState art="sprout" heading={matcherCopy(FAILURE_TEXT[view.reason])} ctaLabel={matcherCopy('error.retry')} onCta={retry} />
       </div>
     );
   } else if (view.kind === 'submitting') {

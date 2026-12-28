@@ -544,10 +544,19 @@ function GroupCard({
             Mời bạn bè
           </Button>
         </>
+      ) : !isOpen ? (
+        <>
+          <Text variant="body-sm" tone="secondary" style={{ marginTop: 'var(--space-stack-sm)', textAlign: 'center' }}>
+            {label}
+          </Text>
+          <Button fullWidth onPress={onOpen} style={{ marginTop: 'var(--space-stack-sm)' }}>
+            {fillCopy('guide.seeProducts')}
+          </Button>
+        </>
       ) : (
         <>
-          {landing && isOpen && shareContent && <SharePreview content={shareContent} productName={g.product.name} onShare={onShare} />}
-          <Button fullWidth disabled={!isOpen || member} loading={joining} onPress={onJoin} style={{ marginTop: 10 }}>
+          {landing && shareContent && <SharePreview content={shareContent} productName={g.product.name} onShare={onShare} />}
+          <Button fullWidth disabled={member} loading={joining} onPress={onJoin} style={{ marginTop: 10 }}>
             {label}
           </Button>
         </>

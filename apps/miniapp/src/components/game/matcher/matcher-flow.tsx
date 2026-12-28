@@ -35,6 +35,7 @@ import {
 } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { Button } from '../../ui/button';
+import { EmptyState, ErrorState } from '../../ui/empty-state';
 import { PageHeader } from '../../ui/page-header';
 import { Money } from '../../ui/price-tag';
 import { ProductTile } from '../../ui/product-tile';
@@ -194,11 +195,9 @@ function MatcherResultView({ result, onAgain }: { result: MatcherResult; onAgain
 
   if (n === 0) {
     return (
-      <Panel id="matcher-result-empty" text={matcherCopy('result.empty')}>
-        <Button fullWidth size="lg" onPress={onAgain}>
-          {matcherCopy('result.again')}
-        </Button>
-      </Panel>
+      <div data-testid="matcher-result-empty">
+        <EmptyState art="leaf" heading={matcherCopy('result.empty')} ctaLabel={matcherCopy('result.again')} onCta={onAgain} />
+      </div>
     );
   }
 
@@ -366,22 +365,19 @@ export default function MatcherFlow() {
   } else if (loadFailure === 'disabled' || loadFailure === 'no_content' || (view.kind === 'failed' && view.reason !== 'network' && view.reason !== 'invalid')) {
     const reason = loadFailure ?? (view.kind === 'failed' ? view.reason : 'disabled');
     body = (
-      <Panel id="matcher-off" text={matcherCopy(FAILURE_TEXT[reason])}>
-        <button type="button" className="tubu-mg-link" onClick={() => navigate(GAME_PATH)}>
-          {matcherCopy('error.home')}
-        </button>
-      </Panel>
+      <div data-testid="matcher-off">
+        <EmptyState art="sprout" heading={matcherCopy(FAILURE_TEXT[reason])} ctaLabel={matcherCopy('error.home')} onCta={() => navigate(GAME_PATH)} />
+      </div>
     );
   } else if (loadFailure || view.kind === 'failed') {
     body = (
-      <Panel
-        id={loadFailure ? 'matcher-load-error' : 'matcher-result-error'}
-        text={matcherCopy(loadFailure ? 'error.load' : FAILURE_TEXT[view.kind === 'failed' ? view.reason : 'network'])}
-      >
-        <Button fullWidth size="lg" onPress={loadFailure ? () => void contentQ.refetch() : retry}>
-          {matcherCopy('error.retry')}
-        </Button>
-      </Panel>
+      <div data-testid={loadFailure ? 'matcher-load-error' : 'matcher-result-error'}>
+        <ErrorState
+          variant="inline"
+          message={matcherCopy(loadFailure ? 'error.load' : FAILURE_TEXT[view.kind === 'failed' ? view.reason : 'network'])}
+          onRetry={loadFailure ? () => contentQ.refetch() : retry}
+        />
+      </div>
     );
   } else if (view.kind === 'submitting') {
     body = <Panel id="matcher-submitting" text={matcherCopy('loading')} muted live />;

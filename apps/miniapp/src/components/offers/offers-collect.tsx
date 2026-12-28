@@ -8,8 +8,7 @@ import { collectableCouponsQuery, collectableMineQuery } from '@tubutree/app-cor
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuthPhase } from '../../hooks/use-auth-phase';
 import { useClaimCoupon } from '../../hooks/use-claim-coupon';
-import { useCouponUse } from '../../hooks/use-coupon-use';
-import { getLoadErrorMessage } from '../../services/api';
+import { useCouponUse } from '../../hooks/use-coupon-use';import { getLoadErrorMessage } from '../../services/api';
 import { coreHttp } from '../../services/core-http';
 import { browserStorage } from '../../utils/browser-storage';
 import { Button } from '../ui/button';
@@ -47,7 +46,17 @@ export interface OffersWallet {
  * Lần mở trước có n thẻ thì lúc tải giữ chỗ đúng n thẻ (header + thẻ), mở sẵn thì giữ chỗ 3 thẻ, nên khối vào chỗ không đẩy các khối dưới.
  * Ví tải lỗi (chưa có dữ liệu): mã đã nhận không bị ghi "Đã dùng" (`walletCodeSet` trả null) và khối mở có dải báo lỗi kèm "Thử lại" tải lại ví.
  */
-export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWallet; openAll?: boolean }) {
+export function OffersCollect({
+  wallet,
+  openAll = false,
+  onRetryAlso,
+  onBrowse,
+}: {
+  wallet: OffersWallet;
+  openAll?: boolean;
+  onRetryAlso?: () => unknown;
+  onBrowse?: () => void;
+}) {
   const titleId = useId();
   const listId = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -104,7 +113,7 @@ export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWalle
     return (
       <section ref={sectionRef} aria-labelledby={titleId} style={BLOCK}>
         <SectionHeader id={titleId} title={title} icon="ticket" />
-        <ErrorState variant="inline" title={fillCopy('coupon.loadError')} message={getLoadErrorMessage(q.error)} retrying={q.isFetching} onRetry={() => q.refetch()} />
+        <ErrorState variant="inline" title={fillCopy('coupon.loadError')} message={getLoadErrorMessage(q.error)} retrying={q.isFetching} onRetry={() => Promise.all([q.refetch(), onRetryAlso?.()])} />
       </section>
     );
   }
@@ -182,7 +191,7 @@ export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWalle
       )}
       <div id={listId} style={LIST}>
         {all.length === 0 ? (
-          <EmptyState variant="inline" art="leaf" heading={fillCopy('coupon.emptyClaimTitle')} />
+          <EmptyState variant="inline" art="leaf" heading={fillCopy('coupon.emptyClaimTitle')} ctaLabel={onBrowse ? fillCopy('guide.seeProducts') : undefined} onCta={onBrowse} />
         ) : rows.length === 0 ? (
           <EmptyState variant="inline" art="leaf" heading={fillCopy('coupon.emptyFilterTitle')} ctaLabel={fillCopy('coupon.emptyFilterCta')} onCta={resetFilter} />
         ) : (

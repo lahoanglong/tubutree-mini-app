@@ -17,6 +17,7 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { includesFolded } from '@/lib/vn-fold';
 import { AuthLoading, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
+import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { wasteStepCopy, warehouseOnlyPointsNote } from '@tubutree/app-core/waste-copy';
 import { geoOptionKey } from '@tubutree/app-core/geo-option';
@@ -211,6 +212,29 @@ export function RecyclePoints() {
     router.replace(nav.returnTo);
   };
 
+  const otherWays = (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold text-stone-900">Chưa có điểm gần bạn?</h2>
+      <p className="text-sm text-stone-700">Gửi gói nhỏ qua hãng vận chuyển thường tốn hơn giá trị điểm.</p>
+      <div className="flex flex-wrap gap-2">
+        {switchMethods.map((m) => (
+          <button key={m} type="button" className={skin.btnSecondary} onClick={() => switchMethod(m)}>
+            {METHOD_LABELS[m]}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+
+  if (points.length === 0) {
+    return shell(
+      <>
+        <EmptyState title="Chưa có điểm nhận nào" actionHref="/doi-rac" actionLabel="Về trang Đổi rác" />
+        {switchMethods.length > 0 && otherWays}
+      </>,
+    );
+  }
+
   const chooseButton = (
     <button type="button" className={`${ui.btnPrimary} w-full`} disabled={!canChoose} onClick={choose}>
       Chọn điểm này
@@ -269,17 +293,7 @@ export function RecyclePoints() {
       ) : (
         <p className={`${skin.card} p-6 text-center text-sm text-stone-700`}>Không tìm thấy điểm nhận nào</p>
       )}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold text-stone-900">Chưa có điểm gần bạn?</h2>
-        <p className="text-sm text-stone-700">Gửi gói nhỏ qua hãng vận chuyển thường tốn hơn giá trị điểm.</p>
-        <div className="flex flex-wrap gap-2">
-          {switchMethods.map((m) => (
-            <button key={m} type="button" className={skin.btnSecondary} onClick={() => switchMethod(m)}>
-              {METHOD_LABELS[m]}
-            </button>
-          ))}
-        </div>
-      </section>
+      {otherWays}
       <div data-desktop-action className="hidden md:block">
         {chooseButton}
       </div>

@@ -4,6 +4,7 @@ import { dropOffDayLimitText, itemQtyMax } from '@tubutree/app-core/waste-copy';
 import { useMemo, useState } from 'react';
 import { Info } from 'lucide-react';
 import type { WasteMeItemDTO } from '@tubutree/shared-types';
+import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { QuantitySelector } from '@/components/ui/quantity-selector';
@@ -38,6 +39,7 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
   const sorted = useMemo(() => items.filter((i) => i.status !== 'HIDDEN').sort((a, b) => a.sortOrder - b.sortOrder), [items]);
   const notes = useMemo(() => itemRuleNotes(sorted), [sorted]);
   const [rulesOpen, setRulesOpen] = useState(false);
+  if (sorted.length === 0) return <EmptyState title="Hiện chưa có món nào để đổi" actionHref="/doi-rac" actionLabel="Về trang Đổi rác" />;
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {notes.length > 0 && (

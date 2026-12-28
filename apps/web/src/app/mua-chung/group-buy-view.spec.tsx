@@ -426,7 +426,8 @@ describe('/mua-chung/[id] — nhóm được mời', () => {
     mocks.one = GROUP('old', { status: 'FAILED' });
     mocks.list = [];
     const c = await mount('old');
-    expect((btn(c, 'Nhóm đã hết hạn') as HTMLButtonElement).disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
+    expect(c.querySelector('article button')).toBeNull();
   });
 
   it('E-44: khách chưa đăng nhập mở link mời vẫn thấy nhóm được mời đầu danh sách, kèm "Đăng nhập để tham gia"', async () => {
@@ -958,7 +959,8 @@ describe('/mua-chung — đồng hồ sống dưới 24 giờ, dòng suất và 
       });
     }
     expect(c.textContent).toContain('2/5 người · đã hết hạn');
-    expect(btn(c, 'Nhóm đã hết hạn')!.disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
+    expect(c.querySelector('article button')).toBeNull();
     expect(c.querySelector('[role="timer"]')).toBeNull();
     expect(mocks.get.mock.calls.filter(([p]) => p === '/group-buy')).toHaveLength(1);
   });
@@ -1019,8 +1021,37 @@ describe('/mua-chung — đồng hồ sống dưới 24 giờ, dòng suất và 
     mocks.list = [];
     mocks.one = GROUP('old', { expiresAt: new Date(Date.now() - HOUR).toISOString() });
     const c = await mount('old');
-    expect(btn(c, 'Nhóm đã hết hạn')!.disabled).toBe(true);
+    expect(c.querySelector('article')!.textContent).toContain('Nhóm đã hết hạn');
     expect(c.querySelector('[data-testid="group-share-preview"]')).toBeNull();
     expect(c.textContent).not.toMatch(/Còn \d+ suất/);
+  });
+});
+
+describe('/mua-chung: một lỗi một hộp, nhóm đóng có lối đi tiếp', () => {
+  it('mất mạng cả nhóm được mời lẫn danh sách: một hộp lỗi, một nút tải lại cả hai', async () => {
+    mocks.get.mockRejectedValue(new NetworkError(false));
+    const c = await mount('g1');
+    expect(c.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    const retries = [...c.querySelectorAll('button')].filter((b) => b.textContent === 'Thử lại');
+    expect(retries).toHaveLength(1);
+    mocks.get.mockClear();
+    await act(async () => click(retries[0]!));
+    await flush(5);
+    const paths = mocks.get.mock.calls.map(([p]) => String(p));
+    expect(paths).toContain('/group-buy');
+    expect(paths.some((p) => p.includes('g1'))).toBe(true);
+  });
+
+  it.each([
+    ['hết hạn', { expiresAt: new Date(Date.now() - HOUR).toISOString() }, 'Nhóm đã hết hạn'],
+    ['đã đủ người', { status: 'SUCCESS' }, 'Nhóm đã đủ người'],
+  ])('nhóm %s: còn dòng trạng thái, nút xám đổi thành "Xem sản phẩm"', async (_t, over, label) => {
+    mocks.one = GROUP('g1', over);
+    mocks.list = [];
+    const c = await mount('g1');
+    expect(c.querySelector('article')!.textContent).toContain(label);
+    expect(c.querySelector('article button:disabled')).toBeNull();
+    const link = [...c.querySelectorAll('article a')].find((a) => a.textContent === 'Xem sản phẩm')!;
+    expect(link.getAttribute('href')).toBe('/san-pham/sp-g1');
   });
 });

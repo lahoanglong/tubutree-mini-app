@@ -189,10 +189,11 @@ describe('/cong-dong/[id] — hiển thị', () => {
     expect(mocks.push).toHaveBeenCalledWith('/cong-dong');
   });
 
-  it('không có câu trả lời: câu mời chia sẻ đầu tiên', async () => {
+  it('không có câu trả lời: nói chưa có, không mời đăng bài', async () => {
     stub(POST(), []);
     const { container } = await mount();
-    expect(container.textContent).toContain('Hãy là người đầu tiên chia sẻ hoặc đặt câu hỏi!');
+    expect(container.textContent).toContain('Chưa có trả lời');
+    expect(container.textContent).not.toContain('Hãy là người đầu tiên chia sẻ hoặc đặt câu hỏi!');
   });
 
   it('lỗi tải bình luận: báo lỗi riêng, bài vẫn hiện', async () => {

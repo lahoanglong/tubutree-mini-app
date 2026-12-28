@@ -427,7 +427,7 @@ export default function PostDetailPage() {
         ) : comments.isError ? (
           <ErrorState message={errorText(comments.error)} onRetry={() => comments.refetch()} />
         ) : sorted.length === 0 ? (
-          <p className="text-sm text-stone-600">Hãy là người đầu tiên chia sẻ hoặc đặt câu hỏi!</p>
+          <p className="text-sm text-stone-600">Chưa có trả lời</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {sorted.map((c) => (

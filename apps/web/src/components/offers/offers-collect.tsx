@@ -46,7 +46,7 @@ export interface OffersWallet {
  * Ví tải lỗi (chưa có dữ liệu): mã đã nhận không bị ghi "Đã dùng" (`walletCodeSet` trả null) và khối mở có dải báo lỗi kèm "Thử lại" tải lại ví.
  * Web không có snackbar: kết quả nhận/dùng mã là một dòng ngay dưới tiêu đề.
  */
-export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWallet; openAll?: boolean }) {
+export function OffersCollect({ wallet, openAll = false, alsoRetry }: { wallet: OffersWallet; openAll?: boolean; alsoRetry?: () => unknown }) {
   const titleId = useId();
   const listId = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -109,7 +109,7 @@ export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWalle
     return (
       <section ref={sectionRef} aria-labelledby={titleId} className={SCROLL_MARGIN}>
         <SectionHeader id={titleId} title={title} icon="ticket" />
-        <ErrorState variant="inline" title={fillCopy('coupon.loadError')} message={loadErrorText(q.error)} onRetry={() => q.refetch()} />
+        <ErrorState variant="inline" title={fillCopy('coupon.loadError')} message={loadErrorText(q.error)} onRetry={() => Promise.all([q.refetch(), alsoRetry?.()])} />
       </section>
     );
   }

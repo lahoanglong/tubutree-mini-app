@@ -234,6 +234,9 @@ export const SHOP_COPY: Record<string, string> = {
   'clip.empty': 'Chưa có video nào',
   'clip.emptyBody': 'Video mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
   'clip.failed': 'Video này chưa phát được',
+  // Mini /clips/:id không còn video. Web có khoá riêng ở `web-only-copy.ts` ('clip.notFound'), hai bảng không được trùng khoá.
+  'clip.goneTitle': 'Không tìm thấy video này',
+  'clip.goneBody': 'Video có thể đã được gỡ. Bạn xem sản phẩm trước nhé.',
 
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
@@ -387,6 +390,7 @@ export const SHOP_COPY: Record<string, string> = {
   'subs.heroEyebrowNoPct': 'Đặt định kỳ · Tiết kiệm mỗi kỳ',
   // Dải Mua xoay vòng một hàng (web /san-pham?filter=subscription, Mini /subscriptions): lối sang lịch định kỳ của khách.
   'subs.myScheduleLink': 'Lịch của tôi →',
+  'subs.emptyHeading': 'Chưa có món nào đặt định kỳ',
   // Video sản phẩm trong thư viện ảnh PDP (PdpVideoSlide): nút phát trên ô poster, nhãn đọc, nút ở dải ảnh nhỏ (web), câu khi không phát được.
   'pdp.videoPlayAria': 'Phát video của {name}',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.

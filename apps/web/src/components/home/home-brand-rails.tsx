@@ -106,7 +106,7 @@ function BrandRail({ brand, initial, flashSlugs, priorityCount = 0, reopened }: 
   const items = useMemo(() => brandRailItems(q.data ?? [], flashSlugs), [q.data, flashSlugs]);
   const shelfId = `brand-${brand.slug}`.slice(0, 40);
   if (q.isError && !q.data) {
-    return <HomeBlockError title={brand.name} error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />;
+    return <HomeBlockError title={brand.name} error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} />;
   }
   if (!q.isPending && items.length === 0) return null;
   return (
