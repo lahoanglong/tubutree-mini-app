@@ -21,6 +21,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { groupBuyListQuery, groupBuyOneQuery } from '@tubutree/app-core/queries/groupbuy';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { EmptyState } from '@/components/empty-state';
+import { GuestLinkCard } from '@/components/mini/guest-link-card';
 import { PhoneCartButton } from '@/components/phone-cart-button';
 import { GameNoticeBar, useGameNotice } from '@/components/game/game-notice';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -313,7 +314,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
               </section>
             )}
             {!invitedId && starters.length > 0 && (
-              <StarterShelf items={starters} authed={authed} startingIds={startingIds} onStart={startRoom} />
+              <StarterShelf items={starters} hideAction={phase === 'guest'} startingIds={startingIds} onStart={startRoom} />
             )}
           </div>
         ) : (
@@ -327,9 +328,9 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             {!invitedId && (startersQ.isPending || starters.length > 0) && (
               <div className="mt-6">
                 {startersQ.isPending ? (
-                  <StarterShelfSkeleton />
+                  <StarterShelfSkeleton hideAction={phase === 'guest'} />
                 ) : (
-                  <StarterShelf items={starters} authed={authed} startingIds={startingIds} onStart={startRoom} />
+                  <StarterShelf items={starters} hideAction={phase === 'guest'} startingIds={startingIds} onStart={startRoom} />
                 )}
               </div>
             )}
@@ -345,6 +346,11 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
           </>
         )}
       </div>
+      {phase === 'guest' && !invitedId && !listQ.isLoading && !listQ.isError && (
+        <div className="mt-6">
+          <GuestLinkCard title={fillCopy('groupBuy.guestTitle')} body={fillCopy('groupBuy.guestBody')} cta={fillCopy('login.cta')} />
+        </div>
+      )}
     </main>
   );
 }
@@ -373,7 +379,7 @@ function StarterShelfHead() {
 }
 
 /** Kệ mở nhóm đang tải (danh sách nhóm đã về rỗng, món bán chạy về sau): cùng khung, cùng đầu kệ và đủ ô như kệ thật. */
-function StarterShelfSkeleton() {
+function StarterShelfSkeleton({ hideAction }: { hideAction: boolean }) {
   return (
     <section aria-label="Mở nhóm Mua chung mới — Chọn món giá kho" aria-busy="true" data-testid="group-buy-starter-shelf-loading" className={STARTER_SHELF}>
       <StarterShelfHead />
@@ -387,7 +393,7 @@ function StarterShelfSkeleton() {
                 <Skeleton width="50%" height={12} />
               </div>
             </div>
-            <Skeleton height={44} />
+            {!hideAction && <Skeleton height={44} />}
           </div>
         ))}
       </div>
@@ -397,12 +403,13 @@ function StarterShelfSkeleton() {
 
 function StarterShelf({
   items,
-  authed,
+  hideAction,
   startingIds,
   onStart,
 }: {
   items: readonly ProductCard[];
-  authed: boolean;
+  /** Khách chưa đăng nhập: không nút trên từng món, lời mời đăng nhập là thẻ chung dưới kệ. */
+  hideAction: boolean;
   startingIds: readonly string[];
   onStart: (productId: string) => void;
 }) {
@@ -427,19 +434,21 @@ function StarterShelf({
                   </span>
                 </span>
               </Link>
-              <button
-                type="button"
-                aria-busy={starting || undefined}
-                aria-disabled={starting || undefined}
-                aria-label={`${authed ? 'Mở nhóm ngay' : 'Đăng nhập để mở nhóm'} cho ${p.name}`}
-                onClick={() => {
-                  if (starting) return;
-                  onStart(p.id);
-                }}
-                className={`${ui.btnSecondary} w-full`}
-              >
-                {authed ? 'Mở nhóm ngay' : 'Đăng nhập để mở nhóm'}
-              </button>
+              {!hideAction && (
+                <button
+                  type="button"
+                  aria-busy={starting || undefined}
+                  aria-disabled={starting || undefined}
+                  aria-label={`Mở nhóm ngay cho ${p.name}`}
+                  onClick={() => {
+                    if (starting) return;
+                    onStart(p.id);
+                  }}
+                  className={`${ui.btnSecondary} w-full`}
+                >
+                  Mở nhóm ngay
+                </button>
+              )}
             </article>
           );
         })}
@@ -494,7 +503,8 @@ function GroupCard({
   const member = authed && g.joined;
   const productHref = `/san-pham/${encodeURIComponent(g.product.slug)}`;
   const closedLabel = g.status === 'SUCCESS' ? 'Nhóm đã đủ người' : 'Nhóm đã hết hạn';
-  const label = !authed ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
+  // Chỉ thẻ được mời (trang link nhóm, không có thẻ mời chung) nói "Đăng nhập"; các thẻ khác giữ tên hành động, chạm vẫn đi đăng nhập.
+  const label = !authed && landing ? 'Đăng nhập để tham gia' : `Tham gia mua chung (−${g.discountPct}%)`;
   const flash = useActiveFlashSales();
   const prices = groupPriceLabels(g, formatVnd, flash);
   const inOpenGroup = member && isOpen;

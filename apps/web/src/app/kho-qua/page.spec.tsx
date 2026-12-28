@@ -579,7 +579,7 @@ describe('/kho-qua — trạng thái trang', () => {
     state.preview = { rewards: [], giftClaimDays: 60, claimPoint: null, tiers: [], rates: {}, pointExpireMonths: 12 };
     const c = await mount();
     await flush(4);
-    expect(c.textContent).toContain('Đăng nhập để đổi');
+    expect(Array.from(c.querySelectorAll('a[href*="/dang-nhap"]')).map((a) => a.textContent)).toEqual(['Đăng nhập']);
     expect(c.querySelector('a[href*="/dang-nhap"]')?.getAttribute('href')).toContain(encodeURIComponent('/kho-qua'));
     expect(state.calls.every((x) => x.path === '/loyalty/preview')).toBe(true);
   });

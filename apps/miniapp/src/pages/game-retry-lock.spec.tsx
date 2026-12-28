@@ -67,7 +67,6 @@ vi.mock('../services/account-api', () => ({
 }));
 
 import GamePage from './game';
-import { vi as viText } from '../i18n/vi';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 
 const PROFILE = {
@@ -182,7 +181,7 @@ describe('GamePage — cổng đăng nhập', () => {
     mocks.login.mockReturnValue(deferred().promise);
     renderPage();
     await screen.findByText(gameNewbieCopy.loginToView);
-    await tapTwice(screen.getByRole('button', { name: viText.auth.loginCta }), how);
+    await tapTwice(screen.getByRole('button', { name: 'Đăng nhập' }), how);
     expect(mocks.login).toHaveBeenCalledTimes(1);
   });
 
@@ -193,7 +192,7 @@ describe('GamePage — cổng đăng nhập', () => {
     mocks.login.mockReturnValue(gate.promise);
     renderPage();
     await screen.findByText(gameNewbieCopy.loginToView);
-    const btn = screen.getByRole('button', { name: viText.auth.loginCta });
+    const btn = screen.getByRole('button', { name: 'Đăng nhập' });
     await tapTwice(btn, 'cùng khung hình');
     mocks.auth.error = 'Tài khoản bị khoá';
     await act(async () => {

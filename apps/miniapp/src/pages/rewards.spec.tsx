@@ -134,10 +134,13 @@ describe('/rewards Kho quà (§4.8)', () => {
   });
   it('ba tab theo loại quà', async () => {
     renderPage();
-    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(['Mã giảm giá', 'Cây và hạt', 'Quà nhỏ']);
+    const chips = await screen.findAllByRole('button', { name: /^(Mã giảm giá|Cây và hạt|Quà nhỏ)$/ });
+    expect(chips.map((t) => t.textContent)).toEqual(['Mã giảm giá', 'Cây và hạt', 'Quà nhỏ']);
+    // Ưu đãi đã có một hàng tab: loại quà lọc bằng chip, không chồng hàng tab thứ hai.
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByText('Miễn phí vận chuyển')).toBeInTheDocument();
     expect(screen.queryByText('Gói hạt giống Tubu')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(screen.getByRole('button',{ name: 'Cây và hạt' }));
     expect(screen.getByText('Gói hạt giống Tubu')).toBeInTheDocument();
     expect(screen.getByText('Góp quỹ trồng cây')).toBeInTheDocument();
   });
@@ -157,15 +160,15 @@ describe('/rewards Kho quà (§4.8)', () => {
     expect(price.textContent).toMatch(/điểm$/);
     const button = within(voucher).getByRole('button', { name: 'Đổi' });
     expect(price.closest('.tubu-reward-row')).toBe(button.closest('.tubu-reward-row'));
-    fireEvent.click(screen.getByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(screen.getByRole('button',{ name: 'Cây và hạt' }));
     expect(within(card('Gói hạt giống Tubu')).getByTestId('reward-icon').querySelector('svg.lucide-leaf')).not.toBeNull();
     expect(within(card('Góp quỹ trồng cây')).getByTestId('reward-icon').querySelector('svg.lucide-sprout')).not.toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Quà nhỏ' }));
+    fireEvent.click(screen.getByRole('button',{ name: 'Quà nhỏ' }));
     expect(within(card('Túi vải Tubu')).getByTestId('reward-icon').querySelector('svg.lucide-gift')).not.toBeNull();
   });
   it('"Đã hết" theo soldOut của máy chủ: không có thanh tiến độ, không "Cần thêm"', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Quà nhỏ' }));
+    fireEvent.click(await screen.findByRole('button',{ name: 'Quà nhỏ' }));
     const bag = card('Túi vải Tubu');
     expect(within(bag).getByText('Đã hết')).toBeInTheDocument();
     expect(within(bag).queryByTestId('progress-fill')).toBeNull();
@@ -173,7 +176,7 @@ describe('/rewards Kho quà (§4.8)', () => {
   });
   it('tồn kho là viên ngắn trên thẻ gói hạt; cách nhận chỉ ở sheet chi tiết (chạm tên quà), sheet có nút Đổi', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(await screen.findByRole('button',{ name: 'Cây và hạt' }));
     const seeds = card('Gói hạt giống Tubu');
     expect(within(seeds).getByTestId('reward-pill').textContent).toBe('Còn 3');
     expect(within(seeds).queryByText('Nhận tại kho Tubu TP.HCM')).toBeNull();
@@ -195,7 +198,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     expect(screen.queryByTestId('rewards-phone-verify-banner')).toBeNull();
     expect(within(card('Miễn phí vận chuyển')).getByRole('button', { name: 'Đổi' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(screen.getByRole('button',{ name: 'Cây và hạt' }));
     const banner = await screen.findByTestId('rewards-phone-verify-banner');
     expect(banner).toHaveTextContent('Xác minh số điện thoại qua Zalo để đổi quà hiện vật');
     expect(within(card('Gói hạt giống Tubu')).getByRole('button', { name: 'Đổi' })).toBeDisabled();
@@ -205,7 +208,7 @@ describe('/rewards Kho quà (§4.8)', () => {
   });
   it('xác nhận: điểm còn lại sau đổi; quà nhận ở kho kèm địa chỉ, giờ mở, hạn nhận 60 ngày', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(await screen.findByRole('button',{ name: 'Cây và hạt' }));
     fireEvent.click(within(card('Gói hạt giống Tubu')).getByRole('button', { name: 'Đổi' }));
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByText('-25.000 điểm')).toBeInTheDocument();
@@ -267,7 +270,7 @@ describe('/rewards Kho quà (§4.8)', () => {
   it('gói hạt: kết quả là mã QG- cỡ lớn, hạn nhận, dẫn tới Quà của tôi', async () => {
     mocks.redeemLoyaltyReward.mockResolvedValue({ success: true, message: 'ok', pointsSpent: 25_000, remainingPoints: 5000, redemption: makeGiftRedemption(), coupon: null });
     renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(await screen.findByRole('button',{ name: 'Cây và hạt' }));
     fireEvent.click(within(card('Gói hạt giống Tubu')).getByRole('button', { name: 'Đổi' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận đổi' }));
     expect(await screen.findByText('QG-8K2M9P4T')).toBeInTheDocument();
@@ -278,7 +281,7 @@ describe('/rewards Kho quà (§4.8)', () => {
   it('làm mới danh mục sau khi đổi lỗi → vẫn hiện mã QG- (điểm đã trừ), không thay cả trang bằng ErrorState', async () => {
     mocks.redeemLoyaltyReward.mockResolvedValue({ success: true, message: 'ok', pointsSpent: 25_000, remainingPoints: 5000, redemption: makeGiftRedemption(), coupon: null });
     renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(await screen.findByRole('button',{ name: 'Cây và hạt' }));
     fireEvent.click(within(card('Gói hạt giống Tubu')).getByRole('button', { name: 'Đổi' }));
     mocks.getLoyaltyRewards.mockRejectedValue(new Error('mất mạng'));
     mocks.invalidate.mockImplementationOnce((qc: QueryClient) => qc.invalidateQueries({ queryKey: ['loyalty-rewards'] }));
@@ -290,7 +293,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     mocks.getLoyaltyRewards.mockResolvedValue(makeRewardCatalog({ rewards: [makeRewardItem({ id: 'gift-tree', kind: 'TREE', name: 'Góp quỹ trồng cây', pointsCost: 30_000, canRedeem: true, voucher: null })] }));
     mocks.buyTree.mockResolvedValue({ certificateCode: 'CERT-123', treeType: 'Sao đen', cost: 30_000, pointsUsed: 30_000, pointsUsedConverted: 0 });
     const { container } = renderPage();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(await screen.findByRole('button',{ name: 'Cây và hạt' }));
     fireEvent.click(within(card('Góp quỹ trồng cây')).getByRole('button', { name: 'Đổi' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận đổi' }));
     expect(await screen.findByText('Bạn đã góp một cây vào quỹ trồng cây của Tubu')).toBeInTheDocument();
@@ -341,7 +344,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     const LABEL = 'Tự động gửi kèm đơn hàng kế tiếp (0đ) hoặc nhận tại kho';
     renderPage();
     expect(within(await waitFor(() => card('Miễn phí vận chuyển'))).queryByText(LABEL)).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Cây và hạt' }));
+    fireEvent.click(screen.getByRole('button',{ name: 'Cây và hạt' }));
     expect(within(card('Gói hạt giống Tubu')).queryByText(LABEL)).toBeNull();
     expect(within(await openDetail('Gói hạt giống Tubu')).getByText(LABEL)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
@@ -385,7 +388,8 @@ describe('/rewards Kho quà (§4.8)', () => {
     expect(screen.queryByRole('button', { name: 'Đổi' })).toBeNull();
     expect(mocks.coreGet).toHaveBeenCalledWith('/loyalty/preview');
     expect(mocks.getLoyaltyRewards).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập để đổi' }));
+    expect(screen.getAllByRole('button', { name: /Đăng nhập/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     expect(mocks.login).toHaveBeenCalled();
     mocks.auth.status = 'authenticated';
   });

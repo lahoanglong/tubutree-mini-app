@@ -27,7 +27,7 @@ vi.mock('@/lib/use-welcome-offer', () => ({ useWelcomeOffer: () => mocks.offer }
 vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => mocks.flash }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.user, retrySession: mocks.retrySession }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/mua-chung' }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post } }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/shop-client')>()), getCart: async () => ({ itemCount: 3 }) }));
 vi.mock('@/lib/platform-bridge', () => ({ platformBridge: { share: mocks.share } }));
@@ -292,11 +292,39 @@ describe('/mua-chung — tham gia', () => {
     await flush(3);
   });
 
-  it('khách chưa đăng nhập: nút "Đăng nhập để tham gia" sang đăng nhập rồi quay lại, không gửi tham gia (kể cả nhóm joined)', async () => {
+  it('khách chưa đăng nhập: cả màn một nút Đăng nhập (thẻ mời chung), món mở nhóm không kèm nút', async () => {
+    mocks.phase = 'guest';
+    mocks.list = [];
+    mocks.get.mockImplementation(async (path: string) =>
+      path === '/group-buy'
+        ? mocks.list
+        : { data: [{ id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true }], meta: { page: 1, limit: 8, total: 1 } },
+    );
+    const c = await mount();
+    await flush(4);
+    const shelf = c.querySelector('[data-testid="group-buy-starter-shelf"]')!;
+    expect(shelf.textContent).toContain('Món một');
+    expect(shelf.querySelectorAll('button')).toHaveLength(0);
+    const logins = Array.from(c.querySelectorAll('a, button')).filter((e) => /Đăng nhập/.test(e.textContent ?? ''));
+    expect(logins.map((e) => e.textContent)).toEqual(['Đăng nhập']);
+    expect(logins[0]!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fmua-chung');
+  });
+
+  it('khách chưa đăng nhập: khung chờ kệ món không chừa chỗ cho nút, để kệ về không co lại', async () => {
+    mocks.phase = 'guest';
+    mocks.list = [];
+    mocks.get.mockImplementation((path: string) => (path === '/group-buy' ? Promise.resolve(mocks.list) : new Promise(() => {})));
+    const c = await mount();
+    const items = Array.from(c.querySelectorAll('[data-testid="group-buy-starter-shelf-loading"] > div:last-child > div'));
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((el) => el.children.length === 1)).toBe(true);
+  });
+
+  it('khách chưa đăng nhập: nút "Tham gia" sang đăng nhập rồi quay lại, không gửi tham gia (kể cả nhóm joined)', async () => {
     mocks.phase = 'guest';
     mocks.list = [GROUP('a'), GROUP('b', { joined: true })];
     const c = await mount();
-    const buttons = Array.from(c.querySelectorAll('button')).filter((b) => b.textContent === 'Đăng nhập để tham gia');
+    const buttons = Array.from(c.querySelectorAll('button')).filter((b) => /^Tham gia mua chung/.test(b.textContent ?? ''));
     expect(buttons).toHaveLength(2);
     expect(buttons.every((b) => !b.disabled)).toBe(true);
     click(buttons[0]!);
@@ -308,7 +336,7 @@ describe('/mua-chung — tham gia', () => {
   it('khách mở link nhóm: quay lại đúng /mua-chung/:id sau đăng nhập', async () => {
     mocks.phase = 'guest';
     const c = await mount('g 1');
-    click(btn(c, 'Đăng nhập để tham gia')!);
+    click(btn(c, /^(Đăng nhập để tham gia|Tham gia mua chung)/)!);
     expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fmua-chung%2Fg%201');
   });
 });
@@ -737,7 +765,7 @@ describe('/mua-chung — khoá chạm đúp', () => {
     const g = gate<void>();
     mocks.retrySession.mockReturnValue(g.promise);
     const c = await mount();
-    const b = btn(c, 'Đăng nhập để tham gia')!;
+    const b = btn(c, /^Tham gia mua chung/)!;
     await tapTogether(b, b);
     expect(mocks.retrySession).toHaveBeenCalledTimes(1);
     g.resolve();

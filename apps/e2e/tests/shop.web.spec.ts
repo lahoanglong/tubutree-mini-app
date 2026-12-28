@@ -593,7 +593,8 @@ test.describe('Web: mua chung', () => {
     await page.goto('/mua-chung');
     await expect(page.getByRole('heading', { level: 1, name: 'Mua chung giá tốt' })).toBeVisible();
     await expect(page.getByText('2/5 người')).toBeVisible();
-    await page.getByRole('button', { name: 'Đăng nhập để tham gia' }).click();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Đăng nhập', exact: true })).toHaveCount(1);
+    await page.getByRole('button', { name: /Tham gia mua chung/ }).click();
     await page.waitForURL(/\/dang-nhap/);
     expect(new URL(page.url()).searchParams.get('returnTo')).toBe('/mua-chung');
     expect(api.callsTo('POST', '/group-buy/:id/join')).toHaveLength(0);

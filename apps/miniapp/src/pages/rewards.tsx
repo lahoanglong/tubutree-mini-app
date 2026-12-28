@@ -5,7 +5,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { Gift, Info, Leaf, Sprout, Ticket } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { RedeemRewardResultDTO, RewardCatalogDTO, RewardItemDTO } from '@tubutree/shared-types';
-import { previewAsCatalog } from '@tubutree/app-core/guest-preview';
+import { guestPreviewCopy, previewAsCatalog } from '@tubutree/app-core/guest-preview';
 import { loyaltyPreviewQuery } from '@tubutree/app-core/queries/loyalty';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import {
@@ -32,8 +32,10 @@ import { useAuthStore } from '../store/auth';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useCouponUse } from '../hooks/use-coupon-use';
 import { useIdempotencyKey } from '../hooks/use-idempotency-key';
-import { GuestHint, GuestLoginButton } from '../components/loyalty/guest-tiers';
-import { AuthGate } from '../components/ui/auth-gate';
+import { GuestLinkCard } from '../components/home/guest-link-card';
+import { AuthGate, useBlockedMessage } from '../components/ui/auth-gate';
+import { Chip } from '../components/ui/chip';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Badge } from '../components/ui/badge';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 import { Button } from '../components/ui/button';
@@ -42,7 +44,6 @@ import { ErrorState } from '../components/ui/empty-state';
 import { Icon } from '../components/ui/icon';
 import { ListRow } from '../components/ui/list-row';
 import { ProgressBar } from '../components/ui/progress-bar';
-import { SegmentedTabs } from '../components/ui/segmented-tabs';
 import { Skeleton } from '../components/ui/skeleton';
 import { Heading, Text } from '../components/ui/text';
 import { formatDate, formatNumber, formatPoints, formatVnd } from '../utils/format';
@@ -409,7 +410,7 @@ function RewardsBody() {
         </div>
       </BottomSheet>
       <ListRow icon={<Icon icon={Gift} tone="brand" />} title="Quà của tôi" trailing="chevron" onPress={() => navigate('/rewards/mine')} />
-      <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} />
+      <KindChips value={tab} onChange={setTab} />
       {showPhoneBanner && (
         <div ref={verifyBannerRef} data-testid="rewards-phone-verify-banner">
           <Card variant="outline">
@@ -460,21 +461,22 @@ function RewardsBody() {
 /** Khách chưa đăng nhập: xem được quà đổi bằng Điểm Xanh nhưng chưa đổi được. */
 function GuestRewards() {
   const q = useQuery(loyaltyPreviewQuery(coreHttp));
+  const blocked = useBlockedMessage();
+  const login = useAuthStore((s) => s.login);
   const [tab, setTab] = useTabParam(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const kinds: readonly string[] = REWARD_TABS.find((t) => t.key === tab)?.kinds ?? [];
   const shown = q.data ? q.data.rewards.filter((r) => kinds.includes(r.kind)) : [];
   const catalog = q.data ? previewAsCatalog(q.data) : null;
   return (
-    <div style={{ ...COLUMN, padding: 16, paddingBottom: 48, gap: 16 }}>
-      <GuestHint />
-      <GuestLoginButton />
+    <div style={{ paddingBottom: 48 }}>
+    <div style={{ ...COLUMN, padding: 16, paddingBottom: 0, gap: 16 }}>
       {q.isError && !q.data ? (
         <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />
       ) : !catalog ? (
         <Skeleton height={120} />
       ) : (
         <>
-          <SegmentedTabs value={tab} onChange={(k) => setTab(k as RewardTabKey)} items={REWARD_TABS.map((t) => ({ key: t.key, label: t.label }))} />
+          <KindChips value={tab} onChange={setTab} />
           {shown.length === 0 ? (
             <Text variant="body-sm" tone="secondary" as="div">Chưa có quà trong mục này</Text>
           ) : (
@@ -482,6 +484,21 @@ function GuestRewards() {
           )}
         </>
       )}
+    </div>
+    <GuestLinkCard title={fillCopy('rewards.guestTitle')} body={blocked ?? guestPreviewCopy.hint} cta={fillCopy('login.cta')} onLogin={login} />
+    </div>
+  );
+}
+
+/** Loại quà lọc bằng chip: Ưu đãi đã có một hàng tab ngay trên. */
+function KindChips({ value, onChange }: { value: RewardTabKey; onChange: (key: RewardTabKey) => void }) {
+  return (
+    <div role="group" aria-label="Loại quà" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-inline-sm)' }}>
+      {REWARD_TABS.map((t) => (
+        <Chip key={t.key} selected={t.key === value} onPress={() => onChange(t.key)}>
+          {t.label}
+        </Chip>
+      ))}
     </div>
   );
 }

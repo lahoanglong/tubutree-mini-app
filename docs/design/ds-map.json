@@ -175,8 +175,19 @@
       "name": "GuestLinkCard",
       "miniapp": "apps/miniapp/src/components/home/guest-link-card.tsx",
       "web": "apps/web/src/components/mini/guest-link-card.tsx",
+      "propsDiff": {
+        "miniOnly": [
+          "onLogin"
+        ],
+        "webOnly": [
+          "returnTo"
+        ],
+        "reason": "Mini đăng nhập tại chỗ (onLogin thay lệnh mặc định khi màn cần báo lỗi riêng); web là liên kết sang /dang-nhap nên cần đường quay về."
+      },
       "screens": [
-        "/offers"
+        "/offers",
+        "/group-buy",
+        "/game"
       ]
     },
     {
