@@ -585,7 +585,7 @@ test.describe('Web: mua chung', () => {
     api.get('/flash-sales/active', []);
   });
 
-  test('khách chưa đăng nhập: xem được danh sách, bấm Đăng nhập để tham gia sang đăng nhập kèm returnTo, không gửi tham gia', async ({ page, api }) => {
+  test('khách chưa đăng nhập: xem được danh sách, bấm Tham gia mua chung sang đăng nhập kèm returnTo, không gửi tham gia', async ({ page, api }) => {
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));
     api.get('/group-buy', [group('g1')]);
     // /dang-nhap lấy hotline từ cấu hình công khai; lời gọi này đôi khi xong trước khi ca kết thúc.

@@ -314,7 +314,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
               </section>
             )}
             {!invitedId && starters.length > 0 && (
-              <StarterShelf items={starters} hideAction={phase === 'guest'} startingIds={startingIds} onStart={startRoom} />
+              <StarterShelf items={starters} startingIds={startingIds} onStart={startRoom} />
             )}
           </div>
         ) : (
@@ -328,9 +328,9 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
             {!invitedId && (startersQ.isPending || starters.length > 0) && (
               <div className="mt-6">
                 {startersQ.isPending ? (
-                  <StarterShelfSkeleton hideAction={phase === 'guest'} />
+                  <StarterShelfSkeleton />
                 ) : (
-                  <StarterShelf items={starters} hideAction={phase === 'guest'} startingIds={startingIds} onStart={startRoom} />
+                  <StarterShelf items={starters} startingIds={startingIds} onStart={startRoom} />
                 )}
               </div>
             )}
@@ -379,7 +379,7 @@ function StarterShelfHead() {
 }
 
 /** Kệ mở nhóm đang tải (danh sách nhóm đã về rỗng, món bán chạy về sau): cùng khung, cùng đầu kệ và đủ ô như kệ thật. */
-function StarterShelfSkeleton({ hideAction }: { hideAction: boolean }) {
+function StarterShelfSkeleton() {
   return (
     <section aria-label="Mở nhóm Mua chung mới — Chọn món giá kho" aria-busy="true" data-testid="group-buy-starter-shelf-loading" className={STARTER_SHELF}>
       <StarterShelfHead />
@@ -393,7 +393,7 @@ function StarterShelfSkeleton({ hideAction }: { hideAction: boolean }) {
                 <Skeleton width="50%" height={12} />
               </div>
             </div>
-            {!hideAction && <Skeleton height={44} />}
+            <Skeleton height={44} />
           </div>
         ))}
       </div>
@@ -403,13 +403,10 @@ function StarterShelfSkeleton({ hideAction }: { hideAction: boolean }) {
 
 function StarterShelf({
   items,
-  hideAction,
   startingIds,
   onStart,
 }: {
   items: readonly ProductCard[];
-  /** Khách chưa đăng nhập: không nút trên từng món, lời mời đăng nhập là thẻ chung dưới kệ. */
-  hideAction: boolean;
   startingIds: readonly string[];
   onStart: (productId: string) => void;
 }) {
@@ -434,21 +431,19 @@ function StarterShelf({
                   </span>
                 </span>
               </Link>
-              {!hideAction && (
-                <button
-                  type="button"
-                  aria-busy={starting || undefined}
-                  aria-disabled={starting || undefined}
-                  aria-label={`Mở nhóm ngay cho ${p.name}`}
-                  onClick={() => {
-                    if (starting) return;
-                    onStart(p.id);
-                  }}
-                  className={`${ui.btnSecondary} w-full`}
-                >
-                  Mở nhóm ngay
-                </button>
-              )}
+              <button
+                type="button"
+                aria-busy={starting || undefined}
+                aria-disabled={starting || undefined}
+                aria-label={`Mở nhóm ngay cho ${p.name}`}
+                onClick={() => {
+                  if (starting) return;
+                  onStart(p.id);
+                }}
+                className={`${ui.btnSecondary} w-full`}
+              >
+                Mở nhóm ngay
+              </button>
             </article>
           );
         })}

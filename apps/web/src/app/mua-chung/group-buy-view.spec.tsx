@@ -292,7 +292,7 @@ describe('/mua-chung — tham gia', () => {
     await flush(3);
   });
 
-  it('khách chưa đăng nhập: cả màn một nút Đăng nhập (thẻ mời chung), món mở nhóm không kèm nút', async () => {
+  it('khách chưa đăng nhập: cả màn một nút Đăng nhập, món vẫn có "Mở nhóm ngay" và nhớ món đã chọn qua đăng nhập', async () => {
     mocks.phase = 'guest';
     mocks.list = [];
     mocks.get.mockImplementation(async (path: string) =>
@@ -304,20 +304,22 @@ describe('/mua-chung — tham gia', () => {
     await flush(4);
     const shelf = c.querySelector('[data-testid="group-buy-starter-shelf"]')!;
     expect(shelf.textContent).toContain('Món một');
-    expect(shelf.querySelectorAll('button')).toHaveLength(0);
     const logins = Array.from(c.querySelectorAll('a, button')).filter((e) => /Đăng nhập/.test(e.textContent ?? ''));
     expect(logins.map((e) => e.textContent)).toEqual(['Đăng nhập']);
     expect(logins[0]!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fmua-chung');
+    click(btn(c, /Mở nhóm ngay cho Món một/)!);
+    expect(mocks.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fmua-chung');
+    expect(mocks.post).not.toHaveBeenCalled();
   });
 
-  it('khách chưa đăng nhập: khung chờ kệ món không chừa chỗ cho nút, để kệ về không co lại', async () => {
+  it('khách chưa đăng nhập: khung chờ kệ món chừa chỗ cho nút như kệ thật', async () => {
     mocks.phase = 'guest';
     mocks.list = [];
     mocks.get.mockImplementation((path: string) => (path === '/group-buy' ? Promise.resolve(mocks.list) : new Promise(() => {})));
     const c = await mount();
     const items = Array.from(c.querySelectorAll('[data-testid="group-buy-starter-shelf-loading"] > div:last-child > div'));
     expect(items.length).toBeGreaterThan(0);
-    expect(items.every((el) => el.children.length === 1)).toBe(true);
+    expect(items.every((el) => el.children.length === 2)).toBe(true);
   });
 
   it('khách chưa đăng nhập: nút "Tham gia" sang đăng nhập rồi quay lại, không gửi tham gia (kể cả nhóm joined)', async () => {

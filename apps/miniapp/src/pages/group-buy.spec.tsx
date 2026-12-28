@@ -472,15 +472,6 @@ describe('GroupBuyPage — nhóm của mình và mời bạn (ENGAGE-9)', () => 
     await waitFor(() => expect(mocks.createGroupBuy).toHaveBeenCalledWith('p1'));
   });
 
-  it('đang khôi phục phiên (cả lúc đăng nhập từ thẻ mời): không bật ra nút trên từng món', async () => {
-    mocks.auth.status = 'loading';
-    mocks.listGroupBuys.mockResolvedValue([]);
-    mocks.fetchGroupBuyStarterProducts.mockResolvedValue([{ id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true }]);
-    renderPage();
-    expect(await screen.findByText('Món một')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mở nhóm ngay' })).toBeNull();
-  });
-
   it('thẻ mời chờ kệ món về rồi mới vẽ, không bị kệ đẩy xuống dưới ngón tay', async () => {
     mocks.auth.status = 'idle';
     mocks.listGroupBuys.mockResolvedValue([]);
@@ -1008,7 +999,7 @@ describe('GroupBuyPage — lối thoát nhanh vào Giỏ (W163)', () => {
 });
 
 describe('GroupBuyPage — kệ Mở nhóm Mua chung mới (W173)', () => {
-  it('khách chưa đăng nhập: cả màn một nút Đăng nhập (thẻ mời chung), món mở nhóm không kèm nút', async () => {
+  it('khách chưa đăng nhập: cả màn một nút Đăng nhập, mỗi món vẫn có "Mở nhóm ngay"', async () => {
     mocks.auth.status = 'idle';
     mocks.listGroupBuys.mockResolvedValue([]);
     mocks.fetchGroupBuyStarterProducts.mockResolvedValue([
@@ -1017,7 +1008,7 @@ describe('GroupBuyPage — kệ Mở nhóm Mua chung mới (W173)', () => {
     ]);
     renderPage();
     expect(await screen.findByText('Món hai')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Mở nhóm ngay/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Mở nhóm ngay' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: /Đăng nhập/ }).map((b) => b.textContent)).toEqual(['Đăng nhập']);
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     await waitFor(() => expect(mocks.login).toHaveBeenCalledTimes(1));
