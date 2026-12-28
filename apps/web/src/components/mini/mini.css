@@ -1073,6 +1073,7 @@
 .tubu-story-photo { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-media); background: var(--color-bg-media); }
 .tubu-story-photo > img { position: absolute; max-width: none; height: auto; }
 .tubu-story-photo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--color-media-outline); }
+.tubu-story-part-text { min-width: 0; }
 .tubu-story-part-title { margin: 0 0 var(--space-stack-xs); font-family: var(--font-ui); font-size: var(--type-title-sm-size); line-height: var(--type-title-sm-lh); font-weight: 700; }
 .tubu-story-part-body { margin: 0; color: var(--color-text-secondary); font-size: var(--type-body-md-size); line-height: var(--type-body-md-lh); text-wrap: pretty; }
 .tubu-story-product-name { margin: 0 0 var(--space-block); font-size: var(--type-body-md-size); line-height: var(--type-body-md-lh); font-weight: 600; }
