@@ -5,7 +5,7 @@
 export interface TileName {
   /** Phần tên trước dung tích. */
   head: string;
-  /** Dung tích hoặc quy cách, vd "3,8L", "16g x 10 Gói". */
+  /** Dung tích hoặc quy cách, vd "3,8L", "Hộp 12 gói". */
   size: string;
 }
 
@@ -15,6 +15,9 @@ const SIZE = new RegExp(String.raw`(?:${UNIT}(?:/${UNIT})*(?:\s?x\s?\d+(?:\s(?:g
 /** Vế đầu của một khoảng ("0.7-", "1.3kg - "). */
 const RANGE_START = /\d\s?(?:ml|lít|l|gr|g|kg)?\s*[-–~]\s*$/iu;
 
+/** Quy cách dài hơn ("70ml x 10 Chai") chiếm gần hết dòng hai của thẻ 112px, khách mất tên món. */
+const MAX_SIZE_CHARS = 10;
+
 /** Chỉ tách khi dung tích đứng cuối tên: phần sau nó không có trong bản rút gọn, mà "24 lon/thùng" hay "Cho bé" thì khách phải thấy. */
 export function tileName(rawName: string): TileName | null {
   // Tên bên Chợ Deli gõ dấu tổ hợp: không gộp thì "lít" không khớp.
@@ -23,7 +26,7 @@ export function tileName(rawName: string): TileName | null {
   if (!hit) return null;
   const before = name.slice(0, hit.index);
   const after = name.slice(hit.index + hit[0].length);
-  if (!/^[\s)]*$/.test(after) || RANGE_START.test(before)) return null;
+  if (hit[0].length > MAX_SIZE_CHARS || !/^[\s)]*$/.test(after) || RANGE_START.test(before)) return null;
   const head = before.replace(/[\s(–-]+$/, '');
   return head ? { head, size: hit[0] } : null;
 }

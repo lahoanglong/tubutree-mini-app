@@ -7,7 +7,6 @@ describe('tileName: tách dung tích để thẻ hẹp vẫn thấy', () => {
     ['Nước ngâm rửa thực phẩm Fuwa3e 3,8L', 'Nước ngâm rửa thực phẩm Fuwa3e', '3,8L'],
     ['Dầu bơ tươi PƠ LANG 30ml/10ml', 'Dầu bơ tươi PƠ LANG', '30ml/10ml'],
     ['Cà phê sầu riêng túi 20x20g', 'Cà phê sầu riêng túi', '20x20g'],
-    ['Cà Phê Sữa Dừa Hòa Tan KAFEDUA Le Plateau Thơm Béo 16g x 10 Gói', 'Cà Phê Sữa Dừa Hòa Tan KAFEDUA Le Plateau Thơm Béo', '16g x 10 Gói'],
     ['Mật hoa dừa tươi Organic Sokfarm (1 lít)', 'Mật hoa dừa tươi Organic Sokfarm', '1 lít'],
     ['Tẩy tế bào chết da mặt - Da sáng mịn, giảm bít tắc Visante 100gr', 'Tẩy tế bào chết da mặt - Da sáng mịn, giảm bít tắc Visante', '100gr'],
     ['Mật cô đặc Sokfarm - Hộp 12 gói', 'Mật cô đặc Sokfarm', 'Hộp 12 gói'],
@@ -24,6 +23,12 @@ describe('tileName: tách dung tích để thẻ hẹp vẫn thấy', () => {
 
   it('sau dung tích còn chữ (quy cách thùng, dòng cho bé): để nguyên, vì bản rút gọn sẽ giấu mất chữ đó', () => {
     for (const name of ['Bia Heineken 0.0 250ml, 24 lon/thùng (Thùng)', 'Bột Mì Táo Đỏ 500g, 20 gói/thùng (Thùng)', 'Đường hoa dừa Organic Sokfarm 160g- Cho bé', 'Mật hoa dừa tươi Organic Sokfarm 1 lít - Dòng thanh trùng']) {
+      expect(tileName(name), name).toBeNull();
+    }
+  });
+
+  it('quy cách dài hơn 10 ký tự: để nguyên, vì ở thẻ 112px nó chiếm hết dòng hai và đẩy mất tên', () => {
+    for (const name of ['Nước Đông Trùng Hạ Thảo HECTOR Lite Thanh Lọc Cơ Thể 70ml x 10 Chai', 'Cà Phê Sữa Dừa Hòa Tan KAFEDUA Le Plateau Thơm Béo 16g x 10 Gói']) {
       expect(tileName(name), name).toBeNull();
     }
   });
