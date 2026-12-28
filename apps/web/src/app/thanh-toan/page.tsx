@@ -1045,14 +1045,16 @@ export default function CheckoutPage() {
             aria-describedby={placeAttempted && !addressId ? 'checkout-address-error' : undefined}
             className={`${MINI_BAND} max-md:order-1 outline-none`}
           >
-            <h2 data-ds="checkout-block-title" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Địa chỉ giao hàng</h2>
-            {addrQ.isError && (
-              <p className={`mt-2 ${ui.error}`}>
-                Không tải được danh sách địa chỉ.{' '}
-                <InlineRetry onRetry={() => addrQ.refetch()} />
-              </p>
-            )}
             <AddressPicker
+              heading={<h2 data-ds="checkout-block-title" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Địa chỉ giao hàng</h2>}
+              notice={
+                addrQ.isError && (
+                  <p className={`mt-2 ${ui.error}`}>
+                    Không tải được danh sách địa chỉ.{' '}
+                    <InlineRetry onRetry={() => addrQ.refetch()} />
+                  </p>
+                )
+              }
               addresses={addrQ.data ?? []}
               selectedId={addressId}
               quoteOutdated={addressOutdated}
