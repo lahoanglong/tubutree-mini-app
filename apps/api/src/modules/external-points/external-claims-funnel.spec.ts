@@ -46,9 +46,11 @@ describe('loadExternalClaimFunnel', () => {
   it('ánh xạ bigint sang số và dựng đúng DTO', async () => {
     const prisma = fakePrisma({
       submissions: [{ total: 12n, scan: 7n, typed: 4n }],
-      created: [{ matched: 6n, pending_claims: 3n, pending_points: 4500n, phone_review: 1n, no_phone_review: 5n, no_phone_waiting: 2n, weak_review: 4n, weak_waiting: 1n }],
+      created: [{ matched: 6n, pending_claims: 3n, pending_points: 4500n, phone_review: 1n, no_phone_review: 5n, no_phone_waiting: 2n, weak_review: 4n, weak_waiting: 1n, goods_review: 6n, goods_waiting: 2n }],
       credited: [{ credited_claims: 4n, credited_points: 9000n, credited_users: 3n, conv_users: 2n, conv_orders: 5n, conv_gmv: 3_250_000_000n }],
-      attempts: [{ unmatched: 3n, phone_rejected: 2n }],
+      attempts: [
+        { unmatched: 3n, phone_rejected: 2n, people_total: 9n, people_credited: 3n, people_waiting: 2n, rejections: [{ result: 'REJECTED_PHONE_MISMATCH', count: 2 }] },
+      ],
     });
     const out = await loadExternalClaimFunnel(prisma, '30d', NOW);
     expect(out).toEqual<ExternalClaimFunnel>({
@@ -60,6 +62,9 @@ describe('loadExternalClaimFunnel', () => {
       phoneMismatch: { rejected: 2, review: 1 },
       noPhoneReview: { review: 5, waiting: 2 },
       weakConfirm: { review: 4, waiting: 1 },
+      goodsPending: { review: 6, waiting: 2 },
+      people: { total: 9, credited: 3, waiting: 2, none: 4 },
+      rejections: [{ result: 'REJECTED_PHONE_MISMATCH', count: 2 }],
       unmatched: 3,
       pending: { claims: 3, points: 4500 },
       credited: { claims: 4, points: 9000, users: 3 },
@@ -80,6 +85,9 @@ describe('loadExternalClaimFunnel', () => {
     expect(out.unmatched).toBe(0);
     expect(out.noPhoneReview).toEqual({ review: 0, waiting: 0 });
     expect(out.weakConfirm).toEqual({ review: 0, waiting: 0 });
+    expect(out.goodsPending).toEqual({ review: 0, waiting: 0 });
+    expect(out.people).toEqual({ total: 0, credited: 0, waiting: 0, none: 0 });
+    expect(out.rejections).toEqual([]);
     expect(Number.isFinite(out.converted.rate)).toBe(true);
   });
 
@@ -96,7 +104,8 @@ describe('loadExternalClaimFunnel', () => {
     const text = calls.map(([strings]) => strings.join('?')).join('\n');
     const values = calls.flatMap(([, ...v]) => v);
     expect(text).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
-    expect(text.match(/c\.kind = 'SCAN'/g)).toHaveLength(2);
+    expect(text.match(/c\.kind = 'SCAN'/g)).toHaveLength(3);
+    expect(text).toContain("att.result <> 'STAFF_TEST'");
     expect(text).toContain("o.type = 'RETAIL'");
     expect(text).toContain("o.platform IN ('miniapp', 'web')");
     expect(text).toContain('"mergedIntoId"');

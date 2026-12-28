@@ -16,7 +16,7 @@ import { recordExtClaimEvent } from './external-claim-events';
 import { advisoryUserLock } from './external-claim.service';
 import { lockOrderThenClaim } from './external-claim-status';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
-import { PHONE_CONFIRMED_NOTE, settlePoints } from './external-claim.rules';
+import { GOODS_PENDING_REVIEW_REASON, PHONE_CONFIRMED_NOTE, settlePoints } from './external-claim.rules';
 import { claimPoints, maskClaimCode } from './external-points-rate';
 import { orderPhoneMatch } from './order-phone-match';
 
@@ -157,7 +157,7 @@ export async function releaseClaim(
     let reviewReason: string | null = null;
     if (!user) reviewReason = 'Tài khoản không còn';
     else if (user.isBlocked) reviewReason = 'Tài khoản đang bị khoá';
-    else if (points === null || points <= 0) reviewReason = 'Chưa tính được tiền hàng của đơn';
+    else if (points === null || points <= 0) reviewReason = GOODS_PENDING_REVIEW_REASON;
     else if (chat && row.decidedById === null && (row.orderPhone ?? order.phone) !== null && user.phone !== (row.orderPhone ?? order.phone)) reviewReason = 'SĐT thành viên không còn khớp SĐT trên đơn';
     // Đơn sàn (W42): khớp lúc gửi mã nhưng thành viên đổi SĐT Zalo trước lúc cộng. Claim đã có người duyệt (gắn tay khi lệch) thì thôi, claim
     // khách đã xác nhận 4 số cuối SĐT người nhận (W46) cũng thôi: SĐT tài khoản vốn khác SĐT trên đơn từ lúc gửi.

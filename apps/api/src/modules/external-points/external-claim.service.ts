@@ -20,6 +20,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled, type ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
+import { repriceClaim } from './external-claim-reprice';
 import { lockOrderThenClaim } from './external-claim-status';
 import { advisoryPhoneLock } from './external-chat.claim';
 import { ExternalClaimLookupService } from './external-claim-lookup.service';
@@ -38,7 +39,9 @@ import {
   CONTEST_REVIEW_REASON,
   CONTESTED_RESULT,
   PHONE_CONTEST_MAX_DIGITS,
+  GOODS_PENDING_REVIEW_REASON,
   phoneRetryableReason,
+  waitsForGoodsOnly,
   type ClaimDecision,
   type ClaimFacts,
 } from './external-claim.rules';
@@ -62,6 +65,11 @@ export const REVIEW_NOTICE_FLAG = 'notify.review_notice_enabled';
 const DAY_MS = 864e5;
 export const UNMATCHED_RETRY_DAYS = UNMATCHED_RETRY_DAYS_FOR_ATTENTION;
 const REMATCH_BATCH = 50;
+/** Số claim thiếu tiền hàng được hỏi lại Pancake mỗi lượt cron, và tuổi tối đa còn hỏi: quá tuổi này là việc của nhân viên. */
+const GOODS_REFETCH_BATCH = 20;
+const GOODS_REFETCH_DAYS = 60;
+const REPRICE_BATCH = 50;
+const GOODS_PENDING_MESSAGE = 'Tubu Tree đã nhận mã. Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu Tree tự tính điểm, bạn không cần quét lại.';
 
 type Tx = Prisma.TransactionClient;
 
@@ -175,6 +183,8 @@ export interface CreatedClaim {
   cycleAt: Date;
   /** W46: claim tạo nhờ khách nhập đúng 4 số cuối SĐT người nhận. */
   phoneConfirmed?: true;
+  /** Claim REVIEW chỉ còn chờ tiền hàng của đơn: hệ thống tự tính lại. */
+  goodsPending?: true;
 }
 
 export type Persisted =
@@ -257,6 +267,7 @@ export interface OwnClaim {
   channel: string | null;
   maskedCode: string;
   expectedCreditAt: Date | null;
+  goodsPending?: true;
 }
 
 /** Tìm đơn ngoài theo mã đã chuẩn hoá: mã vận đơn hoặc mã đơn sàn. Đơn sàn thắng khi một mã khớp nhiều dòng. */
@@ -541,9 +552,11 @@ export class ExternalClaimService {
     const message =
       o.state === 'CREDITED'
         ? 'Mã này đã được tích điểm cho bạn rồi.'
-        : review
-          ? 'Mã này đang được nhân viên Tubu Tree kiểm tra. Bạn không cần gửi lại.'
-          : 'Mã này bạn đã gửi rồi, điểm đang chờ cộng.';
+        : o.goodsPending
+          ? GOODS_PENDING_MESSAGE
+          : review
+            ? 'Mã này đang được nhân viên Tubu Tree kiểm tra. Bạn không cần gửi lại.'
+            : 'Mã này bạn đã gửi rồi, điểm đang chờ cộng.';
     return {
       status: review ? 'REVIEW' : 'CLAIMED',
       claimId: o.claimId,
@@ -552,6 +565,7 @@ export class ExternalClaimService {
       points: !review && o.points > 0 ? o.points : null,
       expectedCreditAt: o.expectedCreditAt?.toISOString() ?? null,
       message,
+      ...(o.goodsPending ? { goodsPending: true as const } : {}),
     };
   }
 
@@ -593,6 +607,7 @@ export class ExternalClaimService {
         creditedAt: r.creditedAt?.toISOString() ?? null,
         holdUntil: r.holdUntil?.toISOString() ?? null,
         createdAt: r.createdAt.toISOString(),
+        ...(waitsForGoodsOnly(r) ? { goodsPending: true as const } : {}),
         ...(reviewPhoneRetryable(r, o) ? { phoneRetry: true as const } : {}),
       };
     });
@@ -1004,7 +1019,7 @@ export class ExternalClaimService {
       return { kind: 'REJECT', code: decision.code };
     }
     if (decision.kind === 'OWN_CLAIM') {
-      const own = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { points: true, releaseAt: true } });
+      const own = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { points: true, releaseAt: true, state: true, reviewReason: true, decidedById: true } });
       if (a.attemptId) {
         await tx.externalClaimAttempt.updateMany({
           where: { id: a.attemptId, resolvedAt: null },
@@ -1013,7 +1028,15 @@ export class ExternalClaimService {
       }
       return {
         kind: 'OWN',
-        own: { claimId: decision.claimId, state: decision.state, points: own.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: own.releaseAt },
+        own: {
+          claimId: decision.claimId,
+          state: decision.state,
+          points: own.points,
+          channel: order?.channel ?? null,
+          maskedCode: maskClaimCode(code),
+          expectedCreditAt: own.releaseAt,
+          ...(waitsForGoodsOnly(own) ? { goodsPending: true as const } : {}),
+        },
       };
     }
     if (decision.kind === 'ADOPT_CLAIM') {
@@ -1151,6 +1174,7 @@ export class ExternalClaimService {
         expectedCreditAt: releaseAt,
         cycleAt: now,
         ...(phoneConfirmed ? { phoneConfirmed: true as const } : {}),
+        ...(waitsForGoodsOnly(data) ? { goodsPending: true as const } : {}),
       },
     };
   }
@@ -1164,9 +1188,12 @@ export class ExternalClaimService {
       maskedCode: c.maskedCode,
       points: !review && c.points > 0 ? c.points : null,
       expectedCreditAt: c.expectedCreditAt?.toISOString() ?? null,
-      message: review
-        ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`
-        : `Đã ghi nhận ${formatPoints(c.points)} Điểm Xanh chờ cộng. Điểm được cộng sau khi đơn giao thành công ${cfg.pendingDays} ngày.`,
+      ...(c.goodsPending ? { goodsPending: true as const } : {}),
+      message: c.goodsPending
+        ? GOODS_PENDING_MESSAGE
+        : review
+          ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`
+          : `Đã ghi nhận ${formatPoints(c.points)} Điểm Xanh chờ cộng. Điểm được cộng sau khi đơn giao thành công ${cfg.pendingDays} ngày.`,
     };
   }
 
@@ -1218,6 +1245,55 @@ export class ExternalClaimService {
       }
     }
     return { matched, resolved };
+  }
+
+  /**
+   * Cron 30 phút: claim REVIEW vì đơn thiếu tiền hàng. Đơn vẫn thiếu thì hỏi lại Pancake (nạp lại cũng tính lại tiền hàng theo công thức hiện hành); đơn
+   * đã có thì xét lại claim. Chỉ đổi claim, không ghi sổ điểm: điểm vẫn chỉ cộng qua `releaseClaim`.
+   */
+  async repriceGoodsPending(now: Date = new Date()): Promise<{ pending: number; review: number }> {
+    const cfg = await loadClaimConfig(this.config);
+    if (!cfg.enabled) return { pending: 0, review: 0 };
+    const waiting: Prisma.ExternalPointsClaimWhereInput = { kind: 'SCAN', state: 'REVIEW', decidedById: null, reviewReason: { contains: GOODS_PENDING_REVIEW_REASON } };
+    const missing = await this.prisma.externalPointsClaim.findMany({
+      where: { ...waiting, createdAt: { gte: new Date(now.getTime() - GOODS_REFETCH_DAYS * DAY_MS) }, externalOrder: { goodsValue: null } },
+      orderBy: { createdAt: 'desc' },
+      take: GOODS_REFETCH_BATCH,
+      select: { claimedCode: true, externalOrder: { select: { trackingCode: true } } },
+    });
+    for (const m of missing) {
+      const code = m.claimedCode ?? normalizeTrackingCode(m.externalOrder.trackingCode);
+      if (code) await this.lookup.lookupAndIngest(code, now);
+    }
+    const ready = await this.prisma.externalPointsClaim.findMany({
+      where: { ...waiting, externalOrder: { goodsValue: { not: null }, status: { notIn: ['CANCELLED', 'RETURNED', 'DELETED'] } } },
+      orderBy: { createdAt: 'asc' },
+      take: REPRICE_BATCH,
+      select: { id: true },
+    });
+    let pending = 0;
+    let review = 0;
+    for (const { id } of ready) {
+      try {
+        const out = await repriceClaim(this.prisma, id, cfg, {
+          guestOwnerId: (tx, phone) => this.guestOwnerId(tx, phone),
+          guestPhoneIsStaff: (tx, phone) => this.guestPhoneIsStaff(tx, phone),
+        });
+        if (!out) continue;
+        if (out.created.state === 'REVIEW') {
+          review++;
+          continue;
+        }
+        pending++;
+        // Đã tới hạn thì lượt cộng ngay sau đây gửi tin "đã cộng": không gửi thêm tin "chờ cộng".
+        if (out.created.expectedCreditAt && out.created.expectedCreditAt <= now) continue;
+        if (out.userId) await this.notifyPending(out.userId, out.created);
+        else if (out.guestPhone) await this.notifyGuestClaim(out.guestPhone, null, out.created);
+      } catch (err) {
+        this.logger.error(`reprice claim=${id} lỗi: ${safeErrorText(err)}`);
+      }
+    }
+    return { pending, review };
   }
 
   private async rematchOne(attemptId: string, cfg: ClaimConfig, now: Date): Promise<'NONE' | 'MATCHED' | 'RESOLVED'> {

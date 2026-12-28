@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getExternalClaimFunnel, type ExternalClaimFunnelPeriod } from '@/lib/admin-client';
-import { groupThousands, WEAK_CONFIRM_HINT, WEAK_CONFIRM_LABEL } from '@/lib/external-claims';
+import { groupThousands, rejectionLabel, WEAK_CONFIRM_HINT, WEAK_CONFIRM_LABEL } from '@/lib/external-claims';
 import { formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
 import { BTN_LINK, DlRow, LoadError, chipClass } from './ui';
@@ -63,6 +63,25 @@ export function ExternalClaimsFunnelCard({ onShowWeak }: { onShowWeak?: () => vo
       ) : (
         <>
           <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-sm text-stone-800 sm:grid-cols-2">
+            {f.people && (
+              <DlRow label="Khách gửi mã" className="sm:col-span-2">
+                <span data-funnel-people>
+                  {n(f.people.total)} ({n(f.people.credited)} đã có điểm, {n(f.people.waiting)} đang chờ, {n(f.people.none)} chưa được nhận)
+                </span>
+              </DlRow>
+            )}
+            {f.rejections && f.rejections.length > 0 && (
+              <DlRow label="Lượt không được nhận" className="sm:col-span-2">
+                <span data-funnel-rejections>{f.rejections.map((r) => `${rejectionLabel(r.result)} ${n(r.count)}`).join('; ')}</span>
+              </DlRow>
+            )}
+            {f.goodsPending && (
+              <DlRow label="Đơn chưa có tiền hàng (tự tính lại mỗi 30 phút)" className="sm:col-span-2">
+                <span data-funnel-goods>
+                  {n(f.goodsPending.review)} yêu cầu phải chờ, {n(f.goodsPending.waiting)} còn đang chờ
+                </span>
+              </DlRow>
+            )}
             <DlRow label="Lượt gửi mã">
               {n(f.submissions.total)} (quét {n(f.submissions.scan)}, gõ tay {n(f.submissions.typed)})
             </DlRow>

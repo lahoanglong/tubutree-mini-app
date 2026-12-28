@@ -52,6 +52,25 @@ export const ATTEMPT_RESULT_LABEL: Record<string, string> = {
   REJECTED_PHONE_CONFIRM_WRONG: 'nhập sai 4 số cuối SĐT người nhận',
 };
 
+/** Lý do một lượt gửi mã không được nhận, viết ngắn cho bảng số liệu (mã `external_claim_attempts.result`). */
+const REJECTION_LABEL: Record<string, string> = {
+  REJECTED_PHONE_CONFIRM_REQUIRED: 'chưa nhập SĐT người nhận',
+  REJECTED_PHONE_CONFIRM_WRONG: 'nhập sai SĐT người nhận',
+  REJECTED_PHONE_CONFIRM_LOCKED: 'nhập sai SĐT 3 lần, khoá 24 giờ',
+  REJECTED_PHONE_MISMATCH: 'SĐT không khớp đơn',
+  REJECTED_NOT_ELIGIBLE_USER: 'SĐT tự nhập, đơn không đủ căn cứ',
+  REJECTED_ALREADY_CLAIMED: 'mã đã được tích',
+  REJECTED_APP_ORDER: 'đơn đặt trong app',
+  REJECTED_CHAT_ORDER: 'đơn đặt qua chat',
+  REJECTED_TOO_OLD: 'đơn quá cũ',
+  REJECTED_BEFORE_SINCE: 'đơn trước ngày mở chương trình',
+  REJECTED_CLOSED: 'đơn đã huỷ hoặc hoàn',
+  REJECTED_DAILY_MAX: 'quá số đơn trong ngày',
+  REJECTED_MONTHLY_CAP: 'quá trần điểm tháng',
+  REJECTED_ZERO_POINTS: 'đơn quá nhỏ, 0 điểm',
+};
+export const rejectionLabel = (result: string): string => REJECTION_LABEL[result] ?? 'lý do khác';
+
 export interface ClaimActions {
   approve: boolean;
   void: boolean;
@@ -130,6 +149,7 @@ export const EVENT_ACTION_LABEL: Record<string, string> = {
   CLAIM_CREATED: 'Khách gửi mã, tạo yêu cầu',
   ATTACH: 'Gắn đơn cho lần gửi mã',
   TO_REVIEW: 'Đưa vào chờ duyệt',
+  REPRICE: 'Đơn đã có tiền hàng, tính lại điểm',
   APPROVE: 'Duyệt',
   VOID: 'Huỷ',
   VOID_REOPEN: 'Huỷ và mở lại mã',

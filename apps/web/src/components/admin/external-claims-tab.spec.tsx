@@ -744,6 +744,9 @@ describe('ExternalClaimsTab: phễu, cài đặt và thẻ in mã QR (W43)', () 
       expect(r.container.querySelectorAll('h2')).toHaveLength(1);
       expect(card.textContent).toContain('Lượt gửi mã: 1.250 (quét 900, gõ tay 300)');
       expect(card.querySelector('[data-funnel-no-phone]')!.textContent).toBe('31 yêu cầu phải duyệt, 9 còn đang chờ');
+      expect(card.querySelector('[data-funnel-people]')!.textContent).toBe('700 (480 đã có điểm, 120 đang chờ, 100 chưa được nhận)');
+      expect(card.querySelector('[data-funnel-rejections]')!.textContent).toBe('nhập sai SĐT người nhận 40; đơn quá cũ 11');
+      expect(card.querySelector('[data-funnel-goods]')!.textContent).toBe('6 yêu cầu phải chờ, 2 còn đang chờ');
       expect(card.textContent).toContain('Quay lại mua trên Mini App hoặc web: 96 khách (20,0% số khách đã cộng điểm), 130 đơn');
       expect(dlProblems(card)).toEqual([]);
       expect(m.calls.some((c) => c.url.includes('/admin/external-claims/funnel?period=30d'))).toBe(true);

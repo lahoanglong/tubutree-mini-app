@@ -10,7 +10,10 @@ jest.mock('./external-claim-release', () => ({ releaseDueClaims: jest.fn(async (
  */
 function setup(over: { rematch?: jest.Mock; sweep?: jest.Mock; poll?: jest.Mock } = {}) {
   const order: string[] = [];
-  const claims = { rematchUnmatched: over.rematch ?? jest.fn(async () => { order.push('rematch'); return { matched: 0, resolved: 0 }; }) };
+  const claims = {
+    rematchUnmatched: over.rematch ?? jest.fn(async () => { order.push('rematch'); return { matched: 0, resolved: 0 }; }),
+    repriceGoodsPending: jest.fn(async () => { order.push('reprice'); return { pending: 0, review: 0 }; }),
+  };
   const chat = { sweep: over.sweep ?? jest.fn(async () => { order.push('sweep'); return { linked: 0, created: 0, lapsed: 0 }; }) };
   const poll = { pollOnce: over.poll ?? jest.fn(async () => undefined) };
   const loyalty = { recalcTier: jest.fn(async () => undefined) };
@@ -25,10 +28,10 @@ function setup(over: { rematch?: jest.Mock; sweep?: jest.Mock; poll?: jest.Mock 
 beforeEach(() => jest.clearAllMocks());
 
 describe('everyThirtyMinutes', () => {
-  it('chạy đúng thứ tự: ghép lại mã chưa thấy đơn, quét đơn chat, rồi cộng claim tới hạn', async () => {
+  it('chạy đúng thứ tự: ghép lại mã chưa thấy đơn, tính lại claim chờ tiền hàng, quét đơn chat, rồi cộng claim tới hạn', async () => {
     const t = setup();
     await t.cron.everyThirtyMinutes();
-    expect(t.order).toEqual(['rematch', 'sweep', 'release']);
+    expect(t.order).toEqual(['rematch', 'reprice', 'sweep', 'release']);
   });
 
   it('cộng điểm nhận đúng phụ thuộc (prisma, cấu hình, thông báo), giờ hiện tại và hàm tính lại hạng của chính LoyaltyService', async () => {

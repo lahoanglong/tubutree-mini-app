@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { ExternalClaimFunnel, ExternalClaimFunnelPeriod } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { GMV_ORDER_SQL } from '../admin/admin-revenue';
-import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_MARK, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { GOODS_PENDING_REVIEW_REASON, NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_MARK, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 
 export const FUNNEL_PERIODS = ['7d', '30d', '90d'] as const satisfies readonly ExternalClaimFunnelPeriod[];
 
@@ -42,6 +42,8 @@ interface CreatedRow {
   no_phone_waiting: Count;
   weak_review: Count;
   weak_waiting: Count;
+  goods_review: Count;
+  goods_waiting: Count;
 }
 
 interface CreditedRow {
@@ -56,6 +58,10 @@ interface CreditedRow {
 interface AttemptRow {
   unmatched: Count;
   phone_rejected: Count;
+  people_total: Count;
+  people_credited: Count;
+  people_waiting: Count;
+  rejections: { result: string; count: number }[] | null;
 }
 
 /**
@@ -133,7 +139,19 @@ export async function loadExternalClaimFunnel(
              ) AS weak_review,
              count(*) FILTER (
                WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_MARK}) > 0
-             ) AS weak_waiting
+             ) AS weak_waiting,
+             count(*) FILTER (
+               WHERE strpos(COALESCE(c."reviewReason", ''), ${GOODS_PENDING_REVIEW_REASON}) > 0
+                  OR EXISTS (
+                    SELECT 1 FROM "external_claim_events" ev
+                     WHERE ev."claimId" = c.id
+                       AND ev."toState" = 'REVIEW'
+                       AND strpos(COALESCE(ev.note, ''), ${GOODS_PENDING_REVIEW_REASON}) > 0
+                  )
+             ) AS goods_review,
+             count(*) FILTER (
+               WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${GOODS_PENDING_REVIEW_REASON}) > 0
+             ) AS goods_waiting
         FROM "external_points_claims" c
        WHERE c.kind = 'SCAN'
          AND c."createdAt" >= ${f}::timestamp
@@ -172,7 +190,7 @@ export async function loadExternalClaimFunnel(
              (SELECT COALESCE(sum(total), 0) FROM conv) AS conv_gmv`,
     prisma.$queryRaw<AttemptRow[]>`
       WITH att AS (
-        SELECT a.code, a.result, a."externalOrderId"
+        SELECT a.code, a.result, a."externalOrderId", a."userId"
           FROM "external_claim_attempts" a
          WHERE a."createdAt" >= ${f}::timestamp
            AND a."createdAt" < ${t}::timestamp
@@ -182,9 +200,26 @@ export async function loadExternalClaimFunnel(
          GROUP BY att.code
         HAVING bool_or(att.result IN ('UNMATCHED', 'NOT_FOUND') AND att."externalOrderId" IS NULL)
            AND NOT bool_or(att.result = 'MATCHED' OR att."externalOrderId" IS NOT NULL)
+      ), people AS (
+        SELECT s.sid,
+               COALESCE(bool_or(c.state = 'CREDITED'), false) AS credited,
+               COALESCE(bool_or(c.state IN ('PENDING', 'REVIEW', 'HELD_NO_MEMBER')), false) AS waiting
+          FROM (SELECT DISTINCT att."userId" AS sid FROM att WHERE att.result <> 'STAFF_TEST') s
+          LEFT JOIN "external_points_claims" c
+            ON c.kind = 'SCAN'
+           AND c."createdAt" >= ${f}::timestamp
+           AND c."createdAt" < ${t}::timestamp
+           AND (c."userId" = s.sid OR (s.sid LIKE 'guest:%' AND c."orderPhone" = substr(s.sid, 7)))
+         GROUP BY s.sid
+      ), rejected AS (
+        SELECT att.result, count(*)::int AS count FROM att WHERE starts_with(att.result, 'REJECTED_') GROUP BY att.result
       )
       SELECT (SELECT count(*) FROM codes) AS unmatched,
-             (SELECT count(*) FROM att WHERE att.result = 'REJECTED_PHONE_MISMATCH') AS phone_rejected`,
+             (SELECT count(*) FROM att WHERE att.result = 'REJECTED_PHONE_MISMATCH') AS phone_rejected,
+             (SELECT count(*) FROM people) AS people_total,
+             (SELECT count(*) FROM people p WHERE p.credited) AS people_credited,
+             (SELECT count(*) FROM people p WHERE p.waiting AND NOT p.credited) AS people_waiting,
+             (SELECT json_agg(json_build_object('result', r.result, 'count', r.count) ORDER BY r.count DESC, r.result) FROM rejected r) AS rejections`,
   ]);
 
   const s = submissions[0];
@@ -192,6 +227,9 @@ export async function loadExternalClaimFunnel(
   const k = credited[0];
   const creditedUsers = num(k?.credited_users);
   const convUsers = num(k?.conv_users);
+  const people = num(attempts[0]?.people_total);
+  const peopleCredited = num(attempts[0]?.people_credited);
+  const peopleWaiting = num(attempts[0]?.people_waiting);
   return {
     period,
     from: from.toISOString(),
@@ -201,6 +239,9 @@ export async function loadExternalClaimFunnel(
     phoneMismatch: { rejected: num(attempts[0]?.phone_rejected), review: num(c?.phone_review) },
     noPhoneReview: { review: num(c?.no_phone_review), waiting: num(c?.no_phone_waiting) },
     weakConfirm: { review: num(c?.weak_review), waiting: num(c?.weak_waiting) },
+    goodsPending: { review: num(c?.goods_review), waiting: num(c?.goods_waiting) },
+    people: { total: people, credited: peopleCredited, waiting: peopleWaiting, none: people - peopleCredited - peopleWaiting },
+    rejections: attempts[0]?.rejections ?? [],
     unmatched: num(attempts[0]?.unmatched),
     pending: { claims: num(c?.pending_claims), points: num(c?.pending_points) },
     credited: { claims: num(k?.credited_claims), points: num(k?.credited_points), users: creditedUsers },

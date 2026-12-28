@@ -5,6 +5,14 @@ import type { OrderPhoneMatch } from './order-phone-match';
 
 const DAY_MS = 864e5;
 export const NOT_FOUND_LOCK_THRESHOLD = 5;
+/** Đơn chưa có tiền hàng để tính điểm. Lý do tạm: `evaluateReprice` gỡ nó khi đơn có tiền hàng. */
+export const GOODS_PENDING_REVIEW_REASON = 'Chưa tính được tiền hàng của đơn';
+export const REOPENED_REVIEW_REASON = 'Mã được nhân viên mở lại, cần người khác duyệt';
+export const STAFF_MEMBER_REVIEW_REASON = 'Thành viên là nhân viên Tubu Tree, cần người khác duyệt';
+export const PARTIAL_RETURN_REVIEW_REASON = 'Đơn đã hoàn một phần trên sàn, cần nhân viên kiểm';
+export const ABOVE_LIMIT_REVIEW_REASON = 'Giá trị đơn vượt ngưỡng tự duyệt';
+export const ZERO_POINTS_REVIEW_REASON = 'Giá trị đơn quá nhỏ, quy ra 0 điểm';
+export const MONTHLY_CAP_REVIEW_REASON = 'Tính lại điểm thì vượt trần điểm tháng của khách, cần nhân viên kiểm';
 /** Đơn sàn không có SĐT (đầy đủ hay che đủ số) để đối chiếu tự động: người kiểm xem đơn trước khi cộng. */
 export const NO_PHONE_REVIEW_REASON = 'Đơn sàn không có thông tin SĐT để đối chiếu tự động';
 export const PHONE_MISMATCH_REVIEW_REASON = 'SĐT trên đơn sàn không khớp SĐT thành viên';
@@ -237,11 +245,11 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (points !== null && f.monthPoints + points > f.cfg.monthlyPointsCap) return reject('MONTHLY_CAP');
 
   let reviewReason: string | null = null;
-  if (points === null) reviewReason = 'Chưa tính được tiền hàng của đơn';
-  else if (f.claim?.reopenable) reviewReason = 'Mã được nhân viên mở lại, cần người khác duyệt';
-  else if (f.userIsStaff) reviewReason = 'Thành viên là nhân viên Tubu Tree, cần người khác duyệt';
-  else if (order.status === 'PARTIAL_RETURN') reviewReason = 'Đơn đã hoàn một phần trên sàn, cần nhân viên kiểm';
-  else if ((order.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reviewReason = 'Giá trị đơn vượt ngưỡng tự duyệt';
+  if (points === null) reviewReason = GOODS_PENDING_REVIEW_REASON;
+  else if (f.claim?.reopenable) reviewReason = REOPENED_REVIEW_REASON;
+  else if (f.userIsStaff) reviewReason = STAFF_MEMBER_REVIEW_REASON;
+  else if (order.status === 'PARTIAL_RETURN') reviewReason = PARTIAL_RETURN_REVIEW_REASON;
+  else if ((order.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reviewReason = ABOVE_LIMIT_REVIEW_REASON;
   else if (order.phoneMatch === 'NO_DATA') reviewReason = NO_PHONE_REVIEW_REASON;
   // Chỉ claim của chính khách (mã được mở lại) qua được tới đây khi SĐT lệch: người duyệt phải thấy lý do lệch, vì duyệt xong thì lúc
   // cộng không kiểm lại SĐT.
@@ -271,6 +279,53 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
 }
 
 export const ADOPTED_UNVERIFIED_REVIEW_REASON = 'Yêu cầu đã duyệt lúc khách chưa đăng nhập, nay về tài khoản có SĐT chưa xác minh, cần duyệt lại';
+
+const reasonParts = (reason: string | null): string[] => (reason ?? '').split('; ').map((p) => p.trim()).filter(Boolean);
+
+/** Claim REVIEW chỉ còn chờ tiền hàng của đơn: hệ thống tự gỡ (`evaluateReprice`), khách không phải chờ nhân viên. */
+export function waitsForGoodsOnly(c: { state: string; reviewReason: string | null; decidedById: string | null }): boolean {
+  const parts = reasonParts(c.reviewReason);
+  return c.state === 'REVIEW' && c.decidedById === null && parts.length > 0 && parts.every((p) => p === GOODS_PENDING_REVIEW_REASON);
+}
+
+/**
+ * Claim vào REVIEW vì thiếu tiền hàng, nay đơn đã có tiền hàng. Lúc gửi mã, lý do thiếu tiền hàng che các luật đứng sau nó (mã mở lại, nhân viên, hoàn
+ * một phần, ngưỡng, đơn không có SĐT) và trần tháng, nên xét lại đủ. Lý do khác đã ghi (SĐT, tranh chấp) giữ nguyên cho người kiểm.
+ * null = không phải claim chờ tiền hàng, hoặc đơn vẫn chưa có tiền hàng.
+ */
+export function evaluateReprice(f: {
+  reviewReason: string | null;
+  goodsValue: number | null;
+  ratePct: number;
+  orderStatus: string;
+  phoneMatch: OrderPhoneMatch;
+  phoneVisibleDigits: number;
+  reopened: boolean;
+  userIsStaff: boolean;
+  /** Điểm các claim khác của khách trong tháng tạo claim này. */
+  otherMonthPoints: number;
+  cfg: Pick<ClaimConfig, 'reviewAboveVnd' | 'monthlyPointsCap'>;
+}): { state: 'PENDING' | 'REVIEW'; points: number; reviewReason: string | null } | null {
+  const parts = reasonParts(f.reviewReason);
+  if (!parts.includes(GOODS_PENDING_REVIEW_REASON)) return null;
+  const full = claimPoints(f.goodsValue, f.ratePct);
+  if (full === null) return null;
+  const points = Math.min(full, Math.max(0, f.cfg.monthlyPointsCap - f.otherMonthPoints));
+  const reasons = parts.filter((p) => p !== GOODS_PENDING_REVIEW_REASON);
+  if (full === 0) reasons.push(ZERO_POINTS_REVIEW_REASON);
+  if (f.reopened) reasons.push(REOPENED_REVIEW_REASON);
+  if (f.userIsStaff) reasons.push(STAFF_MEMBER_REVIEW_REASON);
+  if (f.orderStatus === 'PARTIAL_RETURN') reasons.push(PARTIAL_RETURN_REVIEW_REASON);
+  if ((f.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reasons.push(ABOVE_LIMIT_REVIEW_REASON);
+  if (f.phoneMatch === 'NO_DATA') reasons.push(NO_PHONE_REVIEW_REASON);
+  // Claim tạo trước luật R68 chưa mang lý do này; claim đã xác nhận SĐT yếu thì đã có sẵn đoạn chung trong lý do.
+  if (f.phoneMatch === 'MATCH' && f.phoneVisibleDigits <= PHONE_CONFIRM_WEAK_DIGITS && !reasons.some((p) => p.includes(PHONE_CONFIRM_WEAK_MARK))) {
+    reasons.push(PHONE_MATCH_WEAK_REVIEW_REASON);
+  }
+  if (points < full) reasons.push(MONTHLY_CAP_REVIEW_REASON);
+  const reviewReason = [...new Set(reasons)].join('; ') || null;
+  return { state: reviewReason ? 'REVIEW' : 'PENDING', points, reviewReason };
+}
 
 /** Phần lý do REVIEW chỉ nói về SĐT (W45 SĐT web chưa xác minh, W42 SĐT lệch): khách tự gỡ được bằng 4 số cuối SĐT người nhận. */
 const PHONE_ONLY_REASON = [
