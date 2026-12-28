@@ -24,6 +24,7 @@ describe('Nhắc đơn đã xác nhận chưa có vận đơn (real Postgres)', 
   let adminId = '';
   let khoId = '';
   let customerId = '';
+  let configBeforePin: unknown;
   const staffPhone = uniquePhone();
   const orderIds: string[] = [];
   const auditIds: string[] = [];
@@ -50,6 +51,7 @@ describe('Nhắc đơn đã xác nhận chưa có vận đơn (real Postgres)', 
     khoId = (await createRealUser(prisma, { role: 'STAFF', staffPermissions: ['KHO'], phone: staffPhone })).id;
     await createRealUser(prisma, { role: 'STAFF', staffPermissions: ['CSKH'] });
     customerId = (await createUser(prisma, { zaloId: `guest_it-${randCode(10)}` })).id;
+    configBeforePin = await prisma.systemConfig.findUnique({ where: { key: 'orders.waybill_reminder_hours' } });
     restores.push(await pinConfig(prisma, 'orders.waybill_reminder_hours', 12));
     restores.push(
       await pinConfig(prisma, 'shipping.warehouse_schedule', { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: ['1971-01-01'], hcmDays: [1, 2], provinceDays: [2, 4] }),
@@ -123,6 +125,29 @@ describe('Nhắc đơn đã xác nhận chưa có vận đơn (real Postgres)', 
     const o = await order({ note: '[PILOT]', placedForCustomer: true });
     expect(await cron.run(TUE)).toBe('SENT');
     expect((await bodies())[0]).toContain(o.code);
+  });
+
+  it('quản trị viên lên đơn hộ khách thì vẫn được nhắc', async () => {
+    const o = await order({ userId: adminId, placedForCustomer: true });
+    expect(await cron.run(TUE)).toBe('SENT');
+    expect((await bodies())[0]).toContain(o.code);
+  });
+
+  it('vận đơn Gomdon đã huỷ không còn là có vận đơn; mã hãng khác ghi sau đó thì có', async () => {
+    const alive = await order({ shippingCode: 'BE1', gomdonPartnerCode: 'BE1', gomdonStatus: '1' });
+    await order({ shippingCode: 'GHN1', gomdonPartnerCode: 'BE2', gomdonStatus: '2' });
+    expect(await cron.run(TUE)).toBe('EMPTY');
+    await prisma.order.update({ where: { id: alive.id }, data: { gomdonStatus: '2' } });
+    const cancelled = await order({ shippingCode: 'BE3', gomdonPartnerCode: 'BE3', gomdonStatus: '3', gomdonCancelStatus: 'CANCELLED' });
+    expect(await cron.run(TUE)).toBe('SENT');
+    const [body] = await bodies();
+    expect(body).toContain('2 đơn đã xác nhận');
+    expect(body).toContain(alive.code);
+    expect(body).toContain(cancelled.code);
+  });
+
+  it('migration đưa khoá cấu hình vào DB để màn Cấu hình có ô sửa', () => {
+    expect(configBeforePin).toMatchObject({ value: 12, category: 'orders' });
   });
 
   it('tính giờ từ lần đơn được xác nhận, không từ lúc đặt; đóng gói rồi mở lại không làm mới mốc', async () => {
