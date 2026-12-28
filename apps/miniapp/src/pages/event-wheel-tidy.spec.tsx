@@ -72,7 +72,7 @@ describe('Nhiệm vụ (Mini App)', () => {
   it('một thẻ, mỗi việc một dòng: logo, tên ngắn, +1, nút ngắn; việc xong không hiện, có tiến độ', async () => {
     await open(state([{ ...SHOPEE, ...DONE }, FUWA], {}, [TIKTOK]));
     expect(screen.getByRole('region', { name: 'Nhiệm vụ' })).toHaveTextContent('Đã làm 1/3');
-    expect(rowText()).toEqual(['Fuwa3eTheo dõi Shopee+1Chép link', 'Tubu TreeTheo dõi TikTok+1Chép link']);
+    expect(rowText()).toEqual(['Fuwa3e+1Theo dõi ShopeeChép link', 'Tubu Tree+1Theo dõi TikTokChép link']);
     expect(tasks().every((r) => r.querySelector('svg'))).toBe(true);
     // Trên màn kênh chỉ là logo nên tên nút phải nói tên kênh.
     expect(within(tasks()[1]!).getByRole('button', { name: 'Chép link Tubu Tree trên TikTok' })).toBeEnabled();
@@ -90,10 +90,10 @@ describe('Nhiệm vụ (Mini App)', () => {
 
   it('vừa nhận lượt: dòng còn đứng tại chỗ trong lúc rời đi', async () => {
     await open(state([{ ...SHOPEE, kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 }, FUWA]));
-    expect(rowText()).toEqual(['Tubu TreeTheo dõi Shopee+1Nhận lượt', 'Fuwa3eTheo dõi Shopee+1Chép link']);
+    expect(rowText()).toEqual(['Tubu Tree+1Theo dõi ShopeeNhận lượt', 'Fuwa3e+1Theo dõi ShopeeChép link']);
     m.post.mockResolvedValue(state([{ ...SHOPEE, ...DONE }, FUWA], { tickets: 4 }));
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Nhận lượt Tubu Tree trên Shopee' })));
-    expect(rowText()).toEqual(['Tubu TreeTheo dõi Shopee+1Đã nhận', 'Fuwa3eTheo dõi Shopee+1Chép link']);
+    expect(rowText()).toEqual(['Tubu Tree+1Theo dõi ShopeeĐã nhận', 'Fuwa3e+1Theo dõi ShopeeChép link']);
     expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'Đã cộng 1 lượt quay cho bạn.' }));
   });
 });

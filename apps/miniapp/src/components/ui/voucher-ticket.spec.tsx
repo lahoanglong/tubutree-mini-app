@@ -297,6 +297,21 @@ describe('VoucherTicket', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('wholeTap: lớp phủ cả phiếu nằm trong nút chính, bấm vào là dùng nút; đang khoá thì không gọi; mã hết hạn không có lớp phủ', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-cover')!.closest('button')).toBe(screen.getByRole('button'));
+    fireEvent.click(q('voucher-cover')!);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick, disabled: true }} />);
+    fireEvent.click(q('voucher-cover')!);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    rerender(<VoucherTicket voucher={view({ state: 'expired' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-cover')).toBeNull();
+    rerender(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-cover')).toBeNull();
+  });
+
   it('cuống ba loại dùng đúng biến màu', () => {
     const { rerender } = render(<VoucherTicket voucher={view({ kind: 'discount' })} variant="ticket" />);
     expect(q('voucher-stub')!.style.background).toBe('var(--color-voucher-stub-bg)');

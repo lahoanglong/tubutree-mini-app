@@ -1,0 +1,42 @@
+import { expect, test } from './support/mock-api';
+import { seedSession } from './support/a11y-buyer';
+import { expectMissionsWithinTwoLines, expectWholeTicketTappable, mockMissions } from './support/signed-in-layout';
+import { SETUPS } from './support/tour-setups';
+import { mockTourWorld, tourUser } from './support/tour-world';
+
+test.beforeEach(async ({ page, api }) => {
+  await seedSession(page);
+  mockTourWorld(api, tourUser('CUSTOMER'));
+  api.get('/auth/me', { ...tourUser('CUSTOMER'), ownsBrand: false });
+});
+
+for (const width of [360, 390]) {
+  test(`Quay quà ${width}: mỗi nhiệm vụ tối đa hai dòng chữ`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 844 });
+    mockMissions(api);
+    await page.goto('/quay-qua');
+    await expectMissionsWithinTwoLines(page);
+  });
+
+  test(`Quà của tôi ${width}: bấm đâu trên phiếu cũng là Dùng ngay`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 844 });
+    SETUPS['/rewards/mine']?.(api);
+    await page.goto('/kho-qua/cua-toi');
+    await expectWholeTicketTappable(page);
+  });
+}
+
+for (const width of [1024, 1440]) {
+  test(`Tài khoản ${width}: mọi nút lọc đơn nằm trọn trong khung`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 900 });
+    SETUPS['/profile']?.(api);
+    await page.goto('/tai-khoan');
+    const group = page.getByRole('group', { name: 'Lọc đơn hàng theo trạng thái' });
+    await expect(group.getByRole('button')).toHaveCount(6, { timeout: 60_000 });
+    const cut = await group.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return Array.from(el.querySelectorAll('button')).filter((b) => b.getBoundingClientRect().right > box.right + 0.5).map((b) => b.textContent);
+    });
+    expect(cut).toEqual([]);
+  });
+}

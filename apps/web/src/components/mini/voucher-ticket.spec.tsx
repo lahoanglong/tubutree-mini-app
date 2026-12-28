@@ -269,6 +269,25 @@ describe('VoucherTicket (web)', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('wholeTap: lớp phủ cả phiếu nằm trong nút chính, bấm vào là dùng nút; đang khoá thì không gọi; mã hết hạn không có lớp phủ', () => {
+    const onClick = vi.fn();
+    const a = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(buttons()).toHaveLength(1);
+    expect(q('voucher-cover')!.closest('button')).toBe(buttons()[0]);
+    click(q('voucher-cover'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    a.unmount();
+    const b = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick, disabled: true }} />);
+    click(q('voucher-cover'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    b.unmount();
+    const c = mount(<VoucherTicket voucher={view({ state: 'expired' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-cover')).toBeNull();
+    c.unmount();
+    mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-cover')).toBeNull();
+  });
+
   it('cuống ba loại đúng biến màu, đã dùng cuống xám, icon aria-hidden', () => {
     const want: Record<string, string> = { discount: 'var(--color-voucher-stub-bg)', freeship: 'var(--color-voucher-ship-bg)', shop: 'var(--color-voucher-shop-stub-bg)' };
     for (const kind of ['discount', 'freeship', 'shop'] as const) {

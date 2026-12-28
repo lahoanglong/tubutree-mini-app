@@ -89,7 +89,7 @@ describe('Nhiệm vụ chia sẻ thẻ trúng (Mini App)', () => {
     m.get.mockResolvedValue({ ...state(), quests: [{ ...shareQuest, done: 1 }, shop, { ...shop, id: 'q3', title: 'Follow Shopee Fuwa3e', waitMs: 0 }] });
     render(<EventQuestsPanel slug="christmas-2026" onTickets={m.tickets} />);
     const rows = await screen.findAllByRole('listitem');
-    expect(rows.map((r) => r.textContent)).toEqual(['Tubu TreeTheo dõi Shopee+1Chép link', 'Fuwa3eTheo dõi Shopee+1Nhận lượt']);
+    expect(rows.map((r) => r.textContent)).toEqual(['Tubu Tree+1Theo dõi ShopeeChép link', 'Fuwa3e+1Theo dõi ShopeeNhận lượt']);
     expect(rows.every((r) => r.querySelector('svg'))).toBe(true);
   });
 });
@@ -104,7 +104,7 @@ describe('Thêm lượt quay (Mini App): cùng khuôn dòng với web', () => {
     expect(container.querySelectorAll('li')).toHaveLength(5);
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 2 nhiệm vụ' }));
     expect(container.querySelectorAll('li')).toHaveLength(7);
-    expect([...container.querySelectorAll('li > div')].every((x) => (x as HTMLElement).style.gridTemplateColumns === '1.75rem minmax(0,1fr) 2.5rem 6rem')).toBe(true);
+    expect([...container.querySelectorAll('li > div')].every((x) => (x as HTMLElement).style.gridTemplateColumns === '1.75rem minmax(0,1fr) 6rem')).toBe(true);
   });
 
   it('làm hết thì còn một câu báo xong', async () => {
