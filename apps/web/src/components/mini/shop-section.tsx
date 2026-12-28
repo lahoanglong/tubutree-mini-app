@@ -52,6 +52,9 @@ const priceOf = (it: ShopSectionItem) => it.product.salePrice ?? it.product.base
  */
 const variationOf = (it: ShopSectionItem) => it.product.pinnedVariationId ?? it.product.repVariationId ?? it.variationId;
 const LINE_GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2';
+// Khung xem trước hẹp cạnh danh sách khối: cột theo khổ điện thoại, không theo bề rộng cửa sổ.
+const PREVIEW_GRID = 'grid grid-cols-2 gap-3';
+const PREVIEW_LINE_GRID = 'grid grid-cols-1 gap-3';
 
 /** Lỗi 4xx có lời nghiệp vụ ("Sản phẩm X đã hết hàng") thì đọc thẳng; còn lại câu cố định, vì lời "mạng chậm, chưa rõ đã xong chưa" sai nghĩa với lệnh tất cả-hoặc-không. */
 function comboErrorText(error: unknown): string {
@@ -159,12 +162,12 @@ export function ShopSection({ collection, showBrand, onSeeAll, preview = false, 
       )}
       {layout === 'grid' && (
         <div data-testid="shop-grid">
-          <ProductGrid items={cards} variant="grid" showBrand={showBrand} showWishlist={!preview} noteOf={noteOf} priorityCount={priorityCount} />
+          <ProductGrid items={cards} variant="grid" className={preview ? PREVIEW_GRID : undefined} showBrand={showBrand} showWishlist={!preview} noteOf={noteOf} priorityCount={priorityCount} />
         </div>
       )}
       {layout === 'line' && (
         <div data-testid="shop-line">
-          <ProductGrid items={cards} variant="line" className={LINE_GRID} showBrand={showBrand} noteOf={noteOf} priorityCount={priorityCount} />
+          <ProductGrid items={cards} variant="line" className={preview ? PREVIEW_LINE_GRID : LINE_GRID} showBrand={showBrand} noteOf={noteOf} priorityCount={priorityCount} />
         </div>
       )}
     </Section>

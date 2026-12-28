@@ -35,7 +35,8 @@ export default function WebPortalRedirectPage({ screen, children }: { screen: We
   };
 
   return (
-    <Page className="page" style={{ background: 'var(--color-bg-canvas)' }}>
+    // Không dùng lớp `page`: PageHeader đã tự chừa chỗ cho nút lùi nổi, đệm thêm của `page` đẩy nút lên trên thanh tiêu đề.
+    <Page style={{ background: 'var(--color-bg-canvas)' }}>
       <PageHeader title={title} />
       <div style={{ padding: 'var(--space-inset-page)', display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-md)' }}>
         {children}

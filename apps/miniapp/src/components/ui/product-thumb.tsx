@@ -8,6 +8,18 @@ export interface ProductThumbProps {
   size?: number;
 }
 
+/** Một hàng ảnh món để xem, không bấm được; tên món đọc qua `alt`. */
+export function ProductThumbRow({ items, size = 76, testId }: { items: readonly { id: string; name: string; src: string }[]; size?: number; testId?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div data-testid={testId} style={{ display: 'flex', gap: 'var(--space-inline-sm)', overflow: 'hidden' }}>
+      {items.map((t) => (
+        <ProductThumb key={t.id} src={t.src} alt={t.name} size={size} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Ảnh sản phẩm dạng ô vuông cho dòng hàng (giỏ, thanh toán, vòng Story). Sản phẩm chưa có ảnh (hay gặp với hàng Pancake chưa có
  * thumbnail) hoặc ảnh tải lỗi hiện lá xanh thay cho icon ảnh vỡ kèm chữ alt.
