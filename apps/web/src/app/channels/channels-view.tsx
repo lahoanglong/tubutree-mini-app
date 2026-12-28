@@ -80,17 +80,12 @@ function CompareTable({ config }: { config?: PublicConfig }) {
     <Card variant="outline" padding={0} style={{ overflow: 'hidden' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} data-testid="channels-compare">
         <caption className="sr-only">{channelsCopy('compareCaption')}</caption>
-        <colgroup>
-          <col style={{ width: '30%' }} />
-          <col style={{ width: '32%' }} />
-          <col style={{ width: '38%' }} />
-        </colgroup>
         <thead>
           <tr style={{ borderBottom: ROW_LINE }}>
-            <th scope="col" className={CELL}>
+            <th scope="col" className={`${CELL} w-[26%]`}>
               <Text variant="label" tone="secondary">{channelsCopy('colBenefit')}</Text>
             </th>
-            <th scope="col" className={CELL}>
+            <th scope="col" className={`${CELL} w-[26%]`}>
               <Text variant="label" tone="secondary">{channelsCopy('colMarketplace')}</Text>
             </th>
             <th scope="col" className={CELL} style={{ background: WEB_COL_BG }}>
@@ -102,7 +97,7 @@ function CompareTable({ config }: { config?: PublicConfig }) {
           {rows.map((r, i) => (
             <tr key={r.key} data-row={r.key} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
               <th scope="row" className={CELL}>
-                <Text variant="body-sm" style={{ fontWeight: 600 }}>{r.label}</Text>
+                <Text variant="caption" style={{ fontWeight: 600 }}>{r.label}</Text>
               </th>
               <MarkCell cell={r.marketplace} />
               <MarkCell cell={r.web} highlight />

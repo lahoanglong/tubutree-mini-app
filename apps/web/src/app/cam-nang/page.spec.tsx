@@ -113,6 +113,7 @@ describe('/cam-nang — dải chủ đề', () => {
     expect(tiles.map((t) => t.getAttribute('href'))).toEqual(['/cam-nang/chu-de/me-va-be', '/cam-nang/chu-de/song-xanh']);
     expect(tiles[0]!.textContent).toContain('Mẹ & bé');
     expect(tiles[0]!.textContent).toContain('3');
+    expect(box.querySelector('[data-testid="guide-topics"] ul')!.className).toContain('tubu-scroll-fade');
     expect(box.querySelector('[data-testid="guide-topics"] [aria-current="page"]')!.textContent).toBe('Bài mới');
     // Tiêu đề mục chỉ còn cho trình đọc màn hình.
     const headings = [...box.querySelectorAll('h2')];

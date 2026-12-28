@@ -729,6 +729,7 @@ test.describe('Web khách: Hành trình nguyên liệu /cau-chuyen', () => {
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/cau-chuyen');
+    await page.getByTestId('brand-list').locator('summary').click();
     await page.getByTestId(CARD).click();
     const dialog = page.getByRole('dialog', { name: 'Le Plateau' });
     await expect(dialog.getByText(/Arabica Cầu Đất/)).toBeVisible();
@@ -743,6 +744,7 @@ test.describe('Web khách: Hành trình nguyên liệu /cau-chuyen', () => {
     await expect(detail).toBeVisible();
     await expect(page.locator('[data-testid^="brand-card-"][data-active="true"]')).toHaveCount(1);
     await expect(detail.getByText(/Arabica Cầu Đất/)).toHaveCount(0);
+    await page.getByTestId('brand-list').locator('summary').click();
     await page.getByTestId(CARD).click();
     await expect(page.getByTestId(CARD)).toHaveAttribute('data-active', 'true');
     await expect(detail.getByRole('heading', { name: 'Le Plateau' })).toBeVisible();

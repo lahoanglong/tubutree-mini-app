@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 const nav = vi.hoisted(() => ({ pathname: '/doi-rac/tao' }));
@@ -33,6 +35,20 @@ describe('PageHeader', () => {
     expect(link.getAttribute('aria-label')).toBe('Quay lại');
     expect(link.className).toContain('min-h-11');
     expect(mount(<PageHeader title="X" />).container.querySelector('a')).toBeNull();
+  });
+
+  it('tiêu đề tối đa 2 dòng: h1 trong .tubu-ph-title bị cắt ở dòng thứ hai', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+    const rule = css.match(/\.tubu-ph-title h1\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('-webkit-line-clamp: 2');
+    expect(rule).toContain('overflow: hidden');
+  });
+
+  it('fullTitle (trang bài): h1 hiện đủ dòng, luật bỏ cắt đứng sau luật 2 dòng', () => {
+    expect(mount(<PageHeader title="X" fullTitle />).container.querySelector('h1')!.className).toContain('tubu-ph-full');
+    expect(mount(<PageHeader title="X" />).container.querySelector('h1')!.className).not.toContain('tubu-ph-full');
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+    expect(css).toMatch(/\.tubu-ph-title h1\s*\{[\s\S]*\.tubu-ph-title h1\.tubu-ph-full\s*\{[^}]*-webkit-line-clamp:\s*none/);
   });
 
   describe('thanh tiêu đề điện thoại (một bản dùng chung)', () => {

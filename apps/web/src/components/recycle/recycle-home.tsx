@@ -112,7 +112,7 @@ function HowTo({ methods = [], items, laneLimits, children }: { methods?: readon
           {wasteRulesSheetCopy.button}
         </button>
       </div>
-      {cfg.isLoaded ? <WasteStepStrip flags={cfg.waste} guide={guide} /> : <Skeleton height={64} rounded="rounded-card" />}
+      {cfg.isLoaded ? <WasteStepStrip flags={cfg.waste} /> : <Skeleton height={64} rounded="rounded-card" />}
       {children}
       <WasteRulesSheet
         open={open}
