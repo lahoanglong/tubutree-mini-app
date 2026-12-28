@@ -155,6 +155,8 @@ describe('checkEventProps', () => {
     for (const step of ['start', 'ok', 'back']) expect(checkEventProps('zalo_login', { ...base, step })).toBe('ok');
     expect(checkEventProps('zalo_login', { ...base, step: 'error', reason: 'state' })).toBe('ok');
     expect(checkEventProps('zalo_login', { ...base, step: 'error', reason: 'Invalid csrf token' })).toBe('bad_value');
+    for (const via of ['zalo', 'desktop', 'app', 'no_app']) expect(checkEventProps('zalo_login', { ...base, step: 'start', via })).toBe('ok');
+    expect(checkEventProps('zalo_login', { ...base, step: 'start', via: 'Safari 18' })).toBe('bad_value');
     expect(checkEventProps('zalo_login', { ...base, step: 'ok', state: 'abc' })).toBe('unknown_key');
     expect(checkEventProps('zalo_login', { step: 'ok', flow: 'login', from: '/' })).toBe('missing_key');
   });

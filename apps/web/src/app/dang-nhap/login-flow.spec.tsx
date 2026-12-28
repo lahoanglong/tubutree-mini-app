@@ -1281,7 +1281,7 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     expect(sessionStorage.getItem('tubu_return_to')).toBe('/quay-qua');
     mount(<LoginPage />);
     await flush();
-    expect(zaloEvents()).toEqual([{ step: 'back', flow: 'login', webview: false, from: '/quay-qua' }]);
+    expect(zaloEvents()).toEqual([{ step: 'back', flow: 'login', webview: false, via: 'desktop', from: '/quay-qua' }]);
   });
 
   it('bấm lùi, trang dựng lại từ bộ nhớ đệm: nút hết "Đang chuyển…" và hiện Thử lại', async () => {
@@ -1371,7 +1371,7 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     await flush();
     expect(mocks.auth.handleCallback).toHaveBeenCalledWith('c', 's1');
     expect(mocks.replace).toHaveBeenCalledWith('/quay-qua');
-    expect(zaloEvents()).toEqual([{ step: 'ok', flow: 'login', webview: false, from: '/quay-qua' }]);
+    expect(zaloEvents()).toEqual([{ step: 'ok', flow: 'login', webview: false, via: 'desktop', from: '/quay-qua' }]);
   });
 
   it('đổi mã hỏng ở tab mới: "Đăng nhập lại" vẫn mang /quay-qua', async () => {
@@ -1381,7 +1381,7 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     const { container } = mount(<CallbackPage />);
     await flush();
     expect(byText(container, 'a', 'Đăng nhập lại')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fquay-qua');
-    expect(zaloEvents()).toEqual([{ step: 'error', flow: 'login', webview: false, from: '/quay-qua', reason: 'exchange' }]);
+    expect(zaloEvents()).toEqual([{ step: 'error', flow: 'login', webview: false, via: 'desktop', from: '/quay-qua', reason: 'exchange' }]);
   });
 
   it('WebView tải lại trang nhận mã sau khi đã đăng nhập: chờ khôi phục phiên rồi đi tiếp, không đổi mã lần hai, không báo lỗi', async () => {

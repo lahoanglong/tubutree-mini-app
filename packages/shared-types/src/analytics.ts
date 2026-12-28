@@ -256,6 +256,8 @@ export function toRouteTemplate(pathname: string, patterns: readonly string[]): 
 
 export type ZaloLoginStep = 'start' | 'ok' | 'error' | 'back';
 export type ZaloLoginFailReason = 'denied' | 'not_approved' | 'zalo' | 'no_code' | 'state' | 'exchange' | 'network';
+/** Trang đăng nhập của Zalo đưa khách vào app bằng cách nào: `zalo` đang ở trong Zalo, `app` có nút mở app, `no_app` không có nút, `desktop` quét mã QR. */
+export type ZaloOpenVia = 'zalo' | 'desktop' | 'app' | 'no_app';
 
 /** Khoá trong `props` mà mỗi sự kiện của phễu mua mang (máy chủ bỏ sự kiện có khoá ngoài danh sách trắng). */
 export interface PurchaseEventProps {
@@ -272,7 +274,7 @@ export interface PurchaseEventProps {
   login_started: { from: string };
   login_completed: { from: string };
   /** Vòng đăng nhập Zalo trên web: rời sang Zalo, về thành công, về lỗi, quay lại trang đăng nhập khi chưa xong. Khách bỏ hẳn = start trừ ok, error, back. */
-  zalo_login: { step: ZaloLoginStep; flow: 'login' | 'link'; webview: boolean; from: string; reason?: ZaloLoginFailReason };
+  zalo_login: { step: ZaloLoginStep; flow: 'login' | 'link'; webview: boolean; via?: ZaloOpenVia; from: string; reason?: ZaloLoginFailReason };
   review_started: { orderAgeDays: number };
   review_submitted: { orderAgeDays: number };
   return_requested: { orderAgeDays: number };
