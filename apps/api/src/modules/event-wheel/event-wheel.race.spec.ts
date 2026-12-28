@@ -1426,6 +1426,49 @@ describe('Quà đã trúng dùng được tới hết hạn khi vòng quay đón
   });
 });
 
+describe('28/12: quà nào cũng có ảnh, và lối vào trang món', () => {
+  const REF = '/public-image/product/pa/0?v=0123456789abcdef';
+  // Các kiểu ảnh đang có ở PROD: đường ảnh công khai, chưa có ảnh đại diện, link https; món thứ ba đã ẩn.
+  const rows = [
+    { id: 'pa', slug: 'nuoc-giat', thumbnail: REF, images: ['data:image/webp;base64,UklGRg=='], isActive: true, approvalStatus: 'APPROVED' },
+    { id: 'pb', slug: 'xit-thom', thumbnail: null, images: ['https://down-vn.img.susercontent.com/file/abc'], isActive: true, approvalStatus: 'APPROVED' },
+    { id: 'pc', slug: 'mon-an', thumbnail: 'https://content.pancake.vn/c.jpg', images: [], isActive: false, approvalStatus: 'APPROVED' },
+  ];
+  const giftWorld = () => {
+    const w = world({ prizes: [...rows.map((r) => ({ type: 'PHYSICAL_GIFT', productId: r.id })), { type: 'POINTS' }], users: U });
+    const withImages: string[][] = [];
+    const prisma = w.prisma as any;
+    prisma.product = {
+      findMany: async ({ where, select }: any) => {
+        if (select.images) withImages.push(where.id.in);
+        return rows.filter((r) => where.id.in.includes(r.id)).map((r) => Object.fromEntries(Object.keys(select).map((k) => [k, (r as any)[k]])));
+      },
+    };
+    prisma.variation.findMany = async () => [{ id: 'v1', stock: 5, productId: 'pa' }];
+    return { w, withImages };
+  };
+
+  it('ảnh công khai và ảnh đầu của món đều dùng được; món đã ẩn thì không có lối vào', async () => {
+    const { w, withImages } = giftWorld();
+    const s = await w.svc.view(slug, null);
+    expect(s.prizes.map((p) => [p.imageUrl, p.slug])).toEqual([
+      [REF, 'nuoc-giat'],
+      ['https://down-vn.img.susercontent.com/file/abc', 'xit-thom'],
+      ['https://content.pancake.vn/c.jpg', null],
+      [null, null],
+    ]);
+    // Cột images có thể nặng hàng MB: chỉ đọc cho món thiếu ảnh đại diện.
+    expect(withImages).toEqual([['pb']]);
+  });
+
+  it('Túi quà mang ảnh món, ở trang quay lẫn khi vòng quay đã đóng', async () => {
+    const { w } = giftWorld();
+    w.claims.push({ id: 'c1', eventId: 'e1', userId: 'u1', label: 'Nước giặt', variationId: 'v1', status: 'AVAILABLE', orderId: null, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000) });
+    expect((await w.svc.view(slug, 'u1')).me!.gifts[0]).toMatchObject({ id: 'c1', imageUrl: REF });
+    expect((await w.svc.myGifts('u1')).gifts[0]).toMatchObject({ id: 'c1', imageUrl: REF });
+  });
+});
+
 describe('24/12: khách đăng nhập Zalo chưa có SĐT vẫn quay được', () => {
   const GIFT_FIRST = [
     { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 100 },

@@ -5,10 +5,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CART_EVENT_GIFT_KEY, fetchCartEventGift, setWheelGiftInCart } from '@tubutree/app-core/api/event-wheel';
 import { giftShipLine } from '@tubutree/app-core/commerce/event-wheel';
+import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
-import { Button } from '@/components/mini';
+import { Button, GiftCard } from '@/components/mini';
 import { addToCart, formatVnd } from '@/lib/shop-client';
 
 const row = 'mt-3 flex items-center gap-3';
@@ -21,9 +23,11 @@ type Props = {
   /** Giỏ: kèm gợi ý mua thêm. Nút Bỏ quà có ở cả thanh toán: số nhận hàng đã nhận quà thì khách phải gỡ được quà ngay đó để đặt đơn. */
   cart?: boolean;
   empty?: boolean;
+  /** Nằm trong nhóm hàng Tubu Tree của giỏ, như một dòng hàng. */
+  inGroup?: boolean;
 };
 
-export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: Props) {
   if (free) subtotal = Infinity;
   const qc = useQueryClient();
   const [error, setError] = useState('');
@@ -44,36 +48,43 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
     );
   };
   return (
-    <section aria-label="Quà tặng sự kiện" className="my-3 rounded-2xl bg-[var(--color-bg-surface)] p-3 mx-4 md:mx-0">
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1">
-          {gift.productName}
-          <small className={sub}>Quà tặng sự kiện · 0đ · số lượng 1</small>
-        </span>
-        <Button variant="ghost" onPress={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}>
-          Bỏ quà
-        </Button>
+    <section aria-label="Quà tặng sự kiện" className={inGroup ? 'md:pb-3' : 'my-3 mx-4 md:mx-0'}>
+      <GiftCard
+        event
+        state="event"
+        card={{
+          name: gift.productName,
+          thumbnail: gift.imageUrl,
+          listPrice: gift.listPrice ?? null,
+          badge: wheelTaskCopy.giftBadge,
+          qty: fillCopy('giftTrial.qty'),
+          action: wheelTaskCopy.dropGift,
+          sub: null,
+        }}
+        onChange={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}
+      />
+      <div className={inGroup ? 'px-3' : undefined}>
+        <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftShipLine(subtotal, gift, formatVnd)}</p>
+        {cart &&
+          subtotal < gift.freeshipThresholdVnd &&
+          data.suggestions.map((s) => (
+            <div key={s.variationId} className={row}>
+              <span className="min-w-0 flex-1">
+                {s.name}
+                <small className={sub}>{formatVnd(s.price)}</small>
+              </span>
+              <Button variant="secondary" onPress={() => run(addToCart(s.variationId, 1))}>
+                Thêm
+              </Button>
+            </div>
+          ))}
+        {error && <p role="alert" className="mt-2 text-caption text-danger-fg">{error}</p>}
+        {cart && empty && (
+          <Link href="/thanh-toan" className={`${ui.btnPrimary} mt-3 flex w-full justify-center`}>
+            Đặt đơn nhận quà
+          </Link>
+        )}
       </div>
-      <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftShipLine(subtotal, gift, formatVnd)}</p>
-      {cart &&
-        subtotal < gift.freeshipThresholdVnd &&
-        data.suggestions.map((s) => (
-          <div key={s.variationId} className={row}>
-            <span className="min-w-0 flex-1">
-              {s.name}
-              <small className={sub}>{formatVnd(s.price)}</small>
-            </span>
-            <Button variant="secondary" onPress={() => run(addToCart(s.variationId, 1))}>
-              Thêm
-            </Button>
-          </div>
-        ))}
-      {error && <p role="alert" className="mt-2 text-caption text-danger-fg">{error}</p>}
-      {cart && empty && (
-        <Link href="/thanh-toan" className={`${ui.btnPrimary} mt-3 flex w-full justify-center`}>
-          Đặt đơn nhận quà
-        </Link>
-      )}
     </section>
   );
 }

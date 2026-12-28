@@ -27,12 +27,15 @@ import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
-import { Volume2, VolumeX } from 'lucide-react';
+import { isMapsMission, mapsStoreUrl, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
+import { Gift, Volume2, VolumeX } from 'lucide-react';
 import { hasSessionMarker } from '@/lib/client-api';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { prepareSfx, sfx, useSfxMuted } from '@/lib/sfx';
 import { GiftBag } from './gift-bag';
+import { MissionList, StoreReviewCard } from './mission-list';
+import { PrizeGrid } from './prize-grid';
 import { WinArt, WinShare } from './win-reveal';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from './wheel-face';
 import { NeedZaloCard } from './need-zalo-card';
@@ -74,7 +77,6 @@ function wheelSource(): WheelAttribution {
   }
 }
 const card = 'mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4';
-const row = 'flex min-h-14 items-center gap-3';
 const sub = 'block text-caption text-[color:var(--color-text-secondary)]';
 const cta = 'mx-auto flex min-h-14 w-full max-w-xs flex-col items-center justify-center rounded-full px-6 py-2';
 const ctaOn = { background: WHEEL_CTA.bg, boxShadow: WHEEL_CTA.shadow, color: WHEEL_CTA.title };
@@ -409,7 +411,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
     window.open(m.url, '_blank', 'noopener,noreferrer');
     void run(m.code, async () => {
       apply(await startWheelMission(coreHttp, slug, m.code));
-      setSay({ at: m.code, ok: true, text: W.wheelCopy.missionBack });
+      setSay({ at: m.code, ok: true, text: isMapsMission(m.code) ? wheelTaskCopy.backMaps : W.wheelCopy.missionBack });
     });
   };
 
@@ -429,6 +431,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   };
   const pal = wheelFacePalette(event.themeKey);
   const subline = wheelSubline(event);
+  const storeUrl = me && !me.needsZalo ? mapsStoreUrl(me.groups) : null;
   const winPrize = win ? prizes.find((p) => p.id === win.prizeId) : undefined;
   const winInCart = win?.type === 'PHYSICAL_GIFT' && liveGift(win.label)?.status === 'IN_CART';
   return (
@@ -525,48 +528,19 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
         )}
         {me && !me.needsZalo && (
           <div ref={missions} className="scroll-mt-20">
-            {me.groups.map((g) => {
-              const items = g.items.map((m) => {
-                const a = W.missionNow(m, Date.now() - loadedAt.current);
-                return (
-                  <div key={m.code} className={row}>
-                    <span className="flex-1">
-                      {m.title}
-                      <small className={sub}>{m.sub}</small>
-                      {note(m.code)}
-                    </span>
-                    <button type="button" className={a.kind === 'claim' ? ui.btnPrimary : ui.btnSecondary} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open || busy || pending !== null} onClick={() => act(m, a)}>
-                      {pending === m.code ? W.wheelCopy.working : a.label}
-                    </button>
-                  </div>
-                );
-              });
-              return g.collapsed ? (
-                <details key={g.title} className={card}>
-                  <summary className={`${h3} flex min-h-11 items-center`}>{g.title}</summary>
-                  {items}
-                </details>
-              ) : (
-                <div key={g.title} className={card}>
-                  <h3 className={h3}>{g.title}</h3>
-                  {items}
-                </div>
-              );
-            })}
+            <MissionList
+              groups={me.groups}
+              elapsedMs={Date.now() - loadedAt.current}
+              keep={say?.ok ? say.at : undefined}
+              pending={pending}
+              disabled={!event.open || busy}
+              note={note}
+              onAct={(m, kind) => act(m, { kind })}
+            />
             {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
           </div>
         )}
-        {guest && (
-          <div className={card}>
-            <h3 className={h3}>Giải thưởng</h3>
-            <ul className="mt-2 space-y-1 text-sm text-[color:var(--color-text-secondary)]">
-              {[...new Set(prizes.map((p) => p.label))].map((label) => (
-                <li key={label}>{label}</li>
-              ))}
-              {st.milestones.flatMap((m) => m.labels.map((label) => <li key={`${m.at}-${label}`}>{label}</li>))}
-            </ul>
-          </div>
-        )}
+        {guest && <PrizeGrid state={st} />}
         {win && (
           <div role="dialog" aria-modal="true" aria-labelledby="wheel-win" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={() => setWin(null)}>
             <div className="w-full max-w-md overflow-hidden rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
@@ -588,7 +562,8 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
               )}
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
               <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
-              <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} disabled={pending === 'gift'} onClick={() => (win.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
+              <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 min-h-[3.25rem] w-full gap-2 text-base`} disabled={pending === 'gift'} onClick={() => (win.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
+                {win.type === 'PHYSICAL_GIFT' && pending !== 'gift' && <Gift className="h-5 w-5" aria-hidden="true" />}
                 {pending === 'gift' ? W.wheelCopy.working : win.type !== 'PHYSICAL_GIFT' ? (me && me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
               {note('gift')}
@@ -620,6 +595,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
         )}
         {me && me.gifts.length > 0 && <GiftBag gifts={me.gifts} busy={pending === 'gift'} onTake={take} />}
         {!win && note('gift')}
+        {me && <PrizeGrid state={st} />}
         {!opening && event.rules.length > 0 && (
           <details className={card}>
             <summary className={`${h3} flex min-h-11 items-center`}>Thể lệ</summary>
@@ -628,6 +604,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
             ))}
           </details>
         )}
+        {storeUrl && <StoreReviewCard url={storeUrl} />}
       </div>
     </main>
   );

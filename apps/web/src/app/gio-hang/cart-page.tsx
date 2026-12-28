@@ -1164,6 +1164,8 @@ export default function CartPage() {
       )}
     </>
   );
+  const eventGift = (inGroup: boolean) =>
+    eventGiftOn && showFreeship && <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship?.reached} />;
   return (
     <Shell lines={allItems}>
       {mergeNote && (
@@ -1362,14 +1364,13 @@ export default function CartPage() {
                     ))}
                     {loose.map((it) => renderLine(it, g.items))}
                     {g.key === giftGroupKey && giftRow}
+                    {g.key === giftGroupKey && eventGift(true)}
                   </section>
                 );
               })}
             </div>
+            {giftGroupKey === null && eventGift(false)}
             <CartNudges lines={allItems} swapSlugs={swapSlugs} account />
-            {eventGiftOn && showFreeship && (
-              <EventGiftCard cart subtotal={freeshipBase} free={freeship?.reached} />
-            )}
             {(cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
             {giftGroupKey === null && giftRow}
           </div>
