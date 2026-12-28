@@ -228,7 +228,7 @@ describe('mini.css: sheet từ md là hộp thoại giữa màn (K7)', () => {
 
   it('máy tính: khối đầu trang món không có dải mua nhiều thì bỏ khung, không để một hộp rỗng quanh một dòng', () => {
     expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) \{ margin-top: 4px; padding: 0; border: 0; background: none; \}/);
-    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \.tubu-points-earn \{ min-height: 28px; \}/);
+    expect(plain).toMatch(/@media \(min-width: 1024px\) \{\s*\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \.tubu-points-earn \{ min-height: 28px; \}/);
   });
 
   it('điện thoại, món không có dải mua nhiều: bỏ khung và vạch, Điểm Xanh dôi 8px lên để Số lượng không tụt', () => {

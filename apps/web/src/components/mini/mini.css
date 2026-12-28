@@ -2913,8 +2913,11 @@ button.tubu-cart-total { cursor: pointer; }
   .tubu-qty-tier-pill { min-height: 36px; padding: 4px 8px; }
   .tubu-pdp-perks > .tubu-qty-tier + .tubu-points-earn { min-height: 28px; }
   .tubu-pdp-perks > [data-testid='pdp-first-facts'] + * { border-top-width: 0; }
-  .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > .tubu-points-earn { min-height: 28px; }
   .tubu-pdp-perks:not(:has(> :not([data-testid='pdp-first-facts']))) { display: none; }
+}
+/* Từ 1024px mới thấp lại: máy tính bảng dọc còn bấm bằng ngón tay nên giữ 44px. */
+@media (min-width: 1024px) {
+  .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) > .tubu-points-earn { min-height: 28px; }
 }
 @media (min-width: 1280px) {
   .tubu-qty-tier:not([data-many]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
