@@ -628,6 +628,23 @@ describe('/kho-qua — trạng thái trang', () => {
   });
 });
 
+describe('/kho-qua — lối sang Đổi rác', () => {
+  const row = (c: HTMLElement) => byText(c, 'button', /Đổi rác lấy quà/);
+
+  it('cờ đổi rác bật: một chạm sang /doi-rac', async () => {
+    state.config = { waste: { enabled: true, dropoff: true, mailin: false, pickup: false } };
+    const c = await mount();
+    click(row(c)!);
+    expect(state.push).toHaveBeenCalledWith('/doi-rac');
+  });
+
+  it('cờ tắt: không có dòng', async () => {
+    state.config = { waste: { enabled: false, dropoff: false, mailin: false, pickup: false } };
+    const c = await mount();
+    expect(c.textContent).not.toContain('Đổi rác lấy quà');
+  });
+});
+
 describe('/kho-qua — giao diện điện thoại như Mini App', () => {
   it('số điểm là chữ serif hiển thị (display-md) ở điện thoại, giữ cỡ máy tính từ md', async () => {
     const c = await mount();
