@@ -1,14 +1,13 @@
 import type { Prisma } from '@prisma/client';
-import { startOfNextVnMonth, startOfVnMonth } from '../../common/vn-time';
 import type { PrismaService } from '../../prisma/prisma.service';
-import { advisoryPhoneLock } from './external-chat.claim';
 import type { ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { confirmedByRecipientPhone } from './external-claim-release';
 import { evaluateReprice } from './external-claim.rules';
-import { advisoryUserLock, type CreatedClaim } from './external-claim.service';
+import type { CreatedClaim } from './external-claim.service';
 import { lockOrderThenClaim } from './external-claim-status';
 import { maskClaimCode } from './external-points-rate';
+import { guestCapOwners, lockScanMember, lockScanPhone, memberCapOwners, scanMonthPoints } from './external-scan-cap';
 import { orderPhoneMatch, orderPhoneVisibleDigits } from './order-phone-match';
 
 type Tx = Prisma.TransactionClient;
@@ -36,8 +35,9 @@ export async function repriceClaim(prisma: PrismaService, claimId: string, cfg: 
     async (tx) => {
       const head = await tx.externalPointsClaim.findUnique({ where: { id: claimId }, select: { userId: true, orderPhone: true } });
       if (!head) return null;
-      if (head.userId) await advisoryUserLock(tx, head.userId);
-      else if (head.orderPhone) await advisoryPhoneLock(tx, head.orderPhone);
+      let memberId: string | null = null;
+      if (head.userId) await lockScanMember(tx, head.userId);
+      else if (head.orderPhone) memberId = await lockScanPhone(tx, head.orderPhone, deps.guestOwnerId);
       else return null;
       if (!(await lockOrderThenClaim(tx, claimId))) return null;
       await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${claimId} FOR UPDATE`;
@@ -50,21 +50,8 @@ export async function repriceClaim(prisma: PrismaService, claimId: string, cfg: 
       const user = claim.userId ? await tx.user.findUnique({ where: { id: claim.userId }, select: { phone: true, role: true } }) : null;
       const guestPhone = claim.userId ? null : claim.orderPhone;
       const phone = claim.userId ? (user?.phone ?? null) : guestPhone;
-      const memberId = claim.userId ?? (guestPhone ? await deps.guestOwnerId(tx, guestPhone) : null);
-      const owners: Prisma.ExternalPointsClaimWhereInput[] = [
-        ...(memberId ? [{ userId: memberId }] : []),
-        ...(phone ? [claim.userId ? { userId: null, orderPhone: phone } : { orderPhone: phone }] : []),
-      ];
-      const month = await tx.externalPointsClaim.aggregate({
-        where: {
-          OR: owners,
-          kind: 'SCAN',
-          id: { not: claimId },
-          createdAt: { gte: startOfVnMonth(claim.createdAt), lt: startOfNextVnMonth(claim.createdAt) },
-          state: { in: ['PENDING', 'REVIEW', 'CREDITED'] },
-        },
-        _sum: { points: true },
-      });
+      const owners = claim.userId ? memberCapOwners(claim.userId, phone) : guestCapOwners(guestPhone!, memberId);
+      const otherMonthPoints = await scanMonthPoints(tx, { owners, month: claim.createdAt, now: new Date(), excludeId: claimId });
       const phoneMatch = orderPhoneMatch(phone, order);
       const next = evaluateReprice({
         reviewReason: claim.reviewReason,
@@ -77,7 +64,7 @@ export async function repriceClaim(prisma: PrismaService, claimId: string, cfg: 
         // Nhân viên mở lại mã rồi gắn tay chỉ để lại VOID_REOPEN và ATTACH, không có REOPEN_CLAIM.
         reopened: (await tx.externalClaimEvent.count({ where: { claimId, action: { in: ['VOID_REOPEN', 'REOPEN_CLAIM'] } } })) > 0,
         userIsStaff: guestPhone ? await deps.guestPhoneIsStaff(tx, guestPhone) : user?.role === 'STAFF' || user?.role === 'ADMIN',
-        otherMonthPoints: month._sum.points ?? 0,
+        otherMonthPoints,
         cfg,
       });
       if (!next) return null;

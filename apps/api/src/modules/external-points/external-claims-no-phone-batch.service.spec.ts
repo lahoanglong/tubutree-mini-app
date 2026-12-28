@@ -100,7 +100,14 @@ describe('noPhoneOnlyBlock', () => {
   it('trần tháng: đúng bằng trần thì được, chỉ tính claim còn hiệu lực KHÁC trong tháng VN của claim', async () => {
     const db = fakeDb({ monthPoints: 200_000 - 12_500 });
     await expect(block(claim(), db)).resolves.toBeNull();
-    expect(db.externalPointsClaim.aggregate.mock.calls[0]![0].where).toMatchObject({ userId: 'u1', kind: 'SCAN', id: { not: 'c1' }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } });
+    expect(db.externalPointsClaim.aggregate.mock.calls[0]![0].where).toMatchObject({
+      kind: 'SCAN',
+      id: { not: 'c1' },
+      AND: [
+        { OR: [{ userId: 'u1' }, { userId: null, orderPhone: MEMBER.phone }] },
+        { OR: [{ state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } }, { state: 'HELD_NO_MEMBER', holdUntil: { gt: NOW } }] },
+      ],
+    });
   });
 });
 

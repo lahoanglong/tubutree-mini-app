@@ -461,4 +461,52 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     expect(await claimOf(o.id)).toMatchObject({ userId: null, state: 'REVIEW' });
     expect(await prisma.externalClaimAttempt.count({ where: { userId: member.id, externalOrderId: o.id, result: CONTESTED_RESULT, resolvedAt: null } })).toBe(1);
   });
+
+  it('(l1) mã đang giữ vẫn chiếm trần điểm/tháng: khách chưa đăng nhập không quét thêm được quá trần', async () => {
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 3_000);
+    const p = phone();
+    const [a, b] = [await deliveredOrder(p), await deliveredOrder(p)];
+    expect((await freshService().submitGuest({ code: a.code, phone: p })).status).toBe('CLAIMED');
+    expect((await releaseClaim(prisma, (await claimOf(a.id))!.id, await releaseOpts())).outcome).toBe('HELD');
+    expect(codeOf(await freshService().submitGuest({ code: b.code, phone: p }).catch((e: unknown) => e))).toBe('MONTHLY_CAP');
+    expect(await claimOf(b.id)).toBeNull();
+  });
+
+  it('(l2) gom nhiều mã rồi đăng ký, nối tài khoản cùng lúc với lượt quét mới: tổng điểm cộng không vượt trần', async () => {
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 100_000);
+    const p = phone();
+    const admin = await mkMember(phone(), { role: 'ADMIN' });
+    const orders = [await deliveredOrder(p), await deliveredOrder(p), await deliveredOrder(p)];
+    for (const o of orders) {
+      await freshService().submitGuest({ code: o.code, phone: p });
+      expect((await releaseClaim(prisma, (await claimOf(o.id))!.id, await releaseOpts())).outcome).toBe('HELD');
+    }
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 3_000);
+    const member = await mkMember(p, { phoneVerifiedAt: new Date() });
+    const extra = await deliveredOrder(p);
+    const link = () => linkScanClaimsByPhone(prisma, { config: freshConfig(), notifier: { notify } }, member);
+    const [first, second] = await Promise.all([link(), link(), freshService().submit(member.id, extra.code).catch(() => null), freshService().submitGuest({ code: extra.code, phone: p }).catch(() => null)]);
+    expect(first.linked + second.linked).toBe(3);
+    expect(await claimOf(extra.id)).toBeNull();
+
+    const claims = await prisma.externalPointsClaim.findMany({ where: { userId: member.id }, orderBy: { createdAt: 'asc' } });
+    expect(claims.map((c) => c.points)).toEqual([2_000, 1_000, 0]);
+    await Promise.allSettled(claims.filter((c) => c.state === 'REVIEW').map((c) => freshAdmin().approve(c.id, admin.id)));
+    for (const c of claims) await releaseClaim(prisma, c.id, await releaseOpts());
+    const credited = await prisma.pointsTransaction.aggregate({ where: { userId: member.id, refType: 'EXTERNAL_ORDER' }, _sum: { delta: true } });
+    expect(credited._sum.delta).toBe(3_000);
+  });
+
+  it('(l3) đơn giao quá 44 ngày, vừa quét: giữ đủ 30 ngày kể từ lúc quét, không hết hạn ngay', async () => {
+    const p = phone();
+    const o = await deliveredOrder(p);
+    await prisma.externalOrder.update({ where: { id: o.id }, data: { deliveredAt: new Date(Date.now() - 50 * DAY), pancakeInsertedAt: new Date(Date.now() - 55 * DAY) } });
+    expect((await freshService().submitGuest({ code: o.code, phone: p })).status).toBe('CLAIMED');
+    const c = (await claimOf(o.id))!;
+    expect((await releaseClaim(prisma, c.id, await releaseOpts())).outcome).toBe('HELD');
+    await lapseExpiredScanClaims(prisma, freshConfig());
+    const held = (await claimOf(o.id))!;
+    expect(held.state).toBe('HELD_NO_MEMBER');
+    expect(held.holdUntil!.getTime()).toBeGreaterThanOrEqual(c.createdAt.getTime() + 30 * DAY);
+  });
 });

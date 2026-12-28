@@ -8,7 +8,9 @@ import { recordClaimEvent } from './external-claim-audit';
 import { advisoryPhoneLock, type ChatDeps, type LinkableUser } from './external-chat.claim';
 import { linkableMemberPhone } from './external-chat.rules';
 import { loadClaimConfig } from './external-claim.config';
+import { MONTHLY_CAP_REVIEW_REASON } from './external-claim.rules';
 import { maskClaimCode } from './external-points-rate';
+import { advisoryUserLock, scanMonthPoints } from './external-scan-cap';
 
 const logger = new Logger('ExternalScanLink');
 const LINKABLE = ['PENDING', 'REVIEW', 'HELD_NO_MEMBER'] as const;
@@ -18,12 +20,14 @@ const SWEEP_BATCH = 50;
  * r49: gắn claim SCAN của khách vãng lai (chưa có chủ, mang SĐT gõ ở `orderPhone`) vào thành viên có SĐT đã xác minh qua Zalo khi họ đăng nhập
  * hoặc cron quét. Cùng khoá SĐT với lúc tạo, cộng và hết hạn nên mỗi claim chỉ có một kết cục. Claim HELD_NO_MEMBER còn hạn quay lại PENDING
  * (hoặc REVIEW nếu còn lý do cần kiểm); claim PENDING/REVIEW giữ trạng thái. Việc kiểm lại SĐT với đơn sàn lúc cộng do `releaseClaim` làm như
- * mọi claim SCAN. Tài khoản nhân viên/admin không nhận (claim vẫn chờ chủ thật). Không bao giờ ném.
+ * mọi claim SCAN. Trần tháng kiểm lại từng claim, phần vượt bị chốt xuống và chờ nhân viên. Tài khoản nhân viên/admin không nhận (claim vẫn chờ chủ thật). Không bao giờ ném.
  */
 export async function linkScanClaimsByPhone(prisma: PrismaService, deps: ChatDeps, user: LinkableUser & { role?: string }, now: Date = new Date()): Promise<{ linked: number }> {
   const none = { linked: 0 };
   try {
-    if (!deps.config || !(await loadClaimConfig(deps.config)).enabled) return none;
+    if (!deps.config) return none;
+    const cfg = await loadClaimConfig(deps.config);
+    if (!cfg.enabled) return none;
     const phone = linkableMemberPhone(user);
     if (!phone) return none;
     const waiting = await prisma.externalPointsClaim.findFirst({ where: { kind: 'SCAN', userId: null, state: { in: [...LINKABLE] }, orderPhone: phone }, select: { id: true } });
@@ -32,6 +36,7 @@ export async function linkScanClaimsByPhone(prisma: PrismaService, deps: ChatDep
     const out = await prisma.$transaction(
       async (tx) => {
         await advisoryPhoneLock(tx, phone);
+        await advisoryUserLock(tx, user.id);
         const member = await tx.user.findUnique({ where: { id: user.id }, select: { id: true, role: true, isBlocked: true, mergedIntoId: true, phone: true, phoneVerifiedAt: true } });
         if (!member || member.role !== 'CUSTOMER' || member.isBlocked || member.mergedIntoId || member.phone !== phone || !member.phoneVerifiedAt) return [];
         const claims = await tx.externalPointsClaim.findMany({
@@ -47,11 +52,20 @@ export async function linkScanClaimsByPhone(prisma: PrismaService, deps: ChatDep
           const fresh = await tx.externalPointsClaim.findUnique({ where: { id: c.id }, include: { externalOrder: { select: { trackingCode: true } } } });
           if (!fresh || fresh.userId !== null || fresh.kind !== 'SCAN' || !(LINKABLE as readonly string[]).includes(fresh.state)) continue;
           if (fresh.state === 'HELD_NO_MEMBER' && (!fresh.holdUntil || fresh.holdUntil.getTime() <= now.getTime())) continue;
-          const state = fresh.state === 'HELD_NO_MEMBER' ? (fresh.reviewReason ? 'REVIEW' : 'PENDING') : fresh.state;
-          const res = await tx.externalPointsClaim.updateMany({ where: { id: fresh.id, userId: null, state: fresh.state }, data: { userId: member.id, state, holdUntil: null } });
+          // Chỉ đếm claim đã thuộc thành viên: claim cùng SĐT chưa tới lượt sẽ tự kiểm khi được nối, nên mã quét trước nhận trước.
+          const others = await scanMonthPoints(tx, { owners: [{ userId: member.id }], month: fresh.createdAt, now, excludeId: fresh.id });
+          const points = Math.min(fresh.points, Math.max(0, cfg.monthlyPointsCap - others));
+          const capped = points < fresh.points;
+          const reviewReason = capped ? [...new Set([...(fresh.reviewReason ?? '').split('; ').filter(Boolean), MONTHLY_CAP_REVIEW_REASON])].join('; ') : fresh.reviewReason;
+          const state = capped ? 'REVIEW' : fresh.state === 'HELD_NO_MEMBER' ? (reviewReason ? 'REVIEW' : 'PENDING') : fresh.state;
+          const res = await tx.externalPointsClaim.updateMany({
+            where: { id: fresh.id, userId: null, state: fresh.state },
+            data: { userId: member.id, state, holdUntil: null, ...(capped ? { points, reviewReason, decidedById: null } : {}) },
+          });
           if (res.count !== 1) continue;
-          await recordClaimEvent(tx, { claimId: fresh.id, action: 'LINK_PHONE', fromState: fresh.state, toState: state, userIdBefore: null, userIdAfter: member.id, note: 'Gắn yêu cầu tích điểm không đăng nhập theo SĐT' });
-          linked.push({ id: fresh.id, points: fresh.points, state, maskedCode: maskClaimCode(fresh.externalOrder.trackingCode ?? fresh.claimedCode), createdAt: fresh.createdAt, releaseAt: fresh.releaseAt });
+          const note = `Gắn yêu cầu tích điểm không đăng nhập theo SĐT${capped ? `; chốt theo trần tháng: ${points} thay vì ${fresh.points} điểm` : ''}`;
+          await recordClaimEvent(tx, { claimId: fresh.id, action: 'LINK_PHONE', fromState: fresh.state, toState: state, userIdBefore: null, userIdAfter: member.id, note });
+          linked.push({ id: fresh.id, points, state, maskedCode: maskClaimCode(fresh.externalOrder.trackingCode ?? fresh.claimedCode), createdAt: fresh.createdAt, releaseAt: fresh.releaseAt });
         }
         return linked;
       },

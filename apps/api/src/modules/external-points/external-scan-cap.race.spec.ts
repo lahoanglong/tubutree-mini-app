@@ -1,6 +1,6 @@
 import type { HttpException } from '@nestjs/common';
 import { RaceDb, tick } from '../../../test/fakes/race-db.fake';
-import { CHAT_CONFIG_DEFAULTS } from './external-chat.config';
+import { loadChatConfig } from './external-chat.config';
 import { loadClaimConfig } from './external-claim.config';
 import { releaseClaim } from './external-claim-release';
 import { repriceClaim } from './external-claim-reprice';
@@ -251,7 +251,7 @@ describe('Hai lượt chạy cùng lúc', () => {
 });
 
 describe('Hạn giữ điểm của khách chưa đăng nhập', () => {
-  const release = (t: ReturnType<typeof setup>, id: string) => releaseClaim(t.db.client, id, { pendingDays: 14, expiryMonths: 12, now: NOW, chat: CHAT_CONFIG_DEFAULTS });
+  const release = async (t: ReturnType<typeof setup>, id: string) => releaseClaim(t.db.client, id, { pendingDays: 14, expiryMonths: 12, now: NOW, chat: await loadChatConfig(t.config as never) });
 
   it('đơn giao 50 ngày trước, vừa quét: giữ đủ 30 ngày kể từ lúc quét, lượt dọn hết hạn không lấy mất điểm', async () => {
     const t = setup();

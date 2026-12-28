@@ -3,7 +3,6 @@ import type { Prisma } from '@prisma/client';
 import type { AdminRecipientNameMatch } from '@tubutree/shared-types';
 import { maskPhoneOrNull } from '../../common/mask-pii';
 import { isRealUser } from '../../common/real-user';
-import { startOfNextVnMonth, startOfVnMonth } from '../../common/vn-time';
 import { describeError } from '../../config/go-live/secrets';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -14,6 +13,7 @@ import { NO_PHONE_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimsAdminService, type LockedClaim } from './external-claims-admin.service';
 import { batchApproveErrorText, type StaleBatchOutcome } from './external-claims-stale-batch.service';
 import { claimPoints, maskClaimCode } from './external-points-rate';
+import { memberCapOwners, scanMonthPoints } from './external-scan-cap';
 import { orderPhoneMatch } from './order-phone-match';
 
 /** Trần claim mỗi lượt duyệt nhanh. */
@@ -102,11 +102,8 @@ export async function noPhoneOnlyBlock(db: Prisma.TransactionClient, c: LockedCl
   const points = claimPoints(o.goodsValue, Number(c.ratePct));
   if (points === null || points <= 0) return 'Đơn chưa tính được tiền hàng: duyệt tay.';
   if ((o.goodsValue ?? 0) > ctx.cfg.reviewAboveVnd) return 'Giá trị đơn vượt ngưỡng tự duyệt: duyệt tay.';
-  const month = await db.externalPointsClaim.aggregate({
-    where: { userId: u.id, kind: 'SCAN', id: { not: c.id }, createdAt: { gte: startOfVnMonth(c.createdAt), lt: startOfNextVnMonth(c.createdAt) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
-    _sum: { points: true },
-  });
-  if ((month._sum.points ?? 0) + points > ctx.cfg.monthlyPointsCap) return 'Vượt trần điểm tháng của thành viên: duyệt tay (nút Duyệt chốt theo phần trần còn lại).';
+  const others = await scanMonthPoints(db, { owners: memberCapOwners(u.id, u.phone), month: c.createdAt, now: ctx.now, excludeId: c.id });
+  if (others + points > ctx.cfg.monthlyPointsCap) return 'Vượt trần điểm tháng của thành viên: duyệt tay (nút Duyệt chốt theo phần trần còn lại).';
   return null;
 }
 

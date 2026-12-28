@@ -13,7 +13,7 @@ import { formatPoints } from '../../common/format-points';
 import { parseTypedVnPhone } from '../../common/phone';
 import { paginated, skipTake } from '../../common/pagination';
 import { isSignedInUser } from '../../common/real-user';
-import { startOfNextVnMonth, startOfVnMonth, vnDateKey } from '../../common/vn-time';
+import { vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -22,7 +22,6 @@ import { recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
 import { repriceClaim } from './external-claim-reprice';
 import { lockOrderThenClaim } from './external-claim-status';
-import { advisoryPhoneLock } from './external-chat.claim';
 import { ExternalClaimLookupService } from './external-claim-lookup.service';
 import {
   evaluateClaimRules,
@@ -50,6 +49,7 @@ import { normalizeTrackingCode } from './external-order.mapper';
 import { lockPhotoCodes, photoClaimTakesCode, photoCodesOf } from './external-photo-claim.rules';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
+import { advisoryUserLock, guestCapOwners, lockScanMember, lockScanPhone, memberCapOwners, scanMonthPoints } from './external-scan-cap';
 import {
   orderPhoneMatch,
   orderPhoneVisibleDigits,
@@ -280,7 +280,7 @@ export function findExternalOrderByCode(db: Pick<Tx, 'externalOrder'>, code: str
   });
 }
 
-export const advisoryUserLock = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-claim:${userId}`}))`;
+export { advisoryUserLock };
 
 /** r49: id giả của khách vãng lai trong bảng lần thử (`external_claim_attempts.userId` là chuỗi thường): lần thử, khoá 24h, trần ngày đếm theo SĐT gõ. */
 /** Trần lượt gửi một mã của MỌI SĐT gõ tay trong 24 giờ (mã có thật hay không đều tính): đổi SĐT liên tục không né được khoá 3 lần. */
@@ -328,12 +328,10 @@ export class ExternalClaimService {
       await this.lookup.lookupAndIngest(code, now);
     }
 
-    const lockPhone = (await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }))?.phone ?? null;
     const persisted = await this.prisma.$transaction(
       async (tx) => {
         // Cùng thứ tự khoá với lượt vãng lai (SĐT trước, khách sau): quét đăng nhập và quét vãng lai cùng SĐT xếp hàng, thấy claim của nhau khi đếm trần.
-        if (lockPhone) await advisoryPhoneLock(tx, lockPhone);
-        await advisoryUserLock(tx, userId);
+        await lockScanMember(tx, userId);
         const user = await tx.user.findUnique({ where: { id: userId }, select: USER_SELECT });
         const g = await this.gatherFacts(tx, user, code, cfg, now, { recipientPhoneLast4: recipientPhoneLast4 ?? null, recipientPhone: recipientPhone ?? null });
         const decision = evaluateClaimRules(g.facts);
@@ -448,7 +446,7 @@ export class ExternalClaimService {
     const run = await this.prisma.$transaction(
       async (tx) => {
         // Thứ tự khoá: SĐT (cùng khoá với liên kết và cộng điểm claim chưa có chủ), rồi khách, rồi đơn và claim (trong gatherFacts).
-        await advisoryPhoneLock(tx, phone);
+        const ownerId = await lockScanPhone(tx, phone, (t, p) => this.guestOwnerId(t, p));
         await advisoryUserLock(tx, subject);
         const probes = await tx.externalClaimAttempt.count({
           where: {
@@ -458,7 +456,6 @@ export class ExternalClaimService {
             createdAt: { gte: new Date(now.getTime() - DAY_MS) },
           },
         });
-        const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
         const staffPhone = await this.guestPhoneIsStaff(tx, phone);
         const g = await this.gatherFacts(tx, guestUserRow(phone, staffPhone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, recipientPhone: input.recipientPhone ?? null, guest });
@@ -895,21 +892,12 @@ export class ExternalClaimService {
       };
     }
 
-    const ownerWhere: Prisma.ExternalPointsClaimWhereInput = opts.guest
-      ? { OR: [...(opts.guest.ownerId ? [{ userId: opts.guest.ownerId }] : []), { orderPhone: opts.guest.phone }] }
-      : user?.phone
-        ? { OR: [{ userId }, { userId: null, orderPhone: user.phone }] }
-        : { userId };
+    const owners = opts.guest ? guestCapOwners(opts.guest.phone, opts.guest.ownerId) : memberCapOwners(userId, user?.phone ?? null);
     // Trần tháng tính theo tháng tạo claim, nên claim gắn lại được so với tháng của chính nó.
     const adopting = claim?.adoptable ? { id: claim.id, monthOf: claim.adoptable.createdAt } : null;
-    const others = adopting ? { id: { not: adopting.id } } : {};
-    const monthOf = adopting?.monthOf ?? now;
-    const [claimsToday, month] = await Promise.all([
-      tx.externalPointsClaim.count({ where: { ...ownerWhere, ...others, kind: 'SCAN', dayKey: vnDateKey(now) } }),
-      tx.externalPointsClaim.aggregate({
-        where: { ...ownerWhere, ...others, kind: 'SCAN', createdAt: { gte: startOfVnMonth(monthOf), lt: startOfNextVnMonth(monthOf) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
-        _sum: { points: true },
-      }),
+    const [claimsToday, monthPoints] = await Promise.all([
+      tx.externalPointsClaim.count({ where: { OR: owners, ...(adopting ? { id: { not: adopting.id } } : {}), kind: 'SCAN', dayKey: vnDateKey(now) } }),
+      scanMonthPoints(tx, { owners, month: adopting?.monthOf ?? now, now, excludeId: adopting?.id }),
     ]);
 
     const facts: ClaimFacts = {
@@ -937,7 +925,7 @@ export class ExternalClaimService {
       claim: claim ? { id: claim.id, reopenable: claim.reopenable, own: claim.own, state: claim.state, contestable: claim.contestable, adoptable: claim.adoptable } : null,
       codeTaken,
       claimsToday,
-      monthPoints: month._sum.points ?? 0,
+      monthPoints,
       ...(phoneConfirm ? { phoneConfirm } : {}),
     };
     return { facts, order, existingClaimId: claim?.reopenable ? claim.id : null, existingClaimOwnerId: claim?.reopenable ? claim.ownerId : null };
@@ -1303,8 +1291,8 @@ export class ExternalClaimService {
       if (!attempt || attempt.resolvedAt || attempt.result !== 'UNMATCHED' || attempt.externalOrderId) return null;
       // r49: lượt chờ của khách vãng lai (id giả `guest:<SĐT>`): cùng thứ tự khoá như lúc gửi (SĐT trước, khách sau).
       const guestPhone = attempt.userId.startsWith(GUEST_SUBJECT_PREFIX) ? attempt.userId.slice(GUEST_SUBJECT_PREFIX.length) : null;
-      if (guestPhone) await advisoryPhoneLock(tx, guestPhone);
-      await advisoryUserLock(tx, attempt.userId);
+      if (guestPhone) await lockScanPhone(tx, guestPhone, (t, p) => this.guestOwnerId(t, p));
+      await lockScanMember(tx, attempt.userId);
       const again = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId }, select: { resolvedAt: true } });
       if (again?.resolvedAt) return null;
       if (!(await findExternalOrderByCode(tx, attempt.code))) return null;

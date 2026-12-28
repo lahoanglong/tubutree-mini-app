@@ -10,10 +10,9 @@ import type { ClaimNotifier } from './external-claim-status';
 import { advisoryPhoneLock, last3, phoneDiffers, tierMultiplierOf } from './external-chat.claim';
 import { CHAT_CONFIG_DEFAULTS, loadChatConfig, type ChatConfig } from './external-chat.config';
 import { holdUntilOf, PHONE_STALE_REASON, phoneVerifiedFresh, releaseAtOf, STALE_APPROVE_MARK } from './external-chat.rules';
-import { startOfNextVnMonth, startOfVnMonth } from '../../common/vn-time';
 import { decidedAtPartialReturn, recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
-import { advisoryUserLock } from './external-claim.service';
+import { advisoryUserLock, lockScanMember, memberCapOwners, scanMonthPoints } from './external-scan-cap';
 import { lockOrderThenClaim } from './external-claim-status';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { GOODS_PENDING_REVIEW_REASON, PHONE_CONFIRMED_NOTE, settlePoints } from './external-claim.rules';
@@ -69,7 +68,7 @@ export async function releaseClaim(
   const skipped = { outcome: 'SKIPPED' as const, userId: null, points: 0, code: '' };
   return prisma.$transaction(async (tx) => {
     // Khoá đơn (FOR SHARE) TRƯỚC khi đọc trạng thái: webhook huỷ/hoàn đang ghi đơn phải xong, hoặc ta xong trước rồi nó thấy claim CREDITED và đảo.
-    // Thứ tự khoá: advisory theo khách (cùng đường duyệt, để trần tháng chốt tuần tự), đơn, claim, users.
+    // Thứ tự khoá: advisory theo SĐT rồi khách (cùng đường duyệt, để trần tháng chốt tuần tự), đơn, claim, users.
     const head = await tx.externalPointsClaim.findUnique({ where: { id: claimId }, select: { userId: true, kind: true, orderPhone: true } });
     if (!head) return skipped;
     const chat = head.kind === 'PHONE';
@@ -87,7 +86,7 @@ export async function releaseClaim(
       else if (head.userId) await advisoryUserLock(tx, head.userId);
     } else {
       if (!head.userId) return skipped;
-      await advisoryUserLock(tx, head.userId);
+      await lockScanMember(tx, head.userId);
     }
     if (!(await lockOrderThenClaim(tx, claimId))) return skipped;
     const [row] = await tx.$queryRaw<{ id: string; userId: string | null; externalOrderId: string; ratePct: string; points: number; decidedById: string | null; releaseAt: Date | null; createdAt: Date; countsForTier: boolean; orderPhone: string | null; multiplier: string; creditedGoodsValue: number | null }[]>`
@@ -135,9 +134,10 @@ export async function releaseClaim(
     if ((chat || ownerlessScan) && !row.userId) {
       // Chưa có thành viên: giữ điểm tới holdUntil (mốc cộng + loyalty.chat_unclaimed_hold_days), không ghi sổ.
       const dueAt = dueDelivered && order.deliveredAt ? releaseAtOf(order.deliveredAt, { pendingDays: opts.pendingDays }) : (row.releaseAt ?? now);
-      // Điểm chỉ có từ lúc tính lại hoặc được duyệt (tiền hàng về muộn): giữ đủ số ngày kể từ đó, không để hạn tính theo ngày giao đã qua sẵn rồi mất điểm.
+      // Mã quét giữ đủ số ngày kể từ mốc muộn nhất: tới hạn cộng, lúc quét (đơn giao đã lâu), lúc tính lại hoặc được duyệt (tiền hàng về muộn). Chỉ tính theo
+      // ngày giao thì hạn có thể đã qua sẵn, khách mất điểm ngay khi vừa được giữ.
       const priced = chat ? null : await tx.externalClaimEvent.findFirst({ where: { claimId: row.id, action: { in: ['REPRICE', 'APPROVE'] } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
-      const holdFrom = priced && priced.createdAt > dueAt ? priced.createdAt : dueAt;
+      const holdFrom = chat ? dueAt : new Date(Math.max(dueAt.getTime(), row.createdAt.getTime(), priced?.createdAt.getTime() ?? 0));
       const holdUntil = holdUntilOf(holdFrom, opts.chat ?? { holdDays: CHAT_CONFIG_DEFAULTS.holdDays });
       const held = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING', userId: null }, data: { state: 'HELD_NO_MEMBER', holdUntil } });
       if (held.count !== 1) return skipped;
@@ -191,13 +191,7 @@ export async function releaseClaim(
       if ((order.goodsValue ?? 0) > reviewAbove) {
         reviewReason = 'Tiền hàng tăng vượt ngưỡng tự duyệt';
       } else {
-        const others =
-          (
-            await tx.externalPointsClaim.aggregate({
-              where: { userId, kind: 'SCAN', id: { not: row.id }, createdAt: { gte: startOfVnMonth(row.createdAt), lt: startOfNextVnMonth(row.createdAt) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
-              _sum: { points: true },
-            })
-          )._sum.points ?? 0;
+        const others = await scanMonthPoints(tx, { owners: memberCapOwners(userId, user!.phone), month: row.createdAt, now, excludeId: row.id });
         finalPoints = settlePoints({ newPoints: points, checkedPoints: row.points, others, cap });
         if (finalPoints < points) settleNote = `Chốt theo trần tháng: ${finalPoints} thay vì ${points} điểm`;
       }
