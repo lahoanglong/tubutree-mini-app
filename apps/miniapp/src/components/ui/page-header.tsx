@@ -34,7 +34,7 @@ export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 
       }}
     >
       <div className="tubu-ph-title" style={{ flex: 1, minWidth: 0, paddingLeft: back !== false ? BACK_BUTTON_TITLE_CLEARANCE : 0 }}>
-        <Heading variant={dense ? 'title-md' : 'title-lg'} as="h1" className={fullTitle ? 'tubu-ph-full' : undefined}tone={variant === 'hero' ? 'inverse' : 'primary'}>{title}</Heading>
+        <Heading variant={dense ? 'title-md' : 'title-lg'} as="h1" className={fullTitle ? 'tubu-ph-full' : undefined} tone={variant === 'hero' ? 'inverse' : 'primary'}>{title}</Heading>
         {subtitle && <Text variant="caption" tone={variant === 'hero' ? 'inverse' : 'tertiary'} as="div" numeric style={{ overflowWrap: 'anywhere' }}>{subtitle}</Text>}
       </div>
       {actions}
