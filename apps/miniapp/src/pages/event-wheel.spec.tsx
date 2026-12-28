@@ -28,8 +28,8 @@ vi.mock('../hooks/use-auth-phase', () => ({ useAuthPhase: () => 'authenticated' 
 vi.mock('../components/ui/auth-gate', () => ({ AuthPhaseView: () => null }));
 vi.mock('../components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock('../components/ui/button', () => ({
-  Button: ({ children, onPress, disabled, loading }: { children: ReactNode; onPress?: () => void; disabled?: boolean; loading?: boolean }) => (
-    <button disabled={disabled || loading} onClick={onPress}>{children}</button>
+  Button: ({ children, onPress, disabled, loading, 'aria-label': label }: { children: ReactNode; onPress?: () => void; disabled?: boolean; loading?: boolean; 'aria-label'?: string }) => (
+    <button aria-label={label} disabled={disabled || loading} onClick={onPress}>{children}</button>
   ),
 }));
 vi.mock('../components/ui/bottom-sheet', () => ({
@@ -192,7 +192,7 @@ describe('Trang quay quà (Mini App)', () => {
     it('sự kiện vừa bật bắt buộc Zalo lúc trang đang mở: nhận lượt bị từ chối thì hiện nút nối Zalo thay cho lỗi', async () => {
       m.post.mockResolvedValue({ ...state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt' })]) }), welcomeText: '' });
       render(<EventWheelPage path="/su-kien/christmas-2026" />);
-      const claim = await screen.findByRole('button', { name: 'Nhận lượt' });
+      const claim = await screen.findByRole('button', { name: 'Nhận lượt Pineboo trên Shopee' });
       m.post.mockRejectedValue(Object.assign(new Error('Bạn đăng nhập bằng Zalo để quay nhé.'), { response: { status: 400, data: { code: 'NEED_ZALO' } } }));
       m.get.mockResolvedValue(state({ needsZalo: true }));
       await act(async () => fireEvent.click(claim));
