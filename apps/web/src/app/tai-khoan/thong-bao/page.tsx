@@ -172,11 +172,13 @@ export default function NotificationsPage() {
     },
     (id) => id,
   );
+  const clearedRef = useRef(false);
   const clearReadMut = useLockedMutation({
     mutationFn: () => clearReadNotifications(coreHttp),
     onMutate: () => setClearReadError(null),
     onError: (err) => setClearReadError(actionErrorText(err)),
     onSuccess: () => {
+      clearedRef.current = true;
       removeFromCache((n) => n.status === 'READ');
       refetchIfListBusy();
     },
@@ -186,7 +188,11 @@ export default function NotificationsPage() {
   // Lệnh hết giờ mà máy chủ đã xoá xong: lần tải lại bỏ hết tin đã đọc, nút biến mất mà lời báo còn lại, không còn gì để thử lại.
   const hasRead = list?.some((n) => n.status === 'READ') ?? false;
   useEffect(() => {
-    if (!hasRead) setClearReadError(null);
+    if (hasRead) return;
+    setClearReadError(null);
+    // Xoá xong nút biến mất: focus đã rơi về <body> thì đưa vào danh sách, đang ở chỗ khác thì giữ nguyên.
+    if (clearedRef.current && document.activeElement === document.body) listRef.current?.focus({ preventScroll: true });
+    clearedRef.current = false;
   }, [hasRead]);
   // Đóng chi tiết hay chọn tin khác thì bỏ lời báo xoá cũ: mở lại đúng tin đó không được hiện lại lỗi của lần trước.
   const selectedId = selected?.id ?? null;

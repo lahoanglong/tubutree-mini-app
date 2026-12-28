@@ -129,10 +129,13 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     expect(smallTouchTargets(container)).toEqual([]);
   });
 
-  it('"Xoá tin đã đọc": gọi /clear-read một lần, tin đã đọc biến mất, tin chưa đọc còn, nút ẩn', async () => {
+  it('"Xoá tin đã đọc": gọi /clear-read một lần, tin đã đọc biến mất, tin chưa đọc còn, nút ẩn, focus vào danh sách', async () => {
     const { container } = await mount();
-    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    const clear = byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement;
+    clear.focus();
+    click(clear);
     await flush(6);
+    expect(document.activeElement).toBe(container.querySelector('ul'));
     expect(mocks.post).toHaveBeenCalledWith('/me/notifications/clear-read');
     expect(byText(container, 'button', '50 điểm Xanh')).toBeNull();
     expect(byText(container, 'button', 'Đơn TT001')).not.toBeNull();
