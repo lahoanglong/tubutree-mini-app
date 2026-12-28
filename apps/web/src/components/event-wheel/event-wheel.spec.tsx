@@ -534,7 +534,7 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
       const box = await spinTo(await openWheel(), winGift());
       expect(moved).toContain(box.querySelector('[data-testid="win-lid"]'));
       expect(moved.some((e) => e.contains(box.querySelector('img')))).toBe(true);
-      expect(box.querySelector('img')).toHaveAttribute('loading', 'eager');
+      expect(box.querySelector('img')!.getAttribute('loading')).toBe('eager');
     } finally {
       delete proto.animate;
     }
