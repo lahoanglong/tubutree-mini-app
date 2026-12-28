@@ -84,6 +84,8 @@ describe('Nhiệm vụ (web)', () => {
     expect(rows(root).every((r) => r.querySelector('svg'))).toBe(true);
     expect(rows(root)[1]!.querySelector('button')!.getAttribute('aria-label')).toBe('Theo dõi Tubu Tree trên TikTok');
     expect(rows(root)[2]!.querySelector('button')).toBeNull();
+    // Không còn nút thì tên kênh phải nằm ở logo, không thì trình đọc màn hình đọc ba dòng "Tubu Tree" giống nhau.
+    expect(rows(root)[2]!.querySelector('svg[role=img]')?.getAttribute('aria-label')).toBe('Shopee');
   });
 
   it('Google Maps: bấm mở cửa hàng và ghi nhận việc mở; lời báo sau đó không nhắc theo dõi hay đánh giá', async () => {

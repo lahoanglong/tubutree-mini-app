@@ -50,7 +50,8 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
   it('việc trong Tubu Tree: tên ngắn, tiến độ và số lượt giữ đúng', () => {
     const go = (code: string, title: string, label: string, sub: string) => wheelTask(m(code, title, { kind: 'go', label, sub, url: null }));
     expect(go('DAILY_CHECKIN', 'Điểm danh mỗi ngày', 'Điểm danh', '+1 lượt · đã nhận 2 lần')).toMatchObject({ channel: 'checkin', name: 'Mỗi ngày', reward: '+1', button: 'Điểm danh' });
-    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: 'Xem 3 món · 1/3', button: 'Xem' });
+    expect(go('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', 'Xem sản phẩm', '+1 lượt · 1/3')).toMatchObject({ channel: 'view', name: 'Xem món · 1/3', button: 'Xem' });
+    expect(wheelTask(m('FOLLOW_X_XANHSHOP', 'Follow Xanh Shop')).name).toBe('Xanh Shop');
     expect(go('REFER_FRIEND', 'Mời bạn bè vào Tubu Tree', 'Mời bạn', '+2 lượt')).toMatchObject({ channel: 'invite', reward: '+2', button: 'Mời' });
     expect(go('ORDER_199K', 'Đặt đơn từ 199.000đ', 'Mua sắm', '+2 lượt')).toMatchObject({ channel: 'order', name: 'Đặt đơn từ 199.000đ', button: 'Mua' });
   });
@@ -96,12 +97,14 @@ describe('lưới quà', () => {
     expect(
       prizeTiles({
         prizes: [p('Nước giặt', 'PHYSICAL_GIFT', gift), p('Nước giặt', 'PHYSICAL_GIFT', gift), p('500 Điểm Xanh', 'POINTS'), p('Chúc may mắn lần sau', 'NONE')],
-        milestones: [{ at: 3, name: 'Rương Bạc', labels: ['Túi vải'], opened: false }],
+        milestones: [{ at: 3, name: 'Rương Bạc', labels: ['Rương Bạc: Giảm 15.000đ', '200 Điểm Xanh'], opened: false }],
       }),
     ).toEqual([
       { label: 'Nước giặt', type: 'PHYSICAL_GIFT', ...gift },
       { label: '500 Điểm Xanh', type: 'POINTS', imageUrl: null, slug: null },
-      { label: 'Túi vải', type: 'PHYSICAL_GIFT', imageUrl: null, slug: null },
+      // Rương chỉ phát mã giảm giá hoặc điểm: không được vẽ thành hộp quà hiện vật.
+      { label: 'Rương Bạc: Giảm 15.000đ', type: 'VOUCHER', imageUrl: null, slug: null },
+      { label: '200 Điểm Xanh', type: 'POINTS', imageUrl: null, slug: null },
     ]);
   });
 });

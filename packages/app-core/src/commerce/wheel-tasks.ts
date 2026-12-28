@@ -113,7 +113,7 @@ const SHOPS: Record<string, string> = {
 
 const OWN: Record<string, { channel: WheelOwnTask; name?: string; button: string }> = {
   DAILY_CHECKIN: { channel: 'checkin', name: 'Mỗi ngày', button: 'Điểm danh' },
-  VIEW_PRODUCTS_3: { channel: 'view', name: 'Xem 3 món', button: 'Xem' },
+  VIEW_PRODUCTS_3: { channel: 'view', name: 'Xem món', button: 'Xem' },
   REFER_FRIEND: { channel: 'invite', name: 'Mời bạn mới', button: 'Mời' },
   FRIEND_FIRST_ORDER: { channel: 'invite', name: 'Bạn đặt đơn đầu', button: 'Mời' },
   ORDER_199K: { channel: 'order', button: 'Mua' },
@@ -139,7 +139,7 @@ export const isMapsMission = (code: string): boolean => code.startsWith('FOLLOW_
 /** "Follow Shopee Nhà Mộc" → "Nhà Mộc". Rút hết chữ thì giữ nguyên tên. */
 function shorten(title: string, channel: string): string {
   let name = title.replace(/^(?:Follow|Subscribe|Quan tâm|Theo dõi)\s+/i, '').replace(/^Fanpage\s+/i, '');
-  if (channel && name.toLowerCase().startsWith(channel.toLowerCase())) name = name.slice(channel.length);
+  if (channel && `${name} `.toLowerCase().startsWith(`${channel.toLowerCase()} `)) name = name.slice(channel.length);
   return name.replace(/^\s*(?:OA|\(Twitter\))\s+/i, '').trim() || title;
 }
 
@@ -220,8 +220,9 @@ export function prizeTiles(st: Pick<WheelState, 'prizes' | 'milestones'>): Prize
   for (const p of st.prizes) {
     if (p.type !== 'NONE' && !tiles.has(p.label)) tiles.set(p.label, { label: p.label, type: p.type, imageUrl: p.imageUrl ?? null, slug: p.slug ?? null });
   }
+  // Rương chỉ phát mã giảm giá hoặc điểm (openChest ở máy chủ).
   for (const label of st.milestones.flatMap((m) => m.labels)) {
-    if (!tiles.has(label)) tiles.set(label, { label, type: /Điểm Xanh$/.test(label) ? 'POINTS' : 'PHYSICAL_GIFT', imageUrl: null, slug: null });
+    if (!tiles.has(label)) tiles.set(label, { label, type: /Điểm Xanh$/.test(label) ? 'POINTS' : 'VOUCHER', imageUrl: null, slug: null });
   }
   return [...tiles.values()];
 }

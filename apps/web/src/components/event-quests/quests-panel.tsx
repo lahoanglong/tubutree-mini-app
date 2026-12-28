@@ -104,6 +104,39 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
     }
   };
 
+  const rows = live.quests.map((q) => {
+    const a = questAction(q, Date.now() - loadedAt.current);
+    return (
+      <TaskRow key={q.id} {...questTask(q)} done={a.kind === 'done' && a.label}>
+        <button
+          type="button"
+          aria-label={busyId === q.id ? undefined : `${a.label}: ${q.title}`}
+          className={taskButton(a.kind === 'claim')}
+          disabled={a.kind === 'wait' || !live.open || busyId !== null}
+          onClick={() => void act(q)}
+        >
+          {busyId === q.id ? wheelCopy.working : a.label}
+        </button>
+      </TaskRow>
+    );
+  });
+  if (live.game.enabled)
+    rows.unshift(
+      <TaskRow key="game" channel="other" name={questsCopy.gameTitle} reward={`+${live.game.tickets}`} done={me.gameWonToday}>
+        <Link href={`/su-kien/${encodeURIComponent(slug)}/phan-loai-rac`} className={taskButton(!me.gameWonToday)}>
+          {questsCopy.gameGo}
+        </Link>
+      </TaskRow>,
+    );
+  if (live.quiz.enabled)
+    rows.unshift(
+      <TaskRow key="quiz" channel="other" name={questsCopy.quizTitle} reward={`+${live.quiz.tickets}`} done={!!me.quizToday}>
+        <Link href={`/su-kien/${encodeURIComponent(slug)}/do-vui`} className={taskButton(!me.quizToday)}>
+          {me.quizToday ? questsCopy.done : questsCopy.quizGo}
+        </Link>
+      </TaskRow>,
+    );
+
   return (
     <section className={card} aria-labelledby="event-quests-title">
       <h3 id="event-quests-title" className={h3}>
@@ -115,38 +148,7 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
           {notice}
         </p>
       )}
-      <ul>
-        {live.quiz.enabled && (
-          <TaskRow channel="other" name={questsCopy.quizTitle} reward={`+${live.quiz.tickets}`}>
-            <Link href={`/su-kien/${encodeURIComponent(slug)}/do-vui`} className={taskButton(!me.quizToday)}>
-              {me.quizToday ? questsCopy.done : questsCopy.quizGo}
-            </Link>
-          </TaskRow>
-        )}
-        {live.game.enabled && (
-          <TaskRow channel="other" name={questsCopy.gameTitle} reward={`+${live.game.tickets}`}>
-            <Link href={`/su-kien/${encodeURIComponent(slug)}/phan-loai-rac`} className={taskButton(!me.gameWonToday)}>
-              {questsCopy.gameGo}
-            </Link>
-          </TaskRow>
-        )}
-        {live.quests.map((q) => {
-          const a = questAction(q, Date.now() - loadedAt.current);
-          return (
-            <TaskRow key={q.id} {...questTask(q)} done={a.kind === 'done' && a.label}>
-              <button
-                type="button"
-                aria-label={busyId === q.id ? undefined : `${a.label}: ${q.title}`}
-                className={taskButton(a.kind === 'claim')}
-                disabled={a.kind === 'wait' || !live.open || busyId !== null}
-                onClick={() => void act(q)}
-              >
-                {busyId === q.id ? wheelCopy.working : a.label}
-              </button>
-            </TaskRow>
-          );
-        })}
-      </ul>
+      <ul>{[...rows.filter((r) => !r.props.done), ...rows.filter((r) => r.props.done)]}</ul>
     </section>
   );
 }

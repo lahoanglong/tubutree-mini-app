@@ -514,6 +514,31 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
     expect(box.querySelector('[data-testid="win-box"]')!.parentElement!.innerHTML).toContain('data-testid="win-lid"');
   });
 
+  it('máy chạy được hiệu ứng: nắp bật ra và ảnh món nảy lên', async () => {
+    const moved: Element[] = [];
+    const proto = Element.prototype as { animate?: unknown };
+    proto.animate = function (this: Element) {
+      moved.push(this);
+    };
+    try {
+      const box = await spinTo(await openWheel(), winGift());
+      expect(moved).toContain(box.querySelector('[data-testid="win-lid"]'));
+      expect(moved.some((e) => e.contains(box.querySelector('img')))).toBe(true);
+    } finally {
+      delete proto.animate;
+    }
+  });
+
+  it('ảnh món hỏng: thử ảnh gốc rồi rơi về hộp quà vẽ sẵn, không để ô trắng', async () => {
+    const box = await spinTo(await openWheel(), winGift());
+    for (let i = 0; i < 3; i++) {
+      const img = box.querySelector('img');
+      if (img) await act(async () => void img.dispatchEvent(new Event('error')));
+    }
+    expect(box.querySelector('img')).toBeNull();
+    expect(box.querySelector('[data-testid="win-photo"] svg')).not.toBeNull();
+  });
+
   it('khách bật giảm chuyển động: không phần nào của hộp quà chạy hiệu ứng', async () => {
     const animate = vi.fn();
     const proto = Element.prototype as { animate?: unknown };

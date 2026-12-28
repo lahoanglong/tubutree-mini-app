@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Link2, Share2 } from 'lucide-react';
-import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import type { WheelResult } from '@tubutree/app-core/api/event-wheel';
 import { WHEEL_ART as ART, WHEEL_ICON } from '@tubutree/app-core/commerce/wheel-face';
 import {
@@ -13,9 +12,9 @@ import {
   type WheelTheme,
 } from '@tubutree/app-core/commerce/wheel-fx';
 import { copyText } from '@/lib/copy-text';
-import { sizedImage } from '@/lib/image-src';
 import { ui } from '@/lib/guest-ui';
 import type { RenderedWheelCard } from '@/lib/wheel-card-png';
+import { PrizeThumb } from './wheel-face';
 
 type Animatable = { animate?: (frames: Keyframe[], o: KeyframeAnimationOptions) => unknown };
 const play = (el: Element | null, frames: Keyframe[], o: KeyframeAnimationOptions) =>
@@ -93,7 +92,6 @@ export function WinArt({ win, theme, glyph }: { win: WheelResult; theme: WheelTh
     };
   }, [theme]);
 
-  const img = win.imageUrl ? sizedImage(win.imageUrl, 128) : null;
   return (
     <div
       className="relative -mx-5 -mt-5 mb-3 h-60 overflow-hidden rounded-t-2xl"
@@ -121,29 +119,10 @@ export function WinArt({ win, theme, glyph }: { win: WheelResult; theme: WheelTh
         </svg>
         <div
           ref={photo}
+          data-testid="win-photo"
           className="absolute left-1/2 top-9 -ml-16 flex h-32 w-32 items-center justify-center rounded-2xl bg-white p-2 shadow-lg"
         >
-          {img ? (
-            // eslint-disable-next-line @next/next/no-img-element -- ảnh qua bộ đổi cỡ /img của API, next/image tắt optimizer
-            <img
-              src={img.src}
-              srcSet={img.srcSet}
-              sizes={img.sizes}
-              alt=""
-              loading="eager"
-              onError={hideBrokenImage}
-              className="h-full w-full object-contain"
-            />
-          ) : glyph ? (
-            glyph
-          ) : (
-            <svg viewBox="0 0 120 120" aria-hidden="true" className="h-full w-full">
-              <rect x="18" y="48" width="84" height="62" rx="6" fill={theme.bg[1]} />
-              <rect x="12" y="34" width="96" height="18" rx="5" fill={theme.bg[0]} />
-              <rect x="52" y="34" width="16" height="76" fill={theme.confetti[2]} />
-              <path d={WHEEL_ICON.bow} transform="translate(0 6)" fill={theme.confetti[2]} />
-            </svg>
-          )}
+          {!win.imageUrl && glyph ? glyph : <PrizeThumb url={win.imageUrl} px={112} />}
         </div>
         <svg ref={body} viewBox="0 0 120 120" aria-hidden="true" data-testid="win-box" className={BOX} style={{ transformOrigin: '50% 95%' }}>
           <rect x="14" y="46" width="92" height="68" rx="6" fill={ART.ticketBg} />
