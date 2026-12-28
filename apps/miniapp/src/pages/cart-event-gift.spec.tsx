@@ -82,6 +82,17 @@ describe('Giỏ Mini App: quà vòng quay khi cờ vòng quay tắt', () => {
     expect(await screen.findByText('Ly tre Pineboo')).toBeInTheDocument();
   });
 
+  it('quà nằm trong nhóm hàng Tubu Tree, ngay sau món cuối, chỉ một thẻ', async () => {
+    mocks.getCart.mockResolvedValue(cartOf([LINE]));
+    serveGift(GIFT);
+    const { container } = renderPage();
+    const gift = await screen.findByLabelText('Quà tặng sự kiện');
+    const group = gift.closest('.tubu-cart-group');
+    expect(group).toHaveTextContent('Xà bông thảo mộc');
+    expect(group!.lastElementChild!.contains(gift)).toBe(true);
+    expect(container.querySelectorAll('[aria-label="Quà tặng sự kiện"]')).toHaveLength(1);
+  });
+
   it('giỏ chỉ có quà: vẫn đặt đơn nhận quà được', async () => {
     mocks.getCart.mockResolvedValue(cartOf([]));
     serveGift(GIFT);

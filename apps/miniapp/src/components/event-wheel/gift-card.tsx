@@ -2,12 +2,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'zmp-ui';
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { giftShipLine } from '@tubutree/app-core/commerce/event-wheel';
+import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '../../services/core-http';
 import { getErrorMessage } from '../../services/api';
 import { addToCart } from '../../services/shop-api';
 import { useNotify } from '../../hooks/use-notify';
 import { formatVnd } from '../../utils/format';
 import { Button } from '../ui/button';
+import { GiftCard } from '../ui/gift-card';
+import '../../css/checkout-pickup.css';
 
 const box = { margin: '.75rem 1rem', borderRadius: '1rem', background: 'var(--color-bg-surface)' };
 const row = 'flex items-center gap-3';
@@ -22,10 +26,13 @@ type Props = {
   /** Giỏ: kèm gợi ý mua thêm. Nút Bỏ quà có ở cả thanh toán: số nhận hàng đã nhận quà thì khách phải gỡ được quà ngay đó để đặt đơn. */
   cart?: boolean;
   empty?: boolean;
+  /** Nằm trong nhóm hàng Tubu Tree của giỏ, như một dòng hàng. */
+  inGroup?: boolean;
 };
 
-export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: Props) {
   if (free) subtotal = 1 / 0;
+  const place = inGroup ? undefined : { margin: box.margin };
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { notify } = useNotify();
@@ -33,7 +40,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
   const gift = data?.gift;
   if (!gift)
     return data?.outOfStock ? (
-      <section aria-label="Quà tặng sự kiện" className="p-3" style={box}>
+      <section aria-label="Quà tặng sự kiện" className="p-3" style={{ ...box, ...(inGroup && { margin: 0 }) }}>
         {data.outOfStock.label}
         <small role="status" style={sub}>{data.outOfStock.line}</small>
       </section>
@@ -44,15 +51,22 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
       (e: unknown) => notify({ text: getErrorMessage(e), type: 'error' }),
     );
   return (
-    <section aria-label="Quà tặng sự kiện" className="p-3" style={box}>
-      <div className={row}>
-        <span style={text}>
-          {gift.productName}
-          <small style={sub}>Quà tặng sự kiện · 0đ · số lượng 1</small>
-        </span>
-        <Button variant="ghost" onPress={() => run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false }))}>Bỏ quà</Button>
-      </div>
-      <p role="status" style={{ marginTop: '.5rem' }}>{giftShipLine(subtotal, gift, formatVnd)}</p>
+    <section aria-label="Quà tặng sự kiện" style={place}>
+      <GiftCard
+        event
+        state="event"
+        card={{
+          name: gift.productName,
+          thumbnail: gift.imageUrl,
+          listPrice: gift.listPrice ?? null,
+          badge: wheelTaskCopy.giftBadge,
+          qty: fillCopy('giftTrial.qty'),
+          action: wheelTaskCopy.dropGift,
+          sub: null,
+        }}
+        onChange={() => void run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false }))}
+      />
+      <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftShipLine(subtotal, gift, formatVnd)}</p>
       {cart &&
         subtotal < gift.freeshipThresholdVnd &&
         data.suggestions.map((s) => (

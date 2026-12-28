@@ -125,6 +125,8 @@ export const wheelTaskCopy = {
   follow: 'Theo dõi',
   visit: 'Ghé xem',
   claim: 'Nhận lượt',
+  /** Nút của kênh ngoài Zalo trên Mini App, thay cho "Theo dõi" và "Ghé xem": ở đó chỉ chép được link. */
+  copyLink: 'Chép link',
   backMaps: 'Xem xong, bạn quay lại đây để nhận lượt nhé.',
   // Google cấm đổi quà lấy đánh giá: chữ nói lượt tính cho việc mở trang, không xin đánh giá hay số sao.
   mapsTitle: 'Tubu Tree trên Google Maps',
