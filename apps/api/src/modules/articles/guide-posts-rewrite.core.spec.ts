@@ -4,7 +4,7 @@ import type { GuidePost } from './guide-posts-publish.core';
 import { GUIDE_REWRITE_BATCH, pickBundle, planRewrite, planUndo, undoRewrite, type GuideRewriteBundle, type GuideSnapshot } from './guide-posts-rewrite.core';
 
 /** Phần lập kế hoạch với DB giả chỉ biết đọc. Đường ghi thật: test/integration-race/guide-posts-rewrite.race-spec.ts. */
-const words = (seed: string) => Array.from({ length: 640 }, (_, i) => `${seed}${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join(' ');
+const words = (seed: string) => Array.from({ length: 640 }, (_, i) => `${seed}q${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join(' ');
 const post = (slug: string, link: string, over: Partial<GuidePost> = {}): GuidePost => ({
   slug,
   title: `Mới ${slug}`,
@@ -146,7 +146,7 @@ describe('lùi khi bài đã gộp không hiện lại được: giữ bài đí
 });
 
 describe('planUndo', () => {
-  const ours ={ createdById: 'chu', updatedById: GUIDE_REWRITE_BATCH };
+  const ours = { createdById: 'chu', updatedById: GUIDE_REWRITE_BATCH };
   const after = [row('sua', { ...ours, title: 'Mới' }), row('an', { ...ours, status: 'DRAFT' }), row('moi', { createdById: GUIDE_REWRITE_BATCH, updatedById: GUIDE_REWRITE_BATCH })];
 
   it('bài cũ hiện lại trước, bài mới về nháp sau cùng', async () => {

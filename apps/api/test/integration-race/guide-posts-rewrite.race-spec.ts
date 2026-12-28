@@ -8,7 +8,7 @@ const db = new PrismaClient();
 const articles = new ArticlesService(db as never, null as never, { isEnabled: async () => false } as never);
 const site = new ArticlesService(db as never, { cardsByIds: async () => [], list: async () => ({ data: [] }) } as never, { isEnabled: async () => false } as never);
 
-const words = (seed: string) => Array.from({ length: 640 }, (_, i) => `${seed}${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join(' ');
+const words = (seed: string) => Array.from({ length: 640 }, (_, i) => `${seed}q${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join(' ');
 const post = (slug: string, link: string, over: Partial<GuidePost> = {}): GuidePost => ({
   slug,
   title: `Tiêu đề mới ${slug}`,
