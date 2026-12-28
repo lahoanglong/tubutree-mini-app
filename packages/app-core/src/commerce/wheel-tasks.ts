@@ -128,8 +128,9 @@ export const wheelTaskCopy = {
   backMaps: 'Xem xong, bạn quay lại đây để nhận lượt nhé.',
   // Google cấm đổi quà lấy đánh giá: chữ nói lượt tính cho việc mở trang, không xin đánh giá hay số sao.
   mapsTitle: 'Tubu Tree trên Google Maps',
-  mapsNote: 'Lượt quay tính khi bạn bấm "Ghé xem", không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.',
+  mapsNote: 'Mở trang rồi quay lại đây là nhận được lượt, không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.',
   mapsStore: 'Xem trang cửa hàng',
+  mapsStoreCopy: 'Chép link trang cửa hàng',
   giftBadge: 'Quà vòng quay',
   dropGift: 'Bỏ quà',
 };

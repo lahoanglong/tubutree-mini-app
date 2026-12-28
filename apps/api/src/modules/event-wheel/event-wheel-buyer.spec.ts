@@ -56,7 +56,7 @@ function world(o: { orders?: Row[]; claims?: Row[]; zaloId?: string } = {}) {
   const codes = async (userId: string | null = 'u1') => (await items(userId)).map((i) => i.code);
   const ripe = () => ledger.forEach((l) => (l.createdAt = new Date(now - 60_000)));
   const tickets = () => ledger.reduce((s, l) => s + (l.delta as number), 0);
-  return { svc, ledger, orders, items, codes, ripe, tickets };
+  return { svc, ledger, items, codes, ripe, tickets };
 }
 const order = (status: string, userId = 'u1'): Row => ({ id: 'o1', userId, status });
 const claim = (state: string, userId = 'u1'): Row => ({ id: 'x1', userId, state });
@@ -74,8 +74,10 @@ describe('Nhiệm vụ Google Maps chỉ dành cho khách đã mua hàng', () =>
   ])('%s: không thấy nhiệm vụ, gọi thẳng máy chủ bị từ chối và không ghi gì', async (_n, o) => {
     const w = world(o);
     expect(await w.codes()).toEqual([SHOPEE]);
-    await expect(w.svc.startMission(slug, CODE, 'u1')).rejects.toBeInstanceOf(BadRequestException);
-    await expect(w.svc.claimMission(slug, CODE, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+    // Khách vãng lai bị chặn sớm hơn, ở bước đòi đăng nhập Zalo.
+    const why = o?.zaloId ? BadRequestException : 'khách đã nhận hàng';
+    await expect(w.svc.startMission(slug, CODE, 'u1')).rejects.toThrow(why);
+    await expect(w.svc.claimMission(slug, CODE, 'u1')).rejects.toThrow(why);
     expect(w.ledger).toEqual([]);
   });
 
@@ -97,12 +99,15 @@ describe('Nhiệm vụ Google Maps chỉ dành cho khách đã mua hàng', () =>
     expect((await w.items()).find((i) => i.code === CODE)).toMatchObject({ kind: 'done' });
   });
 
-  it('đơn bị trả lại sau khi mở trang: không nhận được lượt', async () => {
-    const w = world({ orders: [order('DELIVERED')] });
+  it.each<[string, Row, Row]>([
+    ['đơn Tubu Tree bị trả lại', order('DELIVERED'), { status: 'RETURNED' }],
+    ['đơn sàn bị thu hồi điểm', claim('CREDITED'), { state: 'REVERSED' }],
+  ])('%s sau khi mở trang: không nhận được lượt', async (_n, row, after) => {
+    const w = world('status' in row ? { orders: [row] } : { claims: [row] });
     await w.svc.startMission(slug, CODE, 'u1');
     w.ripe();
-    w.orders[0]!.status = 'RETURNED';
-    await expect(w.svc.claimMission(slug, CODE, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+    Object.assign(row, after);
+    await expect(w.svc.claimMission(slug, CODE, 'u1')).rejects.toThrow('khách đã nhận hàng');
     expect(w.tickets()).toBe(0);
   });
 

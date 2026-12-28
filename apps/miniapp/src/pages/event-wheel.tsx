@@ -7,7 +7,7 @@ import { isWheelEntrySource } from '@tubutree/app-core/commerce/wheel-entry';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
-import { isMapsMission } from '@tubutree/app-core/commerce/wheel-tasks';
+import { isMapsMission, mapsStoreUrl, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
@@ -339,6 +339,11 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     if (btn.action === 'missions') return show(missions.current);
     setSay({ text: ended ? W.wheelCopy.ended(event) : btn.title });
   };
+  const storeUrl = mapsStoreUrl(me.groups);
+  const copyStore = async () => {
+    if (!storeUrl) return;
+    notify((await copyText(storeUrl)) ? { text: 'Đã sao chép link. Bạn dán vào trình duyệt để xem.', type: 'success' } : { text: `Bạn mở ${storeUrl} trên trình duyệt.`, type: 'warning', duration: 8000 });
+  };
   const pal = wheelFacePalette(event.themeKey);
   const subline = wheelSubline(event);
   const winPrize = win ? prizes.find((p) => p.id === win.prizeId) : undefined;
@@ -446,6 +451,15 @@ export default function EventWheelPage({ path, search }: { path: string; search?
               </div>
             );
           })}
+          {storeUrl && (
+            <div style={card}>
+              <h3 style={h2}>{wheelTaskCopy.mapsTitle}</h3>
+              <small style={sub}>{wheelTaskCopy.mapsNote}</small>
+              <Button fullWidth variant="secondary" style={top3} onPress={copyStore}>
+                {wheelTaskCopy.mapsStoreCopy}
+              </Button>
+            </div>
+          )}
           {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
         </div>
       )}

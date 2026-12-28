@@ -88,8 +88,8 @@ describe('nhiệm vụ vòng quay: một dòng, tên ngắn', () => {
   });
 
   it('chữ quanh việc Google Maps: lượt tính cho việc mở trang; không xin đánh giá, không xin 5 sao, không nhận là đã kiểm', () => {
-    expect(wheelTaskCopy.mapsNote).toBe('Lượt quay tính khi bạn bấm "Ghé xem", không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.');
-    const all = [wheelTaskCopy.visit, wheelTaskCopy.backMaps, wheelTaskCopy.mapsTitle, wheelTaskCopy.mapsNote, wheelTaskCopy.mapsStore].join(' ');
+    expect(wheelTaskCopy.mapsNote).toBe('Mở trang rồi quay lại đây là nhận được lượt, không phụ thuộc bạn có viết đánh giá hay chấm mấy sao.');
+    const all = [wheelTaskCopy.visit, wheelTaskCopy.backMaps, wheelTaskCopy.mapsTitle, wheelTaskCopy.mapsNote, wheelTaskCopy.mapsStore, wheelTaskCopy.mapsStoreCopy].join(' ');
     expect(all).not.toMatch(/5 sao|năm sao|đánh giá tốt|đã đánh giá|cảm ơn|đánh giá giúp|viết đánh giá để/i);
   });
 });

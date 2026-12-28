@@ -173,7 +173,7 @@ const EXEMPT: Exemption[] = [
   { file: 'apps/web/src/lib/flower-occasion-copy.ts', use: USE.store, max: 2, reason: REASON.STORE_PHYSICAL },
   { file: 'packages/app-core/src/legal.ts', use: USE.voice, max: 6, reason: REASON.LEGAL },
   { file: 'packages/app-core/src/dealer-apply-copy.ts', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
-  { file: 'packages/app-core/src/commerce/wheel-tasks.ts', use: USE.store, max: 1, reason: REASON.STORE_MAPS },
+  { file: 'packages/app-core/src/commerce/wheel-tasks.ts', use: USE.store, max: 2, reason: REASON.STORE_MAPS },
 ];
 
 // Đối chứng trên nguồn giả: mẫu quét phải bắt đúng chữ hiển thị và bỏ qua mã (comment, tên biến, className, import, kiểu literal).
