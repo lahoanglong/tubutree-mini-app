@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Article, Prisma, PrismaClient } from '@prisma/client';
 import { articleClaimReport, articleQualityReport, articleShingles, sanitizeArticleHtml, type ArticleClaimFaq } from '@tubutree/shared-types';
 import type { ArticlesService } from './articles.service';
@@ -25,8 +24,8 @@ export interface GuidePatch {
 
 export interface GuideRewriteBundle {
   posts: GuidePost[];
-  /** md5 thân bài đang đăng lúc chủ duyệt bảng. Bài khác md5 này là đã có người sửa: không đè. */
-  base: Record<string, string>;
+  /** Nội dung bài đang đăng lúc chủ duyệt bảng. Bài khác một ô là đã có người sửa: không đè. */
+  base: Record<string, GuideContent>;
   patches: GuidePatch[];
   merges: { from: string; to: string }[];
 }
@@ -56,8 +55,6 @@ export interface GuideSnapshot {
   rows: SnapshotRow[];
 }
 
-export const bodyMd5 = (html: string): string => createHash('md5').update(html).digest('hex');
-
 const slugsOf = (b: GuideRewriteBundle): string[] => [...b.posts.map((p) => p.slug), ...b.patches.map((p) => p.slug), ...b.merges.map((m) => m.from)];
 
 /** Chủ có thể chỉ duyệt một phần bảng: giữ đúng các slug đó. Link sang bài bị bỏ ra sẽ bị `planRewrite` báo. */
@@ -72,9 +69,9 @@ export function pickBundle(b: GuideRewriteBundle, only: readonly string[]): Guid
 const pairs = (list: unknown, k1: string, k2: string): string => JSON.stringify(Array.isArray(list) ? (list as Record<string, string>[]).map((x) => [x[k1] ?? '', x[k2] ?? '']) : []);
 
 const FIELDS = ['title', 'description', 'bodyHtml', 'coverImage', 'coverAlt', 'topicId', 'focusKeyword'] as const;
-type Content = { [K in (typeof FIELDS)[number]]: string | null } & { productIds: string[]; faq: unknown; sources: unknown };
+export type GuideContent = { [K in (typeof FIELDS)[number]]: string | null } & { productIds: string[]; faq: unknown; sources: unknown };
 
-const sameContent = (a: Content, b: Content): boolean =>
+const sameContent = (a: GuideContent, b: GuideContent): boolean =>
   FIELDS.every((k) => a[k] === b[k]) && a.productIds.join() === b.productIds.join() && pairs(a.faq, 'q', 'a') === pairs(b.faq, 'q', 'a') && pairs(a.sources, 'label', 'url') === pairs(b.sources, 'label', 'url');
 
 function patchedHtml(html: string, p: GuidePatch): string | null {
@@ -114,7 +111,10 @@ export function planRewrite(db: PrismaClient, bundle: GuideRewriteBundle): Promi
       plan.steps.push({ slug, action, id: a?.id ?? null, updatedAt: a?.updatedAt.toISOString() ?? null, ...(to ? { to } : {}) });
     };
     const ours = (a: Article): boolean => a.updatedById === GUIDE_REWRITE_BATCH;
-    const unchanged = (a: Article): boolean => bundle.base[a.slug] === bodyMd5(a.bodyHtml);
+    const unchanged = (a: Article): boolean => {
+      const base = bundle.base[a.slug];
+      return base !== undefined && sameContent(a, base);
+    };
     const CHANGED = 'bài đã đổi sau lúc chủ duyệt bảng: xem lại trên trang quản trị';
     const checkClaims = (slug: string, input: Parameters<typeof articleClaimReport>[0], ack: readonly string[]): void => {
       const claims = articleClaimReport(input);
@@ -226,15 +226,25 @@ export async function snapshotRewrite(db: PrismaClient, bundle: GuideRewriteBund
   return { takenAt: new Date().toISOString(), rows: await db.article.findMany({ where: { slug: { in: slugsOf(bundle) } }, orderBy: { slug: 'asc' } }) };
 }
 
-/** Kế hoạch lùi: bài cũ về nội dung trong bản sao lưu, bài đợt này thêm về nháp. */
-export async function planUndo(db: PrismaClient, bundle: GuideRewriteBundle, snap: GuideSnapshot): Promise<GuideRewritePlan> {
+/**
+ * Kế hoạch lùi: bài cũ về nội dung trong bản sao lưu, bài đợt này thêm về nháp. `stuck` là bài cũ vừa thử trả lại mà lỗi.
+ * Bài mới còn được chuyển hướng tới, hoặc còn link từ bài khách sẽ thấy sau khi lùi, thì giữ lại để không địa chỉ nào ra 404.
+ */
+export async function planUndo(db: PrismaClient, bundle: GuideRewriteBundle, snap: GuideSnapshot, stuck: ReadonlySet<string> = new Set()): Promise<GuideRewritePlan> {
   const plan: GuideRewritePlan = { steps: [], problems: [], notes: [] };
-  const rows = new Map((await db.article.findMany({ where: { slug: { in: slugsOf(bundle) } } })).map((a) => [a.slug, a]));
   const old = new Map(snap.rows.filter((r) => r.createdById !== GUIDE_REWRITE_BATCH).map((r) => [r.slug, r]));
   const order = [...bundle.merges.map((m) => m.from), ...bundle.patches.map((p) => p.slug), ...bundle.posts.map((p) => p.slug)];
-  const redirects = await db.articleRedirect.findMany({ where: { article: { slug: { in: order } } }, select: { fromSlug: true, article: { select: { slug: true } } } });
+  const [found, live, redirects] = await Promise.all([
+    db.article.findMany({ where: { slug: { in: order } } }),
+    db.article.findMany({ where: publicArticleWhere(new Date()), select: { slug: true, bodyHtml: true } }),
+    db.articleRedirect.findMany({ where: { article: { slug: { in: order } } }, select: { fromSlug: true, article: { select: { slug: true } } } }),
+  ]);
+  const rows = new Map(found.map((a) => [a.slug, a]));
+  /** Thân bài khách sẽ thấy sau khi lùi, theo slug. */
+  const visible = new Map(live.map((a) => [a.slug, a.bodyHtml]));
   // Bài đã gộp hiện lại trước khi bài đích về nháp, để link cũ không lúc nào trỏ vào trang trống.
   for (const slug of order.sort((x, y) => Number(old.has(y)) - Number(old.has(x)))) {
+    if (stuck.has(slug)) continue;
     const a = rows.get(slug);
     const was = old.get(slug);
     if (!a) {
@@ -245,22 +255,41 @@ export async function planUndo(db: PrismaClient, bundle: GuideRewriteBundle, sna
       plan.problems.push(`${slug}: bản sao lưu không có bài này`);
       continue;
     }
-    if (was && (bundle.base[slug] ? bundle.base[slug] !== bodyMd5(was.bodyHtml) : was.updatedById === GUIDE_REWRITE_BATCH)) {
+    const base = bundle.base[slug];
+    if (was && (base ? was.status !== 'PUBLISHED' || !sameContent(was, base) : was.updatedById === GUIDE_REWRITE_BATCH)) {
       plan.problems.push(`${slug}: bản sao lưu không phải chữ lúc chủ duyệt bảng, chọn bản chụp trước lần nạp đầu`);
       continue;
     }
     const done = was ? a.status === was.status && sameContent(a, was) : a.status === 'DRAFT';
-    const from = was || done ? [] : redirects.filter((r) => r.article.slug === slug && !order.includes(r.fromSlug)).map((r) => r.fromSlug);
-    if (from.length > 0) plan.problems.push(`${slug}: ${from.join(', ')} đang chuyển hướng tới bài này, lùi cùng lượt với các bài đó`);
-    else if (!done && a.updatedById !== GUIDE_REWRITE_BATCH) plan.problems.push(`${slug}: đã có người sửa sau khi nạp, giữ nguyên`);
-    else plan.steps.push({ slug, action: done ? 'none' : was ? 'restore' : 'unpublish', id: a.id, updatedAt: a.updatedAt.toISOString() });
+    if (!done && a.updatedById !== GUIDE_REWRITE_BATCH) {
+      plan.problems.push(`${slug}: đã có người sửa sau khi nạp, giữ nguyên`);
+      continue;
+    }
+    plan.steps.push({ slug, action: done ? 'none' : was ? 'restore' : 'unpublish', id: a.id, updatedAt: a.updatedAt.toISOString() });
+    if (was?.status === 'PUBLISHED') visible.set(slug, was.bodyHtml);
+    else visible.delete(slug);
+  }
+
+  // Giữ một bài mới lại thì các bài nó link tới cũng phải giữ, nên lặp tới khi không còn đổi.
+  for (let again = true; again; ) {
+    again = false;
+    for (const s of plan.steps.filter((x) => x.action === 'unpublish')) {
+      const from = redirects.filter((r) => r.article.slug === s.slug && !visible.has(r.fromSlug)).map((r) => r.fromSlug);
+      const linked = [...visible].filter(([, html]) => guideLinkTargets(html, 'cam-nang').includes(s.slug)).map(([slug]) => slug);
+      if (from.length + linked.length === 0) continue;
+      plan.problems.push(`${s.slug}: giữ lại vì ${[...from.map((x) => `${x} đang chuyển hướng tới đây`), ...linked.map((x) => `${x} có link tới đây`)].join(', ')}`);
+      plan.steps = plan.steps.filter((x) => x !== s);
+      visible.set(s.slug, rows.get(s.slug)!.bodyHtml);
+      again = true;
+    }
   }
   return plan;
 }
 
-/** Lùi từng bài; bài nào không lùi được thì ghi vào `problems` rồi làm tiếp bài khác. */
+/** Trả hết bài cũ trước, rồi mới đưa bài mới về nháp. Bài nào không lùi được thì ghi vào `problems` rồi làm tiếp bài khác. */
 export async function undoRewrite(db: PrismaClient, articles: ArticlesService, bundle: GuideRewriteBundle, snap: GuideSnapshot): Promise<GuideRewritePlan> {
   const plan = await planUndo(db, bundle, snap);
+  const stuck = new Set<string>();
   const old = new Map(snap.rows.map((r) => [r.slug, r]));
   const restore = async (s: GuideStep, was: SnapshotRow): Promise<void> => {
     // Bản cũ từng hiện với khách: chữ cảnh báo của nó được xác nhận lại nguyên trạng, kể cả bài chuyển từ blog chưa từng qua cổng.
@@ -281,16 +310,24 @@ export async function undoRewrite(db: PrismaClient, articles: ArticlesService, b
     };
     const cur = await articles.update(s.id!, dto, GUIDE_REWRITE_BATCH, 'ADMIN');
     if (was.status === 'PUBLISHED' && cur.status !== 'PUBLISHED') await articles.publish(s.id!, GUIDE_REWRITE_BATCH, warnAck);
-    // Bài chuyển từ blog có xuống dòng mà bộ lọc HTML của `update` bỏ đi. Trả đúng từng ký tự (md5 đã khớp `base`) thì lượt nạp sau mới nhận ra bản gốc.
+    // Bài chuyển từ blog có xuống dòng mà bộ lọc HTML của `update` bỏ đi. Trả đúng từng ký tự (đã khớp `base`) thì lượt nạp sau mới nhận ra bản gốc.
     if (cur.bodyHtml !== was.bodyHtml) await db.article.updateMany({ where: { id: s.id!, bodyHtml: cur.bodyHtml }, data: { bodyHtml: was.bodyHtml } });
   };
-  for (const s of plan.steps) {
+  const attempt = async (s: GuideStep, run: () => Promise<unknown>): Promise<void> => {
     try {
-      if (s.action === 'unpublish') await articles.unpublish(s.id!, GUIDE_REWRITE_BATCH);
-      else if (s.action === 'restore') await restore(s, old.get(s.slug)!);
+      await run();
     } catch (e) {
+      stuck.add(s.slug);
       plan.problems.push(`${s.slug}: chưa lùi được: ${e instanceof Error ? e.message : String(e)}`);
     }
+  };
+  for (const s of plan.steps.filter((x) => x.action === 'restore')) await attempt(s, () => restore(s, old.get(s.slug)!));
+  if (stuck.size > 0) {
+    // Có bài cũ chưa hiện lại: tính lại xem bài mới nào còn phải giữ.
+    const next = await planUndo(db, bundle, snap, stuck);
+    plan.steps = plan.steps.filter((s) => !stuck.has(s.slug) && (s.action !== 'unpublish' || next.steps.some((n) => n.slug === s.slug && n.action === 'unpublish')));
+    plan.problems.push(...next.problems.filter((p) => !plan.problems.includes(p)));
   }
+  for (const s of plan.steps.filter((x) => x.action === 'unpublish')) await attempt(s, () => articles.unpublish(s.id!, GUIDE_REWRITE_BATCH));
   return plan;
 }

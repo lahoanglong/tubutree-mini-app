@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
+import type { ArticlesService } from './articles.service';
 import type { GuidePost } from './guide-posts-publish.core';
-import { GUIDE_REWRITE_BATCH, bodyMd5, pickBundle, planRewrite, planUndo, type GuideRewriteBundle, type GuideSnapshot } from './guide-posts-rewrite.core';
+import { GUIDE_REWRITE_BATCH, pickBundle, planRewrite, planUndo, undoRewrite, type GuideRewriteBundle, type GuideSnapshot } from './guide-posts-rewrite.core';
 
 /** Phần lập kế hoạch với DB giả chỉ biết đọc. Đường ghi thật: test/integration-race/guide-posts-rewrite.race-spec.ts. */
 const words = (seed: string) => Array.from({ length: 640 }, (_, i) => `${seed}${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`).join(' ');
@@ -46,7 +47,7 @@ const row = (slug: string, over: Record<string, unknown> = {}) => ({
 });
 const bundle = (over: Partial<GuideRewriteBundle> = {}): GuideRewriteBundle => ({
   posts: [post('sua', 'moi'), post('moi', 'sua')],
-  base: { sua: bodyMd5(OLD), an: bodyMd5(OLD) },
+  base: { sua: row('sua'), an: row('an') },
   patches: [],
   merges: [{ from: 'an', to: 'moi' }],
   ...over,
@@ -91,8 +92,61 @@ describe('planRewrite', () => {
   });
 });
 
-describe('planUndo', () => {
+describe('bài đang đăng bị sửa sau lúc duyệt', () => {
+  it.each([
+    ['tiêu đề', { title: 'Chủ sửa' }],
+    ['mô tả', { description: 'Chủ sửa' }],
+    ['ảnh bìa', { coverImage: 'https://anh.vn/khac.jpg' }],
+    ['món gắn', { productIds: ['p2'] }],
+    ['câu hỏi', { faq: [{ q: 'a', a: 'b' }] }],
+    ['nguồn', { sources: [{ label: 'a', url: 'https://b.vn' }] }],
+  ])('chỉ đổi %s cũng không bị đè', async (_name, over) => {
+    expect((await planRewrite(fake([row('sua', over), row('an')]), bundle())).problems).toEqual([expect.stringContaining('sua: bài đã đổi')]);
+  });
+});
+
+describe('lùi khi bài đã gộp không hiện lại được: giữ bài đích, link cũ không ra 404', () => {
   const ours = { createdById: 'chu', updatedById: GUIDE_REWRITE_BATCH };
+  const NEW = { createdById: GUIDE_REWRITE_BATCH, updatedById: GUIDE_REWRITE_BATCH };
+  const redirects = [{ fromSlug: 'an', article: { slug: 'moi' } }];
+  const old = [row('sua'), row('an')];
+  const now = (an: Record<string, unknown> = {}) => [row('sua', ours), row('an', { ...ours, status: 'DRAFT', ...an }), row('moi', NEW)];
+
+  it.each([
+    ['nháp đã gộp có người sửa', now({ updatedById: 'chu', title: 'Chủ sửa' }), old],
+    ['bản sao lưu thiếu bài đã gộp', now(), [row('sua')]],
+    ['bản sao lưu chụp lúc bài đã gộp là nháp', now(), [row('sua'), row('an', { ...ours, status: 'DRAFT' })]],
+  ])('%s', async (_name, rows, snapRows) => {
+    const plan = await planUndo(fake(rows, redirects), bundle(), snap(snapRows));
+    expect(actions(plan)).not.toContain('moi:unpublish');
+    expect(plan.problems).toEqual(expect.arrayContaining([expect.stringMatching(/^an: /), expect.stringMatching(/^moi: .*an/)]));
+  });
+
+  it('trả bài đã gộp bị lỗi giữa chừng', async () => {
+    const calls: string[] = [];
+    const articles = {
+      update: async (id: string) => {
+        if (id === 'id-an') throw new Error('món đã xoá');
+        return row('sua');
+      },
+      publish: async (id: string) => calls.push(`publish ${id}`),
+      unpublish: async (id: string) => calls.push(`unpublish ${id}`),
+    } as unknown as ArticlesService;
+    const plan = await undoRewrite(fake(now({ title: 'Mới' }), redirects), articles, bundle(), snap(old));
+    expect(calls).toEqual([]);
+    expect(plan.problems).toEqual(expect.arrayContaining([expect.stringContaining('an: chưa lùi được: món đã xoá'), expect.stringMatching(/^moi: /)]));
+  });
+
+  it('bài còn hiện sau khi lùi có link tới bài mới: giữ bài mới', async () => {
+    const other = row('khac', { bodyHtml: '<p><a href="/cam-nang/moi">x</a></p>' });
+    const plan = await planUndo(fake([...now(), other], redirects), bundle(), snap(old));
+    expect(actions(plan)).not.toContain('moi:unpublish');
+    expect(plan.problems).toEqual([expect.stringContaining('moi: khac')]);
+  });
+});
+
+describe('planUndo', () => {
+  const ours ={ createdById: 'chu', updatedById: GUIDE_REWRITE_BATCH };
   const after = [row('sua', { ...ours, title: 'Mới' }), row('an', { ...ours, status: 'DRAFT' }), row('moi', { createdById: GUIDE_REWRITE_BATCH, updatedById: GUIDE_REWRITE_BATCH })];
 
   it('bài cũ hiện lại trước, bài mới về nháp sau cùng', async () => {

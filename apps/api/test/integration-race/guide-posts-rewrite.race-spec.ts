@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { ArticlesService } from '../../src/modules/articles/articles.service';
 import type { GuidePost } from '../../src/modules/articles/guide-posts-publish.core';
-import { GUIDE_REWRITE_BATCH, applyRewrite, bodyMd5, planRewrite, planUndo, snapshotRewrite, undoRewrite, type GuideRewriteBundle } from '../../src/modules/articles/guide-posts-rewrite.core';
+import { GUIDE_REWRITE_BATCH, applyRewrite, planRewrite, planUndo, snapshotRewrite, undoRewrite, type GuideContent, type GuideRewriteBundle } from '../../src/modules/articles/guide-posts-rewrite.core';
 
 /** Lệnh viết lại, thêm và gộp bài Cẩm nang trên Postgres THẬT. Mọi dòng mang tiền tố `gpr` và được dọn sau. */
 const db = new PrismaClient();
@@ -28,9 +28,10 @@ const post = (slug: string, link: string, over: Partial<GuidePost> = {}): GuideP
 /** Có xuống dòng trong blockquote như bài chuyển từ blog: bộ lọc HTML bỏ đi, nên lùi phải tự trả lại. */
 const OLD = '<blockquote>\n<p>Bài cũ dẫn tổ chức ngoài, có chữ bác sĩ.</p>\n</blockquote>';
 const PATCH_OLD = '<p>Giữ câu này.</p><p>Bỏ câu này.</p>';
+const base = (slug: string, bodyHtml: string): GuideContent => ({ title: `Cũ ${slug}`, description: 'Mô tả cũ', bodyHtml, coverImage: 'https://anh.vn/cu.jpg', coverAlt: null, topicId: 'gpr-t', focusKeyword: null, productIds: ['gpr-p'], faq: [], sources: [] });
 const bundle = (over: Partial<GuideRewriteBundle> = {}): GuideRewriteBundle => ({
   posts: [post('gpr-sua', 'gpr-moi'), post('gpr-moi', 'gpr-sua')],
-  base: { 'gpr-sua': bodyMd5(OLD), 'gpr-va': bodyMd5(PATCH_OLD), 'gpr-an': bodyMd5(OLD) },
+  base: { 'gpr-sua': base('gpr-sua', OLD), 'gpr-va': base('gpr-va', PATCH_OLD), 'gpr-an': base('gpr-an', OLD) },
   patches: [{ slug: 'gpr-va', find: '<p>Bỏ câu này.</p>', replace: '', warnAck: [] }],
   merges: [{ from: 'gpr-an', to: 'gpr-moi' }],
   ...over,
@@ -139,9 +140,20 @@ describe('viết lại Cẩm nang', () => {
     await applyRewrite(db, articles, bundle());
     await db.article.update({ where: { slug: 'gpr-sua' }, data: { title: 'Chủ sửa tay', updatedById: 'chu' } });
     const plan = await undoRewrite(db, articles, bundle(), snap);
-    expect(plan.problems).toEqual([expect.stringContaining('gpr-sua')]);
+    expect(plan.problems).toEqual([expect.stringContaining('gpr-sua: đã có người sửa'), expect.stringContaining('gpr-moi: giữ lại vì gpr-sua có link')]);
     expect(await row('gpr-sua')).toMatchObject({ title: 'Chủ sửa tay' });
     expect((await row('gpr-an'))?.status).toBe('PUBLISHED');
+    expect((await row('gpr-moi'))?.status).toBe('PUBLISHED');
+  });
+
+  it('lùi: bài đã gộp không hiện lại được thì bài đích ở lại, link cũ vẫn chuyển hướng', async () => {
+    const snap = await snapshotRewrite(db, bundle());
+    await applyRewrite(db, articles, bundle());
+    await db.product.deleteMany({ where: { id: 'gpr-p' } });
+    const plan = await undoRewrite(db, articles, bundle(), snap);
+    expect(plan.problems).toEqual(expect.arrayContaining([expect.stringContaining('gpr-an: chưa lùi được'), expect.stringContaining('gpr-moi: giữ lại')]));
+    expect((await row('gpr-moi'))?.status).toBe('PUBLISHED');
+    expect(await redirects()).toEqual([{ fromSlug: 'gpr-an', article: { slug: 'gpr-moi' } }]);
   });
 
   it.each([
