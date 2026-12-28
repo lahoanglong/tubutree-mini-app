@@ -41,5 +41,7 @@ describe('StorefrontPreview', () => {
     const grid = mounted.container.querySelector('[data-testid="catalog-grid"]')!;
     expect(grid.className).toContain(layout === 'GRID' ? 'grid-cols-2' : 'grid-cols-1');
     expect(grid.className).not.toMatch(/(sm|md|lg|xl):grid-cols/);
+    // Bước duyệt của luồng đăng ký vẽ khung này trong trang rộng: khung giữ bề rộng điện thoại.
+    expect(mounted.container.querySelector('[data-testid="storefront-preview"]')!.className).toContain('max-w-sm');
   });
 });

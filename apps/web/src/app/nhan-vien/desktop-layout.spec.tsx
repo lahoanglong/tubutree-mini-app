@@ -91,7 +91,7 @@ describe('khung rộng của cổng Nhân viên', () => {
     expect(lgClasses(c.querySelector('main')!)).toEqual(['lg:max-w-frame', 'lg:px-6']);
   });
 
-  it('StaffShell không đặt `wide` (màn Chủ thương hiệu dùng chung) giữ nguyên 1024px ở mọi khổ', async () => {
+  it('StaffShell không đặt `wide` giữ nguyên 1024px ở mọi khổ', async () => {
     const c = await mount(<StaffShell title="Quản lý thương hiệu">x</StaffShell>);
     expect(classes(c.querySelector('main')!)).toEqual(['mx-auto', 'max-w-5xl', 'px-4', 'py-6']);
   });

@@ -554,7 +554,7 @@ function Dashboard() {
             </div>
             <div className="mt-1 font-display text-3xl font-semibold tabular-nums max-md:text-[length:var(--type-display-lg-size)] max-md:leading-10">{formatVnd(hero.amount)}</div>
             <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>Đang chờ: {formatVnd(head.pending)}{tab === 'overview' && ` · ${commissionPendingNote(autoTransfer)}`}</div>
-            {tab === 'overview' && head.big > 0 && autoTransfer && <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>{transferHeroNote(autoTransfer, needsTaxId)}</div>}
+            {head.big > 0 && transferHeroNote(autoTransfer, needsTaxId) && <div className={`mt-1 text-xs ${phoneCaption} max-md:opacity-90`}>{transferHeroNote(autoTransfer, needsTaxId)}</div>}
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
               <MiniStat label="Tạm tính tháng này" value={formatVnd(head.monthEstimate)} />
               <MiniStat label="Lượt bấm" value={String(d?.totalClicks ?? 0)} />

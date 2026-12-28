@@ -445,7 +445,7 @@ describe('/ctv — bảng điều khiển', () => {
     expect(text).not.toContain('tự vào');
   });
 
-  it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế thay vì hứa 8:00; có MST thì hứa 8:00', async () => {
+  it('bị khấu trừ thuế mà chưa khai MST: dòng dưới số to nhắc mã số thuế; có MST thì không thêm dòng', async () => {
     state.config = { affiliatePitWithhold: { pct: 0.1, threshold: 50_000 } };
     const a = mount();
     await flush();
@@ -455,18 +455,7 @@ describe('/ctv — bảng điều khiển', () => {
     state.me = { isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0, personalTaxId: '079201001234' };
     const b = mount();
     await flush();
-    expect(b.container.textContent).toContain('Tự vào Ví Tubu lúc 8:00 sáng');
-  });
-
-  it('còn hoa hồng có thể chuyển: dưới số to có dòng nói đây là phần chưa tự vào Ví, bấm tay; hết thì không có dòng đó', async () => {
-    const a = mount();
-    await flush();
-    expect(a.container.textContent).toContain('Tự vào Ví Tubu lúc 8:00 sáng');
-    a.unmount();
-    state.dash = { ...DASH, withdrawableCommission: 0 };
-    const b = mount();
-    await flush();
-    expect(b.container.textContent).not.toContain('Phần này chưa tự vào Ví');
+    expect(b.container.textContent).not.toContain('cần mã số thuế');
   });
 
   it('dashboard đang tải: hero là khung chờ, không hiện "0đ" hay "Đang chờ: 0đ"; về rồi mới hiện số', async () => {
@@ -1539,12 +1528,20 @@ describe('/ctv: câu giải thích tiền nói một lần', () => {
     const { container } = mount();
     await flush();
     expect(hero(container)).toContain('đơn chưa giao');
-    expect(hero(container)).toContain('lúc 8:00 sáng');
+    expect(hero(container).match(/8:00/g)).toHaveLength(1);
     click(byText(container, '[role="tab"]', 'Hoa hồng'));
     await flush();
     expect(hero(container)).toContain('Đang chờ: 30.000đ');
     expect(hero(container)).not.toContain('đơn chưa giao');
-    expect(hero(container)).not.toContain('lúc 8:00 sáng');
+    expect(hero(container)).not.toContain('8:00');
+  });
+
+  it('thiếu mã số thuế là lý do tiền kẹt: tab nào cũng thấy (thông báo hoa hồng mở thẳng tab Hoa hồng)', async () => {
+    state.tab = 'commission';
+    state.dash = { ...DASH, withdrawableCommission: 3_000_000, withdrawTaxPreview: 300_000 };
+    const { container } = mount();
+    await flush();
+    expect(hero(container)).toContain('cần mã số thuế');
   });
 
   it('tiêu đề thẻ cùng kiểu chữ với các màn đối tác khác (blockTitle)', async () => {

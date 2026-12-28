@@ -30,7 +30,7 @@ import { GuestField } from '@/components/checkout/guest-field';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
-import { PAGE_NARROW, PAGE_WIDE } from '@/lib/page-frame';
+import { PAGE_WIDE } from '@/lib/page-frame';
 import BackLink from '@/components/back-link';
 import { ProductThumbRow } from '@/components/mini/product-thumb';
 
@@ -64,9 +64,10 @@ export function CorporateGiftsView({ tiers, photos = [] }: { tiers: readonly B2b
 
   if (done) {
     return (
-      <div className={`${PAGE_NARROW} md:py-6`}>
-        <PageHeader title={title} />
-        <div role="status" data-testid="b2b-done">
+      <div className={`${PAGE_WIDE} md:py-6`}>
+        <BackLink href="/">← Trang chủ</BackLink>
+        <PageHeader title={title} parentHref="/" className="md:mt-1" />
+        <div role="status" data-testid="b2b-done" className="md:max-w-3xl">
           <EmptyState art="sprout" heading={fillB2b('b2b.done.title')} body={fillB2b('b2b.done.body', { pct: done.discountPct })} ctaLabel={fillB2b('b2b.done.cta')} onCta={goHome} />
         </div>
       </div>

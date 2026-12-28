@@ -74,12 +74,9 @@ export function transferBlockedText(pendingText: string, auto = true): string {
     : `Hoa hồng chuyển được vào Ví Tubu khi đơn đã giao và hết thời gian đổi/trả. Đang chờ: ${pendingText}.`;
 }
 
-/** Dòng dưới số to khi còn hoa hồng "có thể chuyển": với tự chuyển bật thì phần này chờ lượt 8:00, CTV có thể bấm tay để nhận ngay. */
+/** Dòng dưới số to chỉ khi có vướng mắc: tiền không tự vào Ví. Hiện ở mọi tab vì thông báo hoa hồng mở thẳng tab khác Tổng quan. */
 export function transferHeroNote(auto = true, needsTaxId = false): string | null {
-  if (!auto) return null;
-  return needsTaxId
-    ? 'Phần này chưa tự vào Ví được vì cần mã số thuế. Bấm Chuyển vào Ví để nhận ngay.'
-    : 'Tự vào Ví Tubu lúc 8:00 sáng. Muốn nhận ngay thì bấm Chuyển vào Ví.';
+  return auto && needsTaxId ? 'Phần này chưa tự vào Ví được vì cần mã số thuế. Bấm Chuyển vào Ví để nhận ngay.' : null;
 }
 
 /**

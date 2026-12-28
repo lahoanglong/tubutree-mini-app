@@ -37,7 +37,7 @@ export function CtvLeaderboardPanel() {
           <div className="tubu-rank-head">
             <div className="tubu-rank-title">
               <Icon icon={Trophy} size="sm" tone="brand" />
-              <Heading variant="title-sm" as="h2">
+              <Heading variant="title-sm" as="h2" font="ui">
                 {C.title}
               </Heading>
             </div>

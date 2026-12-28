@@ -143,7 +143,8 @@ export default function CorporateGiftsPage() {
           {fillB2b('b2b.lead')}
         </Text>
 
-        <ProductThumbRow items={photos} testId="b2b-photos" />
+        {/* Giữ chỗ lúc đang tải để hàng ảnh về không đẩy các nút bên dưới. */}
+        {giftsQ.isLoading ? <Skeleton height={76} /> : <ProductThumbRow items={photos} testId="b2b-photos" />}
         <div role="group" aria-label={fillB2b('b2b.kindLabel')} style={CHIPS}>
           {B2B_GIFTING_KINDS.map((k) => (
             <Chip key={k} variant="choice" selected={kind === k} onPress={() => setKind((cur) => (cur === k ? null : k))}>

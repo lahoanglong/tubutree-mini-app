@@ -36,8 +36,8 @@ describe('transferBlockedText', () => {
 });
 
 describe('transferHeroNote và isAutoWalletTransfer', () => {
-  it('tự chuyển bật: phần còn lại chờ lượt 8:00, dặn bấm tay để nhận ngay; tắt: không lặp lại chữ trên nút', () => {
-    expect(transferHeroNote(true)).toContain('lúc 8:00 sáng');
+  it('không có vướng mắc thì không thêm dòng: giờ tự chuyển đã nói ở dòng "Đang chờ", nút đã nói cách chuyển', () => {
+    expect(transferHeroNote(true)).toBeNull();
     expect(transferHeroNote(false)).toBeNull();
   });
   it('tự chuyển bật mà CTV cần khai MST: nhắc mã số thuế thay vì hứa 8:00', () => {

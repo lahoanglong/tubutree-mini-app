@@ -8,10 +8,6 @@ export interface ProductThumbProps {
   size?: number;
 }
 
-/**
- * Ảnh sản phẩm dạng ô vuông cho dòng hàng (giỏ, thanh toán, vòng Story). Sản phẩm chưa có ảnh (hay gặp với hàng Pancake chưa có
- * thumbnail) hoặc ảnh tải lỗi hiện lá xanh thay cho icon ảnh vỡ kèm chữ alt.
- */
 /** Một hàng ảnh món để xem, không bấm được; tên món đọc qua `alt`. */
 export function ProductThumbRow({ items, size = 76, testId }: { items: readonly { id: string; name: string; src: string }[]; size?: number; testId?: string }) {
   if (items.length === 0) return null;
@@ -24,6 +20,10 @@ export function ProductThumbRow({ items, size = 76, testId }: { items: readonly 
   );
 }
 
+/**
+ * Ảnh sản phẩm dạng ô vuông cho dòng hàng (giỏ, thanh toán, vòng Story). Sản phẩm chưa có ảnh (hay gặp với hàng Pancake chưa có
+ * thumbnail) hoặc ảnh tải lỗi hiện lá xanh thay cho icon ảnh vỡ kèm chữ alt.
+ */
 export function ProductThumb({ src, alt, size = 64 }: ProductThumbProps) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
