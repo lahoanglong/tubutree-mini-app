@@ -105,6 +105,7 @@ export default function AddToCart({
   variations: isrVariations,
   blockedReason = null,
   productName = '',
+  brand = '',
   thumbnail = null,
   pdpSlug,
   productId,
@@ -115,6 +116,7 @@ export default function AddToCart({
 }: {
   slug: string;
   productName?: string;
+  brand?: string;
   thumbnail?: string | null;
   variations: Variation[];
   /** Gian hàng tạm nghỉ/ngừng bán (R3-MERCHANT-3): khách xem được trang nhưng chưa mua được. */
@@ -807,7 +809,7 @@ export default function AddToCart({
 
       {showRestock && restock.guestEnabled && !refillActive && productId && (
         <>
-          {restock.guestCategoryId && <RestockAlternatives productId={productId} categoryId={restock.guestCategoryId} />}
+          {restock.guestCategoryId && <RestockAlternatives productId={productId} categoryId={restock.guestCategoryId} name={productName} brand={brand} />}
           {restock.guestOpen && (
             <RestockGuestSheet
               variationId={selectedId}
