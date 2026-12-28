@@ -15,7 +15,7 @@ for (const size of [{ width: 360, height: 780 }, { width: 1280, height: 900 }]) 
   test(`${size.width}: báo giá xong thấy ngày giao và dải cam kết`, async ({ page, api }) => {
     api.get('/config/public', {
       ...publicConfig(), webGuestCartEnabled: true, webGuestCheckoutEnabled: true, shippingEta: { minDays: 2, maxDays: 4 },
-      checkoutTrustStrip: true, returnWindowDays: 7,
+      checkoutTrustStrip: true, returnWindowDays: 7, support: { hotline: '0900000111', email: null, zaloOaName: null },
     });
     api.get('/flash-sales/active', []);
     api.get('/flash-sales/upcoming', []);

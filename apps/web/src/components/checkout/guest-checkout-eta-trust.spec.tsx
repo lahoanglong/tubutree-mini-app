@@ -137,5 +137,8 @@ describe('GuestCheckout: dải cam kết', () => {
     const off = await mount();
     expect(strips(off)).toHaveLength(0);
     expect(html(off)).toBe(old);
+    // Hai lượt đều tắt nên so HTML không bắt được khung bọc thừa: kiểm thẳng phần tử đứng ngay sau dòng tổng.
+    const totalRow = off.querySelector('[data-testid="guest-total"]')!.parentElement!;
+    expect(totalRow.nextElementSibling!.className).toContain('lg:block');
   });
 });
