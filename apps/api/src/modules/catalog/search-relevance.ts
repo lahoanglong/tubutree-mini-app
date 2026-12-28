@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { FLOWER_OCCASIONS, FLOWER_OCCASION_SOURCE_TAGS, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { andChannelProductSql } from './miniapp-restricted';
-import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
+import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns, VN_FOLD_FROM } from './search-text';
 
 /**
  * Xếp hạng và mở rộng từ khoá khi cờ `catalog.search_fuzzy_enabled` bật. Cờ tắt thì CatalogService dùng `textMatchSql` cũ, không đổi gì.
@@ -148,16 +148,62 @@ function allTermsSql(q: string): Prisma.Sql {
 }
 
 /**
- * 2 = cả cụm đứng trọn từ, 1 = mọi từ đứng trọn từ (thứ tự nào cũng được), 0 = chỉ khớp chuỗi con ("hong" trong "khong"). Từ cuối chỉ cần là
- * đầu một từ: ô gợi ý gọi theo từng phím, "dau go" phải xếp "dầu gội" như khi gõ đủ chứ không rơi xuống mức 0.
+ * 4 = cả cụm đứng trọn từ, 3 = cả cụm với từ cuối là đầu một từ, 2 = mọi từ đứng trọn từ (thứ tự nào cũng được), 1 = như 2 nhưng từ cuối là đầu
+ * một từ, 0 = chỉ khớp chuỗi con ("hong" trong "khong"). Mức "đầu một từ" là cho ô gợi ý gọi theo từng phím ("dau go" ra "dầu gội"); nó phải
+ * đứng dưới trọn từ, không thì "tra" xếp "trái cây", "tẩy trang" ngang "trà".
  */
 function tierSql(q: string): Prisma.Sql {
   const folded = foldVietnamese(q);
   const all = folded.split(' ').filter(Boolean);
   const last = all[all.length - 1]!;
   const words = [...new Set(all)];
-  const each = words.map((w) => Prisma.sql`p."nameSearch" ~ ${wordRegex(w, { openEnd: w === last })}`);
-  return Prisma.sql`CASE WHEN p."nameSearch" ~ ${wordRegex(folded, { openEnd: true })} THEN 2 WHEN ${Prisma.join(each, ' AND ')} THEN 1 ELSE 0 END`;
+  const each = (openLast: boolean) =>
+    Prisma.join(words.map((w) => Prisma.sql`p."nameSearch" ~ ${wordRegex(w, { openEnd: openLast && w === last })}`), ' AND ');
+  // Mọi mức trên 0 đều kéo theo `each(true)`, nên dòng chỉ khớp chuỗi con dừng sau một phép thử.
+  return Prisma.sql`CASE WHEN ${each(true)} THEN CASE WHEN p."nameSearch" ~ ${wordRegex(folded)} THEN 4 WHEN p."nameSearch" ~ ${wordRegex(folded, { openEnd: true })} THEN 3 WHEN ${each(false)} THEN 2 ELSE 1 END ELSE 0 END`;
+}
+
+/** Ranh giới từ trên tên còn dấu: chữ có dấu cũng là chữ, không thì "a" khớp trong "Đa". */
+const NOT_VN_WORD = `[^a-z0-9A-Z${VN_FOLD_FROM}]`;
+
+/**
+ * Regex (JS và Postgres ARE) khớp cụm CÒN DẤU đứng trọn từ trong tên dạng NFC. Hoa/thường viết thành lớp ký tự vì `~*` và `lower()` không
+ * hạ chữ có dấu ở collation C.
+ */
+export function accentedWordRegex(phrase: string): string {
+  const anyCase = (w: string) =>
+    [...w].map((c) => (c === c.toUpperCase() ? c.replace(REGEX_SPECIAL, (s) => `\\${s}`) : `[${c}${c.toUpperCase()}]`)).join('');
+  const words = phrase.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean).map((w) => {
+    const spellings = toneSpellings(w);
+    return spellings.length > 1 ? `(?:${spellings.map(anyCase).join('|')})` : anyCase(w);
+  });
+  return `(^|${NOT_VN_WORD})${words.join(`${NOT_VN_WORD}+`)}($|${NOT_VN_WORD})`;
+}
+
+/** Hai cách đặt dấu đều đúng của oa, oe, uy ("khỏe"/"khoẻ", "hòa"/"hoà", "thủy"/"thuỷ"): [dấu ở chữ đầu, dấu ở chữ sau]. */
+const TONE_PLACEMENTS: ReadonlyArray<readonly [string, string]> = (
+  'òa:oà óa:oá ỏa:oả õa:oã ọa:oạ òe:oè óe:oé ỏe:oẻ õe:oẽ ọe:oẹ ùy:uỳ úy:uý ủy:uỷ ũy:uỹ ụy:uỵ'
+    .split(' ')
+    .map((pair) => pair.split(':') as [string, string])
+);
+
+function toneSpellings(word: string): string[] {
+  for (const [a, b] of TONE_PLACEMENTS) {
+    if (word.includes(a)) return [word, word.replace(a, b)];
+    if (word.includes(b)) return [word, word.replace(b, a)];
+  }
+  return [word];
+}
+
+/**
+ * Khách gõ có dấu: tên khớp khi bỏ dấu mà SAI dấu xuống dưới ("cá tra" dưới "trà"). Tên không chứa chữ gõ (khớp nhờ từ vùng miền hay thẻ dịp)
+ * đứng nguyên, để còn hàng và bán chạy quyết. Gõ không dấu thì không thêm khoá xếp nào.
+ */
+function accentOrderSql(raw: string): Prisma.Sql {
+  const typed = raw.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const folded = foldVietnamese(typed);
+  if (folded === typed) return Prisma.empty;
+  return Prisma.sql`(p."nameSearch" !~ ${wordRegex(folded)} OR normalize(p.name, NFC) ~ ${accentedWordRegex(typed)}) DESC,`;
 }
 
 /** Trần số id của bước khớp (bằng `TEXT_MATCH_LIMIT` của CatalogService). */
@@ -167,6 +213,7 @@ export const RELEVANCE_MATCH_LIMIT = 2000;
  * Bước khớp chính xác khi cờ bật: cùng điều kiện lọc với `textMatchSql` (mọi từ có trong tên, hoặc thẻ khớp nguyên văn), cộng biến thể vùng
  * miền và thẻ dịp trong CÙNG một câu SQL. Xếp:
  *  1. mức khớp (`tierSql`, lấy mức cao nhất giữa từ khoá gốc, các biến thể và thẻ);
+ *     rồi tên đúng dấu nếu khách gõ có dấu (`accentOrderSql`);
  *  2. còn hàng (cùng luật thẻ: có phân loại đang bán, giá thật, tồn > 0);
  *  3. bán trong 30 ngày (`soldApp30d`, tín hiệu chuyển đổi gần nhất), rồi tổng đã bán, rồi nổi bật;
  *  4. tên mở đầu bằng từ khoá, khớp cả cụm chuỗi con, id: chỉ để thứ tự ổn định.
@@ -181,7 +228,7 @@ export function relevanceMatchSql(raw: string, exp: SearchExpansion, limit = REL
   const tagHit = Prisma.sql`p.tags && ARRAY[${Prisma.join(tags)}]::text[]`;
   const match = Prisma.join([allTermsSql(raw), ...alts, tagHit], ' OR ');
   // Khớp thẻ (dịp, hay thẻ khách gõ nguyên văn) cùng mức với khớp nguyên cụm: ý định đã rõ, bán chạy quyết thứ tự.
-  const tiers = Prisma.join([tierSql(raw), ...exp.variants.map((v) => tierSql(v.query)), Prisma.sql`CASE WHEN ${tagHit} THEN 2 ELSE 0 END`], ', ');
+  const tiers = Prisma.join([tierSql(raw), ...exp.variants.map((v) => tierSql(v.query)), Prisma.sql`CASE WHEN ${tagHit} THEN 4 ELSE 0 END`], ', ');
   return Prisma.sql`
     SELECT p.id FROM products p
     WHERE p."isActive" = true
@@ -189,6 +236,7 @@ export function relevanceMatchSql(raw: string, exp: SearchExpansion, limit = REL
       ${andChannelProductSql('p')}
       AND (${match})
     ORDER BY GREATEST(${tiers}) DESC,
+      ${accentOrderSql(raw)}
       EXISTS (SELECT 1 FROM variations v WHERE v."productId" = p.id AND v."isActive" = true AND v.stock > 0
         AND v."retailPrice" > ${PRICE_ANOMALY_MAX_VND} AND (v."salePrice" IS NULL OR v."salePrice" > ${PRICE_ANOMALY_MAX_VND})) DESC,
       p."soldApp30d" DESC,

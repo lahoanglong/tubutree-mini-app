@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
+  accentedWordRegex,
   DIALECT_GROUPS,
   dialectVariants,
   expandQuery,
@@ -152,7 +153,45 @@ describe('wordRegex: từ cuối khớp tiền tố khi khách đang gõ dở', 
   it('xếp hạng: từ cuối của từ khoá khớp tiền tố ở cả mức cụm và mức từng từ', () => {
     const sql = relevanceMatchSql('dau go', { variants: [], tags: [] });
     expect(sql.values).toEqual(expect.arrayContaining([wordRegex('dau go', { openEnd: true }), wordRegex('go', { openEnd: true }), wordRegex('dau')]));
-    expect(sql.values).not.toContain(wordRegex('dau go'));
+  });
+});
+
+describe('xếp hạng: trọn từ trên đầu từ, đúng dấu trên sai dấu', () => {
+  const order = (q: string) => {
+    const s = relevanceMatchSql(q, { variants: [], tags: [] });
+    return { text: sqlText(s).slice(sqlText(s).indexOf('ORDER BY')), values: s.values };
+  };
+
+  it('"tra": mức trọn từ đứng trên mức đầu từ ("trai", "trang")', () => {
+    const { text, values } = order('tra');
+    expect(text).toMatch(/THEN 4 .*THEN 3 /);
+    expect(values).toEqual(expect.arrayContaining([wordRegex('tra'), wordRegex('tra', { openEnd: true })]));
+  });
+
+  it('gõ có dấu thì thêm khoá "tên đúng dấu" ngay sau mức khớp; gõ không dấu thì không', () => {
+    const { text, values } = order('Trà');
+    expect(values).toContain(accentedWordRegex('trà'));
+    expect(text.indexOf('normalize(p.name, NFC)')).toBeGreaterThan(text.indexOf('GREATEST'));
+    expect(text.indexOf('normalize(p.name, NFC)')).toBeLessThan(text.indexOf('EXISTS'));
+    expect(order('tra').text).not.toContain('normalize(');
+  });
+
+  it('accentedWordRegex: đúng dấu, trọn từ, không phân biệt hoa thường', () => {
+    const re = new RegExp(accentedWordRegex('trà'));
+    expect(re.test('Trà gạo lứt')).toBe(true);
+    expect(re.test('HỘP TRÀ XANH')).toBe(true);
+    expect(re.test('Cá tra phi lê')).toBe(false);
+    expect(re.test('Bó hoa Tràn Đầy')).toBe(false);
+    expect(new RegExp(accentedWordRegex('a')).test('Đa năng')).toBe(false);
+  });
+
+  it.each([
+    ['sức khỏe', 'Trà sức khoẻ'],
+    ['sức khoẻ', 'Trà SỨC KHỎE'],
+    ['hòa', 'Xà phòng Thanh Hoà'],
+    ['thủy', 'Thuỷ tinh'],
+  ])('accentedWordRegex: "%s" nhận cả hai cách đặt dấu ("%s")', (typed, name) => {
+    expect(new RegExp(accentedWordRegex(typed)).test(name)).toBe(true);
   });
 });
 
@@ -200,7 +239,7 @@ describe('relevanceMatchSql', () => {
     expect(sqlText(sql)).toContain('p.tags &&');
     // Món khớp thẻ (dịp, hay thẻ khách gõ nguyên văn) cùng mức với khớp nguyên cụm: ý định đã rõ, bán chạy quyết thứ tự.
     const order = sqlText(sql).slice(sqlText(sql).indexOf('ORDER BY'));
-    expect(order.slice(0, order.indexOf('EXISTS'))).toMatch(/CASE WHEN p\.tags && ARRAY\[[^\]]+\]::text\[\] THEN 2 ELSE 0 END/);
+    expect(order.slice(0, order.indexOf('EXISTS'))).toMatch(/CASE WHEN p\.tags && ARRAY\[[^\]]+\]::text\[\] THEN 4 ELSE 0 END/);
     expect(sql.values).toEqual(expect.arrayContaining(['dip-sinh-nhat', wordRegex('a b')]));
   });
 });
