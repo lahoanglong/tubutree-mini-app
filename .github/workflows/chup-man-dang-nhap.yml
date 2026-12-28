@@ -7,6 +7,24 @@ permissions:
   contents: read
 
 jobs:
+  vitest:
+    name: vitest trang Thanh toán
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 14d08a06d45a7923fee971389c41a0b3f3f77b21
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter @tubutree/web exec vitest run src/app/thanh-toan src/components/checkout src/app/guest-pages.a11y.spec.tsx
   chup:
     name: chụp (${{ matrix.ban }}, ${{ matrix.app.id }})
     runs-on: ubuntu-latest
@@ -14,14 +32,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ban: [truoc, sau]
+        # Bản dc8ba82bed và 065f3b9315 đã chụp ở lượt 52403827623; từ đây chỉ kiểm nhánh sửa nút Sửa địa chỉ.
+        ban: [sua]
         app:
-          - { id: web, scope: web, project: 'Web Customer' }
-          - { id: mini, scope: miniapp, project: 'Zalo Mini App' }
+          - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap -g thanh-toan' }
+          - { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow' }
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.ban == 'truoc' && 'dc8ba82bed9ac84d66d54f8bf2802cefc1c91055' || '065f3b93154f0632eb15e6ae92e1cbf627f2121d' }}
+          ref: 14d08a06d45a7923fee971389c41a0b3f3f77b21
       - uses: actions/checkout@v4
         with:
           path: .chup
@@ -56,7 +75,7 @@ jobs:
       - run: pnpm build --filter='!@tubutree/web'
         env:
           VITE_API_BASE_URL: https://api.tubutree.com/api
-      - run: pnpm --filter @tubutree/e2e exec playwright test chup-dang-nhap --project="${{ matrix.app.project }}" --workers=2 --retries=1
+      - run: pnpm --filter @tubutree/e2e exec playwright test ${{ matrix.app.specs }} --project="${{ matrix.app.project }}" --workers=2 --retries=1
         env:
           CHUP_OUT: ${{ github.workspace }}/chup-anh
           DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
