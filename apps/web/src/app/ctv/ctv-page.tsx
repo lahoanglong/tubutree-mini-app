@@ -20,6 +20,7 @@ import {
   affiliateTaxStatementQuery,
 } from '@tubutree/app-core/queries/affiliate';
 import { academyCoursesQuery } from '@tubutree/app-core/queries/academy';
+import { meQuery } from '@tubutree/app-core/queries/account';
 import { walletQuery } from '@tubutree/app-core/queries/wallet';
 import { affiliateNextCursor, commissionPendingNote, CTV_TAB_KEYS, CTV_TABS, ctvHeadline, ctvHeroAmount, hasFirstOrder, heroShowsWalletBalance, isAutoWalletTransfer, isTransferRefreshing, lockTransferUntil, needsTaxIdForAutoTransfer, subscribeTransferRefreshing, transferBlockedText, transferHeroNote } from '@tubutree/app-core/ctv-dashboard';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -72,6 +73,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_NARROW, PAGE_WIDE } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
+import { needsPhoneForPlay } from '@/lib/play-account';
 import { settleWithin } from '@/lib/settle-within';
 
 const TITLE = 'Cộng tác viên';
@@ -119,6 +121,7 @@ function Shell({
 const CtvOrderSheet = dynamic(() => import('@/components/affiliate/ctv-order-sheet').then((m) => m.CtvOrderSheet), { ssr: false });
 const TransferSheet = dynamic(() => import('@/components/affiliate/transfer-sheet').then((m) => m.TransferSheet), { ssr: false });
 const StorefrontShareSheet = dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.StorefrontShareSheet), { ssr: false });
+const NeedZaloCard = dynamic(() => import('@/components/event-wheel/need-zalo-card').then((m) => m.NeedZaloCard), { ssr: false });
 const LinkPosterSheet = dynamic(() => import('@/components/affiliate/storefront-share').then((m) => m.LinkPosterSheet), { ssr: false });
 
 /**
@@ -180,6 +183,9 @@ function CannotRegister({ otpOnly }: { otpOnly: boolean }) {
 
 function RegisterGate() {
   const qc = useQueryClient();
+  // Tài khoản Email chưa nối Zalo bị API từ chối đăng ký: đưa nút nối Zalo thay cho form gửi đi chỉ nhận lỗi.
+  const profile = useQuery(meQuery(coreHttp)).data;
+  const needsZalo = !!profile?.zaloId?.startsWith('email_') && needsPhoneForPlay(profile);
   const [agreed, setAgreed] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   // `disabled={isPending}` chỉ có hiệu lực sau lần render kế: hai cú bấm trong cùng khung hình vẫn gọi mutate hai lần.
@@ -230,6 +236,9 @@ function RegisterGate() {
         <p className="mt-1.5 text-sm">Chia sẻ sản phẩm sống xanh bạn yêu thích — nhận hoa hồng cho mỗi đơn thành công.</p>
       </section>
 
+      {/* Trước danh sách lợi ích: từ Zalo quay về, trang mở ở đầu nên lời báo phải nằm trong màn đầu. */}
+      {needsZalo && <NeedZaloCard returnTo="/ctv" text="Cộng tác viên cần có tài khoản Zalo để nhận hoa hồng. Bạn nối Zalo một lần rồi đăng ký nhé." />}
+
       <ul className="mt-4 space-y-3">
         {benefits.map(({ Icon, text }) => (
           <li key={text} className={`${ui.card} ${phoneFlatCard} flex items-center gap-3 p-4`}>
@@ -241,6 +250,8 @@ function RegisterGate() {
         ))}
       </ul>
 
+      {!needsZalo && (
+      <>
       <section aria-label={CTV_TERMS.heading} className={`${ui.card} ${phoneFlatCard} mt-4 p-4`}>
         <h2 className="text-sm font-semibold text-stone-900">{CTV_TERMS.heading}</h2>
         <ul className="mt-2 space-y-1.5 pl-[18px]">
@@ -272,6 +283,8 @@ function RegisterGate() {
         {reg.isPending ? 'Đang đăng ký…' : 'Đăng ký miễn phí ngay'}
       </button>
       {!agreed && <p className="mt-1.5 text-center text-xs text-stone-600">{CTV_TERMS.mustAgree}</p>}
+      </>
+      )}
     </div>
   );
 }
