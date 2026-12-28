@@ -104,6 +104,21 @@ describe('RewardsView (thân Kho quà dùng chung)', () => {
     expect(login?.getAttribute('href')).toBe(`/dang-nhap?returnTo=${encodeURIComponent('/uu-dai?tab=rewards')}`);
   });
 
+  it('khách, quà chưa về: chưa vẽ thẻ đăng nhập (nằm dưới danh sách nên sẽ bị đẩy xuống); quà về rồi mới có', async () => {
+    state.phase = 'guest';
+    const preview = state.preview;
+    let arrive!: (v: object | null) => void;
+    state.preview = new Promise<object | null>((resolve) => {
+      arrive = resolve;
+    });
+    const c = await mount();
+    expect(c.querySelector('a[href^="/dang-nhap"]')).toBeNull();
+    arrive(preview);
+    await flush(8);
+    expect(c.querySelector('[data-reward]')).not.toBeNull();
+    expect(c.querySelector('a[href^="/dang-nhap"]')).not.toBeNull();
+  });
+
   it('nhúng trong Ưu đãi: loại quà là chip, không thêm hàng tab', async () => {
     state.phase = 'guest';
     state.pathname = '/uu-dai';

@@ -534,7 +534,10 @@ function GuestRewards({ embedded }: { embedded: boolean }) {
       {q.isError && !q.data ? (
         <ErrorState message={errText(q.error)} onRetry={() => void q.refetch()} />
       ) : !catalog ? (
-        <Skeleton height={120} />
+        // Giữ gần trọn màn đầu: khối nằm dưới danh sách (thẻ đăng nhập, dòng Đổi rác) không hiện sớm rồi bị quà đẩy xuống.
+        <div style={{ minHeight: '75vh' }}>
+          <Skeleton height={120} />
+        </div>
       ) : (
         <>
           <KindFilter embedded={embedded} value={tab} onChange={setTab} />
@@ -545,7 +548,7 @@ function GuestRewards({ embedded }: { embedded: boolean }) {
           )}
         </>
       )}
-      <GuestLinkCard title={fillCopy('rewards.guestTitle')} body={guestPreviewCopy.hint} cta={fillCopy('login.cta')} returnTo={returnTo} />
+      {(catalog || q.isError) && <GuestLinkCard title={fillCopy('rewards.guestTitle')} body={guestPreviewCopy.hint} cta={fillCopy('login.cta')} returnTo={returnTo} />}
     </div>
   );
 }
