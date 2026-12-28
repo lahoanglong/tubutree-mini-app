@@ -871,9 +871,13 @@
   padding-left: 8px;
   padding-right: 8px;
 }
+.tubu-btn.zaui-btn-secondary {
+  box-shadow: inset 0 0 0 1px var(--color-action-primary-bg);
+}
 .tubu-btn.zaui-btn.zaui-btn-secondary[disabled] {
   background-color: var(--color-action-secondary-bg-disabled);
   color: var(--color-action-secondary-fg-disabled);
+  box-shadow: none;
 }
 .tubu-btn.tubu-btn-44 {
   height: 44px;
@@ -882,6 +886,9 @@
 /* Nút phụ đang tắt của trang web dựng bằng `ui.btnSecondary` + `phoneSecondary`: dưới md dùng cùng cặp token với Mini (chữ be nhạt trên nền xanh nhạt
  * không đọc nổi). Viết ở CSS thường để không thêm lớp `max-md:` cho bánh cóc; hai lớp lặp để thắng `disabled:text-stone-500` của Tailwind. */
 @media (max-width: 767.98px) {
+  .tubu-phone-secondary:not(:disabled):not([aria-disabled='true']) {
+    box-shadow: inset 0 0 0 1px var(--color-action-primary-bg);
+  }
   .tubu-phone-secondary.tubu-phone-secondary:disabled {
     background-color: var(--color-action-secondary-bg-disabled);
     color: var(--color-action-secondary-fg-disabled);

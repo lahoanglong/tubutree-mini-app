@@ -27,7 +27,7 @@ import { Text } from '../components/ui/text';
 import { formatDate, formatNumber, formatPoints } from '../utils/format';
 import { useDebounced } from '../utils/use-debounced';
 import { PREVIEW_DEBOUNCE_MS, pointAddress } from '../utils/waste-labels';
-import { WasteItemStep, toLineInputs } from './recycle-new';
+import { WasteItemStep, hasVisibleWasteItems, toLineInputs } from './recycle-new';
 import type { WastePointsNavState, WastePointsReturnState, WasteWizardDraft } from './recycle-new';
 
 const COLUMN = { display: 'flex', flexDirection: 'column' } as const;
@@ -158,6 +158,10 @@ export default function RecycleEditPage() {
       </Text>
     </div>
   );
+
+  if (!hasVisibleWasteItems(me.items)) {
+    return shell(<WasteItemStep items={me.items} lines={lines} onChange={setLine} onFullRules={() => navigate('/recycle/rules')} />, r.code);
+  }
 
   return shell(
     <>

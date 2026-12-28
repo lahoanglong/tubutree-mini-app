@@ -282,6 +282,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'clip.empty': 24,
   'clip.emptyBody': null,
   'clip.failed': 30,
+  'clip.goneTitle': 30,
+  'clip.goneBody': null,
 
   // Mã giảm giá
   'coupon.title': 14,
@@ -442,6 +444,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'subs.heroEyebrow': 32,
   'subs.heroEyebrowNoPct': 32,
   'subs.myScheduleLink': 16,
+  'subs.emptyHeading': 28,
   'pdp.videoPlayAria': null,
   'pdp.videoJump': 8,
   'pdp.realPhoto': 12,

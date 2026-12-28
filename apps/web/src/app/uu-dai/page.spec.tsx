@@ -878,3 +878,18 @@ describe('/uu-dai — khoá chạm đúp', () => {
     expect(gets('/me/loyalty')).toHaveLength(before + 1);
   });
 });
+
+describe('/uu-dai: mất mạng chỉ còn một "Thử lại"', () => {
+  it('mã và hạng cùng lỗi: một nút, bấm tải lại cả hai', async () => {
+    state.fail.add('/coupons/collectable');
+    state.fail.add('/me/loyalty');
+    const c = await mount();
+    const retries = () => [...c.querySelectorAll('button')].filter((b) => b.textContent === 'Thử lại');
+    expect(retries()).toHaveLength(1);
+    state.calls = [];
+    await act(async () => click(retries()[0]!));
+    await flush(8);
+    expect(state.calls).toContain('/coupons/collectable');
+    expect(state.calls).toContain('/me/loyalty');
+  });
+});

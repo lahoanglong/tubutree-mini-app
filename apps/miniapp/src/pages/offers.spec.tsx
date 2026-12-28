@@ -339,6 +339,27 @@ describe('Trung tâm Ưu đãi (tab giữa thanh đáy, ba phân mục)', () => 
       expect(screen.getByText('Mua chung nhóm')).toBeInTheDocument();
     });
 
+    it('mã Nhận và hạng điểm cùng lỗi: chỉ MỘT "Thử lại", bấm tải lại cả hai', async () => {
+      mocks.collectable.mockRejectedValue({ isHttpError: true, response: { status: 500, data: { message: 'x' } } });
+      mocks.getLoyalty.mockRejectedValue(new Error('boom'));
+      renderPage();
+      await screen.findByText(homeCopy.member.tierFailed);
+      await screen.findByRole('region', { name: 'Nhận mã' });
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Thử lại' })).toHaveLength(1));
+      const before = [mocks.collectable.mock.calls.length, mocks.getLoyalty.mock.calls.length];
+      fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+      await waitFor(() => expect(mocks.getLoyalty.mock.calls.length).toBeGreaterThan(before[1]!));
+      expect(mocks.collectable.mock.calls.length).toBeGreaterThan(before[0]!);
+    });
+
+    it('mở cả kho mà chưa có mã nào: trạng thái rỗng có nút đi tiếp', async () => {
+      mocks.search = '?codes=all';
+      renderPage();
+      const collect = await screen.findByRole('region', { name: 'Nhận mã' });
+      fireEvent.click(await within(collect).findByRole('button', { name: 'Xem sản phẩm' }));
+      expect(mocks.navigate).toHaveBeenCalled();
+    });
+
     it('phiên đang khôi phục hoặc mất mạng: không mời đăng nhập (người dùng có thể đang có phiên)', async () => {
       mocks.phase = 'loading';
       const first = renderPage();

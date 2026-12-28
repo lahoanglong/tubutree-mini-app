@@ -170,6 +170,16 @@ describe('ClipsPage (Mini /clips)', () => {
     expect(screen.getAllByTestId('clip-slide')[0]).toHaveAttribute('data-clip-id', 'a');
   });
 
+  it('video không còn (404) và dải chung trống: nói "Không tìm thấy video này"', async () => {
+    mocks.params = { id: 'gone' };
+    route({ list: { items: [], nextCursor: null }, one: httpError(404) });
+    renderPage();
+    expect(await screen.findByText('Không tìm thấy video này')).toBeInTheDocument();
+    expect(screen.queryByText('Chưa có video nào')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+  });
+
   it('chưa có video: màn sáng có lời và đường sang sản phẩm, không màn đen trống', async () => {
     route({ list: { items: [], nextCursor: null } });
     renderPage();

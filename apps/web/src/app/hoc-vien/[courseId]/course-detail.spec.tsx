@@ -363,3 +363,14 @@ describe('/hoc-vien/[courseId] — khoá đồng bộ chống đánh dấu đúp
     expect(alert.textContent).toContain('Hết phiên');
   });
 });
+
+describe('/hoc-vien/[courseId]: khoá chưa có bài', () => {
+  it('một câu và đúng một lối về danh sách khoá học', async () => {
+    detail = DETAIL({ lessons: [], completedLessonIds: [] });
+    const { container } = await mount();
+    expect(container.textContent).toContain('Khoá học này chưa có bài');
+    const back = container.querySelectorAll('a[href="/hoc-vien"]');
+    expect(back).toHaveLength(1);
+    expect(back[0]!.textContent).toBe('Về danh sách khoá học');
+  });
+});

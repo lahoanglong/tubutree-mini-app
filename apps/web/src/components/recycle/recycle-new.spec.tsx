@@ -1029,3 +1029,13 @@ describe('chọn sơ sơ (TB-67, cờ waste.simple_pick_enabled)', () => {
   });
 });
 
+describe('/doi-rac/tao: không có món nào', () => {
+  it('có lối về Đổi rác, không còn thanh "Tiếp tục" bị khoá', async () => {
+    state.me = makeWasteMe({ items: [] });
+    const c = await mount();
+    expect(c.querySelector('a[href="/doi-rac"][class*="bg-forest-600"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="sticky-bar"]')).toBeNull();
+    expect(byText(c, 'button', 'Tiếp tục')).toBeNull();
+  });
+});
+

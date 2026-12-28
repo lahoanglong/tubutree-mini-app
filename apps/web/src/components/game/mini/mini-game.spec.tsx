@@ -113,4 +113,17 @@ describe('MiniRoundShell (web)', () => {
     expect(mocks.post).toHaveBeenCalledTimes(1);
     expect(mocks.post).toHaveBeenCalledWith('/game/mini/sort/start', {});
   });
+
+  it('không xin được ván: hình, câu lỗi, một nút', async () => {
+    mocks.get.mockResolvedValue(today());
+    mocks.post.mockRejectedValue(new Error('mất mạng'));
+    mounted = render(<MiniRoundShell game="sort" />);
+    await waitFor(() => expect(buttonByText(gameCopy('intro.start'))?.hasAttribute('disabled')).toBe(false));
+    click(buttonByText(gameCopy('intro.start')));
+    await waitFor(() => expect(q('mini-error')).not.toBeNull());
+    expect(q('mini-error')!.querySelector('svg')).not.toBeNull();
+    expect(q('mini-error')!.textContent).toContain(gameCopy('error.start'));
+    expect(q('mini-error')!.querySelectorAll('button')).toHaveLength(1);
+    expect(q('mini-error')!.getAttribute('role')).toBe('alert');
+  });
 });

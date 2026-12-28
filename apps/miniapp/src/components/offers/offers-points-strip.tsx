@@ -19,7 +19,7 @@ export type PointsStripQuery = Pick<UseQueryResult<LoyaltyOverview>, 'data' | 'i
  * Trong hạn giữ hạng thì dòng dưới thẻ nói chuyện giữ hạng, nên thanh tiến độ lên hạng kế không vẽ (tránh bị đọc thành tiến độ giữ hạng).
  * Chưa có số hạng thì không đoán hạng: giữ chỗ thanh tiến độ, lỗi thì báo tại chỗ và "Thử lại".
  */
-export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
+export function OffersPointsStrip({ loyalty, hideRetry }: { loyalty: PointsStripQuery; hideRetry?: boolean }) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const cfg = usePublicConfig();
@@ -101,17 +101,19 @@ export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
                 <Text variant="caption" tone="secondary" as="div" style={{ opacity: 0.9, minWidth: 0 }}>
                   {homeCopy.member.tierFailed}
                 </Text>
-                <button
-                  type="button"
-                  className="tubu-press"
-                  onClick={() => {
-                    haptic('light');
-                    void loyalty.refetch();
-                  }}
-                  style={{ flex: '0 0 auto', minHeight: 44, margin: '-14px -6px', padding: '0 6px', border: 'none', background: 'transparent', color: 'var(--color-text-brand)', fontFamily: 'inherit', fontSize: 'var(--type-caption-size)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
-                >
-                  {homeCopy.member.retry}
-                </button>
+                {!hideRetry && (
+                  <button
+                    type="button"
+                    className="tubu-press"
+                    onClick={() => {
+                      haptic('light');
+                      void loyalty.refetch();
+                    }}
+                    style={{ flex: '0 0 auto', minHeight: 44, margin: '-14px -6px', padding: '0 6px', border: 'none', background: 'transparent', color: 'var(--color-text-brand)', fontFamily: 'inherit', fontSize: 'var(--type-caption-size)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
+                  >
+                    {homeCopy.member.retry}
+                  </button>
+                )}
               </>
             ) : (
               <div aria-hidden="true" style={{ visibility: 'hidden' }}>

@@ -429,8 +429,10 @@ describe('GroupBuyPage — nhóm của mình và mời bạn (ENGAGE-9)', () => 
     mocks.getGroupBuy.mockResolvedValue(GROUP('old', { status: 'FAILED' }));
     mocks.listGroupBuys.mockResolvedValue([]);
     renderPage();
-    const closed = await screen.findByRole('button', { name: 'Nhóm đã hết hạn' });
-    expect(closed).toBeDisabled();
+    expect(await screen.findByText('Nhóm đã hết hạn')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tham gia/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/product/sp-old');
   });
 
   it('chưa đăng nhập mở link nhóm: vẫn gọi API chi tiết (công khai), hiện thẻ nhóm được mời với nút "Đăng nhập để tham gia"', async () => {
@@ -879,7 +881,9 @@ describe('GroupBuyPage — tải lại nhóm khi máy chủ từ chối tham gia
     fireEvent.click(await screen.findByRole('button', { name: JOIN }));
     await waitFor(() => expect(mocks.getGroupBuy).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mocks.listGroupBuys).toHaveBeenCalledTimes(2));
-    expect(await screen.findByRole('button', { name: 'Nhóm đã đủ người' })).toBeDisabled();
+    expect(await screen.findByText('Nhóm đã đủ người')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: JOIN })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem sản phẩm' })).toBeEnabled();
   });
 
   it.each([
@@ -899,22 +903,21 @@ describe('GroupBuyPage — tải lại nhóm khi máy chủ từ chối tham gia
   describe('nhóm quá hạn mà cron 15 phút chưa đóng (API vẫn trả OPEN)', () => {
     const PAST = () => new Date(Date.now() - 60_000).toISOString();
 
-    it('nhóm được mời qua liên kết: ghi "Nhóm đã hết hạn", nút bị khoá, không gửi yêu cầu tham gia', async () => {
+    it('nhóm được mời qua liên kết: ghi "Nhóm đã hết hạn", không còn nút tham gia, không gửi yêu cầu', async () => {
       mocks.params = { id: 'late' };
       mocks.getGroupBuy.mockResolvedValue(GROUP('late', { expiresAt: PAST() }));
       mocks.listGroupBuys.mockResolvedValue([]);
       renderPage();
-      const closed = await screen.findByRole('button', { name: 'Nhóm đã hết hạn' });
-      expect(closed).toBeDisabled();
+      expect(await screen.findByText('Nhóm đã hết hạn')).toBeInTheDocument();
       expect(screen.getByText('2/5 người · đã hết hạn')).toBeInTheDocument();
-      fireEvent.click(closed);
+      expect(screen.queryByRole('button', { name: /Tham gia/ })).toBeNull();
       expect(mocks.joinGroupBuy).not.toHaveBeenCalled();
     });
 
     it('thành viên của nhóm quá hạn: không còn nút "Mời bạn bè" (mời vào nhóm không tham gia được nữa)', async () => {
       mocks.listGroupBuys.mockResolvedValue([GROUP('mine', { joined: true, isOwner: true, expiresAt: PAST() })]);
       renderPage();
-      expect(await screen.findByRole('button', { name: 'Nhóm đã hết hạn' })).toBeDisabled();
+      expect(await screen.findByText('Nhóm đã hết hạn')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Mời bạn bè' })).toBeNull();
     });
 
@@ -924,7 +927,7 @@ describe('GroupBuyPage — tải lại nhóm khi máy chủ từ chối tham gia
       try {
         mocks.listGroupBuys.mockResolvedValue([GROUP('edge', { expiresAt: new Date(now).toISOString() })]);
         renderPage();
-        expect(await screen.findByRole('button', { name: 'Nhóm đã hết hạn' })).toBeDisabled();
+        expect(await screen.findByText('Nhóm đã hết hạn')).toBeInTheDocument();
       } finally {
         clock.mockRestore();
       }
@@ -935,7 +938,7 @@ describe('GroupBuyPage — tải lại nhóm khi máy chủ từ chối tham gia
       try {
         mocks.listGroupBuys.mockResolvedValue([GROUP('skew', { expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() })]);
         renderPage();
-        expect(await screen.findByRole('button', { name: 'Nhóm đã hết hạn' })).toBeDisabled();
+        expect(await screen.findByText('Nhóm đã hết hạn')).toBeInTheDocument();
         expect(screen.getByText('2/5 người · đã hết hạn')).toBeInTheDocument();
       } finally {
         syncServerClock(new Date().toISOString());
@@ -1036,7 +1039,8 @@ describe('GroupBuyPage — đồng hồ sống dưới 24 giờ, dòng suất v�
     expect(join).not.toBeDisabled();
     expect(screen.getByRole('timer')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('2/5 người · đã hết hạn')).toBeInTheDocument(), { timeout: 4_000 });
-    expect(screen.getByRole('button', { name: 'Nhóm đã hết hạn' })).toBeDisabled();
+    expect(screen.getByText('Nhóm đã hết hạn')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tham gia/ })).toBeNull();
     expect(screen.queryByRole('timer')).toBeNull();
     expect(mocks.listGroupBuys).toHaveBeenCalledTimes(1);
   });
@@ -1094,7 +1098,7 @@ describe('GroupBuyPage — đồng hồ sống dưới 24 giờ, dòng suất v�
     mocks.getGroupBuy.mockResolvedValue(GROUP('old', { expiresAt: new Date(Date.now() - HOUR).toISOString() }));
     mocks.listGroupBuys.mockResolvedValue([]);
     renderPage();
-    expect(await screen.findByRole('button', { name: 'Nhóm đã hết hạn' })).toBeDisabled();
+    expect(await screen.findByText('Nhóm đã hết hạn')).toBeInTheDocument();
     expect(screen.queryByTestId('group-share-preview')).toBeNull();
     expect(screen.queryByText(/^Còn \d+ suất/)).toBeNull();
   });

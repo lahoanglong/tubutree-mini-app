@@ -21,6 +21,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CampaignBody } from './campaign-body';
 
 const DAY = 86_400_000;
@@ -293,5 +294,13 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     act(() => mounted!.root.render(<QueryClientProvider client={client}><QueryClientProvider client={client}>{ui}</QueryClientProvider></QueryClientProvider>));
     await flush(4);
     expect(mocks.track.mock.calls.filter(([n]) => n === 'campaign_landing_view')).toHaveLength(1);
+  });
+});
+
+describe('CampaignBody (web): chương trình rỗng', () => {
+  it('không món, không mã: một câu và nút sang trang sản phẩm', async () => {
+    const c = await mount(<CampaignBody campaign={{ ...DETAIL, productCount: 0, coupons: [] }} />);
+    expect(c.textContent).toContain(fillCopy('campaign.productsEmpty'));
+    expect(c.querySelector('a[href="/san-pham"]')?.textContent).toBe('Xem sản phẩm');
   });
 });

@@ -582,3 +582,14 @@ describe('AcademyPage: bài học bị từ chối thì giữ khoá tới khi d�
     await waitFor(() => expect(mocks.completeLesson).toHaveBeenCalledTimes(2));
   });
 });
+
+describe('AcademyPage: khoá chưa có bài', () => {
+  it('trạng thái rỗng kèm nút về danh sách khoá học', async () => {
+    mocks.params = { courseId: 'c1' };
+    mocks.fetchCourse.mockResolvedValue(DETAIL({ lessons: [], completedLessonIds: [] }));
+    renderPage();
+    expect(await screen.findByText('Khoá này chưa có bài học')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Về danh sách khoá học' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/academy', { replace: true });
+  });
+});

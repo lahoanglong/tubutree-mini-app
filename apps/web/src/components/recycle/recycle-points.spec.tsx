@@ -284,4 +284,12 @@ describe('/doi-rac/diem-nhan: tỉnh và ô tìm là bộ lọc cục bộ, khô
     expect(radios(c).map((x) => x.textContent)).toEqual([expect.stringContaining('Đại lý Hồ Gươm'), expect.stringContaining('Đại lý Gươm Vàng')]);
     expect(listCalls()).toBe(2);
   });
+
+  it('chưa có điểm nào: một câu, lối về Đổi rác, không còn thanh "Chọn điểm này"', async () => {
+    state.points = [];
+    const c = await mount();
+    expect(c.textContent).toContain('Chưa có điểm nhận nào');
+    expect(c.querySelector('a[href="/doi-rac"][class*="bg-forest-600"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="sticky-bar"]')).toBeNull();
+  });
 });

@@ -59,7 +59,10 @@ vi.mock('@tubutree/app-core/queries/browse', () => ({
   bestSellersListQuery: () => ({
     queryKey: ['best-sellers', 'subscription-spec'],
     initialPageParam: 1,
-    queryFn: async () => mocks.bestSellers,
+    queryFn: async () => {
+      if (!mocks.bestSellers) throw new Error('mạng');
+      return mocks.bestSellers;
+    },
     getNextPageParam: () => undefined,
   }),
 }));
@@ -217,6 +220,31 @@ describe('SubscriptionsPage (/subscriptions — W171)', () => {
       await mocks.onRefresh!();
     });
     expect(mocks.getSubscriptions.mock.calls.length).toBe(before + 1);
+  });
+
+  it('mất mạng cả gói lẫn sản phẩm: MỘT khối lỗi, "Thử lại" tải lại cả hai', async () => {
+    mocks.phase = 'authenticated';
+    const prev = mocks.bestSellers;
+    mocks.bestSellers = null as never;
+    mocks.getSubscriptions.mockRejectedValue(new Error('mạng'));
+    mount();
+    await screen.findByRole('button', { name: 'Thử lại' });
+    await act(async () => {});
+    expect(screen.getAllByRole('button', { name: 'Thử lại' })).toHaveLength(1);
+    mocks.bestSellers = prev;
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('Nước rửa chén sinh học')).toBeInTheDocument();
+    expect(mocks.getSubscriptions).toHaveBeenCalledTimes(2);
+  });
+
+  it('không có món định kỳ nào: tiêu đề nói đúng việc đó, có nút đi tiếp', async () => {
+    const prev = mocks.bestSellers;
+    mocks.bestSellers = { data: [], meta: { page: 1, limit: 20, total: 0 } };
+    mount();
+    expect(await screen.findByText('Chưa có món nào đặt định kỳ')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Khám phá sản phẩm' }));
+    expect(mocks.goSmart).toHaveBeenCalledWith('/browse?all=1');
+    mocks.bestSellers = prev;
   });
 
   it('khách chưa đăng nhập: không có khung lỗi gói và kéo làm mới không gọi danh sách gói', async () => {
