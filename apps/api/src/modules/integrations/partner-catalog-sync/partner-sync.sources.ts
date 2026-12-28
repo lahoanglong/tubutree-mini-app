@@ -2,6 +2,7 @@ import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
 import { isStorefrontImageValue } from '../../../common/uploaded-image';
 import { crawlLveb, LVEB_SKU_PREFIX, type FetchText } from '../../catalog/lveb/lveb-import';
 import { condolenceCollectionRead, inferFlowerOccasions } from '../../catalog/lveb/lveb-occasions';
+import { LVEB_ORIGIN } from '../../catalog/lveb/lveb-parser';
 import { ChodeliClientError, type ChodeliMenuClient } from '../chodeli/chodeli-client';
 import { cleanText } from '../chodeli/chodeli-feed.schema';
 import { b2cCatalogSchema, muaHoItemSchema } from '../chodeli/chodeli-muaho-plan';
@@ -96,9 +97,13 @@ export async function fetchChodeliFeed(client: ChodeliMenuClient, branchCode: st
 export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> {
   const crawl = await crawlLveb(fetchText);
   const listed = new Set(crawl.collections.flatMap((c) => c.productSlugs));
-  // Trang danh mục trả 200 mà không có thẻ sản phẩm nào (trang chặn tạm, đổi giao diện) cũng là đọc không trọn: không ẩn oan món của danh mục đó.
-  const collectionFailed = crawl.failures.some((f) => f.url.includes('/collections/')) || crawl.collections.some((c) => c.productSlugs.length === 0);
-  const feed: PartnerFeed = { items: [], complete: crawl.collections.length > 0 && !collectionFailed, rejected: [], unreadable: [] };
+  // Trang danh mục lỗi, bị chặn, hay trả thiếu món so với số trang tự khai đều là đọc không trọn: không ẩn oan món của danh mục đó.
+  const errors =
+    crawl.collections.length > 0
+      ? [...crawl.failures.filter((f) => f.url.includes('/collections/')), ...crawl.failures.filter((f) => !f.url.includes('/collections/'))]
+      : [{ url: `${LVEB_ORIGIN}/`, reason: 'không thấy danh mục nào trên menu' }];
+  const complete = crawl.collections.length > 0 && !errors.some((f) => f.url.includes('/collections/'));
+  const feed: PartnerFeed = { items: [], complete, rejected: [], unreadable: [], errors };
   const read = new Set<string>();
   const condolenceRead = condolenceCollectionRead(crawl.collections, crawl.failures);
   for (const p of crawl.products) {

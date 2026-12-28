@@ -81,6 +81,15 @@ export function parseCollectionCards(html: string): LvebCard[] {
   return out;
 }
 
+/** Tổng số món trang danh mục tự khai (`var totalitem='409'`). null khi trang không khai: trang chặn tạm, đổi giao diện. */
+export function parseCollectionTotal(html: string): number | null {
+  const m = /\btotalitem\s*=\s*['"]?(\d{1,6})\b/i.exec(html);
+  return m ? Number(m[1]) : null;
+}
+
+/** Danh mục rỗng thật: trang khai 0 món VÀ hiện khối "Đang cập nhật". Thiếu một trong hai thì chưa chắc, coi như đọc hỏng. */
+export const isEmptyCollectionPage = (html: string): boolean => parseCollectionTotal(html) === 0 && /class="?empty-wrapper\b/i.test(html);
+
 function productJsonLd(html: string): Record<string, unknown> | null {
   for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     try {

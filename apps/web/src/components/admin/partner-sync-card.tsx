@@ -206,6 +206,8 @@ function SourceRow({
   const failed = missingEnv.length === 0 && entry?.latest?.status === 'FAILED' ? entry.latest : null;
   // Lượt xem thử hay lượt ghi đều vừa đọc nguồn: lấy lượt đọc xong gần nhất.
   const read = (entry?.latest?.status === 'DONE' ? entry.latest.report : null) ?? last?.report;
+  const firstError = read?.feed.errors?.[0];
+  const moreErrors = (read?.feed.errorCount ?? 1) - 1;
   const line =
     running || entry?.latest?.status === 'RUNNING'
       ? 'Đang chạy…'
@@ -222,6 +224,15 @@ function SourceRow({
         {read?.feed.short && (
           <p className="text-xs text-danger-fg" data-partner-sync-short>
             Chưa ghi giá: {shortText(read.feed.short)}
+          </p>
+        )}
+        {read?.feed.complete === false && firstError && (
+          <p className="break-words text-xs text-danger-fg" data-partner-sync-errors>
+            Đọc chưa trọn:{' '}
+            <a href={firstError.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {firstError.url.replace(/^https?:\/\/[^/]+/, '')}
+            </a>{' '}
+            ({firstError.reason}){moreErrors > 0 ? ` và ${moreErrors} trang khác` : ''}
           </p>
         )}
         {!!read?.planned.missing && (

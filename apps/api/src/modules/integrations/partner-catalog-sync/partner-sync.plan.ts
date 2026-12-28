@@ -57,6 +57,8 @@ export interface PartnerFeed {
   rejected: { key: string | null; reason: FeedRejectReason }[];
   /** SKU có ở nguồn nhưng dòng không cấp giá (giá hỏng, trang chi tiết lỗi, hàng Mua hộ): không đụng, và KHÔNG ẩn. */
   unreadable: string[];
+  /** Trang nguồn đọc lỗi; trang làm nguồn không trọn đứng trước. */
+  errors?: { url: string; reason: string }[];
 }
 
 /** Dấu của bộ đồng bộ trong `Variation.attributes.partnerSync`. */

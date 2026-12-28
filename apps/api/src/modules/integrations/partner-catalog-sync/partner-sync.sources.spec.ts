@@ -140,6 +140,64 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
     expect((await fetchLvebFeed(empty)).complete).toBe(false);
   });
 
+  // Rút từ trang thật đọc ngày 28/12/2026: mọi trang danh mục tự khai tổng số món, danh mục rỗng có thêm khối "Đang cập nhật".
+  const TOTAL = (n: number) => `<div id=list-filter><script>var totalitem='${n}';</script>`;
+  const EMPTY = `${TOTAL(0)}<div class=empty-wrapper><p class=empty-text>&#x110;ang c&#x1EAD;p nh&#x1EAD;t</div>`;
+  const EMPTY_URL = 'https://lavieestbelle.vn/collections/qua-tang-nghe-thuat';
+  const withSecond = (second: { status: number; text: string }) => async (url: string) =>
+    url === 'https://lavieestbelle.vn/'
+      ? { status: 200, text: `${pages[url]!}<a href=/collections/qua-tang-nghe-thuat title="Quà tặng nghệ thuật">` }
+      : url.startsWith(EMPTY_URL)
+        ? second
+        : fetchText(url);
+
+  it('danh mục rỗng thật (trang khai 0 món): nguồn vẫn trọn, không ghi lỗi', async () => {
+    const f = await fetchLvebFeed(withSecond({ status: 200, text: EMPTY }));
+    expect(f.complete).toBe(true);
+    expect(f.errors).toEqual([{ url: 'https://lavieestbelle.vn/products/tulip', reason: 'HTTP 500' }]);
+  });
+
+  it.each([
+    ['bị chặn', { status: 200, text: '<html>Vui lòng thử lại</html>' }, 'không thấy thẻ sản phẩm nào'],
+    ['khai 0 món nhưng không có khối báo trống', { status: 200, text: TOTAL(0) }, 'không thấy thẻ sản phẩm nào'],
+    ['đổi giao diện: khai 12 món mà không đọc được thẻ nào', { status: 200, text: TOTAL(12) }, 'đọc được 0/12 món'],
+    ['lỗi máy chủ', { status: 503, text: '' }, 'HTTP 503'],
+  ])('danh mục %s: nguồn không trọn, báo cáo có địa chỉ và lý do', async (_name, res, reason) => {
+    const f = await fetchLvebFeed(withSecond(res));
+    expect(f.complete).toBe(false);
+    expect(f.errors![0]).toEqual({ url: EMPTY_URL, reason });
+  });
+
+  it('trang sau của danh mục bị chặn (200, không có thẻ): đọc thiếu so với số trang khai, nguồn không trọn', async () => {
+    const f = await fetchLvebFeed(async (url) => {
+      if (url === EMPTY_URL) return { status: 200, text: TOTAL(3) + CARD('rose') + CARD('lily') };
+      return withSecond({ status: 200, text: '<html>Vui lòng thử lại</html>' })(url);
+    });
+    expect(f.complete).toBe(false);
+    expect(f.errors![0]).toEqual({ url: EMPTY_URL, reason: 'đọc được 2/3 món' });
+  });
+
+  it('danh mục hơn 30 trang (hoa-tuoi khai 409 món): đọc đủ, dừng ngay khi đủ số', async () => {
+    const urls: string[] = [];
+    const slugs = Array.from({ length: 409 }, (_, i) => `hoa-${i}`);
+    const f = await fetchLvebFeed(async (url) => {
+      if (url === 'https://lavieestbelle.vn/') return { status: 200, text: pages[url]! };
+      if (url.includes('/products/')) return { status: 200, text: PAGE(url.split('/').pop()!, '1000000') };
+      urls.push(url);
+      const page = Number(new URL(url).searchParams.get('page') ?? 1);
+      return { status: 200, text: TOTAL(409) + slugs.slice(0, page * 12).map(CARD).join('') };
+    });
+    expect(f.items).toHaveLength(409);
+    expect(f.complete).toBe(true);
+    expect(urls).toHaveLength(35);
+  });
+
+  it('menu không còn danh mục nào: nguồn không trọn, nêu trang chủ', async () => {
+    const f = await fetchLvebFeed(async () => ({ status: 200, text: '<html></html>' }));
+    expect(f.complete).toBe(false);
+    expect(f.errors).toEqual([{ url: 'https://lavieestbelle.vn/', reason: 'không thấy danh mục nào trên menu' }]);
+  });
+
   it('lvebFetchText: GET, không theo chuyển hướng; quá hạn cả lượt thì mọi trang sau lỗi ngay', async () => {
     let t = 0;
     const fetchImpl = jest.fn(async () => new Response('<html></html>', { status: 200 }));

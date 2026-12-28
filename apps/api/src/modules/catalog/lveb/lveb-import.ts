@@ -2,9 +2,11 @@ import { safeErrorText } from '../../../common/prisma-log-safe';
 import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
 import { inferFlowerOccasions } from './lveb-occasions';
 import {
+  isEmptyCollectionPage,
   LVEB_ORIGIN,
   parseCollectionCards,
   parseCollectionLinks,
+  parseCollectionTotal,
   parseProductPage,
   type LvebProduct,
 } from './lveb-parser';
@@ -13,7 +15,8 @@ export type FetchText = (url: string) => Promise<{ status: number; text: string 
 
 export const LVEB_STOREFRONT_SLUG = 'la-vie-est-belle';
 export const LVEB_SKU_PREFIX = 'LVEB-';
-const MAX_PAGES_PER_COLLECTION = 30;
+/** 12 món một trang: 100 trang bằng trần MAX_PRODUCTS. Danh mục lớn nhất ngày 28/12/2026 có 409 món, 35 trang. */
+const MAX_PAGES_PER_COLLECTION = 100;
 const MAX_PRODUCTS = 1000;
 
 /** Chỉ đọc các đường dẫn robots.txt của cửa hàng cho phép (`/collections/*`, `/products/*`); không đụng giỏ, tìm kiếm, đăng nhập. */
@@ -44,23 +47,35 @@ export async function crawlLvebCollections(fetchText: FetchText, onProgress?: (m
   const collections: LvebCrawlResult['collections'] = [];
   for (const c of links) {
     const found = new Set<string>();
+    const firstUrl = `${LVEB_ORIGIN}/collections/${c.slug}`;
+    let total: number | null = null;
+    let emptyAtSource = false;
+    let failed = false;
     for (let page = 1; page <= MAX_PAGES_PER_COLLECTION; page++) {
-      const url = `${LVEB_ORIGIN}/collections/${c.slug}${page > 1 ? `?page=${page}` : ''}`;
+      const url = `${firstUrl}${page > 1 ? `?page=${page}` : ''}`;
       let res;
       try {
         res = await get(url);
       } catch (e) {
         failures.push({ url, reason: safeErrorText(e) });
+        failed = true;
         break;
       }
       if (res.status !== 200) {
         failures.push({ url, reason: `HTTP ${res.status}` });
+        failed = true;
         break;
       }
       const before = found.size;
       for (const card of parseCollectionCards(res.text)) found.add(card.slug);
-      // Phân trang kiểu "xem thêm": trang N trả gộp cả các trang trước. Không thêm thẻ mới thì dừng.
-      if (found.size === before) break;
+      total = parseCollectionTotal(res.text) ?? total;
+      if (page === 1) emptyAtSource = isEmptyCollectionPage(res.text);
+      // Phân trang kiểu "xem thêm": trang N trả gộp cả các trang trước. Đủ số trang khai, hoặc không thêm thẻ mới, thì dừng.
+      if (found.size === before || (total !== null && found.size >= total)) break;
+    }
+    if (!failed) {
+      if (total !== null && found.size < total) failures.push({ url: firstUrl, reason: `đọc được ${found.size}/${total} món` });
+      else if (found.size === 0 && !emptyAtSource) failures.push({ url: firstUrl, reason: 'không thấy thẻ sản phẩm nào' });
     }
     onProgress?.(`${c.slug}: ${found.size} sản phẩm`);
     collections.push({ ...c, productSlugs: [...found] });

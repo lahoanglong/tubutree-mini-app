@@ -3309,7 +3309,15 @@ export interface PartnerSyncReport {
   source: PartnerSyncSource;
   mode: 'dry-run' | 'apply';
   /** `short`: lượt dừng phần giá vì nguồn hụt so với lượt trước; lượt cũ không có. */
-  feed: { items: number; complete: boolean; priced?: number; short?: { now: number; before: number } | null };
+  feed: {
+    items: number;
+    complete: boolean;
+    priced?: number;
+    short?: { now: number; before: number } | null;
+    /** Tối đa 10 trang nguồn đọc lỗi, trang làm nguồn chưa trọn đứng trước; `errorCount` là tổng số. Lượt không lỗi hoặc lượt cũ không có. */
+    errors?: { url: string; reason: string }[];
+    errorCount?: number;
+  };
   planned: {
     create: number;
     price: number;
