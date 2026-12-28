@@ -64,6 +64,26 @@ test('request bị spec cố ý giữ: quá hạn thì vẫn mở và ghi rõ đ
   expect(leftovers).toEqual([['http://localhost/api/held']]);
 });
 
+test('máy chậm: còn request dở mà vẫn tiến triển thì chờ quá trần, không mở sớm', async () => {
+  const { page, bus, opened } = fakePage();
+  const leftovers: string[][] = [];
+  settleBeforeNavigation(page, { quietMs: 20, maxMs: 300, onTimeout: (urls) => leftovers.push(urls) });
+  const slow = { url: () => 'http://localhost/slow.js' };
+  bus.emit('request', slow);
+  const opening = page.goto('/a');
+  for (let i = 0; i < 8; i++) {
+    await new Promise((r) => setTimeout(r, 60));
+    const module = { url: () => `http://localhost/${i}.js` };
+    bus.emit('request', module);
+    bus.emit('requestfinished', module);
+  }
+  expect(opened, 'đã quá 300 ms nhưng module vẫn về đều').toEqual([]);
+  bus.emit('requestfinished', slow);
+  await opening;
+  expect(opened).toEqual(['/a']);
+  expect(leftovers).toEqual([]);
+});
+
 test('trang gọi lắt nhắt không lúc nào lặng: quá hạn cũng phải báo', async () => {
   const { page, bus, opened } = fakePage();
   const leftovers: string[][] = [];

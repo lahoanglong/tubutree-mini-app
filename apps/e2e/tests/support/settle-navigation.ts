@@ -3,7 +3,7 @@ import type { Page, Request } from '@playwright/test';
 interface SettleOptions {
   /** Khoảng lặng cần có sau request cuối: module lười của Vite nạp nối tiếp nhau, giữa hai đợt có lúc không request nào chạy. */
   quietMs?: number;
-  /** Trần chờ, cho spec cố ý giữ một phản hồi: quá hạn thì vẫn mở trang. */
+  /** Trần chờ khi request dở đứng yên (spec cố ý giữ một phản hồi) hoặc trang không chịu lặng: quá hạn thì vẫn mở trang. */
   maxMs?: number;
   /** Gọi khi chạm trần; danh sách rỗng nghĩa là trang gọi lắt nhắt, không lúc nào lặng đủ `quietMs`. */
   onTimeout?: (urls: string[]) => void;
@@ -32,9 +32,11 @@ export function settleBeforeNavigation(page: Page, { quietMs = 300, maxMs = 5_00
 
   const settle = async (): Promise<void> => {
     if (lastActivity === null) return;
-    const deadline = Date.now() + maxMs;
+    const start = Date.now();
     while (pending.size > 0 || Date.now() - lastActivity < quietMs) {
-      if (Date.now() >= deadline) {
+      // Trang còn request dở mà vẫn có tiến triển (máy chậm) thì chờ tiếp: mở lúc đó chính là huỷ hàng loạt.
+      const waitedFrom = pending.size > 0 ? Math.max(start, lastActivity) : start;
+      if (Date.now() - waitedFrom >= maxMs) {
         onTimeout?.([...pending].map((r) => r.url()));
         return;
       }
