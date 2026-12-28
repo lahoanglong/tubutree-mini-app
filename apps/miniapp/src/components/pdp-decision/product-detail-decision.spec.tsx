@@ -120,7 +120,7 @@ describe('Trang chi tiết Mini: giá theo đơn vị, ngày nhận dự kiến,
   it('cờ ngày nhận: khách chưa đăng nhập thấy cùng khoảng ngày với thanh toán và số còn thiếu theo ngưỡng chung', async () => {
     mocks.config = { ...baseConfig, pdpEtaEnabled: true };
     renderPdp();
-    expect(await screen.findByTestId('pdp-eta')).toHaveTextContent(`Nhận dự kiến ${checkoutEtaLabel(ETA, ['TUBU'])}`);
+    expect(await screen.findByTestId('pdp-eta')).toHaveTextContent(`Nhận ${checkoutEtaLabel(ETA, ['TUBU'])}`);
     expect(screen.getByTestId('pdp-freeship-gap')).toHaveTextContent('Món này + 120.000đ là miễn phí giao');
     expect(screen.queryByText('Miễn phí giao hàng cho đơn từ 199.000đ')).toBeNull();
     expect(mocks.getCart).not.toHaveBeenCalled();

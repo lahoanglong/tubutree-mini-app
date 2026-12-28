@@ -22,7 +22,7 @@ describe('commerce/quantity-tier', () => {
     const v1 = quantityTierPdpView(TIERS, 1, 100_000)!;
     expect(v1.title).toBe('Mua nhiều giảm sâu');
     expect(v1.pills).toHaveLength(2);
-    expect(v1.pills[0]).toMatchObject({ minQty: 2, discountPct: 5, active: false, label: 'Mua từ 2 giảm 5%' });
+    expect(v1.pills[0]).toMatchObject({ minQty: 2, discountPct: 5, active: false, label: 'Từ 2 giảm 5%' });
     expect(v1.activeSaveText).toBeNull();
 
     const v2 = quantityTierPdpView(TIERS, 2, 100_000)!;

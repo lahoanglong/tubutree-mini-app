@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { inCartQuantity, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
-import { pdpEtaText, pdpFreeshipGap, type GapCartLine } from '@tubutree/app-core/commerce/pdp-view';
+import { pdpEtaParts, pdpEtaText, pdpFreeshipGap,type GapCartLine } from '@tubutree/app-core/commerce/pdp-view';
 import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
 import { linesBeforeAccountBuyNow } from '@/lib/account-buy-now';
@@ -51,12 +51,30 @@ function guestGapLines(lines: readonly GuestCartLine[], current: ProductDetail, 
  * Khối vận chuyển khi bật cờ `shipping.pdp_eta_enabled`: "Nhận dự kiến …" (hàng kho Tubu còn hàng) và câu còn thiếu để miễn phí giao hàng thay câu tĩnh `freeship`.
  * Cờ tắt thì vẽ đúng `freeship` như cũ. Hai câu phụ thuộc giờ và giỏ của trình duyệt nên chỉ vẽ sau hydrate; dòng ngày giữ chỗ từ HTML để không đẩy phần dưới.
  */
-export function PdpShipDecision(props: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode }) {
+export function PdpShipDecision(props: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode; compact?: boolean }) {
   const on = usePublicConfig(props.initialConfig).pdpEtaEnabled === true && props.product.fulfiller?.kind !== 'UNAVAILABLE';
   return on ? <ShipDecisionOn {...props} /> : <div className="empty:hidden md:contents">{props.freeship}</div>;
 }
 
-function ShipDecisionOn({ product, initialConfig, freeship }: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode }) {
+/** Giờ cắt đơn ở mục Vận chuyển của điện thoại (từ md câu ngày nhận đầy đủ đã nằm trong mục đó). */
+export function PdpEtaCutoff({ product, initialConfig }: { product: ProductDetail; initialConfig?: PublicConfig }) {
+  const cfg = usePublicConfig(initialConfig);
+  const hydrated = useHydrated();
+  const selection = usePdpSelection();
+  const selected = product.variations.find((v) => v.id === selection?.selectedId) ?? product.variations[0];
+  const inStock = selection?.buyable ?? (selected?.stock ?? 0) > 0;
+  const cutoff =
+    hydrated && cfg.pdpEtaEnabled === true
+      ? pdpEtaParts(cfg.shippingEta, product.fulfiller?.kind, inStock, undefined, cfg.deliverySchedule)?.cutoff
+      : null;
+  return cutoff ? (
+    <p data-testid="pdp-cutoff" className="tabular-nums md:hidden">
+      {cutoff}
+    </p>
+  ) : null;
+}
+
+function ShipDecisionOn({ product, initialConfig, freeship, compact }: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode; compact?: boolean }) {
   const cfg = usePublicConfig(initialConfig);
   const hydrated = useHydrated();
   const phase = useAuthPhase();
@@ -77,8 +95,9 @@ function ShipDecisionOn({ product, initialConfig, freeship }: { product: Product
   const inStock = selection?.buyable ?? (selected?.stock ?? 0) > 0;
   // Chỗ giữ của dòng ngày là chính câu đó tính ở một ngày cố định (cùng số chữ số, chữ số đều bề ngang): HTML máy chủ và lần vẽ đầu ở trình duyệt
   // giống nhau, và hàng hẹp (768px) gãy dòng y như khi có ngày thật. Cùng điều kiện còn hàng với dòng thật để không giữ chỗ rồi bỏ.
-  const etaShape = pdpEtaText(initialConfig?.shippingEta ?? cfg.shippingEta, kind, inStock, ETA_SHAPE_DATE, (initialConfig ?? cfg).deliverySchedule);
-  const etaText = hydrated ? pdpEtaText(cfg.shippingEta, kind, inStock, undefined, cfg.deliverySchedule) : null;
+  const etaLine: typeof pdpEtaText = (...args) => (compact ? (pdpEtaParts(...args)?.short ?? null) : pdpEtaText(...args));
+  const etaShape = etaLine(initialConfig?.shippingEta ?? cfg.shippingEta, kind, inStock, ETA_SHAPE_DATE, (initialConfig ?? cfg).deliverySchedule);
+  const etaText = hydrated ? etaLine(cfg.shippingEta, kind, inStock, undefined, cfg.deliverySchedule) : null;
 
   const guest = phase === 'guest';
   // Gian hàng không có câu tĩnh để thay: giữ sẵn một dòng ẩn (từ HTML tới khi biết giỏ) để câu còn thiếu điền vào, không chèn dòng mới đẩy phần dưới.

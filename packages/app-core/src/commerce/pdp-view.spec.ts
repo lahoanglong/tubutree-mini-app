@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { cartSaving, lineCompareAt, lineSaving, PDP_FEED_SOURCE_LIMIT, pdpShelves, pickQuickReviews } from './pdp-view';
+import { cartSaving, lineCompareAt, lineSaving, PDP_FEED_SOURCE_LIMIT, pdpEtaParts, pdpShelves, pickQuickReviews } from './pdp-view';
+
+describe('pdpEtaParts (dòng ngày nhận một hàng dưới giá, giờ cắt đơn để ở mục Vận chuyển)', () => {
+  const now = new Date('2026-12-28T03:00:00Z');
+  const schedule = { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: [], hcmDays: [1, 2] as [number, number], provinceDays: [2, 4] as [number, number] };
+
+  it('có lịch kho: "Nhận <khoảng>" và giờ cắt tách riêng', () => {
+    const parts = pdpEtaParts(null, 'TUBU', true, now, schedule)!;
+    expect(parts.short).toMatch(/^Nhận T\S+ \d\d\/\d\d – /);
+    expect(parts.short).not.toContain('Đặt');
+    expect(parts.cutoff).toBe('Đặt trước 15:00 giao sớm hơn');
+  });
+
+  it('không lịch kho thì không có giờ cắt; hết hàng hay gian hàng tự giao thì không hứa ngày', () => {
+    expect(pdpEtaParts({ minDays: 2, maxDays: 4 }, 'TUBU', true, now)).toEqual({ short: 'Nhận 30/12 – 01/01', cutoff: null });
+    expect(pdpEtaParts({ minDays: 2, maxDays: 4 }, 'TUBU', false, now)).toBeNull();
+    expect(pdpEtaParts({ minDays: 2, maxDays: 4 }, 'MERCHANT', true, now)).toBeNull();
+  });
+});
 
 describe('lineSaving / lineCompareAt', () => {
   it('niêm yết cao hơn giá bán: tiết kiệm = chênh × số lượng, gạch giá niêm yết', () => {

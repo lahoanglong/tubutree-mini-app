@@ -337,6 +337,8 @@ export const SHOP_COPY: Record<string, string> = {
   // Khoảng trắng không ngắt: khổ Mini xuống dòng ngay sau "·", giữ nguyên cụm giờ cắt thay vì cắt đôi "Đặt / trước".
   'pdp.etaSchedule':
     'Dự kiến nhận {range}\u00a0· Đặt\u00a0trước\u00a0{cutoff}\u00a0giao\u00a0sớm\u00a0hơn',
+  'pdp.etaShort': 'Nhận {range}',
+  'pdp.etaCutoff': 'Đặt trước {time} giao sớm hơn',
   'pdp.freeshipGap': 'Món này + {amount} là miễn phí giao',
   'pdp.freeshipReach': 'Thêm món này là đủ miễn phí giao',
   'pdp.freeshipFree': 'Đơn này được miễn phí giao hàng',
@@ -952,7 +954,7 @@ export const SHOP_COPY: Record<string, string> = {
   'review.variantLabel': 'Phân loại: {variant}',
   // Mua nhiều giảm sâu: bậc giảm theo số lượng ở PDP, giỏ và thanh toán (W85).
   'qtyTier.title': 'Mua nhiều giảm sâu',
-  'qtyTier.pill': 'Mua từ {n} giảm {pct}%',
+  'qtyTier.pill': 'Từ {n} giảm {pct}%',
   'qtyTier.pillAria': 'Chọn số lượng {n} để giảm {pct}%',
   'qtyTier.activeSave': 'Đang giảm {pct}% · Tiết kiệm {save}',
   'qtyTier.cartNudge': 'Thêm {n} giảm {pct}%',

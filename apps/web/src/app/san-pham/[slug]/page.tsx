@@ -27,7 +27,7 @@ import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { formatSold, getProduct, pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
 import AddToCart from '@/components/add-to-cart';
 import { PdpPrice } from '@/components/flash-price';
-import { PdpShipDecision } from '@/components/pdp-decision/pdp-ship-decision';
+import { PdpEtaCutoff, PdpShipDecision }from '@/components/pdp-decision/pdp-ship-decision';
 import { PdpUnitPrice } from '@/components/pdp-decision/pdp-unit-price';
 import { PdpSelectionProvider } from '@/components/pdp-selection';
 import ProductGallery from '@/components/product-gallery';
@@ -340,7 +340,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   className="py-1.5 text-xs text-[var(--color-text-secondary)] empty:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
                 >
                   <PdpLowStock slug={product.slug} variations={product.variations} />
-                  {shipDecision}
+                  <PdpShipDecision compact product={product} initialConfig={publicConfig} freeship={!fromStore && <PdpFreeship initialConfig={publicConfig} />} />
                 </div>
               )}
               <PdpQuantityTiers product={product} />
@@ -393,6 +393,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                         </p>
                       )}
                       <div className="hidden md:contents">{shipDecision}</div>
+                      <PdpEtaCutoff product={product} initialConfig={publicConfig} />
                     </PdpShippingRow>
                   )}
                 </div>

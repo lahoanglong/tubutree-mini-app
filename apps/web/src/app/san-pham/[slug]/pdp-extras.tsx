@@ -383,9 +383,10 @@ export function PdpLowStock({ slug, variations }: { slug: string; variations: { 
   // Chip Refill đang chọn: tồn của chai không nói về gói.
   if (!selected || sel?.refillPrice != null) return null;
   const stock = stockQ.data?.[selected.id] ?? selected.stock;
-  const low = stock <= LOW_STOCK_NOTICE;
+  // Còn hàng bình thường thì dưới giá không thêm chữ: dòng này chỉ để báo sắp hết hoặc hết.
+  if (stock > LOW_STOCK_NOTICE) return null;
   return (
-    <p data-testid={stock <= 0 ? 'pdp-out-of-stock' : low ? 'pdp-low-stock' : 'pdp-stock-label'} className={`mt-1 text-xs md:hidden ${low ? 'font-medium text-warning-fg' : 'text-[var(--color-text-secondary)]'}`}>
+    <p data-testid={stock <= 0 ? 'pdp-out-of-stock' : 'pdp-low-stock'} className="mt-1 text-xs font-medium text-warning-fg md:hidden">
       {stockText(stock)}
     </p>
   );

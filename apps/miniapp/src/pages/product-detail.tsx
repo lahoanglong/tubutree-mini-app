@@ -104,7 +104,7 @@ import {
   fbtAnchorPrice,
   pickFbtPartners,
 } from '@tubutree/app-core/commerce/frequently-bought';
-import { pdpEtaText, pdpFreeshipGap, pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
+import { pdpEtaParts, pdpFreeshipGap,pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
 import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
 import { UnitPriceLine } from '../components/pdp-decision/unit-price-line';
 import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-strip';
@@ -791,8 +791,8 @@ export default function ProductDetailPage() {
       ? variationUnitPrices(variations, flashList, p.name, selected?.id)
       : null;
   const decideShip = config.pdpEtaEnabled === true && !unavailable;
-  const etaText = decideShip
-    ? pdpEtaText(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
+  const eta = decideShip
+    ? pdpEtaParts(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
     : null;
   // Mini chỉ có giỏ khi đã đăng nhập: khách chưa đăng nhập giỏ rỗng; đang khôi phục phiên hay lỗi thì chưa biết giỏ, giữ câu tĩnh.
   const bottleGapText =
@@ -1172,6 +1172,12 @@ export default function ProductDetailPage() {
         Tubu Tree giao hàng
       </div>,
     );
+    if (eta?.cutoff)
+      shippingLines.push(
+        <div key="cutoff" data-testid="pdp-cutoff">
+          {eta.cutoff}
+        </div>,
+      );
   }
   const retailNote = (who: string) =>
     programOffer
@@ -1256,7 +1262,7 @@ export default function ProductDetailPage() {
     );
   }
   // Chip Refill đang chọn: tồn của chai không nói về gói.
-  const stockShown = Boolean(selected) && !refillActive;
+  const stockShown = Boolean(selected) && !refillActive && (lowStock || !inStock);
   const infoRows: {
     key: string;
     icon: ReactNode;
@@ -1552,7 +1558,7 @@ export default function ProductDetailPage() {
         {units && !refillActive && <UnitPriceLine text={units.line} />}
 
         <div data-testid="pdp-perks" className="tubu-pdp-perks">
-        {!unavailable && (stockShown || etaText || freeshipLines.length > 0) && (
+        {!unavailable && (stockShown || eta || freeshipLines.length > 0) && (
           <Text
             variant="caption"
             tone="secondary"
@@ -1563,19 +1569,17 @@ export default function ProductDetailPage() {
             {stockShown && (
               <Text
                 variant="caption"
-                tone={lowStock || !inStock ? 'warning' : 'secondary'}
+                tone="warning"
                 as="span"
-                data-testid={
-                  !inStock ? 'pdp-out-of-stock' : lowStock ? 'pdp-low-stock' : 'pdp-stock-label'
-                }
+                data-testid={!inStock ? 'pdp-out-of-stock' : 'pdp-low-stock'}
               >
                 {vi.product.lowStock(selected!.stock)}
               </Text>
             )}
-            {stockShown && etaText && ' · '}
-            {etaText && (
+            {stockShown && eta && ' · '}
+            {eta && (
               <span data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {etaText}
+                {eta.short}
               </span>
             )}
             {freeshipLines}
