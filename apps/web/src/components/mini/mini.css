@@ -218,55 +218,6 @@
   }
 }
 
-/* Tên món ở thẻ hẹp: dung tích ("3,8L") ghim cuối dòng hai, phần tên chạy quanh nó, không thêm dòng. `data-fit` là số ký tự (bậc 6, xem tile-name.ts);
-   mỗi bậc chỉ ghim khi ô tên hẹp hơn mức tên đó cần để vừa hai dòng (tối đa ~4,3px mỗi ký tự, đo 137 tên thật), rộng hơn thì tên hiện nguyên như cũ.
-   Khối float phải nằm trong `.tubu-name`, không đặt thẳng vào khung `-webkit-box`: ở đó Safari coi nó là một ô riêng và vỡ dòng.
-   Dung tích đi qua ::before nên không lặp chữ trong DOM. Trình duyệt chưa có container query giữ cách cắt cũ. Mini và web giữ cùng số đo. */
-.tubu-name-box { container-type: inline-size; }
-.tubu-name { --name-line: 22px; display: block; }
-.tubu-name::before {
-  float: right;
-  box-sizing: border-box;
-  height: calc(var(--name-line) * 2);
-  padding: var(--name-line) 0 0 var(--space-inline-xs);
-  shape-outside: inset(var(--name-line) 0 0 0);
-}
-@container (max-width: 129px) {
-  .tubu-name[data-fit='30']::before { content: attr(data-size); }
-  .tubu-name[data-fit='30'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='30'] > .tubu-name-tail { display: none; }
-}
-@container (max-width: 155px) {
-  .tubu-name[data-fit='36']::before { content: attr(data-size); }
-  .tubu-name[data-fit='36'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='36'] > .tubu-name-tail { display: none; }
-}
-@container (max-width: 181px) {
-  .tubu-name[data-fit='42']::before { content: attr(data-size); }
-  .tubu-name[data-fit='42'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='42'] > .tubu-name-tail { display: none; }
-}
-@container (max-width: 207px) {
-  .tubu-name[data-fit='48']::before { content: attr(data-size); }
-  .tubu-name[data-fit='48'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='48'] > .tubu-name-tail { display: none; }
-}
-@container (max-width: 233px) {
-  .tubu-name[data-fit='54']::before { content: attr(data-size); }
-  .tubu-name[data-fit='54'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='54'] > .tubu-name-tail { display: none; }
-}
-@container (max-width: 258px) {
-  .tubu-name[data-fit='60']::before { content: attr(data-size); }
-  .tubu-name[data-fit='60'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='60'] > .tubu-name-tail { display: none; }
-}
-@container (max-width: 400px) {
-  .tubu-name[data-fit='66']::before { content: attr(data-size); }
-  .tubu-name[data-fit='66'] { max-height: calc(var(--name-line) * 2); overflow: hidden; }
-  .tubu-name[data-fit='66'] > .tubu-name-tail { display: none; }
-}
-
 /* Dòng meta của thẻ ("★ 4,7 · Đã bán 8,2k+"): ô meta là container; chữ đầy đủ xấu nhất ("★ 5,0 · Đã bán 99,9k+", 21 ký tự) rộng 127,25px (Inter 12px/500, đo
    ở Chromium) nên chỉ container hẹp hơn 132px (kệ hạng 112px, lưới 320px 122px) đổi sang chữ gọn ("Đã bán 8,2k+", thuộc tính data-compact), để không bao giờ cắt
    giữa số; kệ rail-md (132px), lưới 360px (142px) và 375px (149px) vẫn giữ nguyên "★ ... · Đã bán ..." (§4 Q4). Lượt bán từ 100k ("123,4k+", "99,9tr+") làm chữ dài hơn 21 ký tự,
