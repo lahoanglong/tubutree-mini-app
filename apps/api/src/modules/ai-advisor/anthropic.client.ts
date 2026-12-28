@@ -61,6 +61,13 @@ export interface AnthropicReply {
   text: string;
   /** `undefined` khi phản hồi không ghi (mock cũ, proxy). */
   stopReason: string | undefined;
+  /** Token bị tính tiền của lượt gọi; `undefined` khi phản hồi không ghi. */
+  usage: AnthropicUsage | undefined;
+}
+
+export interface AnthropicUsage {
+  inputTokens: number;
+  outputTokens: number;
 }
 
 /** Lỗi gọi Anthropic chỉ mang mã HTTP và loại lỗi (không mang `error.message` của Anthropic, có thể lặp lại khoá hay lời khách); `kind` để người gọi chọn câu xin lỗi. */
@@ -111,6 +118,7 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
     const body = (await res.json().catch(() => ({}))) as {
       content?: { type?: string; text?: string }[];
       stop_reason?: unknown;
+      usage?: RawUsage & { iterations?: RawUsage[] };
       error?: { type?: unknown };
     };
     if (!res.ok) {
@@ -123,7 +131,7 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
       .join('')
       .trim();
     if (!text) throw new AnthropicCallError('Claude trả về rỗng.', 'error');
-    return { text, stopReason: typeof body.stop_reason === 'string' ? body.stop_reason : body.stop_reason === undefined ? undefined : 'unknown' };
+    return { text, stopReason: typeof body.stop_reason === 'string' ? body.stop_reason : body.stop_reason === undefined ? undefined : 'unknown', usage: billedUsage(body.usage) };
   } catch (e) {
     if (e instanceof AnthropicCallError) throw e;
     const name = (e as Error).name;
@@ -132,6 +140,16 @@ export async function postAnthropicMessage(req: AnthropicRequest): Promise<Anthr
   } finally {
     clearTimeout(timer);
   }
+}
+
+type RawUsage = { input_tokens?: unknown; output_tokens?: unknown };
+
+/** Khi model dự phòng chạy thêm, `iterations` liệt kê từng lượt đều bị tính tiền, còn số ở ngoài có thể chỉ là lượt cuối: lấy số lớn hơn. */
+function billedUsage(raw: (RawUsage & { iterations?: RawUsage[] }) | undefined): AnthropicUsage | undefined {
+  if (typeof raw?.input_tokens !== 'number' || typeof raw.output_tokens !== 'number') return undefined;
+  const all = Array.isArray(raw.iterations) ? raw.iterations : [];
+  const sum = (key: keyof RawUsage): number => all.reduce((t, i) => t + (typeof i[key] === 'number' ? i[key] : 0), 0);
+  return { inputTokens: Math.max(raw.input_tokens, sum('input_tokens')), outputTokens: Math.max(raw.output_tokens, sum('output_tokens')) };
 }
 
 function outputConfig(req: Pick<AnthropicRequest, 'lowEffort' | 'jsonSchema'>): { output_config?: Record<string, unknown> } {
@@ -161,16 +179,21 @@ export class AnthropicClient {
     return this.key.length > 0;
   }
 
+  /** Tên model đang dùng, để nơi gọi tính chi phí. */
+  modelId(): string {
+    return this.model;
+  }
+
   /**
    * Sonnet 5.5 từ chối (400) mọi `temperature`, `top_p`, `top_k` khác mặc định nên không gửi các tham số đó. Suy nghĩ thích ứng
    * mặc định bật và tính vào `max_tokens`; `effort: low` giữ phần suy nghĩ ngắn cho việc soạn JSON ngắn này (chỉ gửi khi model nhận, xem `acceptsEffort`).
    * `jsonSchema` bật structured outputs, cũng chỉ với model đời mới; model cũ vẫn được dặn JSON trong prompt và người gọi tự kiểm.
    */
-  async complete(system: string, user: string, maxTokens: number, timeoutMs: number = DEFAULT_TIMEOUT_MS, opts: { jsonSchema?: Record<string, unknown> } = {}): Promise<string> {
+  async complete(system: string, user: string, maxTokens: number, timeoutMs: number = DEFAULT_TIMEOUT_MS, opts: { jsonSchema?: Record<string, unknown>; onUsage?: (u: AnthropicUsage) => void } = {}): Promise<string> {
     if (!this.isConfigured()) throw new Error('Claude chưa cấu hình khoá.');
     const modern = acceptsEffort(this.model);
     try {
-      const { text, stopReason } = await postAnthropicMessage({
+      const { text, stopReason, usage } = await postAnthropicMessage({
         key: this.key,
         model: this.model,
         system,
@@ -180,6 +203,8 @@ export class AnthropicClient {
         lowEffort: modern,
         ...(opts.jsonSchema && modern ? { jsonSchema: opts.jsonSchema } : {}),
       });
+      // Báo trước khi xét `stopReason`: câu trả lời bị bỏ vẫn mất tiền.
+      if (usage) opts.onUsage?.(usage);
       // max_tokens: JSON cụt giữa chừng; refusal: model từ chối. Cả hai đều không phải bản nháp dùng được.
       if (stopReason !== undefined && stopReason !== 'end_turn') throw new Error(`Claude dừng sớm: ${stopReason.slice(0, 30)}`);
       return text;

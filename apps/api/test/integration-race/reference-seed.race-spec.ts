@@ -380,6 +380,8 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'me.data_export_enabled',
         'subscribe.partner_programs',
         'articles.quality_gate_enabled',
+        'articles.auto_draft_enabled',
+        'articles.auto_draft_monthly_budget_usd',
         'articles.health_low_ctr_pct',
         'articles.health_min_impressions',
         'articles.health_min_views',

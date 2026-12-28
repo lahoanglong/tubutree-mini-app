@@ -7,5 +7,6 @@ import { ArticleIdeasService } from './article-ideas.service';
   imports: [CatalogModule],
   controllers: [ArticleIdeasAdminController],
   providers: [ArticleIdeasService],
+  exports: [ArticleIdeasService],
 })
 export class ArticleIdeasModule {}

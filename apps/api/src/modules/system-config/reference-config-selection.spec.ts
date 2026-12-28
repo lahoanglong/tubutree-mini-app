@@ -29,6 +29,8 @@ const APPROVED_LOADED_KEYS = [
     'affiliate.max_rate_pct',
     'affiliate.pit_withhold_pct',
     'affiliate.pit_withhold_threshold',
+    'articles.auto_draft_enabled',
+    'articles.auto_draft_monthly_budget_usd',
     'articles.health_low_ctr_pct',
     'articles.health_min_impressions',
     'articles.health_min_views',

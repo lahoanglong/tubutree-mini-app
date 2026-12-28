@@ -29,6 +29,8 @@ export interface ArticleHealthRow {
 
 export interface ArticleHealthBoard {
   google: boolean;
+  /** Bật thì bài cần đổi tiêu đề có nút nhờ AI gợi ý. */
+  titleHelp: boolean;
   items: ArticleHealthRow[];
 }
 

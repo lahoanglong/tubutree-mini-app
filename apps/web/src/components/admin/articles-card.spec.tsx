@@ -48,6 +48,7 @@ vi.mock('./articles-api', async (orig) => ({
   getQualityGate: mocks.gate,
   checkArticleQuality: mocks.quality,
 }));
+vi.mock('./article-autopilot-card', () => ({ ArticleAutopilotCard: () => <div data-testid="autopilot" /> }));
 vi.mock('@tubutree/app-core/api/catalog', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/catalog')>()), fetchProductsBySlugs: mocks.bySlugs }));
 vi.mock('@/components/articles/article-body', async (orig) => ({
   ...(await orig<typeof import('@/components/articles/article-body')>()),
@@ -844,7 +845,9 @@ describe('ArticleEditor: vùng báo chữ và duyệt đăng', () => {
       expect(li.textContent).not.toContain('Đang đăng');
       expect(byText(li, 'a', 'Xem trên web')).toBeNull();
       mounted!.unmount();
-      expect((await mount('ADMIN', 'schedule')).querySelectorAll('[data-day]')).toHaveLength(28);
+      const schedule = await mount('ADMIN', 'schedule');
+      expect(schedule.querySelectorAll('[data-day]')).toHaveLength(28);
+      expect(schedule.querySelector('[data-testid="autopilot"]')).not.toBeNull();
     });
   });
 

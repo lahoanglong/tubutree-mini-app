@@ -24,6 +24,15 @@ export const DEFAULT_HEALTH_THRESHOLDS: HealthThresholds = {
   nearZeroImpressions: 10,
 };
 
+/** Cờ máy tự soạn bài nháp hằng tuần và gợi ý sửa tiêu đề. */
+export const AUTO_DRAFT_KEY = 'articles.auto_draft_enabled';
+/** Trần tiền AI mỗi tháng (giờ VN) của việc tự soạn, tính bằng USD. */
+export const AUTO_DRAFT_BUDGET_KEY = 'articles.auto_draft_monthly_budget_usd';
+export const AUTO_DRAFT_BUDGET_DEFAULT = 5;
+export const AUTO_DRAFT_CONFIG_RANGES: Record<string, { min: number; max: number; note: string }> = {
+  [AUTO_DRAFT_BUDGET_KEY]: { min: 0, max: 100, note: 'USD mỗi tháng; 0 là không gọi AI' },
+};
+
 export const HEALTH_CONFIG_KEYS: Readonly<Record<keyof HealthThresholds, string>> = {
   minImpressions: 'articles.health_min_impressions',
   lowCtrPct: 'articles.health_low_ctr_pct',
@@ -39,7 +48,12 @@ export const HEALTH_CONFIG_RANGES: Record<string, { min: number; max: number; no
 };
 
 export type HealthVerdict = 'KEEP' | 'REFRESH' | 'MERGE' | 'HIDE' | 'NOT_ENOUGH_DATA';
-export type HealthReasonCode = 'TOO_NEW' | 'JUST_EDITED' | 'SAME_KEYWORD' | 'NO_IMPRESSIONS' | 'LOW_CTR' | 'NO_PRODUCT_TAP' | 'TAPS_UNMEASURED' | 'LOW_TRAFFIC' | 'HEALTHY';
+export type HealthReasonCode = 'TOO_NEW' | 'JUST_EDITED' | 'SAME_KEYWORD' | 'NO_IMPRESSIONS' | 'LOW_CTR' | 'NO_PRODUCT_TAP' | 'TAPS_UNMEASURED' | 'LOW_TRAFFIC' | 'LOW_VIEWS' | 'HEALTHY';
+
+export interface HealthOptions {
+  /** Cờ `articles.auto_draft_enabled`: bài đủ 28 ngày mà ít người xem thì gợi ý sửa tiêu đề thay vì báo chưa đủ dữ liệu. */
+  suggestTitle?: boolean;
+}
 
 export interface HealthInput {
   id: string;
@@ -188,7 +202,7 @@ const pct = (part: number, whole: number): string => `${String(Math.floor((part 
 
 const single = (verdict: HealthVerdict, code: HealthReasonCode, text: string, mergeInto: string | null = null): HealthResult => ({ verdict, reasons: [{ code, text }], mergeInto });
 
-function judgeOne(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: HealthThresholds): HealthResult {
+function judgeOne(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: HealthThresholds, o: HealthOptions): HealthResult {
   if (!isMature(a)) return single('NOT_ENOUGH_DATA', 'TOO_NEW', `Mới đăng ${a.ageDays} ngày, cần đủ ${MIN_DAYS} ngày mới kết luận.`);
 
   const twins = index.same(a).filter((r) => r.id !== a.id);
@@ -199,7 +213,7 @@ function judgeOne(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: Hea
       ? single('MERGE', 'SAME_KEYWORD', `${lead} Giữ bài này, gộp bài kia vào.`)
       : single('MERGE', 'SAME_KEYWORD', `${lead} Gộp bài này vào bài đó.`, twin.id);
   }
-  const result = judgeAlone(a, index, t);
+  const result = judgeAlone(a, index, t, o);
   const [young] = twins;
   if (!young) return result;
   const note = `Trùng từ khoá chính với bài mới “${young.title}”. Chờ bài đó đủ ${MIN_DAYS} ngày rồi chọn bài giữ lại.`;
@@ -207,7 +221,7 @@ function judgeOne(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: Hea
 }
 
 /** Chấm một bài không trùng từ khoá với bài nào đã đủ 28 ngày. */
-function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: HealthThresholds): HealthResult {
+function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: HealthThresholds, o: HealthOptions): HealthResult {
   if (a.unchangedDays < MIN_DAYS) return single('NOT_ENOUGH_DATA', 'JUST_EDITED', `Mới sửa ${a.unchangedDays} ngày trước, chờ đủ ${MIN_DAYS} ngày để đo lại.`);
 
   const g = a.google;
@@ -237,6 +251,8 @@ function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: H
 
   if (!shown && untouched && a.views >= t.minViews)
     return single('NOT_ENOUGH_DATA', 'TAPS_UNMEASURED', `${num(a.views)} lượt xem nhưng chưa đo đủ kỳ lượt bấm sản phẩm. Chưa đủ để kết luận.`);
+  if (o.suggestTitle && !shown && a.views < t.minViews && a.orders === 0)
+    return single('REFRESH', 'LOW_VIEWS', `${milestoneOf(a.unchangedDays) ?? MIN_DAYS} ngày qua chỉ có ${num(a.views)} lượt xem. Nên đổi tiêu đề.`);
   if (!shown && a.views < t.minViews && a.orders === 0)
     return single('NOT_ENOUGH_DATA', 'LOW_TRAFFIC', `Mới có ${num(a.views)} lượt xem${g ? `, Google hiện ${num(g.impressions)} lần` : ', chưa có dữ liệu Google'}. Chưa đủ để kết luận.`);
 
@@ -248,7 +264,7 @@ function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: H
 }
 
 /** Chấm mọi bài đang đăng. Hàm thuần: chỉ trả đề xuất, không sửa và không gỡ bài nào. */
-export function judgeArticles(rows: readonly HealthInput[], thresholds: HealthThresholds): Map<string, HealthResult> {
+export function judgeArticles(rows: readonly HealthInput[], thresholds: HealthThresholds, options: HealthOptions = {}): Map<string, HealthResult> {
   const index = keywordIndex(rows, thresholds);
-  return new Map(rows.map((r) => [r.id, judgeOne(r, index, thresholds)]));
+  return new Map(rows.map((r) => [r.id, judgeOne(r, index, thresholds, options)]));
 }

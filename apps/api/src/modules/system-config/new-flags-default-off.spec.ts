@@ -8,6 +8,7 @@ import { join } from 'node:path';
  * `(HẰNG_SỐ | 'khoá'), true` trong mã chạy thật là lỗi (mặc định bật); dòng seed của khoá (nếu có) phải có value false.
  */
 const FLAG_KEYS = [
+  'articles.auto_draft_enabled',
   'articles.places_enabled',
   'admin.campaign_watch_enabled',
   'admin.campaign_alert_enabled',

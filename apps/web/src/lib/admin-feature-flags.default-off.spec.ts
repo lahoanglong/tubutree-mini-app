@@ -9,6 +9,7 @@ import { FEATURE_FLAGS } from './admin-feature-flags';
  * Bản API tương ứng (mặc định trong mã + seed) ở apps/api/src/modules/system-config/new-flags-default-off.spec.ts.
  */
 export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
+  'articles.auto_draft_enabled',
   'articles.places_enabled',
   'admin.campaign_alert_enabled',
   'admin.review_funnel_enabled',

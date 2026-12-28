@@ -66,6 +66,13 @@ describe('AnthropicClient', () => {
     }
   });
 
+  it('onUsage nhận số token bị tính tiền kể cả khi bài bị cắt giữa chừng', async () => {
+    const onUsage = jest.fn();
+    global.fetch = jest.fn(async () => ok({ content: [{ type: 'text', text: '{' }], stop_reason: 'max_tokens', usage: { input_tokens: 120, output_tokens: 10 } })) as never;
+    await expect(client().complete('s', 'u', 10, 1000, { onUsage })).rejects.toThrow('Claude dừng sớm');
+    expect(onUsage).toHaveBeenCalledWith({ inputTokens: 120, outputTokens: 10 });
+  });
+
   it('bỏ qua khối thinking, chỉ lấy khối text; hạn chờ theo tham số truyền vào', async () => {
     global.fetch = jest.fn(async () => ok({ content: [{ type: 'thinking', thinking: 'nghĩ' }, { type: 'text', text: '{"a":1}' }], stop_reason: 'end_turn' })) as never;
     await expect(client().complete('s', 'u', 10)).resolves.toBe('{"a":1}');
