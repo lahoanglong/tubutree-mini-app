@@ -87,6 +87,25 @@ describe('ProductTile: biến thể và khung', () => {
     expect(text.style.lineHeight).toBe('22px');
   });
 
+  it('tên dài có dung tích: dung tích tách riêng để thẻ hẹp ghim cuối dòng hai, tên truy cập và chữ trong thẻ vẫn đủ', () => {
+    const name = 'Nước ngâm rửa thực phẩm Fuwa3e 3,8L';
+    const plain = render(<ProductTile view={{ ...viewOf({ name }, 'rank'), label: null }} variant="rank" href="/p" />);
+    const text = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
+    const box = text.querySelector<HTMLElement>('.tubu-name')!;
+    expect(text.style.webkitLineClamp).toBe('2');
+    expect(text.style.maxHeight, 'Safari đếm khối ghim thành dòng thứ ba').toBe('44px');
+    expect(text.className).toContain('tubu-name-box');
+    expect(box.dataset.size).toBe('3,8L');
+    expect(box.dataset.fit).toBe('36');
+    expect(box.style.getPropertyValue('--name-line')).toBe('22px');
+    expect(box.textContent).toBe(name);
+    expect(box.querySelector('.tubu-name-tail')!.textContent).toBe(' 3,8L');
+    plain.unmount();
+    // Nhãn đứng cùng dòng với tên ở Mini nên cũng chiếm chỗ: bậc bề rộng phải cao hơn.
+    render(<ProductTile view={{ ...viewOf({ name }, 'rank'), label: { kind: 'featured', text: 'Tubu chọn' } as ProductCardView['label'] }} variant="rank" href="/p" />);
+    expect(screen.getByRole('button', { name }).querySelector<HTMLElement>('.tubu-name')!.dataset.fit).toBe('48');
+  });
+
   it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
     const name = 'Khăn ướt không cồn Bé Na';
     const flash = render(<ProductTile view={viewOf({ name }, 'flash')} variant="flash" href="/p" />);

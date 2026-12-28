@@ -86,11 +86,20 @@ describe('mọi câu chuyện viết sẵn', () => {
     expect([...STORY_SLUGS].sort()).toEqual(Object.keys(FIVE_PART_STORIES).sort());
     for (const slug of STORY_SLUGS) expect(baseSlug(slug)).toBe(slug);
   });
-  it.each(Object.entries(FIVE_PART_STORIES))('%s đủ 5 phần, từ 3 ảnh khác nhau, câu ngắn, có hạn dùng, không tuyên bố cần giấy tờ', (_slug, cfg) => {
+  /** Món chỉ có hai ảnh, một ảnh chụp lòng máy tối và chỗ sáng lại có chai cỡ khác: chấp nhận hai ảnh gốc, năm vùng cắt vẫn phải khác nhau. */
+  const TWO_PHOTOS = 'refill-gel-rua-chen-cho-may-fuwa3e-10l';
+  it('gel 10L: "Dùng thế nào" lấy vùng sáng của ảnh bìa (bảng điều khiển máy), không lấy lòng máy tối', () => {
+    const parts = storyParts(FIVE_PART_STORIES[TWO_PHOTOS]!)!;
+    const use = parts.find((p) => p.part === 'use')!;
+    expect(use.photoUrl).toBe(parts.find((p) => p.part === 'what')!.photoUrl);
+    expect(use.crop).toEqual({ xPct: 42.5, yPct: 66.5, wPct: 17 });
+  });
+  it.each(Object.entries(FIVE_PART_STORIES))('%s đủ 5 phần, từ 3 ảnh khác nhau, câu ngắn, có hạn dùng, không tuyên bố cần giấy tờ', (slug, cfg) => {
     expect(parseStoryConfig(cfg)).toEqual({ ok: true, value: cfg });
     const parts = storyParts(cfg)!;
     expect(parts).toHaveLength(5);
-    expect(new Set(parts.map((p) => p.photoUrl)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(parts.map((p) => p.photoUrl)).size).toBeGreaterThanOrEqual(slug === TWO_PHOTOS ? 2 : 3);
+    expect(new Set(parts.map((p) => JSON.stringify([p.photoUrl, p.crop]))).size).toBe(5);
     for (const p of parts) {
       expect(p.body.length).toBeLessThanOrEqual(100);
       expect(p.body).toMatch(/\.$/);
