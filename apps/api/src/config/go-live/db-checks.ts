@@ -239,6 +239,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261226170000_ops_order_new_template',
   // Chỉ INSERT mẫu tin nội bộ OPS_ORDER_OVERDUE, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
   '20261227170000_ops_order_overdue_template',
+  // Bảng mới rỗng article_ai_runs, không khoá ngoại; image cũ không đọc, không ghi.
+  '20261228230000_article_ai_runs',
 ];
 
 /**

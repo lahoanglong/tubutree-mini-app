@@ -37,6 +37,7 @@ import { ProductPicker } from '@/components/admin/product-picker';
 import { SideDrawer } from '@/components/admin/side-drawer';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_SECONDARY, chipClass, Field, FIELD_CLASS, INPUT_CLASS, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { VnDateTimeInput } from '@/components/admin/vn-date-input';
+import { ArticleAutopilotCard } from './article-autopilot-card';
 import { ArticleBodyEditor } from './article-body-editor';
 import { ArticleBriefForm, newBrief } from './article-brief-form';
 import { ClaimsPanel } from './article-claims-panel';
@@ -198,7 +199,10 @@ export function ArticlesCard({
       {board === 'topics' ? (
         <ArticleTopicsCard role={role} />
       ) : board === 'schedule' && list.isSuccess ? (
-        <ArticleScheduleCalendar rows={list.data} role={role} onOpen={open} />
+        <>
+          <ArticleAutopilotCard role={role} onOpen={open} />
+          <ArticleScheduleCalendar rows={list.data} role={role} onOpen={open} />
+        </>
       ) : board === 'places' && placesOn ? (
         <PlacesCard role={role} />
       ) : (

@@ -20,5 +20,6 @@ import { ArticlesService } from './articles.service';
   imports: [CatalogModule, AiAdvisorModule, PlacesModule],
   controllers: [ArticlesController, ArticleCommentsController, ArticlesAdminController, ArticleCommentsAdminController, ArticleTopicsAdminController, ArticleHealthController],
   providers: [ArticlesService, ArticleQualityService, ArticleTopicsService, ArticleAiService, ArticleCommentsService, ArticleHealthService, { provide: ArticleSearchStats, useClass: StoredArticleSearchStats }],
+  exports: [ArticleHealthService, ArticleQualityService],
 })
 export class ArticlesModule {}

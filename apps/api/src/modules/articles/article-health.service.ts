@@ -4,7 +4,7 @@ import { startOfVnDay, vnDaysBetween } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REVENUE_ORDER_SQL } from '../admin/admin-revenue';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { DEFAULT_HEALTH_THRESHOLDS, HEALTH_CONFIG_KEYS, HEALTH_MILESTONES, judgeArticles, milestoneOf, MIN_DAYS, type HealthMilestone, type HealthResult, type HealthThresholds } from './article-health.rules';
+import { AUTO_DRAFT_KEY, DEFAULT_HEALTH_THRESHOLDS, HEALTH_CONFIG_KEYS, HEALTH_MILESTONES, judgeArticles, milestoneOf, MIN_DAYS, type HealthMilestone, type HealthResult, type HealthThresholds } from './article-health.rules';
 import { ArticleSearchStats, type SearchWindow } from './article-search-stats';
 import { publicArticleWhere } from './public-article';
 
@@ -31,6 +31,8 @@ export interface ArticleHealthRow extends HealthResult {
 export interface ArticleHealthBoard {
   /** false: chưa có kỳ Google nào dùng được, mọi đề xuất chỉ dựa trên số của web và Mini App. */
   google: boolean;
+  /** Cờ tự soạn đang bật: màn Sức khoẻ có nút gợi ý tiêu đề. */
+  titleHelp: boolean;
   thresholds: HealthThresholds;
   items: ArticleHealthRow[];
 }
@@ -47,12 +49,13 @@ export class ArticleHealthService {
   ) {}
 
   async board(now = new Date()): Promise<ArticleHealthBoard> {
-    const [articles, thresholds, windows] = await Promise.all([
+    const [articles, thresholds, titleHelp, windows] = await Promise.all([
       this.prisma.article.findMany({
         where: publicArticleWhere(now),
         select: { id: true, slug: true, title: true, focusKeyword: true, productIds: true, publishedAt: true, createdAt: true, contentUpdatedAt: true, reviewedAt: true },
       }),
       this.thresholds(),
+      this.config.get<boolean>(AUTO_DRAFT_KEY, false).then((v) => v === true),
       Promise.all(HEALTH_MILESTONES.map(async (days): Promise<[number, SearchWindow | null]> => [days, await this.search.window(days, now)])),
     ]);
     const google = new Map(windows);
@@ -99,11 +102,11 @@ export class ArticleHealthService {
         recentClicks: pageOf(MIN_DAYS, x.a.slug)?.clicks ?? null,
       };
     });
-    const results = judgeArticles(rows, thresholds);
+    const results = judgeArticles(rows, thresholds, { suggestTitle: titleHelp });
     const items = rows
       .map(({ focusKeyword: _k, productCount: _p, measuredViews: _m, longOrders: _o, recentViews: _v, recentClicks: _c, ...row }): ArticleHealthRow => ({ ...row, ...results.get(row.id)! }))
       .sort((x, y) => y.views - x.views || x.id.localeCompare(y.id));
-    return { google: windows.some(([, w]) => w !== null), thresholds, items };
+    return { google: windows.some(([, w]) => w !== null), titleHelp, thresholds, items };
   }
 
   private async thresholds(): Promise<HealthThresholds> {

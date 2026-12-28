@@ -385,7 +385,7 @@ function toView(r: ArticleIdea & { article: CoveringArticle | null }, products: 
   };
 }
 
-async function freeSlug(tx: Prisma.TransactionClient, keyword: string): Promise<string> {
+export async function freeSlug(tx: Prisma.TransactionClient, keyword: string): Promise<string> {
   const base = articleSlugFromTitle(keyword).slice(0, ARTICLE_SLUG_MAX - 4).replace(/-+$/, '') || 'bai-moi';
   const taken = new Set((await tx.article.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } })).map((a) => a.slug));
   // Slug cũ đang dẫn sang bài khác: bài mới lấy lại slug này sẽ cắt mất link cũ ngay khi đăng.

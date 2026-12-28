@@ -251,6 +251,21 @@ describe('thiếu dữ liệu Google', () => {
   });
 });
 
+describe('gợi ý đổi tiêu đề khi ít người xem (cờ tự soạn bài)', () => {
+  const verdict = (patch: Partial<HealthInput>, suggestTitle?: boolean) =>
+    judgeArticles([{ ...base, google: null, ...views(3), ...NO_TOUCH, ...patch }], T, { suggestTitle }).get('a')!;
+
+  it('đủ 28 ngày mà ít lượt xem thì đề xuất làm mới; cờ tắt thì giữ như cũ', () => {
+    expect(verdict({ ageDays: 28, unchangedDays: 28 }, true)).toMatchObject({ verdict: 'REFRESH', reasons: [{ code: 'LOW_VIEWS', text: 'Đã 28 ngày mà mới có 3 lượt xem. Nên đổi tiêu đề.' }] });
+    expect(verdict({ ageDays: 28, unchangedDays: 28 }).verdict).toBe('NOT_ENOUGH_DATA');
+  });
+
+  it('chưa đủ 28 ngày từ lần đăng hoặc sửa, đủ lượt xem hoặc đã có đơn thì không gợi ý', () => {
+    for (const patch of [{ ageDays: 27, unchangedDays: 27 }, { ageDays: 90, unchangedDays: 5 }, views(T.minViews), { orders: 1 }])
+      expect(verdict(patch, true).reasons.map((r) => r.code)).not.toContain('LOW_VIEWS');
+  });
+});
+
 it('500 bài cùng lúc: chấm dưới 100 ms, không so từng cặp', () => {
   const rows = Array.from({ length: 500 }, (_, i) => ({ ...base, ...NO_TOUCH, id: `a${i}`, focusKeyword: `cách làm sạch món đồ số ${i} trong nhà`, google: G(i % 2 ? 0 : 5_000, 0) }));
   // Lấy lần nhanh nhất: máy CI chạy nhiều tiến trình có thể khựng ở một lần đo, còn thuật toán chậm thì chậm ở mọi lần.

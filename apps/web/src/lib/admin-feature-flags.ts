@@ -1078,6 +1078,17 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
+    key: 'articles.auto_draft_enabled',
+    group: 'ops',
+    label: 'Máy tự soạn bài Cẩm nang mỗi tuần',
+    description:
+      'Mỗi tuần máy chọn 2 ý tưởng điểm cao có món đang bán, soạn bài nháp rồi báo quản trị. Bạn bấm Duyệt ở Cẩm nang, mục Lịch đăng thì bài mới vào lịch. Bài đăng đủ 28 ngày mà ít người xem thì mục Sức khoẻ gợi ý đổi tiêu đề.',
+    relatedKeys: 'articles.auto_draft_monthly_budget_usd: trần tiền AI mỗi tháng (USD), mặc định 5.',
+    fallback: false,
+    onWarning: 'Máy gọi AI có tính tiền, không quá trần tháng đã đặt. Không bài nào tự đăng khi chưa ai duyệt.',
+    offWarning: 'Máy ngừng soạn bài mới. Bài nháp đã có và bài đã vào lịch giữ nguyên.',
+  },
+  {
     key: 'articles.quality_gate_enabled',
     group: 'ops',
     label: 'Kiểm chất lượng bài Cẩm nang trước khi đăng',

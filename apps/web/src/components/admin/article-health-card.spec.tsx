@@ -57,6 +57,16 @@ describe('ArticleHealthCard (admin Sức khoẻ bài viết)', () => {
     expect(text).not.toContain('sửa');
   });
 
+  it('nút Gợi ý tiêu đề chỉ có khi cờ bật và bài cần đổi tiêu đề', async () => {
+    const quiet = row('it-xem', { verdict: 'REFRESH', reasons: [{ code: 'LOW_VIEWS', text: 'Nên đổi tiêu đề.' }] });
+    expect((await mount([LOW, quiet])).querySelector('[aria-label^="Gợi ý tiêu đề"]')).toBeNull();
+    mounted!.unmount();
+    mocks.fetch.mockResolvedValue({ google: true, titleHelp: true, items: [row('giu'), LOW, quiet] });
+    mounted = render(<ArticleHealthCard onEdit={mocks.edit} />, newTestClient());
+    await flush();
+    expect([...mounted.container.querySelectorAll('[aria-label^="Gợi ý tiêu đề"]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Gợi ý tiêu đề cho Bài sua', 'Gợi ý tiêu đề cho Bài it-xem']);
+  });
+
   it('bài đã sửa sau khi đăng thì nói lần sửa gần nhất', async () => {
     const c = await mount([row('x', { unchangedDays: 30, milestone: 28, windowDays: 28 })]);
     expect(c.textContent).toContain('Đăng 120 ngày · sửa 30 ngày trước · mốc 28 ngày');

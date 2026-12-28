@@ -4265,6 +4265,30 @@ model ArticleIdea {
   @@map("article_ideas")
 }
 
+/// Sổ các lượt gọi AI của việc tự soạn bài Cẩm nang (cờ articles.auto_draft_enabled): chống chạy chồng, nhớ bài nào do máy soạn, cộng tiền cho trần tháng.
+model ArticleAiRun {
+  id           String    @id @default(cuid())
+  /// DRAFT (soạn bài) hoặc TITLES (gợi ý tiêu đề).
+  kind         String    @db.VarChar(12)
+  /// Thứ Hai của tuần (giờ VN), 'YYYY-MM-DD'.
+  weekKey      String    @db.VarChar(10)
+  ideaId       String?
+  articleId    String?
+  /// RUNNING, DONE, REJECTED (bài không qua kiểm chữ, không lưu bài) hoặc FAILED (AI lỗi).
+  status       String    @default("RUNNING") @db.VarChar(12)
+  /// Phần triệu USD. Lúc RUNNING là mức cao nhất có thể tốn, xong thì thay bằng số thật.
+  costMicroUsd Int
+  /// Lý do hỏng.
+  note         String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now())
+  finishedAt   DateTime?
+
+  @@index([createdAt])
+  @@index([weekKey, kind])
+  @@index([articleId])
+  @@map("article_ai_runs")
+}
+
 enum ArticleCommentStatus {
   PUBLISHED
   /// Chờ ADMIN/MARKETING duyệt: dính từ cấm/link ngoài, bị đủ báo vi phạm, hoặc cờ articles.comments_premoderate bật. Không hiện cho khách.

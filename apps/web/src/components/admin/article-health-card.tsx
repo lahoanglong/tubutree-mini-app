@@ -8,6 +8,7 @@ import { formatVnd } from '@/lib/format-vnd';
 import type { Tone } from '@/lib/recycling';
 import { BTN_SECONDARY, BTN_XS_SECONDARY, chipClass, ListSkeleton, LoadError, Notice, ToneBadge } from '@/components/admin/ui';
 import { fetchArticleHealth, type ArticleHealthRow, type HealthVerdict } from './article-health-api';
+import { ArticleTitleHelp } from './article-title-help';
 
 /** Thứ tự cũng là thứ tự trong danh sách: việc cần làm đứng trước. */
 const VERDICTS: readonly { id: HealthVerdict; label: string; tone: Tone }[] = [
@@ -39,14 +40,14 @@ export function ArticleHealthCard({ onEdit }: { onEdit: (articleId: string) => v
               Chưa có dữ liệu Google của kỳ gần nhất nên chưa xét được tiêu đề và không đề xuất ẩn bài nào. Nhập tệp 28, 56 và 90 ngày ở tab Google.
             </Notice>
           )}
-          <HealthList items={q.data.items} onEdit={onEdit} />
+          <HealthList items={q.data.items} titleHelp={q.data.titleHelp} onEdit={onEdit} />
         </>
       )}
     </section>
   );
 }
 
-function HealthList({ items, onEdit }: { items: ArticleHealthRow[]; onEdit: (articleId: string) => void }) {
+function HealthList({ items, titleHelp, onEdit }: { items: ArticleHealthRow[]; titleHelp: boolean; onEdit: (articleId: string) => void }) {
   const [picked, setFilter] = useState<HealthVerdict | null>(null);
   const filter = items.some((r) => r.verdict === picked) ? picked : null;
   const [limit, setLimit] = useState(PAGE);
@@ -68,7 +69,7 @@ function HealthList({ items, onEdit }: { items: ArticleHealthRow[]; onEdit: (art
       </div>
       <ul className="divide-y divide-stone-100" data-testid="article-health-list">
         {rows.slice(0, limit).map((r) => (
-          <HealthRow key={r.id} row={r} onEdit={onEdit} />
+          <HealthRow key={r.id} row={r} titleHelp={titleHelp} onEdit={onEdit} />
         ))}
       </ul>
       {rest > 0 && (
@@ -80,7 +81,7 @@ function HealthList({ items, onEdit }: { items: ArticleHealthRow[]; onEdit: (art
   );
 }
 
-function HealthRow({ row: r, onEdit }: { row: ArticleHealthRow; onEdit: (articleId: string) => void }) {
+function HealthRow({ row: r, titleHelp, onEdit }: { row: ArticleHealthRow; titleHelp: boolean; onEdit: (articleId: string) => void }) {
   const verdict = VERDICTS[rank(r.verdict)]!;
   const age = [`Đăng ${r.ageDays} ngày`, r.unchangedDays < r.ageDays && `sửa ${r.unchangedDays} ngày trước`, r.milestone ? `mốc ${r.milestone} ngày` : `số liệu ${r.windowDays} ngày qua`].filter(Boolean).join(' · ');
   const numbers = [
@@ -105,6 +106,7 @@ function HealthRow({ row: r, onEdit }: { row: ArticleHealthRow; onEdit: (article
           </p>
         ))}
         <p className="mt-1 text-xs text-stone-600">{numbers}</p>
+        {titleHelp && r.reasons.some((x) => x.code === 'LOW_VIEWS' || x.code === 'LOW_CTR') && <ArticleTitleHelp articleId={r.id} title={r.title} />}
       </div>
       <button type="button" className={`${BTN_XS_SECONDARY} shrink-0`} aria-label={`Sửa bài ${r.title}`} onClick={() => onEdit(r.id)}>
         Sửa bài
