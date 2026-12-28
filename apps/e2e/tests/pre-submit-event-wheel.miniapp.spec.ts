@@ -23,7 +23,8 @@ test.describe('Vòng quay quà (Mini App)', () => {
     const tasks = page.getByRole('region', { name: 'Nhiệm vụ', exact: true });
     await expect(tasks.getByRole('button', { name: 'Chép link Pineboo trên Shopee' })).toHaveText('Chép link');
     await expect(tasks).toContainText('Đã làm 0/2');
-    for (const row of await tasks.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(52);
+    // Tên và dòng phụ được xuống dòng (không cắt "…") nhưng một nhiệm vụ không cao quá 88px, như web.
+    for (const row of await tasks.getByRole('listitem').all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(88);
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
     const tiles = page.getByRole('region', { name: 'Giải thưởng' }).getByRole('listitem');
     await expect(tiles).toHaveCount(4);

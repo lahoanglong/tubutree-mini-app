@@ -27,9 +27,14 @@ test.describe('Vòng quay quà (web)', () => {
     await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
     const follow = page.getByRole('button', { name: 'Theo dõi Pineboo trên Shopee' });
     await expect(follow).toBeVisible();
-    // Mỗi nhiệm vụ đúng một dòng ở máy hẹp.
+    // Máy hẹp: tên và dòng phụ được xuống dòng (không cắt "…") nhưng một nhiệm vụ không cao quá 88px, các dòng cùng một cột.
     await page.setViewportSize({ width: 360, height: 800 });
-    for (const li of await page.getByRole('region', { name: 'Nhiệm vụ' }).getByRole('listitem').all()) expect((await li.boundingBox())!.height).toBeLessThanOrEqual(52);
+    const rows = await Promise.all((await page.getByRole('region', { name: 'Nhiệm vụ' }).getByRole('listitem').all()).map((li) => li.boundingBox()));
+    expect(rows.length).toBeGreaterThan(1);
+    for (const r of rows) {
+      expect(r!.height).toBeLessThanOrEqual(88);
+      expect(r!.x).toBe(rows[0]!.x);
+    }
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByText('Còn 7 ngày để nhận')).toBeVisible();
     // Nhiệm vụ nằm ngay dưới vòng, trước túi quà.

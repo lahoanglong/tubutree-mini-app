@@ -13,6 +13,19 @@ import { writableTempDb } from './waste-db';
 export const A11Y_BRAND_SLUG = 'visante';
 export const A11Y_STOREFRONT_SLUG = 'ctv-pilot';
 
+/** Món mẫu của product-story.web.spec.ts. Viết thẳng, không nhập `fivePartStory`: CI ghi trước bước build nên `@tubutree/shared-types` chưa có dist. */
+const STORY_SAMPLE_SLUG = 'dau-goi-buoi-po-lang';
+const STORY_SAMPLE = {
+  version: 1,
+  enabled: true,
+  scenes: [
+    {
+      kind: 'ingredient_assembly',
+      steps: ['what', 'made', 'use', 'size', 'who'].map((part) => ({ part, title: part, body: `Câu của phần ${part}.`, layers: [], photoUrl: `https://cdn.test/${part}.jpg` })),
+    },
+  ],
+};
+
 /** Lỗi trùng khoá duy nhất của Prisma (P2002): worker khác vừa tạo cùng bản ghi, kết quả mong muốn đã có. */
 async function ignoreDuplicate(write: () => Promise<unknown>): Promise<void> {
   try {
@@ -65,6 +78,8 @@ export async function seedShopScreens(): Promise<boolean> {
     brand = await prisma.brand.update({ where: { slug: A11Y_BRAND_SLUG }, data });
 
     await prisma.product.updateMany({ where: { brand: 'Visante' }, data: { brandId: brand.id } });
+    // Job CI không chạy seed.ts: món mẫu do migration tạo nên chưa có câu chuyện, mà khối câu chuyện dựng ở máy chủ web.
+    await prisma.product.updateMany({ where: { slug: STORY_SAMPLE_SLUG }, data: { storyConfig: STORY_SAMPLE } });
 
     if (!(await prisma.storefront.findUnique({ where: { slug: A11Y_STOREFRONT_SLUG } }))) {
       const products = await prisma.product.findMany({ where: { brand: 'Visante' }, take: 4, orderBy: { id: 'asc' } });
