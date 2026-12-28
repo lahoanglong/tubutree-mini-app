@@ -299,23 +299,28 @@ describe('useCartVoucherHint (web): khoá đồng bộ chống chạm đúp', ()
     expect(state.apply).toHaveBeenLastCalledWith('KHAC30');
   });
 
-  it('lệnh từ bảng chọn mã còn đang gửi: "Áp dụng" ở hàng mã chưa gửi lệnh thứ hai, xong thì gửi được', async () => {
+  it('lệnh đổi mã khác còn đang gửi: chạm "Áp dụng" báo đang áp ngay, chờ lệnh kia xong rồi tự gửi đúng một lần', async () => {
+    state.coupons = [coupon('GIAM45')];
+    state.previews.mockResolvedValue([usable('GIAM45', 45000)]);
     state.apply.mockResolvedValue(cartOf('GIAM45'));
-    const fromSheet = pending<void>();
-    const { go } = await mount();
+    const removing = pending<void>();
+    const { go, probe } = await mount();
     let sent: Promise<void> = Promise.resolve();
     act(() => {
-      sent = qc.getMutationCache().build(qc, { mutationKey: COUPON_MUTATION_KEY, mutationFn: () => fromSheet.promise }).execute(undefined);
+      sent = qc.getMutationCache().build(qc, { mutationKey: COUPON_MUTATION_KEY, mutationFn: () => removing.promise }).execute(undefined);
     });
     click(go());
     await flush(4);
+    expect(probe().dataset.applying).toBe('true');
     expect(state.apply).not.toHaveBeenCalled();
+    click(go());
     await act(async () => {
-      fromSheet.resolve();
+      removing.resolve();
       await sent;
     });
-    click(go());
     await flush(8);
     expect(state.apply).toHaveBeenCalledTimes(1);
+    expect(state.apply).toHaveBeenLastCalledWith('GIAM45');
+    expect(probe().dataset.applying).toBe('false');
   });
 });

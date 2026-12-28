@@ -1,5 +1,5 @@
 import type { WheelMission, WheelMissionGroup } from '@tubutree/app-core/api/event-wheel';
-import { taskProgress, wheelTaskCopy, wheelTasks } from '@tubutree/app-core/commerce/wheel-tasks';
+import { isMapsMission, taskProgress, wheelTaskCopy, wheelTasks } from '@tubutree/app-core/commerce/wheel-tasks';
 import { isAllowedExternalUrl } from '../../services/zmp-bridge';
 import { Button } from '../ui/button';
 import { Heading, Text } from '../ui/text';
@@ -22,6 +22,7 @@ export function MissionList({
   const tasks = wheelTasks(groups, elapsedMs);
   if (tasks.length === 0) return null;
   const p = taskProgress(tasks);
+  const toCopy = tasks.filter((t) => t.kind === 'open' && t.mission.url && !isAllowedExternalUrl(t.mission.url));
   return (
     <section aria-label={wheelTaskCopy.title} style={taskCard}>
       <div className="flex items-center" style={{ justifyContent: 'space-between' }}>
@@ -33,9 +34,9 @@ export function MissionList({
       <div aria-hidden="true" style={{ margin: '.5rem 0 .25rem', height: '.375rem', borderRadius: '.375rem', overflow: 'hidden', background: 'var(--color-bg-canvas)' }}>
         <div style={{ height: '100%', width: `${(p.done / p.total) * 100}%`, background: 'var(--color-action-primary-bg)' }} />
       </div>
-      {tasks.some((t) => t.kind === 'open' && t.mission.url && !isAllowedExternalUrl(t.mission.url)) && (
+      {toCopy.length > 0 && (
         <Text as="p" variant="caption" tone="secondary">
-          {wheelTaskCopy.copyNote}
+          {toCopy.every((t) => isMapsMission(t.code)) ? wheelTaskCopy.copyNoteMaps : wheelTaskCopy.copyNote}
         </Text>
       )}
       <TaskList

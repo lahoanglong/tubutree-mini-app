@@ -128,6 +128,7 @@ export const wheelTaskCopy = {
   /** Nút của kênh ngoài Zalo trên Mini App, thay cho "Theo dõi" và "Ghé xem": ở đó chỉ chép được link. */
   copyLink: 'Chép link',
   copyNote: 'Chép link, dán vào trình duyệt để theo dõi, rồi quay lại nhận lượt.',
+  copyNoteMaps: 'Chép link, dán vào trình duyệt để ghé Google Maps, rồi quay lại nhận lượt.',
   followOn: (channel: string) => `Theo dõi ${channel}`,
   visitMaps: 'Ghé Google Maps',
   backMaps: 'Xem xong, bạn quay lại đây để nhận lượt nhé.',
