@@ -149,14 +149,12 @@ describe('/rewards Kho quà (§4.8)', () => {
     expect(within(c50).getByTestId('progress-fill')).toHaveStyle({ width: '60%' });
     expect(within(c50).queryByRole('button', { name: 'Đổi' })).toBeNull();
   });
-  it('thẻ quà gọn: biểu tượng theo loại, tên, viên giá điểm và nút Đổi cùng một hàng', async () => {
+  it('quà là mã giảm giá vẽ bằng phiếu mã (giá điểm, nút Đổi); quà khác giữ biểu tượng theo loại', async () => {
     renderPage();
     const voucher = await waitFor(() => card('Miễn phí vận chuyển'));
-    expect(within(voucher).getByTestId('reward-icon').querySelector('svg.lucide-ticket')).not.toBeNull();
-    const price = within(voucher).getByTestId('reward-points');
-    expect(price.textContent).toMatch(/điểm$/);
-    const button = within(voucher).getByRole('button', { name: 'Đổi' });
-    expect(price.closest('.tubu-reward-row')).toBe(button.closest('.tubu-reward-row'));
+    expect(within(voucher).getByTestId('voucher-stub')).toBeInTheDocument();
+    expect(within(voucher).getByTestId('voucher-meta').textContent).toMatch(/điểm/);
+    expect(within(voucher).getByRole('button', { name: 'Đổi' })).toBeEnabled();
     fireEvent.click(screen.getByRole('tab', { name: 'Cây và hạt' }));
     expect(within(card('Gói hạt giống Tubu')).getByTestId('reward-icon').querySelector('svg.lucide-leaf')).not.toBeNull();
     expect(within(card('Góp quỹ trồng cây')).getByTestId('reward-icon').querySelector('svg.lucide-sprout')).not.toBeNull();
@@ -302,7 +300,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     mocks.getLoyaltyRewards.mockResolvedValue(makeRewardCatalog({ redeemablePoints: 14_000, rewards: [makeRewardItem({ canRedeem: false, pointsCost: 10_000 })] }));
     renderPage();
     const c = await waitFor(() => card('Miễn phí vận chuyển'));
-    expect(within(c).getByRole('button', { name: 'Chờ mở khoá điểm' })).toBeDisabled();
+    expect(within(c).getByRole('button', { name: 'Chờ mở khoá điểm' })).toHaveAttribute('aria-disabled', 'true');
     expect(within(c).queryByText(/Cần thêm/)).toBeNull();
   });
   it('hạng đã được freeship: quà freeship xuống cuối, ghi rõ hạng và ngưỡng, KHÔNG tắt nút Đổi, không còn nhãn "Phổ biến"', async () => {
@@ -321,7 +319,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     expect(names[0]).toContain('Giảm 50.000đ');
     expect(names[1]).toContain('Miễn phí vận chuyển');
     const free = card('Miễn phí vận chuyển');
-    expect(within(free).getByTestId('reward-pill').textContent).toBe('Trùng quyền lợi hạng');
+    expect(within(free).getByTestId('voucher-name').textContent).toBe('Trùng quyền lợi hạng');
     expect(within(free).getByRole('button', { name: 'Đổi' })).toBeEnabled();
     expect(within(free).queryByText('Phổ biến')).toBeNull();
     expect(within(await openDetail('Miễn phí vận chuyển')).getByText('Hạng Lộc Biếc đã được miễn phí giao hàng cho đơn Tubu từ 99.000đ')).toBeInTheDocument();
@@ -393,7 +391,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     mocks.auth.status = 'idle';
     mocks.coreGet.mockResolvedValue({ rewards: [makeRewardItem({ canRedeem: false, soldOut: true })], giftClaimDays: 60, claimPoint: null, tiers: [], rates: {}, pointExpireMonths: 12 });
     renderPage();
-    expect(await screen.findByText('Đã hết')).toBeInTheDocument();
+    expect(await screen.findByTestId('voucher-stamp')).toHaveTextContent('Đã hết lượt');
     mocks.auth.status = 'authenticated';
   });
   it('openingHoursText: nhiều ngày, nhiều khung giờ', () => {

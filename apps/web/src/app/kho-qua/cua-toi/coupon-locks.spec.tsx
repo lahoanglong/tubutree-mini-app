@@ -95,7 +95,7 @@ describe('/kho-qua/cua-toi — "Dùng ngay" một khoá cho cả ví', () => {
     expect(a.getAttribute('aria-disabled')).toBe('true');
     expect(a.hasAttribute('disabled')).toBe(false);
     expect(document.activeElement).toBe(a);
-    expect(b.disabled).toBe(true);
+    expect(b.getAttribute('aria-disabled')).toBe('true');
     expect(b.hasAttribute('aria-busy')).toBe(false);
     state.cartGate = null;
     release();
@@ -103,7 +103,7 @@ describe('/kho-qua/cua-toi — "Dùng ngay" một khoá cho cả ví', () => {
     expect(state.applied).toEqual(['FREESHIP-ABC']);
     expect(state.push).toHaveBeenCalledTimes(1);
     expect(a.hasAttribute('aria-busy')).toBe(false);
-    expect(b.disabled).toBe(false);
+    expect(b.hasAttribute('aria-disabled')).toBe(false);
   });
 });
 

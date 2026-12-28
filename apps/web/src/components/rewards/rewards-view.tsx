@@ -32,6 +32,8 @@ import {
   rewardCardState,
   warehouseConfirmText,
 } from '@tubutree/app-core/reward-rules';
+import { rewardVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
+import { VoucherTicket } from '@/components/mini/voucher-ticket';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { miniAppPathLink } from '@/lib/zalo-mini-app';
@@ -221,6 +223,22 @@ function RewardCard({ reward, catalog, onRedeem, onDetail, preview = false }: { 
   const pill = rewardPill(reward, { covered: freeNote !== null, formatNumber: formatCount });
   const hasDetail = rewardDetailLines(reward, { freeNote, formatNumber: formatCount }).length > 0;
   const KindIcon = KIND_ICON[reward.kind];
+  if (reward.kind === 'VOUCHER') {
+    const { view, reason } = rewardVoucherView(reward, s, { price: points(reward.pointsCost), pill, formatNumber: formatCount });
+    const primary = preview || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
+    return (
+      <div data-reward className="flex flex-col gap-1.5">
+        <VoucherTicket
+          voucher={preview && s.kind !== 'soldOut' ? { ...view, state: 'saved' } : view}
+          variant="ticket"
+          primary={primary}
+          reason={!preview && s.kind === 'need' ? reason : undefined}
+          onDetail={hasDetail ? onDetail : undefined}
+        />
+        {!preview && s.kind === 'need' && <ProgressBar value={reward.pointsCost - s.missing} max={reward.pointsCost} ariaLabel={`${reward.name}: điểm đang có so với điểm cần để đổi`} />}
+      </div>
+    );
+  }
   return (
     <div data-reward className={`tubu-reward-card relative p-3 ${miniOutline}`}>
       <div className="tubu-reward-row">
