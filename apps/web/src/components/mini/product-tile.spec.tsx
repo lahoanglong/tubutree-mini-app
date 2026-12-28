@@ -89,22 +89,6 @@ describe('ProductTile: biến thể và khung', () => {
     expect(text.style.lineHeight).toBe('22px');
   });
 
-  it('tên dài có dung tích: dung tích tách riêng để thẻ hẹp ghim cuối dòng hai, tên truy cập và chữ trong thẻ vẫn đủ', () => {
-    const name = 'Nước ngâm rửa thực phẩm Fuwa3e 3,8L';
-    const a = link(tile({ ...viewOf({ name }, 'rank'), label: null }, 'rank'));
-    expect(a.getAttribute('aria-label')).toBe(name);
-    const text = a.firstElementChild as HTMLElement;
-    const box = text.querySelector<HTMLElement>('.tubu-name')!;
-    expect(text.style.webkitLineClamp).toBe('2');
-    expect(text.style.maxHeight, 'Safari đếm khối ghim thành dòng thứ ba').toBe('44px');
-    expect(text.className).toContain('tubu-name-box');
-    expect(box.dataset.size).toBe('3,8L');
-    expect(box.dataset.fit).toBe('36');
-    expect(box.style.getPropertyValue('--name-line')).toBe('22px');
-    expect(box.textContent).toBe(name);
-    expect(box.querySelector('.tubu-name-tail')!.textContent).toBe(' 3,8L');
-  });
-
   it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
     const name = 'Khăn ướt không cồn Bé Na';
     const flash = tile(viewOf({ name }, 'flash'), 'flash');

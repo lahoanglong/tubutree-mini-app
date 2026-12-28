@@ -85,10 +85,10 @@ export default async function FoodZonePage({ searchParams }: Props) {
       {ld && <JsonLd data={ld} />}
       <FoodZoneView zone={zone} products={products} now={new Date()} concierge={zone.aiConcierge ? <MealKitConcierge /> : undefined} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
       {pages > 1 && (
-        <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-2 lg:flex-wrap bg-[var(--fm-cream)] pb-5 text-sm font-semibold text-[var(--fm-leaf)]">
-          {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev" className="inline-flex min-h-11 items-center px-2">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
+        <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-4 lg:flex-wrap bg-[var(--fm-cream)] pb-8 text-sm font-semibold text-[var(--fm-leaf)]">
+          {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
           <span>Trang {page}/{pages}</span>
-          {page < pages ? <Link href={pageHref(page + 1, filter)} rel="next" className="inline-flex min-h-11 items-center px-2">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
+          {page < pages ? <Link href={pageHref(page + 1, filter)} rel="next">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
           {!isFiltered(filter) && <ZonePageNumbers page={page} pages={pages} hrefFor={(n) => pageHref(n, filter)} />}
         </nav>
       )}
