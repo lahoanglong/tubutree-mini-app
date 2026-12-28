@@ -16,7 +16,7 @@ export const MARKETPLACE_CLAIM_COPY = {
   scanCardLink: 'Đây là mã thẻ Tubu. Hãy quét mã vạch trên nhãn dán ngoài hộp nhé.',
   scanNoCode: 'Mã vừa quét không phải mã vận đơn. Bạn quét lại nhé.',
   codeLinkInvalid: 'Mã vận đơn trên link chưa đúng dạng nên chưa điền sẵn. Bạn nhập hoặc quét lại mã nhé.',
-  resultClaimed: (channel: string | null, code: string) => `Đã ghi nhận đơn${channel ? ` ${channel}` : ''} ${code}`,
+  resultClaimed: (channel: string | null, code: string) => ['Đã ghi nhận đơn', knownChannelName(channel), code].filter(Boolean).join(' '),
   resultPoints: (points: number) => `${formatVnNumber(points)} Điểm Xanh đang chờ cộng`,
   resultCreditAt: (date: string) => `Dự kiến cộng từ ${date}`,
   resultAfterDelivery: 'Điểm được cộng sau khi đơn giao thành công và qua thời gian đối soát.',
@@ -88,6 +88,11 @@ export const PHONE_CONFIRM_COPY = {
 } as const;
 
 const CHANNEL_NAMES: Record<string, string> = { shopee: 'Shopee', tiktok: 'TikTok Shop', lazada: 'Lazada' };
+
+const knownChannelName = (channel: string | null | undefined): string | undefined => CHANNEL_NAMES[(channel ?? '').toLowerCase()];
+
+/** Nhãn sàn ở dòng lịch sử tích điểm; sàn lạ hay không rõ thì "Đơn sàn", không in mã của API. */
+export const claimChannelLabel = (channel: string | null | undefined): string => knownChannelName(channel) ?? MARKETPLACE_CLAIM_COPY.channelFallback;
 
 /** Tên sàn khách đọc được từ `channel` của API (`shopee`, `tiktok`, `lazada`); sàn khác hay không rõ thì "sàn TMĐT". */
 export function marketplaceChannelName(channel: string | null | undefined): string {
