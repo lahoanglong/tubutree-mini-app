@@ -25,7 +25,7 @@ export interface ReelCandidate {
   name: string;
   thumbnail: string | null;
   inStock: boolean;
-  /** Ai giao; thiếu (API cũ) coi là Tubu giao như dải gợi ý bù đơn. Món đối tác không lên dải: chương dự phòng nói "Món Tubu Tree chọn". */
+  /** Ai giao; thiếu (API cũ) coi là Tubu giao như dải gợi ý bù đơn. Món đối tác không lên dải. */
   fulfiller?: { kind?: string } | null;
   /** Admin ghim món (`isFeatured`): đứng đầu Reel. Thiếu (nguồn cũ) coi là không ghim. */
   isFeatured?: boolean;

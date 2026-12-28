@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   restore: vi.fn(),
   scrollRestoration: vi.fn(),
 }));
+vi.mock('@tubutree/app-core/commerce/story-slugs', () => ({ hasStorySlug: () => true }));
 // Khôi phục cuộn cần Router; spec này không dựng Router và không kiểm vị trí cuộn.
 vi.mock('../hooks/use-scroll-restoration', () => ({ useScrollRestoration: (...a: unknown[]) => { mocks.scrollRestoration(...a); return { anchorRef: { current: null } }; } }));
 vi.mock('zmp-ui', async (importOriginal) => ({

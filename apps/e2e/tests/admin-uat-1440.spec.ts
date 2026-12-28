@@ -220,7 +220,7 @@ async function seedAll(): Promise<void> {
         brand: 'W9 Brand',
         description: 'Sữa hạt điều nấu từ hạt điều rang, không đường, dùng cho bữa sáng.',
         shortDesc: 'Sữa hạt điều không đường',
-        images: [],
+        images: [1, 2, 3, 4, 5].map((n) => `https://cdn.example.com/w9-${n}.jpg`),
         tags: [],
         forSegment: [],
         certifications: [],
@@ -265,7 +265,7 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────────────
-  test('1. Sản phẩm + Story Studio: tìm, sửa, tự sinh, AI, lưu, trang web hiện dải câu chuyện', async ({ page, request }) => {
+  test('1. Sản phẩm + Story Studio: tìm, sửa, soạn 5 phần, AI, lưu, trang web hiện dải câu chuyện', async ({ page, request }) => {
     test.setTimeout(180_000);
     const w = watch(page);
     await openAdmin(page);
@@ -290,17 +290,23 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     await expect(drawer.getByRole('textbox', { name: 'Mô tả', exact: true })).toHaveAttribute('maxlength', '6000');
     await expect(drawer.getByLabel('Ghi chú cho AI (tuỳ chọn)')).toHaveAttribute('maxlength', '500');
 
-    // Tự sinh Story từ Thành phần và Mô tả.
+    // Soạn đủ 5 phần: mỗi phần một câu và một ảnh của món. Chưa đủ thì khách chưa thấy và chưa xem thử được.
     const luu = drawer.getByRole('button', { name: 'Lưu', exact: true });
+    const status = studio.getByTestId('story-status');
+    const PARTS = ['Món là gì', 'Làm từ gì', 'Dùng thế nào', 'Cỡ và hạn dùng', 'Ai nên mua'];
     await expect(luu).toBeDisabled();
-    await studio.getByRole('button', { name: /Tự sinh Story từ Thành phần/ }).click();
-    await expect(studio.getByLabel('Tiêu đề bước 1')).toBeVisible();
-    const stepCount = await studio.getByLabel(/^Tiêu đề bước \d+$/).count();
-    expect(stepCount, 'tự sinh phải ra ít nhất 3 bước từ 3 thành phần').toBeGreaterThanOrEqual(3);
+    await expect(status).toHaveAttribute('data-status', 'none');
+    for (const [i, part] of PARTS.entries()) {
+      await studio.getByLabel(`Câu của phần ${part}`).fill(`W9 câu số ${i + 1}.`);
+      await studio.getByRole('button', { name: `Dùng ảnh ${i + 1} cho phần ${part}` }).click();
+      if (i < 4) await expect(status).toHaveAttribute('data-status', 'incomplete');
+    }
+    await expect(status).toHaveAttribute('data-status', 'live');
+    await expect(studio.getByTestId('story-fullscreen-preview')).toBeVisible();
     await expect(luu).toBeEnabled();
-    await shot(page, 'san-pham', 'tu-sinh');
+    await shot(page, 'san-pham', 'du-5-phan');
 
-    // AI Tạo kịch bản: gate không có khoá AI nên API trả lỗi; giao diện phải nói rõ, không treo, không vỡ.
+    // AI viết câu: gate không có khoá AI nên API trả lỗi; giao diện phải nói rõ, không treo, không vỡ.
     const aiResponse = page.waitForResponse((r) => /\/admin\/products\/[^/]+\/story-config\/generate$/.test(new URL(r.url()).pathname));
     await studio.getByTestId('story-ai-generate').click();
     const ai = await aiResponse;
@@ -313,34 +319,24 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     expect(aiText, 'thông báo AI phải là tiếng Việt, nói rõ chưa cấu hình AI').toMatch(/AI/);
     expect(aiText).not.toMatch(/Service Unavailable|Internal|undefined|\[object/);
     await expect(studio.getByTestId('story-ai-generate')).toBeEnabled();
-    await expect(studio.getByTestId('story-ai-generate')).toHaveText(/AI Tạo kịch bản câu chuyện/);
-    await expect(studio.getByLabel('Tiêu đề bước 1')).toBeVisible();
+    await expect(studio.getByTestId('story-ai-generate')).toHaveText(/AI viết 5 câu/);
+    await expect(studio.getByLabel('Câu của phần Món là gì')).toHaveValue('W9 câu số 1.');
     await expect(page.getByRole('heading', { name: 'Quản trị Tubu Tree' })).toBeVisible();
     await shot(page, 'san-pham', 'ai-loi');
 
-    // Dùng kịch bản mẫu: bỏ cấu hình riêng, nút Lưu khoá lại vì không còn gì đổi.
-    await studio.getByRole('button', { name: 'Dùng kịch bản mẫu' }).click();
-    await expect(studio.getByText('Đang dùng kịch bản mẫu hoặc tự sinh, chưa lưu cấu hình riêng.')).toBeVisible();
-    await expect(luu).toBeDisabled();
-
-    // Tự sinh lại, đổi chữ bước 1 rồi Lưu.
-    await studio.getByRole('button', { name: /Tự sinh Story từ Thành phần/ }).click();
-    const title1 = studio.getByLabel('Tiêu đề bước 1');
-    await title1.fill('W9 Bước đầu tiên');
     await luu.click();
     // "Đã lưu." hiện ở toast nổi của khu quản trị, nằm ngoài ngăn kéo.
     await expect(page.locator('[data-admin-toast="success"]').filter({ hasText: 'Đã lưu.' })).toBeVisible();
     await shot(page, 'san-pham', 'da-luu');
 
     const saved = await withDb((prisma) => prisma.product.findUnique({ where: { id: PRODUCT.id }, select: { storyConfig: true } }));
-    const cfg = saved.storyConfig as { version: number; enabled: boolean; scenes: { kind: string; steps?: { title: string }[] }[] } | null;
+    const cfg = saved.storyConfig as { version: number; enabled: boolean; scenes: { kind: string; steps?: { part?: string }[] }[] } | null;
     expect(cfg, 'DB phải có storyConfig sau khi Lưu').not.toBeNull();
     expect(cfg!.enabled).toBe(true);
-    const assembly = cfg!.scenes.find((s) => s.kind === 'ingredient_assembly');
-    expect(assembly?.steps?.[0]?.title).toBe('W9 Bước đầu tiên');
+    expect(cfg!.scenes[0]?.steps?.map((s) => s.part)).toEqual(['what', 'made', 'use', 'size', 'who']);
     const viaApi = await adminGet(request, `/admin/catalog-products/${PRODUCT.id}`);
     expect(viaApi.ok()).toBe(true);
-    expect(JSON.stringify((await viaApi.json()).storyConfig)).toContain('W9 Bước đầu tiên');
+    expect(JSON.stringify((await viaApi.json()).storyConfig)).toContain('W9 câu số 5.');
 
     // Nút Đóng ở chân dính của ngăn kéo (ngoài <form>); nút X ở đầu ngăn cũng tên "Đóng" nên phải khoanh vùng chân.
     await drawer.locator('[data-drawer-footer]').getByRole('button', { name: 'Đóng', exact: true }).click();
@@ -353,7 +349,8 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     const story = pdp.locator('[data-section="pdp-story"]').locator('visible=true');
     await expect(story).toHaveCount(1);
     await story.scrollIntoViewIfNeeded();
-    await expect(story).toContainText('W9 Bước đầu tiên');
+    await expect(story.getByTestId('story-step-card')).toHaveCount(5);
+    await expect(story).toContainText('W9 câu số 1.');
     await shot(pdp, 'san-pham', 'trang-web');
     expect(pdpErrors.pageErrors).toEqual([]);
     await pdp.close();

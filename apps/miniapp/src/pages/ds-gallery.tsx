@@ -472,7 +472,7 @@ export default function DsGalleryPage() {
         <Group name="product-story-showcase">
           {GALLERY_STORY_PRODUCTS.map((g) => (
             <Variant key={g.product.id} label={g.label}>
-              <ProductStoryShowcase product={g.product} />
+              <ProductStoryShowcase product={g.product} config={g.config} />
             </Variant>
           ))}
         </Group>

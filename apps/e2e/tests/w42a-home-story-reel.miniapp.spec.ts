@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './support/mock-api';
-import { CATALOG, mockDiscovery } from './support/discovery-mocks';
+import { mockStoryHome, STORY_CARDS } from './support/story-mocks';
 import { CART_AFTER_ADD } from './support/buy-flow-mocks';
 
 /**
@@ -50,7 +50,7 @@ for (const vp of VIEWPORTS) {
     test.use({ viewport: vp });
 
     test('dải đứng ngay dưới lối tắt (sau Danh mục và Bán chạy nhất), cao đúng 144px, mọi vòng từ 44px, không tràn ngang', async ({ page, api }) => {
-      mockDiscovery(api);
+      mockStoryHome(api);
       await openHome(page);
 
       const strip = page.getByTestId('story-reel-strip');
@@ -77,7 +77,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('chạm vòng mở Reel toàn màn, đóng lại thì vòng đổi xám; phím Esc cũng đóng', async ({ page, api }) => {
-      mockDiscovery(api);
+      mockStoryHome(api);
       await openHome(page);
 
       const first = rings(page).first();
@@ -109,7 +109,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('Reel: "Thêm vào giỏ · giá" và "Câu chuyện kế" nằm gọn trong thanh đáy, từ 44px, không có Mua ngay; kế sang món sau', async ({ page, api }) => {
-      mockDiscovery(api);
+      mockStoryHome(api);
       await openHome(page);
 
       await rings(page).first().click();
@@ -144,12 +144,12 @@ for (const vp of VIEWPORTS) {
     });
 
     test('Reel: Thêm vào giỏ thêm đúng một sản phẩm đúng giá hiện trên nút, đóng Reel rồi báo đã thêm', async ({ page, api }) => {
-      mockDiscovery(api);
+      mockStoryHome(api);
       api.post('/cart/items', CART_AFTER_ADD);
       await openHome(page);
 
       const slug = (await rings(page).first().getAttribute('data-slug'))!;
-      const card = CATALOG.find((c) => c.slug === slug)!;
+      const card = STORY_CARDS.find((c) => c.slug === slug)!;
       await rings(page).first().click();
       const dialog = reel(page);
       await expect(dialog.getByTestId('story-add-to-cart')).toHaveText(`Thêm vào giỏ · ${vnd(card.salePrice ?? card.basePrice)}`);
@@ -165,14 +165,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('món hết hàng: Reel khoá nút thêm, ghi "Hết hàng", không gọi thêm giỏ', async ({ page, api }) => {
-      mockDiscovery(api);
-      api.get('/products/:slug', ({ params }) => {
-        const c = CATALOG.find((x) => x.slug === params.slug)!;
-        return {
-          id: c.id, slug: c.slug, brand: c.brand, name: c.name, shortDesc: null, description: '', images: [], thumbnail: c.thumbnail, basePrice: c.basePrice,
-          salePrice: c.salePrice, certifications: [], variations: [{ id: `var-${c.id}`, sku: c.id, name: 'Mặc định', attributes: {}, retailPrice: c.basePrice, salePrice: c.salePrice, stock: 0 }],
-        };
-      });
+      mockStoryHome(api, 0);
       await openHome(page);
 
       await rings(page).first().click();
@@ -183,7 +176,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('Reel hiện lên theo nhịp story 220ms cubic-bezier(0.32, 0.72, 0, 1), giá trên nút là số đều, đóng/kế/thêm từ 44px, thanh đáy chừa vùng an toàn, không tràn ngang', async ({ page, api }) => {
-      mockDiscovery(api);
+      mockStoryHome(api);
       await openHome(page);
 
       await rings(page).first().click();
@@ -212,18 +205,15 @@ for (const vp of VIEWPORTS) {
     });
 
     test.describe('khách bật giảm chuyển động', () => {
-      test('Reel mở ngay không nhịp hiện lên, lớp nguyên liệu và cung phân loại đứng yên', async ({ page, api }) => {
+      test('Reel mở ngay không nhịp hiện lên', async ({ page, api }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        mockDiscovery(api);
+        mockStoryHome(api);
         await openHome(page);
 
         await rings(page).first().click();
         const body = reel(page).getByTestId('product-story');
         await expect(body).toBeVisible();
         expect((await enterMotion(body)).name).toBe('none');
-        await expect(body).toHaveAttribute('data-animated', 'false');
-        for (const layer of await body.locator('.tubu-story-layer').all()) expect(await layer.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
-        for (const chip of await body.locator('.tubu-story-arc-item').all()) expect(await chip.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
         expect(await noHorizontalScroll(page)).toBe(true);
       });
     });

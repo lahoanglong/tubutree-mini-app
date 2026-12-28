@@ -36,8 +36,7 @@ describe('fonts-mini.css (Mini chỉ nạp Fraunces 600, Inter 400 và Inter 600
     expect(app).toContain("./css/fonts-mini.css");
     expect(app).not.toContain('design-tokens/src/fonts.css');
   });
-  it('không dòng CSS nào của Mini dùng Fraunces ở trọng lượng 500 hoặc để trống: dòng kết câu chuyện đặt 600 rõ ràng', () => {
-    expect(read('./story.css')).toMatch(/\.tubu-story-closing\s*\{[^}]*font-family:\s*var\(--font-display\);\s*font-weight:\s*var\(--type-display-md-weight\);/);
+  it('token tiêu đề Fraunces đặt 600 rõ ràng (Mini không nạp tệp 500)', () => {
     expect(read('../../../../packages/design-tokens/src/tokens.css')).toMatch(/--type-display-md-weight:\s*600/);
   });
 });

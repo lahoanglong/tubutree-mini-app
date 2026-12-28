@@ -1,4 +1,5 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { fivePartStory } from '@tubutree/app-core/commerce/story-fixture';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -52,12 +53,7 @@ const product = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 // Câu chuyện riêng do admin bật: chỉ khi có cấu hình này trang mới vẽ khối câu chuyện.
-const LAYER = { id: 'l', spriteId: 'honey-drop', label: 'Mật', from: 'top', xPct: 50, yPct: 50, scale: 1, rotateDeg: 0 };
-const OWN_STORY = {
-  version: 1,
-  enabled: true,
-  scenes: [{ kind: 'ingredient_assembly', steps: [{ title: 'Hái sả', body: 'Sả tươi', layers: [LAYER] }, { title: 'Ép lạnh', body: 'Giữ mùi', layers: [LAYER] }] }],
-};
+const OWN_STORY = fivePartStory();
 
 function renderPdp() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -120,16 +116,20 @@ describe('ProductDetailPage — câu chuyện sản phẩm', () => {
     for (const id of ['story-add-to-cart', 'story-buy-now', 'story-close']) expect(within(story).queryByTestId(id), id).toBeNull();
   });
 
-  it('mọi chương hiện cùng lúc dạng thẻ; bấm một thẻ chọn chương đó (aria-current), không có chip/panel/mốc cuộn cũ', async () => {
-    mocks.fetchProduct.mockResolvedValue(product({ ingredients: [{ name: 'Sả chanh', percentage: '12%' }], storyConfig: OWN_STORY }));
-    renderPdp();
+  it('đủ 5 phần thì cả 5 hiện cùng lúc, mỗi phần một ảnh; thiếu một phần thì ẩn cả khối', async () => {
+    mocks.fetchProduct.mockResolvedValue(product({ storyConfig: OWN_STORY }));
+    const { unmount } = renderPdp();
     const story = await screen.findByTestId('product-story');
     const cards = within(story).getAllByTestId('story-step-card');
-    expect(cards.length).toBeGreaterThan(1);
-    fireEvent.click(cards[cards.length - 1]!);
-    expect(within(story).getAllByTestId('story-step-card')[cards.length - 1]).toHaveAttribute('aria-current', 'step');
-    for (const id of ['story-step-chip', 'story-step-panel', 'story-static-steps']) expect(within(story).queryByTestId(id), id).toBeNull();
-    expect(story.querySelector('.tubu-story-sentinel')).toBeNull();
+    expect(cards).toHaveLength(5);
+    for (const c of cards) expect(c.querySelector('img')).not.toBeNull();
+    unmount();
+
+    mocks.fetchProduct.mockResolvedValue(product({ storyConfig: fivePartStory({ drop: 1 }) }));
+    renderPdp();
+    await screen.findByText('Cà phê Arabica');
+    expect(screen.queryByTestId('product-story')).toBeNull();
+    expect(document.querySelector('[data-pdp-block="story"]')).toBeNull();
   });
 
   it('khối câu chuyện nằm sau ô Số lượng và dải Chi tiết sản phẩm (Thành phần, Mô tả), trước Đánh giá; không còn dải "Đánh giá nhanh"', async () => {

@@ -27,7 +27,7 @@ describe('reelItems', () => {
     expect(reelItems(list).map((x) => x.slug)).toEqual(Array.from({ length: REEL_MAX_ITEMS }, (_, i) => `y${i}`));
   });
 
-  it('bỏ món đối tác giao (chương dự phòng nói "Món Tubu Tree chọn"); thiếu fulfiller coi là Tubu giao', () => {
+  it('bỏ món đối tác giao; thiếu fulfiller coi là Tubu giao', () => {
     const out = reelItems([
       { ...card('a'), fulfiller: { kind: 'TUBU' } },
       { ...card('b'), fulfiller: { kind: 'MERCHANT' } },

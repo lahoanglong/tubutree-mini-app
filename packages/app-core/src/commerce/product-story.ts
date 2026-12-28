@@ -13,7 +13,7 @@ export interface StoryProductInput {
 
 /**
  * Ảnh của chính món (`/public-image/product/<id>/<ô>?v=<băm>`) phải còn đúng trong danh sách ảnh đang có: catalog gỡ hay thay ảnh thì ô đó thành ảnh khác
- * (hoặc 404) mà đường dẫn vẫn mở được. Ảnh của món khác không kiểm được ở đây, xem `scripts/audit/story-images.mjs`.
+ * (hoặc 404) mà đường dẫn vẫn mở được. Ảnh của món khác không kiểm được ở đây, xem `scripts/audit/story-images.ts`.
  */
 function ownPhotosStillThere(config: ProductStoryConfig, p: StoryProductInput): boolean {
   if (!p.id || !p.images) return true;

@@ -9,7 +9,7 @@ import { storyPartGaps, storyPartHeading } from './story-parts';
  * Món chưa biết hạn dùng hoặc chưa đủ ảnh thì không đưa vào đây.
  *
  * Ảnh đều đang có trong catalog. Đường dẫn `/public-image/...` trỏ theo ô ảnh của món, nên khi catalog thay ảnh ở ô đó thì ảnh của phần đổi theo:
- * chạy `scripts/audit/story-images.mjs` trước khi lên bản để biết ô nào đã đổi.
+ * chạy `scripts/audit/story-images.ts` trước khi lên bản để biết ô nào đã đổi.
  */
 
 /** Ảnh và vùng cắt: [url, xPct, yPct, wPct], xem `StoryPhotoCrop`. */
