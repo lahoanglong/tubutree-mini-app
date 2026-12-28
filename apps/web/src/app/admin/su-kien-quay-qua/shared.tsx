@@ -8,10 +8,12 @@ export const BASE = '/admin/event-wheel';
 
 const THEMES = [
   ['christmas', 'Giáng Sinh'],
-  ['tet', 'Tết'],
+  ['tet-am', 'Tết Nguyên đán'],
   ['womens_day', '8/3, 20/10'],
   ['custom', 'Khác'],
 ] as const;
+/** Mùa cũ đã thôi mời chọn, chỉ hiện ở sự kiện đang lưu nó. */
+const OLD_THEMES: Record<string, string> = { tet: 'Tết' };
 
 export interface EventRow {
   id: string;
@@ -61,9 +63,11 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+/** Giá trị không có trong danh sách phải thành một dòng riêng: thiếu dòng, trình duyệt tự chọn dòng đầu và bấm Lưu là đổi sang Giáng Sinh. */
 export function ThemeSelect({ value }: { value: string }) {
   return (
     <select name="themeKey" defaultValue={value} className={input}>
+      {!THEMES.some(([k]) => k === value) && <option value={value}>{OLD_THEMES[value] ?? value}</option>}
       {THEMES.map(([k, l]) => (
         <option key={k} value={k}>{l}</option>
       ))}

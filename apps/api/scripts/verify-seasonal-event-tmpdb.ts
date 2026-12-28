@@ -69,7 +69,7 @@ async function run(args: string[]): Promise<number> {
 }
 
 async function main() {
-  const raw = JSON.parse(readFileSync(SPEC, 'utf8')) as { prizes: GiftSpec[] };
+  const raw = JSON.parse(readFileSync(SPEC, 'utf8')) as { prizes: GiftSpec[]; missions: { code: string; isActive?: boolean }[] };
   await seed(raw.prizes);
 
   expect((await run([`--file=${SPEC}`])) === 0, 'dry-run chạy xong, mã thoát 0');
@@ -87,13 +87,17 @@ async function main() {
     ev.prizes.every((p, i) => p.label === raw.prizes[i]!.label && p.weight === raw.prizes[i]!.weight && p.totalQuota === (raw.prizes[i]!.totalQuota ?? null)),
     'tên, trọng số, số suất đúng bảng',
   );
-  const polang = ev.prizes.find((p) => p.label.startsWith('Dầu gội thảo dược'))!;
-  expect(polang.variationId === 'cmvn81ogm006s65jfyibu07rv-b', 'Pơ Lang (chỉ productId): chọn biến thể còn nhiều hàng nhất');
-  const fuselab = ev.prizes.find((p) => p.label.startsWith('Dầu gội Fuselab'))!;
-  expect(fuselab.variationId === 'cmx330rm8018ib4t3fzktg0ar', 'Fuselab: đúng variationId trong bảng');
+  expect(
+    ev.prizes.every((p, i) => {
+      const g = raw.prizes[i]!;
+      return g.type !== 'PHYSICAL_GIFT' || p.variationId === (g.variationId ?? `${g.productId}-b`);
+    }),
+    'quà hiện vật: đúng variationId trong bảng; chỉ ghi productId thì chọn biến thể còn nhiều hàng nhất',
+  );
   expect(ev.prizes.some((p) => p.type === 'NONE' && p.totalQuota === null), 'ô Chúc may mắn (NONE) không giới hạn suất');
   const active = ev.missions.filter((m) => m.isActive).map((m) => m.code).sort();
-  expect(JSON.stringify(active) === JSON.stringify(['DAILY_CHECKIN', 'LOGIN_BONUS']), `nhiệm vụ bật: ${active.join(', ')}`);
+  const wanted = raw.missions.filter((m) => m.isActive !== false).map((m) => m.code).sort();
+  expect(JSON.stringify(active) === JSON.stringify(wanted), `nhiệm vụ bật: ${active.join(', ')}`);
   const flags = await prisma.systemConfig.findMany({ where: { key: { in: ['event_wheel.enabled', 'event_quests.enabled'] } } });
   expect(flags.every((f) => f.value === false), 'cờ event_wheel.enabled / event_quests.enabled không bị bật (không dòng, hoặc dòng của migration giá trị false)');
 

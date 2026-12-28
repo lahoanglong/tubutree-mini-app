@@ -3,6 +3,7 @@
  * Chỉ là phần vẽ: không chạm vào việc chọn ô trúng, tỉ lệ hay sổ điểm.
  */
 import type { WheelPrizeType, WheelState } from '../api/event-wheel';
+import { TET_STAGE_TILE, wheelThemeKey } from './wheel-decor';
 
 const MAX_LINE = 12;
 const size = (s: string) => [...s].length;
@@ -124,6 +125,8 @@ export interface WheelFacePalette {
   /** Chữ trên nền khối: tên sự kiện và dòng phụ. */
   title: string;
   sub: string;
+  /** Lớp nền lặp của khối (cú pháp CSS `background`); thiếu thì rắc chấm tuyết. */
+  tile?: string;
 }
 
 const GOLD = ['#FFE9A3', '#E0A93A', '#B8761A', '#FFE29A'] as const;
@@ -162,6 +165,7 @@ export const WHEEL_FACE = {
     hubB: '#A3161A',
     title: '#FFF3D1',
     sub: '#FFEBCF',
+    tile: TET_STAGE_TILE,
   },
   'tet-duong': {
     stage: ['#6A2C91', '#3B1A66', '#1D1B4B'],
@@ -182,16 +186,15 @@ export const WHEEL_FACE = {
   },
 } as const satisfies Record<string, WheelFacePalette>;
 
-/** Mùa của sự kiện (cùng cách nhận `themeKey` như `wheelTheme`) ra bảng màu mặt vòng; chuỗi lạ dùng Giáng Sinh. */
+/** Mùa của sự kiện ra bảng màu mặt vòng; chuỗi lạ dùng Giáng Sinh. */
 export function wheelFacePalette(themeKey: string | null | undefined): WheelFacePalette {
-  const k = (themeKey ?? '').toLowerCase();
-  if (/tet-?am|lunar|nguyen-?dan/.test(k)) return WHEEL_FACE['tet-am'];
-  if (/tet-?duong|new-?year/.test(k)) return WHEEL_FACE['tet-duong'];
-  return WHEEL_FACE.noel;
+  return WHEEL_FACE[wheelThemeKey(themeKey)];
 }
 
-/** Nền khối vòng quay: gradient theo mùa, rắc vài chấm tuyết mờ. */
-export function wheelStageBackground(p: Pick<WheelFacePalette, 'stage'>): string {
+/** Nền khối vòng quay: gradient theo mùa, rắc hoa mờ (mùa có `tile`) hoặc vài chấm tuyết mờ. */
+export function wheelStageBackground(p: Pick<WheelFacePalette, 'stage' | 'tile'>): string {
+  const glow = `radial-gradient(120% 80% at 50% 0%,${p.stage[0]} 0%,${p.stage[1]} 55%,${p.stage[2]} 100%)`;
+  if (p.tile) return `${p.tile},${glow}`;
   const dot = (x: number, y: number, a: number) => `radial-gradient(circle at ${x}% ${y}%,rgba(255,255,255,${a}) 0,rgba(255,255,255,${a}) 1.5px,transparent 2px)`;
   return [
     dot(12, 14, 0.5),
@@ -200,7 +203,7 @@ export function wheelStageBackground(p: Pick<WheelFacePalette, 'stage'>): string
     dot(5, 52, 0.35),
     dot(90, 70, 0.35),
     dot(10, 84, 0.5),
-    `radial-gradient(120% 80% at 50% 0%,${p.stage[0]} 0%,${p.stage[1]} 55%,${p.stage[2]} 100%)`,
+    glow,
   ].join(',');
 }
 

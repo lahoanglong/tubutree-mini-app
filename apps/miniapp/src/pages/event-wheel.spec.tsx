@@ -37,6 +37,7 @@ vi.mock('../components/ui/bottom-sheet', () => ({
     open ? <div role="dialog" aria-label={title}>{children}{description}{footer}</div> : null,
 }));
 
+import { TET_BANH, TET_DAO, TET_MAI } from '@tubutree/app-core/commerce/wheel-decor';
 import EventWheelPage from './event-wheel';
 import NotFoundPage from './not-found';
 
@@ -82,6 +83,14 @@ describe('Trang quay quà (Mini App)', () => {
     render(<EventWheelPage path="/quay-qua" search="?card=2610&utm_campaign=noel" />);
     fireEvent.click(await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' }));
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/events/christmas-2026/spin', { platform: 'miniapp', source: 'card-2610', campaign: 'noel', key: expect.any(String) });
+  });
+
+  it.each([['tet', true], ['tet-am', true], ['christmas', false]])('mùa "%s": mai, đào, bánh chưng quanh vòng = %s', async (themeKey, drawn) => {
+    const s = state();
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, themeKey }, welcomeText: '' });
+    const { container } = render(<EventWheelPage path="/quay-qua" />);
+    await screen.findByRole('button', { name: 'QUAY NGAY. Còn 3 lượt' });
+    for (const c of [TET_MAI, TET_DAO, TET_BANH]) expect(container.querySelector(`svg path[fill="${c}"]`) !== null).toBe(drawn);
   });
 
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {

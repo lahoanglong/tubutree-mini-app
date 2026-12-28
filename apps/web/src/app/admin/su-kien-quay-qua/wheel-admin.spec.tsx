@@ -226,7 +226,7 @@ describe('tạo sự kiện: một nút, một biểu mẫu', () => {
 
   it.each([
     ['', '/admin/event-wheel/events', 'christmas'],
-    ['clone', `/admin/event-wheel/events/${ON.id}/clone`, 'tet'],
+    ['clone', `/admin/event-wheel/events/${ON.id}/clone`, 'tet-am'],
   ])('từ "%s" gửi đủ tên, đường dẫn, mùa, ngày', async (from, url, themeKey) => {
     const { form } = await start(from);
     for (const [k, v] of [['title', 'Mới'], ['slug', 'moi'], ['startsAt', '2027-01-20T00:00'], ['endsAt', '2027-02-10T00:00']] as const) typeInto(form.querySelector(`[name=${k}]`), v);

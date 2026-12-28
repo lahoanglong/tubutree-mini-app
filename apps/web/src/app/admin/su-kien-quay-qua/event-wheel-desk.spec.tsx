@@ -85,6 +85,20 @@ describe('cảnh báo của tab Quà nằm ngoài khối gập', () => {
   });
 });
 
+describe('ô Mùa của sự kiện', () => {
+  it.each([['tet-am', 'Tết Nguyên đán'], ['tet', 'Tết'], ['mua-cu', 'mua-cu']])('sự kiện đang lưu "%s": ô hiện đúng "%s", lưu lại không đổi mùa', async (themeKey, label) => {
+    m.get.mockImplementation(async (url: string) => (url.endsWith('/stats') ? STATS : { ...DETAIL, themeKey }));
+    m.patch.mockResolvedValue({});
+    const root = render(desk());
+    await flush();
+    const select = root.querySelector<HTMLSelectElement>('select[name=themeKey]')!;
+    expect(select.value).toBe(themeKey);
+    expect(select.selectedOptions[0]!.textContent).toBe(label);
+    await act(async () => void select.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(m.patch).toHaveBeenCalledWith('/admin/event-wheel/events/e1', expect.objectContaining({ themeKey }));
+  });
+});
+
 describe('tồn kho quà đã trúng', () => {
   const row = { variationId: 'v1', label: 'Ly tre', sku: 'LY', stock: 2, sellable: true, held: 5, open: 4, missing: 3 };
   async function table(giftStock: object[]) {

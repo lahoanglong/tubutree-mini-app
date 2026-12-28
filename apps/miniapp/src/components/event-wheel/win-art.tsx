@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { wheelDecor } from '@tubutree/app-core/commerce/wheel-decor';
 import { prefersReducedMotion, type WheelTheme } from '@tubutree/app-core/commerce/wheel-fx';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { sizedImage } from '../../utils/image-src';
@@ -37,6 +38,7 @@ export function WinArt({ imageUrl, theme, glyph }: { imageUrl?: string | null; t
   const lid = useRef<SVGGElement>(null);
   const cover = useRef<HTMLDivElement>(null);
   const pic = useRef<HTMLDivElement>(null);
+  const bits = wheelDecor(theme.key)?.bits;
   const opens =
     !!imageUrl && !prefersReducedMotion() && typeof Element.prototype.animate === 'function';
 
@@ -76,17 +78,18 @@ export function WinArt({ imageUrl, theme, glyph }: { imageUrl?: string | null; t
         background: `linear-gradient(${theme.bg[0]}, ${theme.bg[1]})`,
       }}
     >
-      {BITS.map((left, i) => (
-        <span
-          key={i}
-          className="tubu-confetti"
-          style={{
-            left: `${left}%`,
-            background: theme.confetti[i % theme.confetti.length],
-            animationDelay: `${450 + (i % 4) * 120}ms`,
-          }}
-        />
-      ))}
+      {BITS.map((left, i) => {
+        const at = { left: `${left}%`, animationDelay: `${450 + (i % 4) * 120}ms` };
+        return bits ? (
+          <svg key={i} viewBox="-15 -15 30 30" className="tubu-confetti" style={{ ...at, width: '1.25rem', height: '1.25rem' }}>
+            {bits[i % bits.length]!.map((s) => (
+              <path key={s.d} d={s.d} fill={s.fill} />
+            ))}
+          </svg>
+        ) : (
+          <span key={i} className="tubu-confetti" style={{ ...at, background: theme.confetti[i % theme.confetti.length] }} />
+        );
+      })}
       <div
         className="absolute"
         style={{

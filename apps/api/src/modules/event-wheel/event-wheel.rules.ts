@@ -26,7 +26,7 @@ export const FOLLOW_PREFIX = 'FOLLOW_';
 /** Sàn/mạng xã hội không có API kiểm tra follow: máy chủ chỉ đòi khách mở link trước, chờ đủ chừng này rồi mới cho nhận lượt. */
 export const FOLLOW_MIN_WAIT_MS = 5_000;
 
-export const THEME_KEYS = ['christmas', 'tet', 'womens_day', 'custom'] as const;
+export const THEME_KEYS = ['christmas', 'tet', 'tet-am', 'womens_day', 'custom'] as const;
 
 export interface EventWheelConfig {
   color: string | null;
