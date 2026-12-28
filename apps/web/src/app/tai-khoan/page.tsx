@@ -38,7 +38,7 @@ import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/log
 import { ProfileAvatar } from '@/components/account/profile-avatar';
 import { buildAccountMenu, IN_ACCOUNT_SHELL } from '@/components/account/account-menu';
 import { Button, Card, Heading, Text } from '@/components/mini';
-import { OrdersSection } from './orders-section';
+import { RecentOrders } from './orders-section';
 import { BelowFoldRow, useWheelEntry } from '@/components/event-wheel/wheel-entry';
 import { GreenCardBlock } from '@/components/referral/green-card-lazy';
 import { RepurchaseDueCard } from '@/components/refill/repurchase-due-card-lazy';
@@ -410,6 +410,9 @@ function AccountContent() {
               </div>
             )}
           </Card>
+          <div data-testid="account-orders-section" className="max-md:hidden">
+            <RecentOrders />
+          </div>
         </section>
 
         <BadgeRow />
@@ -501,10 +504,6 @@ function AccountContent() {
               </BelowFoldRow>
             )}
           </ul>
-        </div>
-
-        <div data-testid="account-orders-section" className="max-md:hidden lg:col-span-full">
-          <OrdersSection />
         </div>
 
         <div className="h-4" />

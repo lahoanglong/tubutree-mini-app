@@ -41,8 +41,7 @@ const BestSellerRail = dynamic(() => import('@/components/home/best-seller-rail'
 
 /**
  * Tab gốc "Đơn hàng" như `orders.tsx` của Mini App: tab trạng thái (kèm Định kỳ) → thẻ đơn có ảnh, số món, "Mua lại" → kệ Mua lại
- * (chỉ tab "Tất cả"). Tab đang chọn nằm ở `?tab=`. Hub `/tai-khoan` vẫn có khối OrdersSection riêng (có ô tìm).
- */
+ * (chỉ tab "Tất cả"). Tab đang chọn nằm ở `?tab=`. */
 function OrdersPageBody() {
   const router = useRouter();
   const phase = useAuthPhase();
