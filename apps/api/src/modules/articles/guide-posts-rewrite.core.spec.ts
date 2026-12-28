@@ -141,7 +141,7 @@ describe('lùi khi bài đã gộp không hiện lại được: giữ bài đí
     const other = row('khac', { bodyHtml: '<p><a href="/cam-nang/moi">x</a></p>' });
     const plan = await planUndo(fake([...now(), other], redirects), bundle(), snap(old));
     expect(actions(plan)).not.toContain('moi:unpublish');
-    expect(plan.problems).toEqual([expect.stringContaining('moi: khac')]);
+    expect(plan.problems).toEqual(['moi: giữ lại vì khac có link tới đây']);
   });
 });
 
