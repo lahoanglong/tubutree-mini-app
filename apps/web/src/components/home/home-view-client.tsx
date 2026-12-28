@@ -42,6 +42,8 @@ import { useSale1212 } from './use-sale-1212';
 import { FlashSale } from './flash-sale';
 import { homeKeptOrder, homeRenderOrder, refreshHomeQueries } from './home-blocks';
 import { HomeBrandRails, useRailSlugs } from './home-brand-rails';
+import { HomeRefillRail } from './home-refill-rail';
+import { refillShelfItems, refillShelfQuery } from '@tubutree/app-core/merch/refill-shelf';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { useFlashExpiry } from '@/lib/use-flash-expiry';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -173,6 +175,12 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   const lowerPromo = flashLead || (promo === 'banner' && wheelSlides.length > 0 && promoSlides.length === 0) ? null : promo;
   const brandRails = initial.brandRails?.brands.length ? initial.brandRails : null;
   const flashSlugs = useMemo(() => new Set(shelves.flash.map((it) => it.productSlug)), [shelves.flash]);
+  const refill = useQuery({ ...refillShelfQuery(coreHttp), staleTime: 60_000, ...(initial.refillShelf ? { initialData: initial.refillShelf } : {}) });
+  const refillItems = useMemo(() => refillShelfItems(refill.data), [refill.data]);
+  // Món đã đứng ở kệ Refill thì dải thương hiệu và lưới Gợi ý nhường (dải thương hiệu ít món quá thì vẫn giữ, xem `brandRailItems`).
+  const railExcluded = useMemo(() => new Set([...flashSlugs, ...refillItems.map((p) => p.slug)]), [flashSlugs, refillItems]);
+  const suggestExcluded = useMemo(() => new Set([...shelves.seen, ...refillItems.map((p) => p.slug)]), [shelves.seen, refillItems]);
+  const refillRail = <HomeRefillRail items={refillItems} />;
   const leadPriority = flashLead ? 0 : BEST_SELLER_LEAD_PRIORITY;
   // Khối 12.12 (cờ tắt mặc định: null, không request): đứng TRONG vỏ khối `promo`, không thêm khối; combo nổi bật là kệ combo sẵn có (không vẽ trùng khi ô khuyến mãi đã là combo).
   const sale = useSale1212(initial.publicConfig);
@@ -245,18 +253,21 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
     ),
     // Không có Giá sốc thì đây là khối ảnh sản phẩm đầu tiên: ảnh của dải đầu là LCP nên không được tải lười.
     bestSellers: brandRails ? (
-      <HomeBrandRails data={brandRails} flashSlugs={flashSlugs} priorityCount={leadPriority} />
+      <HomeBrandRails data={brandRails} flashSlugs={railExcluded} priorityCount={leadPriority} after={refillRail} />
     ) : (
-      <BestSellerRail
-        items={shelves.bestSellers}
-        ranks={shelves.bestSellerRanks}
-        basis={shelves.bestSellerBasis}
-        loading={shelves.bestSellerQuery.isLoading}
-        error={shelves.bestSellerQuery.error}
-        onRetry={shelves.bestSellerQuery.refetch}
-        retrying={shelves.bestSellerQuery.isFetching}
-        priorityCount={leadPriority}
-      />
+      <>
+        <BestSellerRail
+          items={shelves.bestSellers}
+          ranks={shelves.bestSellerRanks}
+          basis={shelves.bestSellerBasis}
+          loading={shelves.bestSellerQuery.isLoading}
+          error={shelves.bestSellerQuery.error}
+          onRetry={shelves.bestSellerQuery.refetch}
+          retrying={shelves.bestSellerQuery.isFetching}
+          priorityCount={leadPriority}
+        />
+        {refillItems.length > 0 && <div style={BLOCK_GAP}>{refillRail}</div>}
+      </>
     ),
     suggest: (
       <DeferUntilNear
@@ -266,11 +277,11 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       >
         <SuggestBelowRails
           brands={brandRails?.brands ?? NO_BRANDS}
-          flashSlugs={flashSlugs}
+          flashSlugs={railExcluded}
           shortOnPhone={brandRails !== null}
           initial={initial.suggest}
           seed={initial.suggestSeed}
-          exclude={shelves.seen}
+          exclude={suggestExcluded}
           kind={kind}
           // Dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ (W47): Góc Sống Xanh bật và đủ đánh giá ảnh đã duyệt thì đứng chỗ thẻ
           // chen mỗi ngày, không thì thẻ của ngày (Chẩn đoán tổ ấm hoặc Cộng đồng).

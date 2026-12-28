@@ -1,7 +1,8 @@
 // Một chunk chung cho các khối Trang chủ nằm dưới màn đầu, để entry không gánh mã của chúng.
 export { CommunityPreview } from './community-preview';
 export { GreenCornerStrip } from './green-corner-strip';
-export { SuggestFeed } from './suggest-feed';
+// Kệ can 10L và Refill, và lưới Gợi ý bỏ món của kệ đó: chung chunk này để entry không gánh.
+export { RefillRail, SuggestFeedBelowRefill as SuggestFeed } from './home-refill-rail';
 // Dải Story kéo theo cả bộ dựng câu chuyện sản phẩm (preset, sprite, câu chuyện thương hiệu) mà trang chi tiết cũng dùng: để ở đây thì entry không gánh nó.
 // `HomeStories` chọn giữa "Video mẹo" và dải Story (khi chưa đủ video).
 export { HomeStories } from './home-stories';

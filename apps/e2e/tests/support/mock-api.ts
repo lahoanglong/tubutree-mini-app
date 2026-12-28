@@ -716,6 +716,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Combo ưu đãi / Mua kèm (PDP) và kệ Combo tiết kiệm (Trang chủ) là công khai và tự ẩn khi rỗng: mặc định không có bộ nào.
       api.fallback('GET', '/bundles/combos', []);
       api.fallback('GET', '/products/facets', { facets: [] });
+      // Kệ can 10L và Refill ở Trang chủ: mặc định không có món nên kệ ẩn.
+      api.fallback('GET', '/products/refill-shelf', { items: [] });
       // Thẻ nhắc đánh giá trong hộp thông báo: cờ reviews.reminder_card_enabled tắt như trên PROD → không có thẻ.
       api.fallback('GET', '/me/review-reminder', { card: null });
       // Ảnh bó hoa thật ở Chi tiết đơn (đơn gian hàng đối tác tự giao) và khối ảnh ở thẻ đơn của gian hàng Hoa: chưa có ảnh nào như trên PROD.

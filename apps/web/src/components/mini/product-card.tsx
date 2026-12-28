@@ -32,6 +32,8 @@ export interface ProductCardProps {
   inCombo?: boolean;
   showBrand?: boolean;
   note?: string;
+  /** Dòng ghi chú tính từ giá thẻ đang in (đã gồm Giờ vàng, giá thành viên), vd giá mỗi lít; thay `note`. */
+  noteOfPrice?: (price: number) => string | undefined;
   /** Thẻ nằm trên màn hình đầu: tải ảnh ngay thay vì chờ cuộn tới (`PRIORITY_CARDS` thẻ đầu). */
   priority?: boolean;
   /** `sizes` của ảnh thẻ (lưới truyền theo lớp cột của nó); thiếu thì thẻ tự chọn theo biến thể. */
@@ -74,6 +76,7 @@ export function ProductCard({
   inCombo,
   showBrand,
   note,
+  noteOfPrice,
   priority,
   imageSizes,
   showWishlist = true,
@@ -147,7 +150,7 @@ export function ProductCard({
       view={shownView}
       variant={variant}
       href={productHref(product.slug, view.isFlash ? flash?.variationId : undefined, product.pinnedVariationId)}
-      note={note}
+      note={noteOfPrice ? (noteOfPrice(shownView.price) ?? '') : note}
       rankPlain={rankPlain}
       priority={priority}
       imageSizes={imageSizes}

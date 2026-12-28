@@ -26,6 +26,8 @@ export interface HomeInitial {
   brands?: BrandCount[];
   /** Các dải thương hiệu và món của dải đầu. Vắng hay rỗng (API lỗi, chưa thương hiệu nào có trang) thì Trang chủ vẽ một kệ Bán chạy nhất chung. */
   brandRails?: HomeBrandRailsData;
+  /** Kệ can 10L và Refill, có trong HTML server để không chen vào sau hydrate. */
+  refillShelf?: ProductCard[];
   /** Có sự kiện vòng quay đang mở lúc dựng trang: dòng dẫn tới `/quay-qua` có ngay trong HTML đầu, không chen vào sau hydrate. */
   wheelOpen?: boolean;
   /** Giờ kết thúc của sự kiện đó: HTML ISR sống tới 5 phút nên trình duyệt tự ẩn dòng khi quá giờ. API cũ không trả. */

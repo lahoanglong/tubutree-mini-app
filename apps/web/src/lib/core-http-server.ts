@@ -11,6 +11,7 @@ const DEFAULT_REVALIDATE_S = 300;
 
 /** API trả 404: tài nguyên không có thật, khác với lỗi tạm (ApiUnavailableError) — trang gọi notFound(). */
 export class ApiNotFoundError extends Error {
+  readonly status = 404;
   constructor(readonly path: string) {
     super(`API ${path} không tìm thấy`);
     this.name = 'ApiNotFoundError';

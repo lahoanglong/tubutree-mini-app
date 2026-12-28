@@ -65,6 +65,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'flash.overLimitError': null,
   // Bán chạy nhất
   'rank.title': 16,
+  'shelf.refillTitle': 20,
+  'shelf.perLitre': 24,
   'rank.curatedTitle': 20,
   'rank.basis': 28,
   'rank.basisAll': 28,

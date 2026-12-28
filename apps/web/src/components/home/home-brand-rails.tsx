@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -60,28 +60,35 @@ export interface HomeBrandRailsProps {
   flashSlugs: ReadonlySet<string>;
   /** Số thẻ đầu của dải đầu tải ảnh ngay; 0 khi phía trên đã có dải Giá sốc. */
   priorityCount: number;
+  /** Chen ngay sau dải Fuwa3e (không có thì sau dải đầu). */
+  after?: ReactNode;
 }
 
 /**
  * Bán chạy nhất của từng thương hiệu: mỗi thương hiệu một dải có tên và lối "Xem tất cả" tới trang của thương hiệu. Dải đầu nằm trong HTML máy chủ,
  * các dải sau là khung giữ chỗ đúng chiều cao và chỉ tải khi khách cuộn gần tới.
  */
-export function HomeBrandRails({ data, flashSlugs, priorityCount }: HomeBrandRailsProps) {
+export function HomeBrandRails({ data, flashSlugs, priorityCount, after }: HomeBrandRailsProps) {
   const all = useAllRails();
   const hydrated = useHydrated();
   const [reopened] = useState(hydrated);
   const [first, ...others] = data.brands;
   if (!first) return null;
+  const afterSlug = data.brands.find((b) => b.slug === 'fuwa3e')?.slug ?? first.slug;
   return (
     <div className="grid grid-cols-1 gap-[var(--space-block)]">
       <BrandRail brand={first} initial={data.lead} flashSlugs={flashSlugs} priorityCount={priorityCount} reopened={reopened} />
+      {afterSlug === first.slug && after}
       {others.map((brand, i) => (
-        // Dải chưa có chỗ vẫn nằm trong cây (ẩn): gắn mới sau hydrate thì `DeferUntilNear` dựng ngay, tất cả các dải cùng tải một lúc.
-        <div key={brand.slug} hidden={!all && i >= RAILS_AT_OPEN - 1} className="min-w-0 empty:hidden">
-          <DeferUntilNear placeholderStyle={PLACEHOLDER} placeholderClassName={PLACEHOLDER_CLASS} rootMargin={NEAR}>
-            <BrandRail brand={brand} flashSlugs={flashSlugs} reopened={reopened} />
-          </DeferUntilNear>
-        </div>
+        <Fragment key={brand.slug}>
+          {/* Dải chưa có chỗ vẫn nằm trong cây (ẩn): gắn mới sau hydrate thì `DeferUntilNear` dựng ngay, tất cả các dải cùng tải một lúc. */}
+          <div hidden={!all && i >= RAILS_AT_OPEN - 1} className="min-w-0 empty:hidden">
+            <DeferUntilNear placeholderStyle={PLACEHOLDER} placeholderClassName={PLACEHOLDER_CLASS} rootMargin={NEAR}>
+              <BrandRail brand={brand} flashSlugs={flashSlugs} reopened={reopened} />
+            </DeferUntilNear>
+          </div>
+          {afterSlug === brand.slug && after}
+        </Fragment>
       ))}
     </div>
   );

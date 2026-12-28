@@ -1,5 +1,6 @@
 import { HOME_COMBOS_LIMIT, fetchHomeCombos } from '@tubutree/app-core/api/bundle';
 import { fetchCampaigns } from '@tubutree/app-core/api/campaign';
+import { refillShelfQuery } from '@tubutree/app-core/merch/refill-shelf';
 import { fetchActiveWheel } from '@tubutree/app-core/api/event-wheel';
 import { fetchUpcomingFlashSales } from '@tubutree/app-core/api/flash-sale';
 import { fetchActiveFlashSalesNoSync } from '@/lib/server-flash';
@@ -47,7 +48,7 @@ export async function loadHomeInitial(): Promise<HomeInitial> {
   const suggestSeed = vnDateSeed(Date.now());
   const combosAt = Date.now();
   const brandsAsked = orUndefined(fetchBrands(http));
-  const [best, cats, brands, brandRails, wheel, publicConfig, flash, flashUpcoming, campaigns, combos] = await Promise.all([
+  const [best, cats, brands, brandRails, wheel, publicConfig, flash, flashUpcoming, campaigns, combos, refillShelf] = await Promise.all([
     settle(homeBestSellerQuery(http).queryFn()),
     settle(fetchCategories(http)),
     brandsAsked,
@@ -59,6 +60,7 @@ export async function loadHomeInitial(): Promise<HomeInitial> {
     orUndefined(fetchUpcomingFlashSales(createServerHttp({ revalidate: FLASH_REVALIDATE_S }))),
     orUndefined(fetchCampaigns(createServerHttp({ revalidate: CAMPAIGN_REVALIDATE_S }), 'HOME_TOP')),
     orUndefined(fetchHomeCombos(createServerHttp({ revalidate: COMBO_REVALIDATE_S }), HOME_COMBOS_LIMIT)),
+    orUndefined(refillShelfQuery(http).queryFn()),
   ]);
   // API sập hẳn lúc Next dựng lại trang (Bán chạy và Danh mục, hai lệnh độc lập, cùng lỗi): ném để Next giữ bản đã render thay vì lưu trang
   // không có sản phẩm tới hết 5 phút (cùng hành vi getListOrEmptyAtBuild). Riêng `next build` thường chạy khi API chưa lên: không ném, client tự tải lại.
@@ -76,6 +78,6 @@ export async function loadHomeInitial(): Promise<HomeInitial> {
   const wheelOpen = Boolean(wheel?.slug) && !(wheel?.endsAt && Date.parse(wheel.endsAt) <= Date.now());
   return {
     bestSellers, suggestSeed, categories, brands, brandRails, wheelOpen, wheelEndsAt: wheelOpen ? wheel?.endsAt : undefined, publicConfig, flash: liveFlash, flashUpcomingCount: flashUpcoming?.length,
-    campaigns: liveCampaigns, combos: liveCombos, combosAt: liveCombos ? combosAt : undefined,
+    refillShelf, campaigns: liveCampaigns, combos: liveCombos, combosAt: liveCombos ? combosAt : undefined,
   };
 }
