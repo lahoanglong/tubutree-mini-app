@@ -82,10 +82,10 @@ function CompareTable({ config }: { config?: PublicConfig }) {
         <caption className="sr-only">{channelsCopy('compareCaption')}</caption>
         <thead>
           <tr style={{ borderBottom: ROW_LINE }}>
-            <th scope="col" className={`${CELL} hidden md:table-cell md:w-[22%]`}>
+            <th scope="col" className={`${CELL} w-[26%]`}>
               <Text variant="label" tone="secondary">{channelsCopy('colBenefit')}</Text>
             </th>
-            <th scope="col" className={CELL}>
+            <th scope="col" className={`${CELL} w-[26%]`}>
               <Text variant="label" tone="secondary">{channelsCopy('colMarketplace')}</Text>
             </th>
             <th scope="col" className={CELL} style={{ background: WEB_COL_BG }}>
@@ -93,23 +93,17 @@ function CompareTable({ config }: { config?: PublicConfig }) {
             </th>
           </tr>
         </thead>
-        {/* Điện thoại: tên quyền lợi nằm cả hàng ngang vì cột nhãn riêng quá hẹp, chữ gãy đôi. Từ md đủ rộng cho cột nhãn. */}
-        {rows.map((r, i) => (
-          <tbody key={r.key} data-row={r.key} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
-            <tr className="md:hidden">
-              <th scope="rowgroup" colSpan={2} className="px-2 pt-2.5 text-left">
-                <Text variant="body-sm" style={{ fontWeight: 600 }}>{r.label}</Text>
-              </th>
-            </tr>
-            <tr>
-              <th scope="row" className={`${CELL} hidden md:table-cell`}>
-                <Text variant="body-sm" style={{ fontWeight: 600 }}>{r.label}</Text>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.key} data-row={r.key} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
+              <th scope="row" className={CELL}>
+                <Text variant="caption" style={{ fontWeight: 600 }}>{r.label}</Text>
               </th>
               <MarkCell cell={r.marketplace} />
               <MarkCell cell={r.web} highlight />
             </tr>
-          </tbody>
-        ))}
+          ))}
+        </tbody>
       </table>
     </Card>
   );

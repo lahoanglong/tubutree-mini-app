@@ -34,22 +34,23 @@ const PROD: ChannelsConfig = {
 const row = (rows: ReturnType<typeof channelCompareRows>, key: string) => rows.find((r) => r.key === key);
 
 describe('channelCompareRows', () => {
-  it('đủ 8 dòng với cấu hình PROD, mọi dòng web đều có', () => {
+  it('đủ 7 dòng với cấu hình PROD (hai quyền lợi hai bên đều Có gộp một dòng), mọi dòng web đều có', () => {
     const rows = channelCompareRows(PROD);
-    expect(rows.map((r) => r.key)).toEqual(['authentic', 'price', 'recycle', 'support', 'points', 'welcome', 'subscribe', 'groupBuy']);
+    expect(rows[0]!.label).toBe('Chính hãng, giá tốt');
+    expect(rows.map((r) => r.key)).toEqual(['authentic', 'recycle', 'support', 'points', 'welcome', 'subscribe', 'groupBuy']);
     expect(rows.every((r) => r.web.mark === 'yes')).toBe(true);
   });
 
   it('web cộng điểm thấp hơn sàn thì không ghi số phần trăm nào', () => {
     const points = row(channelCompareRows(PROD), 'points')!;
-    expect(points.web.text).toBe('Tự cộng sau mỗi đơn, hạng cao nhân tới x2');
-    expect(points.marketplace.text).toBe('Tự quét đơn để nhận');
+    expect(points.web.text).toBe('Tự cộng mỗi đơn, hạng cao tới x2');
+    expect(points.marketplace.text).toBe('Tự quét đơn');
     expect(`${points.web.text}${points.marketplace.text}`).not.toMatch(/%/);
   });
 
   it('web cộng điểm cao hơn sàn thì ghi cả hai số', () => {
     const points = row(channelCompareRows({ ...PROD, loyalty: { ...PROD.loyalty!, earnPct: 6 } }), 'points')!;
-    expect(points.web.text).toBe('Tự cộng 6% mỗi đơn, hạng cao nhân tới x2');
+    expect(points.web.text).toBe('Tự cộng 6% mỗi đơn, hạng cao tới x2');
     expect(points.marketplace).toEqual({ mark: 'partial', text: 'Tự quét đơn, nhận 5%' });
   });
 
@@ -64,18 +65,18 @@ describe('channelCompareRows', () => {
   });
 
   it('chat bật thì hứa chat kèm giờ, tắt thì gọi và nhắn Zalo', () => {
-    expect(row(channelCompareRows(PROD), 'support')!.web.text).toBe('Gọi, nhắn Zalo cho Tubu');
+    expect(row(channelCompareRows(PROD), 'support')!.web.text).toBe('Gọi, nhắn Zalo Tubu');
     const on = channelCompareRows({ ...PROD, chat: { enabled: true, hours: { start: '08:00', end: '21:00' } } });
     expect(row(on, 'support')!.web.text).toBe('Chat với Tubu 08:00–21:00');
   });
 
   it('đổi rác không hứa người giao đơn thu mọi món (vỏ chai chỉ nhận ở kho, pin chỉ TP.HCM)', () => {
-    expect(row(channelCompareRows(PROD), 'recycle')!.web.text).toBe('Đổi vỏ chai, bao bì, pin cũ lấy Điểm Xanh');
+    expect(row(channelCompareRows(PROD), 'recycle')!.web.text).toBe('Vỏ chai, bao bì, pin cũ đổi Điểm Xanh');
     expect(row(channelCompareRows(PROD), 'recycle')!.web.text).not.toMatch(/người giao/);
   });
 
   it('mua chung dưới 1% không bị nhân 100', () => {
-    expect(row(channelCompareRows({ ...PROD, groupBuy: { discountPct: 0.5, targetSize: 3 } }), 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 0.5% cho món Tubu');
+    expect(row(channelCompareRows({ ...PROD, groupBuy: { discountPct: 0.5, targetSize: 3 } }), 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 0.5% món Tubu');
   });
 
   it('chương trình tắt thì bỏ dòng; không có cấu hình thì còn dòng không cần số', () => {
@@ -83,14 +84,14 @@ describe('channelCompareRows', () => {
     expect(off.map((r) => r.key)).not.toContain('recycle');
     expect(off.map((r) => r.key)).not.toContain('groupBuy');
     expect(off.map((r) => r.key)).not.toContain('subscribe');
-    expect(channelCompareRows().map((r) => r.key)).toEqual(['authentic', 'price', 'support']);
+    expect(channelCompareRows().map((r) => r.key)).toEqual(['authentic', 'support']);
   });
 
   it('số đọc từ cấu hình', () => {
     const rows = channelCompareRows(PROD);
     expect(row(rows, 'welcome')!.web.text).toBe('Giảm 30.000đ đơn đầu');
-    expect(row(rows, 'subscribe')!.web.text).toBe('Giảm 12% mỗi kỳ cho món Tubu');
-    expect(row(rows, 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 15% cho món Tubu');
+    expect(row(rows, 'subscribe')!.web.text).toBe('Giảm 12% mỗi kỳ, món Tubu');
+    expect(row(rows, 'groupBuy')!.web.text).toBe('Rủ 3 người, giảm 15% món Tubu');
   });
 });
 

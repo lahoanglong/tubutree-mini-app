@@ -44,6 +44,13 @@ describe('PageHeader', () => {
     expect(rule).toContain('overflow: hidden');
   });
 
+  it('fullTitle (trang bài): h1 hiện đủ dòng, luật bỏ cắt đứng sau luật 2 dòng', () => {
+    expect(mount(<PageHeader title="X" fullTitle />).container.querySelector('h1')!.className).toContain('tubu-ph-full');
+    expect(mount(<PageHeader title="X" />).container.querySelector('h1')!.className).not.toContain('tubu-ph-full');
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+    expect(css).toMatch(/\.tubu-ph-title h1\s*\{[\s\S]*\.tubu-ph-title h1\.tubu-ph-full\s*\{[^}]*-webkit-line-clamp:\s*none/);
+  });
+
   describe('thanh tiêu đề điện thoại (một bản dùng chung)', () => {
     it('dải trắng tràn ngang mọi cha, đệm 12/16 cộng safe-top, bỏ đệm 48px của body (data-page-bleed)', () => {
       const h = mount(<PageHeader title="X" />).container.querySelector('header')!;

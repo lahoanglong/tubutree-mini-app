@@ -111,7 +111,7 @@ export default function GuideArticlePage() {
 
   return (
     <Page className="tubu-guide-page">
-      <PageHeader title={a.title} dense />
+      <PageHeader title={a.title} dense fullTitle />
       <article className="tubu-guide-main">
         {cover && <img className="tubu-guide-cover" src={cover} alt={a.coverAlt ?? ''} decoding="async" onError={hideBrokenImage} />}
         {/* Nút nằm trong thân bài như web: để trên thanh đầu thì tên bài chỉ còn nửa bề ngang, bị cắt mất phần sau. */}
