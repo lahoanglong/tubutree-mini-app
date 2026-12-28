@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { CampaignPlacement } from '@tubutree/app-core/api/campaign';
 import { OFFERS_BANNER_HINT_KEY, readBannerHint, writeBannerHint, type HomeKindState } from '@tubutree/app-core/home-layout';
 import { Skeleton } from '@/components/mini';
@@ -8,6 +8,8 @@ import { BannerCarousel, WIDE_SLIDE_SIZES } from '@/components/mini/banner-carou
 import { trackWebEvent } from '@/lib/analytics';
 import { browserStorage } from '@/lib/recently-viewed';
 import { useCampaignSlides } from './use-campaign-slides';
+
+const subscribeNothing = () => () => {};
 
 /** Mỗi vị trí banner có gợi ý riêng: dùng chung khoá với Trang chủ thì khung chờ Ưu đãi hiện rồi biến mất khi chỉ Trang chủ có banner. */
 const HINT_KEY: Partial<Record<CampaignPlacement, string>> = { OFFERS_TOP: OFFERS_BANNER_HINT_KEY };
@@ -36,8 +38,8 @@ function BannerFrame() {
 export function CampaignBanner({ placement, kind }: { placement: CampaignPlacement; kind: HomeKindState }) {
   const { slides, loading, loaded } = useCampaignSlides(placement, kind);
   const hintKey = HINT_KEY[placement];
-  // Trang Ưu đãi chỉ dựng ở máy khách (useSearchParams bắt Suspense), nên đọc kho ngay lúc dựng không lệch với HTML server.
-  const [hinted] = useState(() => (hintKey ? readBannerHint(browserStorage(), hintKey) : false));
+  // HTML máy chủ không có kho nên bản máy chủ là "chưa nhớ"; đọc kho ngay lúc dựng thì lệch HTML và React vẽ lại cả trang.
+  const hinted = useSyncExternalStore(subscribeNothing, () => (hintKey ? readBannerHint(browserStorage(), hintKey) : false), () => false);
   const has = slides.length > 0;
   useEffect(() => {
     if (hintKey && loaded && kind !== 'unknown') writeBannerHint(browserStorage(), has, hintKey);
