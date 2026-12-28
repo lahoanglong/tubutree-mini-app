@@ -374,6 +374,7 @@ export default function MatcherFlow() {
       <div data-testid={loadFailure ? 'matcher-load-error' : 'matcher-result-error'}>
         <ErrorState
           variant="inline"
+          title={loadFailure ? undefined : 'Chưa gửi được'}
           message={matcherCopy(loadFailure ? 'error.load' : FAILURE_TEXT[view.kind === 'failed' ? view.reason : 'network'])}
           onRetry={loadFailure ? () => contentQ.refetch() : retry}
         />

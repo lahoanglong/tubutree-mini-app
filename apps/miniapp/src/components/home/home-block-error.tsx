@@ -73,6 +73,7 @@ export function HomeBlockError(props: HomeBlockErrorProps) {
         <Card variant="outline" padding={0}>
           <ErrorState
             variant="inline"
+            title="Một số mục chưa tải được"
             message={getLoadErrorMessage(error)}
             retrying={all.some((e) => e.props.current.retrying)}
             onRetry={() => {

@@ -75,7 +75,7 @@ export function HomeBlockError({ title, error, onRetry, retrying = false }: Home
     if (blocks[0] !== own) return null;
     return (
       <div data-testid="home-block-error" className="py-2">
-        <ErrorState variant="inline" message={homeErrorMessage(error)} onRetry={retryAll} />
+        <ErrorState variant="inline" title="Một số mục chưa tải được" message={homeErrorMessage(error)} onRetry={retryAll} />
       </div>
     );
   }

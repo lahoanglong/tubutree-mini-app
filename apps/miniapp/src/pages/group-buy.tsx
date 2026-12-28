@@ -546,7 +546,7 @@ function GroupCard({
         </>
       ) : !isOpen ? (
         <>
-          <Text variant="body-sm" tone="secondary" style={{ marginTop: 'var(--space-stack-sm)', textAlign: 'center' }}>
+          <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 'var(--space-stack-sm)', textAlign: 'center' }}>
             {label}
           </Text>
           <Button fullWidth onPress={onOpen} style={{ marginTop: 'var(--space-stack-sm)' }}>

@@ -8,7 +8,8 @@ import { collectableCouponsQuery, collectableMineQuery } from '@tubutree/app-cor
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuthPhase } from '../../hooks/use-auth-phase';
 import { useClaimCoupon } from '../../hooks/use-claim-coupon';
-import { useCouponUse } from '../../hooks/use-coupon-use';import { getLoadErrorMessage } from '../../services/api';
+import { useCouponUse } from '../../hooks/use-coupon-use';
+import{ getLoadErrorMessage } from '../../services/api';
 import { coreHttp } from '../../services/core-http';
 import { browserStorage } from '../../utils/browser-storage';
 import { Button } from '../ui/button';

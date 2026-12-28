@@ -231,7 +231,7 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
     body = (
       <div role="alert" data-testid="mini-error">
         {(state.failure ?? 'network') === 'network' || state.failure === 'too_fast' ? (
-          <ErrorState variant="inline" message={view.message} onRetry={act} />
+          <ErrorState variant="inline" title={state.failedStep === 'submit' ? 'Chưa gửi được' : undefined} message={view.message} onRetry={act} />
         ) : (
           view.action !== 'retry' && <EmptyState art="leaf" heading={view.message} ctaLabel={gameCopy(label[view.action])} onCta={act} />
         )}
