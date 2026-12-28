@@ -10,8 +10,8 @@
  *   (`ops/vietnix-vhost-apex.conf.cutover`) phục vụ thẳng từ đĩa `/www/wwwroot/tubutree.com/wp-content/uploads/` để mọi link ảnh sản phẩm/bài chia sẻ cũ giữ 200 OK vĩnh viễn.
  *
  * Quy ước:
- * - Không bao giờ để một URL sản phẩm WordPress rơi vào 404: slug khớp rõ thì sang `/san-pham/<slug mới>`, không khớp rõ thì sang
- *   `/san-pham?q=<từ khoá>` (tìm không dấu của API), sản phẩm đã ngừng hẳn thì sang `/san-pham`.
+ * - Không bao giờ để một URL sản phẩm WordPress rơi vào 404: slug khớp rõ thì sang `/san-pham/<slug mới>`; không còn bán hoặc không chọn được
+ *   một món thì sang `/brand/<thương hiệu>` (được lập chỉ mục, còn `/san-pham?q=` là `noindex`); không có trang thương hiệu thì sang `/san-pham`.
  * - Sản phẩm: `legacy-wp-product-map.json` (sinh bằng `scripts/ops/build-legacy-wp-product-map.mjs` từ tên, thuộc tính, giá trang WooCommerce cũ
  *   và catalog mới) được xét trước; không có dòng ở đó thì dùng `LEGACY_PRODUCT_REDIRECTS` (dòng PDP ở bảng này là cặp người đã duyệt, bản đồ
  *   không bao giờ chứa slug đó; dòng `q()`/`ALL` là đường lui khi bản đồ chưa có cặp tin cậy).
@@ -44,6 +44,7 @@ export type LegacyResolution = { kind: 'redirect'; status: 301; location: string
 const q = (keywords: string): string => `/san-pham?q=${encodeURIComponent(keywords).replace(/%20/g, '+')}`;
 const pdp = (slug: string): string => `/san-pham/${slug}`;
 const ALL = '/san-pham';
+const brand = (slug: string): string => `/brand/${slug}`;
 
 /** Trang thật của WordPress (đường dẫn đã bỏ dấu `/` cuối, chữ thường) -> đích trên web mới. */
 export const LEGACY_PAGE_REDIRECTS: Readonly<Record<string, string>> = {
@@ -116,7 +117,7 @@ const SHOP_PAGINATION = /^\/(?:shop|cua-hang)\/page\/\d+$/;
 export const LEGACY_GONE_PREFIXES: readonly string[] = ['/elements', '/demos', '/blocks', '/featured_item'];
 export const LEGACY_GONE_EXACT: readonly string[] = ['/draf-main-page', '/test', '/locations.kml'];
 
-/** Slug sản phẩm WordPress (đủ 91 trong sitemap 13/11/2026) -> đích. Thêm dòng mới ở đây, `legacy-wp-redirects.spec.ts` kiểm đích còn sống. */
+/** Slug sản phẩm WordPress (91 trong sitemap 13/11/2026, thêm các địa chỉ cũ nhật ký web còn thấy) -> đích. Thêm dòng mới ở đây, `legacy-wp-redirects.spec.ts` kiểm đích còn sống. */
 export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   // Bé Pineboo
   'bot-rua-binh-sua-cho-be-pineboo-500ml': pdp('bot-rua-binh-sua-cho-be-pineboo-500ml-91e8c5'),
@@ -124,9 +125,9 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   'bot-tam-goi-cho-be-pineboo-500ml': pdp('bot-tam-goi-cho-be-pineboo-500ml-47e6e4'),
   'nuoc-giat-huu-co-cho-be-pineboo-500ml': pdp('nuoc-giat-cho-be-pineboo-500ml-3952e8'),
   'xit-tram-cho-be-pineboo-150ml': pdp('xit-tram-cho-be-pineboo-150ml-b70d1d'),
-  'xit-lau-do-choi-pineboo-cho-be-500ml': q('pineboo'),
-  'dung-dich-rua-binh-sua-cho-be-fuwa3e': q('binh sua'),
-  'dung-dich-sat-khuan-do-choi-tre-em-fuwa3e': q('fuwa3e'),
+  'xit-lau-do-choi-pineboo-cho-be-500ml': brand('pineboo'),
+  'dung-dich-rua-binh-sua-cho-be-fuwa3e': brand('fuwa3e'),
+  'dung-dich-sat-khuan-do-choi-tre-em-fuwa3e': brand('fuwa3e'),
 
   // Fuwa3e
   'gel-rua-chen-cho-may': pdp('gel-rua-chen-cho-may-fuwa3e-500ml-f9915e'),
@@ -142,16 +143,43 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   // Tên trang cũ là "Nước rửa chén Fuwa3e 3.8L enzyme sinh học dứa" và giá 385.000đ, trùng chai 3,8L chứ không phải 500ml.
   'nuoc-rua-chen-fuwa3e-sinh-hoc': pdp('nuoc-rua-chen-fuwa3e-3-8l-ef3979'),
   'nuoc-rua-chen-fuwa3e-size-nho': q('nuoc rua chen fuwa3e'),
-  'nuoc-rua-tay-fuwa3e-big-size': q('nuoc rua tay fuwa3e'),
+  // Tên trang cũ không ghi dạng; ảnh trang cũ ghi "dạng gel 3.8L" và giá hai biến thể cũ trùng giá Gel.
+  'nuoc-rua-tay-fuwa3e-big-size': pdp('nuoc-rua-tay-dang-gel-fuwa3e-3-8l-74a392'),
   'nuoc-giat-fuwa3e-10l': q('refill nuoc giat'),
   'nuoc-giat-fuwa3e-500ml-100ml': q('nuoc giat fuwa3e'),
   'nuoc-giat-huu-co-fuwa3e': q('nuoc giat fuwa3e'),
   'nuoc-lau-san-fuwa3e': q('nuoc lau san fuwa3e'),
   'nuoc-lau-san-fuwa3e-10l': q('refill nuoc lau san'),
-  'nuoc-tay-bon-cau-huu-co-fuwa3e': q('bon cau'),
+  'nuoc-tay-bon-cau-huu-co-fuwa3e': pdp('ve-sinh-nha-tam-va-toilet-fuwa3e-500ml-b6da92'),
   'tay-bon-cau-size-lon-10l': pdp('refill-ve-sinh-bon-cau-fuwa3e-10l-9a032c'),
-  'tinh-dau-treo-xe-o-to-thien-nhienfuwa3e': q('o to'),
-  'xit-ve-sinh-noi-that': q('noi that'),
+  'tinh-dau-treo-xe-o-to-thien-nhienfuwa3e': pdp('tinh-dau-treo-xe-fuwa3e-10ml-69f1cd'),
+  'xit-ve-sinh-noi-that': pdp('lau-noi-that-o-to-fuwa3e-300ml-b202d9'),
+
+  // Fuwa3e: địa chỉ cũ ngoài sitemap
+  'tay-bon-cau-fuwa3e': pdp('ve-sinh-nha-tam-va-toilet-fuwa3e-500ml-b6da92'),
+  'can-10l-tiet-kiem-nuoc-tay-bon-cau-nha-tam-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da': pdp('refill-ve-sinh-bon-cau-fuwa3e-10l-9a032c'),
+  'nuoc-ngam-rua-rau-qua-fuwa3e-big-size': pdp('nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l-7ececb'),
+  'nuoc-rua-chen-fuwa3e-big-size': pdp('nuoc-rua-chen-fuwa3e-3-8l-ef3979'),
+  'nuoc-rua-tay-dang-bot-fuwa3e': pdp('nuoc-rua-tay-dang-bot-fuwa3e-300ml-fdf345'),
+  'nuoc-lau-da-nang-fuwa3e-10l-2': pdp('refill-lau-da-nang-fuwa3e-10l-a08433'),
+  'xit-noi-that-o-to-fuwa3e': pdp('lau-noi-that-o-to-fuwa3e-300ml-b202d9'),
+  'nuoc-rua-tay-fuwa3e': brand('fuwa3e'),
+  'nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc': brand('fuwa3e'),
+  'can-10l-tiet-kiem-nuoc-rua-tay-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da': brand('fuwa3e'),
+  'xit-khu-mui-fuwa3e': brand('fuwa3e'),
+  'xit-khu-mui-da-nang': brand('fuwa3e'),
+  'xit-khu-mui-da-nang-thom-phong-fuwa3e': brand('fuwa3e'),
+  'xit-khu-mui-da-nang-bac-ha-huu-co-fuwa3e-10l': brand('fuwa3e'),
+  'xit-khu-mui-bac-ha-huu-co-enzyme-sinh-hoc-dua-fuwa3e-10l': brand('fuwa3e'),
+  'xit-khu-mui-khang-khuan-tinh-dau-tram-fuwa3e': brand('fuwa3e'),
+  'xit-khu-mui-tinh-dau-tram-fuwa3e-10l': brand('fuwa3e'),
+  'xit-tinh-dau-tram-fuwa3e-10l': brand('fuwa3e'),
+  'bo-san-pham-dung-thu-fuwa3e-100ml': brand('fuwa3e'),
+  'combo-2': brand('fuwa3e'),
+  'combo-car-care': brand('fuwa3e'),
+  'combo-don-loc-dau-nam': brand('fuwa3e'),
+  'combo-nha-sach-don-xuan': brand('fuwa3e'),
+  'combo-sach-thom-huong-tet': brand('fuwa3e'),
 
   // PƠ LANG
   'dau-goi-dau-thao-duoc-tu-trai-bo-po-lang': pdp('dau-goi-dau-xa-qua-bo-po-lang-300g-bef378'),
@@ -165,11 +193,11 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   'son-duong-moi-gac-tuoi-po-lang': pdp('son-duong-gac-tuoi-a07-1c1b67'),
   'son-duong-moi-khong-mau-bo-tuoi-po-lang': pdp('son-duong-bo-tuoi-po-lang-a08-b6ae3f'),
   'sua-rua-mat-tao-bot-rau-ma-po-lang': pdp('sua-rua-mat-tao-bot-po-lang-150ml-f15f0c'),
-  'combo-dau-goi-bo-bac-ha-gel-tam': q('po lang'),
-  'dau-gac-nguyen-chat-po-lang-30ml': q('po lang'),
-  'gel-tam-thao-duoc-po-lang-300ml': q('po lang'),
-  'muoi-tam-po-lang-tinh-chat-bo-ca-phe': q('po lang'),
-  'phan-lanh-khu-mui-po-lang-huong-thao': q('po lang'),
+  'combo-dau-goi-bo-bac-ha-gel-tam': brand('p-lang'),
+  'dau-gac-nguyen-chat-po-lang-30ml': brand('p-lang'),
+  'gel-tam-thao-duoc-po-lang-300ml': brand('p-lang'),
+  'muoi-tam-po-lang-tinh-chat-bo-ca-phe': brand('p-lang'),
+  'phan-lanh-khu-mui-po-lang-huong-thao': brand('p-lang'),
 
   // Visante
   'dau-goi-thao-duoc-sam-visante-tri-gau': pdp('dau-goi-thao-duoc-sam-visante-tri-gau-giam-bet-dau-500ml-cho-toc-gau-bet-dau-chiet-xuat-sam-29bafc'),
@@ -179,9 +207,10 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   'tay-te-bao-chet-da-dau-thao-duoc-visante': pdp('tay-te-bao-chet-da-dau-thao-duoc-visante-lam-sach-nhe-nhang-150g-4500ef'),
   'xit-duong-toc-thao-duoc-visante': pdp('xit-duong-toc-visante-thao-duoc-chiet-xuat-sam-ngan-rung-toc-100ml-010849'),
   'dau-goi-thao-duoc-chiet-xuat-sam-visante': q('visante'),
-  'sua-tam-goi-ngua-rom-say-cho-be-sam-visante': q('visante'),
-  'sua-tam-ngua-mun-tu-sam-visante': q('visante'),
-  'tam-goi-3in1-cho-nam-tu-sam-visante': q('visante'),
+  'sua-tam-goi-ngua-rom-say-cho-be-sam-visante': pdp('sua-tam-goi-cho-be-visante-250ml-ae159d'),
+  // Trang cũ là chai 400ml; bản "ngừa mụn" hiện chỉ có 50ml và đang hết hàng.
+  'sua-tam-ngua-mun-tu-sam-visante': pdp('sua-tam-visante-chiet-xuat-sam-400ml-2f0149'),
+  'tam-goi-3in1-cho-nam-tu-sam-visante': pdp('tam-goi-3-trong-1-cho-nam-visante-300ml-ce4fbc'),
 
   // Hector, Anbinest
   'dong-trung-ha-thao-hector-lite': pdp('nuoc-dong-trung-ha-thao-hector-lite-thanh-loc-co-the-70ml-x-10-chai-dieu-hoa-duong-huyet-db096e'),
@@ -206,7 +235,7 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   'nuoc-tuong-mat-hoa-dua-organic-sokfarm': q('nuoc tuong mat hoa dua'),
   'nuoc-tuong-mat-hoa-dua-organic-sokfarm-1l': q('nuoc tuong mat hoa dua'),
   'nuoc-tuong-mat-hoa-dua-organic-sokfarm-5l': q('nuoc tuong mat hoa dua'),
-  'giam-mat-hoa-dua-huu-co-sokfarm-256ml': q('sokfarm'),
+  'giam-mat-hoa-dua-huu-co-sokfarm-256ml': pdp('giam-mat-hoa-dua-sokfarm-265ml-fd43c6'),
 
   // BH.NONG
   'granola-mix-trai-cay-say-bh-nong': pdp('granola-mix-trai-cay-say-bh-nong-lon-450g-1f07d6'),
@@ -215,8 +244,8 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   'sua-hat-gao-lut-nay-mam-thuan-chay-bh-nong': pdp('sua-hat-gao-lut-nay-mam-bh-nong-khong-duong-400g-gom-18-loai-hat-thuan-chay-d149a9'),
   'thanh-gao-lut-rong-bien-an-vat-bh-nong-180g': pdp('thanh-gao-lut-rong-bien-bh-nong-180g-da009b'),
   'tra-gao-lut-ray-bh-nong': pdp('tra-gao-lut-ray-dau-den-bh-nong-500g-0d8278'),
-  'banh-mam-gao-lut-bh-nong': q('banh mam'),
-  'tra-gao-lut-dong-trung-bh-nong': q('tra gao lut'),
+  'banh-mam-gao-lut-bh-nong': brand('bhnong'),
+  'tra-gao-lut-dong-trung-bh-nong': brand('bhnong'),
 
   // Cà phê, socola
   'ca-phe-muoi-csea': pdp('ca-phe-muoi-c-sea-dam-da-thom-beo-chuan-gu-hue-hop-16g-x-10-goi-a50737'),
