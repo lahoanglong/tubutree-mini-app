@@ -252,7 +252,7 @@ function judgeAlone(a: HealthInput, index: ReturnType<typeof keywordIndex>, t: H
   if (!shown && untouched && a.views >= t.minViews)
     return single('NOT_ENOUGH_DATA', 'TAPS_UNMEASURED', `${num(a.views)} lượt xem nhưng chưa đo đủ kỳ lượt bấm sản phẩm. Chưa đủ để kết luận.`);
   if (o.suggestTitle && !shown && a.views < t.minViews && a.orders === 0)
-    return single('REFRESH', 'LOW_VIEWS', `Đã ${num(a.unchangedDays)} ngày mà mới có ${num(a.views)} lượt xem. Nên đổi tiêu đề.`);
+    return single('REFRESH', 'LOW_VIEWS', `${milestoneOf(a.unchangedDays) ?? MIN_DAYS} ngày qua chỉ có ${num(a.views)} lượt xem. Nên đổi tiêu đề.`);
   if (!shown && a.views < t.minViews && a.orders === 0)
     return single('NOT_ENOUGH_DATA', 'LOW_TRAFFIC', `Mới có ${num(a.views)} lượt xem${g ? `, Google hiện ${num(g.impressions)} lần` : ', chưa có dữ liệu Google'}. Chưa đủ để kết luận.`);
 

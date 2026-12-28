@@ -1,6 +1,7 @@
 import { articleQualityReport, type ArticleQualityInput } from '@tubutree/shared-types';
 import { AnthropicCallError } from '../ai-advisor/anthropic.client';
 import { BRIEF, goodReply, KEYWORD } from './article-autopilot.fixtures';
+import { buildDraftPrompt, DRAFT_MAX_TOKENS, worstCallCost } from './article-autopilot.rules';
 import { ArticleAutopilotService } from './article-autopilot.service';
 
 /** Luật chính của việc tự soạn bài trên Prisma giả giữ dữ liệu trong bộ nhớ. Khoá, đồng thời và lịch đăng thật nằm ở `test/integration-race/article-autopilot.race-spec.ts`. */
@@ -109,6 +110,17 @@ describe('ArticleAutopilotService', () => {
       expect(t.complete).not.toHaveBeenCalled();
       expect(t.notify.mock.calls[0]![2]).toMatchObject({ summary: expect.stringContaining(text) });
     }
+  });
+
+  it('hết trần trước lượt sửa: dừng vì tiền, ý tưởng không bị coi là hỏng', async () => {
+    // Đủ giữ chỗ cho bản đầu, không đủ cho bản sửa sau khi bản đầu đã tốn 0,046 USD.
+    const first = worstCallCost('claude-sonnet-5-5', buildDraftPrompt(BRIEF), DRAFT_MAX_TOKENS) / 1e6;
+    const t = setup({ config: { 'articles.auto_draft_monthly_budget_usd': first + 0.02 } });
+    t.complete.mockImplementation(t.reply(BAD));
+    expect(await t.svc.run(NOW)).toEqual({ created: 0, stop: 'BUDGET' });
+    expect(t.complete).toHaveBeenCalledTimes(1);
+    expect(t.runs[0]).toMatchObject({ status: 'FAILED', costMicroUsd: 46_000 });
+    expect(t.articles).toEqual([]);
   });
 
   it('ý tưởng bị bỏ trong lúc AI viết: không lưu bài đó, không tính là đã soạn, chuyển ý tưởng kế', async () => {

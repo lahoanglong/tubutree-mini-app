@@ -44,7 +44,7 @@ const HEALTH = {
   items: [
     {
       id: 'a2', slug: 'nam-moc', title: 'Nấm mốc trong nhà', ageDays: 40, unchangedDays: 40, milestone: 28, windowDays: 28, views: 7, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0,
-      google: { impressions: 40, clicks: 1 }, verdict: 'REFRESH', reasons: [{ code: 'LOW_VIEWS', text: 'Đã 40 ngày mà mới có 7 lượt xem. Nên đổi tiêu đề.' }], mergeInto: null,
+      google: { impressions: 40, clicks: 1 }, verdict: 'REFRESH', reasons: [{ code: 'LOW_VIEWS', text: '28 ngày qua chỉ có 7 lượt xem. Nên đổi tiêu đề.' }], mergeInto: null,
     },
   ],
 };
@@ -74,7 +74,7 @@ test('390px: đọc giờ lên và điều cần xem rồi Duyệt, bài vào l�
   const approve = block.getByRole('button', { name: /^Duyệt bài Làm sạch bếp/ });
   expect((await approve.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await approve.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText('08:00 T3 01/01');
   await expect(dialog).toContainText('Có chữ "an toàn".');
   expect(sent).toBeNull();
@@ -97,7 +97,7 @@ for (const width of SHOTS ? [390, 1440] : [])
       await page.screenshot({ path: `${SHOTS}/${name}-lich-dang.png` });
       if (on) {
         await page.getByRole('button', { name: /^Duyệt bài Làm sạch bếp/ }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page.getByRole('alertdialog')).toBeVisible();
         await page.screenshot({ path: `${SHOTS}/${name}-hoi-duyet.png` });
         await page.keyboard.press('Escape');
       }

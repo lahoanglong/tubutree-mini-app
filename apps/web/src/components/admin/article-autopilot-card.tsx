@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { dowLabel, isoToVnHHMM, shortDayLabel, vnDateKey } from '@/lib/week';
 import { useConfirm } from '@/components/admin/confirm-dialog';
@@ -67,7 +68,7 @@ function WaitingRow({ a, canApprove, onOpen }: { a: AutopilotItem; canApprove: b
       <div className="flex items-start gap-3">
         {a.coverImage && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={a.coverImage} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-control object-cover" />
+          <img src={a.coverImage} alt="" loading="lazy" onError={hideBrokenImage} className="h-14 w-14 shrink-0 rounded-control object-cover" />
         )}
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-medium text-stone-900">{a.title}</p>

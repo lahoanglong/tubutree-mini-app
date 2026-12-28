@@ -14,7 +14,7 @@ import { ArticleHealthService } from '../articles/article-health.service';
 import { ArticleQualityService } from '../articles/article-quality.service';
 import { ARTICLE_SEO_SCHEMA } from '../articles/article-seo-prompt';
 import { ARTICLE_BYLINE_DEFAULT } from '../articles/dto/article.dto';
-import { publicArticleWhere } from '../articles/public-article';
+import { approvedArticleWhere, publicArticleWhere } from '../articles/public-article';
 import { MINIAPP_RESTRICTED_PRODUCT_WHERE } from '../catalog/miniapp-restricted';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -243,8 +243,10 @@ export class ArticleAutopilotService {
         const prompt = buildDraftPrompt(brief, fix);
         const held = await this.reserve(runId, { kind: 'DRAFT', weekKey, ideaId: idea.id }, spent + worstCallCost(model, prompt, DRAFT_MAX_TOKENS), now);
         if (!held) {
-          if (!runId) return 'BUDGET';
-          break;
+          if (best) break;
+          // Chưa được sửa lần nào thì chưa thể nói ý tưởng này hỏng: FAILED không bắt nó nghỉ như REJECTED.
+          if (runId) await this.finish(runId, 'FAILED', spent, 'Hết trần tiền trước lượt sửa.');
+          return 'BUDGET';
         }
         runId = held;
         const answer = await this.ask(prompt, DRAFT_MAX_TOKENS, DRAFT_TIMEOUT_MS, ARTICLE_SEO_SCHEMA);
@@ -319,10 +321,10 @@ export class ArticleAutopilotService {
       const text = await this.client.complete(prompt.system, prompt.user, maxTokens, timeoutMs, { jsonSchema, onUsage: (u) => (cost = costMicroUsd(model, u)) });
       return { text, cost: cost ?? worstCallCost(model, prompt, maxTokens), problem: null };
     } catch (e) {
-      const kind = e instanceof AnthropicCallError ? e.kind : 'error';
+      const call = e instanceof AnthropicCallError ? e : null;
       // Claude trả mã lỗi HTTP thì không tính tiền. Hết giờ hay đứt mạng thì không biết: tính mức cao nhất.
-      const refused = e instanceof AnthropicCallError && /^Claude \d{3} /.test(e.message);
-      const problem = kind === 'busy' ? 'AI đang bận.' : kind === 'timeout' ? 'AI trả lời quá lâu.' : refused ? `AI từ chối (${(e as Error).message}).` : 'AI không trả lời được.';
+      const refused = call !== null && /^Claude \d{3} /.test(call.message);
+      const problem = call?.kind === 'busy' ? 'AI đang bận.' : call?.kind === 'timeout' ? 'AI trả lời quá lâu.' : call && refused ? `AI từ chối (${call.message}).` : 'AI không trả lời được.';
       return { text: null, cost: cost ?? (refused ? 0 : worstCallCost(model, prompt, maxTokens)), problem };
     }
   }
@@ -366,7 +368,7 @@ export class ArticleAutopilotService {
     if (ids.length === 0) return [];
     const [articles, live] = await Promise.all([
       this.prisma.article.findMany({ where: { id: { in: [...ids] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-      this.prisma.article.findMany({ where: { status: 'PUBLISHED', publishedAt: { gt: now } }, select: { publishedAt: true } }),
+      this.prisma.article.findMany({ where: { ...approvedArticleWhere, publishedAt: { gt: now } }, select: { publishedAt: true } }),
     ]);
     const products = await this.prisma.product.findMany({ where: { id: { in: articles.flatMap((a) => a.productIds) } }, select: { id: true, name: true } });
     const slots = nextSlots(new Set(live.map((a) => vnDateKey(a.publishedAt!))), articles.length, now);

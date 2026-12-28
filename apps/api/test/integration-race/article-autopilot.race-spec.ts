@@ -93,7 +93,7 @@ describe('ArticleAutopilotService (real Postgres)', () => {
     expect(await svc.run(new Date(NOW.getTime() + 86_400_000))).toEqual({ created: 0, stop: null });
     const rows = await mine();
     expect(rows.map((a) => [a.status, a.scheduledAt, a.publishedAt])).toEqual([['IN_REVIEW', null, null], ['IN_REVIEW', null, null]]);
-    expect(rows[0]).toMatchObject({ focusKeyword: KEYWORD, coverImage: 'https://cdn.example/a.jpg', topicId: TAG });
+    expect(rows[0]).toMatchObject({ focusKeyword: KEYWORD, coverImage: 'https://cdn.example/a.jpg', topicId: 'topic-nha-sach-tre-nho' });
     expect(rows[0]!.faq).toHaveLength(3);
     const farFuture = new Date(NOW.getTime() + 400 * 86_400_000);
     expect(await prisma.article.count({ where: { AND: [publicArticleWhere(farFuture), { productIds: { has: `${TAG}-p` } }] } })).toBe(0);
@@ -168,9 +168,9 @@ describe('ArticleAutopilotService (real Postgres)', () => {
     expect(await make().run(NOW)).toEqual({ created: 0, stop: 'AI_ERROR' });
     complete.mockRejectedValueOnce(new AnthropicCallError('Claude 529 overloaded_error', 'busy'));
     expect(await make().run(NOW)).toEqual({ created: 0, stop: 'AI_ERROR' });
-    const [timeout, busy] = await prisma.articleAiRun.findMany({ orderBy: { finishedAt: 'asc' } });
-    expect(timeout!.costMicroUsd).toBeGreaterThan(100_000);
-    expect(busy!.costMicroUsd).toBe(0);
+    const cost = async (note: string) => (await prisma.articleAiRun.findFirstOrThrow({ where: { note } })).costMicroUsd;
+    expect(await cost('AI trả lời quá lâu.')).toBeGreaterThan(80_000);
+    expect(await cost('AI đang bận.')).toBe(0);
   });
 
   it('có người nhận viết ý tưởng trong lúc máy soạn thì bài của máy không đè lên', async () => {

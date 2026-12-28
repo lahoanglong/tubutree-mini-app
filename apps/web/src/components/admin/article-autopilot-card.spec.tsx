@@ -116,4 +116,20 @@ describe('ArticleTitleHelp', () => {
     await flush();
     expect(mocks.save).toHaveBeenCalledWith('b1', 'Tiêu đề B', 'moc');
   });
+
+  it('lưu hỏng thì báo lỗi và hỏi lại được, không kẹt với mốc cũ', async () => {
+    mocks.suggest.mockResolvedValue({ titles: ['Tiêu đề A'], updatedAt: 'moc' });
+    mocks.save.mockRejectedValue(new Error('hỏng'));
+    mounted = render(<ArticleTitleHelp articleId="b1" title="Bài cũ" />, newTestClient());
+    const c = mounted.container;
+    click(byText(c, 'button', 'Gợi ý tiêu đề'));
+    await flush();
+    click(byText(c, 'button', 'Dùng'));
+    await flush();
+    expect(c.querySelector('[role="alert"]')).not.toBeNull();
+    click(byText(c, 'button', 'Gợi ý tiêu đề'));
+    await flush();
+    expect(mocks.suggest).toHaveBeenCalledTimes(2);
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
 });

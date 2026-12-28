@@ -256,7 +256,9 @@ describe('gợi ý đổi tiêu đề khi ít người xem (cờ tự soạn bà
     judgeArticles([{ ...base, google: null, ...views(3), ...NO_TOUCH, ...patch }], T, { suggestTitle }).get('a')!;
 
   it('đủ 28 ngày mà ít lượt xem thì đề xuất làm mới; cờ tắt thì giữ như cũ', () => {
-    expect(verdict({ ageDays: 28, unchangedDays: 28 }, true)).toMatchObject({ verdict: 'REFRESH', reasons: [{ code: 'LOW_VIEWS', text: 'Đã 28 ngày mà mới có 3 lượt xem. Nên đổi tiêu đề.' }] });
+    expect(verdict({ ageDays: 28, unchangedDays: 28 }, true)).toMatchObject({ verdict: 'REFRESH', reasons: [{ code: 'LOW_VIEWS', text: '28 ngày qua chỉ có 3 lượt xem. Nên đổi tiêu đề.' }] });
+    // Bài 50 ngày chỉ đếm 28 ngày gần nhất.
+    expect(verdict({ ageDays: 50, unchangedDays: 50 }, true).reasons[0]!.text).toContain('28 ngày qua chỉ có 3 lượt xem');
     expect(verdict({ ageDays: 28, unchangedDays: 28 }).verdict).toBe('NOT_ENOUGH_DATA');
   });
 
