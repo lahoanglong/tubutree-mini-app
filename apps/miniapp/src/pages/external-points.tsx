@@ -29,6 +29,7 @@ import { MARKETPLACE_SCAN_COPY, claimProgressSteps, marketplaceScanSteps, scanGu
 import {
   DEAD_CLAIM_STATES,
   PHONE_CONFIRM_COPY,
+  claimChannelLabel,
   claimDetail as claimDetailOf,
   claimResultDetail,
   retryDoneView,
@@ -402,7 +403,7 @@ export function ClaimList() {
                 <Card variant="raised" padding={12} style={retryable ? { minHeight: ROW_MIN_HEIGHT } : undefined} onPress={retryable ? () => open({ claimId: item.id }, item.channel, item.maskedCode) : undefined}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                     <div style={{ minWidth: 0 }}>
-                      <Text variant="label" as="div">{item.channel ?? t.channelFallback}</Text>
+                      <Text variant="label" as="div">{claimChannelLabel(item.channel)}</Text>
                       <Text variant="caption" tone="tertiary" as="div">{item.maskedCode}</Text>
                     </div>
                     <Badge tone={view.tone}>{view.label}</Badge>
