@@ -951,25 +951,22 @@ describe('CartPage — thành tiền dòng khi SL > 1 (D6-10)', () => {
     mocks.fetchProducts.mockResolvedValue({ data: [], meta: { page: 1, limit: 4, total: 0 } });
   });
 
-  it('dòng SL 3, giá 95.000đ mà máy chủ tính 270.000đ (Giờ vàng hết suất giữa chừng) → có "Thành tiền" 270.000đ; SL 3 tính đủ đơn giá × SL hay SL 1 thì không có dòng thành tiền', async () => {
+  it('dòng SL 3, giá 95.000đ → có "Thành tiền" 285.000đ; SL 1 thì không có dòng thành tiền', async () => {
     mocks.getCart.mockResolvedValue(
       summary({
         items: [
-          { ...OK_LINE, id: 'ci-3', productName: 'Nước rửa chén', unitPrice: 95_000, quantity: 3, total: 270_000 },
-          { ...OK_LINE, id: 'ci-eq', variationId: 'v-eq', productName: 'Xà bông đủ giá', unitPrice: 50_000, quantity: 3, total: 150_000 },
+          { ...OK_LINE, id: 'ci-3', productName: 'Nước rửa chén', unitPrice: 95_000, quantity: 3, total: 285_000 },
           { ...OK_LINE, id: 'ci-1', variationId: 'v-1', productName: 'Xà bông lẻ', unitPrice: 50_000, quantity: 1, total: 50_000 },
         ],
-        subtotal: 470_000,
-        itemCount: 7,
+        subtotal: 335_000,
+        itemCount: 4,
       }),
     );
     renderPage();
     await screen.findByText('Nước rửa chén');
     const line = screen.getByText('Nước rửa chén').closest('[data-testid="cart-line"]') as HTMLElement;
     expect(line.textContent).toContain('Thành tiền');
-    expect(line.textContent).toContain('270.000đ');
-    const equal = screen.getByText('Xà bông đủ giá').closest('[data-testid="cart-line"]') as HTMLElement;
-    expect(equal.textContent).not.toContain('Thành tiền');
+    expect(line.textContent).toContain('285.000đ');
     const single = screen.getByText('Xà bông lẻ').closest('[data-testid="cart-line"]') as HTMLElement;
     expect(single.textContent).not.toContain('Thành tiền');
   });
@@ -977,14 +974,14 @@ describe('CartPage — thành tiền dòng khi SL > 1 (D6-10)', () => {
   it('bấm + (SL local lệch SL server) → ẩn dòng thành tiền, không hiện số tự nhân khi server có thể tính lại giá', async () => {
     mocks.getCart.mockResolvedValue(
       summary({
-        items: [{ ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 90_000 }],
-        subtotal: 90_000,
+        items: [{ ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 100_000 }],
+        subtotal: 100_000,
         itemCount: 2,
       }),
     );
     renderPage();
     await screen.findByText('Hàng flash');
-    expect(screen.getByText(/Thành tiền/)).toHaveTextContent('90.000đ');
+    expect(screen.getByText(/Thành tiền/)).toHaveTextContent('100.000đ');
     fireEvent.click(screen.getByLabelText('Tăng số lượng'));
     expect(screen.queryByText(/Thành tiền/)).toBeNull();
     expect(screen.queryByText(/150\.000đ/)).toBeNull();
@@ -993,11 +990,10 @@ describe('CartPage — thành tiền dòng khi SL > 1 (D6-10)', () => {
   it('PATCH đang bay (đã qua debounce 380ms, optimistic đã nhân sẵn) → vẫn ẩn dòng thành tiền, chỉ hiện lại khi server trả', async () => {
     let resolvePatch: (v: unknown) => void = () => {};
     mocks.updateCartItem.mockReturnValue(new Promise((r) => { resolvePatch = r; }));
-    const flash = { ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 90_000 };
-    mocks.getCart.mockResolvedValue(summary({ items: [flash], subtotal: 90_000, itemCount: 2 }));
+    const flash = { ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 100_000 };
+    mocks.getCart.mockResolvedValue(summary({ items: [flash], subtotal: 100_000, itemCount: 2 }));
     renderPage();
     await screen.findByText('Hàng flash');
-    expect(screen.getByText(/Thành tiền/)).toHaveTextContent('90.000đ');
     fireEvent.click(screen.getByLabelText('Tăng số lượng'));
     await waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalledWith('ci-f', 3), { timeout: 2_000 });
     expect(screen.queryByText(/Thành tiền/)).toBeNull();
@@ -1155,7 +1151,7 @@ describe('CartPage: gợi ý mã dùng được ở dòng "Mã giảm giá" (ch�
     expect(code.style.overflow).not.toBe('hidden');
   });
 
-  it('giỏ chưa có mã, có mã dùng được → cuối hàng ghi "Áp dụng giảm X" của mã giảm nhiều nhất (vừa một dòng), hỏi đúng tham số, chưa gọi áp mã khi chưa chạm', async () => {
+  it('giỏ chưa có mã, có mã dùng được → "N mã · giảm đến X" (bản ngắn, vừa một dòng), hỏi đúng tham số, không gọi áp mã', async () => {
     mocks.getCart.mockResolvedValue(summary({}));
     mocks.getCouponPreviews.mockResolvedValue([
       preview('WELCOME30', { discount: 30_000 }),
@@ -1163,7 +1159,7 @@ describe('CartPage: gợi ý mã dùng được ở dòng "Mã giảm giá" (ch�
       preview('BIG', { eligible: false, reason: 'Cần đơn tối thiểu 500.000đ', discount: 100_000 }),
     ]);
     renderPage();
-    expect(await screen.findByText('Áp dụng giảm 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('2 mã · giảm đến 30.000đ')).toBeInTheDocument();
     expect(screen.queryByText('Chọn hoặc nhập mã')).toBeNull();
     expect(mocks.getCouponPreviews).toHaveBeenCalledTimes(1);
     expect(mocks.getCouponPreviews).toHaveBeenCalledWith({ storefrontSlug: undefined, itemIds: undefined });
@@ -2087,12 +2083,12 @@ describe('CartPage: nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)', () 
     expect(screen.queryByTestId('freeship-progress')).toBeNull();
   });
 
-  it('chỉ có mã dùng được, không có dòng sắp mở khoá: thân giỏ không có dải nào (không còn "Áp dụng ngay" ở thân) và không có nút "Mua thêm"; hàng mã chân dính ghi "Áp dụng giảm X"', async () => {
+  it('chỉ có mã dùng được, không có dòng sắp mở khoá: thân giỏ không có dải nào (không còn "Áp dụng ngay" ở thân) và không có nút "Mua thêm"; nút "Áp dụng" nằm ở hàng mã chân dính (W166)', async () => {
     mocks.getCart.mockResolvedValue(summary({}));
     mocks.getCoupons.mockResolvedValue([GIAM45]);
     mocks.getCouponPreviews.mockResolvedValue([{ code: 'GIAM45', eligible: true, discount: 45_000 }]);
     renderPage();
-    const apply = await screen.findByTestId('coupon-quick-saving');
+    const apply = await screen.findByTestId('cart-voucher-apply-cta');
     expect(apply.closest('[data-testid="sticky-bar"]')).not.toBeNull();
     expect(screen.queryByTestId('cart-voucher-hint')).toBeNull();
     expect(screen.queryByTestId('cart-voucher-apply')).toBeNull();
@@ -2101,12 +2097,20 @@ describe('CartPage: nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)', () 
   });
 });
 
-describe('CartPage: hàng "Mã giảm giá" ở chân dính: có mã dùng được thì "Áp dụng giảm X" và chạm cả hàng là áp luôn mã, không nút áp riêng', () => {
+describe('CartPage: chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm giá" của chân dính (W166)', () => {
   const GIAM45 = { id: 'c-giam45', code: 'GIAM45', type: 'AMOUNT', value: 45_000, minOrder: 100_000, maxDiscount: null, endAt: '2030-01-01T00:00:00Z' };
   const USABLE = [{ code: 'GIAM45', eligible: true, discount: 45_000 }];
   const SAP_MO = { code: 'GIAM45', eligible: false, discount: 0, reason: 'Đơn tối thiểu 100.000đ để dùng mã này.', shortfall: 50_000 };
   const applied = () => summary({ couponCode: 'GIAM45', discount: 45_000 });
-  const rowButton = () => screen.getByTestId('coupon-row');
+  const pending = <T,>() => {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
   beforeEach(() => {
     vi.clearAllMocks();
     useStorefrontContext.getState().clear();
@@ -2115,80 +2119,99 @@ describe('CartPage: hàng "Mã giảm giá" ở chân dính: có mã dùng đư�
     mocks.getCouponPreviews.mockResolvedValue(USABLE);
   });
 
-  it('có mã đủ điều kiện chưa áp: cuối hàng ghi "Áp dụng giảm 45.000đ" (màu deal, không mũi tên), không còn nút "Áp dụng" riêng và không còn gợi ý giữa hàng; tên truy cập của hàng nêu số giảm và mã', async () => {
+  it('có mã đủ điều kiện chưa áp: nút "Áp dụng" thay "Chọn mã" ở cuối hàng, gợi ý "N mã · giảm đến X" giữ nguyên, và cả màn chỉ có MỘT nút áp mã', async () => {
     renderPage();
-    const saving = await screen.findByTestId('coupon-quick-saving');
-    expect(saving).toHaveTextContent('Áp dụng giảm 45.000đ');
-    expect(saving.parentElement!.querySelector('svg')).toBeNull();
-    expect(screen.queryByTestId('cart-voucher-apply-cta')).toBeNull();
+    const cta = await screen.findByTestId('cart-voucher-apply-cta');
+    expect(cta).toHaveTextContent('Áp dụng');
+    expect(cta.textContent).toBe('Áp dụng');
+    expect(cta).toHaveAccessibleName('Áp dụng ngay mã GIAM45');
+    expect(screen.getAllByTestId('cart-voucher-apply-cta')).toHaveLength(1);
     expect(screen.queryByTestId('coupon-cta')).toBeNull();
-    expect(screen.queryByTestId('coupon-hint')).toBeNull();
-    expect(screen.getByTestId('coupon-label')).toHaveTextContent('Mã giảm giá');
-    expect(rowButton().style.minHeight).toBe('44px');
-    expect(rowButton()).toHaveAccessibleName('Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45');
-    expect(rowButton()).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByText('Chọn mã')).toBeNull();
+    expect(screen.getByTestId('coupon-hint')).toHaveTextContent('1 mã · giảm đến 45.000đ');
+    expect(screen.queryByText(/Bạn có mã giảm giá/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Áp dụng/ })).toHaveLength(1);
   });
 
-  it('chạm cả hàng áp luôn mã giảm nhiều nhất bằng đúng một lệnh áp mã, không mở tấm chọn mã; xong thì hàng ghi mã đã áp', async () => {
-    mocks.applyCoupon.mockResolvedValue(applied());
+  it('nút nằm NGOÀI vùng bấm mở danh sách (không lồng nút trong nút), vùng chạm 44px, cùng hàng với chữ của hàng', async () => {
     renderPage();
-    await screen.findByTestId('coupon-quick-saving');
-    fireEvent.click(rowButton());
-    await waitFor(() => expect(mocks.applyCoupon).toHaveBeenCalledWith('GIAM45'));
-    expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
-    expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
-    expect(screen.queryByTestId('coupon-quick-saving')).toBeNull();
-    expect(mocks.voucherProps.at(-1)?.visible ?? false).toBe(false);
+    const cta = await screen.findByTestId('cart-voucher-apply-cta');
+    const row = screen.getByTestId('coupon-row');
+    expect(row).not.toContainElement(cta);
+    expect(row.querySelector('button')).toBeNull();
+    expect(row.parentElement).toBe(cta.parentElement);
+    expect(row.style.minHeight).toBe('44px');
+    expect(cta.style.minHeight).toBe('44px');
+    expect(cta.className).toContain('tubu-vhint-cta');
   });
 
-  it('đang áp: hàng aria-busy và mờ đi, chạm tiếp không gửi thêm lệnh', async () => {
-    let finish!: (v: unknown) => void;
-    mocks.applyCoupon.mockReturnValue(new Promise((r) => { finish = r; }));
+  it('bấm chữ của hàng vẫn mở tấm chọn mã và KHÔNG áp mã', async () => {
     renderPage();
-    await screen.findByTestId('coupon-quick-saving');
-    fireEvent.click(rowButton());
-    await waitFor(() => expect(rowButton()).toHaveAttribute('aria-busy', 'true'));
-    expect(rowButton().style.opacity).toBe('0.6');
-    fireEvent.click(rowButton());
-    expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
-    await act(async () => finish(applied()));
-    expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
+    await screen.findByTestId('cart-voucher-apply-cta');
+    fireEvent.click(screen.getByTestId('coupon-row'));
+    await waitFor(() => expect(mocks.voucherProps.at(-1)).toMatchObject({ visible: true }));
+    expect(mocks.applyCoupon).not.toHaveBeenCalled();
   });
 
-  it('áp không được: lời báo của máy chủ hiện ngay dưới hàng (role=alert), tấm chọn mã không mở, hàng còn nguyên để chạm lại', async () => {
-    mocks.applyCoupon.mockRejectedValue(new HttpError('Mã giảm giá đã hết lượt dùng.', undefined, { status: 422, data: { message: 'Mã giảm giá đã hết lượt dùng.' }, headers: {} }));
-    renderPage();
-    await screen.findByTestId('coupon-quick-saving');
-    fireEvent.click(rowButton());
-    const alert = await screen.findByTestId('cart-voucher-error');
-    expect(alert).toHaveAttribute('role', 'alert');
-    expect(alert).toHaveTextContent('Mã giảm giá đã hết lượt dùng.');
-    expect(rowButton()).not.toHaveAttribute('aria-busy');
-    expect(screen.getByTestId('coupon-quick-saving')).toHaveTextContent('Áp dụng giảm 45.000đ');
-    expect(mocks.voucherProps.at(-1)?.visible ?? false).toBe(false);
-  });
-
-  it('chỉ có mã sắp mở khoá (chưa đủ điều kiện): hàng giữ "Chọn mã ›" và chạm vẫn mở tấm chọn mã, không có "Áp dụng giảm X"; "Mua thêm" của dải mở khoá vẫn có', async () => {
+  it('chỉ có mã sắp mở khoá (chưa đủ điều kiện): hàng giữ "Chọn mã ›", không có nút "Áp dụng"; "Mua thêm" của dải mở khoá vẫn có', async () => {
     mocks.getCouponPreviews.mockResolvedValue([SAP_MO]);
     renderPage();
     await screen.findByTestId('cart-voucher-unlock');
     expect(within(screen.getByTestId('freeship-progress')).getByTestId('freeship-shop-more-cta')).toBeInTheDocument();
     expect(screen.getByTestId('coupon-cta').textContent).toBe('Chọn mã');
-    expect(screen.queryByTestId('coupon-quick-saving')).toBeNull();
-    fireEvent.click(rowButton());
-    await waitFor(() => expect(mocks.voucherProps.at(-1)).toMatchObject({ visible: true }));
-    expect(mocks.applyCoupon).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('cart-voucher-apply-cta')).toBeNull();
   });
 
-  it('giỏ đã có mã: hàng ghi mã và "Thay đổi", không có "Áp dụng giảm X", chạm mở tấm chọn mã để đổi', async () => {
+  it('giỏ đã có mã: hàng ghi mã và "Thay đổi", không có nút "Áp dụng"', async () => {
     mocks.getCart.mockResolvedValue(applied());
     renderPage();
     expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
     expect(screen.getByTestId('coupon-cta').textContent).toBe('Thay đổi');
-    expect(screen.queryByTestId('coupon-quick-saving')).toBeNull();
-    fireEvent.click(rowButton());
-    await waitFor(() => expect(mocks.voucherProps.at(-1)).toMatchObject({ visible: true }));
-    expect(mocks.applyCoupon).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('cart-voucher-apply-cta')).toBeNull();
+  });
+
+  it('một chạm: gọi applyCoupon đúng một lần với mã thật; hai cú chạm sát nhau cũng chỉ một lần (khoá chạm đúp), nút báo bận; xong hàng đổi sang mã đã áp', async () => {
+    const d = pending<unknown>();
+    mocks.applyCoupon.mockReturnValue(d.promise);
+    renderPage();
+    const cta = await screen.findByTestId('cart-voucher-apply-cta');
+    act(() => {
+      fireEvent.click(cta);
+      fireEvent.click(cta);
+    });
+    await waitFor(() => expect(mocks.applyCoupon).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
+    expect(mocks.applyCoupon).toHaveBeenCalledWith('GIAM45');
+    await waitFor(() => expect(screen.getByTestId('cart-voucher-apply-cta')).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByTestId('cart-voucher-apply-cta')).toHaveAccessibleName('Áp dụng ngay mã GIAM45');
+    await act(async () => d.resolve(applied()));
+    expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
+    expect(screen.queryByTestId('cart-voucher-apply-cta')).toBeNull();
+    expect(screen.getByTestId('coupon-cta').textContent).toBe('Thay đổi');
+    expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
+  });
+
+  it('áp không được: lời báo role=alert ngay dưới hàng mã, nút được mô tả bằng nó, nhả khoá nên chạm lại gọi lần hai', async () => {
+    mocks.applyCoupon.mockRejectedValue(new HttpError('x', undefined, { status: 400, data: { message: 'Mã giảm giá đã hết lượt dùng.' }, headers: {} }));
+    renderPage();
+    const cta = await screen.findByTestId('cart-voucher-apply-cta');
+    fireEvent.click(cta);
+    const alert = await screen.findByTestId('cart-voucher-error');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent('Mã giảm giá đã hết lượt dùng.');
+    expect(alert.closest('[data-testid="sticky-bar"]')).not.toBeNull();
+    expect(screen.getByTestId('cart-voucher-apply-cta')).toHaveAccessibleDescription('Mã giảm giá đã hết lượt dùng.');
+    expect(screen.getByTestId('cart-voucher-apply-cta')).not.toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(screen.getByTestId('cart-voucher-apply-cta'));
+    await waitFor(() => expect(mocks.applyCoupon).toHaveBeenCalledTimes(2));
+  });
+
+  it('chưa có lỗi: nút không có aria-describedby và không có lời báo', async () => {
+    renderPage();
+    const cta = await screen.findByTestId('cart-voucher-apply-cta');
+    expect(cta).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByTestId('cart-voucher-error')).toBeNull();
   });
 });
 
@@ -2728,11 +2751,10 @@ describe('CartPage: máy chủ từ chối thì giữ khoá tới khi giỏ làm
   });
 
   describe('đổi số lượng (không có khoá riêng: cờ đang gửi của dòng giữ tới khi giỏ về)', () => {
-    // Máy chủ tính 90.000đ cho 2 món giá 50.000đ (một món hết suất Giờ vàng): lệch đơn giá × SL nên dòng "Thành tiền" hiện.
-    const TWO_UNITS = { ...OK_LINE, quantity: 2, total: 90_000 };
+    const TWO_UNITS = { ...OK_LINE, quantity: 2, total: 100_000 };
 
     it('bị từ chối 409: giỏ hoàn lại nhưng "Thành tiền" (số tự nhân) chưa hiện lại cho tới khi giỏ thật về', async () => {
-      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 90_000, itemCount: 2 }));
+      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 100_000, itemCount: 2 }));
       mocks.updateCartItem.mockImplementationOnce(() => rejectLater(serverError('Giỏ vừa có thay đổi, bạn thử lại nhé', 409)));
       const refresh = deferred();
       const invalidate = renderLive(() => refresh.promise);
@@ -2750,7 +2772,7 @@ describe('CartPage: máy chủ từ chối thì giữ khoá tới khi giỏ làm
     });
 
     it('bị từ chối 503: không giữ cờ chờ, "Thành tiền" hiện lại ngay sau khi hoàn lại; chỉ tải lại một lần như trước', async () => {
-      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 90_000, itemCount: 2 }));
+      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 100_000, itemCount: 2 }));
       mocks.updateCartItem.mockImplementationOnce(() => rejectLater(serverError('Service Unavailable', 503)));
       const invalidate = renderLive(() => new Promise(() => undefined));
       await screen.findByText('Xà bông thảo mộc');

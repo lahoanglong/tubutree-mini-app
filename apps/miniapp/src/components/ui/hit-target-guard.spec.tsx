@@ -193,7 +193,7 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     ['FreeshipAddonRail (nút + Thêm)', () => <FreeshipAddonRail items={[{ slug: 'a', name: 'A', thumbnail: null, price: 49000, variationId: 'v' }]} onAdd={() => {}} />],
     ['FreeShippingProgressBar (nút Mua thêm phủ cả dải)', () => <FreeShippingProgressBar base={50_000} threshold={200_000} onShopMore={() => {}} />],
     // W166: dải chỉ còn nút "Mua thêm" (mã dùng được không sinh nút "Áp dụng ngay" ở dải nữa); vùng chạm của nút "Áp dụng" ở hàng mã chân dính do cart.spec và e2e giỏ giữ.
-    ['CartVoucherHintStrip (có mã dùng được + sắp mở khoá: chỉ nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: { code: 'A', label: 'A', saving: 1000, text: 'B', ariaLabel: 'C', rowAria: 'D' }, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
+    ['CartVoucherHintStrip (có mã dùng được + sắp mở khoá: chỉ nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: { code: 'A', label: 'A', saving: 1000, text: 'B', ariaLabel: 'C' }, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
     ['CartVoucherHintStrip (nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: null, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
     ['ProductTrustStrip (lối xem chính sách)', () => <ProductTrustStrip view={productTrustStrip({ fulfillerKind: 'TUBU', returnWindowDays: 7 })} onOpenPolicy={() => {}} />],
     ['FrequentlyBoughtTogether (nút + của từng ô Mua kèm)', () => (

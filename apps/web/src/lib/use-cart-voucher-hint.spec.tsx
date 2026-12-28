@@ -17,6 +17,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   applyCoupon: (code: string) => state.apply(code),
 }));
 
+import { COUPON_MUTATION_KEY } from '@/components/coupon-box';
 import { useCartVoucherHint } from './use-cart-voucher-hint';
 
 const coupon = (code: string, over: Record<string, unknown> = {}) => ({
@@ -296,5 +297,25 @@ describe('useCartVoucherHint (web): khoá đồng bộ chống chạm đúp', ()
     await flush(8);
     expect(state.apply).toHaveBeenCalledTimes(2);
     expect(state.apply).toHaveBeenLastCalledWith('KHAC30');
+  });
+
+  it('lệnh từ bảng chọn mã còn đang gửi: "Áp dụng" ở hàng mã chưa gửi lệnh thứ hai, xong thì gửi được', async () => {
+    state.apply.mockResolvedValue(cartOf('GIAM45'));
+    const fromSheet = pending<void>();
+    const { go } = await mount();
+    let sent: Promise<void> = Promise.resolve();
+    act(() => {
+      sent = qc.getMutationCache().build(qc, { mutationKey: COUPON_MUTATION_KEY, mutationFn: () => fromSheet.promise }).execute(undefined);
+    });
+    click(go());
+    await flush(4);
+    expect(state.apply).not.toHaveBeenCalled();
+    await act(async () => {
+      fromSheet.resolve();
+      await sent;
+    });
+    click(go());
+    await flush(8);
+    expect(state.apply).toHaveBeenCalledTimes(1);
   });
 });

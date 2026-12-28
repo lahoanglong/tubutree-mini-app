@@ -186,13 +186,15 @@ export function VoucherSheet({
   // Nút đang quay: mã đang áp (mã tay thì không có hàng nào khớp), hoặc mã đang gỡ là hàng đang dùng.
   const pendingCode = applyMut.isPending ? (applyMut.variables ?? null) : removeMut.isPending ? (rows.find((r) => r.applied)?.coupon.code ?? null) : null;
 
+  // Nút "Áp dụng" ở hàng mã của giỏ cũng đổi mã và tấm vẫn mở được lúc lệnh đó còn bay: gửi thêm lệnh thì trả lời về sau ghi đè giỏ bằng mã cũ.
+  const locked = () => changing.current || queryClient.isMutating({ mutationKey: COUPON_CHANGE_KEY }) > 0;
   const applyCode = (code: string) => {
-    if (changing.current) return;
+    if (locked()) return;
     changing.current = true;
     applyMut.mutate(code);
   };
   const removeCode = () => {
-    if (changing.current) return;
+    if (locked()) return;
     changing.current = true;
     removeMut.mutate();
   };

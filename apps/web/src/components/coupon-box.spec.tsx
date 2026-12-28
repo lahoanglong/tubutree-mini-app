@@ -744,9 +744,8 @@ describe('CouponBox — gọn một dòng, mở khi bấm', () => {
 });
 
 describe('CouponBox — nút "Áp dụng" ở cuối hàng mã (quickApply, W166)', () => {
-  const quickOf = (over: Partial<{ saving: number; ariaLabel: string; rowAriaLabel: string; applying: boolean; error: string | null; onApply: () => void }> = {}) => ({
+  const quickOf = (over: Partial<{ ariaLabel: string; applying: boolean; error: string | null; onApply: () => void }> = {}) => ({
     ariaLabel: 'Áp dụng ngay mã GIAM45',
-    rowAriaLabel: 'Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45',
     applying: false,
     error: null,
     onApply: vi.fn(),
@@ -754,62 +753,72 @@ describe('CouponBox — nút "Áp dụng" ở cuối hàng mã (quickApply, W166
   });
   const cta = (root: ParentNode) => root.querySelector<HTMLElement>('[data-testid="cart-voucher-apply-cta"]');
 
-  it('thanh dính (sheet): cuối hàng ghi "Áp dụng giảm 45.000đ" (không mũi tên), không có nút "Áp dụng" riêng, hàng vẫn 44px, tên truy cập của hàng nêu số giảm và mã', async () => {
+  it('thanh dính (sheet): "Áp dụng" thay "Chọn mã ›", nằm NGOÀI nút mở bảng, hàng vẫn 44px, gợi ý "N mã · giảm đến X" giữ nguyên', async () => {
     state.coupons = [c('GIAM45', { type: 'AMOUNT', value: 45000, maxDiscount: null })];
     state.previews.mockResolvedValue([{ code: 'GIAM45', eligible: true, discount: 45000 }]);
-    const quick = quickOf({ saving: 45000 });
+    const quick = quickOf();
     const r = render(<CouponBox sheet currentCode={null} subtotal={300000} preview={{ itemIds: ['i1'] }} previewKey="k" quickApply={quick} />);
     mounted.push(r);
     await flush(8);
     const row = r.container.querySelector<HTMLButtonElement>('[data-testid="coupon-row"]')!;
-    expect(cta(r.container)).toBeNull();
-    expect(row.querySelector('[data-testid="coupon-quick-saving"]')!.textContent).toBe('Áp dụng giảm 45.000đ');
-    expect(row.querySelector('[data-testid="coupon-quick-saving"]')!.querySelector('svg')).toBeNull();
-    expect(row.getAttribute('aria-label')).toBe('Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45');
-    expect(row.hasAttribute('aria-haspopup')).toBe(false);
+    const button = cta(r.container)!;
+    expect(button.textContent).toBe('Áp dụng');
+    expect(button.getAttribute('aria-label')).toBe('Áp dụng ngay mã GIAM45');
+    expect(row.contains(button)).toBe(false);
+    expect(row.querySelector('button')).toBeNull();
+    expect(row.parentElement).toBe(button.parentElement);
     expect(r.container.querySelector('[data-testid="coupon-cta"]')).toBeNull();
-    expect(r.container.querySelector('[data-testid="coupon-hint"]')).toBeNull();
+    expect(r.container.textContent).not.toContain('Chọn mã');
+    expect(r.container.querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45.000đ');
     expect(smallTouchTargets(r.container)).toEqual([]);
     expect(unnamedControls(r.container)).toEqual([]);
   });
 
-  it('thanh dính (sheet): chạm cả hàng áp mã đúng một lần và không mở bảng chọn mã; đang áp thì hàng aria-busy (mờ đi bằng aria-busy:opacity-60) và chạm tiếp không áp thêm', async () => {
-    state.coupons = [c('GIAM45', { type: 'AMOUNT', value: 45000, maxDiscount: null })];
-    state.previews.mockResolvedValue([{ code: 'GIAM45', eligible: true, discount: 45000 }]);
-    const quick = quickOf({ saving: 45000 });
-    const r = render(<CouponBox sheet currentCode={null} subtotal={300000} preview={{ itemIds: ['i1'] }} previewKey="k" quickApply={quick} />);
+  it('thanh dính: bấm "Áp dụng" gọi onApply đúng một lần và KHÔNG mở bảng; bấm chữ của hàng mở bảng và không gọi onApply', async () => {
+    state.coupons = [c('GIAM45')];
+    const quick = quickOf();
+    const r = render(<CouponBox sheet currentCode={null} subtotal={300000} quickApply={quick} />);
     mounted.push(r);
-    await flush(8);
-    const row = r.container.querySelector<HTMLButtonElement>('[data-testid="coupon-row"]')!;
-    expect(row.hasAttribute('aria-busy')).toBe(false);
-    click(row);
+    await flush(6);
+    click(cta(r.container));
     await flush(3);
     expect(quick.onApply).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-
-    const busy = quickOf({ saving: 45000, applying: true });
-    const b = render(<CouponBox sheet currentCode={null} subtotal={300000} preview={{ itemIds: ['i1'] }} previewKey="k" quickApply={busy} />);
-    mounted.push(b);
-    await flush(8);
-    const busyRow = b.container.querySelector<HTMLButtonElement>('[data-testid="coupon-row"]')!;
-    expect(busyRow.getAttribute('aria-busy')).toBe('true');
-    expect(busyRow.className).toContain('aria-busy:opacity-60');
-    click(busyRow);
+    expect(dialog()).toBeNull();
+    click(r.container.querySelector('[data-testid="coupon-row"]'));
     await flush(3);
-    expect(busy.onApply).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    expect(quick.onApply).toHaveBeenCalledTimes(1);
   });
 
-  it('thanh dính (sheet): áp không được thì lời báo role=alert nằm dưới hàng và hàng trỏ tới nó bằng aria-describedby', async () => {
-    state.coupons = [c('GIAM45', { type: 'AMOUNT', value: 45000, maxDiscount: null })];
-    state.previews.mockResolvedValue([{ code: 'GIAM45', eligible: true, discount: 45000 }]);
-    const r = render(<CouponBox sheet currentCode={null} subtotal={300000} preview={{ itemIds: ['i1'] }} previewKey="k" quickApply={quickOf({ saving: 45000, error: 'Mã đã hết lượt dùng.' })} />);
+  it('đang áp (applying): nút bận, không bấm thêm được', async () => {
+    const quick = quickOf({ applying: true });
+    const r = render(<CouponBox sheet currentCode={null} subtotal={300000} quickApply={quick} />);
     mounted.push(r);
-    await flush(8);
-    const row = r.container.querySelector<HTMLButtonElement>('[data-testid="coupon-row"]')!;
+    await flush(4);
+    const button = cta(r.container)!;
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    click(button);
+    await flush(2);
+    expect(quick.onApply).not.toHaveBeenCalled();
+  });
+
+  it('lỗi áp mã: lời báo role=alert nằm dưới hàng, nút trỏ aria-describedby vào đúng lời báo; hết lỗi thì không còn describedby', async () => {
+    const quick = quickOf({ error: 'Mã đã hết lượt dùng.' });
+    const r = render(<CouponBox sheet currentCode={null} subtotal={300000} quickApply={quick} />);
+    mounted.push(r);
+    await flush(4);
     const alert = r.container.querySelector<HTMLElement>('[data-testid="cart-voucher-error"]')!;
     expect(alert.getAttribute('role')).toBe('alert');
     expect(alert.textContent).toBe('Mã đã hết lượt dùng.');
-    expect(row.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(cta(r.container)!.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(alert.id).not.toBe('');
+    r.unmount();
+    mounted = mounted.filter((m) => m !== r);
+    const clean = render(<CouponBox sheet currentCode={null} subtotal={300000} quickApply={quickOf()} />);
+    mounted.push(clean);
+    await flush(4);
+    expect(cta(clean.container)!.hasAttribute('aria-describedby')).toBe(false);
+    expect(clean.container.querySelector('[data-testid="cart-voucher-error"]')).toBeNull();
   });
 
   it('CP-1: không còn nút "Áp dụng" (mã đã không dùng được) mà vẫn có lời báo lỗi role=alert; giỏ đã có mã thì không hiện', async () => {
