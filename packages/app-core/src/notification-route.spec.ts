@@ -280,6 +280,13 @@ describe('E-90: cảnh báo cầu nối Zalo', () => {
     expect(notificationTitle('OPS_ORDER_OVERDUE')).toBe('Đơn đối tác quá hạn');
   });
 
+  it('OPS_ORDERS_NO_WAYBILL: một đơn thì web mở đúng đơn, nhiều đơn thì mở màn Đơn hàng; Mini không có nút', () => {
+    expect(notificationAction('OPS_ORDERS_NO_WAYBILL', { order_code: 'TB1' }, web)).toEqual({ kind: 'direct', label: 'Mở đơn', to: '/admin?tab=orders&q=TB1' });
+    expect(notificationAction('OPS_ORDERS_NO_WAYBILL', { order_code: '' }, web)).toEqual({ kind: 'direct', label: 'Mở đơn', to: '/admin?tab=orders' });
+    expect(notificationAction('OPS_ORDERS_NO_WAYBILL', { order_code: 'TB1' }, mini)).toBeNull();
+    expect(notificationTitle('OPS_ORDERS_NO_WAYBILL')).toBe('Đơn chưa có vận đơn');
+  });
+
   it('OPS_* khác vẫn không có nút, kể cả khi mang order_code hoặc route', () => {
     expect(notificationAction('OPS_GOMDON_ALERT', { order_code: 'T1', route: '/admin' }, web)).toBeNull();
     expect(notificationAction('OPS_HEALTH_ALERT', {}, mini)).toBeNull();

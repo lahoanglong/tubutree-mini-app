@@ -119,6 +119,7 @@ describe('seed mẫu thông báo', () => {
   it.each([
     ['OPS_ORDER_NEW', 'nt-ops-order-new'],
     ['OPS_ORDER_OVERDUE', 'nt-ops-order-overdue'],
+    ['OPS_ORDERS_NO_WAYBILL', 'nt-ops-orders-no-waybill'],
   ])('%s: migration đưa lên PROD đúng câu của seed (lệch thì PROD và máy dev nói hai câu khác nhau)', (code, id) => {
     expect(byCode.get(code)).toMatchObject({ id, channel: 'INAPP', bodyTemplate: bodiesAfterMigrations().get(code) });
   });
