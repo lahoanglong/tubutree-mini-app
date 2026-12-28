@@ -16,6 +16,7 @@ function mockDealer(api: MockApi, me: Record<string, unknown> = APPROVED) {
   api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
   api.get('/me', USER);
   api.get('/dealer/me', me);
+  api.get('/affiliate/me', { isAffiliate: false, canRegister: false, referralCode: '', walletBalance: 0 });
   api.get('/dealer/pricelist', [ROW]);
   api.get('/dealer/templates', []);
   api.get('/dealer/orders', []);
