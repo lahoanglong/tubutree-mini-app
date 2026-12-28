@@ -15,7 +15,16 @@ export interface StoryPartGap {
   missing: ('text' | 'photo')[];
 }
 
-export const storyPartHeading = (part: StoryPart): string => fillCopy(`story.part.${part}`);
+/** Khoá viết thẳng để `inline-copy-loader` thay được: khoá ghép lúc chạy kéo cả bảng chữ vào Trang chủ, giỏ và thanh toán. */
+const PART_HEADING: Record<StoryPart, () => string> = {
+  what: () => fillCopy('story.part.what'),
+  made: () => fillCopy('story.part.made'),
+  use: () => fillCopy('story.part.use'),
+  size: () => fillCopy('story.part.size'),
+  who: () => fillCopy('story.part.who'),
+};
+
+export const storyPartHeading = (part: StoryPart): string => PART_HEADING[part]();
 
 /** Bước của từng phần, theo thứ tự chuẩn; phần chưa có thì `undefined`. */
 export function storyPartSteps(config: Pick<ProductStoryConfig, 'scenes'> | null | undefined): Record<StoryPart, AssemblyStep | undefined> {
