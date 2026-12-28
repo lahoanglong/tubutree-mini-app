@@ -79,7 +79,8 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
         range.selectNodeContents(n);
         const clips = getComputedStyle(own).overflow !== 'visible';
         const bottom = clips ? own.getBoundingClientRect().bottom : Infinity;
-        if (clips && (own.scrollWidth > own.clientWidth || own.scrollHeight > own.clientHeight + 1)) cut = true;
+        // So bề rộng lẻ: scrollWidth và clientWidth làm tròn khác chiều nhau nên WebKit báo tràn 1px cả khi chữ vừa khít.
+        if (clips && (range.getBoundingClientRect().width > own.getBoundingClientRect().width + 0.1 || own.scrollHeight > own.clientHeight + 1)) cut = true;
         rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.top + r.height / 2 < bottom));
       }
       const lines: number[] = [];
