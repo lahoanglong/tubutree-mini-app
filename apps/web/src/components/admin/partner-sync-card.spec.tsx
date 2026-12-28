@@ -270,6 +270,30 @@ describe('PartnerSyncCard', () => {
     expect(note(r)).toBe('Chợ Deli: nguồn chỉ còn 3 món có giá, lượt trước 140. Chưa ghi giá món nào.');
   });
 
+  it('nguồn đọc chưa trọn: dòng nguồn nêu trang lỗi, lý do, và số trang còn lại', async () => {
+    const errors = [
+      { url: 'https://lavieestbelle.vn/collections/bo-hoa', reason: 'HTTP 503' },
+      { url: 'https://lavieestbelle.vn/collections/nen', reason: 'đọc được 2/57 món' },
+    ];
+    const { r } = mount({ enabled: false, reports: [report({ priceOnly: true, feed: { items: 120, complete: false, errors, errorCount: 5 }, halted: ['FEED_INCOMPLETE'] })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    const el = r.container.querySelector('[data-partner-sync-source="chodeli"] [data-partner-sync-errors]');
+    expect(el?.textContent).toBe('Đọc chưa trọn: /collections/bo-hoa (HTTP 503) và 4 trang khác');
+    expect(el?.querySelector('a')?.getAttribute('href')).toBe('https://lavieestbelle.vn/collections/bo-hoa');
+  });
+
+  it('nguồn đọc trọn mà có trang món lỗi: không báo chưa trọn', async () => {
+    const { r } = mount({ enabled: false, reports: [report({ feed: { items: 120, complete: true, errors: [{ url: 'https://lavieestbelle.vn/products/x', reason: 'HTTP 500' }], errorCount: 1 } })] });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(r.container.querySelector('[data-partner-sync-errors]')).toBeNull();
+  });
+
   it('câu số: bỏ mục 0; phần bị chặn vì nguồn chưa trọn', () => {
     expect(partnerSyncChanges(report(), 'written')).toBe('không đổi gì');
     expect(partnerSyncConfirmText(report({ halted: ['FEED_INCOMPLETE'], planned: { ...report().planned, reject: 3 } }))).toBe(

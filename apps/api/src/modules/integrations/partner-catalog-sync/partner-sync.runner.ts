@@ -141,7 +141,7 @@ export class PartnerSyncRunner {
     if (report.halted.includes('TOO_MANY_PRICES')) parts.push(`${report.planned.priceBlocked} món đổi giá cùng lúc, quá ngưỡng nên chưa đổi giá món nào`);
     if (report.halted.includes('EMPTY_FEED')) parts.push(report.priceOnly ? 'nguồn không trả giá món nào nên chưa đổi giá' : 'nguồn trả danh mục trống nên chưa ẩn món nào');
     else if (report.halted.includes('FEED_INCOMPLETE') && !(short && report.priceOnly))
-      parts.push(`nguồn đọc chưa trọn (trang lỗi hoặc dòng sai khuôn) nên ${report.priceOnly ? 'có món chưa được khớp giá' : 'chưa ẩn món nào'}`);
+      parts.push(`nguồn đọc chưa trọn (${feedErrorText(report.feed)}) nên ${report.priceOnly ? 'có món chưa được khớp giá' : 'chưa ẩn món nào'}`);
     if (report.planned.reject > 0) {
       const refs = report.samples.reject.slice(0, 3).map((r) => r.ref);
       parts.push(`${report.planned.reject} dòng giữ nguyên (giá lệch quá 5 lần, đổi đơn vị, mã trùng…)${refs.length > 0 ? `: ${refs.join(', ')}` : ''}`);
@@ -186,6 +186,14 @@ export class PartnerSyncRunner {
       this.logger.warn(`Không báo được admin về đồng bộ ${source}: ${safeErrorText(err)}`);
     }
   }
+}
+
+/** Tin báo ngắn nên chỉ nêu trang đầu, bỏ tên miền; đủ danh sách nằm trong báo cáo lượt. */
+function feedErrorText({ errors, errorCount }: PartnerSyncReport['feed']): string {
+  const first = errors?.[0];
+  if (!first) return 'trang lỗi hoặc dòng sai khuôn';
+  const others = (errorCount ?? errors.length) - 1;
+  return `${first.url.replace(/^https?:\/\/[^/]+/, '')}: ${first.reason}${others > 0 ? `, và ${others} trang khác` : ''}`;
 }
 
 function view(r: { id: string; mode: string; trigger: string; status: string; error: string | null; startedAt: Date; finishedAt: Date | null; report: unknown }): PartnerSyncRunView {

@@ -51,6 +51,7 @@ export interface PartnerSyncOptions {
 }
 
 const SAMPLE_CAP = 30;
+const FEED_ERROR_CAP = 10;
 export const PARTNER_SYNC_CONFIRM_TTL_MS = 30 * 60_000;
 const AUDIT_PRICE_CAP = 200;
 /** Lượt RUNNING quá mốc này là tiến trình đã chết (khởi động lại giữa chừng): đóng FAILED để nguồn chạy lại được. Dài hơn hạn của lượt LVEB. */
@@ -66,7 +67,16 @@ export interface PartnerSyncReport {
    * `priced`, `short`: xem PartnerPlan. `baseline`: mốc lượt này đã so, để lượt hụt chuyển tiếp cho lượt sau (nhiều lượt hụt liền nhau vẫn so với
    * lượt đủ gần nhất). Dòng lượt cũ không có ba trường này.
    */
-  feed: { items: number; complete: boolean; priced?: number; short?: PartnerPlan['short']; baseline?: SourceSize | null };
+  feed: {
+    items: number;
+    complete: boolean;
+    priced?: number;
+    short?: PartnerPlan['short'];
+    baseline?: SourceSize | null;
+    /** Các trang nguồn lỗi đầu tiên (địa chỉ công khai, lý do ngắn); `errorCount` là tổng số trang lỗi. */
+    errors?: { url: string; reason: string }[];
+    errorCount?: number;
+  };
   /** Lượt chỉ khớp giá. Dòng lượt cũ trong DB không có trường này và `planned.missing`. */
   priceOnly?: boolean;
   planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number; clearSale?: number };
@@ -132,7 +142,12 @@ export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed:
   return {
     source,
     mode,
-    feed: { ...plan.source, complete: feed.complete, short: plan.short },
+    feed: {
+      ...plan.source,
+      complete: feed.complete,
+      short: plan.short,
+      ...(feed.errors?.length ? { errors: feed.errors.slice(0, FEED_ERROR_CAP).map((e) => ({ url: e.url, reason: e.reason.slice(0, 120) })), errorCount: feed.errors.length } : {}),
+    },
     planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing, clearSale: plan.clearSale },
     written: emptyWritten(),
     halted: plan.halted,
