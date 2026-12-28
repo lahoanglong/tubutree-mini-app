@@ -96,7 +96,7 @@ describe('mọi câu chuyện viết sẵn', () => {
       expect(p.body).toMatch(/\.$/);
       expect(claimsIn(p.body)).toEqual([]);
       for (const re of [MEDICAL_CLAIMS, PROOF_CLAIMS, NATURAL_CLAIMS, BAMBOO_CLAIMS]) expect(p.body).not.toMatch(re);
-      expect(p.photoUrl).toMatch(/^(https:\/\/content\.pancake\.vn\/|https:\/\/down-vn\.img\.susercontent\.com\/file\/|\/public-image\/product\/[a-z0-9]+\/\d+\?v=[0-9a-f]{16}$)/);
+      expect(p.photoUrl).toMatch(/^(https:\/\/content\.pancake\.vn\/|\/public-image\/product\/[a-z0-9]+\/\d+\?v=[0-9a-f]{16}$)/);
     }
     expect(parts[3]!.body).toMatch(/\d+ tháng/);
     expect(parts[3]!.body).toMatch(/\d ?(ml|L|g|kg)\b/);
@@ -106,6 +106,12 @@ describe('mọi câu chuyện viết sẵn', () => {
     expect(findStoryPreset(' NUOC-RUA-CHEN-FUWA3E-500ML-185D77 ')).toBe(FIVE_PART_STORIES['nuoc-rua-chen-fuwa3e-500ml']);
     for (const slug of ['nuoc-lau-san-sa-chanh-fuwa3e-1l-51b16f', 'nuoc-rua-chen-fuwa3e-500ml-xyz', 'nuoc-rua-chen-fuwa3e', '', 'constructor', '__proto__']) {
       expect(findStoryPreset(slug), slug).toBeUndefined();
+    }
+  });
+  it('món chưa chốt liều pha hoặc chưa có ảnh đúng cỡ thì chưa có câu chuyện, không vào dải Trang chủ', () => {
+    for (const slug of ['nuoc-ngam-rua-thuc-pham-fuwa3e-1l-809601', 'nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l-7ececb', 'refill-nuoc-ngam-rua-thuc-pham-fuwa3e-10l-fbbea5', 'nuoc-rua-chen-fuwa3e-100ml-c1337b']) {
+      expect(findStoryPreset(slug), slug).toBeUndefined();
+      expect(hasStorySlug(slug), slug).toBe(false);
     }
   });
   it('bộ kiểm trước khi ghi PROD: mẫu thì sạch, thiếu phần hay có lời cần giấy tờ thì báo', () => {

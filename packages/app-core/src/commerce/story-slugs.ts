@@ -5,13 +5,9 @@ import { baseSlug } from '@tubutree/shared-types';
  * mà không được kéo theo chữ và ảnh. `story-parts.spec.ts` giữ hai bên khớp nhau.
  */
 export const STORY_SLUGS: readonly string[] = [
-  'nuoc-rua-chen-fuwa3e-100ml',
   'nuoc-rua-chen-fuwa3e-500ml',
   'nuoc-rua-chen-fuwa3e-3-8l',
   'refill-nuoc-rua-chen-fuwa3e-10l',
-  'nuoc-ngam-rua-thuc-pham-fuwa3e-1l',
-  'nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l',
-  'refill-nuoc-ngam-rua-thuc-pham-fuwa3e-10l',
   'gel-rua-chen-cho-may-fuwa3e-500ml',
   'gel-rua-chen-cho-may-fuwa3e-2000ml',
   'refill-gel-rua-chen-cho-may-fuwa3e-10l',
