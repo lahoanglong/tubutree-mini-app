@@ -28,21 +28,13 @@ const P = (id: string, name: string, basePrice: number, salePrice: number | null
 const products = [P('a', 'Cà chua 500g', 9500), P('b', 'Rau muống 1kg', 19000, 15000)];
 
 describe('FoodZoneView (/thuc-pham)', () => {
-  it('giao diện chợ tươi, tiêu đề, nhãn đối tác ở đầu trang và trên mọi thẻ món của Chợ Deli', () => {
+  it('giao diện chợ tươi, tiêu đề, nhãn đối tác một lần ở đầu trang', () => {
     const container = doc(<FoodZoneView zone={zone} products={products} now={new Date('2026-12-07T01:00:00Z')} />);
     expect(container.querySelector('[data-zone-theme="fresh-market"]')).not.toBeNull();
     expect(container.querySelector('h1')!.textContent).toBe('Thực phẩm Chợ Deli');
     const badges = Array.from(container.querySelectorAll('[data-partner-badge]')).map((e) => e.textContent);
-    expect(badges).toEqual(['Giao bởi Chợ Deli', 'Giao bởi Chợ Deli', 'Giao bởi Chợ Deli']);
+    expect(badges.filter(Boolean)).toEqual(['Giao bởi Chợ Deli']);
     expect(container.querySelectorAll('[data-zone-market] li:not([data-zone-insert])')).toHaveLength(2);
-  });
-
-  it('nhãn chỉ trên món của Chợ Deli: món thương hiệu khác trong cùng khu không mang nhãn', () => {
-    const mixed = [...products, { ...P('c', 'Mật ong Linh', 90000), brand: 'Mật ong Linh' }];
-    const container = doc(<FoodZoneView zone={zone} products={mixed} now={new Date('2026-12-07T01:00:00Z')} />);
-    const cardBadges = Array.from(container.querySelectorAll('[data-zone-market] [data-partner-badge]')).map((e) => e.textContent);
-    expect(cardBadges).toEqual(['Giao bởi Chợ Deli', 'Giao bởi Chợ Deli', '']);
-    expect(container.querySelectorAll('[data-zone-market] li:not([data-zone-insert])')).toHaveLength(3);
   });
 
   it('thẻ nhận đúng dữ liệu: tên, giá gốc, giá khuyến mãi, còn hàng; kệ và vị trí để đếm lượt chạm', () => {

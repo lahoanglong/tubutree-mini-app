@@ -49,7 +49,7 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
   const term = zoneSearchTerm(sp?.q);
-  if (term) return <FlowerZoneSearchView q={term} />;
+  if (term) return <FlowerZoneSearchView q={term} config={config} />;
   const query = flowerFilterQuery(filter);
   const narrowed = Object.keys(query).length > 0;
   const [base, wholeZone, occasionCounts] = await Promise.all([

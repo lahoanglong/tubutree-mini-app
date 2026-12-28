@@ -56,6 +56,8 @@ export interface ProductTileProps {
   /** Hạng hụt vì kệ trên đã chiếm món (Bán chạy nhất đã chống trùng): ruy-băng ghi "Bán chạy" thay "#n" và dùng màu hạng thường, để khách không tưởng kệ lỗi. */
   rankPlain?: boolean;
   onOpen?: () => void;
+  /** Giá đi ngay sau tên (lưới khu Hoa, Thực phẩm): tên một dòng không để trống dòng hai, phần dư dồn xuống đáy thẻ. */
+  snugPrice?: boolean;
 }
 
 const BADGE_TONE: Record<CardBadge['kind'], BadgeTone> = {
@@ -127,6 +129,7 @@ export function ProductTile({
   hidePrice,
   rankPlain = false,
   onOpen,
+  snugPrice = false,
 }: ProductTileProps) {
   const descId = useId();
   const isLine = variant === 'line';
@@ -145,8 +148,8 @@ export function ProductTile({
   // Thẻ dọc có nhãn: nhãn đứng một hàng riêng trên tên (cao TILE_METRICS.label) để tên giữ đủ hai dòng; thẻ `line` cao cố định 80px nên nhãn ở lại trong dòng tên.
   const labelRow = !!label && !isLine;
   const hasNote = note !== undefined;
-  const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight, label: labelRow });
   const nameLine = caption ? 20 : 22;
+  const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight, label: labelRow }) - (snugPrice ? nameLine : 0);
 
   const imageBadge = view.imageBadge;
 
@@ -338,7 +341,7 @@ export function ProductTile({
               WebkitLineClamp: NAME_LINES(variant),
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
-              minHeight: isLine ? undefined : variant === 'flash' ? TILE_METRICS.nameFlash : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
+              minHeight: isLine || snugPrice ? undefined : variant === 'flash' ? TILE_METRICS.nameFlash : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name,
               color: 'inherit',
               ...FIXED_LINE(nameLine),
               ...(isLine ? { fontWeight: 600 } : null),
@@ -376,7 +379,7 @@ export function ProductTile({
           </div>
         )}
         {/* Thẻ `line`: nút đứng cùng hàng giá, dưới tên, để tên chiếm hết bề ngang cạnh ảnh. */}
-        <div data-ds-part={isLine ? 'foot' : undefined} style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0, ...(isLine ? LINE_FOOT : null) }}>
+        <div data-ds-part={isLine ? 'foot' : undefined} style={{ marginTop: snugPrice ? undefined : 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0, ...(isLine ? LINE_FOOT : null) }}>
           <div style={isLine ? LINE_FOOT_TEXT : { display: 'contents' }}>
           {/* Thẻ xếp chồng luôn giữ chỗ dòng giá gạch ngay dưới giá: thẻ giá thường đứng cạnh thẻ đang giảm vẫn có số giá cùng độ cao. */}
           <div data-ds-part="price" aria-hidden style={{ display: 'flex', minHeight: hidePrice || STACKED.has(variant) ? TILE_METRICS.price + (STACKED.has(variant) ? TILE_METRICS.compare : 0) : undefined }}>

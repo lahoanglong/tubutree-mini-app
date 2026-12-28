@@ -1,7 +1,8 @@
 import type { PublicConfig } from '@tubutree/app-core/api/config';
-import { FLOWER_STOREFRONT_SLUG } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG } from '@tubutree/app-core/flower-zone';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { ZoneSearch } from '@/components/zone/zone-search';
+import { ZoneTop } from '@/components/zone/zone-top';
 import './flower-zone.css';
 
 /**
@@ -10,13 +11,12 @@ import './flower-zone.css';
  */
 export function FlowerTop({ title, count, config, solemn = false }: { title: string; count: string; config?: PublicConfig; solemn?: boolean }) {
   return (
-    <header className="fz-top">
-      <div className="fz-top-title">
-        <h1>{title}</h1>
-        <span>{count}</span>
-      </div>
-      <ZoneDeliveryNotes lines={[{ flowerLine: true }]} labelOnly={solemn} initialConfig={config} />
-      {!solemn && <ZoneSearch storefront={FLOWER_STOREFRONT_SLUG} zone="flower" compact />}
-    </header>
+    <ZoneTop
+      className="fz-top"
+      title={title}
+      count={count}
+      delivery={<ZoneDeliveryNotes lines={[{ flowerLine: true }]} labelOnly={solemn} initialConfig={config} lead={FLOWER_BADGE_TEXT} plain />}
+      search={solemn ? undefined : <ZoneSearch storefront={FLOWER_STOREFRONT_SLUG} zone="flower" compact />}
+    />
   );
 }

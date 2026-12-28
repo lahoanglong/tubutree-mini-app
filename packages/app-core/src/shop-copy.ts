@@ -651,7 +651,7 @@ export const SHOP_COPY: Record<string, string> = {
   'zone.cutoffDayOff': 'Đơn đặt bây giờ giao ngày {date}',
   'zone.priceSpoken': '{name}, {price} mỗi {unit}',
   'zone.searchLabel': 'Tìm trong khu',
-  'zone.searchHint': 'Tìm trong khu, gõ không dấu cũng được',
+  'zone.searchHint': 'Tìm trong khu này',
   'zone.searchClear': 'Xoá ô tìm',
   'zone.searchEmpty': 'Không thấy món nào khớp “{q}” trong khu này.',
   'zone.freshTitle': 'Thực phẩm Chợ Deli',

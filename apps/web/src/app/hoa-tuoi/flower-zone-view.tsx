@@ -8,6 +8,7 @@ import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { flowerHref } from '@/lib/flower-occasions';
 import { ZonePageNumbers } from '@/components/zone/zone-page-numbers';
 import { FlowerTop } from '@/components/flower/flower-top';
+import { ZoneTop } from '@/components/zone/zone-top';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { ZoneSearchResults } from '@/components/zone/zone-search-results';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
@@ -25,12 +26,11 @@ const pageHref = (filter: FlowerFilter, n: number, occasionPages: readonly Flowe
 };
 
 /** Trang khu mở bằng `?q=`: chỉ ô tìm và kết quả trong khu, bỏ phần giới thiệu, soạn thiệp và bộ lọc để mẫu khớp hiện ngay màn đầu. */
-export function FlowerZoneSearchView({ q }: { q: string }) {
+export function FlowerZoneSearchView({ q, config }: { q: string; config?: PublicConfig }) {
   return (
     <div className="fz-root" data-testid="flower-zone">
-      <div className="fz-wrap pt-4">
-        <h1 className="fz-kicker">Hoa &amp; Quà tặng</h1>
-        <ZoneDeliveryNotes lines={[{ flowerLine: true }]} className="mb-4" />
+      <div className="fz-wrap">
+        <ZoneTop className="fz-top pb-3" title="Hoa & Quà tặng" delivery={<ZoneDeliveryNotes lines={[{ flowerLine: true }]} initialConfig={config} lead={FLOWER_BADGE_TEXT} plain />} />
         <ZoneSearchResults zone="flower" storefront={FLOWER_STOREFRONT_SLUG} base={FLOWER_ZONE_PATH} q={q} />
       </div>
     </div>

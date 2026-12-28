@@ -34,6 +34,8 @@ export interface ProductCardProps {
   note?: string;
   /** Dòng ghi chú tính từ giá thẻ đang in (đã gồm Giờ vàng, giá thành viên), vd giá mỗi lít; thay `note`. */
   noteOfPrice?: (price: number) => string | undefined;
+  /** Lưới của một khu (Hoa, Thực phẩm): đầu trang đã nói ai giao và giao ở đâu, nên thẻ không lặp thương hiệu, "Mới", "Chỉ giao TP.HCM". */
+  zoneCard?: boolean;
   /** Thẻ nằm trên màn hình đầu: tải ảnh ngay thay vì chờ cuộn tới (`PRIORITY_CARDS` thẻ đầu). */
   priority?: boolean;
   /** `sizes` của ảnh thẻ (lưới truyền theo lớp cột của nó); thiếu thì thẻ tự chọn theo biến thể. */
@@ -77,6 +79,7 @@ export function ProductCard({
   showBrand,
   note,
   noteOfPrice,
+  zoneCard = false,
   priority,
   imageSizes,
   showWishlist = true,
@@ -105,7 +108,7 @@ export function ProductCard({
         }
       : onOpen;
 
-  const knownLaunch = hydrated && launchDate !== undefined;
+  const knownLaunch = !zoneCard && hydrated && launchDate !== undefined;
   const view = productCardView({
     product: knownLaunch ? product : { ...product, createdAt: undefined },
     flash,
@@ -113,7 +116,7 @@ export function ProductCard({
     now,
     rank,
     inCombo,
-    showBrand,
+    showBrand: zoneCard ? false : showBrand,
     freeShipThreshold: hydrated ? freeShip : null,
     launchDate: knownLaunch ? launchDate : null,
   });
@@ -135,7 +138,7 @@ export function ProductCard({
   // (hoa, thực phẩm gian hàng thử nghiệm) hoặc thương hiệu Chodeli; chữ nhãn = ZONE_HCM_ONLY_LABEL.
   const zoneOnly = /^(lveb|cdl)-./i.test(product.slug) || product.brand?.trim().toLowerCase() === 'chodeli';
   const shownView =
-    priced.label === null && (variant === 'grid' || variant === 'rail-md') && priced.stock !== 'out' && zoneOnly
+    priced.label === null && (variant === 'grid' || variant === 'rail-md') && priced.stock !== 'out' && zoneOnly && !zoneCard
       ? { ...priced, label: { kind: 'combo' as const, text: 'Chỉ giao TP.HCM', spoken: 'Chỉ giao TP.HCM' } }
       : priced;
 
@@ -151,6 +154,7 @@ export function ProductCard({
       variant={variant}
       href={productHref(product.slug, view.isFlash ? flash?.variationId : undefined, product.pinnedVariationId)}
       note={noteOfPrice ? (noteOfPrice(shownView.price) ?? '') : note}
+      snugPrice={zoneCard}
       rankPlain={rankPlain}
       priority={priority}
       imageSizes={imageSizes}

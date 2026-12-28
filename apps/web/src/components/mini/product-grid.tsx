@@ -23,6 +23,8 @@ export interface ProductGridProps {
   skeletonCount?: number;
   showBrand?: boolean;
   showWishlist?: boolean;
+  /** Lưới của một khu, xem `ProductCard.zoneCard`. */
+  zoneCard?: boolean;
   /** Số thẻ đầu tải ảnh ngay (ứng viên LCP: `PRIORITY_CARDS` cho lưới ở màn hình đầu); mặc định 0, lưới nằm dưới thì tải lười. */
   priorityCount?: number;
   /** Nút nổi trên ảnh của từng thẻ (giỏ nhanh ở Yêu thích). */
@@ -48,6 +50,7 @@ export function ProductGrid({
   skeletonCount = 6,
   showBrand,
   showWishlist,
+  zoneCard,
   priorityCount = 0,
   renderImageOverlay,
   renderAfter,
@@ -90,6 +93,7 @@ export function ProductGrid({
               imageSizes={sizes}
               showBrand={showBrand}
               showWishlist={showWishlist}
+              zoneCard={zoneCard}
               note={notes?.[i] || (reserveNote ? '' : undefined)}
               imageOverlay={renderImageOverlay?.(p, i)}
               onOpen={onOpen ? () => onOpen(p, i) : undefined}
