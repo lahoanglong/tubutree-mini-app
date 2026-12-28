@@ -23,7 +23,7 @@ export const MARKETPLACE_CLAIM_COPY = {
   resultReview: 'Tubu đang kiểm tra đơn này, có kết quả bạn sẽ nhận thông báo.',
   resultGoodsPending: 'Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu tự tính điểm, bạn không cần quét lại.',
   resultGoodsCreditAt: (date: string) => `Điểm dự kiến cộng từ ${date}.`,
-  resultGoodsCreditSoon: 'Điểm được cộng ngay sau khi tính xong.',
+  resultGoodsCreditSoon: 'Đơn hợp lệ được cộng điểm sau khi tính xong.',
   resultSearching: 'Chưa thấy đơn này. Tubu sẽ tìm lại trong vài ngày và báo bạn.',
   resultClaimedByOther: 'Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, hãy nhắn Tubu Tree nhé.',
   searchingTitle: 'Đang tìm đơn',

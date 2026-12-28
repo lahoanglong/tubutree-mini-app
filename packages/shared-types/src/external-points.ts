@@ -380,7 +380,7 @@ export interface ExternalClaimFunnel {
   goodsPending?: { review: number; waiting: number };
   /**
    * Người gửi mã trong kỳ (tài khoản, hoặc SĐT với khách chưa đăng nhập; không gồm nhân viên quét thử), mỗi người một nhóm: `credited` có đơn đã cộng,
-   * `waiting` chưa có đơn cộng nhưng có đơn đang chờ, `none` là phần còn lại. Một người quét cả lúc chưa đăng nhập lẫn đã đăng nhập đếm hai. Optional: API cũ.
+   * `waiting` chưa có đơn cộng nhưng có đơn đang chờ hoặc mã đang tìm đơn, `none` là phần còn lại. Một người quét cả lúc chưa đăng nhập lẫn đã đăng nhập đếm hai. Optional: API cũ.
    */
   people?: { total: number; credited: number; waiting: number; none: number };
   /** Lượt gửi mã trong kỳ không được nhận, theo mã kết quả (`REJECTED_*`), nhiều nhất trước. Optional: API cũ. */

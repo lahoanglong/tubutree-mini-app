@@ -4,6 +4,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { advisoryPhoneLock } from './external-chat.claim';
 import type { ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
+import { confirmedByRecipientPhone } from './external-claim-release';
 import { evaluateReprice } from './external-claim.rules';
 import { advisoryUserLock, type CreatedClaim } from './external-claim.service';
 import { lockOrderThenClaim } from './external-claim-status';
@@ -64,14 +65,17 @@ export async function repriceClaim(prisma: PrismaService, claimId: string, cfg: 
         },
         _sum: { points: true },
       });
+      const phoneMatch = orderPhoneMatch(phone, order);
       const next = evaluateReprice({
         reviewReason: claim.reviewReason,
         goodsValue: order.goodsValue,
         ratePct: Number(claim.ratePct),
         orderStatus: order.status,
-        phoneMatch: orderPhoneMatch(phone, order),
+        phoneMatch,
         phoneVisibleDigits: orderPhoneVisibleDigits(order),
-        reopened: (await tx.externalClaimEvent.count({ where: { claimId, action: 'REOPEN_CLAIM' } })) > 0,
+        phoneConfirmed: phoneMatch === 'MISMATCH' && (await confirmedByRecipientPhone(tx, claim)),
+        // Nhân viên mở lại mã rồi gắn tay chỉ để lại VOID_REOPEN và ATTACH, không có REOPEN_CLAIM.
+        reopened: (await tx.externalClaimEvent.count({ where: { claimId, action: { in: ['VOID_REOPEN', 'REOPEN_CLAIM'] } } })) > 0,
         userIsStaff: guestPhone ? await deps.guestPhoneIsStaff(tx, guestPhone) : user?.role === 'STAFF' || user?.role === 'ADMIN',
         otherMonthPoints: month._sum.points ?? 0,
         cfg,

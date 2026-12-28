@@ -7,6 +7,7 @@ import {
   MONTHLY_CAP_REVIEW_REASON,
   PARTIAL_RETURN_REVIEW_REASON,
   REOPENED_REVIEW_REASON,
+  rotateBatch,
   STAFF_MEMBER_REVIEW_REASON,
   waitsForGoodsOnly,
   ZERO_POINTS_REVIEW_REASON,
@@ -75,6 +76,31 @@ describe('evaluateReprice: đơn đã có tiền hàng', () => {
   it('lý do SĐT đi kèm được giữ nguyên, chỉ bỏ lý do thiếu tiền hàng', () => {
     const reviewReason = `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}`;
     expect(evaluateReprice(facts({ reviewReason, phoneMatch: 'MISMATCH' }))).toEqual({ state: 'REVIEW', points: 16_000, reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
+  });
+  it('SĐT trên đơn về sau và lệch SĐT khách: chờ người kiểm; khách đã xác nhận SĐT người nhận thì không', () => {
+    expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH' }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_MISMATCH_REVIEW_REASON });
+    expect(evaluateReprice(facts({ phoneMatch: 'MISMATCH', phoneConfirmed: true }))).toMatchObject({ state: 'PENDING' });
+  });
+  it.each<[string, () => Partial<ClaimFacts>, string]>([
+    ['đơn không có SĐT', () => ({ order: { ...base().order!, goodsValue: null, phoneMatch: 'NO_DATA' } }), NO_PHONE_REVIEW_REASON],
+    ['đơn hoàn một phần', () => ({ order: { ...base().order!, goodsValue: null, status: 'PARTIAL_RETURN' } }), PARTIAL_RETURN_REVIEW_REASON],
+    ['nhân viên', () => ({ userIsStaff: true, order: { ...base().order!, goodsValue: null } }), STAFF_MEMBER_REVIEW_REASON],
+  ])('lúc quét thiếu tiền hàng mà đã biết %s: ghi cả hai lý do, không hứa với khách là tự cộng', (_name, over, reason) => {
+    const d = evaluateClaimRules(base(over()));
+    expect(d).toMatchObject({ kind: 'CLAIM', state: 'REVIEW', reviewReason: `${reason}; ${GOODS_PENDING_REVIEW_REASON}` });
+    expect(waitsForGoodsOnly({ state: 'REVIEW', reviewReason: (d as { reviewReason: string }).reviewReason, decidedById: null })).toBe(false);
+  });
+  it('rotateBatch: qua các lượt cron, đơn nào cũng tới lượt hỏi lại', () => {
+    const ids = Array.from({ length: 45 }, (_, i) => i);
+    const seen = new Set<number>();
+    for (let turn = 7; turn < 10; turn++) {
+      const batch = rotateBatch(ids, 20, turn);
+      expect(batch).toHaveLength(20);
+      batch.forEach((i) => seen.add(i));
+    }
+    expect(seen.size).toBe(45);
+    expect(rotateBatch([1, 2], 20, 5)).toEqual([1, 2]);
+    expect(rotateBatch([], 20, 5)).toEqual([]);
   });
   it('waitsForGoodsOnly: chỉ đúng khi REVIEW, chưa ai xử lý và tiền hàng là lý do duy nhất', () => {
     const c = { state: 'REVIEW', reviewReason: GOODS_PENDING_REVIEW_REASON, decidedById: null };

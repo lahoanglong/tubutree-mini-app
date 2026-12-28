@@ -245,12 +245,13 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (points !== null && f.monthPoints + points > f.cfg.monthlyPointsCap) return reject('MONTHLY_CAP');
 
   let reviewReason: string | null = null;
-  if (points === null) reviewReason = GOODS_PENDING_REVIEW_REASON;
-  else if (f.claim?.reopenable) reviewReason = REOPENED_REVIEW_REASON;
+  if (f.claim?.reopenable) reviewReason = REOPENED_REVIEW_REASON;
   else if (f.userIsStaff) reviewReason = STAFF_MEMBER_REVIEW_REASON;
   else if (order.status === 'PARTIAL_RETURN') reviewReason = PARTIAL_RETURN_REVIEW_REASON;
   else if ((order.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reviewReason = ABOVE_LIMIT_REVIEW_REASON;
   else if (order.phoneMatch === 'NO_DATA') reviewReason = NO_PHONE_REVIEW_REASON;
+  // Ghi cạnh lý do cần người duyệt đã biết, để khách không được hứa "tự cộng khi có tiền hàng" rồi vẫn phải chờ nhân viên.
+  if (points === null) reviewReason = [reviewReason, GOODS_PENDING_REVIEW_REASON].filter(Boolean).join('; ');
   // Chỉ claim của chính khách (mã được mở lại) qua được tới đây khi SĐT lệch: người duyệt phải thấy lý do lệch, vì duyệt xong thì lúc
   // cộng không kiểm lại SĐT.
   // Khách đã xác nhận 4 số cuối SĐT người nhận (W46) thì SĐT lệch không còn là lý do chờ duyệt: claim vào PENDING như đơn khớp SĐT.
@@ -300,6 +301,8 @@ export function evaluateReprice(f: {
   orderStatus: string;
   phoneMatch: OrderPhoneMatch;
   phoneVisibleDigits: number;
+  /** Khách đã xác nhận SĐT người nhận (W46): SĐT tài khoản vốn khác SĐT trên đơn. */
+  phoneConfirmed?: boolean;
   reopened: boolean;
   userIsStaff: boolean;
   /** Điểm các claim khác của khách trong tháng tạo claim này. */
@@ -318,6 +321,8 @@ export function evaluateReprice(f: {
   if (f.orderStatus === 'PARTIAL_RETURN') reasons.push(PARTIAL_RETURN_REVIEW_REASON);
   if ((f.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reasons.push(ABOVE_LIMIT_REVIEW_REASON);
   if (f.phoneMatch === 'NO_DATA') reasons.push(NO_PHONE_REVIEW_REASON);
+  // Lý do SĐT đã ghi (nhập sai 3 lần, bằng chứng yếu, tranh chấp) tự nói chuyện lệch rồi: chỉ thêm khi không còn lý do nào khác.
+  if (f.phoneMatch === 'MISMATCH' && !f.phoneConfirmed && reasons.length === 0) reasons.push(PHONE_MISMATCH_REVIEW_REASON);
   // Claim tạo trước luật R68 chưa mang lý do này; claim đã xác nhận SĐT yếu thì đã có sẵn đoạn chung trong lý do.
   if (f.phoneMatch === 'MATCH' && f.phoneVisibleDigits <= PHONE_CONFIRM_WEAK_DIGITS && !reasons.some((p) => p.includes(PHONE_CONFIRM_WEAK_MARK))) {
     reasons.push(PHONE_MATCH_WEAK_REVIEW_REASON);
@@ -325,6 +330,13 @@ export function evaluateReprice(f: {
   if (points < full) reasons.push(MONTHLY_CAP_REVIEW_REASON);
   const reviewReason = [...new Set(reasons)].join('; ') || null;
   return { state: reviewReason ? 'REVIEW' : 'PENDING', points, reviewReason };
+}
+
+/** `size` phần tử của lượt thứ `turn`, nối vòng: đơn không bao giờ có tiền hàng không chiếm mãi chỗ của đơn khác. `items` phải có thứ tự ổn định. */
+export function rotateBatch<T>(items: readonly T[], size: number, turn: number): T[] {
+  if (items.length <= size) return [...items];
+  const start = (turn * size) % items.length;
+  return [...items.slice(start), ...items.slice(0, start)].slice(0, size);
 }
 
 /** Phần lý do REVIEW chỉ nói về SĐT (W45 SĐT web chưa xác minh, W42 SĐT lệch): khách tự gỡ được bằng 4 số cuối SĐT người nhận. */

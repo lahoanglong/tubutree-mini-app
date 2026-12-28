@@ -59,6 +59,7 @@ const REJECTION_LABEL: Record<string, string> = {
   REJECTED_PHONE_CONFIRM_LOCKED: 'nhập sai SĐT 3 lần, khoá 24 giờ',
   REJECTED_PHONE_MISMATCH: 'SĐT không khớp đơn',
   REJECTED_NOT_ELIGIBLE_USER: 'SĐT tự nhập, đơn không đủ căn cứ',
+  REJECTED_ADMIN: 'nhân viên từ chối',
   REJECTED_ALREADY_CLAIMED: 'mã đã được tích',
   REJECTED_APP_ORDER: 'đơn đặt trong app',
   REJECTED_CHAT_ORDER: 'đơn đặt qua chat',

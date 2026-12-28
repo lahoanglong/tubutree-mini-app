@@ -41,6 +41,7 @@ import {
   PHONE_CONTEST_MAX_DIGITS,
   GOODS_PENDING_REVIEW_REASON,
   phoneRetryableReason,
+  rotateBatch,
   waitsForGoodsOnly,
   type ClaimDecision,
   type ClaimFacts,
@@ -66,6 +67,7 @@ const DAY_MS = 864e5;
 export const UNMATCHED_RETRY_DAYS = UNMATCHED_RETRY_DAYS_FOR_ATTENTION;
 const REMATCH_BATCH = 50;
 /** Số claim thiếu tiền hàng được hỏi lại Pancake mỗi lượt cron, và tuổi tối đa còn hỏi: quá tuổi này là việc của nhân viên. */
+const REPRICE_EVERY_MS = 30 * 60_000;
 const GOODS_REFETCH_BATCH = 20;
 const GOODS_REFETCH_DAYS = 60;
 const REPRICE_BATCH = 50;
@@ -1041,7 +1043,7 @@ export class ExternalClaimService {
     }
     if (decision.kind === 'ADOPT_CLAIM') {
       await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${decision.claimId} FOR UPDATE`;
-      const before = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { state: true, reviewReason: true, points: true, releaseAt: true } });
+      const before = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: decision.claimId }, select: { state: true, reviewReason: true, points: true, releaseAt: true, decidedById: true } });
       const state = decision.recheck ? ('REVIEW' as const) : before.state === 'HELD_NO_MEMBER' ? (before.reviewReason ? ('REVIEW' as const) : ('PENDING' as const)) : before.state;
       const moved = await tx.externalPointsClaim.updateMany({
         where: { id: decision.claimId, userId: null, state: before.state },
@@ -1062,7 +1064,7 @@ export class ExternalClaimService {
       await addAttempt('MATCHED', { externalOrderId: order?.id ?? null });
       return {
         kind: 'OWN',
-        own: { claimId: decision.claimId, state, points: before.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: before.releaseAt && before.releaseAt > now ? before.releaseAt : null },
+        own: { claimId: decision.claimId, state, points: before.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: before.releaseAt && before.releaseAt > now ? before.releaseAt : null, ...(!decision.recheck && waitsForGoodsOnly(before) ? { goodsPending: true as const, expectedCreditAt: before.releaseAt } : {}) },
       };
     }
     if (decision.kind === 'CONTEST') {
@@ -1257,11 +1259,10 @@ export class ExternalClaimService {
     const waiting: Prisma.ExternalPointsClaimWhereInput = { kind: 'SCAN', state: 'REVIEW', decidedById: null, reviewReason: { contains: GOODS_PENDING_REVIEW_REASON } };
     const missing = await this.prisma.externalPointsClaim.findMany({
       where: { ...waiting, createdAt: { gte: new Date(now.getTime() - GOODS_REFETCH_DAYS * DAY_MS) }, externalOrder: { goodsValue: null } },
-      orderBy: { createdAt: 'desc' },
-      take: GOODS_REFETCH_BATCH,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { claimedCode: true, externalOrder: { select: { trackingCode: true } } },
     });
-    for (const m of missing) {
+    for (const m of rotateBatch(missing, GOODS_REFETCH_BATCH, Math.floor(now.getTime() / REPRICE_EVERY_MS))) {
       const code = m.claimedCode ?? normalizeTrackingCode(m.externalOrder.trackingCode);
       if (code) await this.lookup.lookupAndIngest(code, now);
     }
@@ -1285,8 +1286,8 @@ export class ExternalClaimService {
           continue;
         }
         pending++;
-        // Đã tới hạn thì lượt cộng ngay sau đây gửi tin "đã cộng": không gửi thêm tin "chờ cộng".
-        if (out.created.expectedCreditAt && out.created.expectedCreditAt <= now) continue;
+        // Đã tới hạn thì lượt cộng ngay sau đây gửi tin "đã cộng": không gửi thêm tin "chờ cộng". Khách chưa đăng nhập không có tin "đã cộng" nên vẫn báo.
+        if (out.userId && out.created.expectedCreditAt && out.created.expectedCreditAt <= now) continue;
         if (out.userId) await this.notifyPending(out.userId, out.created);
         else if (out.guestPhone) await this.notifyGuestClaim(out.guestPhone, null, out.created);
       } catch (err) {

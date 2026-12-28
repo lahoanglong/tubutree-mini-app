@@ -9,8 +9,11 @@ import {
   GOODS_PENDING_REVIEW_REASON,
   MONTHLY_CAP_REVIEW_REASON,
   NO_PHONE_REVIEW_REASON,
+  PARTIAL_RETURN_REVIEW_REASON,
+  REOPENED_REVIEW_REASON,
   STAFF_MEMBER_REVIEW_REASON,
 } from '../../src/modules/external-points/external-claim.rules';
+import { lapseExpiredScanClaims } from '../../src/modules/external-points/external-scan-link';
 import { ingestAndApply } from '../../src/modules/external-points/external-order.sync';
 import { createUser, deleteItData, pinConfig, randCode, warmPool } from './helpers';
 
@@ -51,6 +54,8 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
       ['loyalty.marketplace_claim_enabled', true],
       ['loyalty.marketplace_claim_guest_enabled', true],
       ['loyalty.marketplace_earn_pct', 5],
+      ['loyalty.external_since', '2020-01-01'],
+      ['loyalty.marketplace_claim_max_age_days', 90],
       ['loyalty.external_pending_days', 14],
       ['loyalty.marketplace_claim_monthly_points_cap', 200_000],
       ['loyalty.marketplace_claim_review_above_vnd', 2_000_000],
@@ -62,8 +67,8 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
     lookup.mockResolvedValue(false);
   });
   afterEach(async () => {
-    // Lượt cron quét mọi claim chờ tiền hàng trong DB: claim của ca trước không được lọt vào số đếm của ca sau.
-    await prisma.externalPointsClaim.updateMany({ where: { externalOrderId: { in: orderIds }, state: 'REVIEW' }, data: { reviewReason: 'hết ca' } });
+    // Lượt cron và lượt cộng quét cả DB: claim của ca trước không được lọt vào số đếm của ca sau.
+    await prisma.externalPointsClaim.updateMany({ where: { externalOrderId: { in: orderIds }, state: { in: ['PENDING', 'REVIEW', 'HELD_NO_MEMBER'] } }, data: { state: 'VOIDED' } });
   });
   afterAll(async () => {
     for (const r of restore.splice(0).reverse()) await r();
@@ -197,6 +202,56 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
     expect(await claimOf(order.id)).toMatchObject({ state: 'PENDING', points: 5_000, userId: null, orderPhone: phone });
     await release();
     expect(await claimOf(order.id)).toMatchObject({ state: 'HELD_NO_MEMBER', points: 5_000 });
+  });
+
+  it('khách chưa đăng nhập, tiền hàng về sau hạn giữ tính theo ngày giao: vẫn được giữ đủ hạn từ lúc tính lại và được báo, không mất điểm', async () => {
+    const phone = newPhone();
+    guestPhones.push(phone);
+    const code = `RP${randCode(12)}`;
+    const order = await send(code, 'shopee', { goods: null, deliveredDaysAgo: 50, updatedAt: new Date(Date.now() - DAY) });
+    await claims().submitGuest({ code, phone });
+    await send(code, 'shopee', { goods: 100_000, deliveredDaysAgo: 50 });
+    forwardPointsByPhone.mockClear();
+    await claims().repriceGoodsPending();
+    expect(forwardPointsByPhone).toHaveBeenCalledTimes(1);
+    await release();
+    const held = await claimOf(order.id);
+    expect(held).toMatchObject({ state: 'HELD_NO_MEMBER', points: 5_000 });
+    expect(held.holdUntil!.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
+    await lapseExpiredScanClaims(prisma, config(), new Date());
+    expect((await claimOf(order.id)).state).toBe('HELD_NO_MEMBER');
+  });
+
+  it('mã nhân viên từng mở lại rồi gắn tay: có tiền hàng vẫn cần người khác duyệt', async () => {
+    const { user, code, order } = await stuck('shopee');
+    const claim = await claimOf(order.id);
+    await prisma.externalClaimEvent.create({ data: { claimId: claim.id, action: 'VOID_REOPEN', fromState: 'REVIEW', toState: 'VOIDED', actorId: 'nv-a', createdAt: new Date(Date.now() - 2 * 36e5) } });
+    await prisma.externalClaimEvent.create({ data: { claimId: claim.id, action: 'ATTACH', fromState: 'VOIDED', toState: 'REVIEW', actorId: 'nv-a', userIdAfter: user.id, createdAt: new Date(Date.now() - 36e5) } });
+    await send(code, 'shopee', { goods: 100_000 });
+    await claims().repriceGoodsPending();
+    await release();
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', points: 5_000, reviewReason: REOPENED_REVIEW_REASON });
+    expect(await ledger(user.id)).toHaveLength(0);
+  });
+
+  it('đơn hoàn một phần: có tiền hàng vẫn chờ người kiểm', async () => {
+    const { user, order } = await stuck('tiktok');
+    await prisma.externalOrder.update({ where: { id: order.id }, data: { goodsValue: 100_000, status: 'PARTIAL_RETURN' } });
+    await claims().repriceGoodsPending();
+    await release();
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', reviewReason: PARTIAL_RETURN_REVIEW_REASON });
+    expect(await ledger(user.id)).toHaveLength(0);
+  });
+
+  it('nhân viên huỷ claim cùng lúc hệ thống tính lại: claim đã huỷ không được cộng', async () => {
+    const { user, code, order } = await stuck('lazada');
+    const actor = await mkUser();
+    await send(code, 'lazada', { goods: 100_000 });
+    const claim = await claimOf(order.id);
+    await Promise.allSettled([claims().repriceGoodsPending(), admin().voidClaim(claim.id, actor.id, 'Khách báo nhầm đơn', false), claims().repriceGoodsPending()]);
+    await release();
+    expect((await claimOf(order.id)).state).toBe('VOIDED');
+    expect(await ledger(user.id)).toHaveLength(0);
   });
 
   it('luật từng bị lý do thiếu tiền hàng che vẫn chặn: nhân viên, vượt ngưỡng, đơn không có SĐT, vượt trần tháng', async () => {

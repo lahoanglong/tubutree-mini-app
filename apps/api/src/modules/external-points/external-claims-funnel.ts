@@ -190,7 +190,7 @@ export async function loadExternalClaimFunnel(
              (SELECT COALESCE(sum(total), 0) FROM conv) AS conv_gmv`,
     prisma.$queryRaw<AttemptRow[]>`
       WITH att AS (
-        SELECT a.code, a.result, a."externalOrderId", a."userId"
+        SELECT a.code, a.result, a."externalOrderId", a."userId", a."resolvedAt"
           FROM "external_claim_attempts" a
          WHERE a."createdAt" >= ${f}::timestamp
            AND a."createdAt" < ${t}::timestamp
@@ -203,8 +203,14 @@ export async function loadExternalClaimFunnel(
       ), people AS (
         SELECT s.sid,
                COALESCE(bool_or(c.state = 'CREDITED'), false) AS credited,
-               COALESCE(bool_or(c.state IN ('PENDING', 'REVIEW', 'HELD_NO_MEMBER')), false) AS waiting
-          FROM (SELECT DISTINCT att."userId" AS sid FROM att WHERE att.result <> 'STAFF_TEST') s
+               COALESCE(bool_or(c.state IN ('PENDING', 'REVIEW', 'HELD_NO_MEMBER')), false) OR bool_or(s.searching) AS waiting
+          FROM (
+            SELECT att."userId" AS sid, bool_or(att.result = 'UNMATCHED' AND att."resolvedAt" IS NULL) AS searching
+              FROM att
+             WHERE att.result <> 'STAFF_TEST'
+               AND NOT EXISTS (SELECT 1 FROM "users" u WHERE u.id = att."userId" AND u.role IN ('STAFF', 'ADMIN'))
+             GROUP BY att."userId"
+          ) s
           LEFT JOIN "external_points_claims" c
             ON c.kind = 'SCAN'
            AND c."createdAt" >= ${f}::timestamp

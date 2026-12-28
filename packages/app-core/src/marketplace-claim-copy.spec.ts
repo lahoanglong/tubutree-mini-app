@@ -135,7 +135,7 @@ describe('đơn chờ sàn gửi tiền hàng: khách biết bao giờ có đi�
   });
   it('thẻ kết quả: nói lý do, không cần quét lại, và mốc có điểm', () => {
     expect(claimResultDetail({ ...r, expectedCreditAt: '2027-01-06T00:00:00Z' }, fmt, now)).toBe(`${lead} Điểm dự kiến cộng từ 2027-01-06.`);
-    expect(claimResultDetail({ ...r, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe(`${lead} Điểm được cộng ngay sau khi tính xong.`);
+    expect(claimResultDetail({ ...r, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe(`${lead} Đơn hợp lệ được cộng điểm sau khi tính xong.`);
     expect(claimResultDetail({ ...r, expectedCreditAt: null }, fmt, now)).toBe(`${lead} ${MARKETPLACE_CLAIM_COPY.resultAfterDelivery}`);
   });
 });

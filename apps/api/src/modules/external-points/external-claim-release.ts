@@ -43,7 +43,7 @@ async function approvedDespiteStale(tx: Pick<Prisma.TransactionClient, 'external
  * W46: claim đơn sàn tạo nhờ khách nhập đúng 4 số cuối SĐT người nhận (SĐT tài khoản vốn khác SĐT trên đơn). Đọc dòng tạo/mở lại claim mới
  * nhất trong sổ: phải của đúng khách đang giữ claim và có ghi chú xác nhận. Chỉ đọc khi SĐT lệch, nên claim thường không tốn truy vấn này.
  */
-async function confirmedByRecipientPhone(tx: Pick<Prisma.TransactionClient, 'externalClaimEvent'>, row: { id: string; userId: string | null }): Promise<boolean> {
+export async function confirmedByRecipientPhone(tx: Pick<Prisma.TransactionClient, 'externalClaimEvent'>, row: { id: string; userId: string | null }): Promise<boolean> {
   const e = await tx.externalClaimEvent.findFirst({
     where: { claimId: row.id, action: { in: ['CLAIM_CREATED', 'REOPEN_CLAIM', 'PHONE_CONFIRMED'] } },
     orderBy: { createdAt: 'desc' },
@@ -135,7 +135,10 @@ export async function releaseClaim(
     if ((chat || ownerlessScan) && !row.userId) {
       // Chưa có thành viên: giữ điểm tới holdUntil (mốc cộng + loyalty.chat_unclaimed_hold_days), không ghi sổ.
       const dueAt = dueDelivered && order.deliveredAt ? releaseAtOf(order.deliveredAt, { pendingDays: opts.pendingDays }) : (row.releaseAt ?? now);
-      const holdUntil = holdUntilOf(dueAt, opts.chat ?? { holdDays: CHAT_CONFIG_DEFAULTS.holdDays });
+      // Điểm chỉ có từ lúc tính lại (tiền hàng về muộn): giữ đủ số ngày kể từ đó, không để hạn tính theo ngày giao đã qua sẵn rồi mất điểm.
+      const repriced = chat ? null : await tx.externalClaimEvent.findFirst({ where: { claimId: row.id, action: 'REPRICE' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+      const holdFrom = repriced && repriced.createdAt > dueAt ? repriced.createdAt : dueAt;
+      const holdUntil = holdUntilOf(holdFrom, opts.chat ?? { holdDays: CHAT_CONFIG_DEFAULTS.holdDays });
       const held = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING', userId: null }, data: { state: 'HELD_NO_MEMBER', holdUntil } });
       if (held.count !== 1) return skipped;
       await recordClaimEvent(tx, { claimId: row.id, action: 'HOLD_NO_MEMBER', fromState: 'PENDING', toState: 'HELD_NO_MEMBER', note: `Giữ điểm tới ${holdUntil.toISOString()}`, orderStatus: order.status });
