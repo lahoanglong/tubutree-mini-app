@@ -24,6 +24,11 @@ describe('Tìm theo nhu cầu liên khu: nhận nhu cầu', () => {
     expect(detectIntent(foldVietnamese('bua toi'))?.key).toBe('quick_dinner');
   });
 
+  it('"quà tết" là nhu cầu quà; "bánh tét" thì không', () => {
+    expect(detectIntent(foldVietnamese('quà tết'))?.key).toBe('gift');
+    expect(detectIntent(foldVietnamese('bánh tét'))).toBeNull();
+  });
+
   it('khớp theo từ nguyên vẹn: "nước lau sàn" không phải nhu cầu lẩu, "quả cam" không phải quà', () => {
     expect(detectIntent(foldVietnamese('nước lau sàn'))).toBeNull();
     expect(detectIntent(foldVietnamese('quả cam'))).toBeNull();

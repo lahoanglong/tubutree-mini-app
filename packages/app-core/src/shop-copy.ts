@@ -663,6 +663,8 @@ export const SHOP_COPY: Record<string, string> = {
   'search.bestInStock': 'Bán chạy còn hàng',
   'search.askTubu': 'Chưa thấy món cần tìm? Nhắn Tubu',
   'search.clearFilters': 'Xoá tất cả',
+  'search.tetGifts': 'Xem bộ quà Tết',
+  'search.giftSets': 'Xem bộ quà tặng',
   // Tiêu đề kệ liên khu trên lưới kết quả tìm (browse/discover.ts); kệ Thực phẩm dùng 'zone.freshTitle'.
   'discover.flower': 'Hoa tươi',
   'discover.gift': 'Hộp quà xanh',
