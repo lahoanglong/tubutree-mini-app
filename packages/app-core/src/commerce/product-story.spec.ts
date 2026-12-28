@@ -18,6 +18,17 @@ import {
   type StoryProductInput,
 } from './product-story';
 import { STORY_PRESETS } from './story-presets';
+import { isAuthoredStory } from './product-story';
+
+describe('isAuthoredStory: chỉ bản quản trị soạn ở Story Studio mới giữ nguyên, bản tự sinh thì rút gọn', () => {
+  const saved = { version: 1, enabled: true, scenes: [{ kind: 'hud_callouts', points: [{ id: 'd1', xPct: 1, yPct: 1, label: 'A', side: 'left' }], closing: 'B' }] };
+  it('cấu hình đã lưu hợp lệ là bản quản trị soạn', () => {
+    expect(isAuthoredStory({ storyConfig: saved })).toBe(true);
+  });
+  it('không lưu gì hoặc lưu hỏng là bản tự sinh', () => {
+    for (const storyConfig of [null, undefined, {}, 'x']) expect(isAuthoredStory({ storyConfig })).toBe(false);
+  });
+});
 
 const variations = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `v${i + 1}`, name: `${(i + 1) * 100}ml` }));
 const product = (over: Partial<StoryProductInput> = {}): StoryProductInput => ({

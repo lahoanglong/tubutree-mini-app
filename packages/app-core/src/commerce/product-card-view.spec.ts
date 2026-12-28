@@ -226,15 +226,12 @@ describe('khe nhãn theo biến thể', () => {
     expect(view({ showBrand: false }).brandLine).toBeNull();
   });
 
-  it('ẩn dòng thương hiệu khi tên đã chứa thương hiệu (không dấu, không phân biệt hoa thường), khe vẫn giữ chỗ', () => {
+  it('ẩn dòng thương hiệu khi tên đã chứa thương hiệu (không dấu, không phân biệt hoa thường)', () => {
     const named = (name: string, brand: string) => view({ product: product({ name, brand }) });
-    const dup = named('Nước rửa chén sinh học Fuwa3e', 'Fuwa3e');
-    expect(dup.brandLine).toBeNull();
-    expect(dup.brandSlot).toBe(true);
+    expect(named('Nước rửa chén sinh học Fuwa3e', 'Fuwa3e').brandLine).toBeNull();
     expect(named('Dầu xả bồ kết Pơ Lang', 'PO LANG').brandLine).toBeNull();
     expect(named('Băng vệ sinh Moc An', 'Mộc An').brandLine).toBeNull();
     expect(named('Nước rửa chén sinh học', 'Fuwa3e').brandLine).toBe('Fuwa3e');
-    expect(named('Nước rửa chén sinh học', 'Fuwa3e').brandSlot).toBe(true);
   });
 
   it('chỉ ẩn khi khớp nguyên từ; thương hiệu có ký tự đặc biệt không làm khớp nổ', () => {
@@ -253,12 +250,6 @@ describe('khe nhãn theo biến thể', () => {
     expect(bare({ brand: null }).brandLine).toBeNull();
     expect(() => bare({ name: undefined })).not.toThrow();
     expect(bare({ name: undefined }).brandLine).toBe('Tubu');
-  });
-
-  it('showBrand=false và biến thể không có khe thì không giữ khe', () => {
-    expect(view({ showBrand: false }).brandSlot).toBe(false);
-    expect(view({ variant: 'rail-sm' }).brandSlot).toBe(false);
-    expect(view({ variant: 'rail-md' }).brandSlot).toBe(true);
   });
 });
 

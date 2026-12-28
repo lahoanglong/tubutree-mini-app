@@ -68,18 +68,13 @@ describe('ProductStoryShowcase (web)', () => {
     expect(q(container, 'product-story')).toBeNull();
   });
 
-  it('sản phẩm của nhãn chủ lực chưa có cấu hình: tự vẽ điểm chỉ Thương hiệu, Quy cách, Hương đọc từ tên cùng câu kết', () => {
+  it('sản phẩm của nhãn chủ lực chưa có cấu hình: chỉ còn câu kết, không chip lặp lại thương hiệu, quy cách, hương đã có trong tên', () => {
     const brand = { ...PRODUCT, storyConfig: null, ingredients: null, variations: [PRODUCT.variations[0]], slug: 'nuoc-giat-huong-bac-ha-fuwa3e-750ml-aaaaaa', name: 'Nước giặt hương Bạc hà Fuwa3e 750ml', brand: 'Tubu Tree' } as ProductDetail;
     const { container } = mount(<ProductStoryShowcase product={brand} />);
     // Ảnh sản phẩm là poster (không có ảnh tách nền): điểm nhấn là chip dưới ảnh, không có chú thích nào đè lên ảnh.
     expect(q(container, 'story-hud')).toBeNull();
     expect(qa(container, 'story-callout')).toHaveLength(0);
-    const points = qa(q(container, 'story-points')!, 'story-point').map((c) => c.textContent);
-    expect(points).toHaveLength(3);
-    expect(points[0]).toContain('Thương hiệu');
-    expect(points[0]).toContain('Fuwa3e');
-    expect(points[1]).toContain('750ml');
-    expect(points[2]).toContain('Bạc hà');
+    expect(q(container, 'story-points')).toBeNull();
     expect(q(container, 'story-closing')!.textContent).toBe('Fuwa3e, có tại Tubu Tree');
   });
 

@@ -333,10 +333,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
               {/* Điện thoại: tồn kho · ngày nhận (chung một dòng chữ) rồi câu miễn phí giao đứng ngay dưới giá để có trong màn đầu, trên khung "Mua nhiều giảm sâu".
                   Từ md chúng ở khối mua và hàng Vận chuyển như cũ. Gian hàng tạm nghỉ thì khối mua không dựng ("Tạm thời chưa mua được"), nên không nhắc chốt sớm. */}
+              <div data-testid="pdp-perks" className="tubu-pdp-perks">
               {!unavailableText && (
                 <div
                   data-testid="pdp-first-facts"
-                  className="mt-1 text-xs text-[var(--color-text-secondary)] empty:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
+                  className="py-1.5 text-xstext-[var(--color-text-secondary)] empty:hidden md:hidden [&>p]:inline [&>p+p]:before:content-['_·_']"
                 >
                   <PdpLowStock slug={product.slug} variations={product.variations} />
                   {shipDecision}
@@ -344,6 +345,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               )}
               <PdpQuantityTiers product={product} />
               <PdpPointsEarn product={product} initialConfig={publicConfig} />
+              </div>
               </div>
 
               {/* Gốc AddToCart là `contents` ở điện thoại; khung khối này là khối thường nên chip và Số lượng nằm đúng chỗ HTML (lớp `order` bên trong không còn tác dụng).

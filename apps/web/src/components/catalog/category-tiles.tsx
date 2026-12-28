@@ -25,7 +25,7 @@ const TILE_STYLE: CSSProperties = {
   minHeight: HUB_TILE_HEIGHT,
   width: HUB_TILE_WIDTH,
   flex: '0 0 auto',
-  padding: '8px 4px',
+  padding: '8px 2px',
   boxSizing: 'border-box',
   display: 'flex',
   flexDirection: 'column',

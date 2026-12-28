@@ -70,14 +70,11 @@ describe('ProductTile: biến thể và khung', () => {
     expect(body(c).style.minHeight).toBe(`${tileBodyHeight('grid', { brand: false })}px`);
   });
 
-  it('tên đã chứa thương hiệu: không in chữ nhưng giữ khe, thân cao bằng thẻ có thương hiệu (tên các thẻ cùng hàng thẳng hàng)', () => {
+  it('tên đã chứa thương hiệu: bỏ luôn dòng thương hiệu, không để khoảng trắng giữa ảnh và tên (giá vẫn neo đáy thẻ)', () => {
     for (const variant of ['grid', 'rail-md'] as const) {
       const c = tile(viewOf({ name: 'Serum Bã Trầu Tubu', brand: 'Tubu' }, variant), variant);
-      const brand = part(c, 'brand')!;
-      expect(brand).not.toBeNull();
-      expect(brand.textContent).toBe('');
-      expect(brand.style.height).toBe('16px');
-      expect(body(c).style.minHeight).toBe(`${tileBodyHeight(variant, { brand: true })}px`);
+      expect(part(c, 'brand')).toBeNull();
+      expect(body(c).style.minHeight).toBe(`${tileBodyHeight(variant, { brand: false })}px`);
     }
   });
 
@@ -92,12 +89,12 @@ describe('ProductTile: biến thể và khung', () => {
     expect(text.style.lineHeight).toBe('22px');
   });
 
-  it('thẻ Giờ vàng cắt tên một dòng (Q11, cao 20px); các thẻ caption khác (rail-sm) vẫn hai dòng 40px', () => {
+  it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
     const name = 'Khăn ướt không cồn Bé Na';
     const flash = tile(viewOf({ name }, 'flash'), 'flash');
     const flashName = link(flash).firstElementChild as HTMLElement;
-    expect(flashName.style.webkitLineClamp).toBe('1');
-    expect(flashName.style.minHeight).toBe(`${TILE_METRICS.nameFlash}px`);
+    expect(flashName.style.webkitLineClamp).toBe('2');
+    expect(flashName.style.minHeight).toBe(`${TILE_METRICS.nameCaption}px`);
     const rail = tile(viewOf({ name }, 'rail-sm'), 'rail-sm');
     const railName = link(rail).firstElementChild as HTMLElement;
     expect(railName.style.webkitLineClamp).toBe('2');
@@ -367,10 +364,10 @@ describe('ProductTile: liên kết, nút phụ, ô trang trí', () => {
 
   it('note rỗng giữ chỗ dòng ghi chú (thẻ cùng kệ không lệch giá); không truyền note thì không có dòng', () => {
     const reserved = tile(viewOf({}, 'rail-md'), 'rail-md', { note: '' });
-    expect(body(reserved).style.minHeight).toBe(`${tileBodyHeight('rail-md', { note: true })}px`);
+    expect(body(reserved).style.minHeight).toBe(`${tileBodyHeight('rail-md', { brand: true, note: true })}px`);
     expect(part(reserved, 'note')).not.toBeNull();
     const none = tile(viewOf({}, 'rail-md'), 'rail-md');
-    expect(body(none).style.minHeight).toBe(`${tileBodyHeight('rail-md')}px`);
+    expect(body(none).style.minHeight).toBe(`${tileBodyHeight('rail-md', { brand: true })}px`);
     expect(part(none, 'note')).toBeNull();
   });
 

@@ -136,6 +136,11 @@ describe('Trang chi tiết Mini: giá theo đơn vị, ngày nhận dự kiến,
     expect(facts.closest('[data-pdp-block="main"]')).not.toBeNull();
     expect(screen.getByTestId('pdp-unit-price').compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Một khối: giao hàng, mua nhiều và điểm không còn là ba dòng rời.
+    const perks = screen.getByTestId('pdp-perks');
+    expect(perks).toContainElement(facts);
+    expect(perks).toContainElement(tiers);
+    expect(perks.querySelector('.tubu-points-earn')).not.toBeNull();
     const shipping = document.querySelector<HTMLElement>('[data-pdp-block="shipping"]')!;
     expect(shipping).toHaveTextContent('Tubu Tree giao hàng');
     expect(shipping).not.toHaveTextContent(/Nhận dự kiến|miễn phí giao/);

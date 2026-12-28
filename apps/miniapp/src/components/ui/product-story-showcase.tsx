@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObjec
 import { createPortal } from 'react-dom';
 import { ChevronRight, X } from 'lucide-react';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
-import { ambientVar, arcSlot, resolveStoryConfig, stageLayers, storyView, type StoryViewModel } from '@tubutree/app-core/commerce/product-story';
+import { ambientVar, arcSlot, isAuthoredStory, resolveStoryConfig,stageLayers, storyView, type StoryViewModel } from '@tubutree/app-core/commerce/product-story';
 import { preloadImages, STORY_PRELOAD_ROOT_MARGIN, storyPreloadUrls } from '@tubutree/app-core/commerce/story-preload';
 import { resolveReelStoryConfig } from '@tubutree/app-core/commerce/story-reel';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -162,14 +162,16 @@ function Scenes({ props, view, seen }: { props: ProductStoryShowcaseProps; view:
   const [arcPick, setArcPick] = useState<number | null>(null);
   useEffect(() => setArcPick(null), [selectedVariationId]);
 
-  const arc = view.arc;
+  // Bản máy dựng trên trang sản phẩm: ảnh, phân loại, tên đã có phía trên nên bỏ sân khấu, vòng cung, chip; mỗi chương một dòng tiêu đề.
+  const compact = !props.fullscreen && !props.previewConfig && !isAuthoredStory(product);
+  const arc = compact ? null : view.arc;
   const matched = arc && selectedVariationId ? arc.findIndex((a) => a.variationId === selectedVariationId) : -1;
   const arcActive = arc ? Math.min(arc.length - 1, arcPick ?? (matched >= 0 ? matched : 0)) : 0;
   const ambient = arc && arc[arcActive] ? ambientVar(arc[arcActive]!.ambient) : ambientVar('sand');
   const imageUrl = view.cutoutUrl ?? product.images[0] ?? product.thumbnail ?? null;
   const step = Math.min(activeStep, Math.max(0, view.steps.length - 1));
   const layers = stageLayers(view, step);
-  const showStage = view.steps.length > 0 || arc !== null || view.hud !== null;
+  const showStage = !compact && (view.steps.length > 0 || arc !== null || view.hud !== null);
 
   // Bản tĩnh (giảm chuyển động) đã vẽ mọi lớp ngay nên không còn gì để tải trước; bản động tải ảnh nguyên liệu của chương kế để chọn chương không chớp trắng.
   // Chỉ tải khi mục Story đã gần khung nhìn: khách không cuộn tới thì không tốn dữ liệu. Ảnh poster không vẽ lớp nguyên liệu nên không có gì để tải.
@@ -213,7 +215,7 @@ function Scenes({ props, view, seen }: { props: ProductStoryShowcaseProps; view:
         </div>
       )}
 
-      {view.points.length > 0 && (
+      {!compact && view.points.length > 0 && (
         <ul data-testid="story-points" aria-label={fillCopy('story.hudLabel')} className="tubu-story-points">
           {view.points.map((p) => (
             <li key={p.id} data-testid="story-point" className="tubu-story-point">
@@ -238,7 +240,7 @@ function Scenes({ props, view, seen }: { props: ProductStoryShowcaseProps; view:
                 <button type="button" data-testid="story-step-card" aria-current={i === step ? 'step' : undefined} className="tubu-story-step tubu-press tubu-hit-44" onClick={() => setActiveStep(i)}>
                   <span className="tubu-story-num">{s.num}</span>
                   <span className="tubu-story-step-title">{s.title}</span>
-                  <span className="tubu-story-step-body">{s.body}</span>
+                  {(!compact || i === step) && <span className="tubu-story-step-body">{s.body}</span>}
                 </button>
               </li>
             ))}

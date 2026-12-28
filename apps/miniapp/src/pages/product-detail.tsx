@@ -1551,13 +1551,14 @@ export default function ProductDetailPage() {
 
         {units && !refillActive && <UnitPriceLine text={units.line} />}
 
+        <div data-testid="pdp-perks" className="tubu-pdp-perks">
         {!unavailable && (stockShown || etaText || freeshipLines.length > 0) && (
           <Text
             variant="caption"
             tone="secondary"
             as="div"
             data-testid="pdp-first-facts"
-            style={{ marginTop: 4 }}
+            style={{ padding: '6px 0' }}
           >
             {stockShown && (
               <Text
@@ -1598,6 +1599,7 @@ export default function ProductDetailPage() {
         {!refillActive && (
           <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />
         )}
+        </div>
 
       </Box>
 

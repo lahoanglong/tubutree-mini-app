@@ -421,6 +421,9 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
     expect(facts.querySelector('[data-testid="pdp-eta"]')!.textContent).toMatch(/^Nhận dự kiến /);
     expect(facts.querySelector('[data-testid="pdp-freeship-gap"]')!.textContent).toBe('Món này + 49.000đ là miễn phí giao');
     expect(facts.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Một khối: giao hàng, mua nhiều và điểm không còn là ba dòng rời.
+    const perks = c.querySelector('[data-testid="pdp-perks"]')!;
+    for (const id of ['pdp-first-facts', 'quantity-tier-strip', 'pdp-points-earn']) expect(perks.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
     const desktop = c.querySelector('[data-section="pdp-offers"] [data-testid="pdp-freeship-gap"]')!;
     expect(desktop.closest('.hidden.md\\:contents'), 'mỗi khổ màn chỉ thấy câu này một lần').not.toBeNull();
     expect(c.querySelector('[data-testid="pdp-fulfiller"]')!.closest('.hidden')).toBeNull();

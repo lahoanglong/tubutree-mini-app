@@ -39,7 +39,7 @@ export interface ProductTileSkeletonProps {
  * mà không có các vạch chờ bên trong, để lưới nằm sẵn trong trang không thêm vài nút DOM mỗi ô. Padding nằm ngoài tỉ lệ ảnh nhờ `content-box`.
  */
 export function ProductTileReserve({ variant = 'grid', brand }: Pick<ProductTileSkeletonProps, 'variant' | 'brand'>) {
-  const body = tileBodyHeight(variant, { brand: brand ?? (variant === 'grid' || variant === 'rail-md') });
+  const body = tileBodyHeight(variant, { brand });
   const style: React.CSSProperties =
     variant === 'line'
       ? { height: body, borderRadius: 'var(--radius-card)', background: 'var(--color-bg-subtle)' }
@@ -52,7 +52,7 @@ export function ProductTileReserve({ variant = 'grid', brand }: Pick<ProductTile
  * thật làm trang nhảy) và ảnh giữ tỉ lệ 1:1. Từ md thẻ thật có viền nên khung chờ cũng thêm viền.
  */
 export function ProductTileSkeleton({ variant = 'grid', brand, note = false, footerHeight }: ProductTileSkeletonProps) {
-  const hasBrand = brand ?? (variant === 'grid' || variant === 'rail-md');
+  const hasBrand = brand ?? false;
   const height = tileBodyHeight(variant, { brand: hasBrand, note, footer: footerHeight });
   const caption = variant === 'rail-sm' || variant === 'flash';
   const stacked = variant === 'rail-sm' || variant === 'rail-md' || variant === 'flash' || variant === 'rank';
@@ -81,7 +81,7 @@ export function ProductTileSkeleton({ variant = 'grid', brand, note = false, foo
       <Skeleton height="auto" radius="0" style={{ aspectRatio: '1 / 1' }} />
       <div data-testid="catalog-tile-skeleton-body" style={{ height, padding: TILE_METRICS.inset, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
         {hasBrand && <Skeleton width={56} height={TILE_METRICS.brand - 4} style={{ marginBottom: 4 }} />}
-        <Skeleton width="90%" height={variant === 'flash' ? TILE_METRICS.nameFlash : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name} />
+        <Skeleton width="90%" height={caption ?TILE_METRICS.nameCaption : TILE_METRICS.name} />
         <div style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap }}>
           <Skeleton width={80} height={TILE_METRICS.price} />
           {stacked && <Skeleton width={48} height={TILE_METRICS.compare - 4} style={{ marginTop: 2, marginBottom: 2 }} />}

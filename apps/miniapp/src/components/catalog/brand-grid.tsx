@@ -8,11 +8,12 @@ import { Section } from '../ui/section';
 import { SectionHeader } from '../ui/section-header';
 import { Text } from '../ui/text';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import { sizedImage } from '../../utils/image-src';
 
 const AVATAR = 48;
 
-/** `logoUrl` do API bổ sung sau; API hiện tại chưa trả thì ô lùi về chữ cái đầu. */
-export type HubBrand = BrandCount & { logoUrl?: string | null };
+/** Thiếu `logoUrl` (nhãn chưa có logo hoặc API cũ) thì ô lùi về chữ cái đầu. */
+export type HubBrand = BrandCount;
 
 export interface BrandGridProps {
   brands: HubBrand[] | undefined;
@@ -59,7 +60,7 @@ export function BrandGrid({ brands, onSelect }: BrandGridProps) {
             >
               {b.logoUrl ? (
                 <img
-                  src={b.logoUrl}
+                  src={sizedImage(b.logoUrl, AVATAR).src}
                   alt=""
                   width={AVATAR}
                   height={AVATAR}

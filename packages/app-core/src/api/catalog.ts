@@ -240,6 +240,7 @@ export interface BrandCount {
   count: number;
   slug?: string | null;
   tagline?: string | null;
+  logoUrl?: string | null;
 }
 export const fetchBrands = (http: HttpClient) => http.get<BrandCount[]>('/brands');
 /**

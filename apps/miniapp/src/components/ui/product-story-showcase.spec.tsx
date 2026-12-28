@@ -210,17 +210,11 @@ describe('ProductStoryShowcase (Mini)', () => {
     expect(screen.queryAllByTestId('story-point')).toHaveLength(0);
   });
 
-  it('sản phẩm của nhãn chủ lực chưa có cấu hình: tự vẽ điểm nhấn Thương hiệu, Quy cách, Hương đọc từ tên cùng câu kết (chip dưới ảnh poster)', () => {
+  it('sản phẩm của nhãn chủ lực chưa có cấu hình: chỉ còn câu kết, không chip lặp lại thương hiệu, quy cách, hương đã có trong tên', () => {
     const brand = { ...baseProduct, slug: 'nuoc-giat-huong-bac-ha-fuwa3e-750ml-aaaaaa', name: 'Nước giặt hương Bạc hà Fuwa3e 750ml', brand: 'Tubu Tree' } as unknown as ProductDetail;
     render(<ProductStoryShowcase product={brand} />);
     expect(screen.queryByTestId('story-hud')).toBeNull();
-    expect(screen.queryAllByTestId('story-callout')).toHaveLength(0);
-    const chips = within(screen.getByTestId('story-points')).getAllByTestId('story-point');
-    expect(chips).toHaveLength(3);
-    expect(chips[0]).toHaveTextContent('Thương hiệu');
-    expect(chips[0]).toHaveTextContent('Fuwa3e');
-    expect(chips[1]).toHaveTextContent('750ml');
-    expect(chips[2]).toHaveTextContent('Bạc hà');
+    expect(screen.queryByTestId('story-points')).toBeNull();
     expect(screen.getByTestId('story-closing')).toHaveTextContent('Fuwa3e, có tại Tubu Tree');
   });
 
@@ -621,6 +615,29 @@ describe('ProductStoryShowcase: nút thêm giỏ / mua ngay khoá chạm đúp k
     fireEvent.click(add);
     fireEvent.click(add);
     expect(onAdd).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Bản tự sinh (quản trị chưa soạn) vẽ gọn: không lặp ảnh, tên, quy cách đã có phía trên', () => {
+  const auto = { ...baseProduct, ingredients: [{ name: 'Sả' }, { name: 'Bồ kết' }] } as unknown as ProductDetail;
+
+  it('không dựng sân khấu ảnh và dải chip; mỗi chương một dòng tiêu đề, chỉ chương đang chọn hiện nội dung', () => {
+    render(<ProductStoryShowcase product={auto} />);
+    expect(screen.queryByTestId('story-stage')).toBeNull();
+    expect(screen.queryByTestId('story-points')).toBeNull();
+    const cards = screen.getAllByTestId('story-step-card');
+    expect(cards.length).toBeGreaterThan(1);
+    const bodies = () => cards.filter((c) => c.querySelector('.tubu-story-step-body')).length;
+    expect(bodies()).toBe(1);
+    fireEvent.click(cards[1]!);
+    expect(cards[1]!.querySelector('.tubu-story-step-body')).not.toBeNull();
+    expect(bodies()).toBe(1);
+  });
+
+  it('bản quản trị đã lưu giữ nguyên: có sân khấu, mọi chương hiện nội dung', () => {
+    render(<ProductStoryShowcase product={{ ...auto, storyConfig: fullConfig() } as ProductDetail} />);
+    expect(screen.getByTestId('story-stage')).toBeTruthy();
+    for (const c of screen.getAllByTestId('story-step-card')) expect(c.querySelector('.tubu-story-step-body')).not.toBeNull();
   });
 });
 

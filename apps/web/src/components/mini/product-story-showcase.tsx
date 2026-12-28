@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
 import { ChevronRight } from 'lucide-react';
 import type { HudCalloutPoint, IngredientLayerSprite, ProductStoryConfig } from '@tubutree/shared-types';
-import { arcSlot, ambientVar, resolveStoryConfig, stageLayers, storyView } from '@tubutree/app-core/commerce/product-story';
+import { arcSlot, ambientVar, isAuthoredStory, resolveStoryConfig,stageLayers, storyView } from '@tubutree/app-core/commerce/product-story';
 import { preloadImages, STORY_PRELOAD_ROOT_MARGIN, storyPreloadUrls } from '@tubutree/app-core/commerce/story-preload';
 import { resolveReelStoryConfig } from '@tubutree/app-core/commerce/story-reel';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -196,10 +196,12 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
   const ambient = arcItems ? ambientVar(arcItems[arcActive]!.ambient) : 'var(--color-bg-media)';
   const image = config.cutoutUrl ?? product.images[0] ?? product.thumbnail;
   const title = fillCopy('story.title');
+  // Bản máy dựng trên trang sản phẩm: ảnh, phân loại, tên đã có phía trên nên bỏ sân khấu, vòng cung, chip; mỗi chương một dòng tiêu đề.
+  const compact = !fullscreen && !previewConfig && !isAuthoredStory(product);
 
   const visual = (
     <div className="tubu-story-visual min-w-0">
-      <div data-testid="story-stage" data-frame={view.frame} className="tubu-story-stage" style={{ background: ambient }}>
+      {compact ? null : <div data-testid="story-stage" data-frame={view.frame} className="tubu-story-stage" style={{ background: ambient }}>
         <ProductImage src={image} brand={product.brand} alt={fillCopy('story.stageAlt', { name: product.name })} width={448} sizes={STAGE_SIZES} fit="contain" className="tubu-story-product" />
         {layers.map((l) => (
           <Layer key={l.id} layer={l} animated={view.animated} />
@@ -219,8 +221,8 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
             ))}
           </div>
         ) : null}
-      </div>
-      {arcItems ? (
+      </div>}
+      {arcItems && !compact ? (
         <div role="radiogroup" aria-label={fillCopy('story.arcLabel')} className="tubu-story-arc">
           {arcItems.map((item, i) => {
             const slot = arcSlot(i, arcActive, arcItems.length);
@@ -250,7 +252,7 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
           })}
         </div>
       ) : null}
-      {view.points.length > 0 ? (
+      {!compact && view.points.length > 0 ? (
         <ul data-testid="story-points" aria-label={fillCopy('story.hudLabel')} className="tubu-story-points">
           {view.points.map((p) => (
             <li key={p.id} data-testid="story-point" className="tubu-story-point">
@@ -274,7 +276,7 @@ export function ProductStoryShowcase({ product, selectedVariationId, onSelectVar
               <button type="button" data-testid="story-step-card" aria-current={i === activeStep ? 'step' : undefined} className="tubu-story-step tubu-hit-44" onClick={() => setStep(i)}>
                 <span className="tubu-story-num">{s.num}</span>
                 <span className="tubu-story-step-title">{s.title}</span>
-                <span className="tubu-story-step-body">{s.body}</span>
+                {!compact || i === activeStep ? <span className="tubu-story-step-body">{s.body}</span> : null}
               </button>
             </li>
           ))}

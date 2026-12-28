@@ -190,6 +190,11 @@ export function hasOwnStory(p: Pick<StoryProductInput, 'storyConfig' | 'slug'>):
   return findStoryPreset(p.slug)?.enabled === true;
 }
 
+/** Quản trị đã soạn và lưu ở Story Studio. Còn lại (mẫu theo slug, tự sinh, cấp nhãn) là bản máy dựng: trang sản phẩm vẽ gọn. */
+export function isAuthoredStory(p: Pick<StoryProductInput, 'storyConfig'>): boolean {
+  return p.storyConfig !== null && p.storyConfig !== undefined && parseStoryConfig(p.storyConfig).ok;
+}
+
 /**
  * Cấu hình dùng để vẽ: đã lưu (hợp lệ) > preset theo slug (mẫu seed hoặc mẫu đợt đầu theo slug gốc; chèn vòng cung từ biến thể thật) > tự sinh từ thành phần >
  * kịch bản cấp nhãn cho sáu nhãn chủ lực (`brand-story.ts`).
