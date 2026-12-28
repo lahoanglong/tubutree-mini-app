@@ -130,7 +130,7 @@ describe('Nhiệm vụ (web)', () => {
   it('Google Maps: bấm mở đúng link của nhiệm vụ và ghi nhận việc mở; lời báo sau đó không nhắc theo dõi hay đánh giá', async () => {
     const w = vi.spyOn(window, 'open').mockReturnValue(null);
     const root = await open(state([maps()]));
-    expect(rows(root)[0]!.textContent).toBe('Tubu TreeGhé Google Maps+1Ghé xem');
+    expect(rows(root)[0]!.textContent).toBe('Tubu Tree+1Ghé Google MapsGhé xem');
     m.post.mockResolvedValue(state([maps({ kind: 'claim', label: 'Nhận +1 lượt', waitMs: 0 })]));
     await act(async () => click(rows(root)[0]!.querySelector('button')!));
     expect(w).toHaveBeenCalledWith(MAPS, '_blank', 'noopener,noreferrer');
