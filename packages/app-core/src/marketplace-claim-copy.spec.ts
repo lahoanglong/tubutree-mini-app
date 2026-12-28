@@ -131,16 +131,16 @@ describe('đơn chờ sàn gửi tiền hàng: khách biết bao giờ có đi�
   const now = Date.parse('2026-12-28T00:00:00Z');
   const row = { state: 'REVIEW' as const, creditedAt: null, goodsPending: true as const };
   const r = { status: 'REVIEW' as const, claimId: 'c', channel: 'Lazada', maskedCode: 'LZ***789', points: null, message: 'm', goodsPending: true as const };
-  const lead = 'Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu tự tính điểm, bạn không cần quét lại.';
+  const lead = 'Tubu chưa tính được điểm của đơn này. Khi có đủ thông tin, Tubu tính lại, bạn không cần quét lại.';
 
-  it('danh sách: nhãn riêng, ngày dự kiến; mốc đã qua hoặc chưa giao thì nói tự cộng', () => {
+  it('danh sách: nhãn riêng, ngày dự kiến; mốc đã qua hoặc chưa giao thì nói tự tính, không hứa tự cộng', () => {
     expect(claimStateView({ ...row, expectedCreditAt: null })).toEqual({ label: 'Chờ tính điểm', tone: 'info' });
     expect(claimDetail({ ...row, expectedCreditAt: '2027-01-06T00:00:00Z' }, fmt, now)).toBe('Dự kiến 2027-01-06');
-    expect(claimDetail({ ...row, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe('Tự cộng khi sàn gửi tiền hàng');
-    expect(claimDetail({ ...row, expectedCreditAt: null }, fmt, now)).toBe('Tự cộng khi sàn gửi tiền hàng');
+    expect(claimDetail({ ...row, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe('Tự tính khi có tiền hàng');
+    expect(claimDetail({ ...row, expectedCreditAt: null }, fmt, now)).toBe('Tự tính khi có tiền hàng');
   });
   it('thẻ kết quả: nói lý do, không cần quét lại, và mốc có điểm', () => {
-    expect(claimResultDetail({ ...r, expectedCreditAt: '2027-01-06T00:00:00Z' }, fmt, now)).toBe(`${lead} Điểm dự kiến cộng từ 2027-01-06.`);
+    expect(claimResultDetail({ ...r, expectedCreditAt: '2027-01-06T00:00:00Z' }, fmt, now)).toBe(`${lead} Sớm nhất có điểm từ 2027-01-06.`);
     expect(claimResultDetail({ ...r, expectedCreditAt: '2026-12-14T00:00:00Z' }, fmt, now)).toBe(`${lead} Đơn hợp lệ được cộng điểm sau khi tính xong.`);
     expect(claimResultDetail({ ...r, expectedCreditAt: null }, fmt, now)).toBe(`${lead} ${MARKETPLACE_CLAIM_COPY.resultAfterDelivery}`);
   });

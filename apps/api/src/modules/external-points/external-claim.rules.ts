@@ -7,6 +7,9 @@ const DAY_MS = 864e5;
 export const NOT_FOUND_LOCK_THRESHOLD = 5;
 /** Đơn chưa có tiền hàng để tính điểm. Lý do tạm: `evaluateReprice` gỡ nó khi đơn có tiền hàng. */
 export const GOODS_PENDING_REVIEW_REASON = 'Chưa tính được tiền hàng của đơn';
+/** Sàn đã gửi số nhưng không dương: không còn là "đang chờ sàn". Không chứa `GOODS_PENDING_REVIEW_REASON`, để lọc và phễu tách được hai nhóm. */
+export const GOODS_NOT_POSITIVE_REVIEW_REASON = 'Sàn gửi tiền hàng bằng 0 hoặc âm, cần nhân viên kiểm';
+export const GOODS_RECOVERED_REVIEW_REASON = 'Tiền hàng từng bằng 0 hoặc âm, nay sàn gửi số mới, cần nhân viên duyệt';
 export const REOPENED_REVIEW_REASON = 'Mã được nhân viên mở lại, cần người khác duyệt';
 export const STAFF_MEMBER_REVIEW_REASON = 'Thành viên là nhân viên Tubu Tree, cần người khác duyệt';
 export const PARTIAL_RETURN_REVIEW_REASON = 'Đơn đã hoàn một phần trên sàn, cần nhân viên kiểm';
@@ -76,6 +79,8 @@ export interface ClaimOrderFacts {
   /** `inserted_at` của Pancake, rơi về lần đầu thấy đơn khi payload không có. */
   insertedAt: Date;
   goodsValue: number | null;
+  /** Sàn đã gửi tiền hàng bằng 0 hoặc âm (`goodsNotPositive`), nên `goodsValue` trống không phải vì chưa có số. */
+  goodsNotPositive?: boolean;
   /** SĐT trên đơn (đầy đủ hoặc đã che, order-phone-match.ts) so với SĐT Zalo của khách gửi mã. */
   phoneMatch: OrderPhoneMatch;
   /** Số chữ số SĐT đơn nhìn thấy khi so (11 = số đầy đủ). Vắng khi nhân viên đã gắn tay thay cho phép so. */
@@ -251,7 +256,7 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   else if ((order.goodsValue ?? 0) > f.cfg.reviewAboveVnd) reviewReason = ABOVE_LIMIT_REVIEW_REASON;
   else if (order.phoneMatch === 'NO_DATA') reviewReason = NO_PHONE_REVIEW_REASON;
   // Ghi cạnh lý do cần người duyệt đã biết, để khách không được hứa "tự cộng khi có tiền hàng" rồi vẫn phải chờ nhân viên.
-  if (points === null) reviewReason = [reviewReason, GOODS_PENDING_REVIEW_REASON].filter(Boolean).join('; ');
+  if (points === null) reviewReason = [reviewReason, order.goodsNotPositive ? GOODS_NOT_POSITIVE_REVIEW_REASON : GOODS_PENDING_REVIEW_REASON].filter(Boolean).join('; ');
   // Chỉ claim của chính khách (mã được mở lại) qua được tới đây khi SĐT lệch: người duyệt phải thấy lý do lệch, vì duyệt xong thì lúc
   // cộng không kiểm lại SĐT.
   // Khách đã xác nhận 4 số cuối SĐT người nhận (W46) thì SĐT lệch không còn là lý do chờ duyệt: claim vào PENDING như đơn khớp SĐT.
@@ -289,9 +294,13 @@ export function waitsForGoodsOnly(c: { state: string; reviewReason: string | nul
   return c.state === 'REVIEW' && c.decidedById === null && parts.length > 0 && parts.every((p) => p === GOODS_PENDING_REVIEW_REASON);
 }
 
+/** Claim chờ người kiểm vì sàn gửi tiền hàng bằng 0 hoặc âm: chưa có gì chắc để báo khách, nên không gửi tin "đang kiểm tra". */
+export const heldForNotPositiveGoods = (reviewReason: string | null): boolean => reasonParts(reviewReason).includes(GOODS_NOT_POSITIVE_REVIEW_REASON);
+
 /** `evaluateReprice` tự xét lại các lý do này theo dữ liệu mới, nên bản ghi lúc quét không được giữ: đơn có thể đã có SĐT, đã có tiền hàng. */
 const REPRICE_RECHECKED_REASONS: readonly string[] = [
   GOODS_PENDING_REVIEW_REASON,
+  GOODS_NOT_POSITIVE_REVIEW_REASON,
   REOPENED_REVIEW_REASON,
   STAFF_MEMBER_REVIEW_REASON,
   PARTIAL_RETURN_REVIEW_REASON,
@@ -302,6 +311,7 @@ const REPRICE_RECHECKED_REASONS: readonly string[] = [
 /**
  * Claim vào REVIEW vì thiếu tiền hàng, nay đơn đã có tiền hàng. Lúc gửi mã, lý do thiếu tiền hàng che các luật đứng sau nó (mã mở lại, nhân viên, hoàn
  * một phần, ngưỡng, đơn không có SĐT) và trần tháng, nên xét lại đủ. Lý do khác đã ghi (SĐT, tranh chấp) giữ nguyên cho người kiểm.
+ * Claim từng dính tiền hàng 0 hoặc âm được tính điểm theo số mới nhưng luôn chờ người duyệt, không tự sang chờ cộng.
  * null = không phải claim chờ tiền hàng, hoặc đơn vẫn chưa có tiền hàng.
  */
 export function evaluateReprice(f: {
@@ -320,11 +330,13 @@ export function evaluateReprice(f: {
   cfg: Pick<ClaimConfig, 'reviewAboveVnd' | 'monthlyPointsCap'>;
 }): { state: 'PENDING' | 'REVIEW'; points: number; reviewReason: string | null } | null {
   const parts = reasonParts(f.reviewReason);
-  if (!parts.includes(GOODS_PENDING_REVIEW_REASON)) return null;
+  const wasNotPositive = parts.includes(GOODS_NOT_POSITIVE_REVIEW_REASON);
+  if (!wasNotPositive && !parts.includes(GOODS_PENDING_REVIEW_REASON)) return null;
   const full = claimPoints(f.goodsValue, f.ratePct);
   if (full === null) return null;
   const points = Math.min(full, Math.max(0, f.cfg.monthlyPointsCap - f.otherMonthPoints));
   const reasons = parts.filter((p) => !REPRICE_RECHECKED_REASONS.includes(p));
+  if (wasNotPositive) reasons.push(GOODS_RECOVERED_REVIEW_REASON);
   if (full === 0) reasons.push(ZERO_POINTS_REVIEW_REASON);
   if (f.reopened) reasons.push(REOPENED_REVIEW_REASON);
   if (f.userIsStaff) reasons.push(STAFF_MEMBER_REVIEW_REASON);

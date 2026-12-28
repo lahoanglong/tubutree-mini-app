@@ -45,7 +45,7 @@ import { lockOrderThenClaim, reverseCreditedClaim, reverseCreditedClaimTx, voidN
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { pointsExpiryFrom } from '../loyalty/points-expiry-date';
 import { photoMemberForPhone } from './external-photo-claim.service';
-import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, settlePoints } from './external-claim.rules';
+import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, heldForNotPositiveGoods, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
 import { ExternalClaimDailyFunnelCache, loadExternalClaimDailyFunnel } from './external-claims-funnel-daily';
 import { guestCapOwners, lockScanMember, lockScanPhone, memberCapOwners, scanMonthPoints } from './external-scan-cap';
@@ -720,7 +720,7 @@ export class ExternalClaimsAdminService {
         where: { id: attemptId, resolvedAt: null },
         data: { result: 'MATCHED', resolvedAt: now, resolvedById: actor.id, externalOrderId: order.id, note: reason ? `Nhân viên gắn đơn: ${reason}` : 'Nhân viên gắn đơn' },
       });
-      return { claimId, state: decision.state, userId: attempt.userId, guest, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt, cycleAt: now };
+      return { claimId, state: decision.state, userId: attempt.userId, guest, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt, cycleAt: now, quietReview: heldForNotPositiveGoods(decision.reviewReason) };
     });
     if ('staffTest' in out) throw new ConflictException({ code: 'STAFF_TEST', message: 'SĐT này là của nhân viên, đây là lượt quét thử nên không tạo yêu cầu. Lượt đã được đóng.' });
     const created = {
@@ -731,6 +731,7 @@ export class ExternalClaimsAdminService {
       maskedCode: maskClaimCode(out.trackingCode || out.submittedCode),
       cycleAt: out.cycleAt,
       expectedCreditAt: out.releaseAt,
+      ...(out.quietReview ? { quietReview: true as const } : {}),
     };
     if (out.guest) await this.claims.notifyGuestClaim(out.guest.phone, out.guest.ownerId, created);
     else await this.claims.notifyPending(out.userId, created);

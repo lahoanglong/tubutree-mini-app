@@ -15,7 +15,8 @@ import { recordExtClaimEvent } from './external-claim-events';
 import { advisoryUserLock, lockScanMember, memberCapOwners, scanMonthPoints } from './external-scan-cap';
 import { lockOrderThenClaim } from './external-claim-status';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
-import { GOODS_PENDING_REVIEW_REASON, PHONE_CONFIRMED_NOTE, settlePoints } from './external-claim.rules';
+import { GOODS_NOT_POSITIVE_REVIEW_REASON, GOODS_PENDING_REVIEW_REASON, PHONE_CONFIRMED_NOTE, settlePoints } from './external-claim.rules';
+import { goodsNotPositive } from './external-order.mapper';
 import { claimPoints, maskClaimCode } from './external-points-rate';
 import { orderPhoneMatch } from './order-phone-match';
 
@@ -95,7 +96,7 @@ export async function releaseClaim(
     if (!row || (!row.userId && !chat && !ownerlessScan)) return skipped;
     const order = await tx.externalOrder.findUniqueOrThrow({
       where: { id: row.externalOrderId },
-      select: { pancakeOrderId: true, source: true, status: true, deliveredAt: true, goodsValue: true, trackingCode: true, phone: true, phoneMask: true, channel: true },
+      select: { pancakeOrderId: true, source: true, status: true, deliveredAt: true, goodsValue: true, trackingCode: true, phone: true, phoneMask: true, channel: true, lastPayload: true },
     });
     // SĐT trên đơn khác SĐT lúc tạo claim (nhân viên sửa đơn): không cộng theo số nào, người kiểm quyết. Claim đã có người duyệt thì thôi.
     if (chat && row.decidedById === null && phoneDiffers(row.orderPhone, order.phone)) {
@@ -160,7 +161,7 @@ export async function releaseClaim(
     let reviewReason: string | null = null;
     if (!user) reviewReason = 'Tài khoản không còn';
     else if (user.isBlocked) reviewReason = 'Tài khoản đang bị khoá';
-    else if (points === null || points <= 0) reviewReason = GOODS_PENDING_REVIEW_REASON;
+    else if (points === null || points <= 0) reviewReason = !chat && points === null && goodsNotPositive(order.lastPayload) ? GOODS_NOT_POSITIVE_REVIEW_REASON : GOODS_PENDING_REVIEW_REASON;
     else if (chat && row.decidedById === null && (row.orderPhone ?? order.phone) !== null && user.phone !== (row.orderPhone ?? order.phone)) reviewReason = 'SĐT thành viên không còn khớp SĐT trên đơn';
     // Đơn sàn (W42): khớp lúc gửi mã nhưng thành viên đổi SĐT Zalo trước lúc cộng. Claim đã có người duyệt (gắn tay khi lệch) thì thôi, claim
     // khách đã xác nhận 4 số cuối SĐT người nhận (W46) cũng thôi: SĐT tài khoản vốn khác SĐT trên đơn từ lúc gửi.

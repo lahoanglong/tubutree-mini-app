@@ -172,7 +172,7 @@ describe('Tính lại tiền hàng đơn sàn cũ (real Postgres)', () => {
     await send({ total_price_after_sub_discount: -5_801 });
     expect(await goodsOf(o.id)).toBeNull();
     await releaseDueClaims(prisma, config(), notifier);
-    expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { externalOrderId: o.id } })).toMatchObject({ state: 'REVIEW' });
+    expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { externalOrderId: o.id } })).toMatchObject({ state: 'REVIEW', reviewReason: 'Sàn gửi tiền hàng bằng 0 hoặc âm, cần nhân viên kiểm' });
     expect(await ledger(user.id)).toHaveLength(0);
   });
 

@@ -190,6 +190,18 @@ export function goodsValue(data: Data): number | null {
   return value > 0 && value <= INT4_MAX ? value : null;
 }
 
+/**
+ * Sàn ĐÃ gửi tiền hàng và số đó bằng 0 hoặc âm, khác với chưa gửi hay gửi thứ không đọc được: chờ thêm có thể không bao giờ có số, nên phải có người
+ * kiểm. Đọc được cả payload gốc lẫn bản lưu ở `lastPayload`.
+ */
+export function goodsNotPositive(payload: unknown): boolean {
+  const data = asRecord(payload);
+  const r = data && goodsReadings(data);
+  if (!data || !r) return false;
+  if (r.lines <= 0) return true;
+  return r.pancake !== null && r.pancake <= 0 && finiteNumber(data['total_price_after_sub_discount']) !== null;
+}
+
 /** Chuỗi giờ không mang múi giờ (dạng Pancake gửi thật). */
 export const isZonelessTime = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '' && !/(Z|[+-]\d{2}:?\d{2})$/i.test(v.trim());
 

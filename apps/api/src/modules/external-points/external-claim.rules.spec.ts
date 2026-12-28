@@ -3,7 +3,10 @@ import {
   CONTEST_REVIEW_REASON,
   evaluateClaimRules,
   evaluateReprice,
+  GOODS_NOT_POSITIVE_REVIEW_REASON,
   GOODS_PENDING_REVIEW_REASON,
+  GOODS_RECOVERED_REVIEW_REASON,
+  heldForNotPositiveGoods,
   MONTHLY_CAP_REVIEW_REASON,
   PARTIAL_RETURN_REVIEW_REASON,
   REOPENED_REVIEW_REASON,
@@ -99,6 +102,22 @@ describe('evaluateReprice: đơn đã có tiền hàng', () => {
     const d = evaluateClaimRules(base(over()));
     expect(d).toMatchObject({ kind: 'CLAIM', state: 'REVIEW', reviewReason: `${reason}; ${GOODS_PENDING_REVIEW_REASON}` });
     expect(waitsForGoodsOnly({ state: 'REVIEW', reviewReason: (d as { reviewReason: string }).reviewReason, decidedById: null })).toBe(false);
+  });
+  it('sàn gửi 0 hoặc âm lúc quét: chờ nhân viên với lý do riêng, 0 điểm, không báo khách là hệ thống tự tính', () => {
+    const d = evaluateClaimRules(base({ order: { ...base().order!, goodsValue: null, goodsNotPositive: true } }));
+    expect(d).toMatchObject({ kind: 'CLAIM', state: 'REVIEW', points: 0, reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON });
+    expect(GOODS_NOT_POSITIVE_REVIEW_REASON).not.toContain(GOODS_PENDING_REVIEW_REASON);
+    expect(waitsForGoodsOnly({ state: 'REVIEW', reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON, decidedById: null })).toBe(false);
+    expect(heldForNotPositiveGoods(`${NO_PHONE_REVIEW_REASON}; ${GOODS_NOT_POSITIVE_REVIEW_REASON}`)).toBe(true);
+    expect(heldForNotPositiveGoods(GOODS_PENDING_REVIEW_REASON)).toBe(false);
+    expect(phoneRetryableReason(`${PHONE_MISMATCH_REVIEW_REASON}; ${GOODS_NOT_POSITIVE_REVIEW_REASON}`)).toBe(false);
+  });
+  it('đã dính 0 hoặc âm: còn chưa có số dương thì không đụng; có số dương thì tính điểm nhưng vẫn chờ người duyệt, giữ lý do khác', () => {
+    const reviewReason = GOODS_NOT_POSITIVE_REVIEW_REASON;
+    expect(evaluateReprice(facts({ reviewReason, goodsValue: null }))).toBeNull();
+    expect(evaluateReprice(facts({ reviewReason }))).toEqual({ state: 'REVIEW', points: 16_000, reviewReason: GOODS_RECOVERED_REVIEW_REASON });
+    expect(evaluateReprice(facts({ reviewReason: `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; ${reviewReason}` }))?.reviewReason).toBe(`${PHONE_CONFIRM_WEAK_REVIEW_REASON}; ${GOODS_RECOVERED_REVIEW_REASON}`);
+    expect(evaluateReprice(facts({ reviewReason: GOODS_RECOVERED_REVIEW_REASON }))).toBeNull();
   });
   it('rotateBatch: qua các lượt cron, đơn nào cũng tới lượt hỏi lại', () => {
     const ids = Array.from({ length: 45 }, (_, i) => i);

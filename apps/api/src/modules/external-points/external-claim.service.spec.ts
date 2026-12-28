@@ -176,6 +176,21 @@ describe('ExternalClaimService.submit', () => {
     expect(res).toMatchObject({ status: 'REVIEW', points: null });
     expect(notifications.notify).not.toHaveBeenCalled();
   });
+  it('sàn gửi tiền hàng 0 hoặc âm: chờ nhân viên, không hứa tự tính, không gửi tin kể cả khi cờ tin "đang kiểm tra" bật', async () => {
+    const lastPayload = { items: [{ quantity: 1, variation_info: { retail_price: 100_000 } }], total_price: 100_000, total_price_after_sub_discount: -5_801 };
+    const on = { ...flagOn, 'notify.review_notice_enabled': true };
+    const { svc, tx, notifications } = build({ config: on, order: order({ goodsValue: null, lastPayload }) });
+    const res = await svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ status: 'REVIEW', points: null });
+    expect(res).not.toHaveProperty('goodsPending');
+    expect(tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ state: 'REVIEW', points: 0, reviewReason: 'Sàn gửi tiền hàng bằng 0 hoặc âm, cần nhân viên kiểm' })] }),
+    );
+    expect(notifications.notify).not.toHaveBeenCalled();
+    const missing = build({ config: on, order: order({ goodsValue: null }) });
+    await missing.svc.submit('u1', 'SPXVN0123456789');
+    expect(missing.notifications.notify).toHaveBeenCalledTimes(1);
+  });
   it('W46: SĐT trên đơn lệch SĐT khách: 403 PHONE_CONFIRM_REQUIRED (thay PHONE_MISMATCH), ghi attempt REQUIRED, không tạo claim', async () => {
     const { svc, tx, attemptCreate } = build({ config: flagOn, order: order({ phoneMask: '098*****26' }) });
     let status = 0;

@@ -6,7 +6,9 @@ import { ExternalClaimCron } from '../../src/modules/external-points/external-cl
 import { releaseDueClaims } from '../../src/modules/external-points/external-claim-release';
 import {
   ABOVE_LIMIT_REVIEW_REASON,
+  GOODS_NOT_POSITIVE_REVIEW_REASON,
   GOODS_PENDING_REVIEW_REASON,
+  GOODS_RECOVERED_REVIEW_REASON,
   MONTHLY_CAP_REVIEW_REASON,
   NO_PHONE_REVIEW_REASON,
   PARTIAL_RETURN_REVIEW_REASON,
@@ -21,7 +23,7 @@ const DAY = 864e5;
 const MARKETS = { shopee: -3, tiktok: -9, lazada: -4 } as const;
 type Channel = keyof typeof MARKETS;
 interface OrderOpts {
-  /** null = sàn chưa có số sau giảm hợp lệ (0), nên tiền hàng trống. */
+  /** null = sàn chưa gửi đủ số để tính (thiếu tổng tiền). 0 hoặc âm = sàn đã gửi số nhưng không dương. */
   goods: number | null;
   updatedAt?: Date;
   /** null = đơn chưa giao xong. */
@@ -101,9 +103,8 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
       marketplace_id: MARKETS[channel],
       bill_phone_number: '*******683',
       items: [{ quantity: 1, discount_each_product: 0, variation_info: { retail_price: retail } }],
-      total_price: retail,
+      ...(o.goods === null ? {} : { total_price: retail, total_price_after_sub_discount: o.goods }),
       total_discount: 0,
-      total_price_after_sub_discount: o.goods ?? 0,
       inserted_at: new Date(Date.now() - 25 * DAY).toISOString(),
       updated_at: (o.updatedAt ?? new Date()).toISOString(),
       ...(delivered === null ? {} : { status_history: [{ status: 3, updated_at: new Date(Date.now() - delivered * DAY).toISOString() }] }),
@@ -178,6 +179,53 @@ describe('Tính lại yêu cầu tích điểm thiếu tiền hàng (real Postgr
     });
     await claims().repriceGoodsPending();
     expect(await claimOf(order.id)).toMatchObject({ state: 'PENDING', points: 10_000 });
+  });
+
+  it.each([0, -5_801])('sàn gửi tiền hàng %d: nằm ở hàng chờ duyệt với lý do riêng, cron chạy mãi không cộng, không từ chối, không nhắn khách; nhân viên huỷ được', async (goods) => {
+    const { user, order, res } = await stuck('lazada', { goods });
+    expect(res).toMatchObject({ status: 'REVIEW', points: null });
+    expect(res).not.toHaveProperty('goodsPending');
+    for (let i = 0; i < 3; i++) {
+      await claims().repriceGoodsPending();
+      await release();
+    }
+    const claim = await claimOf(order.id);
+    expect(claim).toMatchObject({ state: 'REVIEW', points: 0, reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON, decidedById: null });
+    expect((await admin().list({ page: 1, limit: 100, state: 'REVIEW', q: claim.id })).data).toEqual([expect.objectContaining({ id: claim.id, reviewReason: GOODS_NOT_POSITIVE_REVIEW_REASON })]);
+    expect((await claims().listMine(user.id, 1, 10)).data[0]).not.toHaveProperty('goodsPending');
+    expect(await ledger(user.id)).toHaveLength(0);
+    expect(notify).not.toHaveBeenCalled();
+    const actor = await mkUser();
+    await expect(admin().approve(claim.id, actor.id)).rejects.toThrow('Đơn chưa có tiền hàng hợp lệ');
+    await admin().voidClaim(claim.id, actor.id, 'Sàn không trả tiền hàng', false);
+    expect((await claimOf(order.id)).state).toBe('VOIDED');
+  });
+
+  it('mã đang ghi "chưa tính được tiền hàng" mà sàn gửi số âm, kể cả đã quá hạn hỏi lại Pancake: đổi lý do đúng một lần dù cron chạy chồng, giữ lý do khác', async () => {
+    const { user, code, order } = await stuck('shopee');
+    const old = await claimOf(order.id);
+    await prisma.externalPointsClaim.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 80 * DAY), reviewReason: `${NO_PHONE_REVIEW_REASON}; ${GOODS_PENDING_REVIEW_REASON}` } });
+    await send(code, 'shopee', { goods: -5_801 });
+    await Promise.all([claims().repriceGoodsPending(), claims().repriceGoodsPending()]);
+    await claims().repriceGoodsPending();
+    expect(await claimOf(order.id)).toMatchObject({ state: 'REVIEW', points: 0, reviewReason: `${NO_PHONE_REVIEW_REASON}; ${GOODS_NOT_POSITIVE_REVIEW_REASON}` });
+    expect(await prisma.externalClaimEvent.count({ where: { claimId: old.id, action: 'TO_REVIEW' } })).toBe(1);
+    expect(notify).not.toHaveBeenCalled();
+    expect(await ledger(user.id)).toHaveLength(0);
+  });
+
+  it('đã dính số 0 rồi sàn gửi số dương: có điểm dự tính nhưng không tự cộng, nhân viên duyệt mới cộng', async () => {
+    const { user, code, order } = await stuck('shopee', { goods: 0 });
+    await send(code, 'shopee', { goods: 100_000 });
+    await claims().repriceGoodsPending();
+    await release();
+    const claim = await claimOf(order.id);
+    expect(claim).toMatchObject({ state: 'REVIEW', points: 5_000, reviewReason: GOODS_RECOVERED_REVIEW_REASON });
+    expect(await ledger(user.id)).toHaveLength(0);
+    expect(notify).not.toHaveBeenCalled();
+    await admin().approve(claim.id, (await mkUser()).id);
+    await release();
+    expect((await ledger(user.id)).map((r) => r.delta)).toEqual([5_000]);
   });
 
   it('đơn chưa tới hạn cộng: sang chờ cộng, báo khách một lần, chưa cộng điểm', async () => {

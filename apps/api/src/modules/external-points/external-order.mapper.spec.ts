@@ -7,6 +7,7 @@ import {
   deliveredAt,
   externalStatusOf,
   extractTrackingCodes,
+  goodsNotPositive,
   goodsValue,
   marketplaceOrderSn,
   normalizeTrackingCode,
@@ -249,6 +250,18 @@ describe('goodsValue: đơn sàn có giảm giá từng món', () => {
   it('số sau giảm của Pancake âm, bằng 0 hoặc không đọc được: null để người kiểm, không lùi về số cao hơn', () => {
     for (const bad of [-5_801, 0, 'abc']) expect(goodsValue(real({ total_price_after_sub_discount: bad }))).toBeNull();
     expect(goodsValue(real({ total_price_after_sub_discount: null }))).toBe(160_000);
+  });
+
+  it('goodsNotPositive: chỉ đúng khi sàn đã gửi số bằng 0 hoặc âm, đọc từ bản lưu cũng vậy; thiếu số hay số hỏng thì không', () => {
+    for (const after of [0, -5_801, '0']) {
+      const data = real({ total_price_after_sub_discount: after });
+      expect(goodsNotPositive(data)).toBe(true);
+      expect(goodsNotPositive(payloadForStorage(data))).toBe(true);
+    }
+    expect(goodsNotPositive(real({ total_discount: 160_000 }))).toBe(true);
+    for (const data of [real(), real({ total_price_after_sub_discount: 110_000 }), real({ total_price_after_sub_discount: 'abc' }), real({ total_price: undefined }), real({ items: [] }), {}, null, undefined, []]) {
+      expect(goodsNotPositive(data)).toBe(false);
+    }
   });
 
   it('total_price không khớp tiền trước giảm lẫn sau giảm: vẫn null', () => {

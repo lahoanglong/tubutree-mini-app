@@ -20,7 +20,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled, type ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
-import { repriceClaim } from './external-claim-reprice';
+import { flagNotPositiveGoods, repriceClaim } from './external-claim-reprice';
 import { lockOrderThenClaim } from './external-claim-status';
 import { ExternalClaimLookupService } from './external-claim-lookup.service';
 import {
@@ -38,14 +38,16 @@ import {
   CONTEST_REVIEW_REASON,
   CONTESTED_RESULT,
   PHONE_CONTEST_MAX_DIGITS,
+  GOODS_NOT_POSITIVE_REVIEW_REASON,
   GOODS_PENDING_REVIEW_REASON,
+  heldForNotPositiveGoods,
   phoneRetryableReason,
   rotateBatch,
   waitsForGoodsOnly,
   type ClaimDecision,
   type ClaimFacts,
 } from './external-claim.rules';
-import { normalizeTrackingCode } from './external-order.mapper';
+import { goodsNotPositive, normalizeTrackingCode } from './external-order.mapper';
 import { lockPhotoCodes, photoClaimTakesCode, photoCodesOf } from './external-photo-claim.rules';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
@@ -71,7 +73,7 @@ const REPRICE_EVERY_MS = 30 * 60_000;
 const GOODS_REFETCH_BATCH = 20;
 const GOODS_REFETCH_DAYS = 60;
 const REPRICE_BATCH = 50;
-const GOODS_PENDING_MESSAGE = 'Tubu Tree đã nhận mã. Sàn chưa gửi tiền hàng của đơn này. Khi có, Tubu Tree tự tính điểm, bạn không cần quét lại.';
+const GOODS_PENDING_MESSAGE = 'Tubu Tree đã nhận mã. Tubu Tree chưa tính được điểm của đơn này. Khi có đủ thông tin, Tubu Tree tính lại, bạn không cần quét lại.';
 
 type Tx = Prisma.TransactionClient;
 
@@ -166,6 +168,7 @@ export interface ClaimOrderRow {
   trackingCodes: string[];
   marketplaceOrderSn: string | null;
   goodsValue: number | null;
+  lastPayload?: unknown;
   phone: string | null;
   phoneMask: string | null;
   phoneLast3: string | null;
@@ -187,6 +190,8 @@ export interface CreatedClaim {
   phoneConfirmed?: true;
   /** Claim REVIEW chỉ còn chờ tiền hàng của đơn: hệ thống tự tính lại. */
   goodsPending?: true;
+  /** Claim REVIEW không gửi tin "đang kiểm tra" cho khách, kể cả khi cờ tin đó bật. */
+  quietReview?: true;
 }
 
 export type Persisted =
@@ -536,6 +541,7 @@ export class ExternalClaimService {
     if (ownerId) return this.notifyPending(ownerId, c);
     try {
       if (c.state === 'REVIEW') {
+        if (c.quietReview) return;
         if ((await this.config.get<unknown>(REVIEW_NOTICE_FLAG, false)) !== true) return;
         await this.notifications.forwardPointsByPhone(phone, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-review', c.claimId, c.cycleAt) });
       } else if (c.state === 'PENDING') {
@@ -920,6 +926,7 @@ export class ExternalClaimService {
             status: order.status,
             insertedAt: order.pancakeInsertedAt ?? order.firstSeenAt,
             goodsValue: order.goodsValue,
+            goodsNotPositive: order.goodsValue === null && goodsNotPositive(order.lastPayload),
             phoneMatch: phoneMatch ?? 'NO_DATA',
             phoneVisibleDigits: orderPhoneVisibleDigits(order),
           }
@@ -1167,6 +1174,7 @@ export class ExternalClaimService {
         cycleAt: now,
         ...(phoneConfirmed ? { phoneConfirmed: true as const } : {}),
         ...(waitsForGoodsOnly(data) ? { goodsPending: true as const } : {}),
+        ...(heldForNotPositiveGoods(decision.reviewReason) ? { quietReview: true as const } : {}),
       },
     };
   }
@@ -1204,6 +1212,7 @@ export class ExternalClaimService {
    * xác nhận đã nhận mã; khoá ext-review:<claim>:<chu kỳ> nên gửi lại hay nhập lại 4 số cuối vẫn chỉ một tin. Lỗi gửi không làm hỏng lượt gửi mã.
    */
   private async notifyReview(userId: string, c: CreatedClaim): Promise<void> {
+    if (c.quietReview) return;
     try {
       if ((await this.config.get<unknown>(REVIEW_NOTICE_FLAG, false)) !== true) return;
       await this.notifications.notify(userId, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-review', c.claimId, c.cycleAt) });
@@ -1241,12 +1250,14 @@ export class ExternalClaimService {
 
   /**
    * Cron 30 phút: claim REVIEW vì đơn thiếu tiền hàng. Đơn vẫn thiếu thì hỏi lại Pancake (nạp lại cũng tính lại tiền hàng theo công thức hiện hành); đơn
-   * đã có thì xét lại claim. Chỉ đổi claim, không ghi sổ điểm: điểm vẫn chỉ cộng qua `releaseClaim`.
+   * đã có thì xét lại claim. Chỉ đổi claim, không ghi sổ điểm: điểm vẫn chỉ cộng qua `releaseClaim`. Sàn gửi 0 hoặc âm thì claim mang lý do riêng cho nhân
+   * viên, ở mọi tuổi claim: quá hạn hỏi lại Pancake vẫn phải có người thấy.
    */
   async repriceGoodsPending(now: Date = new Date()): Promise<{ pending: number; review: number }> {
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) return { pending: 0, review: 0 };
-    const waiting: Prisma.ExternalPointsClaimWhereInput = { kind: 'SCAN', state: 'REVIEW', decidedById: null, reviewReason: { contains: GOODS_PENDING_REVIEW_REASON } };
+    const undecided = { kind: 'SCAN', state: 'REVIEW', decidedById: null } satisfies Prisma.ExternalPointsClaimWhereInput;
+    const waiting: Prisma.ExternalPointsClaimWhereInput = { ...undecided, OR: [GOODS_PENDING_REVIEW_REASON, GOODS_NOT_POSITIVE_REVIEW_REASON].map((r) => ({ reviewReason: { contains: r } })) };
     const missing = await this.prisma.externalPointsClaim.findMany({
       where: { ...waiting, createdAt: { gte: new Date(now.getTime() - GOODS_REFETCH_DAYS * DAY_MS) }, externalOrder: { goodsValue: null } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -1255,6 +1266,18 @@ export class ExternalClaimService {
     for (const m of rotateBatch(missing, GOODS_REFETCH_BATCH, Math.floor(now.getTime() / REPRICE_EVERY_MS))) {
       const code = m.claimedCode ?? normalizeTrackingCode(m.externalOrder.trackingCode);
       if (code) await this.lookup.lookupAndIngest(code, now);
+    }
+    const unpriced = await this.prisma.externalPointsClaim.findMany({
+      where: { ...undecided, reviewReason: { contains: GOODS_PENDING_REVIEW_REASON }, externalOrder: { goodsValue: null } },
+      select: { id: true, externalOrder: { select: { lastPayload: true } } },
+    });
+    for (const c of unpriced) {
+      if (!goodsNotPositive(c.externalOrder.lastPayload)) continue;
+      try {
+        await flagNotPositiveGoods(this.prisma, c.id);
+      } catch (err) {
+        this.logger.error(`flagNotPositiveGoods claim=${c.id} lỗi: ${safeErrorText(err)}`);
+      }
     }
     const ready = await this.prisma.externalPointsClaim.findMany({
       where: { ...waiting, externalOrder: { goodsValue: { not: null }, status: { notIn: ['CANCELLED', 'RETURNED', 'DELETED'] } } },
