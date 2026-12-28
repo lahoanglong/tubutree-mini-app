@@ -152,7 +152,7 @@ RewriteRule ^product/nuoc-rua-tay-dang-bot-fuwa3e(/.*)?$ https://tubutree.com/sa
 # sản phẩm nuoc-rua-tay-fuwa3e
 RewriteRule ^product/nuoc-rua-tay-fuwa3e(/.*)?$ https://tubutree.com/brand/fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
 # sản phẩm nuoc-rua-tay-fuwa3e-big-size
-RewriteRule ^product/nuoc-rua-tay-fuwa3e-big-size(/.*)?$ https://tubutree.com/brand/fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
+RewriteRule ^product/nuoc-rua-tay-fuwa3e-big-size(/.*)?$ https://tubutree.com/san-pham/nuoc-rua-tay-dang-gel-fuwa3e-3-8l-74a392 [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
 # sản phẩm nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc
 RewriteRule ^product/nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc(/.*)?$ https://tubutree.com/brand/fuwa3e [NC,NE,R=302,L,QSA,E=BLOGREDIR:1]
 # sản phẩm nuoc-tay-bon-cau-huu-co-fuwa3e

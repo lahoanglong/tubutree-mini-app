@@ -143,8 +143,8 @@ export const LEGACY_PRODUCT_REDIRECTS: Readonly<Record<string, string>> = {
   // Tên trang cũ là "Nước rửa chén Fuwa3e 3.8L enzyme sinh học dứa" và giá 385.000đ, trùng chai 3,8L chứ không phải 500ml.
   'nuoc-rua-chen-fuwa3e-sinh-hoc': pdp('nuoc-rua-chen-fuwa3e-3-8l-ef3979'),
   'nuoc-rua-chen-fuwa3e-size-nho': q('nuoc rua chen fuwa3e'),
-  // Tên cũ không nói gel hay bọt, mà cả hai dạng đều đang bán.
-  'nuoc-rua-tay-fuwa3e-big-size': brand('fuwa3e'),
+  // Tên trang cũ không ghi dạng; ảnh trang cũ ghi "dạng gel 3.8L" và giá hai biến thể cũ trùng giá Gel.
+  'nuoc-rua-tay-fuwa3e-big-size': pdp('nuoc-rua-tay-dang-gel-fuwa3e-3-8l-74a392'),
   'nuoc-giat-fuwa3e-10l': q('refill nuoc giat'),
   'nuoc-giat-fuwa3e-500ml-100ml': q('nuoc giat fuwa3e'),
   'nuoc-giat-huu-co-fuwa3e': q('nuoc giat fuwa3e'),

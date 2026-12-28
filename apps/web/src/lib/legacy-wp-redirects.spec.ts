@@ -97,6 +97,8 @@ const SOLD_UNDER_NEW_SLUG: Readonly<Record<string, string>> = {
   'nuoc-ngam-rua-rau-qua-fuwa3e-big-size': 'nuoc-ngam-rua-thuc-pham-fuwa3e-3-8l-7ececb',
   'nuoc-rua-chen-fuwa3e-big-size': 'nuoc-rua-chen-fuwa3e-3-8l-ef3979',
   'nuoc-rua-tay-dang-bot-fuwa3e': 'nuoc-rua-tay-dang-bot-fuwa3e-300ml-fdf345',
+  // Ảnh trang cũ ghi "dạng gel 3.8L" và giá hai biến thể cũ trùng giá Gel.
+  'nuoc-rua-tay-fuwa3e-big-size': 'nuoc-rua-tay-dang-gel-fuwa3e-3-8l-74a392',
   'nuoc-lau-da-nang-fuwa3e-10l-2': 'refill-lau-da-nang-fuwa3e-10l-a08433',
   'xit-noi-that-o-to-fuwa3e': 'lau-noi-that-o-to-fuwa3e-300ml-b202d9',
   'xit-ve-sinh-noi-that': 'lau-noi-that-o-to-fuwa3e-300ml-b202d9',
@@ -110,7 +112,7 @@ const BRAND_ONLY: Readonly<Record<string, readonly string[]>> = {
     'bo-san-pham-dung-thu-fuwa3e-100ml', 'can-10l-tiet-kiem-nuoc-rua-tay-huu-co-enzyme-sinh-hoc-dua-fuwa3e-an-toan-cho-moi-loai-da',
     'combo-2', 'combo-car-care', 'combo-don-loc-dau-nam', 'combo-nha-sach-don-xuan', 'combo-sach-thom-huong-tet',
     'dung-dich-rua-binh-sua-cho-be-fuwa3e', 'dung-dich-sat-khuan-do-choi-tre-em-fuwa3e',
-    'nuoc-rua-tay-fuwa3e', 'nuoc-rua-tay-fuwa3e-big-size', 'nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc',
+    'nuoc-rua-tay-fuwa3e', 'nuoc-rua-tay-fuwa3e-enzyme-sinh-hoc',
     'xit-khu-mui-bac-ha-huu-co-enzyme-sinh-hoc-dua-fuwa3e-10l', 'xit-khu-mui-da-nang', 'xit-khu-mui-da-nang-bac-ha-huu-co-fuwa3e-10l',
     'xit-khu-mui-da-nang-thom-phong-fuwa3e', 'xit-khu-mui-fuwa3e', 'xit-khu-mui-khang-khuan-tinh-dau-tram-fuwa3e',
     'xit-khu-mui-tinh-dau-tram-fuwa3e-10l', 'xit-tinh-dau-tram-fuwa3e-10l',
