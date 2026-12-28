@@ -204,7 +204,7 @@ function RewardCard({ reward, catalog, onRedeem, onDetail, preview = false }: { 
     const { view, reason } = rewardVoucherView(reward, s, { price: formatPoints(reward.pointsCost), pill, formatNumber });
     const primary = preview || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
     return (
-      <div data-reward style={{ ...COLUMN, gap: 6 }}>
+      <div data-reward style={{ ...COLUMN, gap: 'var(--space-inline-sm)' }}>
         <VoucherTicket
           voucher={preview && s.kind !== 'soldOut' ? { ...view, state: 'saved' } : view}
           variant="ticket"

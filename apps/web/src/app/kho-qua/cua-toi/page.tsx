@@ -65,7 +65,7 @@ function RedemptionStatus({ r }: { r: GiftRedemptionDTO }) {
 type CouponUse = ReturnType<typeof useCouponUse>;
 
 function VoucherEntry({ r, isNew, couponUse }: { r: GiftRedemptionDTO; isNew?: boolean; couponUse: CouponUse }) {
-  const { use, notice, usingCode } = couponUse;
+  const { use: applyCode, notice, usingCode } = couponUse;
   const code = r.couponCode;
   const view = redemptionVoucherView(r, Date.now());
   // Một khoá "Dùng ngay" cho cả ví: phiếu đang chạy báo bận, các phiếu khác khoá (vẫn giữ được focus).
@@ -76,7 +76,7 @@ function VoucherEntry({ r, isNew, couponUse }: { r: GiftRedemptionDTO; isNew?: b
       <VoucherTicket
         voucher={isNew ? { ...view, name: NEW_COUPON_BADGE } : view}
         variant="ticket"
-        primary={code ? { label: couponUseCopy.use, onClick: () => void use(code), busy, disabled: otherBusy } : undefined}
+        primary={code ? { label: couponUseCopy.use, onClick: () => void applyCode(code), busy, disabled: otherBusy } : undefined}
       />
       {notice && notice.code === code && (
         <p role={notice.error ? 'alert' : 'status'} className={`mt-1.5 text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
