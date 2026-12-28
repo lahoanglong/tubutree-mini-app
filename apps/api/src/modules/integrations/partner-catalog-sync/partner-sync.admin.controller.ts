@@ -15,6 +15,8 @@ export class PartnerSyncRunDto {
   @IsOptional() @IsBoolean() apply?: boolean;
   /** Mã lượt xem thử vừa xem: phần vượt ngưỡng (ẩn/tạo/đổi giá hàng loạt) chỉ ghi được đúng các món lượt đó đã liệt kê. */
   @IsOptional() @IsString() @Matches(RUN_ID) confirmRunId?: string;
+  /** Đồng ý riêng việc gỡ ảnh các món lượt xem thử đó đã nêu tên. */
+  @IsOptional() @IsBoolean() clearPhotos?: boolean;
 }
 
 /** Đồng bộ danh mục đối tác (Chợ Deli B2C, Hoa LVEB): xem lượt gần nhất và mở lượt mới. Chỉ ADMIN. */
@@ -36,7 +38,7 @@ export class PartnerSyncAdminController {
     const apply = body.apply === true;
     const confirmRunId = apply ? body.confirmRunId : undefined;
     try {
-      return await this.runner.start(source as PartnerSource, { apply, confirmRunId }, user.sub);
+      return await this.runner.start(source as PartnerSource, { apply, confirmRunId, ...(confirmRunId && body.clearPhotos === true ? { clearPhotos: true } : {}) }, user.sub);
     } catch (err) {
       if (err instanceof PartnerSyncError) {
         if (err.code === 'already_running') throw new ConflictException(err.message);

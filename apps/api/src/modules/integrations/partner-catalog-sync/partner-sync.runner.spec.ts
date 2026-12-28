@@ -72,6 +72,16 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     expect(alert).toHaveBeenCalledWith('lveb', 'nguồn đọc chưa trọn (/collections/bo-hoa: HTTP 503, và 6 trang khác) nên có món chưa được khớp giá');
   });
 
+  it('ảnh ERP không gửi: chỉ báo khi có món mới, và để sau cảnh báo khác; số cũ không báo lại mỗi tối', async () => {
+    const planned = { ...report().planned, photoBlocked: 81 };
+    const quiet = runnerWith(true, jest.fn().mockResolvedValue(report({ priceOnly: true, planned: { ...planned, photoNew: 0 } })));
+    await quiet.runner.daily('chodeli');
+    expect(quiet.alert).not.toHaveBeenCalled();
+    const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report({ priceOnly: true, planned: { ...planned, photoNew: 3, reject: 2 } })));
+    await runner.daily('chodeli');
+    expect(alert).toHaveBeenCalledWith('chodeli', expect.stringMatching(/^2 dòng giữ nguyên.*; thêm 3 món ERP không gửi ảnh/));
+  });
+
   it('LVEB dừng vì đổi giá hàng loạt: báo số món', async () => {
     const run = jest.fn().mockResolvedValue(report({ source: 'lveb', halted: ['TOO_MANY_PRICES'], planned: { ...report().planned, priceBlocked: 37 } }));
     const { runner, alert } = runnerWith(true, run);
@@ -212,6 +222,8 @@ describe('PartnerSyncAdminController', () => {
     expect(start).toHaveBeenLastCalledWith('lveb', { apply: false, confirmRunId: undefined }, 'admin-1');
     await c.run('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001' }, user);
     expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001' }, 'admin-1');
+    await c.run('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001', clearPhotos: true }, user);
+    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001', clearPhotos: true }, 'admin-1');
     await expect(c.run('chodeli', { apply: true }, user)).resolves.toEqual({ runId: 'r1' });
     expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: undefined }, 'admin-1');
   });

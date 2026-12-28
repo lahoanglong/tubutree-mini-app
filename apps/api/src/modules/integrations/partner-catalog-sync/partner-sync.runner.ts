@@ -146,6 +146,8 @@ export class PartnerSyncRunner {
       const refs = report.samples.reject.slice(0, 3).map((r) => r.ref);
       parts.push(`${report.planned.reject} dòng giữ nguyên (giá lệch quá 5 lần, đổi đơn vị, mã trùng…)${refs.length > 0 ? `: ${refs.join(', ')}` : ''}`);
     }
+    // Đứng cuối vì tin bị cắt ở 200 ký tự; món đã báo thì không báo lại, số đang chờ có ở thẻ Đồng bộ đối tác.
+    if (report.planned.photoNew) parts.push(`thêm ${report.planned.photoNew} món ERP không gửi ảnh, bấm "Đồng bộ ngay" để xem tên và chọn gỡ hay giữ`);
     if (parts.length > 0) await this.alert(source, parts.join('; '));
   }
 
@@ -153,10 +155,10 @@ export class PartnerSyncRunner {
     const w = r.written;
     this.logger.log(
       `partner sync ${r.source} ${r.mode}: kế hoạch giá ${r.planned.price}, tồn +${r.planned.stockUp}/-${r.planned.stockOut}, mới ${r.planned.create}, ẩn ${r.planned.hide}, hiện lại ${r.planned.unhide}, nhận mã ${r.planned.adopt}, bỏ ${r.planned.reject}` +
-        (r.mode === 'apply' ? `; đã ghi giá ${w.price}, tồn ${w.stock}, mới ${w.create}, ẩn ${w.hide}, hiện lại ${w.unhide}, nhận mã ${w.adopt}, va chạm ${w.conflict}` : '') +
+        (r.mode === 'apply' ? `; đã ghi giá ${w.price}, tồn ${w.stock}, mới ${w.create}, ẩn ${w.hide}, hiện lại ${w.unhide}, nhận mã ${w.adopt}, đổi ảnh ${w.photo ?? 0}, va chạm ${w.conflict}` : '') +
         (r.halted.length ? `; dừng ${r.halted.join(',')}` : ''),
     );
-    if (r.mode === 'apply' && w.price + w.stock + w.create + w.hide + w.unhide + w.adopt + (w.clearSale ?? 0) > 0) this.invalidateListings();
+    if (r.mode === 'apply' && w.price + w.stock + w.create + w.hide + w.unhide + w.adopt + (w.clearSale ?? 0) + (w.photo ?? 0) > 0) this.invalidateListings();
   }
 
   /** Danh sách/Trang chủ giữ bộ đệm vài chục giây: món vừa ẩn/đổi giá thì dựng lại ngay. Lấy lười qua ModuleRef để không kéo vòng import. */

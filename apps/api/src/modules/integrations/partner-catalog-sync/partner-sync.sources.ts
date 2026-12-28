@@ -6,6 +6,7 @@ import { LVEB_ORIGIN } from '../../catalog/lveb/lveb-parser';
 import { ChodeliClientError, type ChodeliMenuClient } from '../chodeli/chodeli-client';
 import { cleanText } from '../chodeli/chodeli-feed.schema';
 import { b2cCatalogSchema, muaHoItemSchema } from '../chodeli/chodeli-muaho-plan';
+import { photoWithdrawn } from '../chodeli/chodeli-photo';
 import { CHODELI_SKU_PREFIX, isMuaHoSku } from '../chodeli/chodeli-plan';
 import { validPrice, type PartnerFeed } from './partner-sync.plan';
 
@@ -74,6 +75,7 @@ export async function fetchChodeliFeed(client: ChodeliMenuClient, branchCode: st
       continue;
     }
     const category = slugPart(r.category);
+    const images = httpsImages([...(r.images ?? []), r.imageUrl]);
     feed.items.push({
       key: r.sku,
       sku,
@@ -81,7 +83,9 @@ export async function fetchChodeliFeed(client: ChodeliMenuClient, branchCode: st
       unit: r.unit,
       price,
       inStock: true,
-      images: httpsImages([...(r.images ?? []), r.imageUrl]),
+      images,
+      ...(images.length === 0 && !photoWithdrawn(r) ? { photoUnreadable: true as const } : {}),
+      ...(images.length > 0 && r.isIllustrativeImage === true ? { illustrative: true } : {}),
       description: cleanText(r.description ?? r.shortDescription ?? '').slice(0, DESCRIPTION_MAX) || r.name,
       tags: ['thuc-pham-hcm', ...(category ? [category] : [])],
       slugBase: `cdl-${r.sku.toLowerCase()}`,

@@ -31,6 +31,7 @@ const FEED_KEY = 'muaHoFeed';
 const HOLD_KEY = 'chodeliHold';
 const STAMP_KEY = 'chodeliHoldStamp';
 const BRANCH_KEY = 'chodeliBranch';
+const PHOTO_LOG_ACTION = 'CHODELI_PHOTO_REMOVE';
 
 export interface MuaHoSyncSummary {
   mode: 'dry-run' | 'apply';
@@ -81,7 +82,7 @@ export class ChodeliMuaHoSyncService {
     private readonly bridgeActive: () => boolean = () => readChodeliPartnerOrderEnv().active,
   ) {}
 
-  async run(opts: { apply: boolean; branchCode: string }): Promise<MuaHoSyncSummary> {
+  async run(opts: { apply: boolean; branchCode: string; clearPhotos?: string }): Promise<MuaHoSyncSummary> {
     const storefrontId = await this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '');
     if (typeof storefrontId !== 'string' || storefrontId.trim() === '')
       throw new ChodeliSyncError(
@@ -122,6 +123,7 @@ export class ChodeliMuaHoSyncService {
       branchCode: opts.branchCode,
       takenSkus,
       legacySkus: takenSkus,
+      clearPhotos: opts.clearPhotos,
     });
     const stock = stockOf(await this.config.get<unknown>(CHODELI_DEFAULT_STOCK_KEY, 0));
     const summary: MuaHoSyncSummary = {
@@ -307,9 +309,9 @@ export class ChodeliMuaHoSyncService {
       // Cờ minh hoạ tả ảnh đầu: ảnh ERP bị lọc hết thì ảnh cũ vẫn hiện, cờ không được đổi theo ảnh không ghi.
       if (c.images !== undefined) {
         const imgs = safeImages(c.images);
-        if (imgs.length > 0) {
+        if (imgs.length > 0 || c.images.length === 0) {
           productData.images = imgs;
-          productData.thumbnail = imgs[0];
+          productData.thumbnail = imgs[0] ?? null;
           if (c.illustrative !== undefined)
             productData.imageIllustrative = c.illustrative && imgs[0] === c.images[0];
         }
@@ -355,6 +357,17 @@ export class ChodeliMuaHoSyncService {
         ).count,
         `cập nhật biến thể ${u.sku}`,
       );
+      if (u.photoLog) {
+        await tx.adminAuditLog.create({
+          data: {
+            actorId: PRICE_LOG_ACTOR,
+            action: PHOTO_LOG_ACTION,
+            targetType: 'PRODUCT',
+            targetIds: [u.productId],
+            payload: { sku: u.sku, from: u.photoLog.from, source: 'MUA_HO' },
+          },
+        });
+      }
       if (u.priceLog) {
         await tx.adminAuditLog.create({
           data: {

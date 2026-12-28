@@ -45,6 +45,7 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
         slug: `it-ps-${sku.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
         name: `IT ${sku} (kg)`,
         description: 'IT',
+        images: ['https://res.cloudinary.com/it/anh-nguoi-dang.webp'],
         basePrice: data.price ?? 50_000,
         isActive: data.active ?? true,
         variations: { create: { sku, name: 'kg', attributes: data.attributes ?? {}, retailPrice: data.price ?? 50_000, stock: data.stock ?? 50 } },
@@ -291,6 +292,83 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
       expect((await prisma.variation.findFirstOrThrow({ where: { productId: id }, select: { salePrice: true } })).salePrice).toBe(39_000);
       const audit = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } }, orderBy: { createdAt: 'desc' } });
       expect((audit.payload as { clearedSales: unknown }).clearedSales).toEqual([]);
+    } finally {
+      full = true;
+      feed = saved;
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+    }
+  });
+
+  it('ERP rút ảnh: chế độ chỉ khớp giá vẫn gỡ ảnh nguồn, giữ ảnh người đăng, ghi nhật ký ảnh cũ; ERP có ảnh lại thì hiện lại; chạy lại không ghi gì', async () => {
+    full = false;
+    const saved = feed;
+    const MM = `https://mmpro.vn/media/${tag}.webp`;
+    const NEW = `https://erp.chodeli.com/api/products/image/${tag}`;
+    try {
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+      const keys = ['m', 'n'].map((s) => `cmit${tag}${s}0${randCode(10).toLowerCase()}`);
+      const bad = await product(`CDL-${keys[0]}`);
+      const own = await product(`CDL-${keys[1]}`);
+      const uploaded = 'data:image/webp;base64,AAAA';
+      await prisma.product.update({ where: { id: bad }, data: { images: [MM], thumbnail: MM, imageIllustrative: true } });
+      await prisma.product.update({ where: { id: own }, data: { images: [uploaded], thumbnail: uploaded } });
+      const photo = (id: string) => prisma.product.findUniqueOrThrow({ where: { id }, select: { images: true, thumbnail: true, imageIllustrative: true } });
+      const both = () => prisma.product.findMany({ where: { id: { in: [bad, own] } }, orderBy: { id: 'asc' } });
+      const of = (images: string[]): PartnerFeed => ({ items: keys.map((key) => ({ ...item(1), key, sku: `CDL-${key}`, images })), complete: true, rejected: [], unreadable: [] });
+
+      feed = of([]);
+      const agree = async () => {
+        await service().run('chodeli', { apply: false });
+        const dry = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'dry-run' }, orderBy: { startedAt: 'desc' } });
+        return service().run('chodeli', { apply: true, confirmRunId: dry.id, clearPhotos: true });
+      };
+      const r = await agree();
+      expect([r.halted, r.planned.photoClear, r.written.photo]).toEqual([[], 1, 1]);
+      expect(await photo(bad)).toEqual({ images: [], thumbnail: null, imageIllustrative: false });
+      expect((await photo(own)).images).toEqual([uploaded]);
+      const audit = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: PARTNER_SYNC_AUDIT_ACTION, targetIds: { has: storefrontId } }, orderBy: { createdAt: 'desc' } });
+      expect((audit.payload as { photos: unknown }).photos).toEqual([{ sku: `CDL-${keys[0]}`, from: [MM], to: [] }]);
+
+      const before = await both();
+      expect((await agree()).written.photo ?? 0).toBe(0);
+      expect(await both()).toEqual(before);
+
+      feed = of([NEW]);
+      expect((await service().run('chodeli', { apply: true })).written.photo).toBe(1);
+      expect(await photo(bad)).toEqual({ images: [NEW], thumbnail: NEW, imageIllustrative: false });
+      expect((await photo(own)).images).toEqual([uploaded]);
+
+      await prisma.product.update({ where: { id: bad }, data: { images: [], thumbnail: null } });
+      expect((await service().run('chodeli', { apply: true })).written.photo ?? 0).toBe(0);
+      expect((await photo(bad)).images).toEqual([]);
+    } finally {
+      full = true;
+      feed = saved;
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+    }
+  });
+
+  it('gỡ ảnh: lịch tự chạy và mã lượt xem thử thôi thì chưa gỡ, có đồng ý gỡ ảnh mới gỡ; món đã báo thì không tính là mới', async () => {
+    full = false;
+    const saved = feed;
+    const MM = `https://mmpro.vn/media/${tag}-nhieu.webp`;
+    try {
+      await prisma.partnerCatalogSyncRun.deleteMany({ where: { source: 'chodeli' } });
+      const keys = 'abcdef'.split('').map((s) => `cmit${tag}p${s}${randCode(10).toLowerCase()}`);
+      const ids: string[] = [];
+      for (const key of keys) ids.push(await product(`CDL-${key}`));
+      await prisma.product.updateMany({ where: { id: { in: ids } }, data: { images: [MM], thumbnail: MM } });
+      feed = { items: keys.map((key) => ({ ...item(1), key, sku: `CDL-${key}`, images: [] })), complete: true, rejected: [], unreadable: [] };
+      const left = () => prisma.product.count({ where: { id: { in: ids }, thumbnail: MM } });
+
+      const cron = await service().run('chodeli', { apply: true });
+      expect([cron.planned.photoBlocked, cron.planned.photoNew, await left()]).toEqual([6, 6, 6]);
+      expect((await service().run('chodeli', { apply: false })).planned.photoNew).toBe(0);
+      const dry = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'dry-run' }, orderBy: { startedAt: 'desc' } });
+      const kept = await service().run('chodeli', { apply: true, confirmRunId: dry.id });
+      expect([kept.halted, kept.planned.photoBlocked, await left()]).toEqual([[], 6, 6]);
+      const done = await service().run('chodeli', { apply: true, confirmRunId: dry.id, clearPhotos: true });
+      expect([done.halted, done.written.photo, await left()]).toEqual([[], 6, 0]);
     } finally {
       full = true;
       feed = saved;

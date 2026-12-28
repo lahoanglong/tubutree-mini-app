@@ -30,6 +30,17 @@ describe('fetchChodeliFeed (GET /api/public/b2c-catalog)', () => {
     expect(f.complete).toBe(true);
   });
 
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ['nói rõ không có ảnh', { imageUrl: null, images: [] }, false],
+    ['có ảnh nhưng không phải https', { imageUrl: 'http://erp.example.vn/a.webp', images: [] }, true],
+    ['thiếu hẳn trường ảnh', { imageUrl: undefined, images: undefined }, true],
+    ['gửi imageUrl sai kiểu', { imageUrl: { url: 'https://erp.example.vn/a.webp' }, images: [] }, true],
+    ['gửi images sai kiểu', { imageUrl: null, images: { 0: 'https://erp.example.vn/a.webp' } }, true],
+  ])('ảnh rỗng vì ERP %s', async (_name, over, unreadable) => {
+    const [first] = (await fetchChodeliFeed(client({ branch: 'HCM', items: [row(over)] }), 'HCM')).items;
+    expect([first!.images, first!.photoUnreadable === true]).toEqual([[], unreadable]);
+  });
+
   it('không mang theo phí Mua hộ, giá vốn, NCC dù ERP có lỡ gửi', async () => {
     const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row({ buyForMeFeePct: 0.12, mhEstCost: 9000, mhSupplierId: 'ncc1', costPrice: 8000 })] }), 'HCM');
     const text = JSON.stringify(f);

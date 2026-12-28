@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { CHODELI_MUA_HO_SKU_PREFIX, CHODELI_SKU_PREFIX, claimsIn } from '@tubutree/shared-types';
 import { CHODELI_ID, cleanText } from './chodeli-feed.schema';
+import { allSourcePhotos, photoWithdrawn } from './chodeli-photo';
 import { toVnd } from './chodeli-plan';
 
 /**
@@ -13,6 +15,8 @@ import { toVnd } from './chodeli-plan';
  *   ERP v2.0 chỉ nhận món của bảng giá DAILY).
  * - ERP là nguồn: tên, mô tả, ảnh theo ERP, TRỪ khi người đã sửa trên Tubu (so với bản ERP ghi nhận lần trước ở `Variation.attributes`).
  *   Sửa tay thì giữ và báo (`editedOnTubu`), không ghi đè mỗi đêm.
+ * - ERP không gửi ảnh thì gỡ ảnh ERP lần trước và ảnh nguồn của món nạp 16/12 (`chodeli-photo.ts`), chỉ khi người
+ *   gửi mã của đúng danh sách đã xem (`photoClearCode`). Chưa có mã thì giữ ảnh và báo (`photoHeld`).
  * - Giá: như bộ thực đơn. Lệch quá 5 lần là nghi lỗi đơn vị (từ chối, giữ giá cũ); lệch quá 30% thì giữ lại cho người xem, và nếu là giá TĂNG
  *   thì tắt món (bán giá cũ thấp hơn là lỗ mỗi đơn).
  * - Chữ ERP lên thẳng trang khách nên qua bộ chặn tuyên bố (`claimsIn` strict): món mới vướng thì tạo ở trạng thái chờ duyệt, món đã có thì giữ chữ
@@ -43,8 +47,9 @@ export const muaHoItemSchema = z.object({
   category: z.string().transform(cleanText).pipe(z.string().max(120)).catch(''),
   shortDescription: optionalText,
   description: optionalText,
-  imageUrl: z.string().nullable().catch(null).optional(),
-  images: z.array(z.unknown()).catch([]).optional(),
+  // Sai kiểu thì thành thiếu trường, không thành null hay []: hai giá trị đó nghĩa là ERP không có ảnh (`photoWithdrawn`).
+  imageUrl: z.string().nullable().optional().catch(undefined),
+  images: z.array(z.unknown()).optional().catch(undefined),
   isIllustrativeImage: z.boolean().catch(false).optional(),
   catalogType: z.unknown(),
 });
@@ -116,6 +121,8 @@ export interface MuaHoUpdate {
   /** Bản ERP lần này, ghi lại vào biến thể. */
   feed: MuaHoFeedMark;
   priceLog?: { from: number; to: number };
+  /** Ảnh vừa gỡ, để ghi nhật ký. */
+  photoLog?: { from: string[] };
 }
 
 export type MuaHoRejectReason =
@@ -206,6 +213,8 @@ export interface MuaHoPlan {
   editedOnTubu: { sku: string; fields: ('name' | 'description' | 'images')[] }[];
   /** Tên/mô tả ERP vướng bộ chặn tuyên bố: món mới chờ duyệt (`PENDING_REVIEW`), món đã có giữ chữ cũ (`TEXT_KEPT`). */
   claimsBlocked: { sku: string; claims: string[]; action: 'PENDING_REVIEW' | 'TEXT_KEPT' }[];
+  /** ERP không gửi ảnh cho các món này nhưng chưa ai đồng ý gỡ: còn giữ ảnh cũ. */
+  photoHeld: string[];
   /** Món đang tắt mà không do bộ đồng bộ tắt: người đã tắt, giữ nguyên. */
   heldInactive: string[];
   /** Số dòng hàng thường (không phải Mua hộ) đã bỏ qua: đi bộ đồng bộ thực đơn DAILY. */
@@ -223,6 +232,8 @@ export interface MuaHoPlanOptions {
   priceHoldPct?: number;
   deactivateFloor?: number;
   deactivateRatio?: number;
+  /** `photoClearCode` của danh sách người đã xem và đồng ý gỡ ảnh. */
+  clearPhotos?: string;
 }
 
 export const muaHoSkuOf = (erpId: string): string => `${CHODELI_MUA_HO_SKU_PREFIX}${erpId}`;
@@ -249,6 +260,34 @@ const idOf = (raw: unknown): string | null => {
   const id = (raw as { sku?: unknown } | null)?.sku;
   return typeof id === 'string' && CHODELI_ID.test(id) ? id : null;
 };
+
+const markDiffers = (before: MuaHoFeedMark | null, now: MuaHoFeedMark): boolean =>
+  before === null ||
+  before.name !== now.name ||
+  before.description !== now.description ||
+  !sameList(before.images, now.images);
+
+/** Mã của đúng một danh sách món: danh sách đổi thì mã cũ hết hiệu lực. */
+export const photoClearCode = (skus: readonly string[]): string =>
+  createHash('sha256').update([...skus].sort().join('\n')).digest('hex').slice(0, 12);
+
+/** Chưa đồng ý gỡ ảnh: bỏ phần gỡ và giữ dấu ảnh ERP cũ (dấu mới rỗng thì lượt sau sẽ tưởng ảnh đang có là người đăng). */
+function holdPhotoClears(plan: MuaHoPlan, owned: ReadonlyMap<string, MuaHoExisting>, code: string | undefined): void {
+  const clears = plan.update.filter((u) => u.changes.images?.length === 0);
+  if (code === photoClearCode(clears.map((u) => u.sku))) {
+    for (const u of clears) u.photoLog = { from: owned.get(u.sku)?.images ?? [] };
+    return;
+  }
+  for (const u of clears) {
+    delete u.changes.images;
+    delete u.changes.illustrative;
+    u.feed = { ...u.feed, images: owned.get(u.sku)?.feed?.images ?? [] };
+    plan.photoHeld.push(u.sku);
+  }
+  plan.update = plan.update.filter(
+    (u) => Object.keys(u.changes).length > 0 || markDiffers(owned.get(u.sku)?.feed ?? null, u.feed),
+  );
+}
 
 /** Một món đã có: đổi gì, có bị giữ vì giá không. */
 function planExisting(
@@ -302,13 +341,19 @@ function planExisting(
       ? { ...mark, name: mine.feed.name, description: mine.feed.description }
       : mark;
   let finalImages = mine.images;
+  const fromErp = mine.feed !== null && sameList(mine.images, mine.feed.images);
   if (images.length > 0 && !sameList(mine.images, images)) {
-    if (mine.feed !== null && sameList(mine.images, mine.feed.images)) {
+    // Món trống ảnh mà ERP gửi ảnh khác lần trước (hay món chưa có dấu): lấy ảnh ERP. Trống mà ERP vẫn gửi ảnh cũ thì người đã xoá ảnh đó.
+    const empty = mine.images.length === 0 && (mine.feed === null || !sameList(mine.feed.images, images));
+    if (fromErp || empty) {
       changes.images = images;
       finalImages = images;
     } else edited.push('images');
+  } else if (photoWithdrawn(item) && mine.images.length > 0 && (fromErp || allSourcePhotos(mine.images))) {
+    changes.images = [];
+    finalImages = [];
   }
-  const illustrate = item.isIllustrativeImage === true;
+  const illustrate = item.isIllustrativeImage === true && finalImages.length > 0;
   if (illustrate && !mine.imageIllustrative && images.length > 0 && finalImages[0] === images[0])
     changes.illustrative = true;
   else if (
@@ -325,12 +370,7 @@ function planExisting(
   if (mine.salePrice !== null || mine.variationSalePrice !== null) changes.clearSalePrice = true;
   if (off) changes.reactivate = true;
   if (edited.length) plan.editedOnTubu.push({ sku, fields: edited });
-  const markChanged =
-    mine.feed === null ||
-    mine.feed.name !== recorded.name ||
-    mine.feed.description !== recorded.description ||
-    !sameList(mine.feed.images, recorded.images);
-  if (Object.keys(changes).length > 0 || markChanged) {
+  if (Object.keys(changes).length > 0 || markDiffers(mine.feed, recorded)) {
     plan.update.push({
       productId: mine.productId,
       variationId: mine.variationId,
@@ -357,6 +397,7 @@ export function planMuaHoSync(
     reject: [],
     editedOnTubu: [],
     claimsBlocked: [],
+    photoHeld: [],
     heldInactive: [],
     skippedStandard: 0,
     haltedReason: null,
@@ -443,6 +484,7 @@ export function planMuaHoSync(
   }
 
   const live = existing.filter((e) => e.isActive && e.variationActive);
+  holdPhotoClears(plan, owned, opts.clearPhotos);
   const gone = live.filter((e) => !present.has(e.sku));
   const limit = Math.max(
     opts.deactivateFloor ?? DEFAULT_DEACTIVATE_FLOOR,

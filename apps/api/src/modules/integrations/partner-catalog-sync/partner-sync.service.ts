@@ -46,6 +46,8 @@ export interface PartnerSyncOptions {
    * danh sách SKU lượt đó đã lưu. Lượt phải cùng nguồn, đã xong, và mới (dưới PARTNER_SYNC_CONFIRM_TTL_MS).
    */
   confirmRunId?: string;
+  /** Người đồng ý riêng việc gỡ ảnh các món lượt xem thử đã nêu tên. Không có thì `confirmRunId` chỉ mở các phần khác. */
+  clearPhotos?: boolean;
   /** Người mở lượt (admin), ghi vào nhật ký quản trị; lịch tự chạy là null. */
   actorId?: string | null;
 }
@@ -79,14 +81,17 @@ export interface PartnerSyncReport {
   };
   /** Lượt chỉ khớp giá. Dòng lượt cũ trong DB không có trường này và `planned.missing`. */
   priceOnly?: boolean;
-  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number; clearSale?: number };
-  written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number; clearSale?: number };
+  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number; missing?: number; clearSale?: number; photoClear?: number; photoFill?: number; /** Chờ đồng ý gỡ ảnh. */ photoBlocked?: number; /** Trong số chờ đó, món lượt trước chưa có. */ photoNew?: number };
+  /** `photo`: số món được gỡ hoặc thêm ảnh; chỉ có khi khác 0. */
+  written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number; clearSale?: number; photo?: number };
   halted: HaltReason[];
   samples: {
     create: string[];
     price: { sku: string; from: number; to: number }[];
     hide: string[];
     reject: { ref: string; reason: string }[];
+    /** Tên mọi món chờ đồng ý gỡ ảnh, không cắt bớt: người duyệt phải thấy đủ. */
+    photo?: string[];
   };
 }
 
@@ -109,6 +114,7 @@ function markOf(attributes: unknown): SyncMark | null {
     ...(typeof r.source === 'string' ? { source: r.source as PartnerSource } : {}),
     ...(typeof r.key === 'string' ? { key: r.key } : {}),
     ...(typeof r.unit === 'string' ? { unit: r.unit } : {}),
+    ...(typeof r.photo === 'string' ? { photo: r.photo } : {}),
     ...(r.hold === 'MISSING' ? { hold: 'MISSING' as const } : {}),
     ...(typeof r.holdStamp === 'string' ? { holdStamp: r.holdStamp } : {}),
   };
@@ -148,7 +154,7 @@ export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed:
       short: plan.short,
       ...(feed.errors?.length ? { errors: feed.errors.slice(0, FEED_ERROR_CAP).map((e) => ({ url: e.url, reason: e.reason.slice(0, 120) })), errorCount: feed.errors.length } : {}),
     },
-    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing, clearSale: plan.clearSale },
+    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked, missing: plan.missing, clearSale: plan.clearSale, photoClear: plan.photoClear, photoFill: plan.photoFill, photoBlocked: plan.photoPending.length },
     written: emptyWritten(),
     halted: plan.halted,
     samples: {
@@ -156,8 +162,17 @@ export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed:
       price: plan.ops.filter((o) => o.price).slice(0, SAMPLE_CAP).map((o) => ({ sku: o.newSku ?? o.sku, from: o.price!.from, to: o.price!.to })),
       hide: plan.ops.filter((o) => o.hide).slice(0, SAMPLE_CAP).map((o) => o.sku),
       reject: plan.reject.slice(0, SAMPLE_CAP).map((r) => ({ ref: r.sku ?? r.key ?? '?', reason: r.reason })),
+      ...(plan.photoPending.length > 0 ? { photo: plan.photoPending } : {}),
     },
   };
+}
+
+/** Lượt hụt không xét ảnh nên không có danh sách: chuyển danh sách của lượt trước cho lượt sau so. */
+function comparePending(report: PartnerSyncReport, previous: unknown): void {
+  const names = asRecord(asRecord(previous).samples).photo;
+  const before = Array.isArray(names) ? names : [];
+  if (report.feed.short) report.samples.photo = before;
+  else report.planned.photoNew = (report.samples.photo ?? []).filter((n) => !before.includes(n)).length;
 }
 
 /**
@@ -226,6 +241,7 @@ export class PartnerSyncService {
   private async work(runId: string, source: PartnerSource, opts: PartnerSyncOptions): Promise<PartnerSyncReport> {
     if (opts.apply) await this.assertCanApply(source);
     const confirmed = opts.apply && opts.confirmRunId ? await this.confirmedSkus(source, opts.confirmRunId) : undefined;
+    if (confirmed && opts.clearPhotos !== true) delete confirmed.photo;
     const storefrontId = await this.storefrontId(source);
     const feed = await this.fetchFeed(source);
     const stockLevel = partnerStockLevel(await this.config.get<unknown>(PARTNER_SYNC_STOCK_KEY, undefined));
@@ -236,6 +252,7 @@ export class PartnerSyncService {
     const plan = planPartnerSync(feed, existing, { source, priceOnly, stockLevel, takenSkus, confirmed, baseline });
     const report: PartnerSyncReport = { ...toReport(source, opts.apply ? 'apply' : 'dry-run', feed, plan), priceOnly };
     report.feed.baseline = baseline;
+    comparePending(report, previous?.report);
     // Số kế hoạch lên dòng lượt trước khi ghi sản phẩm: lượt ghi chết giữa chừng vẫn để lại "định làm gì". Lượt xem thử lưu đủ SKU phần bị
     // dừng, để lượt ghi người bấm sau đó chỉ làm đúng các món đã xem.
     await this.prisma.partnerCatalogSyncRun.update({
@@ -257,7 +274,7 @@ export class PartnerSyncService {
     const set = (v: unknown) => new Set(Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
     const { feed, halted } = run.report as unknown as PartnerSyncReport;
     const short = halted.includes('SOURCE_SHORT') ? { items: feed.items, priced: feed.priced ?? 0 } : undefined;
-    return { hide: set(c.hide), create: set(c.create), price: set(c.price), short };
+    return { hide: set(c.hide), create: set(c.create), price: set(c.price), photo: set(c.photo), short };
   }
 
   private async load(source: PartnerSource, storefrontId: string, feed: PartnerFeed): Promise<{ existing: ExistingItem[]; takenSkus: Set<string> }> {
@@ -300,6 +317,8 @@ export class PartnerSyncService {
         variationSalePrice: v.salePrice,
         productSalePrice: p.salePrice,
         stock: v.stock,
+        images: p.images,
+        thumbnail: p.thumbnail,
         mark: markOf(v.attributes),
         multiVariation: p.variations.length > 1,
       });
@@ -341,6 +360,8 @@ export class PartnerSyncService {
     );
 
     const clearedSales: { sku: string; variation?: number; product?: number }[] = [];
+    // Ghi đủ, không cắt bớt: ảnh cũ chỉ còn ở nhật ký này.
+    const photos: { sku: string; from: string[]; to: string[] }[] = [];
     for (const op of plan.ops) {
       let stockWritten = false;
       const ok = await savepoint(tx, async () => {
@@ -353,6 +374,7 @@ export class PartnerSyncService {
         continue;
       }
       if (op.clearVariationSale || op.clearProductSale) clearedSales.push({ sku: op.newSku ?? op.sku, variation: op.clearVariationSale?.from, product: op.clearProductSale?.from });
+      if (op.photo) photos.push({ sku: op.newSku ?? op.sku, from: op.photo.from, to: op.photo.to });
       if (op.price) written.price += 1;
       if (stockWritten) written.stock += 1;
       if (op.hide) written.hide += 1;
@@ -402,9 +424,10 @@ export class PartnerSyncService {
     }
 
     if (clearedSales.length > 0) written.clearSale = clearedSales.length;
+    if (photos.length > 0) written.photo = photos.length;
     const prices = plan.ops.filter((o) => o.price).slice(0, AUDIT_PRICE_CAP).map((o) => ({ sku: o.newSku ?? o.sku, from: o.price!.from, to: o.price!.to }));
     await tx.adminAuditLog.create({
-      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, priceOnly, written, prices, clearedSales } },
+      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, priceOnly, written, prices, clearedSales, photos } },
     });
     return written;
   }
@@ -419,6 +442,11 @@ export class PartnerSyncService {
     if (op.clearProductSale) productData.salePrice = null;
     if (op.hide) productData.isActive = false;
     if (op.unhide) productData.isActive = true;
+    if (op.photo) {
+      productData.images = op.photo.to;
+      productData.thumbnail = op.photo.to[0] ?? null;
+      productData.imageIllustrative = op.photo.illustrative;
+    }
     if (Object.keys(productData).length > 0) {
       const res = await tx.product.updateMany({ where: { id: op.productId, storefrontId, updatedAt: new Date(op.productUpdatedAt) }, data: productData });
       if (res.count !== 1) return 'conflict';
@@ -426,6 +454,8 @@ export class PartnerSyncService {
 
     const mark: Record<string, unknown> = { ...asRecord(attrs[MARK_KEY]), source, ...(op.key ? { key: op.key } : {}) };
     if (op.unit) mark.unit = op.unit;
+    if (op.photo?.to.length) mark.photo = op.photo.to[0];
+    else if (op.photo) delete mark.photo;
     if (op.hide) {
       mark.hold = 'MISSING';
       if (op.holdStamp) mark.holdStamp = op.holdStamp;
