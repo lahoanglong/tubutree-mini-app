@@ -5,18 +5,40 @@ import { wheelState } from './event-wheel-mocks';
 const mission = (code: string, title: string, over: object = {}) => ({ code, title, url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null, ...over });
 const own = (code: string, title: string, sub: string, label: string) => mission(code, title, { url: null, kind: 'go', sub, label });
 
-/** Mỗi loại dòng nhiệm vụ có tên hoặc dòng phụ dài nhất của nó: đủ để bắt dòng nào cao quá hai dòng chữ. */
+const LONG_SHOP = 'Sokfarm Mật Hoa Dừa Trà Vinh';
+const LONG_TASK = 'Chia sẻ vòng quay Giáng Sinh cho ba người bạn thân';
+const SUBSCRIBE = 'Đăng ký kênh YouTube Tubu Tree';
+/** Tên admin tự đặt, dài hơn cả cột chữ: được cắt "…", các tên còn lại phải hiện đủ. */
+const MAY_CUT = [LONG_SHOP, LONG_TASK, SUBSCRIBE];
+
 const MISSIONS = [
   mission('FOLLOW_SHOPEE_TUBUTREE', 'Follow Shopee Tubu Tree'),
   mission('FOLLOW_FACEBOOK_TUBUTREE', 'Follow Fanpage Facebook Tubu Tree'),
   mission('FOLLOW_YOUTUBE_TUBUTREE', 'Subscribe YouTube Tubu Tree'),
-  mission('FOLLOW_INSTAGRAM_TUBUTREE', 'Follow Instagram Tubu Tree'),
+  mission('FOLLOW_INSTAGRAM_TUBUTREE', 'Follow Instagram Tubu Tree', { sub: '+10 lượt' }),
   mission('FOLLOW_TIKTOK_FUWA3E_HCM', 'Follow TikTok Fuwa3e HCM'),
   mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps'),
+  mission('FOLLOW_SHOPEE_SOKFARM_TV', `Follow Shopee ${LONG_SHOP}`, { sub: '+10 lượt' }),
   own('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', '+1 lượt · 1/3', 'Xem sản phẩm'),
   own('DAILY_CHECKIN', 'Điểm danh mỗi ngày', '+1 lượt', 'Điểm danh'),
   own('FRIEND_FIRST_ORDER', 'Bạn bè đặt đơn đầu', '+2 lượt', 'Mời bạn'),
   own('ORDER_199K', 'Đặt đơn từ 199.000đ', '+2 lượt', 'Mua sắm'),
+  own('SHARE_WHEEL', LONG_TASK, '+10 lượt', 'Chia sẻ'),
+];
+
+const quest = (id: string, kind: string, platform: string, title: string, max = 1) => ({
+  id, kind, platform, title, url: kind === 'SOCIAL' || kind === 'ZALO_OA' ? 'https://zalo.me/tubutree' : null, reward: 1, period: 'ONCE', max,
+  verify: kind === 'SHARE_WIN' ? 'share' : kind === 'INVITE' ? 'invite' : 'link', done: 0, openedAt: null, waitMs: null,
+});
+/** Đúng bộ nhiệm vụ mẫu của một mùa mới (DEFAULT_QUESTS ở apps/api). */
+const QUESTS = [
+  quest('q1', 'ZALO_OA', 'zalo', 'Quan tâm Zalo OA Tubu Tree'),
+  quest('q2', 'SOCIAL', 'facebook', 'Theo dõi Fanpage Facebook Tubu Tree'),
+  quest('q3', 'SOCIAL', 'tiktok', 'Theo dõi TikTok Tubu Tree'),
+  quest('q4', 'SOCIAL', 'youtube', SUBSCRIBE),
+  quest('q5', 'SOCIAL', 'instagram', 'Theo dõi Instagram Tubu Tree'),
+  quest('q6', 'SHARE_WIN', 'other', 'Chia sẻ thẻ trúng thưởng'),
+  quest('q7', 'INVITE', 'other', 'Mời bạn mới vào quay cùng', 3),
 ];
 
 export function mockMissions(api: MockApi): void {
@@ -25,33 +47,51 @@ export function mockMissions(api: MockApi): void {
   api.get('/event-wheel/active', { slug: 'christmas-2026' });
   api.get('/event-wheel/events/christmas-2026', state);
   api.post('/event-wheel/events/christmas-2026/enter', state);
+  api.get('/event-quests/christmas-2026', {
+    enabled: true, open: true, dailyBonusCap: 3, quests: QUESTS,
+    quiz: { enabled: false, perDay: 0, passScore: 0, tickets: 0 },
+    game: { enabled: false, seconds: 0, passScore: 0, tickets: 0 },
+    me: { usedToday: 0, roomToday: 3, quizToday: null, gameWonToday: false },
+  });
 }
 
-/** Đếm dòng chữ của từng nhiệm vụ, không tính chữ trên nút. Hai đoạn chữ là cùng dòng khi tâm của chúng lệch nhau chưa tới nửa chiều cao. */
 export async function expectMissionsWithinTwoLines(page: Page): Promise<void> {
-  const box = page.getByRole('region', { name: 'Nhiệm vụ', exact: true });
+  await expectRowsWithinTwoLines(page, 'Nhiệm vụ', MISSIONS.length);
+  await expectRowsWithinTwoLines(page, 'Thêm lượt quay', QUESTS.length);
+}
+
+/** Đếm dòng chữ thấy được của từng nhiệm vụ, không tính chữ trên nút. Hai đoạn chữ là cùng dòng khi tâm của chúng lệch nhau chưa tới nửa chiều cao. */
+async function expectRowsWithinTwoLines(page: Page, region: string, count: number): Promise<void> {
+  const box = page.getByRole('region', { name: region, exact: true });
   await box.getByRole('button', { name: /^Xem thêm/ }).click({ timeout: 60_000 });
-  await expect(box.getByRole('listitem')).toHaveCount(MISSIONS.length);
+  await expect(box.getByRole('listitem')).toHaveCount(count);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const rows = await box.getByRole('listitem').evaluateAll((items) =>
     items.map((li) => {
       const row = li.firstElementChild!;
       const rects: DOMRect[] = [];
+      let cut = false;
       const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-        if (n.parentElement!.closest('button')) continue;
+        const own = n.parentElement!;
+        if (own.closest('button')) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 1));
+        const clips = getComputedStyle(own).overflow !== 'visible';
+        const bottom = clips ? own.getBoundingClientRect().bottom : Infinity;
+        if (clips && (own.scrollWidth > own.clientWidth || own.scrollHeight > own.clientHeight + 1)) cut = true;
+        rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.top + r.height / 2 < bottom));
       }
       const lines: number[] = [];
       for (const r of rects.sort((a, b) => a.top - b.top)) {
         const mid = r.top + r.height / 2;
         if (!lines.some((m) => Math.abs(m - mid) < r.height / 2)) lines.push(mid);
       }
-      return { name: row.children[1]!.textContent, lines: lines.length };
+      return { text: row.textContent ?? '', lines: lines.length, cut };
     }),
   );
-  expect(rows.filter((r) => r.lines > 2)).toEqual([]);
+  expect(rows.filter((r) => r.lines > 2), `${region}: dòng cao quá hai dòng chữ`).toEqual([]);
+  expect(rows.filter((r) => r.cut && !MAY_CUT.some((name) => r.text.includes(name))), `${region}: tên hoặc dòng phụ bị cắt`).toEqual([]);
 }
 
 /** Bấm vào cuống, giữa thân và các mép của phiếu đều phải trúng nút "Dùng ngay". */

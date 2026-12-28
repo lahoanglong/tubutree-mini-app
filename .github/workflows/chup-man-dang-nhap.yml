@@ -14,10 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # do: chỉ có test, chưa sửa mã, phải đỏ. sua: bản đã sửa, phải xanh.
+        # Bản chỉ có test (5f10d2e2d1) và bản đang chạy (065f3b9315) đã đỏ đúng chỗ ở lượt 52406269315.
         ban:
-          - { id: do, sha: 5f10d2e2d1391797e8af0e3b8b6ea2e3917ea66a }
-          - { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
+          - { id: sua, sha: 5579f38aed1e2a3458a5f0c0b702a7ad459e5b21 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,15 +42,14 @@ jobs:
       fail-fast: false
       matrix:
         ban:
-          - { id: truoc, sha: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
-          - { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
+          - { id: sua, sha: 5579f38aed1e2a3458a5f0c0b702a7ad459e5b21 }
         app:
           - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan|Tài khoản"' }
           - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan"' }
         include:
-          - ban: { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
+          - ban: { id: sua, sha: 5579f38aed1e2a3458a5f0c0b702a7ad459e5b21 }
             app: { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow event-wheel.web loyalty.web voucher-ticket-height.web signed-in-layout' }
-          - ban: { id: sua, sha: b5f3b5b58399f8826723b416ee1fae5bd2ffc25d }
+          - ban: { id: sua, sha: 5579f38aed1e2a3458a5f0c0b702a7ad459e5b21 }
             app: { id: cham-mini, scope: miniapp, project: 'Zalo Mini App', specs: 'pre-submit-event-wheel touch-ergonomics.miniapp voucher-ticket-height.miniapp' }
     steps:
       - uses: actions/checkout@v4
