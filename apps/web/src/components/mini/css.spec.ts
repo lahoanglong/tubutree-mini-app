@@ -226,6 +226,15 @@ describe('mini.css: sheet từ md là hộp thoại giữa màn (K7)', () => {
     }
   });
 
+  it('máy tính: khối đầu trang món không có dải mua nhiều thì bỏ khung, không để một hộp rỗng quanh một dòng', () => {
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) \{ margin-top: 4px; padding: 0; border: 0; background: none; \}/);
+    expect(plain).toMatch(/\.tubu-pdp-perks:not\(:has\(> \.tubu-qty-tier\)\) > \.tubu-points-earn \{ min-height: 28px; \}/);
+  });
+
+  it('câu chuyện bản gọn: tiêu đề đứng trên các chương ở mọi khổ', () => {
+    expect(plain).toMatch(/\.tubu-story-split\.tubu-story-split-compact > \.tubu-story-visual \{ order: 0; \}/);
+  });
+
   it('dòng Điểm Xanh PDP: là một hàng trong khối đầu trang món, không lề âm nên không đè dòng giá hay nút bậc', () => {
     const row = /\.tubu-points-earn\s*\{([^}]*)\}/.exec(plain)?.[1] ?? '';
     expect(row).toMatch(/box-sizing:\s*border-box/);
