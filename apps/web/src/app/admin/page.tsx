@@ -43,6 +43,7 @@ import { DealerTabs } from './_tabs/dealer-tabs';
 import { ReportTabs } from './_tabs/report-tabs';
 import { DEFAULT_TAB, TABS, WASTE_INBOX_SEEDS, adminNavGroups, adminTabs, fallbackTab, isReportTab, isTabKey, isWasteInboxKey, navItemOf } from './admin-tabs';
 import { noelTabState, partnerTabsFor, searchTarget, staffTabs, tabsOf, type Tab, type WasteInboxKey } from './admin-tabs';
+import { DeniedTabNotice } from './denied-tab-notice';
 import type { ReturnsFilter } from './_tabs/returns-tab';
 import { redirectLegacyReportLink, readUrlState, queueSort, queueStatus, writeUrlState, INBOX_ORDER_QUEUE, NO_ORDERS_URL_EXTRAS } from './admin-url-state';
 
@@ -169,6 +170,7 @@ export default function AdminPage() {
   const [returnsSeed, setReturnsSeed] = useState<{ filter: ReturnsFilter; n: number } | null>(null);
   const [consignmentSeed, setConsignmentSeed] = useState(0);
   const [partnerRefreshes, setPartnerRefreshes] = useState(0);
+  const [deniedTab, setDeniedTab] = useState<Tab | null>(null);
   const role = user?.role;
   // Nhân viên: nhóm việc đọc lại từ API (JwtStrategy đọc DB) — gán/gỡ nhóm có hiệu lực mà không cần đăng nhập lại.
   // Cờ tích điểm tại quầy đang tắt thì không mời vào màn thu ngân; chưa biết (đang tải hoặc lỗi) thì vẫn hiện để nhân viên quầy không mất lối vào.
@@ -228,6 +230,7 @@ export default function AdminPage() {
     if (role !== 'ADMIN' && !(role === 'STAFF' && accessQ.data)) return;
     const allowedTabs: ReadonlySet<Tab> = role === 'ADMIN' ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
     if (allowedTabs.has(tab) || readUrlState().tab !== tab) return;
+    if (role === 'STAFF') setDeniedTab(tab);
     writeUrlState(fallbackTab(tab, allowedTabs), '', '');
   }, [initialized, status, role, accessQ.data, noel, tab]);
 
@@ -463,6 +466,7 @@ export default function AdminPage() {
       <OpsInboxPoller enabled={allowed.has('inbox')} />
       <AdminScreenTracker screen={active} />
       <h1 className="sr-only">Quản trị Tubu Tree</h1>
+      {deniedTab !== null && deniedTab === tab && !allowed.has(deniedTab) && <DeniedTabNotice tab={deniedTab} onClose={() => setDeniedTab(null)} />}
       {posLink && active !== 'waste' && !inReturns && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav

@@ -20,7 +20,7 @@ export function couponValue(c: AdminCoupon): string {
 
 export const couponOffer = (c: AdminCoupon) => `${couponValue(c)}${c.minOrder ? ` · đơn từ ${formatVnd(c.minOrder)}` : ''}`;
 export const couponDates = (c: AdminCoupon) => `${formatDate(c.startAt)} – ${formatDate(c.endAt)}`;
-export const couponUsed = (c: AdminCoupon) => `Đã dùng ${c.redeemedCount}${c.usageLimit != null ? `/${c.usageLimit}` : ''} lượt`;
+export const couponUsed = (c: AdminCoupon) => (c.usageLimit != null ? `Đã dùng ${c.redeemedCount}/${c.usageLimit} lượt` : `Đã dùng ${c.redeemedCount} lượt (không giới hạn)`);
 
 export function couponState(c: AdminCoupon, now: number): { label: string; tone: 'success' | 'neutral' | 'danger' | 'warning' | 'info' } {
   if (!c.isActive) return { label: 'Đã tắt', tone: 'danger' };

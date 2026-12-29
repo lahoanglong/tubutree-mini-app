@@ -58,6 +58,7 @@ import {
   ATTENTION_UNDERPAID,
   PANCAKE_PARTIAL_RETURN_MANUAL_NOTE,
   appendAttentionReason,
+  clearAttentionAfterBothCancelled,
   clearPancakeAttention,
   flagPancakeAttention,
   removeAttentionReasonsByPrefix,
@@ -312,6 +313,12 @@ export class OrderStatusService {
       // idempotent nên chạy lại là đủ; xếp lệnh huỷ Pancake và báo khách đã đi ở lần đầu, không làm lại. Vẫn lỗi thì ném tiếp
       // để webhook được thử lại thay vì coi như xong.
       if (targetStatus === 'CANCELLED' || targetStatus === 'RETURNED') {
+        // Tubu huỷ trước, kho huỷ tay sau: webhook này là lúc duy nhất biết Pancake cũng đã huỷ.
+        if (targetStatus === 'CANCELLED' && opts.actorType === 'PANCAKE' && order.pancakeAttention) {
+          await clearAttentionAfterBothCancelled(this.prisma, order.id).catch((err: unknown) =>
+            this.logger.warn(`Không gỡ được "Cần xử lý Pancake" của đơn ${order.code} đã huỷ ở cả hai bên: ${safeErrorText(err)}`),
+          );
+        }
         const { failure } = await this.reverseClosedOrderEffects(order);
         if (failure !== null) throw failure;
       }
@@ -557,7 +564,8 @@ export class OrderStatusService {
       const done = await this.reverseClosedOrderEffects(order);
       standardPointsBack = done.standardPointsBack;
       closedEffectsFailure = done.failure;
-      if (!(await this.settleClosedOrderAlerts(order))) swallowedFailure = true;
+      // Người khác huỷ thì chưa biết Pancake đã huỷ chưa: afterLocalCancel hoặc job huỷ Pancake gỡ khi có kết quả.
+      if (!(await this.settleClosedOrderAlerts(order, targetStatus === 'CANCELLED' && opts.actorType === 'PANCAKE'))) swallowedFailure = true;
     }
     // Tin huỷ mặc định (ORDER_CANCELLED) mang refund_note nên nói luôn khoản hoàn số tiền khách chuyển thiếu; mẫu tin khác
     // (tự huỷ quá hạn) không có chỗ đó nên khoản hoàn tự báo khách bằng tin riêng.
@@ -729,7 +737,8 @@ export class OrderStatusService {
         failure ??= new Error('Chưa xếp được lệnh huỷ Pancake');
       }
     }
-    if (!(await this.settleClosedOrderAlerts(order))) failure ??= new Error('Chưa đóng được việc tồn trong hàng đợi "Cần xử lý"');
+    const goneOnPancake = actor === 'PANCAKE' || order.pancakeCancelStatus === PANCAKE_CANCEL.CANCELLED || order.pancakeCancelStatus === PANCAKE_CANCEL.NOT_FOUND;
+    if (!(await this.settleClosedOrderAlerts(order, cancelled && goneOnPancake))) failure ??= new Error('Chưa đóng được việc tồn trong hàng đợi "Cần xử lý"');
     if (failure !== null) {
       const error = safeErrorText(failure);
       this.logger.warn(`Đơn ${order.code}: chạy lại phần đảo sau huỷ/trả chưa xong — ${safeErrorText(failure)}`);
@@ -1111,8 +1120,9 @@ export class OrderStatusService {
    * Đơn vừa huỷ/trả: việc "hàng đang/đã hoàn về kho — xử lý đơn với khách" (Gomdon) và "Pancake báo huỷ sau bàn giao /
    * đang hoàn" (Pancake) đã có kết cục — đóng để hàng đợi chỉ còn việc thật. Đơn đã đổi trạng thái xong nên lỗi không ném mà trả false, để người gọi chưa ghi mốc.
    */
-  private async settleClosedOrderAlerts(order: Pick<Order, 'id' | 'code'>): Promise<boolean> {
+  private async settleClosedOrderAlerts(order: Pick<Order, 'id' | 'code'>, cancelledOnBothSides: boolean): Promise<boolean> {
     try {
+      if (cancelledOnBothSides) await clearAttentionAfterBothCancelled(this.prisma, order.id);
       await resolveGomdonAlertKinds(this.prisma, order.id, [GOMDON_ALERT_KIND.GOODS_RETURNED]);
       // Chỉ gỡ đúng các lý do đã có kết cục: hàng còn ghi thêm lý do khác (vd COD chờ Kế toán đối soát, vừa ghi cùng tx lật
       // trạng thái) thì phải ở lại.

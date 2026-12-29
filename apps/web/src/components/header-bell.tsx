@@ -12,9 +12,10 @@ import { isWebRouteReady } from '@/lib/route-map';
 /**
  * Chuông thông báo ở thanh đầu máy tính, mọi trang. Dùng chung /me/summary (khoá ['me-summary']) với trang Thông báo, HomeHeader
  * của điện thoại, Cá nhân và thanh đáy nên không thêm request, và chỉ đếm chứ không tải danh sách tin. Khách chưa đăng nhập không có chuông.
+ * `staff`: thanh đầu quản trị, hiện ở mọi khổ và tự đếm lại mỗi phút vì nhân viên để mở một màn cả ca mà vẫn phải thấy tin Đơn mới.
  */
-export function HeaderBell({ authed }: { authed: boolean }) {
-  // Thanh đầu chỉ hiện từ md; điện thoại có chuông riêng ở Trang chủ, nên không gọi thêm request ở đó (giữ như trước khi có chuông này).
+export function HeaderBell({ authed, staff = false }: { authed: boolean; staff?: boolean }) {
+  // Thanh đầu của khách chỉ hiện từ md; điện thoại có chuông riêng ở Trang chủ, nên không gọi thêm request ở đó (giữ như trước khi có chuông này).
   const [wide, setWide] = useState(false);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') {
@@ -27,7 +28,12 @@ export function HeaderBell({ authed }: { authed: boolean }) {
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
-  const q = useQuery({ ...meSummaryQuery(coreHttp), select: (s) => s.unreadNotifications, enabled: authed && wide });
+  const q = useQuery({
+    ...meSummaryQuery(coreHttp),
+    select: (s) => s.unreadNotifications,
+    enabled: authed && (staff || wide),
+    ...(staff ? { refetchInterval: 60_000, refetchOnWindowFocus: true } : {}),
+  });
   if (!authed || !isWebRouteReady('/tai-khoan/thong-bao')) return null;
   const unread = q.data ?? 0;
   return (
@@ -41,7 +47,8 @@ export function HeaderBell({ authed }: { authed: boolean }) {
         <span
           role="img"
           aria-label={homeText.unreadBadge(unread)}
-          className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-promo-solid px-1 text-xs font-bold text-stone-900 shadow-card ring-2 ring-stone-0"
+          // Thanh đầu quản trị ở điện thoại chỉ hở 4px phía trên nút: chấm nhô cao như ở trang khách sẽ bị mép màn hình cắt.
+          className={`absolute flex h-5 min-w-5 items-center justify-center rounded-full bg-promo-solid px-1 text-xs font-bold text-stone-900 shadow-card ring-2 ring-stone-0 ${staff ? '-right-1 -top-0.5' : '-right-1.5 -top-1.5'}`}
         >
           {unread > 99 ? '99+' : unread}
         </span>

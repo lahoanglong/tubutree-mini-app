@@ -153,10 +153,13 @@ export interface AdminOrder {
   subtotal?: number;
   /** Tổng các khoản giảm (Order.discount) và các phần của nó; đơn cũ chỉ có tổng, các phần bằng 0. */
   discount?: number;
+  couponCode?: string | null;
   couponDiscount?: number;
   comboDiscount?: number;
   tierDiscount?: number;
   pointsDiscount?: number;
+  /** Nơi tạo đơn; `subscription` = đơn đặt định kỳ, tổng giảm là ưu đãi đặt định kỳ. */
+  source?: string | null;
   /** Điểm Xanh khách đã dùng cho đơn — trả lại khi huỷ. */
   pointsUsed?: number;
   /** true = CTV lên đơn hộ khách cuối: tiền huỷ/trả hoàn cho khách cuối, không hoàn cho CTV (OrderReversalService.refundEndCustomer). */
@@ -2893,6 +2896,8 @@ export interface AdminUserDetail {
     id: string;
     fullName: string | null;
     phone: string | null;
+    /** SĐT khách vãng lai ghi trên đơn mới nhất (chưa OTP), chỉ có khi `phone` trống; máy chủ đã che theo quyền người xem. */
+    guestPhone?: string | null;
     email: string | null;
     role: string;
     staffPermissions: StaffPermission[];
