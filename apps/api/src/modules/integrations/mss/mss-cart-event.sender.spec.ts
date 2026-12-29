@@ -69,7 +69,7 @@ describe('MssCartEventSender.deliver: ánh xạ phản hồi MSS', () => {
     const { sender, request, lastData } = setup();
     request.mockResolvedValue({ status: 202, data: { event_id: 'x', status: 'queued', duplicate: false } });
     await expect(sender.deliver(row(), NOW)).resolves.toBe('ACCEPTED');
-    expect(request).toHaveBeenCalledWith('POST', '/cart-events', { body: BODY, eventId: row().eventId, idempotencyKey: row().eventId, op: 'POST /cart-events' });
+    expect(request).toHaveBeenCalledWith('POST', '/cart-events', { body: BODY, eventId: row().eventId, idempotencyKey: row().eventId, op: 'POST /cart-events', bound: true });
     expect(lastData()).toMatchObject({ status: 'ACCEPTED', resultStatus: 'queued', resultReason: null, lastHttpStatus: 202 });
   });
 

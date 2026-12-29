@@ -209,6 +209,8 @@ export class MssCartEventSender {
         eventId: row.eventId,
         idempotencyKey: row.eventId,
         op: 'POST /cart-events',
+        // MSS trả 401 cho chữ ký v1 ở route này, và 401 là REJECTED (không gửi lại): khách mất lần nhắc.
+        bound: true,
       });
       return this.finish(row, 'ACCEPTED', mssCartResultOf(res.data?.reason), { resultStatus: mssCartResultOf(res.data?.status), lastHttpStatus: res.status });
     } catch (err) {

@@ -123,6 +123,8 @@ export class MssPointsEventSender implements MssPointsEventPort {
           eventId: body.eventId,
           op: 'POST points-events',
           timeoutMs: MSS_POINTS_TIMEOUT_MS,
+          // Route này của MSS chỉ nhận chữ ký v2.
+          bound: true,
           // Luồng phụ: MSS chưa mở endpoint (404/503) không được ngắt cầu dao của tin đơn và giỏ.
           noCircuit: true,
         });

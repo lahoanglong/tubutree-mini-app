@@ -46,6 +46,8 @@ describe('MSS cart events (real Postgres)', () => {
   const fetchFake = jest.fn(async (url: string, init: RequestInit) => {
     calls.push({ url, body: String(init.body ?? '') });
     if (reply.delayMs) await new Promise((res) => setTimeout(res, reply.delayMs));
+    // MSS đòi chữ ký v2 ở /cart-events: v1 bị trả 401 trước khi đọc thân.
+    if (!(init.headers as Record<string, string>)['X-Tubu-Signature']?.startsWith('v2=')) return new Response('{"error":"unauthorized"}', { status: 401 });
     return new Response(reply.body === undefined ? '' : JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } });
   });
 
@@ -239,6 +241,26 @@ describe('MSS cart events (real Postgres)', () => {
     expect(calls.find((x) => x.body.includes(row!.cartRef))!.url).toBe('https://mss.example.test/api/ext/tubu/v1/cart-events');
     const after = await prisma.mssCartEvent.findUniqueOrThrow({ where: { id: row!.id } });
     expect(after).toMatchObject({ status: 'ACCEPTED', resultStatus: 'queued', attempts: 1 });
+  });
+
+  it('dòng đã bị MSS từ chối 401 không được gửi bù, kể cả còn hạn; lần bỏ giỏ mới của khách vẫn gửi', async () => {
+    const c = await abandonedCart();
+    expect(await remind(c)).toBe('recorded');
+    const [old] = await rowsOf(c.user.id);
+    await prisma.mssCartEvent.update({ where: { id: old!.id }, data: { status: 'REJECTED', resultReason: 'unauthorized', lastHttpStatus: 401, attempts: 1 } });
+    await sender.runOnce(new Date());
+    // Cùng lần bỏ giỏ thì không ghi thêm dòng nào.
+    expect(await remind(c)).toBe('duplicate');
+    await sender.runOnce(new Date(Date.now() + HOUR));
+    expect(postsFor(old!.cartRef)).toHaveLength(0);
+    expect(await prisma.mssCartEvent.findUniqueOrThrow({ where: { id: old!.id } })).toMatchObject({ status: 'REJECTED', lastHttpStatus: 401, attempts: 1 });
+
+    const again = { ...c, abandonedAt: new Date(c.abandonedAt.getTime() + HOUR) };
+    expect(await remind(again)).toBe('recorded');
+    await sender.runOnce(new Date());
+    const fresh = (await rowsOf(c.user.id)).find((r) => r.id !== old!.id)!;
+    expect(postsFor(fresh.cartRef)).toHaveLength(1);
+    expect(fresh).toMatchObject({ status: 'ACCEPTED', lastHttpStatus: 202 });
   });
 
   it('khách sửa giỏ sau lần nhắc: kiểm lại trước khi gửi, SKIPPED cart_changed, không POST', async () => {

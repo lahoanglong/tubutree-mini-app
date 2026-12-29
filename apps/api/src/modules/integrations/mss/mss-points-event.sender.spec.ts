@@ -10,7 +10,7 @@ import { readMssEnv } from './mss-config';
 import { MSS_EXTERNAL_POINTS_ZALO_KEY, MSS_JSON_RULES } from './mss-flag-keys';
 import { isMssPointsTemplate, type MssPointsEventPort } from './mss-points-event-types';
 import { buildPointsEventBody, MSS_POINTS_MAX_IN_FLIGHT, MssPointsEventSender, parsePointsText, pointsIdempotencyKey } from './mss-points-event.sender';
-import { verifyMssSignature } from './mss-signer';
+import { computeMssSignatureV2 } from './mss-signer';
 import { MssClient, type MssFetch } from './mss.client';
 
 const OUT_SECRET = 'outbound-secret-not-for-prod-0123456789';
@@ -139,8 +139,9 @@ describe('MssPointsEventSender', () => {
     expect(h['Idempotency-Key']).toBe(pointsIdempotencyKey(pending.dedupeKey));
     expect(h['Content-Type']).toBe('application/json; charset=utf-8');
     const raw = init.body as string;
-    expect(verifyMssSignature({ timestamp: h['X-Tubu-Timestamp'], signature: h['X-Tubu-Signature'], rawBody: raw, secrets: [OUT_SECRET] })).toEqual({ ok: true, usedPreviousSecret: false });
-    expect(verifyMssSignature({ timestamp: h['X-Tubu-Timestamp'], signature: h['X-Tubu-Signature'], rawBody: raw.replace('1250', '9999'), secrets: [OUT_SECRET] }).ok).toBe(false);
+    const target = { method: 'POST', path: '/api/ext/tubu/v1/points-events', idempotencyKey: pointsIdempotencyKey(pending.dedupeKey) };
+    expect(h['X-Tubu-Signature']).toBe(computeMssSignatureV2(OUT_SECRET, h['X-Tubu-Timestamp']!, target, raw));
+    expect(h['X-Tubu-Signature']).not.toBe(computeMssSignatureV2(OUT_SECRET, h['X-Tubu-Timestamp']!, target, raw.replace('1250', '9999')));
     expect(JSON.parse(raw)).toMatchObject({ type: 'points.pending', customer: { phone: '0901234567' }, points: { amount: 1250 } });
   });
   it('giờ yên tĩnh: không gọi MSS', async () => {
