@@ -139,6 +139,18 @@ export class MssClient {
     return isMssConfigured(this.readEnv());
   }
 
+  /** Đường dẫn do MSS trả về có nằm đúng trên gốc `MSS_BASE_URL` không. */
+  ownsUrl(value: unknown): value is string {
+    const base = this.readEnv().baseUrl;
+    if (typeof value !== 'string' || !base) return false;
+    try {
+      const url = new URL(value);
+      return url.origin === new URL(base).origin && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }
+
   async request<T = unknown>(method: MssMethod, path: string, opts: MssRequestOptions = {}): Promise<MssResponse<T>> {
     if (!this.isConfigured()) throw new MssRequestError('not_configured', 'MSS chưa cấu hình đủ biến môi trường');
     const admission = await this.circuit.admit();

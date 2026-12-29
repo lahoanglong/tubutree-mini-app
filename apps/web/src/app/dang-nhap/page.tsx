@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { homeText } from '@/lib/home-text';
@@ -33,6 +33,7 @@ import { LoginSkeleton } from './login-skeleton';
 import { useServerLoginConfig } from './server-login-config';
 import { PhoneLoginForm } from './phone-login-form';
 import { EmailLoginForm } from './email-login-form';
+import { useLeftLogin } from './use-left-login';
 
 /** Link giữa câu chữ nhỏ: hộp chạm 44px là hộp thật của link (dòng chứa link cao theo), không phải đệm inline tràn sang dòng và đoạn kề,
  * vì phần tràn đó bị dòng sau và nút phía trên giành mất khi chạm. Đệm dọc 13px của link inline chỉ ra ~41px với chữ 12px. */
@@ -134,6 +135,8 @@ function LoginInner() {
   const miniAppUrl = miniAppLink(returnTo);
   const loginTracked = useRef(false);
 
+  const qc = useQueryClient();
+  const leftLogin = useLeftLogin();
   const carrying = useRef(false);
   useEffect(() => {
     if (status !== 'authenticated' || carrying.current) return;
@@ -141,8 +144,11 @@ function LoginInner() {
     // Đăng nhập xong ở tab khác (Zalo mở tab mới): lựa chọn còn ở tab này, không mang theo thì trang thanh toán tính cả giỏ.
     if (returnTo?.split('?')[0] !== '/thanh-toan' || !recallGuestSelection()) return leave();
     carrying.current = true;
-    void import('@/lib/guest-cart/after-login').then((m) => m.carrySelectionFromOtherTab()).then(leave, leave);
-  }, [status, router, returnTo]);
+    const leaveIfHere = () => {
+      if (!leftLogin()) leave();
+    };
+    void import('@/lib/guest-cart/after-login').then((m) => m.carrySelectionFromOtherTab(qc)).then(leaveIfHere, leaveIfHere);
+  }, [status, router, returnTo, leftLogin, qc]);
 
   const noteUnfinished = useCallback(() => {
     const a = pendingZaloLogin();

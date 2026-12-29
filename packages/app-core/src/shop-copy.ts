@@ -204,7 +204,6 @@ export const SHOP_COPY: Record<string, string> = {
   'campaign.endedTitle': 'Chương trình đã kết thúc',
   'campaign.endedBody': 'Cảm ơn bạn đã ghé. Xem các ưu đãi đang có nhé.',
   'campaign.copyCode': 'Sao chép mã',
-  'campaign.productsEmpty': 'Chương trình chưa có sản phẩm',
   'campaign.backHome': 'Về trang chủ',
 
   // Cẩm nang (web /cam-nang, Mini /guides): bài viết sức khoẻ, dọn nhà, chọn quà, sống xanh do admin soạn.

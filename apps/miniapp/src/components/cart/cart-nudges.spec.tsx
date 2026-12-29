@@ -64,7 +64,7 @@ describe('CartNudges (Mini): lời mời trang Refill + gợi ý giao định k�
     const wrap = await screen.findByTestId('cart-refill-edu');
     const row = within(wrap).getByRole('button');
     expect(row).toHaveTextContent('Đã có chai sẵn? Xem gói Refill tiết kiệm tới 34%');
-    expect(mocks.edu).toHaveBeenLastCalledWith(DTO, ['nuoc-rua-chen-fuwa3e-500ml', 'khan-tre'], swap);
+    expect(mocks.edu).toHaveBeenLastCalledWith(DTO, ['nuoc-rua-chen-fuwa3e-500ml', 'khan-tre'], swap, false);
     fireEvent.click(row);
     expect(mocks.go).toHaveBeenCalledWith(REFILL_LANDING_PATH.miniapp);
   });

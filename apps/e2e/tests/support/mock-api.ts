@@ -571,6 +571,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/account-merge/cases', []);
       // Trang Admin của ADMIN đọc cả bảng cấu hình để biết mùa Noel (tab Noel, w58-02): mặc định chưa có dòng nào, tức mùa tắt.
       api.fallback('GET', '/admin/config', []);
+      // Thanh đầu quản trị của ADMIN hỏi có nút Mở MSS không: mặc định cờ mss.staff_signin_enabled tắt như PROD.
+      api.fallback('GET', '/admin/mss/staff-signin', { enabled: false });
       // Tab Phân tích (admin) có số liệu thì hỏi thêm cohort tháng và phễu theo ngày: mặc định chưa có dòng snapshot nào.
       api.fallback('GET', '/admin/analytics/cohort-repeat', []);
       api.fallback('GET', '/admin/notification-templates/preview', { items: [], summary: { total: 0, withProblems: 0 } });

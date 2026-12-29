@@ -1599,6 +1599,19 @@ model MssOrderEventOutbox {
   @@map("mss_order_event_outbox")
 }
 
+/// Quản trị viên từng được cấp vé mở MSS (hợp đồng một tài khoản v1). Còn `revokedAt` trống mà người đó không còn là ADMIN hoạt động thì cron gọi MSS thu
+/// hồi. Không khoá ngoại tới users: tài khoản bị xoá vẫn phải thu hồi được.
+model MssStaffSignin {
+  userId         String    @id
+  lastIssuedAt   DateTime
+  revokedAt      DateTime?
+  revokeAttempts Int       @default(0)
+  nextAttemptAt  DateTime?
+  lastError      String?
+
+  @@map("mss_staff_signins")
+}
+
 /// Outbox tin Zalo báo đơn cho người phụ trách (hợp đồng staff-events v1). Chỉ có dòng khi `mss.staff_order_zalo_enabled` bật và đã khai người nhận.
 /// Không khoá ngoại tới orders (khỏi khoá bảng đơn lúc migration); không chứa tên, SĐT hay địa chỉ: nội dung tin dựng lại từ đơn lúc gửi.
 model StaffOrderZaloNotice {

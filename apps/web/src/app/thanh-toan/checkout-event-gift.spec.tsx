@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render, type Rendered } from '@/test-utils/dom';
+import { rememberGuestSelection } from '@/lib/checkout-selection';
 
 /** Đơn chỉ có quà vòng quay: cờ `event_wheel.enabled` tắt thì trang thanh toán vẫn báo giá và đặt được, không báo giỏ trống. */
 const ADDR = {
@@ -67,6 +68,14 @@ describe('/thanh-toan: đơn chỉ có quà vòng quay khi cờ tắt', () => {
     expect(m.quote).toHaveBeenCalled();
     expect(c.textContent).not.toContain('Giỏ hàng đang trống');
     expect(c.textContent).toContain('Phương thức thanh toán');
+  });
+
+  it('món khách chọn lúc chưa đăng nhập chưa sang giỏ tài khoản: không báo giá đơn chỉ có quà (máy chủ sẽ tính cả giỏ), mời về giỏ', async () => {
+    m.gift = GIFT;
+    rememberGuestSelection(['v-A']);
+    const c = await mount();
+    expect(m.quote).not.toHaveBeenCalled();
+    expect(c.textContent).toContain('Món bạn chọn không còn trong giỏ');
   });
 
   it('không có quà: báo giỏ trống như cũ, không báo giá', async () => {

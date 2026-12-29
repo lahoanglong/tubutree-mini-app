@@ -69,7 +69,7 @@ import {
   paymentUnavailableReason,
   pickPaymentMethod,
 } from '@/lib/checkout-rules';
-import { clearCheckoutSelection, recallCheckoutSelection, reconcileSelection, rememberCheckoutSelection } from '@/lib/checkout-selection';
+import { clearCheckoutSelection, recallCheckoutSelection, recallGuestSelection, reconcileSelection, rememberCheckoutSelection } from '@/lib/checkout-selection';
 import { bankPaymentHref } from '@/lib/order-links';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { invalidateBalances } from '@/lib/balances';
@@ -242,11 +242,15 @@ export default function CheckoutPage() {
   // Mua một phần giỏ: giỏ ghi nhớ các dòng đã chọn ở sessionStorage (tải lại trang thanh toán không được âm thầm
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
   const [selection, setSelection] = useState(() => recallCheckoutSelection());
+  // Lựa chọn lúc chưa đăng nhập mà việc chuyển sang giỏ tài khoản chưa xong (mạng chậm, tab khác đang gộp): nhận món theo phân loại, và nhận lại
+  // mỗi khi giỏ tải lại. Bỏ qua nó thì trang tính tiền cả giỏ.
+  const [guestPick, setGuestPick] = useState(() => recallGuestSelection() ?? null);
   const cartLoaded = !!cartQ.data;
+  const picked = guestPick ? (cartQ.data?.items ?? []).filter((it) => guestPick.includes(it.variationId)).map((it) => it.id) : selection;
   // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
-  const itemIds = cartLoaded && cartQ.data!.items.length > 0 ? reconcileSelection(selection, cartQ.data!.items.map((it) => it.id)) : undefined;
+  const itemIds = cartLoaded && cartQ.data!.items.length > 0 ? reconcileSelection(picked, cartQ.data!.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
-  const cartReady = selection == null || cartLoaded;
+  const cartReady = picked == null || cartLoaded;
   const checkoutItems = itemIds ? (cartQ.data?.items ?? []).filter((it) => itemIds.includes(it.id)) : (cartQ.data?.items ?? []);
   // Giỏ đã tải và không còn món nào (đặt xong rồi Back, mở lại tab cũ): không dựng form 0đ, không gọi báo giá (BE trả 400).
   const cartEmpty = cartLoaded && checkoutItems.length === 0;
@@ -332,7 +336,8 @@ export default function CheckoutPage() {
   const trackNudgeShown = useCallback(() => trackRecycleStep('return_nudge_shown', 'PICKUP'), []);
   const trackNudgeApplied = useCallback(() => trackRecycleStep('return_nudge_applied', 'PICKUP'), []);
   const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: phase === 'authenticated' });
-  const giftOnly = cartEmpty && !itemIds && (cartQ.data?.items.length ?? 0) === 0 && !!eventGiftQ.data?.gift;
+  // Còn lựa chọn của khách chưa chuyển xong thì giỏ trống chỉ là tạm: báo giá không kèm dòng nào sẽ bị máy chủ tính cả giỏ.
+  const giftOnly = !guestPick && cartEmpty && !itemIds && (cartQ.data?.items.length ?? 0) === 0 && !!eventGiftQ.data?.gift;
   const quoteQ = useQuery({
     queryKey: ['quote', addressId, ctvSlug, usePoints, itemIdsKey, pickup.fieldsKey],
     queryFn: () => checkoutQuote(addressId!, usePoints ? usablePoints : 0, ctvSlug, itemIds, pickup.fields),
@@ -841,8 +846,8 @@ export default function CheckoutPage() {
     );
   }
 
-  // Khách đã chọn một phần giỏ mà các món đó không còn (xoá ở nơi khác): không tính tiền phần khác, báo và đưa về giỏ.
-  if (cartEmpty && (cartQ.data?.items.length ?? 0) > 0) {
+  // Khách đã chọn một phần giỏ mà các món đó không còn (xoá ở nơi khác) hay chưa chuyển sang giỏ tài khoản xong: không tính tiền phần khác, báo và đưa về giỏ.
+  if (cartEmpty && ((cartQ.data?.items.length ?? 0) > 0 || guestPick)) {
     return (
       <Shell>
         <EmptyState
@@ -1395,6 +1400,7 @@ export default function CheckoutPage() {
               onKeepGeneral={(ids) => {
                 rememberCheckoutSelection(ids);
                 setSelection(ids);
+                setGuestPick(null);
               }}
             />
           )}

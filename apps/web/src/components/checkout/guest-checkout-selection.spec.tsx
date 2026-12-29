@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 
 let mounted: Rendered[] = [];
-const mount = async (items: Item[]) => {
+const mount = async (items: Item[], gone: string[] = []) => {
   localStorage.setItem(CART_KEY, JSON.stringify(items.map((r) => ({ variationId: r.id, slug: r.id, quantity: r.qty, addedAt: 1 }))));
   m.products = new Map(
     items.map((r) => [
@@ -53,6 +53,7 @@ const mount = async (items: Item[]) => {
       },
     ]),
   );
+  for (const id of gone) m.products.set(id, { status: 'missing' });
   const r = render(<GuestCheckout welcomeAmount={null} />);
   mounted.push(r);
   await flush(4);
@@ -135,6 +136,24 @@ describe('GuestCheckout: chỉ thanh toán món đã chọn', () => {
     expect(c.textContent).toContain('Chọn ít nhất một sản phẩm để thanh toán.');
     expect(c.querySelector('a[href="/gio-hang"]')).not.toBeNull();
     expect(m.early).not.toHaveBeenCalled();
+  });
+
+  const LOST = 'Có thể bạn đã bỏ món đó ở nơi khác';
+  it.each([['cả giỏ', null], ['đúng món đó', ['ng']]])('chọn %s mà chỉ còn món hết hàng (đặt xong rồi Back): nói hết hàng, không nói khách đã bỏ món', async (_n, chosen) => {
+    pick(chosen);
+    const c = await mount([{ ...THREE[1]!, stock: 0 }]);
+    expect(c.querySelector('[data-testid="guest-checkout"]')).toBeNull();
+    expect(c.textContent).toContain('1 sản phẩm đã hết hàng, được giữ lại trong giỏ.');
+    expect(c.textContent).not.toContain(LOST);
+    expect(c.querySelector('a[href="/gio-hang"]')).not.toBeNull();
+  });
+
+  it('còn món hết hàng lẫn món đã gỡ: nói đủ hai lý do', async () => {
+    pick(null);
+    const c = await mount([{ ...THREE[0]!, stock: 0 }, { ...THREE[1]!, stock: 0 }, THREE[2]!], ['ls']);
+    expect(c.textContent).toContain('2 sản phẩm đã hết hàng, được giữ lại trong giỏ.');
+    expect(c.textContent).toContain('Sản phẩm đã ngừng bán');
+    expect(c.textContent).not.toContain(LOST);
   });
 
   it('món đã chọn không còn trong giỏ: mời về giỏ, không tính tiền món khác', async () => {

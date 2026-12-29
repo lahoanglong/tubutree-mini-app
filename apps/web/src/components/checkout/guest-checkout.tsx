@@ -14,7 +14,7 @@ import { clearContentTouch, contentSourceField } from '@tubutree/app-core/conten
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
 import { checkoutEtaLabel, etaSchedule } from '@tubutree/app-core/shipping-eta';
-import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
+import { CART_EMPTY, cartSoldOutCount } from '@tubutree/app-core/cart-copy';
 import { EmptyState } from '@/components/mini/empty-state';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
 import { giftTrialRowView } from '@tubutree/app-core/commerce/gift-trial';
@@ -49,7 +49,7 @@ import { clearGuestSelection, PICK_ONE, recallGuestSelection, reconcileSelection
 import { groupByFulfiller } from '@/lib/shipments';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
-import { guestCartView } from '@/lib/guest-cart/view';
+import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
 import { useOnFlashEnd } from '@/lib/use-flash-expiry';
 import { useRunningFlash } from '@/lib/use-flash-sales';
 import { getStorefrontContext, guestReferralFields } from '@/lib/storefront-context';
@@ -100,6 +100,15 @@ function fieldErrors(v: { name: string; phone: string; geo: GeoValue; street: st
   if (!v.geo.wardCode) e.ward = guestCopy('wardMissing');
   if (!v.street.trim()) e.street = guestCopy('streetMissing');
   return e;
+}
+
+/** Món còn trong giỏ mà không món nào mua được: mỗi lý do một câu, cùng chữ với dòng giỏ khách. */
+function unbuyableReasons(rows: readonly GuestCartRow[]): string[] {
+  const soldOut = rows.filter((r) => r.state === 'soldOut').length;
+  const others = rows.map((r) =>
+    r.state === 'gone' ? fillWebCopy('guestCart.gone') : r.state === 'blocked' ? r.blockedText : r.state === 'error' ? fillWebCopy('guestCart.loadFailed') : null,
+  );
+  return [...new Set([soldOut > 0 ? cartSoldOutCount(soldOut, true) : null, ...others])].filter((t): t is string => t !== null);
 }
 
 /** Lỗi đặt đơn có lời cho khách từ máy chủ (trần, COD trên mức, thiết bị đã gắn tài khoản): hiện nguyên câu và mời đăng nhập. */
@@ -606,9 +615,14 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }
 
   if (view.settled && buyable.length === 0) {
+    const reasons = lines.length > 0 ? unbuyableReasons(view.rows) : [picked?.length === 0 ? PICK_ONE : fillCopy('checkout.selectionLostBody')];
     return (
       <div className="py-16 text-center">
-        <p className="text-[color:var(--color-text-secondary)]">{picked?.length === 0 ? PICK_ONE : fillCopy('checkout.selectionLostBody')}</p>
+        {reasons.map((text) => (
+          <p key={text} className="text-[color:var(--color-text-secondary)]">
+            {text}
+          </p>
+        ))}
         <Link href="/gio-hang" onClick={clearGuestSelection} className={`mt-4 inline-block ${ui.btnPrimary}`}>
           {fillCopy('checkout.lineToCart')}
         </Link>

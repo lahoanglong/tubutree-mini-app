@@ -262,6 +262,8 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/mss/catalog/pull': ADMIN_ONLY,
   'GET /admin/mss/order-events': ADMIN_ONLY,
   'POST /admin/mss/order-events/cancel-pending': ADMIN_ONLY,
+  'GET /admin/mss/staff-signin': ADMIN_ONLY,
+  'POST /admin/mss/staff-signin': ADMIN_ONLY,
   'GET /admin/notification-templates': [MARKETING],
   'GET /admin/notification-templates/preview': [MARKETING],
   'PATCH /admin/notification-templates/:code': [MARKETING],

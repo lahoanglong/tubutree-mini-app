@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
+import { click, flush, flushUntil, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import { headingLevels } from '@/test-utils/a11y';
 
 const mocks = vi.hoisted(() => ({
@@ -128,6 +128,27 @@ describe('PortalHeader', () => {
       expect(root.querySelector('[data-portal-settings]'), `${role} ${path}`).toBeNull();
       mounted!.unmount();
       mounted = null;
+    }
+  });
+
+  it('nút Mở MSS: chỉ ADMIN ở /admin, đứng trước Cài đặt; người khác không gọi API hỏi cờ', async () => {
+    const net = mockFetch({ '/admin/mss/staff-signin': { body: { enabled: true } } });
+    vi.stubGlobal('fetch', vi.fn(net.fn));
+    try {
+      for (const [role, path] of [['STAFF', '/admin'], ['CUSTOMER', '/admin'], ['ADMIN', '/merchant'], ['ADMIN', '/admin']] as const) {
+        mocks.auth = { user: { fullName: 'Nguyễn Văn An', role }, status: 'authenticated', logout: vi.fn(async () => {}) };
+        const root = mount(path);
+        const allowed = role === 'ADMIN' && path === '/admin';
+        await (allowed ? flushUntil(() => !!root.querySelector('[data-open-mss]')) : flush());
+        const b = root.querySelector('[data-open-mss]');
+        expect(!!b, `${role} ${path}`).toBe(allowed);
+        expect(net.calls, `${role} ${path}`).toHaveLength(allowed ? 1 : 0);
+        if (b) expect(b.compareDocumentPosition(root.querySelector('[data-portal-settings]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        mounted!.unmount();
+        mounted = null;
+      }
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

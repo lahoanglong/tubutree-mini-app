@@ -29,7 +29,7 @@ vi.mock('@/lib/shop-client', async (orig) => ({
 }));
 
 import { AuthProvider, useAuth } from '@/lib/auth-context';
-import { recallCheckoutSelection, recallGuestSelection, rememberGuestSelection } from '@/lib/checkout-selection';
+import { recallCheckoutSelection, recallGuestSelection, rememberCheckoutSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 import { resetGuestMergeForTest } from '@/lib/guest-cart/merge';
 import { addGuestLine } from '@/lib/guest-cart/store';
 import { rememberReturnTo } from '@/lib/return-to';
@@ -101,6 +101,19 @@ describe('Đăng nhập Zalo quay về ở tab mới', () => {
     comeBack({ code: 'abc' });
     await vi.waitFor(() => expect(m.replace).toHaveBeenCalledWith(TO));
     expect(recallCheckoutSelection()).toBeUndefined();
+  });
+
+  it('phiên hết hạn khi đang thanh toán một phần giỏ, chưa chọn gì ở giỏ khách, Zalo quay về đúng tab cũ: vẫn chỉ tính phần đó', async () => {
+    rememberCheckoutSelection(['ci-1']);
+    rememberReturnTo(TO);
+    mount(<Grab />);
+    await flush(4);
+    expect(openZaloLogin({ state: 's1', verifier: 'ver', url: 'https://oauth.zaloapp.com/' })).toBe(true);
+    mounted.forEach((r) => r.unmount());
+    mounted = [];
+    comeBack({ code: 'abc' });
+    await vi.waitFor(() => expect(m.replace).toHaveBeenCalledWith(TO));
+    expect(recallCheckoutSelection()).toEqual(['ci-1']);
   });
 
   it('khách từ chối cấp quyền: lựa chọn vẫn còn cho lần đăng nhập kế ở tab mới', async () => {

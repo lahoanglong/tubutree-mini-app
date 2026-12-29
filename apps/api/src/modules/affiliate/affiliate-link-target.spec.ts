@@ -57,7 +57,7 @@ describe('resolveLinkTargetForCreate', () => {
     const ok = dbOf({ campaign: { id: 'cmp1' } });
     await expect(resolveLinkTargetForCreate(ok as unknown as Db, 'CAMPAIGN', ' cmp1 ', now)).resolves.toEqual({ targetType: 'CAMPAIGN', targetId: 'cmp1' });
     expect(ok.campaign.findFirst).toHaveBeenCalledWith({
-      where: { id: 'cmp1', linkType: 'CAMPAIGN_PAGE', isActive: true, startAt: { lte: now }, endAt: { gt: now } },
+      where: { id: 'cmp1', linkType: 'CAMPAIGN_PAGE', isActive: true, startAt: { lte: now }, endAt: { gt: now }, products: { some: { product: { isActive: true, approvalStatus: 'APPROVED' } } } },
       select: { id: true },
     });
     await expect(resolveLinkTargetForCreate(dbOf() as unknown as Db, 'CAMPAIGN', 'cmp1', now)).rejects.toThrow(new NotFoundException(LINK_CAMPAIGN_GONE));
@@ -122,19 +122,20 @@ describe('attachLinkTargets', () => {
     const day = (d: string) => new Date(`${d}T00:00:00.000Z`);
     const db = dbOf({
       campaigns: [
-        { id: 'k1', slug: 'tet-xanh', title: 'Tết Xanh', isActive: true, startAt: day('2026-11-20'), endAt: day('2026-12-20') },
-        { id: 'k2', slug: 'da-het', title: 'Đã hết', isActive: true, startAt: day('2026-10-01'), endAt: day('2026-11-01') },
-        { id: 'k3', slug: 'dang-tat', title: 'Đang tắt', isActive: false, startAt: day('2026-11-20'), endAt: day('2026-12-20') },
-        { id: 'k4', slug: 'sap-chay', title: 'Sắp chạy', isActive: true, startAt: day('2026-12-10'), endAt: day('2026-12-30') },
+        { id: 'k1', slug: 'tet-xanh', title: 'Tết Xanh', isActive: true, startAt: day('2026-11-20'), endAt: day('2026-12-20'), _count: { products: 2 } },
+        { id: 'k2', slug: 'da-het', title: 'Đã hết', isActive: true, startAt: day('2026-10-01'), endAt: day('2026-11-01'), _count: { products: 2 } },
+        { id: 'k3', slug: 'dang-tat', title: 'Đang tắt', isActive: false, startAt: day('2026-11-20'), endAt: day('2026-12-20'), _count: { products: 2 } },
+        { id: 'k4', slug: 'sap-chay', title: 'Sắp chạy', isActive: true, startAt: day('2026-12-10'), endAt: day('2026-12-30'), _count: { products: 2 } },
+        { id: 'k5', slug: 'chua-co-mon', title: 'Chưa có món', isActive: true, startAt: day('2026-11-20'), endAt: day('2026-12-20'), _count: { products: 0 } },
       ],
     });
     const rows = await attachLinkTargets(
       db as unknown as Db,
-      [link('1', 'CAMPAIGN', 'k1'), link('2', 'CAMPAIGN', 'k1'), link('3', 'CAMPAIGN', 'k2'), link('4', 'CAMPAIGN', 'k3'), link('5', 'CAMPAIGN', 'k4'), link('6', 'CAMPAIGN', 'k9')],
+      [link('1', 'CAMPAIGN', 'k1'), link('2', 'CAMPAIGN', 'k1'), link('3', 'CAMPAIGN', 'k2'), link('4', 'CAMPAIGN', 'k3'), link('5', 'CAMPAIGN', 'k4'), link('6', 'CAMPAIGN', 'k9'), link('7', 'CAMPAIGN', 'k5')],
       now,
     );
     expect(db.campaign.findMany).toHaveBeenCalledTimes(1);
-    expect(db.campaign.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['k1', 'k2', 'k3', 'k4', 'k9'] } });
+    expect(db.campaign.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['k1', 'k2', 'k3', 'k4', 'k9', 'k5'] } });
     expect(rows.map((r) => [r.id, r.targetSlug, r.targetLabel, r.targetAvailable, r.targetCommissionBlocked])).toEqual([
       ['1', 'tet-xanh', 'Tết Xanh', true, false],
       ['2', 'tet-xanh', 'Tết Xanh', true, false],
@@ -142,6 +143,7 @@ describe('attachLinkTargets', () => {
       ['4', 'dang-tat', 'Đang tắt', false, false],
       ['5', 'sap-chay', 'Sắp chạy', false, false],
       ['6', null, null, false, false],
+      ['7', 'chua-co-mon', 'Chưa có món', false, false],
     ]);
   });
 });

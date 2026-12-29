@@ -170,6 +170,8 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('analytics_events', 'Sự kiện thống kê', false),
   kept('content_events', 'Sự kiện Cẩm nang', false),
   kept('mss_cart_events', 'Sự kiện giỏ gửi MSS', false),
+  // Ở lại nguồn để cron thu hồi đúng tài khoản MSS của nguồn; đích tự có dòng khi mở MSS.
+  kept('mss_staff_signins', 'Lượt mở MSS của quản trị viên', false),
 ];
 
 export interface SnapshotRow {

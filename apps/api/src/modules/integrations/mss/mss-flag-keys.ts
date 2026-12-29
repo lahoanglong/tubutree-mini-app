@@ -92,6 +92,12 @@ export const MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY = 'mss.staff_order_zalo_recipien
 export const STAFF_ZALO_GROUP_RE = /^\d{15,25}$/;
 export const STAFF_ZALO_PHONE_RE = /^0[35789]\d{8}$/;
 
+/**
+ * Nút "Mở MSS" ở trang quản trị (`POST /staff-signin`, hợp đồng một tài khoản v1). Không nằm trong MSS_FLAG_KEYS: hợp đồng không có năng lực ở
+ * `GET /health`. Mặc định TẮT; tắt thì không cấp vé, còn thu hồi quyền vẫn chạy.
+ */
+export const MSS_STAFF_SIGNIN_KEY = 'mss.staff_signin_enabled';
+
 /** Luật ghi của khoá số MSS, trải vào SystemConfigService.RANGES (cùng cách WASTE_RANGES): admin không lưu được giá trị ngoài khoảng. */
 export const MSS_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
   [MSS_ORDER_EVENTS_ROLLOUT_PCT_KEY]: { min: 0, max: 100, note: 'phần trăm đơn được phát sự kiện tin Zalo (0 = không đơn nào)', integer: true },
@@ -115,6 +121,7 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
   [MSS_EXTERNAL_POINTS_ZALO_KEY]: booleanOnly,
   [MSS_REFILL_ZALO_KEY]: booleanOnly,
+  [MSS_STAFF_SIGNIN_KEY]: booleanOnly,
   [MSS_STAFF_ORDER_ZALO_KEY]: booleanOnly,
   [MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY]: (value) =>
     typeof value === 'string' && (value === '' || STAFF_ZALO_GROUP_RE.test(value) || STAFF_ZALO_PHONE_RE.test(value))

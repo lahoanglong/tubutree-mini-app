@@ -62,7 +62,7 @@ export type Tab =
 const SWITCH_KEYWORDS = 'game công tắc game ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp xanh điểm danh hộ chiếu xanh mời bạn giờ xanh mss giao diện theo mùa';
 const POINT_KEYWORDS = 'trần điểm xanh miễn phí giao quà tặng 0đ kinh tế đơn hàng';
 /** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
-const CONFIG_KEYWORDS = `cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng cầu nối zalo nhóm nhận tin bật chat tham số json kỹ thuật cấu hình ${SWITCH_KEYWORDS} ${POINT_KEYWORDS}`;
+const CONFIG_KEYWORDS = `cài đặt bật tắt tính năng bật/tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng chính sách luật đối tác hoa hồng cầu nối zalo nhóm nhận tin bật chat báo đơn mới tham số json kỹ thuật cấu hình ${SWITCH_KEYWORDS} ${POINT_KEYWORDS}`;
 
 const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] = [
   ['bat-tat-tinh-nang', 'bật tắt bật/tắt tính năng'],
@@ -70,7 +70,7 @@ const CONFIG_SECTION_KEYWORDS: readonly (readonly [ConfigSectionId, string])[] =
   ['thong-tin-cua-hang', 'thông tin cửa hàng'],
   ['chinh-sach', 'chính sách'],
   ['luat-doi-tac', 'luật đối tác hoa hồng'],
-  ['noi-zalo', 'cầu nối zalo nhóm nhận tin bật chat'],
+  ['noi-zalo', 'cầu nối zalo nhóm nhận tin bật chat báo đơn mới'],
   ['cai-dat-ky-thuat', 'tham số json kỹ thuật'],
   ['bat-tat-tinh-nang', SWITCH_KEYWORDS],
   ['diem-xanh', POINT_KEYWORDS],
