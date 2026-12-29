@@ -30,7 +30,7 @@ export function ReportTab() {
   return (
     <div className="grid gap-4 pb-6 lg:grid-cols-2 lg:items-start">
       <div className="flex flex-col gap-4">
-        <section aria-label={`Doanh số ${d.quarter}`} className="rounded-card bg-gradient-to-br from-stone-900 to-forest-800 p-4 text-stone-0 max-md:from-[var(--color-dealer-ink)] max-md:to-[var(--color-dealer-ink-soft)]">
+        <section aria-label={`Doanh số ${d.quarter}`} className="rounded-card bg-gradient-to-br from-[var(--color-dealer-ink)] to-[var(--color-dealer-ink-soft)] p-4 text-stone-0 max-md:from-[var(--color-dealer-ink)] max-md:to-[var(--color-dealer-ink-soft)]">
           <div className="text-xs text-stone-100">Doanh số {d.quarter}</div>
           <div className="mt-0.5 text-3xl font-bold tabular-nums">{formatVnd(d.revenue)}</div>
           <div className="mt-0.5 text-xs text-stone-100">

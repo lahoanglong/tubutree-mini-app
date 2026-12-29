@@ -17,7 +17,7 @@ const m = vi.hoisted(() => ({
   quote: vi.fn(),
   place: vi.fn(),
   replace: vi.fn(),
-  clear: vi.fn(),
+  remove: vi.fn(),
   flash: false,
 }));
 
@@ -59,7 +59,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
 }));
 vi.mock('@/lib/guest-cart/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/guest-cart/store')>()),
-  clearGuestCart: () => m.clear(),
+  removeGuestLine: (id: string) => m.remove(id),
 }));
 vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
 vi.mock('@/lib/guest-checkout/api', () => ({
@@ -125,7 +125,7 @@ beforeEach(() => {
   m.quote.mockReset().mockResolvedValue(QUOTE);
   m.place.mockReset();
   m.replace.mockReset();
-  m.clear.mockReset();
+  m.remove.mockReset();
   m.flash = false;
   m.configPending = false;
 });
@@ -233,7 +233,7 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(typeof body.fillMs).toBe('number');
     expect(idem).toMatch(/.{8,}/);
     expect(m.replace).toHaveBeenCalledWith(`/don/TB123#k=${body.trackingKey as string}`);
-    expect(m.clear).toHaveBeenCalled();
+    expect(m.remove.mock.calls).toEqual([['v1']]);
     expect(JSON.parse(localStorage.getItem('tubu.guestCheckout.orders')!)).toHaveProperty('TB123');
     // Dấu "đã thấy nhắc giỏ" được dùng để ghi sự kiện đặt hàng rồi bỏ.
     expect(sessionStorage.getItem('tubu.guestCartReminder.seen')).toBeNull();

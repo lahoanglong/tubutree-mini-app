@@ -10,6 +10,7 @@ import {
   oauthErrorMessage,
   zaloParamsNotApproved,
 } from '@/lib/login-errors';
+import { rememberGuestSelection } from '@/lib/checkout-selection';
 import { loginHref, peekReturnTo, rememberReturnTo, safeReturnPath, takeReturnTo, zaloUnavailableLoginHref } from '@/lib/return-to';
 import { hasSessionMarker, NetworkError } from '@/lib/client-api';
 import { findZaloAttempt, pendingZaloLogin, settleZaloAttempts } from '@/lib/zalo-oauth-attempt';
@@ -46,14 +47,17 @@ function CallbackInner() {
     const code = params.get('code');
     const state = params.get('state');
     const attempt = findZaloAttempt(state);
-    // Zalo có thể trả khách về ở một tab khác với tab đã bấm: nơi quay lại và ý định gắn lấy từ chính lượt đó, không từ tab đang mở.
+    // Zalo có thể trả khách về ở một tab khác với tab đã bấm: nơi quay lại, món đã chọn và ý định gắn lấy từ chính lượt đó, không từ tab đang mở.
     const fresh = attempt && !attempt.used ? attempt : null;
     if (fresh) {
       rememberReturnTo(fresh.to);
+      if (fresh.picked !== undefined) rememberGuestSelection(fresh.picked);
       if (fresh.link) markZaloLinkIntent(fresh.link);
       else clearZaloLinkIntent();
     } else if (!code && !peekReturnTo()) {
-      rememberReturnTo(pendingZaloLogin()?.to);
+      const pending = pendingZaloLogin();
+      rememberReturnTo(pending?.to);
+      if (pending?.picked !== undefined) rememberGuestSelection(pending.picked);
     }
     // State lạ là một địa chỉ cũ được mở lại: không dọn lượt đang chờ ở tab khác.
     const ownsPending = fresh !== null || !state;

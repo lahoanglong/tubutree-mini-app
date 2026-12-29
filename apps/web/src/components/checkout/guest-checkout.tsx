@@ -44,8 +44,8 @@ import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
 import { trackReminderOrder } from '@/lib/guest-cart/reminder';
-import { clearGuestCart, removeGuestLine } from '@/lib/guest-cart/store';
-import { clearGuestSelection, recallGuestSelection, reconcileSelection } from '@/lib/checkout-selection';
+import { removeGuestLine } from '@/lib/guest-cart/store';
+import { clearGuestSelection, PICK_ONE, recallGuestSelection, reconcileSelection } from '@/lib/checkout-selection';
 import { groupByFulfiller } from '@/lib/shipments';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
@@ -406,8 +406,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       }
       keyRing.current.reset();
       trackingKeys.current.clear();
-      if (lines.length < cartLines.length) for (const l of vars.body.lines) removeGuestLine(l.variationId);
-      else clearGuestCart();
+      // Chỉ bỏ dòng đã đặt: món hết hàng, ngừng bán hay chưa tải được giá không nằm trong đơn nên phải còn trong giỏ.
+      for (const l of vars.body.lines) removeGuestLine(l.variationId);
       clearGuestSelection();
       trackReminderOrder();
       const bank = res.paymentMethod === 'BANK_TRANSFER';
@@ -608,7 +608,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   if (view.settled && buyable.length === 0) {
     return (
       <div className="py-16 text-center">
-        <p className="text-[color:var(--color-text-secondary)]">{fillCopy('checkout.selectionLostBody')}</p>
+        <p className="text-[color:var(--color-text-secondary)]">{picked?.length === 0 ? PICK_ONE : fillCopy('checkout.selectionLostBody')}</p>
         <Link href="/gio-hang" onClick={clearGuestSelection} className={`mt-4 inline-block ${ui.btnPrimary}`}>
           {fillCopy('checkout.lineToCart')}
         </Link>

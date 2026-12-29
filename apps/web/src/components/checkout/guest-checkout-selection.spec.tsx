@@ -26,7 +26,7 @@ const CART_KEY = 'tubu.guestCart.v1';
 const PICK_KEY = 'tubu_guest_checkout_selection';
 const TUBU = { kind: 'TUBU', name: 'Tubu Tree' };
 const DELI = { kind: 'MERCHANT', name: 'Chợ Deli' };
-type Item = { id: string; name: string; price: number; qty: number; by?: typeof TUBU };
+type Item = { id: string; name: string; price: number; qty: number; by?: typeof TUBU; stock?: number };
 const THREE: Item[] = [
   { id: 'nrc', name: 'Nước rửa chén', price: 89_000, qty: 2 },
   { id: 'ng', name: 'Nước giặt', price: 120_000, qty: 1 },
@@ -48,7 +48,7 @@ const mount = async (items: Item[]) => {
         status: 'ok',
         product: {
           id: `p-${r.id}`, slug: r.id, name: r.name, thumbnail: null, images: [], fulfiller: r.by ?? TUBU,
-          variations: [{ id: r.id, sku: r.id, name: '', retailPrice: r.price, salePrice: null, stock: 9 }],
+          variations: [{ id: r.id, sku: r.id, name: '', retailPrice: r.price, salePrice: null, stock: r.stock ?? 9 }],
         },
       },
     ]),
@@ -118,6 +118,23 @@ describe('GuestCheckout: chỉ thanh toán món đã chọn', () => {
     await order(c);
     expect((m.place.mock.calls[0]![0] as { lines: unknown[] }).lines).toHaveLength(3);
     expect(inCart()).toEqual([]);
+  });
+
+  it('cả giỏ có một món hết hàng: chỉ đặt món còn hàng, món hết hàng vẫn ở lại giỏ', async () => {
+    pick(null);
+    const c = await mount(THREE.map((r) => (r.id === 'ng' ? { ...r, stock: 0 } : r)));
+    await order(c);
+    expect((m.place.mock.calls[0]![0] as { lines: { variationId: string }[] }).lines.map((l) => l.variationId)).toEqual(['nrc', 'ls']);
+    expect(inCart()).toEqual(['ng']);
+  });
+
+  it('chưa chọn món nào: nói cần chọn món và mời về giỏ, không tính tiền cả giỏ', async () => {
+    pick([]);
+    const c = await mount(THREE);
+    expect(c.querySelector('[data-testid="guest-checkout"]')).toBeNull();
+    expect(c.textContent).toContain('Chọn ít nhất một sản phẩm để thanh toán.');
+    expect(c.querySelector('a[href="/gio-hang"]')).not.toBeNull();
+    expect(m.early).not.toHaveBeenCalled();
   });
 
   it('món đã chọn không còn trong giỏ: mời về giỏ, không tính tiền món khác', async () => {

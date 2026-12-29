@@ -96,3 +96,33 @@ for (const dangNhap of [false, true]) {
     });
   });
 }
+
+test.describe('Đường mua hàng, chưa đăng nhập: món không mua', () => {
+  test('bỏ chọn hết rồi bấm "Giao tới": không mở thanh toán cả giỏ, mời về giỏ chọn món', async ({ page, api, request }) => {
+    const m = await baMon(request);
+    test.skip(!m, 'DB e2e chưa có sản phẩm một phân loại còn hàng');
+    const { mua, cu } = m!;
+    await start(page, api, [mua, cu], [mua, cu], false);
+    await page.goto('/gio-hang');
+    await expect(page.locator('[data-testid="cart-line"]:visible')).toHaveCount(2, { timeout: 20_000 });
+    await page.getByRole('checkbox', { name: 'Chọn tất cả sản phẩm' }).uncheck();
+    await page.locator('a[data-testid="cart-ship-to"]:visible').click();
+    await page.waitForURL('**/thanh-toan', { timeout: 20_000 });
+    await expect(page.getByText('Chọn ít nhất một sản phẩm để thanh toán.').locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('guest-checkout')).toHaveCount(0);
+  });
+
+  test('thanh toán cả giỏ có món hết hàng: đơn chỉ có món còn hàng, món hết hàng còn trong giỏ', async ({ page, api, request }) => {
+    const m = await baMon(request);
+    test.skip(!m, 'DB e2e chưa có sản phẩm một phân loại còn hàng');
+    const { mua, cu } = m!;
+    const detail = cu.detail as { variations: { stock: number }[] };
+    const hetHang: Mon = { ...cu, detail: { ...detail, variations: detail.variations.map((v) => ({ ...v, stock: 0 })) } };
+    const shop = await start(page, api, [mua, hetHang], [mua, hetHang], false);
+    await page.goto('/thanh-toan');
+    await fillAddress(page, false);
+    const don = await place(page, shop);
+    expect(don).toEqual({ mon: [mua.name], tong: totalOf([mua], 1), tongKhachThay: totalOf([mua], 1) });
+    await expect.poll(shop.gio).toEqual([hetHang.name]);
+  });
+});

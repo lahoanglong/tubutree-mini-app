@@ -15,7 +15,8 @@ import { useAuth } from '@/lib/auth-context';
 import { DEFAULT_SUPPORT, getPublicSupport } from '@/lib/api';
 import { loginFailureMessage, ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/login-errors';
 import { zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
-import { openLoginIntent, type LoginIntentKind } from '@/lib/login-intent';
+import { recallGuestSelection, rememberGuestSelection } from '@/lib/checkout-selection';
+import { openLoginIntent,type LoginIntentKind } from '@/lib/login-intent';
 import { loginHref, rememberReturnTo, safeReturnPath } from '@/lib/return-to';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 import { markZaloBackSeen, pendingZaloLogin } from '@/lib/zalo-oauth-attempt';
@@ -58,7 +59,8 @@ function LoginInner() {
   const params = useSearchParams();
   // Lượt Zalo đã rời đi mà chưa về trang nhận mã (khách bấm lùi từ trang Zalo, hoặc mở lại web). Đọc sau khi dựng trang để HTML đầu khớp.
   const [unfinished, setUnfinished] = useState<{ to: string | null } | null>(null);
-  const returnTo = safeReturnPath(params.get('returnTo')) ?? safeReturnPath(unfinished?.to);
+  const askedReturn = safeReturnPath(params.get('returnTo'));
+  const returnTo = askedReturn ?? safeReturnPath(unfinished?.to);
   // Zalo trả -14029 (ứng dụng chưa được duyệt): trang nhận mã đưa khách về đây kèm cờ này.
   const zaloPending = params.get('zalo_unavailable') === '1';
   // Lần trước Zalo đã trả -14029 trên máy này (nhớ 3 ngày): lần này đưa cách khác lên đầu, Zalo xuống dưới. Đọc sau khi dựng trang để HTML đầu khớp.
@@ -132,15 +134,23 @@ function LoginInner() {
   const miniAppUrl = miniAppLink(returnTo);
   const loginTracked = useRef(false);
 
+  const carrying = useRef(false);
   useEffect(() => {
-    if (status === 'authenticated') router.replace(returnTo ?? '/');
+    if (status !== 'authenticated' || carrying.current) return;
+    const leave = () => router.replace(returnTo ?? '/');
+    // Đăng nhập xong ở tab khác (Zalo mở tab mới): lựa chọn còn ở tab này, không mang theo thì trang thanh toán tính cả giỏ.
+    if (returnTo?.split('?')[0] !== '/thanh-toan' || !recallGuestSelection()) return leave();
+    carrying.current = true;
+    void import('@/lib/guest-cart/after-login').then((m) => m.carrySelectionFromOtherTab()).then(leave, leave);
   }, [status, router, returnTo]);
 
   const noteUnfinished = useCallback(() => {
     const a = pendingZaloLogin();
+    // Dùng nơi quay lại của lượt dở, có thể ở một tab khác với tab đã bấm, thì món đã chọn phải đi cùng.
+    if (a?.picked && askedReturn === null && recallGuestSelection() === undefined) rememberGuestSelection(a.picked);
     setUnfinished(a);
     if (a && markZaloBackSeen(a.state)) trackZaloLogin('back', { link: false, to: a.to });
-  }, []);
+  }, [askedReturn]);
   useEffect(noteUnfinished, [noteUnfinished]);
 
   useEffect(() => {

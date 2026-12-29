@@ -82,15 +82,18 @@ export interface PancakeMoneyMismatch {
  * So cả tổng lẫn COD. COD là số shipper thật sự thu, và nó bắt được ca mà các cách đọc tổng che mất: giảm giá đúng bằng phí giao thì
  * `total_price_after_sub_discount` (chưa trừ giảm) trùng tổng của Tubu.
  * `exact` dùng ngay sau lệnh tạo/sửa của ta. `over` dùng cho webhook, chỉ báo khi thu dư: nhân viên ghi nhận khách chuyển trước một phần thì COD
- * giảm là đúng.
+ * giảm là đúng. `codRule` chỉ quyết định CÓ báo không: đã báo vì tổng lệch thì COD khác số phải thu luôn được nêu, để hai nơi ra cùng một câu.
  */
 export function pancakeMoneyMismatch(data: Record<string, unknown>, expected: PancakeMoneyExpected, codRule: 'exact' | 'over'): PancakeMoneyMismatch | null {
   const total = pancakeTotalMismatch(data, expected);
   const cod = amount(data['cod']);
-  const codOff = expected.cod !== null && cod !== null && (codRule === 'exact' ? cod !== expected.cod : cod > expected.cod);
-  if (!total && !codOff) return null;
+  const codOff = expected.cod !== null && cod !== null && cod !== expected.cod;
+  if (!total && !(codOff && (codRule === 'exact' || cod > expected.cod!))) return null;
   return { pancakeTotal: total?.pancakeTotal ?? null, diff: total?.diff ?? 0, pancakeCod: codOff ? cod : null };
 }
+
+/** Số COD Pancake đang ghi; null khi payload không có hoặc không đọc được. */
+export const pancakeCodAmount = (data: Record<string, unknown>): number | null => amount(data['cod']);
 
 /** Đơn Pancake có mang số tiền nào so được không (tổng hoặc COD). */
 export const hasPancakeMoney = (data: Record<string, unknown>): boolean => pancakeTotalReadings(data, 0).length > 0 || amount(data['cod']) !== null;
@@ -141,8 +144,25 @@ export function pancakeMoneyMismatchReason(m: PancakeMoneyMismatch, expected: Pa
   );
 }
 
+/**
+ * Pancake thu tiền cả đơn mà đơn có dòng đối tác tự giao. Không khẳng định số phải thu: món đổi sang đối tác giao SAU khi đơn đã sang Pancake thì kho
+ * vẫn giao đủ món và thu cả đơn là đúng; bảo hạ COD là thu thiếu.
+ */
+export function pancakeWholeCodReason(cod: number, partDue: number, pancakeOrderId: string | null): string {
+  return (
+    `${ATTENTION_TOTAL_MISMATCH}: COD ${formatVnd(cod)} là cả đơn. Thiếu món đối tác giao thì sửa còn ${formatVnd(partDue)}, đủ món thì giữ nguyên. ` +
+    `Mở đơn Pancake${pancakeOrderId ? ` #${pancakeOrderId}` : ''} xem có món của gian hàng đối tác không, trước khi giao.`
+  );
+}
+
+/** Phần "COD phải sửa còn bao nhiêu" trong lời báo khách đã chuyển một phần: bước so tiền tìm đúng cụm này để không báo lại cùng số. */
+export const codSwitchDueText = (due: number): string => `sửa số thu COD còn ${formatVnd(due)}`;
+
 const MONEY_ALERT_MEMORY = 500;
 const moneyAlerted = new WeakMap<object, Set<string>>();
+
+/** Đúng tin này đã gửi chưa (không ghi nhớ gì). */
+export const moneyAlertSent = (alerts: object, orderId: string, reason: string): boolean => moneyAlerted.get(alerts)?.has(`${orderId}|${reason}`) ?? false;
 
 /**
  * Ghi nhớ tin lệch tiền đã gửi; false khi đúng tin đó đã gửi rồi. Dùng khi ô "Cần xử lý" đang giữ việc khác nên không giữ được dấu đã báo. Gắn với

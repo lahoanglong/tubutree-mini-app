@@ -58,15 +58,19 @@ export function takeGuestMergeNote(now: number = Date.now()): GuestMergeNote | n
 
 /**
  * Khách đang Mua ngay hay thanh toán một phần giỏ rồi mới đăng nhập: thanh toán của tài khoản cũng chỉ tính phần đó, không tính cả món cũ. Không đọc
- * được giỏ, hay món không gộp được, thì thôi: khách thấy cả giỏ như trước.
+ * được giỏ thì thôi: khách thấy cả giỏ. Đọc được mà không còn món nào đã chọn thì ghi mảng rỗng: trang thanh toán mời về giỏ, không tính tiền món khác.
  */
 async function carrySelection(): Promise<void> {
   const picked = recallGuestSelection();
   clearGuestSelection();
   if (!picked) return;
   const cart = await getCart().catch(() => null);
-  const ids = (cart?.items ?? []).filter((it) => picked.includes(it.variationId)).map((it) => it.id);
-  if (ids.length > 0) rememberCheckoutSelection(ids);
+  if (cart || picked.length === 0) rememberCheckoutSelection((cart?.items ?? []).filter((it) => picked.includes(it.variationId)).map((it) => it.id));
+}
+
+/** Tab còn giữ lựa chọn của khách mà việc đăng nhập và gộp giỏ đã xong ở tab khác: `runGuestMerge` không chạy ở tab này nên tự chuyển lựa chọn. */
+export async function carrySelectionFromOtherTab(): Promise<void> {
+  if (readGuestCart().length === 0) await settleWithin(carrySelection(), GUEST_MERGE_WAIT_MS);
 }
 
 /** Gộp giỏ khách vào giỏ tài khoản (phiên đã đăng nhập), ghi lời báo cho trang giỏ và tải lại giỏ. Dùng chung cho callback và trang giỏ. */

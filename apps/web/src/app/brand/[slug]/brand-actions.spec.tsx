@@ -125,6 +125,15 @@ describe('/brand/[slug] — theo dõi thương hiệu', () => {
     mocks.follow = { following: true, followerCount: 12 };
     const c = await mount(actions());
     expect(btn(c, 'Đang theo dõi')!.getAttribute('aria-pressed')).toBe('true');
+    // Điện thoại chỉ còn dấu tích: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
+    expect(btn(c, 'Đang theo dõi')!.querySelector('.sr-only')?.className).toContain('md:not-sr-only');
+    // `.zaui-btn` có min-width 120px: không gỡ thì nút dấu tích vẫn rộng như cũ.
+    expect(btn(c, 'Đang theo dõi')!.className).toContain('!min-w-11');
+    // Ô biểu tượng của `.zaui-btn` luôn chừa 8px bên phải, nên chữ ẩn đi thì dấu tích lệch trái: dấu phải nằm chung hộp căn giữa với chữ.
+    expect(btn(c, 'Đang theo dõi')!.querySelector('.zaui-btn-icon')).toBeNull();
+    const box = btn(c, 'Đang theo dõi')!.querySelector('.sr-only')!.parentElement!;
+    expect(box.className.split(/\s+/)).toContain('justify-center');
+    expect(box.querySelector('svg')).not.toBeNull();
     click(btn(c, 'Đang theo dõi')!);
     await flush(5);
     expect(mocks.del).toHaveBeenCalledWith('/brand/sachi/follow');
@@ -237,8 +246,10 @@ describe('/brand/[slug] — dải chia sẻ kiếm tiền', () => {
     const link = `${window.location.origin}/brand/sachi?ref=AFF1`;
     expect(dlg.textContent).toContain(link);
     expect(dlg.textContent).toContain('Lời đăng gợi ý (chạm để sao chép)');
-    expect(dlg.textContent).toContain(`Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha ${link}`);
-    expect(dlg.textContent).toContain(`Sachi — hàng chính hãng, sống xanh \u{1F49A} ${link}`);
+    // Link chỉ in một lần (dòng dưới ảnh QR), không lặp trong từng bài mẫu; chép thì vẫn kèm.
+    expect(dlg.textContent!.split(link)).toHaveLength(2);
+    expect(dlg.textContent).toContain('Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha');
+    expect(dlg.textContent).toContain('Sachi — hàng chính hãng, sống xanh \u{1F49A}');
     click(btn(dlg, /^Mình tin dùng Sachi/)!);
     await flush(3);
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha ${link}`);

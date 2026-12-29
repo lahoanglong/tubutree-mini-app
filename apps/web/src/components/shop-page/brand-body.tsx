@@ -56,13 +56,29 @@ const LINK_BTN = 'inline-flex min-h-11 flex-none items-center justify-center rou
  */
 export function BrandBody({ brand: b, mapOriginId, originFallback = null, refillEntry = null }: BrandBodyProps) {
   const router = useRouter();
-  const [tab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
+  const [rawTab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
   const [promoNote, setPromoNote] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
-  // Bản ghi Brand chưa nhập xuất xứ thì lấy từ bản đồ (Pineboo → vùng nhà máy Fuwa3e), để tab Câu chuyện và nút bản đồ vẫn có.
+  // Bản ghi Brand chưa nhập xuất xứ thì lấy từ bản đồ (Pineboo → vùng nhà máy Fuwa3e), để dòng xuất xứ và nút bản đồ vẫn có.
   const originText = b.origin || originFallback;
-  const hasStory = Boolean(b.story || originText || b.storyImages.length > 0);
+  // Chỉ có xuất xứ thì không đủ làm một tab: dòng xuất xứ nằm ở tab Shop.
+  const hasStory = Boolean(b.story || b.storyImages.length > 0);
+  // Link cũ `?tab=story` của thương hiệu không có tab này không được thành trang trắng.
+  const tab = rawTab === 'story' && !hasStory ? 'shop' : rawTab;
+  const originRow = originText && (
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <MapPin className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
+        <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
+      </span>
+      {mapOriginId && (
+        <Link href={`/cau-chuyen?brand=${mapOriginId}`} className={LINK_BTN}>
+          Xem trên bản đồ
+        </Link>
+      )}
+    </div>
+  );
   const productCount = b.productCount ?? b.products.length;
   const featured = useMemo(() => b.products.slice(0, BRAND_FEATURED_MAX).map((p) => ({ ...p, brand: b.name, isFeatured: false })) as unknown as ProductCardData[], [b]);
   // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; số trong nhãn là tổng của tab đó.
@@ -94,6 +110,7 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
             header={
               <ShopHeader
                 compact
+                actionInNameRow
                 imageSource="brand"
                 title={b.name}
                 coverUrl={b.coverUrl}
@@ -207,6 +224,8 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                     <EmptyState art="basket" heading={fillCopy('shop.emptyProducts')} ctaLabel="Xem sản phẩm khác" onCta={() => router.push('/san-pham')} />
                   )}
 
+                  {!hasStory && originRow && <div className="mt-4">{originRow}</div>}
+
                   <BrandReviews slug={b.slug} brandName={b.name} />
 
                   <BrandDealerBlock rewards={b.dealerRewards} />
@@ -222,19 +241,7 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
               {tab === 'story' && hasStory && (
                 <div className="px-4 md:px-0">
                   <SectionHeader title="Câu chuyện thương hiệu" />
-                  {originText && (
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <MapPin className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
-                        <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
-                      </span>
-                      {mapOriginId && (
-                        <Link href={`/cau-chuyen?brand=${mapOriginId}`} className={LINK_BTN}>
-                          Xem trên bản đồ
-                        </Link>
-                      )}
-                    </div>
-                  )}
+                  {originRow}
                   {b.story && <Text variant="body-sm" tone="secondary" as="div" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{b.story}</Text>}
                   {b.storyImages.length > 0 && (
                     <ScrollRow label="Ảnh câu chuyện thương hiệu" style={{ gap: 8, marginTop: 12, minWidth: 0, maxWidth: '100%' }}>

@@ -221,17 +221,23 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(names('Phường/Xã')).toHaveLength(4);
   });
 
-  it('chọn lại đúng tỉnh đang chọn không xoá phường; Esc đóng sheet không đổi gì', async () => {
+  it('Esc đóng sheet không đổi gì; chọn lại đúng tỉnh đang chọn thì phường về trống và mở tiếp Phường/Xã', async () => {
     const spy = vi.fn();
     const c = await setup({ ...HCM, ward: 'Phường Bến Nghé', wardCode: 'c3' }, spy);
-    chooseGeo(c, 'Tỉnh/Thành phố', 'Thành phố Hồ Chí Minh');
-    await flush();
-    expect(spy).not.toHaveBeenCalled();
-    click(selectByLabel(c, 'Phường/Xã'));
-    expect(sheet('Phường/Xã')).not.toBeNull();
-    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    const escape = () => act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    click(selectByLabel(c, 'Tỉnh/Thành phố'));
+    escape();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(spy).not.toHaveBeenCalled();
+    chooseGeo(c, 'Tỉnh/Thành phố', 'Thành phố Hồ Chí Minh');
+    await flush();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenLastCalledWith({ ...HCM, ward: '', wardCode: '' });
+    expect(sheet('Phường/Xã')).not.toBeNull();
+    escape();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(selectByLabel(c, 'Phường/Xã')!.getAttribute('data-value')).toBe('');
   });
 
   it('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật): ô hiện đúng tỉnh khách chọn, chỉ một dòng có dấu chọn, đổi sang tỉnh chung mã được (xoá phường như mọi lần đổi tỉnh)', async () => {

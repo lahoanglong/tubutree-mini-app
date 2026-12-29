@@ -96,7 +96,9 @@ services:
     volumes:
       - img_cache:/tmp/tubu-img-cache
     ports:
-      - '127.0.0.1:14001:3001' # Apache aaPanel proxy_pass vào đây cho api.tubutree.com
+      # Apache aaPanel proxy_pass vào 14001 cho api.tubutree.com. Khi service `cua` giữ cổng này thì .env có `API_HOST_PORT=` (rỗng): Docker tự chọn
+      # cổng trống, nên bản cũ và bản mới chạy song song được (tools/deploy/doi-ban.sh). Dùng `-`, không dùng `:-`, để giá trị rỗng có nghĩa.
+      - '127.0.0.1:${API_HOST_PORT-14001}:3001'
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -153,7 +155,8 @@ services:
       # (node fetch http://localhost:3000/) vì vậy luôn "unhealthy" dù app chạy đúng. Ép 0.0.0.0.
       HOSTNAME: '0.0.0.0'
       NODE_OPTIONS: '--max-old-space-size=352' # ~70% mem_limit, lý do như api
-      API_BASE_URL: http://api:3001/api
+      # Qua cửa (`http://cua:3001`) khi đã bật: tên `api` trỏ cả container mới chưa mở cổng trong lúc đổi bản.
+      API_BASE_URL: ${API_INTERNAL_URL:-http://api:3001}/api
       # Cùng giá trị với api: SSR gửi qua header x-throttle-bypass để không bị 429 theo IP máy chủ web.
       THROTTLE_BYPASS_TOKEN: ${THROTTLE_BYPASS_TOKEN:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
@@ -162,7 +165,8 @@ services:
       # (không build lại) là bật/tắt. Trống = tắt. Chỉ bật khi CORS_ORIGINS/cookie domain/callback Zalo đã có tên miền gốc (ops/pre-cutover-check.sh).
       LEGACY_APP_HOST_REDIRECT: ${LEGACY_APP_HOST_REDIRECT:-}
     ports:
-      - '127.0.0.1:14000:3000' # Apache aaPanel proxy_pass vào đây cho tubutree.com (và app.tubutree.com cũ)
+      # Apache aaPanel proxy_pass vào 14000 cho tubutree.com (và app.tubutree.com cũ). WEB_HOST_PORT: như API_HOST_PORT ở trên.
+      - '127.0.0.1:${WEB_HOST_PORT-14000}:3000'
     depends_on:
       api:
         condition: service_healthy
@@ -191,7 +195,7 @@ services:
       ZALO_BRIDGE_SECRET: ${ZALO_BRIDGE_SECRET:-}
       ZALO_BRIDGE_CREDENTIALS_KEY: ${ZALO_BRIDGE_CREDENTIALS_KEY:-}
       ZALO_BRIDGE_DATA_DIR: /data
-      API_EVENTS_URL: http://api:3001/api/internal/zalo-bridge/events
+      API_EVENTS_URL: ${API_INTERNAL_URL:-http://api:3001}/api/internal/zalo-bridge/events
     volumes:
       - zalo_bridge_data:/data
     # Không có ports: chỉ api trong mạng tubu gọi tới (Bearer ZALO_BRIDGE_SECRET). /health vẫn 200 khi chờ quét QR.
@@ -205,11 +209,42 @@ services:
     cap_drop: [ALL]
     networks: [tubu]
 
+  # Cửa vào giữ cổng 14000 và 14001, chuyển lượt tới đúng một container web và một container api. Tắt mặc định; bật, tắt và đổi đích bằng
+  # tools/deploy/doi-ban.sh (bật = COMPOSE_PROFILES=cua cùng ba biến API_HOST_PORT, WEB_HOST_PORT, API_INTERNAL_URL trong .env).
+  cua:
+    profiles: [cua]
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 64m
+    user: '101:101'
+    read_only: true
+    tmpfs: ['/tmp:uid=101,gid=101,mode=0700']
+    ulimits: { nofile: 8192 }
+    entrypoint: ['nginx', '-c', '/etc/nginx/cua/nginx.conf', '-g', 'daemon off;']
+    # Gắn cả thư mục, không gắn riêng tệp: git thay tệp bằng inode mới nên gắn riêng tệp thì container vẫn thấy bản cũ.
+    volumes:
+      - ./ops/cua:/etc/nginx/cua:ro
+      - cua_dich:/cua-dich
+    ports:
+      - '127.0.0.1:14000:3000'
+      - '127.0.0.1:14001:3001'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3009/song']
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [tubu]
+
 volumes:
   pg_data:
   redis_data:
   zalo_bridge_data:
   img_cache:
+  cua_dich:
 
 networks:
   tubu:

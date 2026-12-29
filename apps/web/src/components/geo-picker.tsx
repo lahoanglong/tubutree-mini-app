@@ -22,7 +22,8 @@ const TRIGGER = 'flex items-center justify-between gap-2 text-left disabled:curs
 
 /**
  * Picker địa giới 2 cấp Tỉnh → Phường/Xã, danh mục lấy TỪ Pancake (mã "84_VN*" chuẩn
- * → đặt đơn không bị đẩy sai mã vùng). Đổi tỉnh sẽ reset phường. Mỗi cấp là một nút mở `AddressLocationSheet`
+ * → đặt đơn không bị đẩy sai mã vùng). Chọn tỉnh, kể cả chọn lại đúng tỉnh cũ, luôn xoá phường: phường có thể do app
+ * điền sẵn từ lần trước, giữ lại thì khách dễ đặt nhầm nơi giao. Mỗi cấp là một nút mở `AddressLocationSheet`
  * (tìm không dấu); chọn tỉnh xong sheet Phường/Xã tự mở tiếp để khách khỏi bấm thêm một lần. `provinceLocked`: tỉnh giữ theo `value`
  * (sửa đơn chỉ trong tỉnh của đơn), không vẽ ô Tỉnh và không tải danh sách tỉnh; màn chứa tự ghi tỉnh đang khoá.
  */
@@ -147,7 +148,6 @@ export function GeoPicker({
           status={status(provincesQ)}
           onRetry={() => void provincesQ.refetch()}
           onSelect={(o) => {
-            if (o.code === value.provinceCode && o.name === provinceName) return;
             onChange({ province: o.name, provinceCode: o.code, ward: '', wardCode: '' });
             // Sheet tỉnh gọi onClose ngay sau onSelect; onClose chỉ đóng khi vẫn đang ở bước tỉnh nên bước Phường/Xã giữ nguyên.
             setOpen('ward');

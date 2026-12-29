@@ -431,7 +431,8 @@ describe('/dai-ly — bảng giá, đặt trước hàng chưa về', () => {
     typeInto(c.querySelector('input[type="search"]'), 'polang');
     await new Promise((r) => setTimeout(r, 300));
     await flush();
-    expect(c.textContent).toContain('POLANG-500');
+    expect(c.textContent).toContain('Nước rửa chén');
+    expect(c.textContent).not.toContain('POLANG-500');
   });
 
   it('tổng tiền tính theo giá sỉ của từng dòng', async () => {
@@ -939,15 +940,62 @@ describe('/dai-ly — đơn hàng, công nợ, báo cáo', () => {
   });
 });
 
-describe('/dai-ly — diện mạo Mini App ở điện thoại (theme B2B navy)', () => {
-  it('nền xanh xám, thẻ tổng quan navy, nút Dán đơn kiểu secondary, giá đại lý màu navy', async () => {
+describe('/dai-ly — công nợ chỉ hiện một nơi', () => {
+  it('tab Công nợ có số dư riêng nên thẻ tổng quan bỏ số công nợ; tab khác vẫn giữ', async () => {
+    const summary = () => document.querySelector('section[aria-label="Tổng quan đại lý"]')!.textContent;
+    await mount();
+    expect(summary()).toContain('Công nợ hiện tại');
+    document.body.innerHTML = '';
+    await mount('tab=credit');
+    expect(summary()).not.toContain('Công nợ hiện tại');
+  });
+});
+
+describe('/dai-ly — màn khách gọn chữ', () => {
+  it('giữ tiêu đề đặc quyền và các bước, bỏ đoạn mô tả từng ô và khối hỏi đáp', async () => {
+    m.phase = 'guest';
+    const c = await mount();
+    expect(c.textContent).toContain('Chiết khấu sỉ theo bậc rõ ràng');
+    expect(c.textContent).toContain('Gửi thông tin đơn vị kinh doanh');
+    expect(c.textContent).not.toContain('Bảng giá sỉ minh bạch theo bậc');
+    expect(c.textContent).not.toContain('Câu hỏi thường gặp');
+  });
+
+  it('chỉ bước gửi hồ sơ có câu mô tả: khách biết trước là cần ảnh CCCD hai mặt', async () => {
+    m.phase = 'guest';
+    const c = await mount();
+    const steps = Array.from(c.querySelector('[data-testid="dealer-steps"]')!.children);
+    expect(steps.map((row) => row.querySelector('p')?.textContent ?? null)).toEqual([
+      null,
+      'Điền tên Gian hàng hoặc doanh nghiệp, địa chỉ nhận hàng và ảnh CCCD hai mặt của người đại diện.',
+      null,
+    ]);
+  });
+
+  it('ba đặc quyền chung một thẻ, ba bước chung một thẻ, mỗi mục một hàng', async () => {
+    m.phase = 'guest';
+    const c = await mount();
+    for (const id of ['dealer-pillars', 'dealer-steps']) {
+      const card = c.querySelector(`[data-testid="${id}"]`)!;
+      expect(card.className).toContain('rounded-card');
+      expect(card.children).toHaveLength(3);
+      for (const row of Array.from(card.children)) {
+        expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'items-center']));
+        expect(row.className).not.toContain('rounded-card');
+      }
+    }
+  });
+});
+
+describe('/dai-ly — diện mạo kênh đại lý (tông xanh lá)', () => {
+  it('nền xanh nhạt, thẻ tổng quan xanh lá ở mọi khổ, nút Dán đơn kiểu secondary', async () => {
     const c = await mount();
     const main = c.querySelector('main')!;
     expect(main.className).toContain('max-md:bg-[var(--color-dealer-bg)]');
     expect(main.hasAttribute('data-dealer-theme')).toBe(true);
-    expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-ink: var(--navy-900);');
-    expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-bg: var(--navy-50);');
-    expect(c.querySelector('section[aria-label="Tổng quan đại lý"]')!.className).toContain('max-md:bg-[var(--color-dealer-ink)]');
+    expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-ink: var(--forest-900);');
+    expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-bg: var(--forest-50);');
+    expect(c.querySelector('section[aria-label="Tổng quan đại lý"]')!.className).toMatch(/(^| )bg-\[var\(--color-dealer-ink\)\]/);
     expect(button('Dán đơn').className).toContain('max-md:bg-[var(--color-action-secondary-bg)]');
     expect(c.querySelector('li .font-bold')!.className).toContain('max-md:text-[var(--color-dealer-ink)]');
     expect(c.querySelector('h1')!.parentElement!.className).toContain('max-md:pl-12');
@@ -1053,7 +1101,7 @@ describe('/dai-ly — nút chính navy ở điện thoại như inkButton của 
     expect(hero.querySelector('b')!.className).toContain('max-md:text-[var(--color-dealer-accent)]');
     expect(hero.querySelector('[role="progressbar"] > div')!.className).toContain('max-md:bg-[var(--color-dealer-accent)]');
     expect(button('Yêu cầu nhận thưởng').className).toContain(INK);
-    expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-ink-soft: var(--navy-800);');
+    expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-ink-soft: var(--forest-800);');
     expect(DESIGN_TOKENS_CSS).toContain('--color-dealer-accent: var(--forest-300);');
   });
 });

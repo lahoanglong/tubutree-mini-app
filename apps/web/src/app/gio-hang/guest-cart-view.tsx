@@ -48,13 +48,12 @@ import { isFlowerProductSlug } from '@tubutree/app-core/flower-zone';
 import { zonesInCart } from '@tubutree/shared-types';
 import { ParcelHeader } from '@/components/cart/parcel-header';
 import { CheckMark, miniCheckbox, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
-import { rememberGuestSelection } from '@/lib/checkout-selection';
+import { PICK_ONE, rememberGuestSelection } from '@/lib/checkout-selection';
 import { fulfillerLabel, groupByFulfiller } from '@/lib/shipments';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
 /** Cùng dấu với trang thanh toán (`guest-checkout.tsx`): đơn bắt buộc đăng nhập nên trang đăng nhập không mời "Mua không cần đăng nhập". */
 const LOGIN_WITH_PICKED = loginHref('/thanh-toan?can-dang-nhap=1');
-const PICK_ONE = 'Chọn ít nhất một sản phẩm để thanh toán.';
 
 // Liên kết Refill cho khách mua chai lần đầu: chunk riêng dưới các dòng giỏ (cùng thành phần với giỏ tài khoản, không có gợi ý định kỳ vì cần đăng nhập).
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });
@@ -138,7 +137,8 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   const partialPick = all.rows.some((r) => !isPicked(r.variationId));
   const rememberPicked = () => {
     if (!guestCheckout) return;
-    rememberGuestSelection(partialPick && !nonePicked ? view.rows.map((r) => r.variationId) : null);
+    // Bỏ chọn hết phải là mảng rỗng: null nghĩa là cả giỏ.
+    rememberGuestSelection(nonePicked ? [] : partialPick ? view.rows.map((r) => r.variationId) : null);
   };
   const groups = groupByFulfiller(all.rows.map((r): GuestCartRow & { flowerLine?: boolean } => (isFlowerProductSlug(r.slug) ? { ...r, flowerLine: true } : r)));
   const cartHasZone = zonesInCart(groups.flatMap((g) => g.items)).length > 0;

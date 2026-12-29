@@ -128,6 +128,8 @@ export function ShareSheet({
       <div style={{ marginBottom: 12 }}>
         <SharePoster input={{ kind: 'store', title, path, referralCode }} />
       </div>
+      {/* In một lần để còn chép tay khi webview chặn clipboard. */}
+      <Text variant="caption" tone="secondary" as="p" style={{ margin: '0 0 var(--space-stack-sm)', textAlign: 'center', overflowWrap: 'anywhere' }}>{url}</Text>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
         <Button
           fullWidth
@@ -147,7 +149,7 @@ export function ShareSheet({
           {viStorefront.copyLink}
         </Button>
       </div>
-      <section aria-label={viStorefront.captionHint}>
+      {captions.length > 0 && <section aria-label={viStorefront.captionHint}>
         <Text variant="label" as="div" style={{ marginBottom: 6 }}>{viStorefront.captionHint}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {captions.map((c, i) => (
@@ -170,11 +172,11 @@ export function ShareSheet({
                 borderRadius: 'var(--radius-control)',
               }}
             >
-              <Text variant="caption" tone="secondary">{c}</Text>
+              <Text variant="caption" tone="secondary">{c.replace(url, '').trim()}</Text>
             </button>
           ))}
         </div>
-      </section>
+      </section>}
     </BottomSheet>
   );
 }
