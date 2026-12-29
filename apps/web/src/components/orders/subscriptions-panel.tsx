@@ -425,7 +425,7 @@ function SubscriptionCard({
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-stone-900">{s.productName}</div>
           <div className="text-xs text-stone-600 tabular-nums">
-            {joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}
+            {joinDetailParts([variationLabel(s.variationName, 1, s.productName), `SL ${s.quantity}`])}
           </div>
           <div className="text-xs font-semibold text-forest-700 tabular-nums">{`${s.program ? subscriptionIntervalLabel(s.intervalWeeks) : `Mỗi ${s.intervalWeeks} tuần`} · ${cost}`}</div>
           {stage && (

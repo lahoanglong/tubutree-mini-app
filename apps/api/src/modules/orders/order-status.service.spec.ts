@@ -1007,6 +1007,33 @@ describe('OrderStatusService.markPaid', () => {
     expect(other.prisma.order.updateMany).not.toHaveBeenCalled();
   });
 
+  it.each([
+    'Tổng tiền Pancake lệch với Tubu: SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 200.000đ.',
+    'Tổng tiền Pancake lệch với Tubu: COD 319.000đ là cả đơn. Thiếu món đối tác giao thì sửa còn 269.000đ, đủ món thì giữ nguyên.',
+  ])('lật PAID → gỡ số phải thu cũ (đơn đã đủ tiền, để lại thì khách trả hai lần), giữ việc khác: %s', async (due) => {
+    const { svc, prisma } = make([pending()], [1], `Việc khác | ${due}`);
+    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+    await svc.markPaid('TUBU1', { actorType: 'PANCAKE' });
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 'o1', pancakeAttention: `Việc khác | ${due}` },
+      data: { pancakeAttention: 'Việc khác' },
+    });
+  });
+
+  it('lật PAID → giữ lời "phải thu 0đ" mà lượt đồng bộ chạy song song vừa ghi (đã tính theo đơn trả đủ)', async () => {
+    const { svc, prisma } = make([pending()], [1], 'Tổng tiền Pancake lệch với Tubu: SỐ PHẢI THU KHI GIAO: 0đ, COD trên Pancake 200.000đ.');
+    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+    await svc.markPaid('TUBU1', { actorType: 'PANCAKE' });
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('lật PAID xong mà gỡ lời nhắc lỗi DB: vẫn báo khách và trả kết quả PAID', async () => {
+    const { svc, prisma, notifications } = make([pending()], [1], 'Khách chuyển thiếu 50.000đ');
+    prisma.order.updateMany.mockRejectedValue(new Error('mất kết nối'));
+    await expect(svc.markPaid('TUBU1', { actorType: 'PANCAKE' })).resolves.toMatchObject({ outcome: 'PAID' });
+    expect(notifications.notifySafe).toHaveBeenCalledWith(expect.anything(), 'ORDER_CONFIRMED', expect.anything(), undefined, 'order=TUBU1');
+  });
+
   it('W44: lật PAID gỡ "Khách chuyển thiếu" nhưng giữ phần kiểm tiền sau khi khách sửa địa chỉ', async () => {
     const money = `${ATTENTION_CUSTOMER_EDIT_MONEY_CHECK} (#pk-1): cod 230.000đ→0đ.`;
     const { svc, prisma } = make([pending()], [1], `Khách chuyển thiếu 50.000đ | ${money}`);

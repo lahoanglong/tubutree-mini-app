@@ -38,6 +38,21 @@ function setup(over: { flag?: boolean; boxes?: unknown[]; wallet?: number; cart?
   return { r, m };
 }
 
+describe('Hộp định kỳ: phân loại đặt bằng tên món', () => {
+  it('dòng trong hộp chỉ ghi tên món một lần', async () => {
+    const { r } = setup({ boxes: [{ ...BOX, items: [{ ...BOX.items[0]!, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }] }] });
+    await flush();
+    expect(r.container.querySelector('[data-box="box1"]')!.textContent!.split('Hoa ly trắng')).toHaveLength(2);
+  });
+
+  it('dòng chọn món để lập hộp cũng vậy', async () => {
+    const { r } = setup({ cart: [{ ...line('a', 100_000), productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }] });
+    await flush();
+    expect(r.container.textContent).toContain('Hoa ly trắng × 1');
+    expect(r.container.textContent).not.toContain('Hoa ly trắng · Hoa ly trắng');
+  });
+});
+
 describe('Hộp định kỳ trên web', () => {
   it('chưa đăng nhập: mời đăng nhập, không gọi API hộp', async () => {
     auth.value = { status: 'unauthenticated', initialized: true };

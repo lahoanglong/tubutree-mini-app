@@ -7,8 +7,8 @@ import {
   ATTENTION_PUSH_FAILED,
   ATTENTION_PUSH_RETRYING,
   ATTENTION_PARTIAL_RETURN_HELD,
+  ATTENTION_TOTAL_MISMATCH,
   ATTENTION_UNDERPAID,
-  attentionHeadIgnoringMoneyCheck,
   clearPancakeAttention,
   flagPancakeAttention,
   keepMoneyCheck,
@@ -186,6 +186,50 @@ describe('appendAttentionReason', () => {
   });
 });
 
+describe('lời nhắc lệch tiền thu hộ đứng chung ô với việc khác', () => {
+  const DUE = `${ATTENTION_TOTAL_MISMATCH}: SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 200.000đ.`;
+  const DUE2 = `${ATTENTION_TOTAL_MISMATCH}: SỐ PHẢI THU KHI GIAO: 138.750đ, COD trên Pancake 200.000đ.`;
+  const MONEY = `${ATTENTION_CUSTOMER_EDIT_MONEY_CHECK} (#pk-1): cod 230.000đ→0đ.`;
+  const AT = new Date('2026-12-29T01:00:00.000Z');
+  const cellWith = (pancakeAttention: string | null) => fakeOrderDb([baseOrder({ pancakeAttention, pancakeAttentionAt: AT })]);
+
+  it.each([
+    [DUE, `R | ${DUE}`],
+    [`Cũ | ${DUE}`, `R | ${DUE}`],
+    [`${DUE} | ${MONEY}`, `R | ${DUE} | ${MONEY}`],
+  ])('việc khác tới sau không đè số phải thu: %s', async (before, after) => {
+    const { prisma, row } = cellWith(before);
+    expect(await writePancakeAttention(prisma as never, 'o1', 'R')).toBe(after);
+    expect(await writePancakeAttention(prisma as never, 'o1', 'R')).toBeNull();
+    expect(row().pancakeAttention).toBe(after);
+  });
+
+  it.each([
+    ['Khác', `Khác | ${DUE}`],
+    [`Khác | ${DUE2}`, `Khác | ${DUE}`],
+    [`${DUE2} | Khác`, `Khác | ${DUE}`],
+    [`Khác | ${MONEY}`, `Khác | ${DUE} | ${MONEY}`],
+  ])('lệch tiền tới sau: thay số cũ, giữ việc khác: %s', async (before, after) => {
+    const { prisma, row } = cellWith(before);
+    expect(await writePancakeAttention(prisma as never, 'o1', DUE, ATTENTION_TOTAL_MISMATCH)).toBe(after);
+    expect(await writePancakeAttention(prisma as never, 'o1', DUE, ATTENTION_TOTAL_MISMATCH)).toBeNull();
+    expect(row().pancakeAttention).toBe(after);
+  });
+
+  it('việc khác tự xong: số phải thu ở lại, kèm mốc giờ', async () => {
+    const { prisma, row } = cellWith(`${ATTENTION_CUSTOMER_EDIT_PENDING} (#pk-1) | ${DUE}`);
+    await clearPancakeAttention(prisma as never, 'o1', ATTENTION_CUSTOMER_EDIT_PENDING);
+    expect(row()).toMatchObject({ pancakeAttention: DUE, pancakeAttentionAt: AT });
+  });
+
+  it('lệch tiền ZaloPay, tiền về muộn ghi thẳng vào ô: số phải thu ở lại', async () => {
+    const { prisma, row } = cellWith(DUE);
+    expect(await overwriteAttentionKeepingMoneyCheck(prisma as never, 'o1', 'R')).toBe(true);
+    expect(await overwriteAttentionKeepingMoneyCheck(prisma as never, 'o1', 'R')).toBe(false);
+    expect(row().pancakeAttention).toBe(`R | ${DUE}`);
+  });
+});
+
 describe('W44 MINOR 2: phần kiểm tiền sau khi khách sửa địa chỉ không bị đường ghi/xoá nào làm mất', () => {
   const M = `${ATTENTION_CUSTOMER_EDIT_MONEY_CHECK} (#pk-1): cod 230.000đ→0đ. Sửa tay tiền theo đơn Tubu rồi giao.`;
   const M2 = `${ATTENTION_CUSTOMER_EDIT_MONEY_CHECK} (#pk-1): ship 19.000đ→25.000đ. Sửa tay tiền theo đơn Tubu rồi giao.`;
@@ -232,14 +276,14 @@ describe('W44 MINOR 2: phần kiểm tiền sau khi khách sửa địa chỉ kh
     expect(row().pancakeAttention).toBe(`${ATTENTION_COD_RETURN_UNVERIFIED} | ${M} | R`);
   });
 
-  it('onlyReplacingPrefix: phần kiểm tiền không tính là lý do của job khác; lý do khác đứng đầu thì vẫn không đè', async () => {
+  it('onlyReplacingPrefix: phần kiểm tiền không tính là lý do của job khác; lý do khác đứng đầu thì ở lại, lý do mới nối sau nó', async () => {
     const own = fakeOrderDb([baseOrder({ pancakeAttention: `Tổng tiền lệch: A | ${M}` })]);
     expect(await writePancakeAttention(own.prisma as never, 'o1', 'Tổng tiền lệch: B', 'Tổng tiền lệch')).toBe(`Tổng tiền lệch: B | ${M}`);
     const onlyMoney = fakeOrderDb([baseOrder({ pancakeAttention: M })]);
     expect(await writePancakeAttention(onlyMoney.prisma as never, 'o1', 'Tổng tiền lệch: B', 'Tổng tiền lệch')).toBe(`Tổng tiền lệch: B | ${M}`);
     const other = fakeOrderDb([baseOrder({ pancakeAttention: `Khác | ${M}` })]);
-    expect(await writePancakeAttention(other.prisma as never, 'o1', 'Tổng tiền lệch: B', 'Tổng tiền lệch')).toBeNull();
-    expect(other.row().pancakeAttention).toBe(`Khác | ${M}`);
+    expect(await writePancakeAttention(other.prisma as never, 'o1', 'Tổng tiền lệch: B', 'Tổng tiền lệch')).toBe(`Khác | Tổng tiền lệch: B | ${M}`);
+    expect(other.row().pancakeAttention).toBe(`Khác | Tổng tiền lệch: B | ${M}`);
   });
 
   it('clearPancakeAttention: gỡ lý do đầu khớp tiền tố, giữ phần kiểm tiền và mốc giờ; ô không còn gì thì xoá cả mốc', async () => {
@@ -261,13 +305,6 @@ describe('W44 MINOR 2: phần kiểm tiền sau khi khách sửa địa chỉ kh
     const db = fakeOrderDb([baseOrder({ pancakeAttention: `${ATTENTION_UNDERPAID} 50.000đ | ${held} | ${M}`, pancakeAttentionAt: AT })]);
     await clearPancakeAttention(db.prisma as never, 'o1', ATTENTION_UNDERPAID);
     expect(db.row()).toMatchObject({ pancakeAttention: `${held} | ${M}`, pancakeAttentionAt: AT });
-  });
-
-  it('attentionHeadIgnoringMoneyCheck: lý do đầu ngoài phần kiểm tiền', () => {
-    expect(attentionHeadIgnoringMoneyCheck(null)).toBeNull();
-    expect(attentionHeadIgnoringMoneyCheck(M)).toBeNull();
-    expect(attentionHeadIgnoringMoneyCheck(`A | ${M}`)).toBe('A');
-    expect(attentionHeadIgnoringMoneyCheck(`${M} | B`)).toBe('B');
   });
 
   it('clearPancakeAttention: ô không khớp tiền tố thì chỉ đọc, không ghi', async () => {

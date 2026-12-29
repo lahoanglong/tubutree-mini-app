@@ -422,6 +422,97 @@ describe('takeGuestMergeNote', () => {
   });
 });
 
+describe('khách chọn cả giỏ rồi đăng nhập: chỉ tính món khách thấy ở giỏ lúc chưa đăng nhập', () => {
+  const NEW = [{ id: 'ci-1', variationId: 'v1', quantity: 1 }, { id: 'ci-2', variationId: 'v2', quantity: 1 }];
+  const OLD = { id: 'ci-cu', variationId: 'v-cu', quantity: 1 };
+  beforeEach(() => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+    rememberGuestSelection(null, ['v1', 'v2']);
+  });
+
+  it('giỏ tài khoản có món cũ: không tính món cũ, món cũ vẫn trong giỏ', async () => {
+    m.getCart.mockResolvedValueOnce({ items: [OLD] }).mockResolvedValue({ items: [OLD, ...NEW] });
+    const qc = clientWith(null);
+    await runGuestMerge(qc);
+    expect(recallCheckoutSelection()).toEqual(['ci-1', 'ci-2']);
+    expect(recallGuestSelection()).toBeUndefined();
+    expect(qc.getQueryData(['cart', null])).toEqual({ items: [OLD, ...NEW] });
+  });
+
+  it('giỏ tài khoản không có món nào khác: vẫn là thanh toán cả giỏ (mã giảm giá còn tự áp)', async () => {
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: NEW });
+    await runGuestMerge(clientWith(null));
+    expect(recallCheckoutSelection()).toBeNull();
+  });
+
+  it('mọi món khách thấy đều vừa hết hàng: không chuyển sang tính tiền món cũ', async () => {
+    m.getProductStock.mockResolvedValue({ v1: 0, v2: 0 });
+    m.getCart.mockResolvedValue({ items: [OLD] });
+    await runGuestMerge(clientWith(null));
+    expect(recallCheckoutSelection()).toEqual([]);
+  });
+
+  it('việc gộp chạy ở tab khác: tab này cũng chỉ tính món khách đã thấy', async () => {
+    removeGuestLine('v1');
+    removeGuestLine('v2');
+    m.getCart.mockResolvedValue({ items: [OLD, ...NEW] });
+    await carrySelectionFromOtherTab(clientWith(null));
+    expect(recallCheckoutSelection()).toEqual(['ci-1', 'ci-2']);
+  });
+});
+
+describe('câu trả lời giỏ hỏi từ trước khi gộp mà về sau cùng', () => {
+  const ITEMS = [{ id: 'ci-2', variationId: 'v2', quantity: 1 }];
+  /** Trang vừa hỏi giỏ rồi đóng: không còn ai đọc nhưng lệnh hỏi vẫn bay, rồi trả về giỏ trống cũ. */
+  const askedBefore = (qc: QueryClient) => {
+    const slow = deferred<{ items: never[] }>();
+    void qc.prefetchQuery({ queryKey: ['cart', null], queryFn: () => slow.promise });
+    return async () => {
+      slow.resolve({ items: [] });
+      await new Promise((r) => setTimeout(r, 10));
+    };
+  };
+
+  it('tab này tự gộp: giỏ trống cũ không đè giỏ mới', async () => {
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+    rememberGuestSelection(['v2']);
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: ITEMS });
+    const qc = clientWith(null);
+    const oldAnswer = askedBefore(qc);
+    await runGuestMerge(qc);
+    await oldAnswer();
+    expect(qc.getQueryData(['cart', null])).toEqual({ items: ITEMS });
+  });
+
+  it('tab khác gộp: giỏ trống cũ không đè giỏ mới', async () => {
+    rememberGuestSelection(['v2']);
+    m.getCart.mockResolvedValue({ items: ITEMS });
+    const qc = clientWith(null);
+    const oldAnswer = askedBefore(qc);
+    await carrySelectionFromOtherTab(qc);
+    await oldAnswer();
+    expect(qc.getQueryData(['cart', null])).toEqual({ items: ITEMS });
+  });
+
+  it('khách sửa giỏ đúng lúc đang chuyển lựa chọn: giỏ vừa ghi được đánh dấu phải hỏi lại', async () => {
+    rememberGuestSelection(['v2']);
+    m.getCart.mockResolvedValue({ items: ITEMS });
+    const qc = clientWith(null);
+    await carrySelectionFromOtherTab(qc);
+    expect(qc.getQueryState(['cart', null])?.isInvalidated).toBe(true);
+  });
+
+  it('đăng nhập từ giỏ, không mang lựa chọn: giỏ trống cũ không được coi là giỏ hiện tại', async () => {
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+    const qc = clientWith(null);
+    const oldAnswer = askedBefore(qc);
+    await runGuestMerge(qc);
+    await oldAnswer();
+    expect(qc.getQueryData(['cart', null])).toBeUndefined();
+  });
+});
+
 describe('guestCartFlagNow / guestCartOn', () => {
   it('chỉ đúng boolean true mới bật', () => {
     expect(guestCartOn({ webGuestCartEnabled: true })).toBe(true);

@@ -131,6 +131,21 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('đơn CTV: phân loại đặt bằng tên món', () => {
+  it('dòng đã chọn không ghi lại tên', async () => {
+    state.product = async () => ({ name: 'Nước rửa chén', variations: [{ id: 'var1', name: 'Nước rửa chén', retailPrice: 65_000, salePrice: null, stock: 10 }] });
+    mount();
+    typeInto(body().querySelector('input[type="search"]'), 'nước');
+    await until(() => !!btn(/Nước rửa chén/));
+    click(btn(/Nước rửa chén/));
+    await until(() => !!btn(/^Nước rửa chén65/));
+    click(btn(/^Nước rửa chén65/));
+    await until(() => !!aria('Giảm số lượng'));
+    const row = aria('Giảm số lượng')!.closest('li')!;
+    expect(row.textContent!.split('Nước rửa chén')).toHaveLength(2);
+  });
+});
+
 describe('CtvOrderSheet — khách gần đây, giảm chạm', () => {
   it('đóng thì không dựng gì', () => {
     const r = render(<CtvOrderSheet open={false} onClose={() => {}} />);

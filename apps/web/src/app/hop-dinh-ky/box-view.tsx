@@ -22,6 +22,7 @@ import { getAddresses, getCart, getWallet } from '@/lib/shop-client';
 import { boxPickProblem, estimateBoxCycle, walletChargePreview } from '@/lib/subscription-box-preview';
 import { addressText, formatVnDate, vnDateOf } from '@/lib/subscription-options';
 import { usePublicConfig } from '@/lib/use-public-config';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 
 const INTERVALS = [4, 6, 8, 10] as const;
 const PAY: { key: Extract<SubscriptionPaymentMethod, 'COD' | 'WALLET'>; label: string }[] = [
@@ -87,8 +88,7 @@ function BoxCard({ box, walletBalance, onChanged }: { box: SubscriptionBoxDTO; w
         {box.items.map((it) => (
           <li key={it.subscriptionId} className="flex justify-between gap-2">
             <span className="min-w-0 break-words">
-              {it.productName}
-              {it.variationName ? ` · ${it.variationName}` : ''} × {it.quantity}
+              {joinVariationLine(it.productName, variationLabel(it.variationName, 1, it.productName))} × {it.quantity}
             </span>
             <span className="shrink-0 tabular-nums">{formatVnd(it.unitPrice * it.quantity)}</span>
           </li>
@@ -196,8 +196,7 @@ function BoxForm({ discountPct, walletBalance, onCreated }: { discountPct: numbe
               <label className={`flex min-h-11 items-center gap-3 py-2 text-sm ${full ? 'opacity-50' : ''}`}>
                 <input type="checkbox" checked={checked} disabled={full} onChange={(e) => setPicked({ ...picked, [l.variationId]: e.target.checked })} className="h-5 w-5" />
                 <span className="min-w-0 flex-1 break-words">
-                  {l.productName}
-                  {l.variationName ? ` · ${l.variationName}` : ''} × {l.quantity}
+                  {joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName))} × {l.quantity}
                 </span>
                 <span className="shrink-0 tabular-nums">{formatVnd(l.unitPrice * l.quantity)}</span>
               </label>

@@ -31,6 +31,16 @@ beforeEach(() => {
   track.mockClear();
 });
 
+describe('giỏ được gửi: phân loại đặt bằng tên món', () => {
+  it('lời báo món không vào được chỉ nêu tên một lần', () => {
+    for (let i = 0; i < 30; i++) addGuestLine({ variationId: `x${i}`, slug: `x-${i}`, quantity: 1 });
+    expect(addSharedToGuestCart([item('a', { productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' })])).toEqual({
+      kind: 'added',
+      note: { skipped: [{ name: 'Hoa ly trắng', reason: 'NOT_ADDED' }] },
+    });
+  });
+});
+
 describe('đưa giỏ được gửi vào giỏ khách', () => {
   it('bù cho đủ số lượng, bấm lần hai không gấp đôi, bỏ món hết', () => {
     addGuestLine({ variationId: 'a', slug: 'mon-a', quantity: 1 });

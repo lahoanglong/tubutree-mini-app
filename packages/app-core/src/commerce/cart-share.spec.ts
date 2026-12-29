@@ -18,6 +18,12 @@ const line = (over: Partial<CartShareLineDTO> = {}): CartShareLineDTO => ({
   ...over,
 });
 
+describe('giỏ được gửi: phân loại đặt bằng tên món', () => {
+  it('dòng phụ chỉ còn số lượng', () => {
+    expect(cartShareRow(line({ productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng', quantity: 2 })).note).toBe('x2');
+  });
+});
+
 describe('gửi giỏ: phần người gửi', () => {
   it('chỉ gửi mã phân loại và số lượng, dù dòng giỏ có giá, tên hay mã giảm', () => {
     const cartLine = { variationId: 'v1', quantity: 2, unitPrice: 1, productName: 'A', id: 'line-1' };

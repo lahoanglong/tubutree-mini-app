@@ -14,6 +14,14 @@ const CARD: ReviewReminderCard = {
   more: 0,
 };
 
+describe('thẻ nhắc đánh giá Mini: phân loại đặt bằng tên món', () => {
+  it('không lặp tên', () => {
+    render(<ReviewReminderCardView card={{ ...CARD, items: [{ ...CARD.items[0]!, name: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }] }} navigate={vi.fn()} />);
+    expect(screen.getByText('Hoa ly trắng')).toBeInTheDocument();
+    expect(screen.queryByText('Hoa ly trắng · Hoa ly trắng')).toBeNull();
+  });
+});
+
 describe('ReviewReminderCardView (Mini, hộp thông báo)', () => {
   it('nêu tiêu đề và số món chưa đánh giá kèm mã đơn; tên biến thể chỉ hiện khi có', () => {
     render(<ReviewReminderCardView card={CARD} navigate={vi.fn()} />);

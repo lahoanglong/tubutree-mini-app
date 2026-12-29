@@ -188,7 +188,7 @@ export function SubscriptionEditSheet({
       }}
       dismissible={!save.isPending}
       title="Sửa gói định kỳ"
-      description={joinVariationLine(sub.productName, variationLabel(sub.variationName))}
+      description={joinVariationLine(sub.productName, variationLabel(sub.variationName, 1, sub.productName))}
       size="full"
       footer={
         <div className="flex flex-col gap-2">

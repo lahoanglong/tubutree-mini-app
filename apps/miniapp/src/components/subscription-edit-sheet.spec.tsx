@@ -43,6 +43,16 @@ const serverError = (message: string, status = 409, code?: string) =>
 const DUPLICATE = 'SUBSCRIPTION_DUPLICATE';
 const DUPLICATE_MESSAGE = 'Bạn đã có gói giao định kỳ "Nước xả vải Tubu" tới địa chỉ này, hãy sửa gói đó hoặc chọn địa chỉ khác.';
 
+describe('SubscriptionEditSheet: phân loại đặt bằng tên món', () => {
+  it('mô tả sheet chỉ ghi tên một lần', async () => {
+    mocks.getAddresses.mockResolvedValue([]);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    renderSheet({ ...SUB, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' });
+    await screen.findByRole('group', { name: 'Chu kỳ giao' });
+    expect(screen.getByText('Hoa ly trắng')).toBeInTheDocument();
+  });
+});
+
 describe('SubscriptionEditSheet: đổi chu kỳ giao (Q22)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

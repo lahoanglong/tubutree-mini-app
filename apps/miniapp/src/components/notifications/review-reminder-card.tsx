@@ -7,6 +7,7 @@ import { linkKeyboardProps } from '../ui/row-keyboard';
 import { SectionTitle } from '../ui/section-title';
 import { Text } from '../ui/text';
 import { haptic } from '../../utils/haptic';
+import { joinVariationLine, variationLabel } from '../../utils/variation-label';
 
 /**
  * Thẻ "Đánh giá món đã mua" ở đầu hộp thông báo (cờ `reviews.reminder_card_enabled`, cùng thẻ với web `components/account/review-reminder-card.tsx`).
@@ -38,7 +39,7 @@ export function ReviewReminderCardView({ card, navigate }: { card: ReviewReminde
             <Icon icon={Star} size="sm" tone="brand" />
             <Text variant="body-sm" as="span" style={{ fontWeight: 600, color: 'var(--color-text-brand)' }}>
               {it.name}
-              {it.variationName ? ` · ${it.variationName}` : ''}
+              {joinVariationLine('', variationLabel(it.variationName, 1, it.name))}
             </Text>
           </div>
         ))}

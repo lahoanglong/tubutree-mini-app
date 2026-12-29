@@ -54,6 +54,24 @@ afterEach(() => {
 
 const productButton = (root: ParentNode) => [...root.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Nước rửa chén'))!;
 
+describe('PurchasedRail: phân loại đặt bằng tên món', () => {
+  const SAME = { ...ITEM, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' };
+
+  it('thẻ kệ và dòng một món ở Trang chủ cũng không lặp', async () => {
+    expect(toCardProduct(SAME).name).toBe('Hoa ly trắng');
+    rail = async () => ({ items: [SAME], nextCursor: null });
+    const c = await mount({ source: 'home_rail' });
+    expect(c.querySelector('[data-testid="rebuy-line"]')!.textContent!.split('Hoa ly trắng')).toHaveLength(2);
+  });
+
+  it('thẻ chỉ ghi tên món một lần', async () => {
+    rail = async () => ({ items: [{ ...ITEM, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }], nextCursor: null });
+    const c = await mount();
+    const region = c.querySelector('section[aria-label="Mua lại"]')!;
+    expect(Array.from(region.querySelectorAll('*')).filter((e) => e.children.length === 0 && e.textContent?.includes('Hoa ly trắng'))).toHaveLength(1);
+  });
+});
+
 describe('PurchasedRail', () => {
   it('1 món: thẻ ngang thấp (không phải kệ cuộn) với tên, phân loại, giá và hai nút; hỏi đúng /me/purchased-items?limit=10', async () => {
     const c = await mount();

@@ -24,7 +24,7 @@ export function summarizeReorder(res: RepurchaseResponse, lines: ReorderLine[], 
     const l = lines.find((x) => x.key === key);
     if (!l) return vi.reorder.unknownProduct;
     const repeated = lines.filter((x) => x.productName === l.productName).length > 1;
-    return repeated ? joinVariationLine(l.productName, variationLabel(l.variationName), ' - ') : l.productName;
+    return repeated ? joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName), ' - ') : l.productName;
   };
   const addedUnits = res.results.reduce((s, r) => s + r.addedQuantity, 0);
   const addedLines = res.results.filter((r) => r.status !== 'skipped').length;

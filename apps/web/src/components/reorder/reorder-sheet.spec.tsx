@@ -55,6 +55,13 @@ const noticesByRow = () =>
   Array.from(document.querySelectorAll('[data-testid="reorder-line"]')).map((row) => Array.from(row.querySelectorAll('[data-notice]')).map((n) => n.textContent));
 const skippedNote = () => document.querySelector('[data-testid="reorder-skipped-note"]')?.textContent ?? null;
 
+describe('ReorderSheet: phân loại đặt bằng tên món', () => {
+  it('dòng không ghi lại tên món', () => {
+    mount({ target: { kind: 'item', line: line('a', 'Hoa ly trắng', { variationName: 'Hoa ly trắng' }) } });
+    expect(document.querySelector('[data-testid="reorder-line"]')!.textContent!.split('Hoa ly trắng')).toHaveLength(2);
+  });
+});
+
 describe('ReorderSheet: câu báo từng món của đơn cũ', () => {
   it('hết hàng, ngừng bán, đã giảm số lượng, giá tăng: mỗi dòng nói rõ; đầu sheet nêu số món không thêm được', () => {
     mount({

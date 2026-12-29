@@ -20,6 +20,17 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
+describe('mua lại của khách: phân loại đặt bằng tên món', () => {
+  it('lời báo món bỏ và món không thêm được chỉ nêu tên một lần', () => {
+    localStorage.setItem(
+      GUEST_CART_KEY,
+      JSON.stringify(Array.from({ length: GUEST_CART_MAX_LINES }, (_, i) => ({ variationId: `x${i}`, slug: `x-${i}`, quantity: 1, addedAt: 1 }))),
+    );
+    const out = addReorderLines(dto([{ ...line('v9', 1, 5, 'Hoa ly trắng'), productName: 'Hoa ly trắng' }], [{ productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng', reason: 'INACTIVE' }]));
+    expect(out).toEqual({ kind: 'none', note: { skipped: [{ name: 'Hoa ly trắng', reason: 'INACTIVE' }, { name: 'Hoa ly trắng', reason: 'NOT_ADDED' }] } });
+  });
+});
+
 describe('addReorderLines', () => {
   it('thêm món vào giỏ khách, món máy chủ bỏ vào lời báo kèm lý do', () => {
     const out = addReorderLines(

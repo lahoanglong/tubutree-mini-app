@@ -39,6 +39,15 @@ const lineTexts = () =>
     return { label: box.getAttribute('aria-label'), caption: Array.from(row.querySelectorAll('div')).filter((d) => d.children.length === 0).map((d) => d.textContent).find((t) => /còn trả được/.test(t ?? '')) };
   });
 
+describe('ReturnRequestSheet Mini: phân loại đặt bằng tên món', () => {
+  it('nhãn và dòng phụ không ghi lại tên', () => {
+    mocks.fetchRefundBank.mockResolvedValue(null);
+    mocks.estimateReturn.mockResolvedValue({ refund: 0, goods: 0, shipping: 0, isFull: false, moneyRefundable: true, pointsUsedBack: 0, lines: [] });
+    renderSheet(['Nước giặt 1']);
+    expect(lineTexts()).toEqual([{ label: 'Trả Nước giặt 1', caption: 'còn trả được 3' }]);
+  });
+});
+
 describe('ReturnRequestSheet Mini — phân loại không có tên', () => {
   beforeEach(() => {
     vi.clearAllMocks();

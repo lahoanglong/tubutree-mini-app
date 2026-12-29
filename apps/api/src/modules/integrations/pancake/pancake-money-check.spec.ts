@@ -71,10 +71,10 @@ describe('sau khi tạo đơn: đọc lại tổng và COD trên Pancake', () =>
     expect(t.row().pancakeAttention).toMatch(/SỐ PHẢI THU KHI GIAO: 0đ/);
   });
 
-  it('ô "Cần xử lý" đang giữ việc khác: không đè, nhưng vẫn báo nhân viên', async () => {
+  it('ô "Cần xử lý" đang giữ việc khác: việc đó ở lại, số phải thu nối sau, nhân viên được báo', async () => {
     const t = setup({ pancakeAttention: 'Khách chuyển thiếu: việc khác' }, { getOrder: jest.fn().mockResolvedValue(LOST) });
     await t.svc.pushOrder('o1');
-    expect(t.row().pancakeAttention).toBe('Khách chuyển thiếu: việc khác');
+    expect(t.row().pancakeAttention).toMatch(/^Khách chuyển thiếu: việc khác \| Tổng tiền Pancake lệch với Tubu: SỐ PHẢI THU KHI GIAO: 188\.750đ/);
     expect(t.alerts.alert).toHaveBeenCalledWith('TUBU1', expect.stringContaining('SỐ PHẢI THU KHI GIAO: 188.750đ'), PANCAKE_ALERT_TEMPLATE);
   });
 
@@ -247,6 +247,23 @@ describe('đơn đổi từ chuyển khoản sang COD, khách đã chuyển mộ
     expect(t.alerts.alert).toHaveBeenCalledTimes(1);
     expect(staffLine(t.alerts.alert)).toContain('138.750đ');
     expect(t.row()).toMatchObject({ pancakePaidReported: 50_000, pancakeAttention: expect.stringMatching(/^Khách chuyển thiếu: .*138\.750đ/) });
+  });
+
+  it('ô đang giữ số phải thu cũ: lời khách chuyển một phần thay số đó, không để hai số cạnh nhau', async () => {
+    const { t, proc } = switched();
+    Object.assign(t.row(), { pancakeAttention: `Việc khác | ${ATTENTION_TOTAL_MISMATCH}: SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 200.000đ.` });
+    await proc.onOrderEvent(PARTIAL);
+    expect(t.row().pancakeAttention).toMatch(/^Khách chuyển thiếu: [^|]*138\.750đ[^|]*$/);
+  });
+
+  it('Tubu sửa đơn sang Pancake sau đó: không báo lại cùng số', async () => {
+    const { t, proc } = switched();
+    await proc.onOrderEvent(PARTIAL);
+    t.client.getOrder.mockResolvedValue(PARTIAL);
+    await t.svc.syncCodSwitch('o1');
+    expect(t.client.updateOrder).toHaveBeenCalled();
+    expect(t.alerts.alert).toHaveBeenCalledTimes(1);
+    expect(t.row().pancakeAttention).toMatch(/^Khách chuyển thiếu: [^|]*138\.750đ[^|]*$/);
   });
 
   it('nhân viên sửa COD mà vẫn cao hơn số phải thu: báo tiếp', async () => {
