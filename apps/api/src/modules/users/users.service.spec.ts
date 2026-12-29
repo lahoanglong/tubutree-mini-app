@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { UsersService, normalizeVnContactPhone } from './users.service';
+import { CONTACT_PHONE_NEEDS_SUPPORT_MESSAGE, CONTACT_PHONE_TAKEN_MESSAGE, UsersService, normalizeVnContactPhone } from './users.service';
 import { eligibilityOf } from '../waste-exchange/core/waste-access.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -892,6 +892,26 @@ describe('UsersService.setContactPhone (W171 native web recycle)', () => {
     const { svc, updateMany } = buildContactPrisma({ grant: { id: 'grant-1' } });
     await expect(svc.setContactPhone('u1', '0912345678')).rejects.toBeInstanceOf(ConflictException);
     expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('chỉ vướng lời mời quyền còn mở: câu báo không nói "tài khoản khác", không lộ lời mời, và lỗi không kèm mã phân biệt', async () => {
+    const { svc } = buildContactPrisma({ grant: { id: 'grant-1' } });
+    const err = (await svc.setContactPhone('u1', '0912345678').catch((e: unknown) => e)) as ConflictException;
+    const body = err.getResponse() as Record<string, unknown>;
+    expect(body.message).toBe(CONTACT_PHONE_NEEDS_SUPPORT_MESSAGE);
+    expect(String(body.message)).not.toMatch(/tài khoản khác|quyền|lời mời|nhân viên|nhân sự|quản trị|0912/i);
+    expect(Object.keys(body).sort()).toEqual(['error', 'message', 'statusCode']);
+  });
+
+  it('số vừa có tài khoản khác giữ vừa có lời mời quyền: vẫn là câu "tài khoản khác"', async () => {
+    const { svc } = buildContactPrisma({ owner: { id: 'u-other' }, grant: { id: 'grant-1' } });
+    await expect(svc.setContactPhone('u1', '0912345678')).rejects.toThrow(CONTACT_PHONE_TAKEN_MESSAGE);
+  });
+
+  it('vướng lời mời quyền vẫn tính vào lượt dò số: sau 3 lần thì 429', async () => {
+    const { svc } = buildContactPrisma({ grant: { id: 'grant-1' } });
+    for (let i = 0; i < 3; i++) await expect(svc.setContactPhone('u1', `091234567${i}`)).rejects.toBeInstanceOf(ConflictException);
+    await expect(svc.setContactPhone('u1', '0912345679')).rejects.toMatchObject({ status: 429 });
   });
 
   it('đua song song vấp P2002 unique → chuyển sạch sang 409 ConflictException', async () => {
