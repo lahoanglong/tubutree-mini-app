@@ -16,6 +16,8 @@ export type PancakeStatusAction =
 
 const to = (status: OrderStatus): PancakeStatusAction => ({ kind: 'status', status });
 const RETURNED: PancakeStatusAction = { kind: 'returned' };
+/** Trạng thái 7: việc cho nhân viên cho tới khi đơn được huỷ ở Tubu (gỡ bởi clearAttentionAfterBothCancelled). */
+export const PANCAKE_DELETED_REASON = 'Đơn bị XOÁ trên Pancake nên kho sẽ không giao. Xác nhận với kho rồi huỷ đơn (hoàn tiền, hoàn kho) nếu đúng.';
 /** Mở đầu lý do "ĐANG HOÀN" — gỡ khỏi hàng đợi khi Pancake báo "Đã hoàn" và đơn đã tự huỷ/trả. */
 export const PANCAKE_RETURNING_PREFIX = 'Pancake báo ĐANG HOÀN';
 /** Mở đầu lý do "Hoàn một phần" (15) — gỡ khi Pancake báo "Đã hoàn" và đơn đã tự huỷ/trả (đã hoàn đủ, hoàn tay nữa là hoàn hai lần). */
@@ -53,7 +55,7 @@ const NUMERIC: Record<string, PancakeStatusAction | null> = {
   '6': to('CANCELLED'), // Đã huỷ
   '7': {
     kind: 'attention',
-    reason: 'Đơn bị XOÁ trên Pancake nên kho sẽ không giao. Xác nhận với kho rồi huỷ đơn (hoàn tiền, hoàn kho) nếu đúng.',
+    reason: PANCAKE_DELETED_REASON,
   },
 };
 

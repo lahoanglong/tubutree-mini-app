@@ -313,6 +313,12 @@ export class OrderStatusService {
       // idempotent nên chạy lại là đủ; xếp lệnh huỷ Pancake và báo khách đã đi ở lần đầu, không làm lại. Vẫn lỗi thì ném tiếp
       // để webhook được thử lại thay vì coi như xong.
       if (targetStatus === 'CANCELLED' || targetStatus === 'RETURNED') {
+        // Tubu huỷ trước, kho huỷ tay sau: webhook này là lúc duy nhất biết Pancake cũng đã huỷ.
+        if (targetStatus === 'CANCELLED' && opts.actorType === 'PANCAKE' && order.pancakeAttention) {
+          await clearAttentionAfterBothCancelled(this.prisma, order.id).catch((err: unknown) =>
+            this.logger.warn(`Không gỡ được "Cần xử lý Pancake" của đơn ${order.code} đã huỷ ở cả hai bên: ${safeErrorText(err)}`),
+          );
+        }
         const { failure } = await this.reverseClosedOrderEffects(order);
         if (failure !== null) throw failure;
       }

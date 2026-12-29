@@ -53,6 +53,9 @@ function tradeDiscountRows(order: AdminOrder, amount: number): { label: string; 
 
 const pointsSuffix = (order: AdminOrder) => ((order.pointsUsed ?? 0) > 0 ? ` (${formatCount(order.pointsUsed!)} điểm)` : '');
 
+/** Mã miễn phí giao không trừ vào tiền hàng nên không có dòng giảm nào: nêu mã ở dòng phí giao. */
+const codeWithoutDiscount = (order: AdminOrder) => (order.couponCode && !order.couponDiscount ? `Đã dùng mã ${order.couponCode}` : undefined);
+
 type MoneyRow = { key: string; label: string; value: string; detail?: string; strong?: boolean };
 
 function MoneyRows({ rows }: { rows: MoneyRow[] }) {
@@ -82,7 +85,7 @@ export function OrderMoneySummary({ order }: { order: AdminOrder }) {
     { key: 'goods', label: 'Tiền hàng', value: formatVnd(b.goodsSubtotal) },
     ...tradeDiscountRows(order, b.tradeDiscountAmount).map((r) => ({ key: r.label, label: r.label, value: `-${formatVnd(r.amount)}` })),
     ...(b.pointsDiscountAmount > 0 ? [{ key: 'points', label: `Điểm Xanh${pointsSuffix(order)}`, value: `-${formatVnd(b.pointsDiscountAmount)}` }] : []),
-    { key: 'ship', label: 'Phí giao hàng', value: formatVnd(b.shippingFee) },
+    { key: 'ship', label: 'Phí giao hàng', detail: codeWithoutDiscount(order), value: formatVnd(b.shippingFee) },
     { key: 'total', label: 'Tổng tiền', value: formatVnd(order.total), strong: true },
   ];
   return (
@@ -108,7 +111,7 @@ export function OrderInvoiceBreakdown({ order }: { order: AdminOrder }) {
     { key: 'goods', label: 'Tổng tiền hàng', value: formatVnd(b.goodsSubtotal) },
     { key: 'trade', label: TRADE_DISCOUNT_LABEL, detail: tradeDetail, value: b.tradeDiscountAmount > 0 ? `-${formatVnd(b.tradeDiscountAmount)}` : formatVnd(0) },
     ...(b.pointsDiscountAmount > 0 ? [{ key: 'points', label: `Quy đổi Điểm Xanh${pointsSuffix(order)}`, value: `-${formatVnd(b.pointsDiscountAmount)}` }] : []),
-    ...(b.shippingFee > 0 ? [{ key: 'ship', label: 'Phí giao hàng', value: formatVnd(b.shippingFee) }] : []),
+    ...(b.shippingFee > 0 || codeWithoutDiscount(order) ? [{ key: 'ship', label: 'Phí giao hàng', detail: codeWithoutDiscount(order), value: formatVnd(b.shippingFee) }] : []),
     { key: 'total', label: 'Tổng cộng hoá đơn', value: formatVnd(b.invoiceTotal), strong: true },
   ];
   return (

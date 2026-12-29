@@ -47,7 +47,7 @@ function build(order: Record<string, unknown>, over: { loyalty?: Record<string, 
   const prisma = {
     order: {
       findFirst: jest.fn().mockResolvedValue(order),
-      findUnique: jest.fn().mockResolvedValue({ pancakeAttention: over.attention ?? null, fulfiller: 'TUBU', fulfillerStorefront: null }),
+      findUnique: jest.fn().mockResolvedValue({ pancakeAttention: over.attention ?? null, paymentStatus: order.paymentStatus, fulfiller: 'TUBU', fulfillerStorefront: null }),
       findUniqueOrThrow: jest.fn().mockResolvedValue(order),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -91,15 +91,43 @@ function build(order: Record<string, unknown>, over: { loyalty?: Record<string, 
 
 describe('OrderStatusService — việc sau commit của CANCELLED/RETURNED (D12-02)', () => {
   const dbDown = () => new Error('P2024: hết kết nối trong pool');
+  const unpaid = { paymentMethod: 'COD', paymentStatus: 'UNPAID' };
+  const isCleared = (prisma: ReturnType<typeof build>['prisma']) =>
+    prisma.order.updateMany.mock.calls.some(([a]) => a.where.pancakeAttention === ATTENTION_TOTAL_MISMATCH && a.data.pancakeAttention === null);
+  const cleared = async (actorType: 'PANCAKE' | 'ADMIN', over: Record<string, unknown> = {}) => {
+    const { svc, prisma } = build(makeOrder({ ...unpaid, ...over }), { attention: ATTENTION_TOTAL_MISMATCH });
+    await svc.setStatus('o1', 'CANCELLED' as never, { actorType });
+    return isCleared(prisma);
+  };
 
   it('Pancake báo huỷ (hai bên đã huỷ): gỡ dòng lệch tổng tiền; người khác huỷ thì chưa gỡ ở bước này vì chưa biết Pancake đã huỷ chưa', async () => {
-    const cleared = async (actorType: 'PANCAKE' | 'ADMIN') => {
-      const { svc, prisma } = build(makeOrder(), { attention: ATTENTION_TOTAL_MISMATCH });
-      await svc.setStatus('o1', 'CANCELLED' as never, { actorType });
-      return prisma.order.updateMany.mock.calls.some(([a]) => a.where.pancakeAttention === ATTENTION_TOTAL_MISMATCH && a.data.pancakeAttention === null);
-    };
     expect(await cleared('PANCAKE')).toBe(true);
     expect(await cleared('ADMIN')).toBe(false);
+    expect(await cleared('PANCAKE', { paymentStatus: 'PAID' })).toBe(false);
+  });
+
+  it('đơn đã huỷ ở Tubu, sau đó kho huỷ tay và Pancake báo huỷ (gọi lại cùng trạng thái): gỡ dòng còn treo; người khác gọi lại thì không', async () => {
+    const closed = { status: 'CANCELLED', pancakeAttention: ATTENTION_TOTAL_MISMATCH };
+    expect(await cleared('PANCAKE', closed)).toBe(true);
+    expect(await cleared('ADMIN', closed)).toBe(false);
+    expect(await cleared('PANCAKE', { ...closed, paymentStatus: 'REFUNDED' })).toBe(false);
+  });
+
+  it('cron chạy lại phần đảo: Pancake đã huỷ (hoặc không có đơn) thì gỡ, chưa huỷ được thì giữ', async () => {
+    const rerun = async (pancakeCancelStatus: string) => {
+      const order = { ...unpaid, status: 'CANCELLED', pancakeCancelStatus, reversalEffectsAt: null, updatedAt: new Date() };
+      const { svc, prisma } = build(makeOrder(order), { attention: ATTENTION_TOTAL_MISMATCH });
+      Object.assign(prisma, {
+        orderStatusHistory: { findFirst: jest.fn().mockResolvedValue({ actorType: 'ADMIN', createdAt: new Date() }) },
+        user: { findMany: jest.fn().mockResolvedValue([]) },
+        notificationLog: { findFirst: jest.fn().mockResolvedValue({ id: 'n1' }) },
+      });
+      await svc.resyncReversalEffects('o1');
+      return isCleared(prisma);
+    };
+    expect(await rerun('CANCELLED')).toBe(true);
+    expect(await rerun('NOT_FOUND')).toBe(true);
+    expect(await rerun('FAILED')).toBe(false);
   });
 
   it('reverseOrderPoints ném lỗi: hoa hồng, xếp lệnh huỷ Pancake, báo khách vẫn chạy đúng một lần, rồi ném lỗi để người gọi thử lại', async () => {

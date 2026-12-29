@@ -41,6 +41,11 @@ describe('OrderMoneySummary: tiền của đơn cho nhân viên không xem hoá 
     expect(lines(order({ subtotal: 100_000, discount: 20_000, tierDiscount: 20_000 }))).toContain('Chiết khấu thương mại-20.000đ');
     expect(lines(order({ type: 'RETAIL', subtotal: 100_000, discount: 5_000, source: 'subscription', total: 95_000 }))).toContain('Ưu đãi đặt định kỳ-5.000đ');
   });
+  it('mã không giảm vào tiền hàng (miễn phí giao): nêu mã ở dòng phí giao, cả ở khối hoá đơn', () => {
+    const free = order({ type: 'RETAIL', subtotal: 100_000, discount: 0, couponCode: 'SHIP0', couponDiscount: 0, shippingFee: 0, total: 100_000 });
+    expect(lines(free)).toEqual(['Tiền hàng100.000đ', 'Phí giao hàngĐã dùng mã SHIP00đ', 'Tổng tiền100.000đ']);
+    expect(rowText(mount(<OrderInvoiceBreakdown order={free} />).container, 'ship')).toBe('Phí giao hàngĐã dùng mã SHIP00đ');
+  });
   it('API cũ không trả subtotal: không dựng khối', () => {
     expect(mount(<OrderMoneySummary order={order({ discount: 20_000 })} />).container.textContent).toBe('');
   });

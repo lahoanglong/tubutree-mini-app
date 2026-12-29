@@ -4,10 +4,12 @@ import {
   ATTENTION_COD_RETURN_UNVERIFIED,
   ATTENTION_COD_SWITCH_PENDING,
   ATTENTION_CUSTOMER_EDIT_PENDING,
+  ATTENTION_PAYMENT_PENDING,
   ATTENTION_PUSH_FAILED,
   ATTENTION_TOTAL_MISMATCH,
   ATTENTION_UNDERPAID,
 } from './pancake-attention';
+import { PANCAKE_DELETED_REASON } from './pancake-status.map';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { PancakeClient } from './pancake.client';
 import { baseOrder, fakeOrderDb, fakeQueue } from '../../../../test/fakes/pancake-order.fake';
@@ -247,9 +249,28 @@ describe('PancakeSyncHooks.afterLocalCancel', () => {
     for (const moot of [mismatch, `${ATTENTION_PUSH_FAILED}: thiếu SĐT`, `${ATTENTION_CUSTOMER_EDIT_PENDING}: timeout`, `${mismatch} | ${ATTENTION_COD_SWITCH_PENDING}`]) {
       expect(await after(moot)).toMatchObject({ pancakeAttention: null, pancakeAttentionAt: null });
     }
-    expect((await after(`${mismatch} | ${ATTENTION_UNDERPAID} 20.000đ`)).pancakeAttention).toBe(`${ATTENTION_UNDERPAID} 20.000đ`);
-    // Kế toán còn phải quyết tiền thì con số lệch là thứ họ cần đọc.
-    expect((await after(`${mismatch} | ${ATTENTION_COD_RETURN_UNVERIFIED}`)).pancakeAttention).toBe(`${mismatch} | ${ATTENTION_COD_RETURN_UNVERIFIED}`);
+    expect((await after(PANCAKE_DELETED_REASON)).pancakeAttention).toBeNull();
+    // Còn người phải quyết tiền thì con số lệch là thứ họ cần đọc.
+    for (const money of [`${ATTENTION_UNDERPAID} 20.000đ`, ATTENTION_COD_RETURN_UNVERIFIED]) {
+      expect((await after(`${mismatch} | ${ATTENTION_PUSH_FAILED} | ${money}`)).pancakeAttention).toBe(`${mismatch} | ${money}`);
+    }
+  });
+
+  it.each(['PAID', 'REFUNDED'])('CONFIRMED, đơn đã thu tiền (%s): dòng lệch tổng tiền ở lại vì tiền hoàn tính theo tổng của Tubu, có thể hoàn dư', async (paymentStatus) => {
+    const mismatch = `${ATTENTION_TOTAL_MISMATCH}: Pancake 400.000đ, Tubu 500.000đ`;
+    const t = setup({ status: 'CANCELLED', paymentMethod: 'BANK_TRANSFER', paymentStatus, pancakeOrderId: '88', pancakeAttention: `${mismatch} | ${ATTENTION_PAYMENT_PENDING}` });
+    await t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED', pancakeOrderId: '88' });
+    expect(t.row().pancakeAttention).toBe(mismatch);
+  });
+
+  it('NONE: đơn chưa từng lên Pancake thì "Chưa đẩy được" hết nghĩa; lần đẩy có thể đã tạo đơn thì giữ', async () => {
+    const reason = `${ATTENTION_PUSH_FAILED}: thiếu SĐT`;
+    const never = setup({ status: 'CANCELLED', pancakeAttention: reason });
+    expect(await never.hooks.afterLocalCancel('o1', { kind: 'NONE' })).toBe(true);
+    expect(never.row()).toMatchObject({ pancakeAttention: null, pancakeCancelStatus: null });
+    const maybe = setup({ status: 'CANCELLED', pancakeAttention: reason, pancakePushClaimedAt: new Date() });
+    await maybe.hooks.afterLocalCancel('o1', { kind: 'NONE' });
+    expect(maybe.row()).toMatchObject({ pancakeAttention: reason, pancakeCancelStatus: 'PENDING' });
   });
 
   it('CONFIRMED mà gỡ dòng "Cần xử lý" lỗi: lần huỷ vẫn tính là xong, không bắt người gọi chạy lại', async () => {

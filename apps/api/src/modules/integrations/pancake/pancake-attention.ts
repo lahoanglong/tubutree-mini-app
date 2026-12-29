@@ -2,6 +2,7 @@ import { ConflictException, Logger } from '@nestjs/common';
 import type { OrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import { PANCAKE_ALERT_TEMPLATE, type GomdonAlertService } from '../gomdon/gomdon-alert.service';
+import { PANCAKE_DELETED_REASON } from './pancake-status.map';
 
 /** Mở đầu lý do "Cần xử lý Pancake" do chiều Tubu → Pancake ghi — để tự gỡ khi lần thử sau thành công. */
 export const ATTENTION_PUSH_FAILED = 'Chưa đẩy được đơn sang Pancake';
@@ -286,16 +287,21 @@ export async function removeAttentionReasonsByPrefix(
 }
 
 /** Việc sửa đơn bên Pancake cho khớp Tubu: hết nghĩa khi đơn đã huỷ ở cả hai bên. */
-const ATTENTION_MOOT_AFTER_CANCEL = [...ATTENTION_SETTLED_BY_CANCEL, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING];
+const ATTENTION_MOOT_AFTER_CANCEL = [...ATTENTION_SETTLED_BY_CANCEL, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, PANCAKE_DELETED_REASON];
 
 /**
- * Đơn đã huỷ ở cả Tubu lẫn Pancake: gỡ các việc hết nghĩa để đơn rời "Cần xử lý Pancake", giữ việc tiền thật còn chờ (khách chuyển thiếu,
- * chờ Kế toán, kiểm tiền...). Dòng lệch tổng tiền ở lại khi còn việc chờ Kế toán hay kiểm tiền, vì họ cần con số đó để quyết.
- * Người gọi phải chắc cả hai bên đã huỷ: hàm này không tự kiểm trạng thái.
+ * Đơn đã huỷ ở Tubu và không còn trên Pancake (đã huỷ, đã xoá hoặc chưa từng lên): gỡ các việc hết nghĩa để đơn rời "Cần xử lý Pancake",
+ * giữ việc tiền thật còn chờ (khách chuyển thiếu, chờ Kế toán, kiểm tiền...). Dòng lệch tổng tiền chỉ gỡ khi khách chưa trả đồng nào:
+ * tiền hoàn tính theo tổng của Tubu, nên đơn đã thu tiền mà lệch tổng là dấu vết duy nhất của một khoản có thể hoàn dư.
+ * Người gọi phải chắc hai bên đã xong: hàm này không tự kiểm trạng thái.
  */
 export async function clearAttentionAfterBothCancelled(db: Pick<Prisma.TransactionClient, 'order'>, orderId: string): Promise<void> {
+  const order = await db.order.findUnique({ where: { id: orderId }, select: { pancakeAttention: true, paymentStatus: true } });
+  if (!order?.pancakeAttention) return;
+  const neverPaid = order.paymentStatus === 'UNPAID' || order.paymentStatus === 'FAILED';
   await rewriteAttentionReasons(db, orderId, (parts) => {
-    const moot = parts.some(isStickyPart) ? ATTENTION_MOOT_AFTER_CANCEL : [...ATTENTION_MOOT_AFTER_CANCEL, ATTENTION_TOTAL_MISMATCH];
+    const moneyOpen = !neverPaid || parts.some((part) => isStickyPart(part) || part.startsWith(ATTENTION_UNDERPAID));
+    const moot = moneyOpen ? ATTENTION_MOOT_AFTER_CANCEL : [...ATTENTION_MOOT_AFTER_CANCEL, ATTENTION_TOTAL_MISMATCH];
     return parts.filter((part) => !moot.some((prefix) => part.startsWith(prefix)));
   });
 }
