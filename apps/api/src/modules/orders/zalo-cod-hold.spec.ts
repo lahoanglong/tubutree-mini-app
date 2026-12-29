@@ -135,6 +135,7 @@ describe('cron tự huỷ đơn COD chưa xác nhận trong Zalo', () => {
     expect(setStatus).toHaveBeenCalledWith('o1', 'CANCELLED', {
       actorType: 'SYSTEM',
       note: ZALO_COD_EXPIRED_NOTE,
+      cancelReasonCode: 'ZALO_COD_UNCONFIRMED',
       onlyIfUnpaid: true,
       expectedStatus: 'PENDING_PAYMENT',
       notifyData: { refund_note: ZALO_COD_EXPIRED_CUSTOMER_NOTE },

@@ -37,11 +37,11 @@ Thư từ chối bản 46 chỉ nêu hai ý trên, không nhắc trò chơi, C�
 
 Mô tả ngắn:
 
-> Mỹ phẩm và đồ dùng trong nhà từ thiên nhiên, của các thương hiệu Việt.
+> Đồ dùng trong nhà và thực phẩm từ thiên nhiên, của các thương hiệu Việt.
 
 Mô tả đầy đủ:
 
-> Tubu Tree bán mỹ phẩm và đồ dùng trong nhà làm từ nguyên liệu thiên nhiên của các thương hiệu Việt: nước rửa chén, nước giặt, chăm sóc da, đồ cho mẹ và bé.
+> Tubu Tree bán đồ dùng trong nhà và thực phẩm làm từ nguyên liệu thiên nhiên của các thương hiệu Việt: nước rửa chén, nước giặt, đồ cho bé, cà phê, nông sản.
 >
 > Trên Tubu Tree, bạn có thể:
 > - Tìm sản phẩm, xem thành phần và đánh giá của người đã mua.
@@ -56,7 +56,7 @@ Mô tả phiên bản:
 >
 > Chương trình có thời hạn: vòng quay Tết Xanh, từ 28/12/2026 đến 08/02/2027.
 
-Khi sửa chữ: không chèn link, không viết "diệt khuẩn", "kháng khuẩn", "100%", "tốt nhất". Không hứa nhắn shop qua Zalo OA: gói này không khai OA nên nút nhắn OA không hiện.
+Khi sửa chữ: không nhắc mỹ phẩm hay chăm sóc da (Mini App đang ẩn hai nhóm này, người duyệt tìm không thấy), không chèn link, không viết "diệt khuẩn", "kháng khuẩn", "100%", "tốt nhất". Không hứa nhắn shop qua Zalo OA: gói này không khai OA nên nút nhắn OA không hiện.
 
 ## 4. Lý do xin quyền
 
@@ -108,5 +108,5 @@ Trạng thái cờ đọc từ cấu hình công khai ngày 29/12.
 | R3 | Mục 4.6 cấm đăng bài, thích, bình luận | Cộng đồng đang bật xem công khai | Như R2 |
 | R4 | Mục 4.5 cấm rút tiền, trả thưởng | Không còn rút về ngân hàng. Hoa hồng chỉ chuyển vào Ví Tubu | Đã xử lý |
 | R5 | Mục 4.1: không dẫn ra ngoài Mini App | Chỉ mở link `zalo.me`, `oa.zalo.me`. Tám màn quản trị, đối tác, nhân sự và nhiệm vụ vòng quay có link ngoài chỉ cho chép link | Đã xử lý |
-| R6 | Chế phẩm diệt khuẩn, mỹ phẩm, thực phẩm là ngành có điều kiện | 168 món đang bán, không tên món nào có chữ "diệt khuẩn", "kháng khuẩn", "rượu", "diệt côn trùng" (chưa rà mô tả) | Zalo hỏi giấy tờ thì chủ nộp |
+| R6 | Chế phẩm diệt khuẩn, mỹ phẩm, thực phẩm là ngành có điều kiện | Mini App đang ẩn hai nhóm Mỹ phẩm thiên nhiên và Chăm sóc cá nhân, còn 102 trên 168 món (đếm 29/12). Không tên món nào có chữ "diệt khuẩn", "kháng khuẩn", "rượu", "diệt côn trùng" (chưa rà mô tả) | Zalo hỏi giấy tờ thì chủ nộp |
 | R7 | Chính sách mở trong Mini App phải khớp cách bán | Sáu chính sách đang đăng còn nói cách trả của website như của cả Mini App | Nhập bản sửa cùng lúc lên bản, xem RUNBOOK mục 3 |

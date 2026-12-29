@@ -89,8 +89,9 @@ interface LiveDetail {
   variations: { id: string; name: string; retailPrice: number; salePrice: number | null; stock: number; weight: number }[];
 }
 
+/** Header kênh Mini App: API ẩn các nhóm hàng Mini App không bán, thiếu header thì ảnh có hàng mà người duyệt không tìm thấy. */
 async function liveGet<T>(pathname: string): Promise<T> {
-  const res = await fetch(`${LIVE_API}${pathname}`);
+  const res = await fetch(`${LIVE_API}${pathname}`, { headers: { 'X-Client-Platform': 'miniapp' } });
   if (!res.ok) throw new Error(`GET ${pathname}: ${res.status}`);
   return (await res.json()) as T;
 }
@@ -108,7 +109,7 @@ async function fetchLiveShop() {
 let liveShop: ReturnType<typeof fetchLiveShop> | undefined;
 
 /** Hàng, giá, ảnh và phí giao đang công khai trên cửa hàng: người duyệt đối chiếu ảnh với Mini App nên ảnh không được bịa món hay ngưỡng miễn phí giao. */
-async function mockLiveShop(page: Page, api: MockApi): Promise<void> {
+async function mockLiveShop(page: Page, api: MockApi): Promise<{ totalText: string }> {
   liveShop ??= fetchLiveShop();
   const { list, details, categories, config } = await liveShop;
   const { freeshipThreshold, shippingFlatFee } = config;
@@ -129,11 +130,13 @@ async function mockLiveShop(page: Page, api: MockApi): Promise<void> {
     items: lines.map((l, i) => ({ ...l, slug: details[i]!.slug, weight: details[i]!.variations[0]!.weight })),
     couponCode: null, subtotal, discount: 0, freeship: shippingFee === 0, freeshipThreshold, itemCount: lines.length,
   });
-  api.get('/orders/:code', ({ params }) => ({
+  const total = subtotal + shippingFee;
+  api.post('/checkout/quote', { subtotal, discount: 0, comboDiscount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee, total, pointsEarned: 0, pointsBalance: 1800 });
+  api.get('/orders/:code',({ params }) => ({
     ...tourOrder(params.code!, 'SHIPPING'),
     subtotal,
     shippingFee,
-    total: subtotal + shippingFee,
+    total,
     items: lines.map((l, i) => ({ ...l, productSlug: details[i]!.slug, backorderedQty: 0, reviewId: null, reviewable: false, available: true, currentPrice: l.unitPrice })),
   }));
 
@@ -145,6 +148,7 @@ async function mockLiveShop(page: Page, api: MockApi): Promise<void> {
       await route.fulfill({ response: await route.fetch({ url: target, timeout: 15_000 }) });
     },
   );
+  return { totalText: `${total.toLocaleString('vi-VN')}đ` };
 }
 
 /** Mọi ảnh trong khung hình đã tải xong. */
@@ -172,7 +176,7 @@ for (const shot of SHOTS) {
     mockSession(api, user);
     mockTourWorld(api, user);
     entry!.setup?.(api);
-    await mockLiveShop(page, api);
+    const { totalText } = await mockLiveShop(page, api);
     shot.setup?.(api);
     api.allowUnmocked('GET /auth/me', 'GET /waste/requests', 'POST /cart/coupon', 'GET /game/album');
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -192,6 +196,7 @@ for (const shot of SHOTS) {
     await settle(page);
     await shot.open?.(page);
     if (shot.photos) await expectPhotos(page);
+    if (shot.tour === '/checkout') await expect(page.getByRole('button', { name: /^Đặt hàng/ })).toContainText(totalText);
     await page.waitForTimeout(600);
 
     const errorText = await page.getByText(/Chưa tải được|Đã có lỗi|Không tìm thấy/).count();
