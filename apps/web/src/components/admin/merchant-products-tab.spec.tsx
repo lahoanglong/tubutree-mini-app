@@ -531,11 +531,26 @@ describe('MerchantProductsTab — bản sửa của sản phẩm đang bán (R3-
     expect(text).toContain('Mô tả đang bán');
     expect(text).toContain('Nến thơm sả (tên mới)');
     expect(text).toContain('Mô tả mới của đối tác');
+    // Người duyệt phải đọc được trọn mô tả: không chỗ nào được cắt dòng.
+    const cut = Array.from(container.querySelectorAll('[class*="line-clamp"]')).filter((el) => /Mô tả/.test(el.textContent ?? ''));
+    expect(cut).toEqual([]);
     expect(byText(container, 'button', 'Duyệt xuất bản')).toBeNull();
     click(byText(container, 'button', 'Duyệt bản sửa'));
     await flush();
     const call = api.calls.find((c) => c.url.includes('/review'));
     expect(call?.init?.body).toBe(JSON.stringify({ approve: true, editVersion: '2026-10-14T03:00:00.000Z' }));
+  });
+
+  it('sản phẩm mới chờ duyệt: mô tả hiện đủ, không cắt dòng', async () => {
+    const api = mockFetch({
+      '/admin/merchant-products/pending': { body: { data: [product({ description: 'Mô tả dài của sản phẩm mới' })], meta: { page: 1, limit: 100, total: 1 } } },
+      '/admin/merchant-products/linked': { body: { data: [], meta: { page: 1, limit: 100, total: 0 } } },
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<MerchantProductsTab />);
+    await flush();
+    const el = Array.from(container.querySelectorAll('p')).find((p) => p.textContent?.includes('Mô tả dài của sản phẩm mới'))!;
+    expect(el.className).not.toMatch(/truncate|line-clamp/);
   });
 
   it('từ chối bản sửa cũng gửi đúng phiên bản bản sửa admin đang xem, để bấm trên dòng cũ không từ chối nhầm cả sản phẩm đang bán', async () => {

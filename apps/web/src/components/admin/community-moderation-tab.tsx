@@ -127,7 +127,7 @@ export function CommunityModerationTab({ initialView = 'pending', isAdmin = fals
           </Notice>
         )}
         {view === 'pending' && <PendingList />}
-        {view === 'reports' && <ReportsList isAdmin={isAdmin} />}
+        {view === 'reports' && <ReportsList isAdmin={isAdmin} total={reportCount} />}
         {view === 'published' && <PublishedList canPin={isAdmin} />}
         {view === 'unanswered' && <UnansweredList />}
         {view === 'events' && <EventsPanel />}
@@ -298,7 +298,7 @@ function PendingRow({ post: p }: { post: CommunityPendingPost }) {
   );
 }
 
-function ReportsList({ isAdmin }: { isAdmin: boolean }) {
+function ReportsList({ isAdmin, total }: { isAdmin: boolean; total: number | string | undefined }) {
   const q = useQuery({ queryKey: QUERY_KEYS.reports, queryFn: listCommunityReports });
   return (
     <div className="space-y-2">
@@ -306,7 +306,7 @@ function ReportsList({ isAdmin }: { isAdmin: boolean }) {
       {q.isError && <LoadError onRetry={() => void q.refetch({ cancelRefetch: false })} retrying={q.isFetching}>Không tải được danh sách báo cáo vi phạm.</LoadError>}
       {q.data && (
         <>
-          <p className="text-xs text-stone-500">{q.data.length === 0 ? 'Chưa có báo cáo vi phạm nào đang mở.' : `${q.data.length} báo cáo đang mở · cũ nhất trước`}</p>
+          <p className="text-xs text-stone-500">{q.data.length === 0 ? 'Chưa có báo cáo vi phạm nào đang mở.' : `${total ?? q.data.length} báo cáo đang mở · cũ nhất trước`}</p>
           <ul className="space-y-2">
             {q.data.map((r) => (
               <ReportRow key={r.id} report={r} canRemoveComment={isAdmin} />

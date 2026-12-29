@@ -152,7 +152,7 @@ export function CampaignOpsCard() {
               <ul className="mb-1 space-y-1 pl-6 text-xs text-stone-700">
                 {d.coupons.warnings.map((w) => (
                   <li key={w.code} className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate font-medium text-stone-900">{w.code}</span>
+                    <span className="min-w-0 break-all font-medium text-stone-900">{w.code}</span>
                     <span className={`shrink-0 ${w.level === 'out' ? 'font-medium text-danger-fg' : 'text-stone-600'}`}>
                       {w.used}/{w.limit} lượt · {LEVEL_TEXT[w.level]}
                     </span>

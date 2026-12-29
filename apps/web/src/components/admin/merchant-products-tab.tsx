@@ -325,11 +325,11 @@ function EditComparison({ live, next }: { live: NonNullable<AdminPendingProduct[
             <div key={r.label} className="grid gap-1 sm:grid-cols-2 sm:gap-3">
               <p className="min-w-0 break-words">
                 <strong className="text-stone-900">{r.label} · Đang bán:</strong>{' '}
-                {r.image ? <ComparedImage src={r.before} alt="Ảnh đang bán" /> : <span className="line-clamp-3 text-stone-600">{r.before || '—'}</span>}
+                {r.image ? <ComparedImage src={r.before} alt="Ảnh đang bán" /> : <span className="whitespace-pre-line text-stone-600">{r.before || '—'}</span>}
               </p>
               <p className="min-w-0 break-words rounded-control bg-warning-bg px-2 py-1 text-warning-fg">
                 <strong>{r.label} · Bản sửa:</strong>{' '}
-                {r.image ? <ComparedImage src={r.after} alt="Ảnh bản sửa" /> : <span className="line-clamp-3">{r.after || '—'}</span>}
+                {r.image ? <ComparedImage src={r.after} alt="Ảnh bản sửa" /> : <span className="whitespace-pre-line">{r.after || '—'}</span>}
               </p>
             </div>
           ))}
@@ -669,7 +669,7 @@ export function MerchantProductRow({
             <p className="mt-1"><strong className="text-stone-700">Tiêu chí xanh:</strong> {p.ecoBadges.join(', ')}</p>
           )}
           {p.description && (
-            <p className="mt-1 line-clamp-2 text-stone-500"><strong className="text-stone-700">Mô tả:</strong> {p.description}</p>
+            <p className="mt-1 whitespace-pre-line break-words text-stone-500"><strong className="text-stone-700">Mô tả:</strong> {p.description}</p>
           )}
         </div>
       )}
