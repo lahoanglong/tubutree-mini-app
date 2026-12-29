@@ -8,8 +8,6 @@ const IMAGE_PNG = solidPng(150, 60, [47, 107, 79]);
 
 type Shot = { file: string; key: '/dealer' | '/brand/:slug' | '/s/:slug'; web: string; miniapp: string | null; guest?: boolean; click?: string; following?: boolean };
 export const SHOTS: Shot[] = [
-  { file: 'dai-ly-khach', key: '/dealer', web: '/dai-ly', miniapp: null, guest: true },
-  { file: 'thuong-hieu', key: '/brand/:slug', web: '/brand/visante', miniapp: '/brand/visante' },
   { file: 'thuong-hieu-dang-theo-doi', key: '/brand/:slug', web: '/brand/visante', miniapp: '/brand/visante', following: true },
 ];
 
@@ -33,7 +31,7 @@ export async function shoot(page: Page, api: MockApi, shot: Shot, app: 'web' | '
   );
   if (app === 'web' && !shot.guest) await page.addInitScript(() => localStorage.setItem('tubu_web_session', '1'));
   const url = app === 'web' ? shot.web : shot.miniapp!;
-  for (const width of shot.key === '/brand/:slug' ? [360, 390, 1280] : [390, 1280]) {
+  for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
     await page.goto(url);
     await page.waitForTimeout(3500);

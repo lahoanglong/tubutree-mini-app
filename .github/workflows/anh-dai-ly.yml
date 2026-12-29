@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
         - { ten: truoc, sha: 6b0f86e61a }
-        - { ten: sau, sha: 1f288250f2 }
+        - { ten: sau, sha: 3427b2dd20 }
     steps:
     - uses: actions/checkout@v4
       with:
