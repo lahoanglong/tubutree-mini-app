@@ -52,6 +52,8 @@ import { rememberGuestSelection } from '@/lib/checkout-selection';
 import { fulfillerLabel, groupByFulfiller } from '@/lib/shipments';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
+/** Cùng dấu với trang thanh toán (`guest-checkout.tsx`): đơn bắt buộc đăng nhập nên trang đăng nhập không mời "Mua không cần đăng nhập". */
+const LOGIN_WITH_PICKED = loginHref('/thanh-toan?can-dang-nhap=1');
 const PICK_ONE = 'Chọn ít nhất một sản phẩm để thanh toán.';
 
 // Liên kết Refill cho khách mua chai lần đầu: chunk riêng dưới các dòng giỏ (cùng thành phần với giỏ tài khoản, không có gợi ý định kỳ vì cần đăng nhập).
@@ -133,10 +135,10 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
       return next;
     });
   const toggleAll = () => setDeselected(allPicked ? new Set(all.rows.map((r) => r.variationId)) : new Set());
+  const partialPick = all.rows.some((r) => !isPicked(r.variationId));
   const rememberPicked = () => {
     if (!guestCheckout) return;
-    const partial = all.rows.some((r) => !isPicked(r.variationId));
-    rememberGuestSelection(partial && !nonePicked ? view.rows.map((r) => r.variationId) : null);
+    rememberGuestSelection(partialPick && !nonePicked ? view.rows.map((r) => r.variationId) : null);
   };
   const groups = groupByFulfiller(all.rows.map((r): GuestCartRow & { flowerLine?: boolean } => (isFlowerProductSlug(r.slug) ? { ...r, flowerLine: true } : r)));
   const cartHasZone = zonesInCart(groups.flatMap((g) => g.items)).length > 0;
@@ -173,7 +175,8 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
     if (sq) setPayRule({ notice: sq.blockedPaymentMethods?.COD ?? null, login: sq.loginRequired === true });
   }, [sq]);
   const canOrderAsGuest = guestCheckout && !payRule.login;
-  const ctaHref = canOrderAsGuest ? '/thanh-toan' : LOGIN_TO_ORDER;
+  // Giỏ của tài khoản mở ra là chọn lại mọi món: khách đã bỏ bớt món thì đăng nhập xong vào thẳng thanh toán, nơi đọc lựa chọn vừa nhớ.
+  const ctaHref = canOrderAsGuest ? '/thanh-toan' : guestCheckout && partialPick ? LOGIN_WITH_PICKED : LOGIN_TO_ORDER;
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.

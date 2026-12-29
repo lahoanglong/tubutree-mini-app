@@ -32,6 +32,7 @@ const PRODUCTS = [
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
 let asked: { variationId: string; quantity: number }[][] = [];
+let quoteExtra: Record<string, unknown> = {};
 let mounted: Rendered[] = [];
 const waitUntil = async (cond: () => boolean, ms = 4000) => {
   const end = Date.now() + ms;
@@ -54,7 +55,7 @@ const open = async (slugs: string[], checkoutOn = true) => {
         const { lines } = JSON.parse(String(init?.body)) as { lines: { variationId: string; quantity: number }[] };
         asked.push(lines);
         const subtotal = lines.reduce((s, l) => s + PRODUCTS.find((p) => `v-${p.slug}` === l.variationId)!.basePrice * l.quantity, 0);
-        return json({ subtotal, comboDiscount: 0, shippingFee: null, total: null });
+        return json({ subtotal, comboDiscount: 0, shippingFee: null, total: null, ...quoteExtra });
       }
       const hit = PRODUCTS.find((p) => path.endsWith(`/products/${p.slug}`));
       return json(hit ?? { data: [], meta: { page: 1, limit: 4, total: 0 } });
@@ -77,6 +78,7 @@ beforeEach(() => {
   sessionStorage.clear();
   resetFlashSales();
   asked = [];
+  quoteExtra = {};
 });
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
@@ -116,6 +118,17 @@ describe('Giỏ khách: chọn món', () => {
     expect(c.textContent).toContain('Chọn ít nhất một sản phẩm để thanh toán.');
     click(box(c, 'Chọn tất cả sản phẩm'));
     expect(cta(c)).not.toBeNull();
+  });
+
+  it('đơn phải đăng nhập: chọn một phần thì đăng nhập xong vào thẳng thanh toán đúng phần đó; chọn đủ thì về giỏ', async () => {
+    quoteExtra = { loginRequired: true, blockedPaymentMethods: { COD: 'Đơn này cần đăng nhập.' } };
+    const c = await open(['ga-ta', 'xa-bong']);
+    await waitUntil(() => c.querySelector('[data-testid="cart-payment-notice"]') !== null);
+    expect(cta(c)!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fgio-hang');
+    click(box(c, 'Chọn Xà bông để thanh toán'));
+    expect(cta(c)!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan%3Fcan-dang-nhap%3D1');
+    click(cta(c));
+    expect(picked()).toEqual({ itemIds: ['v-ga-ta'] });
   });
 
   it('đặt hàng không đăng nhập tắt: đăng nhập chuyển cả giỏ nên không có ô chọn', async () => {
