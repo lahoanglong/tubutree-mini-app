@@ -9,7 +9,7 @@ import { ReadLaterButton } from '@/components/articles/read-later-button';
 import { ArticleCommentCount } from '@/components/articles/article-comment-count';
 import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
-import { ArticleShop, ArticleView, articleDateLine } from '@/components/articles/article-view';
+import { ArticleShop, ArticleTitle, ArticleView } from '@/components/articles/article-view';
 import { ArticleViewTracker } from '@/components/articles/article-view-tracker';
 import { ArticleTetCombos } from '@/components/articles/article-tet-combos';
 import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
@@ -82,10 +82,15 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ArticleView
         article={a}
         slotProducts={slotProducts}
-        header={<PageHeader title={a.title} subtitle={articleDateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense fullTitle />}
+        header={
+          <>
+            <PageHeader title={fillCopy('guide.title')} titleAs="p" parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} className="md:hidden" />
+            <ArticleTitle article={a} />
+          </>
+        }
         tools={
           <>
-            <div className="flex flex-wrap items-center gap-x-4">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               <ArticleShare title={a.title} path={articlePath(a.slug)} />
               <ReadLaterButton slug={a.slug} title={a.title} />
             </div>

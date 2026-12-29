@@ -9,7 +9,7 @@ export default function GuideTopicNotFound() {
   return (
     <main className={PAGE_NARROW}>
       <PageHeader title={fillCopy('guide.title')} backHref={GUIDE_PATH} backLabel={fillCopy('guide.backList')} />
-      <EmptyStateLink heading={fillCopy('guide.topicNotFound')} body={fillCopy('guide.notFoundBody')} ctaLabel={fillCopy('guide.backList')} href={GUIDE_PATH} />
+      <EmptyStateLink heading={fillCopy('guide.topicNotFound')} body={fillCopy('guide.topicNotFoundBody')} ctaLabel={fillCopy('guide.backList')} href={GUIDE_PATH} />
     </main>
   );
 }

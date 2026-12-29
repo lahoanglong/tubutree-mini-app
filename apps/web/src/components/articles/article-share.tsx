@@ -6,6 +6,10 @@ import { READER_COPY as C } from '@/lib/article-reader-copy';
 type Note = 'done' | 'fail' | null;
 const NOTE_MS = 2500;
 
+/** Một kiểu cho các nút công cụ đứng cạnh nhau dưới tên bài. */
+export const ARTICLE_TOOL_CLASS =
+  'inline-flex min-h-11 items-center gap-2 rounded-control border border-stone-450 bg-stone-0 px-4 text-[length:var(--type-body-sm-size)] font-semibold text-stone-800 transition active:scale-[0.97] motion-reduce:active:scale-100';
+
 /**
  * Nút "Chia sẻ" của bài. Máy có `navigator.share` (điện thoại) mở bảng chia sẻ của máy; không có (hoặc bảng lỗi) thì sao chép link và báo ngắn.
  * Khách tự đóng bảng chia sẻ (AbortError) thì im lặng. Link là địa chỉ tuyệt đối của chính trang bài, không kèm tham số theo dõi.
@@ -45,14 +49,8 @@ export function ArticleShare({ title, path }: { title: string; path: string }) {
   };
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-3">
-      <button
-        type="button"
-        data-testid="article-share"
-        onClick={() => void press()}
-        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-stone-450 bg-stone-0 px-4 font-semibold text-stone-800 transition active:scale-[0.97] motion-reduce:active:scale-100"
-        style={{ fontSize: 'var(--type-body-sm-size)' }}
-      >
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" data-testid="article-share" onClick={() => void press()} className={ARTICLE_TOOL_CLASS}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="3.5" r="1.8" />
           <circle cx="4" cy="8" r="1.8" />

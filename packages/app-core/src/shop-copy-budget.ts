@@ -271,6 +271,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'guide.savedTitle': 10,
   'guide.topicEmpty': 34,
   'guide.topicNotFound': 30,
+  'guide.topicNotFoundBody': null,
   'guide.topicEmptyBody': null,
 
   'clip.title': 12,

@@ -9,8 +9,8 @@ export interface PageHeaderProps {
   variant?: 'plain' | 'hero';
   /** Tiêu đề dài (vd "Cộng đồng Vườn Tubu" cạnh nút tìm và viên thuốc Zalo): chữ 18px để nằm gọn một dòng ở 375px thay vì rớt hai dòng. */
   dense?: boolean;
-  /** Trang bài: tên bài hiện đủ dòng, vì thân bài không nhắc lại tên. */
-  fullTitle?: boolean;
+  /** Trang bài: thanh đầu chỉ ghi tên mục ('p'), h1 là tên bài nằm trong thân bài. */
+  titleAs?: 'h1' | 'p';
 }
 
 // Nút Quay lại là position:fixed (left:12, width:44 — xem back-button.tsx) và do vỏ app dựng MỘT lần cho mọi trang con (app.tsx), nên KHÔNG chiếm chỗ
@@ -24,7 +24,7 @@ const BACK_BUTTON_TITLE_CLEARANCE = 48;
  * (audit A4-05: Giỏ hàng, Đơn hàng, Thông báo, Cài đặt, Yêu thích, Sửa hồ sơ, Sổ địa chỉ, Đặt
  * định kỳ, Thanh toán). Nút Quay lại nổi (position: fixed) do app.tsx dựng và tự ẩn ở trang gốc —
  * PageHeader chỉ quyết định có chừa chỗ cho nó hay không (`back`), không vẽ và không kiểm soát vị trí của nó. */
-export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 'plain', dense = false, fullTitle = false }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 'plain', dense = false, titleAs = 'h1' }: PageHeaderProps) {
   return (
     <div
       style={{
@@ -34,7 +34,7 @@ export function PageHeader({ title, subtitle, back = 'auto', actions, variant = 
       }}
     >
       <div className="tubu-ph-title" style={{ flex: 1, minWidth: 0, paddingLeft: back !== false ? BACK_BUTTON_TITLE_CLEARANCE : 0 }}>
-        <Heading variant={dense ? 'title-md' : 'title-lg'} as="h1" className={fullTitle ? 'tubu-ph-full' : undefined} tone={variant === 'hero' ? 'inverse' : 'primary'}>{title}</Heading>
+        <Heading variant={dense ? 'title-md' : 'title-lg'} as={titleAs} tone={variant === 'hero' ? 'inverse' : 'primary'}>{title}</Heading>
         {subtitle && <Text variant="caption" tone={variant === 'hero' ? 'inverse' : 'tertiary'} as="div" numeric style={{ overflowWrap: 'anywhere' }}>{subtitle}</Text>}
       </div>
       {actions}
