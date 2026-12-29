@@ -54,7 +54,7 @@ API cũ coi đơn COD chưa xác nhận là đơn COD thường: đẩy sang kho
 2. Xử lý từng đơn còn chờ: tra trang quản lý Checkout của Zalo trước, khách đã chọn COD thì xác nhận tay, chưa chọn thì huỷ. Đơn cùng một giỏ phải xử lý cùng nhau. Làm tới khi câu này ra 0: `SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT' AND "paymentMethod" = 'COD';`
 3. Lùi web, rồi API. Giữ migration.
 
-Lúc lên bản cũng vậy: dừng API và worker cũ trước khi bản mới nhận đơn, không để hai bản chạy cùng lúc.
+Lúc lên bản cũng vậy: dừng API và worker cũ trước khi bản mới nhận đơn, không để hai bản chạy cùng lúc. Cửa đang bật (`COMPOSE_PROFILES` có `cua`) thì `dep2-window.sh` mặc định cho hai bản chạy song song: chạy với `DUNG_API_TRUOC=1`.
 
 ## Bộ kiểm báo đỏ
 
