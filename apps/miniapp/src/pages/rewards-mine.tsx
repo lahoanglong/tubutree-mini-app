@@ -124,13 +124,15 @@ function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
 function RewardsMineBody() {
   const goSmart = useSmartNavigate();
   const q = useQuery({ queryKey: WASTE_QUERY_KEYS.rewardsMine, queryFn: getMyRedemptions });
-  const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp) });
+  // Vòng quay không báo cho bộ nhớ đệm này khi khách trúng quà, nên lần nào vào trang cũng hỏi lại.
+  const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp), refetchOnMount: 'always' });
   const location = useLocation();
   const newCode = new URLSearchParams(location.search).get(NEW_COUPON_PARAM);
 
   if (q.isError) return <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />;
   const loading = <div style={{ padding: 16 }}><Skeleton height={120} /></div>;
-  if (!q.data) return loading;
+  // Túi quà đứng trên danh sách: chờ nó trả lời (hoặc lỗi) để không đẩy nút khách đang định bấm. Mất mạng (lượt hỏi tạm dừng) thì không chờ.
+  if (!q.data || (bag.isFetching && !bag.isFetchedAfterMount)) return loading;
   const gifts = bag.data?.gifts ?? [];
   // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
   if (q.data.length === 0 && gifts.length === 0) {
@@ -142,6 +144,7 @@ function RewardsMineBody() {
   return (
     <div style={{ paddingBottom: 48 }}>
       {gifts.length > 0 && <WheelGifts gifts={gifts} />}
+      {bag.isError && gifts.length === 0 && <ErrorState variant="inline" message={getLoadErrorMessage(bag.error)} onRetry={() => bag.refetch()} />}
       <div style={{ ...COLUMN, padding: 16, gap: 12 }}>
         {sortRedemptions(q.data, newCode).map((r) => (
           <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} />

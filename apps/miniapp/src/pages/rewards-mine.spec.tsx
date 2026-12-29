@@ -104,6 +104,44 @@ describe('/rewards/mine — quà trúng ở vòng quay', () => {
     expect(await screen.findByText('mất mạng')).toBeInTheDocument();
     expect(screen.queryByText('Bạn chưa đổi quà nào')).toBeNull();
   });
+  it('túi quà chưa trả lời thì còn khung chờ: danh sách không hiện trước rồi bị túi quà đẩy xuống', async () => {
+    let open = (_: unknown) => {};
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockReturnValue(new Promise((r) => (open = r)));
+    renderPage();
+    await vi.waitFor(() => expect(mocks.getMyRedemptions).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Gói hạt giống Tubu')).toBeNull();
+    open({ gifts: [GIFT] });
+    expect(await screen.findByText('Gói hạt giống Tubu')).toBeInTheDocument();
+    expect(screen.getByText('Bình nước Tubu')).toBeInTheDocument();
+  });
+  it('tải túi quà lỗi khi đã có quà đổi: vẫn hiện quà đổi, có Thử lại, thử lại thì thấy quà vòng quay', async () => {
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockRejectedValueOnce(new Error('mất mạng')).mockResolvedValue({ gifts: [GIFT] });
+    renderPage();
+    expect(await screen.findByText('Gói hạt giống Tubu')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Thử lại'));
+    expect(await screen.findByText('Bình nước Tubu')).toBeInTheDocument();
+    expect(screen.queryByText('Thử lại')).toBeNull();
+  });
+  it('túi trống còn trong bộ nhớ đệm: hỏi lại khi vào trang, chưa có trả lời thì không báo chưa có quà', async () => {
+    let open = (_: unknown) => {};
+    mocks.getMyRedemptions.mockResolvedValue([]);
+    mocks.gifts.mockReturnValue(new Promise((r) => (open = r)));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    qc.setQueryData(['event-wheel', 'gifts'], { gifts: [] });
+    render(
+      <QueryClientProvider client={qc}>
+        <RewardsMinePage />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(mocks.getMyRedemptions).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Bạn chưa đổi quà nào')).toBeNull();
+    open({ gifts: [GIFT] });
+    expect(await screen.findByText('Bình nước Tubu')).toBeInTheDocument();
+  });
 });
 
 describe('/rewards/mine (§4.8)', () => {

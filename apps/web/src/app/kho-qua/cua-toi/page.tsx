@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchWheelGifts, setWheelGiftInCart, type WheelGift } from '@tubutree/app-core/api/event-wheel';
 import { GiftBag } from '@/components/event-wheel/gift-bag';
 import { actionErrorText } from '@/lib/error-text';
+import { ui } from '@/lib/guest-ui';
 import type { GiftRedemptionDTO } from '@tubutree/shared-types';
 import { myRedemptionsQuery } from '@tubutree/app-core/queries/loyalty';
 import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, sortRedemptions } from '@tubutree/app-core/reward-rules';
@@ -129,18 +130,29 @@ function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
       setBusy(false);
     }
   };
-  return <GiftBag gifts={gifts} note={error} busy={busy} onTake={(g) => void take(g)} />;
+  return (
+    <>
+      <GiftBag gifts={gifts} busy={busy} onTake={(g) => void take(g)} />
+      {error && (
+        <p role="alert" className={`mt-1.5 ${ui.error}`}>
+          {error}
+        </p>
+      )}
+    </>
+  );
 }
 
 function RewardsMineBody() {
   const q = useQuery(myRedemptionsQuery(coreHttp));
-  const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp) });
+  // Vòng quay không báo cho bộ nhớ đệm này khi khách trúng quà, nên lần nào vào trang cũng hỏi lại.
+  const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp), refetchOnMount: 'always' });
   const router = useRouter();
   const newCode = useSearchParams().get(NEW_COUPON_PARAM);
   const couponUse = useCouponUse();
 
   if (q.isError && !q.data) return <ErrorState message={errText(q.error)} onRetry={() => q.refetch()} />;
-  if (!q.data) return <Skeleton height={120} />;
+  // Túi quà đứng trên danh sách: chờ nó trả lời (hoặc lỗi) để không đẩy nút khách đang định bấm. Mất mạng (lượt hỏi tạm dừng) thì không chờ.
+  if (!q.data || (bag.isFetching && !bag.isFetchedAfterMount)) return <Skeleton height={120} />;
   const gifts = bag.data?.gifts ?? [];
   // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
   if (q.data.length === 0 && gifts.length === 0) {
@@ -154,6 +166,11 @@ function RewardsMineBody() {
       {gifts.length > 0 && (
         <div className="mb-3">
           <WheelGifts gifts={gifts} />
+        </div>
+      )}
+      {bag.isError && gifts.length === 0 && (
+        <div className="mb-3">
+          <ErrorState variant="inline" message={errText(bag.error)} onRetry={() => bag.refetch()} />
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">

@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   notice: null as { code: string; text: string; error: boolean } | null,
   gifts: [] as object[],
   failGifts: false,
+  giftsGate: null as Promise<void> | null,
   inCartError: null as string | null,
   posts: [] as [string, unknown][],
 }));
@@ -48,6 +49,7 @@ vi.mock('@/lib/core-http', () => ({
         return state.mine;
       }
       if (path === '/event-wheel/gifts') {
+        if (state.giftsGate) await state.giftsGate;
         if (state.failGifts) throw new Error('mất mạng');
         return { gifts: state.gifts };
       }
@@ -84,6 +86,7 @@ beforeEach(() => {
   state.calls = [];
   state.gifts = [];
   state.failGifts = false;
+  state.giftsGate = null;
   state.inCartError = null;
   state.posts = [];
   state.push.mockClear();
@@ -129,8 +132,48 @@ describe('/kho-qua/cua-toi — quà trúng ở vòng quay', () => {
     const c = await mount();
     click(byText(c, 'button', 'Nhận quà ngay'));
     await flush(8);
-    expect(c.querySelector('[role="status"]')?.textContent).toBe('Quà tạm hết hàng.');
+    const alert = c.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe('Quà tạm hết hàng.');
+    expect(alert?.className).toContain('text-danger-fg');
     expect(state.push).not.toHaveBeenCalled();
+  });
+  it('túi quà chưa trả lời thì còn khung chờ: danh sách không hiện trước rồi bị túi quà đẩy xuống', async () => {
+    let open = () => {};
+    state.giftsGate = new Promise<void>((r) => (open = r));
+    state.mine = [makeGiftRedemption()];
+    state.gifts = [GIFT];
+    const c = await mount();
+    expect(c.textContent).not.toContain('Gói hạt giống Tubu');
+    open();
+    await flush(8);
+    expect(c.textContent).toContain('Gói hạt giống Tubu');
+    expect(c.textContent).toContain('Bình nước Tubu');
+  });
+  it('tải túi quà lỗi khi đã có quà đổi: vẫn hiện quà đổi, có Thử lại, thử lại thì thấy quà vòng quay', async () => {
+    state.failGifts = true;
+    state.mine = [makeGiftRedemption()];
+    const c = await mount();
+    expect(c.textContent).toContain('Gói hạt giống Tubu');
+    state.failGifts = false;
+    state.gifts = [GIFT];
+    click(byText(c, 'button', 'Thử lại'));
+    await flush(8);
+    expect(c.textContent).toContain('Bình nước Tubu');
+    expect(c.textContent).not.toContain('Thử lại');
+  });
+  it('túi trống còn trong bộ nhớ đệm: hỏi lại khi vào trang, chưa có trả lời thì không báo chưa có quà', async () => {
+    let open = () => {};
+    state.giftsGate = new Promise<void>((r) => (open = r));
+    state.gifts = [GIFT];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    qc.setQueryData(['event-wheel', 'gifts'], { gifts: [] });
+    const r = render(<RewardsMinePage />, qc);
+    mounted.push(r);
+    await flush(8);
+    expect(r.container.textContent).not.toContain('Bạn chưa đổi quà nào');
+    open();
+    await flush(8);
+    expect(r.container.textContent).toContain('Bình nước Tubu');
   });
   it('không tải được Túi quà và không có quà đổi: không được báo chưa có quà, thử lại thì thấy quà', async () => {
     state.failGifts = true;
