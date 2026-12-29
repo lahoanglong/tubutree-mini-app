@@ -48,7 +48,7 @@ for (const size of SIZES) {
 
     test('tra đơn sai số', async ({ page, api }) => {
       world(api);
-      api.get('/config/public', { ...publicConfig(), webGuestCheckoutEnabled: true });
+      api.get('/config/public', { ...publicConfig(), webGuestCartEnabled: true, webGuestCheckoutEnabled: true, loginZaloFirst: true });
       api.post('/checkout/guest/lookup', reply(404, { statusCode: 404, message: 'Không tìm thấy' }));
       await page.goto('/don?ma=TUBU20261229001');
       await page.getByTestId('guest-lookup-phone').fill('0900000009');
