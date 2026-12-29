@@ -187,6 +187,35 @@ describe('R52: ExternalClaimsAdminService.transfer (chuyển điểm sang ngư�
     const reason = (b.userEventCreate.mock.calls[0] as unknown as [{ data: { reason: string } }])[0].data.reason;
     expect(reason).not.toContain('SPXVN0123456789');
   });
+  it('người trước đã dùng 1.000, người nhận chỉ còn 1.500 trong trần: thất thoát 500, không phải 1.000', async () => {
+    const b = build(claim({ state: 'CREDITED' }), contest());
+    b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 198_500 } });
+    reverseCreditedClaimTx.mockResolvedValue({ claimId: 'c1', reversedPoints: 1_000 });
+    applyPointsDelta.mockResolvedValue({ applied: true, entryId: 'pt9' });
+    const e = await errOf(b.svc.transfer('c1', 'a1', ADMIN, NOW));
+    expect(e?.getResponse()).toMatchObject({ code: 'TRANSFER_LOSS_CONFIRM', lossPoints: 500, reversedPoints: 1_000, points: 2_000 });
+    expect(e?.message).toContain('Người trước đã dùng 1.000 điểm');
+    expect(e?.message).toContain('Tubu Tree mất 500 điểm');
+    const res = await b.svc.transfer('c1', 'a1', ADMIN, NOW, { confirmLoss: true });
+    expect(res).toMatchObject({ lossPoints: 500, message: expect.stringContaining('Thất thoát 500 điểm') });
+    expect(b.eventCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'TRANSFER_LOSS', note: expect.stringContaining('Thất thoát 500 điểm') }) });
+    expect(b.userEventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'u-old', fromValue: '2000', toValue: '1000', reason: expect.stringContaining('đã dùng 1000 điểm không thu hồi được') }),
+    });
+  });
+  it('phần thu hồi đủ bù phần cộng cho người nhận bị cắt trần: không thất thoát, không đòi xác nhận, vẫn đánh dấu người trước', async () => {
+    const b = build(claim({ state: 'CREDITED' }), contest());
+    b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 199_500 } });
+    reverseCreditedClaimTx.mockResolvedValue({ claimId: 'c1', reversedPoints: 1_500 });
+    applyPointsDelta.mockResolvedValue({ applied: true, entryId: 'pt9' });
+    const res = await b.svc.transfer('c1', 'a1', ADMIN, NOW);
+    expect(res).toMatchObject({ state: 'CREDITED', reversedPoints: 1_500 });
+    expect(res.lossPoints).toBeUndefined();
+    expect(res.message).not.toContain('Thất thoát');
+    expect(res.message).toContain('Đã đánh dấu tài khoản người trước');
+    expect(b.eventCreate).not.toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'TRANSFER_LOSS' }) });
+    expect(b.userEventCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'u-old', kind: 'POINTS_TRANSFER_LOSS', fromValue: '2000', toValue: '1500' }) });
+  });
   it('claim đã cộng: người mới là khách chưa có tài khoản thì từ chối (không cộng điểm vào hư không)', async () => {
     const b = build(claim({ state: 'CREDITED' }), contest({ userId: 'guest:0977000011' }));
     const e = await errOf(b.svc.transfer('c1', 'a1', ADMIN, NOW));

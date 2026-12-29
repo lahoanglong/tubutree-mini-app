@@ -62,6 +62,8 @@ describe('R52 admin: người khác cũng nhận đơn', () => {
     click(btn(admin.c, 'data-contest-transfer'));
     await flush();
     expect(confirmDialog()?.textContent).toContain('thu hồi điểm của người trước');
+    // Người nhận gần chạm trần tháng chỉ được cộng phần còn lại.
+    expect(confirmDialog()?.textContent).not.toContain('cộng đủ');
   });
   it('R61 E2: người trước đã dùng bớt điểm: máy chủ đòi xác nhận lần hai, hộp hiện số thất thoát, bấm "Vẫn chuyển" gửi confirmLoss', async () => {
     const bodies: Record<string, unknown>[] = [];
