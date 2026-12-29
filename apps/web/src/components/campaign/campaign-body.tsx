@@ -55,11 +55,11 @@ function Products({ slug, initial }: { slug: string; initial?: PageResponse<Prod
   );
 }
 
-/** Bề rộng ảnh đầu trang ở điện thoại lớn (nửa khung ~430px); từ md là 192px (`w-48`). */
-const HERO_MAX_WIDTH = 224;
+/** Bề rộng ảnh đầu trang ở điện thoại lớn (khung ~430px); từ md là 192px (`w-48`). */
+const HERO_MAX_WIDTH = 430;
 
 /**
- * Thân trang một chiến dịch (banner bấm vào), bản web của `pages/campaign.tsx` ở Mini App: tên (h1 duy nhất), ảnh thấp cạnh phụ đề và thời gian, dòng mã
+ * Thân trang một chiến dịch (banner bấm vào), bản web của `pages/campaign.tsx` ở Mini App: tên (h1 duy nhất), ảnh banner, phụ đề và thời gian, dòng mã
  * giảm giá bấm để chép (khách chưa đăng nhập cũng xem), rồi ngay lưới sản phẩm "Xem thêm" từng 20 món. Trang 1 của lưới do server dựng sẵn.
  * Từ md ảnh và mã nằm cùng một hàng.
  */
@@ -73,7 +73,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
   const couponsLabel = fillCopy('campaign.sectionCoupons');
   const productsLabel = fillCopy('campaign.sectionProducts');
   const showProducts = c.productCount > 0;
-  const hero = sizedImage(c.image ?? '', HERO_MAX_WIDTH, CAMPAIGN_HERO_SIZES, false, true);
+  const hero = sizedImage(c.image ?? '', HERO_MAX_WIDTH, CAMPAIGN_HERO_SIZES, true, true);
   const ticket = (v: VoucherView) => <VoucherTicket voucher={v} variant="line" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />;
   return (
     <>
@@ -81,7 +81,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
       <div className="mt-2 flex flex-col gap-3">
         <div className="flex flex-col gap-3 empty:hidden md:flex-row md:items-center md:gap-6">
           {(c.image || c.subtitle || range) && (
-            <div data-testid="campaign-intro" className="flex items-center gap-3 md:min-w-0 md:flex-1">
+            <div data-testid="campaign-intro" className="flex flex-col gap-2 md:min-w-0 md:flex-1 md:flex-row md:items-center md:gap-3">
               {c.image && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -93,11 +93,11 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
                   loading="eager"
                   fetchPriority="high"
                   decoding="async"
-                  className="block w-1/2 flex-none md:w-48"
+                  className="block w-full flex-none md:w-48"
                   style={{ aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
                 />
               )}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 md:flex-1">
                 {c.subtitle && (
                   <Text variant="body-sm" tone="secondary" as="p" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {c.subtitle}

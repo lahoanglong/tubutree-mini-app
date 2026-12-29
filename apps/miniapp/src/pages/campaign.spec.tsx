@@ -95,17 +95,18 @@ describe('Trang chiến dịch (Mini)', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Mã giảm giá của chương trình', 'Sản phẩm trong chương trình']);
   });
 
-  it('ảnh thấp (nửa bề ngang), phụ đề và ngày đứng cạnh ảnh', async () => {
+  it('ảnh rộng hết cột, phụ đề và ngày đứng dưới ảnh', async () => {
     route();
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
     const intro = screen.getByTestId('campaign-intro');
-    expect(intro.querySelector('img')!.style.width).toBe('50%');
+    expect(intro.querySelector('img')!.style.width).toBe('100%');
+    expect(intro.style.flexDirection).toBe('column');
     expect(intro).toHaveTextContent('Giảm sâu mùa trăng');
     expect(intro).toHaveTextContent('Từ 01/11 đến 11/11');
   });
 
-  it('ảnh hỏng thì bỏ hẳn (không để nửa hàng trống); phụ đề dài cắt 3 dòng', async () => {
+  it('ảnh hỏng thì bỏ hẳn (không để khoảng trống); phụ đề dài cắt 3 dòng', async () => {
     route();
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
