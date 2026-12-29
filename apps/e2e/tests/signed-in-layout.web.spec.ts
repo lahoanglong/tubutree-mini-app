@@ -63,4 +63,15 @@ test('Tài khoản 1280: nút lọc đơn một hàng, danh sách đơn rộng h
   const list = (await page.getByTestId('account-orders-section').boundingBox())!;
   const menu = (await page.locator('main ul.divide-y').boundingBox())!;
   expect(list.x + list.width).toBeGreaterThanOrEqual(menu.x + menu.width - 1);
+  // Danh sách bám ngay dưới thẻ "Đơn của tôi", kể cả khi mở một dòng menu.
+  const card = page.locator('section[aria-label="Đơn của tôi"] > div').first();
+  const gap = async () => {
+    const a = (await card.boundingBox())!;
+    return (await page.getByTestId('account-orders-section').boundingBox())!.y - (a.y + a.height);
+  };
+  expect(await gap()).toBeLessThanOrEqual(16);
+  const invite = page.getByRole('button', { name: /Mời bạn/ });
+  await invite.click();
+  await expect(invite).toHaveAttribute('aria-expanded', 'true');
+  expect(await gap()).toBeLessThanOrEqual(16);
 });
