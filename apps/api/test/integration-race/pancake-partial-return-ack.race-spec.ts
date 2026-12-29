@@ -11,7 +11,7 @@ import { OrderReturnsService } from '../../src/modules/orders/order-returns.serv
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { PancakeProcessor } from '../../src/modules/integrations/pancake/pancake.processor';
-import { ATTENTION_CUSTOMER_EDIT_MONEY_CHECK, ATTENTION_PARTIAL_RETURN_HELD } from '../../src/modules/integrations/pancake/pancake-attention';
+import { ATTENTION_CUSTOMER_EDIT_MONEY_CHECK, ATTENTION_PARTIAL_RETURN_HELD, ATTENTION_TOTAL_MISMATCH } from '../../src/modules/integrations/pancake/pancake-attention';
 import { createOrder, createUser, randCode, warmPool } from './helpers';
 
 const ACK = 'Pancake đã nhận phiếu hoàn một phần — đã hoàn trên Tubu';
@@ -143,6 +143,16 @@ describe('Pancake "Hoàn một phần" (15) cho đơn đã duyệt trả trên T
     const after = await orderRow(order.id);
     expect(after.pancakeAttention).toBe(`${HELD} | ${MONEY}`);
     expect(after.pancakeAttentionAt).not.toBeNull();
+  });
+
+  it('(f) ô còn lời nhắc lệch tiền → bấm nhận hàng chỉ gỡ việc hoàn một phần, số lệch ở lại', async () => {
+    const DUE = `${ATTENTION_TOTAL_MISMATCH}: SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 200.000đ.`;
+    const { admin, order, req } = await approvedPartialReturn();
+    await prisma.order.update({ where: { id: order.id }, data: { pancakeAttention: DUE, pancakeAttentionAt: new Date() } });
+    await proc.onStatusUpdated({ id: order.pancakeOrderId, status: 15 });
+    expect((await orderRow(order.id)).pancakeAttention?.split(' | ')).toEqual([expect.stringContaining(ACK), DUE]);
+    await returns.markReceived(admin.id, req.id);
+    expect((await orderRow(order.id)).pancakeAttention).toBe(DUE);
   });
 
   it('(b) Pancake báo 15 SONG SONG với admin bấm "Đã nhận hàng về" (10 đơn) → không đơn nào kẹt lại lời nhắc nhận hàng đã nhận', async () => {

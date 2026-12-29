@@ -7,6 +7,7 @@ import {
   ATTENTION_UNDERPAID,
 } from './pancake-attention';
 import { PANCAKE_ALERT_TEMPLATE } from '../gomdon/gomdon-alert.service';
+import { fakeOrderDb } from '../../../../test/fakes/pancake-order.fake';
 
 /** Payload "Đơn hàng" Pancake sau khi nhân viên THÊM một món 50.000 vào đơn TUBU20260001 (Tubu đẩy 269.000). */
 const EDITED = {
@@ -75,6 +76,15 @@ function setup(o: Record<string, unknown>, opts: Opts = {}) {
   proc.onShippingUpdated = jest.fn().mockResolvedValue(undefined);
   return { proc, prisma, updateMany, update, alerts, config };
 }
+
+/** Như `setup` nhưng ô "Cần xử lý" được ghi thật vào bảng giả, để xem kết quả sau nhiều webhook. */
+function live(o: Record<string, unknown> = {}, opts: Opts = {}) {
+  const t = setup(order(), opts);
+  const db = fakeOrderDb([order(o)]);
+  Object.assign(t.prisma.order, db.prisma.order);
+  return { ...t, row: db.row };
+}
+const cellParts = (row: Record<string, unknown>) => ((row.pancakeAttention as string | null) ?? '').split(' | ');
 
 type Call = { where: Record<string, unknown>; data: Record<string, unknown> };
 const calls = (m: jest.Mock) => m.mock.calls.map(([a]) => a as Call);
@@ -159,10 +169,10 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
       expect(calls(updateMany)).toEqual([{ where: { id: 'o1', pancakeAttention: cell }, data: { pancakeAttention: MONEY } }]);
     });
 
-    it('"lý do khác | kiểm tiền" mà tổng lệch → không đè lý do khác', async () => {
-      const { proc, updateMany } = setup(order({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2 | ${MONEY}` }));
+    it('"lý do khác | kiểm tiền" mà tổng lệch → lệch tổng vào giữa, hai phần kia ở lại', async () => {
+      const { proc, row } = live({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2 | ${MONEY}` });
       await proc.onOrderEvent(EDITED);
-      expect(updateMany).not.toHaveBeenCalled();
+      expect(cellParts(row())).toEqual([`${ATTENTION_UNDERPAID}: 1/2`, expect.stringContaining(ATTENTION_TOTAL_MISMATCH), MONEY]);
     });
   });
 
@@ -172,12 +182,29 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('lệch mà đơn đang chờ lý do KHÁC: không ghi đè lý do đó (hàng đợi chỉ có một ô lý do)', async () => {
-    const { proc, updateMany, alerts } = setup(order({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2` }));
+  it.each([
+    ['COD thu dư', 'SỐ PHẢI THU KHI GIAO: 269.000đ, COD trên Pancake 319.000đ.'],
+    ['COD cả đơn của đơn lẫn món đối tác', 'COD 319.000đ là cả đơn.'],
+  ])('webhook không mang ô COD: tổng khớp chưa đủ để gỡ lời nhắc về COD (%s)', async (_n, text) => {
+    const cell = `${ATTENTION_TOTAL_MISMATCH}: ${text}`;
+    const { proc, row } = live({ pancakeAttention: cell });
+    await proc.onOrderEvent({ ...UNTOUCHED, cod: undefined });
+    expect(row().pancakeAttention).toBe(cell);
+    await proc.onOrderEvent(UNTOUCHED);
+    expect(row().pancakeAttention).toBeNull();
+  });
+
+  it('đã sửa đúng số khi ô còn việc khác: chỉ gỡ phần lệch tiền', async () => {
+    const { proc, row } = live({ pancakeAttention: `Việc khác | ${ATTENTION_TOTAL_MISMATCH}: cũ` });
+    await proc.onOrderEvent(UNTOUCHED);
+    expect(row().pancakeAttention).toBe('Việc khác');
+  });
+
+  it('lệch mà đơn đang chờ lý do KHÁC: lý do đó ở lại, số phải thu nối sau; webhook gửi lại cùng số không báo lặp', async () => {
+    const { proc, row, alerts } = live({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2` });
     await proc.onOrderEvent(EDITED);
-    expect(updateMany).not.toHaveBeenCalled();
-    // Không ghi được vào ô thì nhân viên phải biết qua báo động; webhook gửi lại cùng số thì không báo lặp.
     await proc.onOrderEvent(EDITED);
+    expect(cellParts(row())).toEqual([`${ATTENTION_UNDERPAID}: 1/2`, expect.stringContaining('SỐ PHẢI THU KHI GIAO: 269.000đ')]);
     expect(alerts.alert).toHaveBeenCalledTimes(1);
     expect(alerts.alert).toHaveBeenCalledWith('TUBU20260001', expect.stringContaining('SỐ PHẢI THU KHI GIAO: 269.000đ'), PANCAKE_ALERT_TEMPLATE);
   });
@@ -248,7 +275,7 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
         { OR: [{ pancakeAttention: null }, { NOT: { pancakeAttention: { contains: ATTENTION_COD_RETURN_UNVERIFIED } } }] },
         { OR: [{ pancakeAttention: null }, { NOT: { OR: ATTENTION_PARTIAL_RETURN_HELD_REASONS.map((held) => ({ pancakeAttention: { contains: held } })) } }] },
         { OR: [{ pancakeAttention: null }, { NOT: { pancakeAttention: { contains: ATTENTION_CUSTOMER_EDIT_MONEY_CHECK } } }] },
-        { OR: [{ pancakeAttention: null }, { pancakeAttention: { startsWith: ATTENTION_TOTAL_MISMATCH } }] },
+        { OR: [{ pancakeAttention: null }, { pancakeAttention: { startsWith: ATTENTION_TOTAL_MISMATCH }, NOT: { pancakeAttention: { contains: ' | ' } } }] },
       ],
     });
   });
@@ -313,12 +340,32 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
       expect(reason).not.toContain('SỐ PHẢI THU');
     });
 
-    it('ô đang giữ việc khác: báo động một lần, không đè', async () => {
-      const { proc, updateMany, alerts } = setup(cod({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2` }), { lines: MIXED });
+    it('ô đang giữ việc khác: báo động một lần, lời nhắc nối sau việc đó', async () => {
+      const { proc, row, alerts } = live({ paymentMethod: 'COD', pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2` }, { lines: MIXED });
       await proc.onOrderEvent(UNTOUCHED);
       await proc.onOrderEvent(UNTOUCHED);
-      expect(updateMany).not.toHaveBeenCalled();
+      expect(cellParts(row())).toEqual([`${ATTENTION_UNDERPAID}: 1/2`, expect.stringContaining('giữ nguyên')]);
       expect(alerts.alert).toHaveBeenCalledTimes(1);
+    });
+
+    it('COD nằm giữa phần kho Tubu giao và cả đơn: báo COD đang ghi, không gọi đó là cả đơn, không bảo giữ nguyên hay thu số nào', async () => {
+      const { proc, row, alerts } = live({ paymentMethod: 'COD' }, { lines: MIXED });
+      await proc.onOrderEvent({ ...UNTOUCHED, cod: 200_000 });
+      await proc.onOrderEvent({ ...UNTOUCHED, cod: 200_000 });
+      expect(alerts.alert).toHaveBeenCalledTimes(1);
+      const cell = row().pancakeAttention as string;
+      expect(cell).toContain('COD trên Pancake 200.000đ');
+      for (const wrong of ['cả đơn', 'giữ nguyên', '169.000đ', 'SỐ PHẢI THU']) expect(cell).not.toContain(wrong);
+    });
+
+    it('COD đã sửa đúng rồi lại về tiền cả đơn: báo lần nữa', async () => {
+      const { proc, row, alerts } = live({ paymentMethod: 'COD' }, { lines: MIXED });
+      await proc.onOrderEvent(UNTOUCHED);
+      await proc.onOrderEvent({ ...UNTOUCHED, cod: 169_000 });
+      expect(row().pancakeAttention).toBeNull();
+      await proc.onOrderEvent(UNTOUCHED);
+      expect(alerts.alert).toHaveBeenCalledTimes(2);
+      expect(row().pancakeAttention).toContain('giữ nguyên');
     });
 
     it('COD đã sửa còn phần kho Tubu giao, tổng vẫn ghi cả đơn: không báo, lời nhắc cũ tự gỡ', async () => {

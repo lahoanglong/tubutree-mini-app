@@ -113,16 +113,19 @@ const ATTENTION_WRITE_ATTEMPTS = 10;
 export const stickyMoneyCheckParts = (cell: string | null | undefined): string[] =>
   (cell ?? '').split(ATTENTION_SEPARATOR).filter((part) => part.startsWith(ATTENTION_CUSTOMER_EDIT_MONEY_CHECK));
 
-/** Lý do mới `next` (null = xoá ô) ghép với phần kiểm tiền của ô hiện tại, bỏ trùng. null khi không còn gì. */
+/** Lời nhắc lệch tiền đang có trong ô (mang số shipper phải thu), dù đứng ở vị trí nào; null khi không có. */
+export const totalMismatchPart = (cell: string | null | undefined): string | null =>
+  (cell ?? '').split(ATTENTION_SEPARATOR).find((part) => part.startsWith(ATTENTION_TOTAL_MISMATCH)) ?? null;
+
+/**
+ * Lý do mới `next` (null = xoá ô) ghép với lời nhắc lệch tiền và phần kiểm tiền của ô hiện tại, bỏ trùng. null khi không còn gì.
+ * `next` tự mang lời nhắc lệch tiền thì nó thay lời cũ: hai số phải thu cạnh nhau thì không ai biết thu số nào.
+ */
 export function keepMoneyCheck(next: string | null, current: string | null | undefined): string | null {
   const parts = next ? next.split(ATTENTION_SEPARATOR) : [];
+  const due = totalMismatchPart(next) === null ? totalMismatchPart(current) : null;
   const held = stickyMoneyCheckParts(current).filter((part) => !parts.includes(part));
-  return [...parts, ...held].join(ATTENTION_SEPARATOR) || null;
-}
-
-/** Lý do đầu của ô khi bỏ qua phần kiểm tiền (phần đó luôn đứng sau): null khi ô trống hay chỉ có phần kiểm tiền. */
-export function attentionHeadIgnoringMoneyCheck(cell: string | null | undefined): string | null {
-  return (cell ?? '').split(ATTENTION_SEPARATOR).find((part) => part !== '' && !part.startsWith(ATTENTION_CUSTOMER_EDIT_MONEY_CHECK)) ?? null;
+  return [...parts, ...(due ? [due] : []), ...held].join(ATTENTION_SEPARATOR) || null;
 }
 
 /** Tiền tố các phần không bị gỡ khi một việc khác tự xong: phần kiểm tiền sau khi khách sửa địa chỉ và các dòng chờ Kế toán quyết. */
@@ -135,12 +138,19 @@ const NO_MONEY_CHECK: Prisma.OrderWhereInput = {
   OR: [{ pancakeAttention: null }, { NOT: { pancakeAttention: { contains: ATTENTION_CUSTOMER_EDIT_MONEY_CHECK } } }],
 };
 
+/** Cùng lẽ với NO_MONEY_CHECK, cho lời nhắc lệch tiền: việc khác không được đè mất số shipper phải thu. */
+const NO_TOTAL_MISMATCH: Prisma.OrderWhereInput = {
+  OR: [{ pancakeAttention: null }, { NOT: { pancakeAttention: { contains: ATTENTION_TOTAL_MISMATCH } } }],
+};
+
 /**
  * Ghi lý do lên ô "Cần xử lý Pancake" (một ô cho mọi lý do). Dòng "COD chờ Kế toán" và dòng "hoàn tay chờ Kế toán" không bị ghi đè: nó chỉ gỡ khi Kế toán quyết,
  * nên lý do mới được nối sau nó. Đọc rồi ghi có điều kiện theo giá trị đã đọc (lý do vừa chen giữa không bị đè; thua thì đọc lại).
  * Lý do mở đầu bằng ATTENTION_PUSH_FAILED chỉ ghi khi đơn CHƯA có mã Pancake, ngay trong câu ghi: lượt đẩy xong chen giữa lúc đọc và lúc
  * gắn đã gỡ nhắc này (saveCreated), ghi sau đó sẽ để lại lời "chưa đẩy được" trên đơn đã lên kho. Lời nhắc đơn thường (ATTENTION_PUSH_RETRYING)
  * còn cần đơn chưa STALE, cũng ngay trong câu ghi. Lý do loại khác ghi như cũ.
+ * Lời nhắc lệch tiền (ATTENTION_TOTAL_MISMATCH) và phần kiểm tiền trong ô luôn ở lại sau lý do mới.
+ * `onlyReplacingPrefix`: chỉ thay phần mở đầu bằng tiền tố đó, việc khác trong ô ở lại và lý do mới nối sau; ô chờ Kế toán thì không ghi.
  * Trả chuỗi vừa ghi, hoặc null khi không đổi gì.
  */
 export async function writePancakeAttention(
@@ -170,15 +180,22 @@ export async function writePancakeAttention(
           id: orderId,
           ...open,
           ...unsynced,
-          AND: [changed, notCod, notHeld, NO_MONEY_CHECK, ...notStale, { OR: [{ pancakeAttention: null }, { pancakeAttention: { startsWith: onlyReplacingPrefix } }] }],
+          AND: [
+            changed,
+            notCod,
+            notHeld,
+            NO_MONEY_CHECK,
+            ...notStale,
+            { OR: [{ pancakeAttention: null }, { pancakeAttention: { startsWith: onlyReplacingPrefix }, NOT: { pancakeAttention: { contains: ATTENTION_SEPARATOR } } }] },
+          ],
         }
-      : { id: orderId, ...open, ...unsynced, AND: [changed, notCod, notHeld, NO_MONEY_CHECK, ...notStale] },
+      : { id: orderId, ...open, ...unsynced, AND: [changed, notCod, notHeld, NO_MONEY_CHECK, NO_TOTAL_MISMATCH, ...notStale] },
     data: { pancakeAttention: reason, pancakeAttentionAt: new Date() },
   });
   if (first.count === 1) return reason;
   // Không khớp: cùng lý do đang chờ, đơn đã đóng (onlyOpenOrder), ô đang giữ dòng chờ Kế toán (nối lý do mới sau dòng đó), hoặc ô có phần
-  // kiểm tiền (lý do mới thay phần còn lại, giữ phần kiểm tiền). Ô có thể đổi tiếp giữa các bước (Kế toán gỡ COD, instance khác nối), nên
-  // mỗi lượt ghi theo đúng giá trị vừa đọc. Có `onlyReplacingPrefix` thì chỉ đi tiếp khi ô có phần kiểm tiền và phần còn lại trống hoặc khớp tiền tố.
+  // phải giữ (lệch tiền, kiểm tiền, hay việc khác khi có `onlyReplacingPrefix`). Ô có thể đổi tiếp giữa các bước (Kế toán gỡ COD, instance
+  // khác nối), nên mỗi lượt ghi theo đúng giá trị vừa đọc.
   for (let attempt = 0; attempt < ATTENTION_WRITE_ATTEMPTS; attempt += 1) {
     const row = await db.order.findUnique({ where: { id: orderId }, select: { pancakeAttention: true, status: true, pancakeOrderId: true, pancakePushStatus: true } });
     if (!row) return null;
@@ -190,15 +207,14 @@ export async function writePancakeAttention(
     // Mọi phần của lý do đã nằm trong ô (ở bất kỳ vị trí nào, vd 'X | COD' do order-status nối, hay 'X | kiểm tiền') thì không đổi và không báo lại.
     if (reason.split(ATTENTION_SEPARATOR).every((part) => currentParts.includes(part))) return null;
     const accountantOwned = current !== null && ACCOUNTANT_OWNED_REASONS.some((r) => current.includes(r));
-    if (onlyReplacingPrefix) {
-      // Phần kiểm tiền không tính là lý do của job khác: so tiền tố trên phần còn lại của ô.
-      const head = attentionHeadIgnoringMoneyCheck(current);
-      if (accountantOwned || stickyMoneyCheckParts(current).length === 0 || (head !== null && !head.startsWith(onlyReplacingPrefix))) return null;
-    }
+    if (onlyReplacingPrefix && accountantOwned) return null;
+    const others = onlyReplacingPrefix
+      ? currentParts.filter((part) => !part.startsWith(onlyReplacingPrefix) && !part.startsWith(ATTENTION_CUSTOMER_EDIT_MONEY_CHECK))
+      : [];
     // Cùng phép thử với notCod/notHeld của lệnh ghi đầu: còn dòng chờ Kế toán thì nối sau nó; vừa được Kế toán gỡ thì ghi như lệnh đầu.
     const next = accountantOwned
       ? [...currentParts, ...reason.split(ATTENTION_SEPARATOR).filter((part) => !currentParts.includes(part))].join(ATTENTION_SEPARATOR)
-      : keepMoneyCheck(reason, current)!;
+      : keepMoneyCheck([...others, reason].join(ATTENTION_SEPARATOR), current)!;
     if (next === current) return null;
     const r = await db.order.updateMany({
       where: { id: orderId, ...open, ...unsynced, ...(notStale.length > 0 ? { AND: notStale } : {}), pancakeAttention: current },
@@ -215,7 +231,8 @@ export const ATTENTION_SETTLED_BY_CANCEL = [ATTENTION_PUSH_FAILED, ATTENTION_CAN
 
 /**
  * Gỡ lý do do chính chiều outbound ghi (việc đã tự xong) — không đụng lý do khác (webhook, admin): xoá ô khi lý do ĐẦU khớp tiền tố. Các
- * phần STICKY_ATTENTION_PREFIXES (kiểm tiền sau khi khách sửa địa chỉ, dòng chờ Kế toán nối sau lý do đầu) vẫn ở lại. Đọc trước rồi mới ghi
+ * phần STICKY_ATTENTION_PREFIXES (kiểm tiền sau khi khách sửa địa chỉ, dòng chờ Kế toán nối sau lý do đầu) và lời nhắc lệch tiền vẫn ở lại; gỡ lời
+ * nhắc lệch tiền thì dùng removeAttentionReasonsByPrefix, vì nó có thể không đứng đầu. Đọc trước rồi mới ghi
  * có điều kiện theo giá trị đã đọc: ô thường không khớp tiền tố nên đa số lần gọi chỉ tốn một câu đọc, không câu ghi nào.
  */
 export async function clearPancakeAttention(prisma: Pick<Prisma.TransactionClient, 'order'>, orderId: string, prefix: string | string[]): Promise<void> {
@@ -224,7 +241,7 @@ export async function clearPancakeAttention(prisma: Pick<Prisma.TransactionClien
     const row = await prisma.order.findUnique({ where: { id: orderId }, select: { pancakeAttention: true } });
     const cell = row?.pancakeAttention;
     if (!cell || !prefixes.some((p) => cell.startsWith(p))) return;
-    const next = cell.split(ATTENTION_SEPARATOR).filter(isStickyPart).join(ATTENTION_SEPARATOR) || null;
+    const next = cell.split(ATTENTION_SEPARATOR).filter((part) => isStickyPart(part) || part.startsWith(ATTENTION_TOTAL_MISMATCH)).join(ATTENTION_SEPARATOR) || null;
     if (next === cell) return;
     const r = await prisma.order.updateMany({
       where: { id: orderId, pancakeAttention: cell },
@@ -236,12 +253,12 @@ export async function clearPancakeAttention(prisma: Pick<Prisma.TransactionClien
 }
 
 /**
- * Ghi đè cả ô bằng `reason` như các đường ghi thẳng (lệch tiền ZaloPay, tiền về muộn), trừ phần kiểm tiền sau khi khách sửa địa chỉ: phần đó
- * được nối lại sau lý do mới. Ô đã có đủ (lý do + phần kiểm tiền) thì không ghi. Trả true khi ô đổi (người gọi báo admin lần đầu).
+ * Ghi đè cả ô bằng `reason` như các đường ghi thẳng (lệch tiền ZaloPay, tiền về muộn), trừ lời nhắc lệch tiền và phần kiểm tiền sau khi khách sửa địa chỉ: hai phần đó
+ * được nối lại sau lý do mới. Ô đã có đủ thì không ghi. Trả true khi ô đổi (người gọi báo admin lần đầu).
  */
 export async function overwriteAttentionKeepingMoneyCheck(db: Pick<Prisma.TransactionClient, 'order'>, orderId: string, reason: string): Promise<boolean> {
   const first = await db.order.updateMany({
-    where: { id: orderId, AND: [{ OR: [{ pancakeAttention: null }, { pancakeAttention: { not: reason } }] }, NO_MONEY_CHECK] },
+    where: { id: orderId, AND: [{ OR: [{ pancakeAttention: null }, { pancakeAttention: { not: reason } }] }, NO_MONEY_CHECK, NO_TOTAL_MISMATCH] },
     data: { pancakeAttention: reason, pancakeAttentionAt: new Date() },
   });
   if (first.count === 1) return true;

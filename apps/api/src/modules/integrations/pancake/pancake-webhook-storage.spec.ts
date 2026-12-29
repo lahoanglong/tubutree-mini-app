@@ -65,6 +65,10 @@ describe('pancakePayloadForStorage', () => {
     expect(kept['partner']).toMatchObject({ partner_name: 'GHN', extend_code: 'GHN123456', partner_status: 'delivered', printed_form: 'https://ghn.vn/in/1' });
   });
 
+  it('giữ số COD: thiếu ô này thì webhook không bao giờ thấy shipper thu sai', () => {
+    expect(pancakePayloadForStorage({ ...APP_ORDER, cod: 230_000 })).toMatchObject({ cod: 230_000 });
+  });
+
   it.each(fixtures)('đơn mẫu %s: nạp từ bản đã cắt ra đúng dòng như nạp từ bản gốc, không còn tên và địa chỉ', async (_name, raw) => {
     const ingest = async (data: Record<string, unknown>) => {
       const createMany = jest.fn().mockResolvedValue({ count: 1 });

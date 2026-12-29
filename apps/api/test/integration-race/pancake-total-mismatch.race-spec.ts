@@ -5,7 +5,7 @@ import { OrderStatusService } from '../../src/modules/orders/order-status.servic
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
-import { ATTENTION_TOTAL_MISMATCH } from '../../src/modules/integrations/pancake/pancake-attention';
+import { ATTENTION_TOTAL_MISMATCH, writePancakeAttention } from '../../src/modules/integrations/pancake/pancake-attention';
 import type { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import type { AffiliateService } from '../../src/modules/affiliate/affiliate.service';
 import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
@@ -133,10 +133,32 @@ describe('Pancake webhook: lệch tổng tiền (real Postgres)', () => {
     const busy = await seed();
     await prisma.order.update({ where: { id: busy.id }, data: { pancakeAttention: 'Khách chuyển thiếu: 1/2', pancakeAttentionAt: new Date() } });
     await deliver(payload(busy, EDITED));
-    expect((await reload(busy.id)).pancakeAttention).toBe('Khách chuyển thiếu: 1/2');
+    expect((await reload(busy.id)).pancakeAttention).toMatch(/^Khách chuyển thiếu: 1\/2 \| Tổng tiền Pancake lệch với Tubu: /);
   });
 
-  it('job khác ghi lý do vào đơn SAU khi so tổng đã đọc đơn (đọc thấy chưa có lý do): lý do của job đó còn nguyên, không bị đè', async () => {
+  it('việc khác ghi vào ô đang giữ số phải thu: số đó còn, sửa đúng tiền thì chỉ số đó được gỡ', async () => {
+    const order = await seed();
+    await deliver(payload(order, EDITED));
+    const due = (await reload(order.id)).pancakeAttention;
+    await writePancakeAttention(prisma, order.id, 'Pancake có 2 đơn');
+    expect((await reload(order.id)).pancakeAttention).toBe(`Pancake có 2 đơn | ${due}`);
+    await deliver(payload(order));
+    expect((await reload(order.id)).pancakeAttention).toBe('Pancake có 2 đơn');
+  });
+
+  it('nhiều job cùng ghi vào ô đang trống: số phải thu không bao giờ mất', async () => {
+    for (let round = 0; round < 20; round++) {
+      const order = await seed();
+      await Promise.all([
+        writePancakeAttention(prisma, order.id, `Việc A ${round}`),
+        deliver(payload(order, EDITED)),
+        writePancakeAttention(prisma, order.id, `Việc B ${round}`),
+      ]);
+      expect((await reload(order.id)).pancakeAttention).toContain('SỐ PHẢI THU KHI GIAO: 269.000đ');
+    }
+  });
+
+  it('job khác ghi lý do vào đơn SAU khi so tổng đã đọc đơn (đọc thấy chưa có lý do): lý do của job đó còn nguyên, số phải thu nối sau', async () => {
     const order = await seed();
     const other = 'Khách chuyển thiếu: 1/2';
     const original = prisma.order.findFirst.bind(prisma.order);
@@ -155,7 +177,7 @@ describe('Pancake webhook: lệch tổng tiền (real Postgres)', () => {
       spy.mockRestore();
     }
     expect(injected).toBe(true);
-    expect((await reload(order.id)).pancakeAttention).toBe(other);
+    expect((await reload(order.id)).pancakeAttention?.split(' | ')).toEqual([other, expect.stringContaining('SỐ PHẢI THU KHI GIAO: 269.000đ')]);
   });
 
   it('đơn đã huỷ không báo; công tắc pancake.total_mismatch_check=false tắt việc so, bật lại thì so như thường', async () => {
