@@ -1,0 +1,70 @@
+name: Ảnh tài khoản trước sau (nháp)
+on:
+  push:
+    branches: [test/tubu-anh-tai-khoan-29-12]
+permissions:
+  contents: read
+jobs:
+  anh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        dot: [truoc, sau]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - if: matrix.dot == 'truoc'
+      run: git checkout 9dd3675246 -- apps/web/src apps/miniapp/src packages
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+    - name: Env API tạm
+      run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+    - run: |
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - name: Dữ liệu mẫu
+      working-directory: apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+      run: |
+        pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => { if (!ok) process.exit(1); })"
+        pnpm exec tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) process.exit(1); })"
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - name: Chụp
+      run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-tai-khoan --project="Web Customer" --project="Zalo Mini App" --no-deps --workers=3 --retries=0
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        ANH_DOT: ${{ matrix.dot }}
+        E2E_WEB_PROD: '1'
+        E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-tai-khoan-${{ matrix.dot }}
+        path: apps/e2e/anh-tai-khoan/
+        retention-days: 7
