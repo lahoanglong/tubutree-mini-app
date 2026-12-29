@@ -241,12 +241,12 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(css).toMatch(/\.tubu-guide-table\s*\{[^}]*overflow-x:\s*auto/);
   });
 
-  it('tên bài trên thanh đầu hiện đủ, không cắt sau dòng 2', async () => {
+  it('thanh đầu chỉ ghi "Cẩm nang"; tên bài là h1 trong thân bài, hiện đủ chữ', async () => {
     renderPage();
-    await screen.findByRole('button', { name: 'Lưu đọc sau' });
-    expect(screen.getByRole('heading', { level: 1 }).className).toContain('tubu-ph-full');
-    const css = readFileSync(resolve(__dirname, '../css/tokens.css'), 'utf8');
-    expect(css).toMatch(/\.tubu-ph-title h1\s*\{[\s\S]*\.tubu-ph-title h1\.tubu-ph-full\s*\{[^}]*-webkit-line-clamp:\s*none/);
+    const save = await screen.findByRole('button', { name: 'Lưu đọc sau' });
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.closest('article')).toBe(save.closest('article'));
+    expect(screen.getByText('Cẩm nang').closest('article')).toBeNull();
   });
 
   it('Lưu đọc sau: bấm lưu rồi bấm lại để bỏ, ghi đúng slug và tiêu đề vào máy', async () => {

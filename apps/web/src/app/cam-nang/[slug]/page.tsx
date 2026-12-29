@@ -82,10 +82,16 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ArticleView
         article={a}
         slotProducts={slotProducts}
-        header={<PageHeader title={a.title} subtitle={articleDateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense fullTitle />}
+        header={
+          <>
+            <PageHeader title={fillCopy('guide.title')} titleAs="p" parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} className="md:hidden" />
+            <h1 className="mb-0 mt-3 font-display text-[length:var(--type-title-lg-size)] font-semibold leading-[var(--type-title-lg-lh)] text-stone-900 md:mt-0 md:text-2xl">{a.title}</h1>
+            <p className="m-0 text-xs tabular-nums text-stone-600">{articleDateLine(a)}</p>
+          </>
+        }
         tools={
           <>
-            <div className="flex flex-wrap items-center gap-x-4">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               <ArticleShare title={a.title} path={articlePath(a.slug)} />
               <ReadLaterButton slug={a.slug} title={a.title} />
             </div>

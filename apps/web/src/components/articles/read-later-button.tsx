@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bookmark } from 'lucide-react';
 import { isReadLater, toggleReadLater, type ReadLaterStore } from '@tubutree/app-core/guide/read-later';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { ARTICLE_TOOL_CLASS } from './article-share';
 
 export function readLaterStore(): ReadLaterStore | null {
   try {
@@ -23,7 +24,7 @@ export function ReadLaterButton({ slug, title }: { slug: string; title: string }
       type="button"
       aria-pressed={saved}
       onClick={() => setSaved(toggleReadLater({ slug, title }, Date.now(), readLaterStore()).some((e) => e.slug === slug))}
-      className="tubu-press inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-[color:var(--color-text-brand)]"
+      className={ARTICLE_TOOL_CLASS}
     >
       <Bookmark className="h-4 w-4" aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
       {saved ? fillCopy('guide.saved') : fillCopy('guide.saveLater')}
