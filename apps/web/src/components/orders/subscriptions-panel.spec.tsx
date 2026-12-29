@@ -124,6 +124,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('lịch giao định kỳ: phân loại đặt bằng tên món', () => {
+  it('thẻ lịch và sheet sửa không lặp tên', async () => {
+    subs = [{ ...SUB, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }];
+    stubApi();
+    const c = await mount();
+    expect(c.textContent).toContain('SL 2');
+    expect(c.textContent).not.toContain('Hoa ly trắng · SL 2');
+    click(btn('Sửa', c));
+    await flush(4);
+    expect(document.body.textContent).toContain('Sửa gói định kỳ');
+    expect(document.body.textContent).not.toContain('Hoa ly trắng · Hoa ly trắng');
+  });
+});
+
 describe('SubscriptionsPanel', () => {
   it('liệt kê lịch: tên, chu kỳ + tiền, trạng thái, % giảm đang áp, lần kế', async () => {
     const c = await mount();

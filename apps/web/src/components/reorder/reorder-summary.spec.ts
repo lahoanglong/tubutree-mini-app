@@ -9,6 +9,15 @@ const line = (key: string, productName: string): ReorderLine => ({
 });
 const lines = [line('a', 'Nước rửa chén'), line('b', 'Xà phòng'), line('c', 'Nước lau sàn')];
 
+describe('summarizeReorder: phân loại đặt bằng tên món', () => {
+  it('hai dòng cùng tên món: dòng có phân loại trùng tên không lặp tên', () => {
+    const dup: ReorderLine[] = [{ ...line('a', 'Hoa ly trắng'), variationName: 'Hoa ly trắng' }, { ...line('b', 'Hoa ly trắng'), variationName: 'Bó 10 cành' }];
+    const s = summarizeReorder({ cart: CART, legacy: false, results: [{ orderItemId: 'a', status: 'skipped', reason: 'OUT_OF_STOCK', addedQuantity: 0 }] }, dup, []);
+    expect(s.message).toContain('Hoa ly trắng (hết hàng)');
+    expect(s.message).not.toContain('Hoa ly trắng - Hoa ly trắng');
+  });
+});
+
 describe('summarizeReorder', () => {
   it('thêm đủ → "Đã thêm N món vào giỏ"', () => {
     const s = summarizeReorder({ cart: CART, legacy: false, results: [{ orderItemId: 'a', status: 'added', addedQuantity: 2 }] }, lines, []);

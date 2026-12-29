@@ -11,6 +11,12 @@ const CARD: ReviewReminderCard = {
   more: 2,
 };
 
+describe('nhắc đánh giá: phân loại đặt bằng tên món', () => {
+  it('tên đọc không lặp', () => {
+    expect(REVIEW_REMINDER_COPY.cta('Hoa ly trắng', 'Hoa ly trắng')).toBe('Hoa ly trắng, viết đánh giá');
+  });
+});
+
 describe('review-reminder (thẻ nhắc đánh giá trong hộp thông báo)', () => {
   it('đọc GET /me/review-reminder và trả thẻ', async () => {
     const { http, calls } = fakeHttp(() => ({ card: CARD }));

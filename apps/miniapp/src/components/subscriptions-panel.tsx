@@ -354,7 +354,7 @@ function SubscriptionCard({
             {s.productName}
           </Text>
           <Text variant="caption" tone="tertiary" as="div" numeric>
-            {joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}
+            {joinDetailParts([variationLabel(s.variationName, 1, s.productName), `SL ${s.quantity}`])}
           </Text>
           <Text variant="caption" tone="brand" as="div" numeric style={{ fontWeight: 600 }}>
             {s.program

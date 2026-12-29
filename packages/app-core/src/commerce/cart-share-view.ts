@@ -42,7 +42,7 @@ export function cartShareRow(line: CartShareLineDTO): CartShareRow {
       rank: null,
       spoken: { price: vnd(line.price), stock: null, badges: null },
     },
-    note: joinDetailParts([variationLabel(line.variationName), `x${line.quantity}`]),
+    note: joinDetailParts([variationLabel(line.variationName, 1, line.productName), `x${line.quantity}`]),
     warning: warningOf(line),
     buyable: line.available > 0,
   };

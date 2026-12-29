@@ -181,7 +181,7 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
       }}
       dismissible={!save.isPending}
       title={t.editTitle}
-      description={joinVariationLine(sub.productName, variationLabel(sub.variationName))}
+      description={joinVariationLine(sub.productName, variationLabel(sub.variationName, 1, sub.productName))}
       size="full"
       footer={
         <>

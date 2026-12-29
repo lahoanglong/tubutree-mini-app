@@ -23,7 +23,7 @@ export function addSharedToGuestCart(items: readonly CartShareLineDTO[]): Shared
     const res = addGuestLine({ variationId: item.variationId, slug: item.slug, quantity: missing });
     if (res.ok) continue;
     if (res.reason === 'storage') return { kind: 'storage' };
-    const label = variationLabel(item.variationName);
+    const label = variationLabel(item.variationName, 1, item.productName);
     skipped.push({ name: label ? `${item.productName} (${label})` : item.productName, reason: 'NOT_ADDED' });
   }
   return { kind: 'added', note: skipped.length > 0 ? { skipped } : null };

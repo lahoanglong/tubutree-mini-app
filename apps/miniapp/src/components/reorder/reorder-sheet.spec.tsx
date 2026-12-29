@@ -67,6 +67,15 @@ const item = (id: string, productName: string, over: Partial<OrderItemView> = {}
   stock: 50, available: true, discontinued: false, currentPrice: 60000, flashActive: false, ...over,
 });
 
+describe('ReorderSheet: phân loại đặt bằng tên món', () => {
+  it('dòng không có chữ phân loại trùng tên món', () => {
+    renderSheet(<ReorderSheet target={{ kind: 'item', line: line('a', 'Hoa ly trắng', { variationName: 'Hoa ly trắng' }) }} source="order_card" onClose={() => {}} />);
+    const row = screen.getByTestId('reorder-line');
+    const exact = Array.from(row.querySelectorAll('*')).filter((e) => e.children.length === 0 && e.textContent === 'Hoa ly trắng');
+    expect(exact).toHaveLength(1);
+  });
+});
+
 describe('ReorderSheet: câu báo từng món của đơn cũ', () => {
   beforeEach(() => vi.clearAllMocks());
 

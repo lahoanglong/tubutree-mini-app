@@ -60,6 +60,13 @@ const flashOn = (n: number, flashPrice: number, over: Partial<FlashPriceItem> = 
   ...over,
 });
 
+describe('buildQuickReorderItems: phân loại đặt bằng tên món', () => {
+  it('tên thẻ không lặp', () => {
+    const items = buildQuickReorderItems({ now: NOW, purchased: [bought(1, { productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }), bought(2)] });
+    expect(items[0]!.name).toBe('Hoa ly trắng');
+  });
+});
+
 describe('buildQuickReorderItems: món đã mua', () => {
   it('giữ thứ tự nguồn (mới nhất trước), tên kèm phân loại và số lần đã đặt', () => {
     const items = buildQuickReorderItems({ now: NOW, purchased: [bought(1, { variationName: '500ml', timesBought: 4 }), bought(2)] });

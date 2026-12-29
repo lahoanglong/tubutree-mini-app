@@ -7,6 +7,11 @@ describe('variationLabel: tên phân loại trùng tên sản phẩm', () => {
     expect(variationLabel('  cà chua  đỏ 1kg ', 1, 'Cà chua đỏ 1kg')).toBeNull();
   });
 
+  it('dòng quà sự kiện: tên món mang tiền tố quà vẫn không lặp', () => {
+    expect(variationLabel('Hoa ly trắng', 1, 'Quà tặng sự kiện: Hoa ly trắng')).toBeNull();
+    expect(variationLabel('Bó 10 cành', 1, 'Quà tặng sự kiện: Hoa ly trắng')).toBe('Bó 10 cành');
+  });
+
   it('tên khác tên sản phẩm thì giữ', () => {
     expect(variationLabel('1kg', 1, 'Cà chua đỏ 1kg')).toBe('1kg');
   });
