@@ -28,12 +28,12 @@ function setup(over: { product?: unknown; flash?: Map<string, unknown>; member?:
 }
 
 describe('PricingPreviewService.preview (xem trước giá theo trạng thái khách)', () => {
-  it('khách chưa đăng nhập: một giá bán lẻ (salePrice ?? retailPrice), KHÔNG giá gạch (UX-01); không gọi giá thành viên khi không chọn khách', async () => {
+  it('khách chưa đăng nhập: một giá bán lẻ (salePrice ?? retailPrice), kèm giá gạch khi có giá khuyến mãi; không gọi giá thành viên khi không chọn khách', async () => {
     const { svc, member } = setup();
     const r = await svc.preview('prod_0001');
     expect(r.variations.map((v) => [v.sku, v.guest.price, v.guest.strike])).toEqual([
       ['RC500', 68000, null],
-      ['RC38', 350000, null],
+      ['RC38', 350000, 385000],
     ]);
     expect(member.prices).not.toHaveBeenCalled();
     expect(r.member).toBeNull();

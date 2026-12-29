@@ -80,7 +80,10 @@ export function PricingPreviewCard() {
                       {v.name ? ` ${v.name}` : ''}
                       <span className="block text-xs text-stone-600">Tồn {v.stock}</span>
                     </td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{formatVnd(v.guest.price)}</td>
+                    <td className="py-1 pr-2 text-right tabular-nums">
+                      {formatVnd(v.guest.price)}
+                      {v.guest.strike !== null && <span className="block text-xs text-stone-600 line-through">{formatVnd(v.guest.strike)}</span>}
+                    </td>
                     <td className="py-1 pr-2 text-right tabular-nums">
                       {formatVnd(v.loggedIn.price)}
                       {v.loggedIn.strike !== null && <span className="block text-xs text-stone-600 line-through">{formatVnd(v.loggedIn.strike)}</span>}

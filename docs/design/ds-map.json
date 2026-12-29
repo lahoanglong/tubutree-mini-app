@@ -270,7 +270,7 @@
         "webOnly": [
           "standing"
         ],
-        "reason": "UX-pack: web ẩn giá gạch khi chênh giá bán thường trực (standing) với khách chưa đăng nhập; Mini giữ chính sách gạch cũ và gói Mini đã sát trần nên chưa thêm prop."
+        "reason": "Web đánh dấu giá gạch thường trực (standing) để quy tắc hiện hay ẩn nằm ở một hàm (useShowStrikePrice); Mini luôn gạch và gói Mini đã sát trần nên chưa thêm prop."
       },
       "screens": [
         "/",
