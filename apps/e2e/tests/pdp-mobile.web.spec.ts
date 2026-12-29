@@ -27,9 +27,12 @@ test.describe('Web khách: trang sản phẩm khổ điện thoại giống Mini
 
     const family = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily);
     const bodyFamily = await family('body');
+    // Khung chờ của khối đánh giá có cùng id tiêu đề và bị thay khi khối thật về: chờ khối thật rồi mới đọc kiểu chữ.
+    const empty = page.getByText('Chưa có đánh giá', { exact: true });
+    await expect(empty).toBeVisible();
     const reviewsTitle = page.locator('#danh-gia-title');
     await expect(reviewsTitle).toBeVisible();
-    expect(await reviewsTitle.evaluate((el) => getComputedStyle(el).fontFamily)).toBe(bodyFamily);
+    await expect(reviewsTitle).toHaveCSS('font-family', bodyFamily);
 
     const minus = page.getByRole('button', { name: 'Giảm số lượng' });
     const plus = page.getByRole('button', { name: 'Tăng số lượng' });
@@ -42,8 +45,6 @@ test.describe('Web khách: trang sản phẩm khổ điện thoại giống Mini
     expect(await minus.evaluate((el) => getComputedStyle(el.parentElement!).borderTopWidth)).toBe('0px');
 
     // Chưa có đánh giá: khối chỉ một dòng như Mini App, không hình minh hoạ, không lời mời.
-    const empty = page.getByText('Chưa có đánh giá', { exact: true });
-    await expect(empty).toBeVisible();
     await expect(page.getByText('Hãy là người đầu tiên chia sẻ trải nghiệm.')).toHaveCount(0);
     expect((await page.locator('#danh-gia').boundingBox())!.height).toBeLessThan(140);
 
