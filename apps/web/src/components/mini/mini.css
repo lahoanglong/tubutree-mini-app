@@ -71,10 +71,6 @@
   transform: scale(0.985);
   transition-duration: var(--p-dur-press);
 }
-/* Đang bôi đen chữ trong thẻ thì không phải nhấn thẻ. */
-.tubu-press-card:has(.tubu-copy-text:active) {
-  transform: none;
-}
 
 /* Tim yêu thích nảy khi chuyển sang "đã thích" (PL-14), như Mini App. */
 @keyframes tubu-heart-pop {

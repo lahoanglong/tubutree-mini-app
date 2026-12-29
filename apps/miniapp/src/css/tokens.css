@@ -186,10 +186,6 @@ html[data-sticky-bar] [data-bottom-nav] {
   transform: scale(0.985);
   transition-duration: var(--p-dur-press);
 }
-/* Đang bôi đen chữ trong thẻ thì không phải nhấn thẻ. */
-.tubu-press-card:has(.tubu-copy-text:active) {
-  transform: none;
-}
 
 /* ── Tab đang chọn của thanh dưới: icon nảy .88 → 1 (đã chuyển tab). Giảm chuyển động: quy tắc chung cuối file đưa về tức thì. ── */
 @keyframes tubu-tab-pop {

@@ -83,7 +83,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   const tapCard = Boolean(wholeTap && showPrimary && ticket && !onDetail);
   // Mã đổi quà dài tới 23 ký tự, phải xuống dòng trong cột chữ: tràn ngang thì nó chui xuống dưới nút, khách đọc và chép thiếu.
   const copyable: CSSProperties | null = tapCard ? { whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'text' } : null;
-  const selecting = useRef(false);
+  const press = useRef<{ x: number; y: number; selecting: boolean } | null>(null);
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
     <span data-testid="voucher-code" className={tapCard ? 'tubu-copy-text' : undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
@@ -185,11 +185,13 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   );
 
   const hasSelection = () => window.getSelection()?.isCollapsed === false;
-  // Khung phiếu tự nghe cú bấm thay vì phủ nút lên chữ: chữ quanh mã vẫn là chữ thường nên kéo chọn quá tay không dính chữ của nút. Đang chọn chữ lúc nhấn (bấm để bỏ chọn)
-  // hoặc lúc thả (vừa kéo chọn xong) thì không phải bấm phiếu. Bàn phím và trình đọc màn hình dùng nút thật.
+  // Khung phiếu tự nghe cú bấm thay vì phủ nút lên chữ: chữ quanh mã vẫn là chữ thường nên kéo chọn quá tay không dính chữ của nút. Con trỏ đi quá 8px là kéo; đang chọn chữ
+  // lúc nhấn thì cú bấm chỉ để bỏ chọn. Phiếu không co khi nhấn như thẻ khác: chữ xê dịch dưới con trỏ thì Chrome không cho kéo chọn. Bàn phím và trình đọc màn hình dùng nút thật.
   const onCardClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (blocked || selecting.current || hasSelection() || (e.target as Element).closest('button, .tubu-copy-text')) return;
-    primary?.onClick();
+    const p = press.current;
+    if ((e.target as Element).closest('button, .tubu-copy-text') || (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8)) return;
+    if (p?.selecting) window.getSelection()?.removeAllRanges();
+    else if (!blocked && !hasSelection()) primary?.onClick();
   };
   const primaryNode = showPrimary && (
     <button
@@ -235,10 +237,9 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       <div
         role="group"
         aria-label={label}
-        className={tapCard && !blocked ? 'tubu-press-card' : undefined}
-        onPointerDown={tapCard ? () => { selecting.current = hasSelection(); } : undefined}
+        onPointerDown={tapCard ? (e) => { press.current = { x: e.clientX, y: e.clientY, selecting: hasSelection() }; } : undefined}
         onClick={tapCard ? onCardClick : undefined}
-        style={{ display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
+        style={{ cursor: tapCard && !blocked ? 'pointer' : undefined, display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
       >
         <div
           data-testid="voucher-stub"
