@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { copyText } from '@/lib/copy-text';
 
@@ -10,13 +10,15 @@ import { copyText } from '@/lib/copy-text';
  */
 export function CopyButton({ text, label = 'Sao chép', onResult }: { text: string; label?: string; onResult?: (ok: boolean) => void }) {
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
 
   const handleCopy = async () => {
     const ok = await copyText(text);
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+    if (ok) setCopied(true);
     onResult?.(ok);
   };
 

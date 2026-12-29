@@ -85,6 +85,11 @@ export default function LoyaltyPage() {
   // Thẻ thành viên chỉ tải khi khách mở thẻ: bớt một lần gọi mỗi lần vào trang.
   const memberCardQ = useQuery({ queryKey: ['loyalty-member-card'], queryFn: getMemberCard, enabled: authed && showMemberCard });
   const [copiedCode, setCopiedCode] = useState(false);
+  useEffect(() => {
+    if (!copiedCode) return;
+    const t = setTimeout(() => setCopiedCode(false), 2000);
+    return () => clearTimeout(t);
+  }, [copiedCode]);
   const copyMemberCode = async () => {
     const code = memberCardQ.data?.memberCode;
     if (!code) return;
@@ -96,7 +101,6 @@ export default function LoyaltyPage() {
     }
     setCopiedCode(true);
     openSnackbar({ text: 'Đã sao chép mã thành viên', type: 'success' });
-    setTimeout(() => setCopiedCode(false), 2000);
   };
 
   const data = loyaltyQ.data;

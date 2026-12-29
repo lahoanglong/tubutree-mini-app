@@ -626,6 +626,22 @@ describe('LoyaltyPage — thẻ thành viên số', () => {
     expect(screen.getByText('Đã chép')).toBeInTheDocument();
   });
 
+  it('rời trang khi nút còn "Đã chép": hẹn giờ 2 giây được huỷ', async () => {
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    const { unmount } = renderPage();
+    fireEvent.click(await screen.findByText('Thẻ thành viên số (mã QR)'));
+    set.mockClear();
+    fireEvent.click(await screen.findByText('Chép'));
+    await screen.findByText('Đã chép');
+    const at = set.mock.calls.findIndex((c) => c[1] === 2000);
+    expect(at).toBeGreaterThanOrEqual(0);
+    unmount();
+    expect(clear).toHaveBeenCalledWith(set.mock.results[at]!.value);
+    set.mockRestore();
+    clear.mockRestore();
+  });
+
   it('chép không được: báo lỗi, KHÔNG báo "Đã sao chép"', async () => {
     mocks.copyText.mockResolvedValue(false);
     await openCard();

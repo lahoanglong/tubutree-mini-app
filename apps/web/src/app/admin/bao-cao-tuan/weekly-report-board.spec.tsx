@@ -146,6 +146,21 @@ describe('WeeklyReportBoard', () => {
     expect(button(c, 'Đã chép')).toBeTruthy();
   });
 
+  it('rời trang khi nút còn "Đã chép": hẹn giờ 2 giây được huỷ', async () => {
+    vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    const c = await mount();
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const clear = vi.spyOn(globalThis, 'clearTimeout');
+    click(button(c, 'Chép tóm tắt'));
+    await flush();
+    const at = set.mock.calls.findIndex((call) => call[1] === 2000);
+    expect(at).toBeGreaterThanOrEqual(0);
+    mounted.pop()!.unmount();
+    expect(clear).toHaveBeenCalledWith(set.mock.results[at]!.value);
+    set.mockRestore();
+    clear.mockRestore();
+  });
+
   it('trình duyệt chặn chép: không báo đã chép, hiện đoạn chữ để chép tay', async () => {
     vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('chặn')) } });
     const c = await mount();

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { WeeklyGrowthDTO, WeeklyGrowthMetric } from '@tubutree/shared-types';
 import { getWeeklyGrowth } from '@/lib/admin-client';
@@ -51,10 +51,14 @@ function Row({ label, value, sub }: { label: string; value: string; sub?: string
 function CopySummary({ data }: { data: WeeklyGrowthDTO }) {
   const [state, setState] = useState<'idle' | 'copied' | 'blocked'>('idle');
   const text = weeklySummary(data);
+  useEffect(() => {
+    if (state !== 'copied') return;
+    const t = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(t);
+  }, [state]);
   const copy = async () => {
     const ok = await copyText(text);
     setState(ok ? 'copied' : 'blocked');
-    if (ok) setTimeout(() => setState('idle'), 2000);
   };
   return (
     <>
