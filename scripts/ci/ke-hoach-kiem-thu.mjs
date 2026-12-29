@@ -14,7 +14,7 @@ export const FULL_MARK_STEP = 'Dấu xanh đủ trên đúng SHA';
 export const unitJobName = (name) => `Test (${name})`;
 export const e2eJobName = (name) => `Playwright E2E Tests / test (${name})`;
 
-// Số mảnh tính theo trần 20 job cùng lúc: 16 e2e + 2 Test + kiểm nhanh + build mở ngay. Tệp nào vào mảnh nào do chia-e2e.mjs quyết theo thời gian đo.
+// Số mảnh tính theo trần 20 job cùng lúc: 16 e2e + 3 Test + kiểm nhanh mở ngay; build chờ kiểm nhanh. Tệp nào vào mảnh nào do chia-e2e.mjs quyết theo thời gian đo.
 const shards = (split, n) => Array.from({ length: n }, (_, i) => ({ name: `${split} ${i + 1}/${n}`, split, zones: '', chia: `${i + 1}/${n}`, args: '' }));
 const dbJob = (name, specs) => ({ name, split: 'db', zones: '', chia: '', args: specs.map((s) => `/${s}\\.web\\.spec\\.ts$`).join(' ') });
 const E2E_WEB = [
@@ -28,7 +28,7 @@ const E2E_WEB = [
 ];
 const E2E_MINI = shards('mini', 6);
 
-const UNIT_SHARDS = 2;
+const UNIT_SHARDS = 3;
 // Mỗi mảnh chạy --shard trên cả bốn gói lớn; các gói chỉ có vài tệp chạy trọn ở mảnh đầu.
 const UNIT = Array.from({ length: UNIT_SHARDS }, (_, i) => ({ name: `${i + 1}/${UNIT_SHARDS}`, small: i === 0 }));
 

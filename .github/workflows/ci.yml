@@ -149,8 +149,9 @@ jobs:
 
   build:
     name: Build và ngân sách gói
-    needs: plan
-    if: fromJSON(needs.plan.outputs.plan).jobs.build
+    # Chờ kiểm nhanh để nhường máy cho 3 mảnh Test (trần 20 job). !cancelled(): kiểm nhanh đỏ thì build vẫn chạy.
+    needs: [plan, quick]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.build }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -213,7 +214,7 @@ jobs:
 
   race:
     name: Race suite
-    # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 16 e2e, 2 mảnh Test, build và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
+    # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 16 e2e, 3 mảnh Test và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
     # Chờ build (vài phút) để e2e nhận máy trước; chờ Test thì race xong quá trễ. !cancelled(): build đỏ thì race vẫn chạy.
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.race }}

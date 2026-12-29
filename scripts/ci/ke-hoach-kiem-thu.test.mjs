@@ -21,7 +21,7 @@ function assertFull(p, why) {
   assert.equal(p.mode, 'full', why);
   assert.deepEqual(p.jobs, ALL_JOBS);
   assert.equal(p.e2e.length, 16);
-  assert.equal(p.unit.length, 2);
+  assert.equal(p.unit.length, 3);
   assert.deepEqual(p.docker, ['api', 'web', 'zalo-bridge']);
   assert.ok(p.web && p.mini);
 }
@@ -250,11 +250,11 @@ test('lệnh tong-ket: xanh khi đủ mảnh; đỏ khi bỏ, đỏ, huỷ một
     // Kết quả gộp của ma trận vẫn success: chỉ phép đối chiếu từng mảnh bắt được.
     const missing = await run(p, needsFor(p), shardJobs(p).slice(1));
     assert.equal(missing.code, 1);
-    assert.match(missing.stdout, /Test \(1\/2\): có 0 job/);
+    assert.match(missing.stdout, /Test \(1\/3\): có 0 job/);
     for (const conclusion of ['failure', 'cancelled']) {
-      const res = await run(p, needsFor(p, { unit: { result: conclusion } }), shardJobs(p, { '2/2': { conclusion } }));
+      const res = await run(p, needsFor(p, { unit: { result: conclusion } }), shardJobs(p, { '2/3': { conclusion } }));
       assert.equal(res.code, 1);
-      assert.ok(res.stdout.includes(`Test (2/2): ${conclusion}`));
+      assert.ok(res.stdout.includes(`Test (2/3): ${conclusion}`));
     }
     assert.equal((await run(p, needsFor(p), null)).code, 1, 'API lỗi');
     assert.equal((await run(p, needsFor(p, { e2e: { result: 'skipped' } }), shardJobs(p))).code, 1);
@@ -303,8 +303,9 @@ test('hai lệnh test của CI bù nhau: gói nhỏ loại đúng các gói mà 
 test('lượt đủ không mở quá 20 job cùng lúc', () => {
   const p = makePlan({ event: 'schedule' });
   const ci = workflow('ci.yml');
-  // e2e, Test, kiểm nhanh và build mở ngay; race chờ build, docker chờ kiểm nhanh và build.
-  assert.ok(p.e2e.length + p.unit.length + 2 <= 20);
+  // e2e, Test và kiểm nhanh mở ngay; build chờ kiểm nhanh, race chờ build, docker chờ kiểm nhanh và build.
+  assert.ok(p.e2e.length + p.unit.length + 1 <= 20);
+  assert.match(ci, /\n {2}build:\n(?: {4}.*\n)*? {4}needs: \[plan, quick\]\n(?: {4}.*\n)*? {4}if: \$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && fromJSON\(needs\.plan\.outputs\.plan\)\.jobs\.build \}\}\n/);
   assert.match(ci, /\n {2}race:\n(?: {4}.*\n)*? {4}needs: \[plan, build\]\n/);
   assert.match(ci, /\n {2}docker:\n(?: {4}.*\n)*? {4}needs: \[plan, quick, build\]\n/);
   assert.match(workflow('docker-build.yml'), /\n {6}max-parallel: 2\n/);
