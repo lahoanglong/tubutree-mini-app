@@ -1,0 +1,74 @@
+name: Ảnh chuyến w (nháp)
+on:
+  push:
+    branches: [chore/tubu-anh-w-29-12]
+permissions:
+  contents: read
+jobs:
+  anh:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ten: truoc, ref: 11a281a38e589854c7b4e9823634a49597495195 }
+          - { ten: sau, ref: release/tubu-29-12-w }
+    name: ảnh ${{ matrix.ten }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: kich-ban
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ matrix.ref }}
+        path: ma
+    - run: cp kich-ban/apps/e2e/tests/zz-anh-w.web.spec.ts ma/apps/e2e/tests/ && git -C ma rev-parse HEAD
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: ma/.nvmrc
+    - run: pnpm install
+      working-directory: ma
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+      working-directory: ma
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+      working-directory: ma
+    - name: Env API tạm
+      working-directory: ma
+      run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - name: Dữ liệu mẫu
+      working-directory: ma/apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+      run: |
+        pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => { if (!ok) process.exit(1); })"
+        pnpm exec tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) process.exit(1); })"
+    - run: pnpm build --filter='!@tubutree/web'
+      working-directory: ma
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - name: Chụp
+      working-directory: ma
+      run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-w --project="Web Customer" --no-deps --workers=2 --retries=1 --reporter=line
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        E2E_WEB_PROD: '1'
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: anh-${{ matrix.ten }}
+        path: ma/apps/anh/
+        retention-days: 3
