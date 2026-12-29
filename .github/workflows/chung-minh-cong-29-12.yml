@@ -1,0 +1,101 @@
+name: Chứng minh cổng kiểm (nháp)
+# Nhánh nháp, không gộp. `nhanh`: cổng còn dấu chờ trên nhánh cổng, phải xanh. `dang-chay`: cổng đã bỏ dấu chờ trên bản đang chạy, phải đỏ.
+on:
+  push:
+    branches: [test/tubu-chung-minh-do-29-12]
+permissions:
+  contents: read
+env:
+  DANG_CHAY: 6b0f86e61a
+  TEP_CONG: >-
+    apps/api/src/modules/integrations/pancake/pancake-shop-money.spec.ts
+    apps/api/test/fakes/pancake-shop.fake.ts
+    apps/web/src/app/admin/thieu-quyen.spec.tsx
+    apps/e2e/tests/duong-mua-hang.web.spec.ts
+    apps/e2e/tests/chu-dai-khong-tran.web.spec.ts
+    apps/e2e/tests/support/cua-hang-gia.ts
+    apps/e2e/tests/support/du-lieu-dai.ts
+jobs:
+  trinh-duyet:
+    name: trình duyệt (${{ matrix.nhan }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        nhan: [nhanh, dang-chay]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Lấy bản đang chạy, giữ bộ cổng, bỏ dấu chờ
+      if: matrix.nhan == 'dang-chay'
+      run: |
+        git checkout -q $DANG_CHAY
+        git checkout -q ${{ github.sha }} -- $TEP_CONG bo-dau-cho.ts
+        mkdir -p apps/web/src/test-utils && cp bo-dau-cho.ts apps/web/src/test-utils/cho-ban-sua.ts
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+    - name: Env API tạm
+      run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+    - run: |
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - run: pnpm build --filter='!@tubutree/web' --filter='!@tubutree/miniapp'
+    - name: Chạy hai cổng trình duyệt
+      run: pnpm --filter @tubutree/e2e exec playwright test duong-mua-hang chu-dai-khong-tran --project="Web Customer" --project="Web Customer Mobile" --no-deps --workers=2 --retries=0 --reporter=list
+      env:
+        E2E_SCOPE: web
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        E2E_WEB_PROD: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: ket-qua-${{ matrix.nhan }}
+        path: apps/e2e/test-results/
+        retention-days: 7
+  tien-pancake:
+    name: tiền Pancake (${{ matrix.nhan }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { nhan: dang-chay, ref: 6b0f86e61a }
+        - { nhan: ban-sua, ref: origin/fix/tubu-giam-gia-sang-pancake-29-12 }
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - run: |
+        git checkout -q ${{ matrix.ref }}
+        git log --oneline -1
+        git checkout -q ${{ github.sha }} -- $TEP_CONG bo-dau-cho.ts
+        cp bo-dau-cho.ts apps/api/test/fakes/cho-ban-sua.ts
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/shared-types build && pnpm --filter @tubutree/api exec prisma generate
+    - run: pnpm --filter @tubutree/api exec jest src/modules/integrations/pancake/pancake-shop-money.spec.ts
