@@ -13,9 +13,16 @@ const GUEST_KEY = 'tubu_guest_checkout_selection';
 
 export type RememberedSelection = string[] | null;
 
-export const rememberCheckoutSelection = (itemIds: RememberedSelection): void => remember(KEY, itemIds);
+/** Lựa chọn ở giỏ tài khoản là lựa chọn mới nhất: lựa chọn của giỏ khách còn sót hết hiệu lực. */
+export const rememberCheckoutSelection = (itemIds: RememberedSelection): void => {
+  remember(KEY, itemIds);
+  clear(GUEST_KEY);
+};
 export const recallCheckoutSelection = (): RememberedSelection | undefined => recall(KEY);
-export const clearCheckoutSelection = (): void => clear(KEY);
+export const clearCheckoutSelection = (): void => {
+  clear(KEY);
+  clear(GUEST_KEY);
+};
 
 export const PICK_ONE = 'Chọn ít nhất một sản phẩm để thanh toán.';
 
