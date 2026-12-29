@@ -23,7 +23,7 @@ Trên trang quản lý Mini App `2070857098114207963`, mục Thanh toán / Check
 
 ## 3. Lên bản (Coordinator, sau khi chủ đồng ý)
 
-1. Sao lưu DB, migration, API, rồi web. Thiếu khoá thì chưa lên API: Mini App sẽ không đặt được đơn có tiền.
+1. Chuyến y `96193074` phải đang chạy. Sao lưu DB, 2 migration (tên ở mục 7), API, rồi web. Thiếu khoá thì chưa lên API: Mini App sẽ không đặt được đơn có tiền.
 2. Chủ đọc xong thì nhập sáu chính sách đã sửa vào Cấu hình: `legal.thanh-toan`, `legal.dieu-khoan`, `legal.van-chuyen`, `legal.doi-tra`, `legal.dieu-kien-cung-cap`, `legal.bao-mat`.
 3. Kiểm cổng theo mục 4 của zalo-checkout-pro-activation.md. Go-live check `env.zalo.checkout` phải PASS.
 
@@ -47,6 +47,8 @@ Trên trang quản lý Mini App `2070857098114207963`, mục Thanh toán / Check
 2. **Chủ** đọc lại, chấp nhận điều khoản nếu trang hỏi, bấm gửi duyệt.
 
 ## 7. Lùi bản
+
+Bản lùi là chuyến y `96193074393e679e71634705eb12b7143cf13249`, bản chạy ngay trước chuyến này. So với y có 2 migration: `20261223200000_zalo_checkout_cod` và `20261224150000_payment_templates_neutral_copy`. Bản y chạy được trên cả hai nên khi lùi thì giữ nguyên. Không lùi thẳng về x.
 
 API cũ coi đơn COD chưa xác nhận là đơn COD thường: đẩy sang kho, kho có thể giao đơn khách đã bỏ dở. Nó cũng không nhận báo từ Zalo và không tự huỷ loại đơn này. Làm đúng thứ tự:
 
