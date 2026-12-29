@@ -46,11 +46,11 @@ export async function tranKhung(page: Page): Promise<string[]> {
       if (!text || !el || el.closest('script, style, noscript, .sr-only, [hidden], [inert]')) continue;
       const range = document.createRange();
       range.selectNodeContents(walker.currentNode);
-      check(el, range.getBoundingClientRect(), `chữ "${text}"`);
+      check(el, range.getBoundingClientRect(), `chữ [${text}]`);
     }
     for (const b of document.querySelectorAll('button, a[href], input, select, textarea')) {
       if (b.closest('.sr-only, [hidden], [inert]')) continue;
-      check(b, b.getBoundingClientRect(), `nút "${short(b.getAttribute('aria-label') ?? b.textContent ?? b.tagName)}"`);
+      check(b, b.getBoundingClientRect(), `nút [${short(b.getAttribute('aria-label') ?? b.textContent ?? b.tagName)}]`);
     }
     return [...new Set(out)];
   });

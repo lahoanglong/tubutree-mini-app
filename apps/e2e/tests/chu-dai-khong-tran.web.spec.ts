@@ -47,7 +47,7 @@ test('thanh toán: mã dài không đẩy nút Đổi mã ra khỏi khung', asyn
   await page.goto('/thanh-toan');
   await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(TEN_MON_DAI).locator('visible=true').first()).toBeVisible();
-  await expectInside(page, mobile() ? null : { branch: 'fix/tubu-mua-ngay-tach-don-29-12', known: /"(?:-1\.250\.000đ"|Đổi mã"|Bỏ mã giảm giá )/ });
+  await expectInside(page, mobile() ? null : { branch: 'fix/tubu-mua-ngay-tach-don-29-12', known: /\[(?:-1\.250\.000đ\]|Đổi mã\]|Bỏ mã giảm giá )/ });
 });
 
 test('chi tiết đơn: mã dài không đẩy số tiền ra khỏi khung', async ({ page, api }) => {
@@ -68,5 +68,5 @@ test('chi tiết đơn: mã dài không đẩy số tiền ra khỏi khung', asy
   await mockOrderWorld(api, page, 'web', { ...base, world: () => ({ ...world, order }) }, now);
   await page.goto(`/tai-khoan/don-hang/${order.code}`);
   await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
-  await expectInside(page, { branch: 'fix/tubu-gop-y-dot-2-29-12', known: /"-1\.250\.000đ"/ });
+  await expectInside(page, { branch: 'fix/tubu-gop-y-dot-2-29-12', known: /\[-1\.250\.000đ\]/ });
 });
