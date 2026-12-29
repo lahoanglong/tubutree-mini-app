@@ -303,6 +303,36 @@ describe('VoucherTicket (web)', () => {
     expect(q('voucher-code')!.style.position).toBe('');
   });
 
+  it('wholeTap: mã dài xuống dòng trong cột chữ, không tràn lên nút', () => {
+    mount(<VoucherTicket voucher={view({ state: 'saved', code: 'REWARD-FRESHIP-ABCDEFGH' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick: vi.fn() }} />);
+    for (let el = q('voucher-code')!; el !== q('voucher-foot'); el = el.parentElement!) expect(el.style.whiteSpace).not.toBe('nowrap');
+    expect(q('voucher-code')!.style.overflowWrap).toBe('anywhere');
+  });
+
+  it('wholeTap: đang bôi đen mã thì bấm ra phần khác của phiếu chỉ bỏ chọn; bấm đúng nút hoặc dùng bàn phím vẫn Dùng ngay', () => {
+    const onClick = vi.fn();
+    mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    const btn = buttons()[0]!;
+    btn.getBoundingClientRect = () => ({ left: 200, right: 280, top: 30, bottom: 66, x: 200, y: 30, width: 80, height: 36, toJSON: () => null });
+    const tap = (x: number, y: number, detail = 1) => {
+      q('voucher-cover')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      q('voucher-cover')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail, clientX: x, clientY: y }));
+    };
+    const select = () => getSelection()!.selectAllChildren(q('voucher-code')!);
+    select();
+    tap(20, 40);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(getSelection()!.isCollapsed).toBe(true);
+    tap(20, 40);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    select();
+    tap(240, 48);
+    expect(onClick).toHaveBeenCalledTimes(2);
+    select();
+    tap(0, 0, 0);
+    expect(onClick).toHaveBeenCalledTimes(3);
+  });
+
   it('cuống ba loại đúng biến màu, đã dùng cuống xám, icon aria-hidden', () => {
     const want: Record<string, string> = { discount: 'var(--color-voucher-stub-bg)', freeship: 'var(--color-voucher-ship-bg)', shop: 'var(--color-voucher-shop-stub-bg)' };
     for (const kind of ['discount', 'freeship', 'shop'] as const) {
