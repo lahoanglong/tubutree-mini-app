@@ -82,7 +82,9 @@ test.describe('Nhiệm vụ tuần (Mini App)', () => {
   }
 
   test('lượt quét hợp lệ trong tuần: ô Quét đơn sàn thành nhãn đã xong, không còn là nút', async ({ page, api }) => {
-    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    const now = new Date();
+    await page.clock.setFixedTime(now);
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: now.toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
     await page.goto('/game');
 
     const scan = page.getByTestId('weekly-eco-scan');

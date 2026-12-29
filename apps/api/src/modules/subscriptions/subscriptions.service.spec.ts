@@ -510,6 +510,7 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
     const tomorrowVn = () => new Date(`${vnDateKey(new Date(Date.now() + 864e5))}T00:00:00+07:00`);
     const retryWrite = (updateMany: jest.Mock) =>
       updateMany.mock.calls.find(([a]) => a.data && 'retryCount' in a.data && a.data.nextRunAt)?.[0];
+    beforeEach(pinClock);
 
     it('hết hàng lần đầu → hẹn thử lại 0h ngày mai (giờ VN) thay vì bỏ cả chu kỳ, retryCount +1', async () => {
       pinClock();

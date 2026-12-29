@@ -9,14 +9,17 @@ import { describe, expect, it } from 'vitest';
  * (vd `fmt(EVENT('e1').endAt)` với EVENT() gọi Date.now()). Chỉ bắt đúng dạng đó; cộng trừ khoảng giờ thuần thì không.
  * Sửa: lập dữ liệu một lần, hoặc khoá giờ bằng vi.setSystemTime / jest.useFakeTimers({ now }). Trường hợp đúng là vô hại
  * thì ghi `// clock-guard-ignore: <lý do>` ở dòng đó hoặc dòng ngay trên.
- * Không bắt được: hằng cấp mô-đun lập từ giờ máy rồi để mã sản phẩm so với "hôm nay".
+ * Không bắt được: hằng cấp mô-đun lập từ giờ máy rồi để mã sản phẩm so với "hôm nay"; hai lần đọc giờ máy không nằm trong
+ * câu mong đợi; và mọi bài trong một tệp đã khoá giờ ở đâu đó (chỉ cần một chỗ khoá là cả tệp được bỏ qua).
  */
-const CALENDAR = /^(toLocaleDateString|toDateString|getDate|getDay|getMonth|vnDay|vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|todayIso|vnTodayKey|fmtDate|formatDate)$/;
+const CALENDAR = /^(toLocaleDateString|toDateString|getDate|getDay|getMonth|getUTCDate|getUTCMonth|vnDay|vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|startOfVnMonth|todayIso|vnTodayKey|fmtDate|formatDate|formatVnDate)$/;
+// Gọi không tham số là các hàm này tự đọc giờ máy.
+const CLOCK_HELPER = /^(vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|startOfVnMonth|todayIso|vnTodayKey)$/;
 const EXPECTATION = /^(expect|toBe|toEqual|toStrictEqual|toContain|toMatchObject|toHaveBeenCalledWith|toHaveTextContent|(get|query|find)(All)?By\w+)$/;
 const PINNED = /setSystemTime|useFakeTimers\(\s*\{[^}]*\bnow\b|pinVnNoon\(/;
 
 export function findClockRereads(fileName: string, text: string): number[] {
-  if (PINNED.test(text) || !/Date\.now\(|new Date\(\)/.test(text)) return [];
+  if (PINNED.test(text) || !/Date\.now\(|new Date\(\)|(vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|startOfVnMonth|todayIso|vnTodayKey)\(\)/.test(text)) return [];
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const clockFns = new Set<string>();
   const calendarFns = new Set<string>();
@@ -27,7 +30,8 @@ export function findClockRereads(fileName: string, text: string): number[] {
     ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : '';
   const readsClock = (n: ts.Node) =>
     (ts.isNewExpression(n) && n.expression.getText() === 'Date' && !n.arguments?.length) ||
-    (ts.isCallExpression(n) && (n.expression.getText() === 'Date.now' || (ts.isIdentifier(n.expression) && clockFns.has(n.expression.text))));
+    (ts.isCallExpression(n) &&
+      (n.expression.getText() === 'Date.now' || (!n.arguments.length && CLOCK_HELPER.test(calleeName(n))) || (ts.isIdentifier(n.expression) && clockFns.has(n.expression.text))));
   const usesCalendar = (n: ts.Node) => ts.isCallExpression(n) && (CALENDAR.test(calleeName(n)) || calendarFns.has(calleeName(n)));
 
   const collect = (n: ts.Node) => {
@@ -80,6 +84,8 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');`;
   it('bắt dạng đã làm CI đỏ: factory đọc giờ máy được gọi lại trong câu mong đợi', () => {
     expect(findClockRereads('a.spec.tsx', `${factory}\nscreen.getByText(\`Kết thúc: \${fmt(EVENT().endAt)}\`);`)).toEqual([3]);
     expect(findClockRereads('a.spec.ts', 'expect(x).toBe(vnMonthKey(new Date()));')).toEqual([1]);
+    expect(findClockRereads('a.spec.ts', 'expect(x).toBe(vnDateKey());')).toEqual([1]);
+    expect(findClockRereads('a.spec.ts', 'expect(x).toBe(startOfVnDay().getTime() + 864e5);')).toEqual([1]);
   });
 
   it('không chặn: dữ liệu lập một lần, khoảng giờ thuần, giờ đã khoá, có lý do bỏ qua', () => {
@@ -94,5 +100,5 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');`;
     expect(files.length).toBeGreaterThan(1000);
     const bad = files.flatMap((f) => findClockRereads(f, readFileSync(f, 'utf8')).map((l) => `${relative(ROOT, f)}:${l}`));
     expect(bad).toEqual([]);
-  });
+  }, 30_000);
 });

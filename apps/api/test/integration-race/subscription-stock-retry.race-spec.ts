@@ -55,7 +55,10 @@ describe('Gói định kỳ: thử lại khi hết hàng và quét nhiều trang
     await moduleRef?.close();
   });
 
-  beforeEach(() => notify.mockClear());
+  beforeEach(() => {
+    notify.mockClear();
+    pinVnNoon();
+  });
   afterEach(() => jest.useRealTimers());
 
   const randomPhone = () => `09${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
@@ -88,8 +91,7 @@ describe('Gói định kỳ: thử lại khi hết hàng và quét nhiều trang
   }
 
   it('hết hàng → hẹn 0h ngày mai + retryCount 1, không đơn, báo khách một lần; có hàng lại thì ra đơn và reset bộ đếm', async () => {
-    pinVnNoon();
-    const v = await variation(0);
+    constv = await variation(0);
     const sub = await dueSubscription(v.id);
 
     await subs.processDue();
