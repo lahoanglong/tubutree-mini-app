@@ -872,6 +872,7 @@ Lệnh, chạy ở `/opt/tubutree`:
 - **RAM:** lúc thay một service cần thêm một container nữa. Script đòi 600 MB trống cho API, 450 MB cho web, 1.100 MB khi bật cửa; thiếu thì dừng với mã 3 trước khi làm gì. Mức xấu nhất theo `mem_limit` là 768 MB và 512 MB.
 - **Thời gian:** mỗi lần thay lâu thêm khoảng 40 giây, để kết nối cũ của Apache đóng hết rồi mới tắt bản cũ.
 - **Hai API cùng sống khoảng một phút:** cron chỉ chạy ở bản giữ lease (`CronLeaderService`), kết nối Postgres tối đa 40, trần 100. Hàng đợi BullMQ thì chia đều: API cũ có thể nhặt việc do API mới xếp. **Chuyến đổi định dạng việc trong hàng đợi** (ca thật: `zns-send` ở bản w402b, mục 7.2) phải chạy dep2 với `DUNG_API_TRUOC=1`.
+- **Thoát mã 5:** bản mới không trả trang và không chắc cửa đã trỏ về bản cũ; script giữ cả hai container. Chạy đúng lệnh nó in: `docker stop <bản mới> && bash tools/deploy/doi-ban.sh sua <api hoặc web>`.
 - **Mất SSH hoặc Ctrl-C:** script chạy tiếp tới khi xong hoặc tự lùi. Đọc `.doi-ban.log` ở gốc repo, rồi `kiem`. Bị giết hẳn (hết RAM, máy tắt): chạy `kiem`, nó in lệnh cần làm.
 - **Ngay sau `bat` chạy `bash tools/deploy/doi-ban.sh api` một lần** (không ngắt): container api dựng lúc `.env` chưa đổi, để vậy thì Compose coi nó là lệch cấu hình, `tools/ops/set-smtp.sh` từ chối chạy.
 - **`bat` bị giết đúng vài giây trao cổng** (hết RAM, máy tắt; mất SSH thì không sao): hai cổng không ai nghe cho tới khi có người chạy `bash tools/deploy/doi-ban.sh sua`, không được thì `tat`. Mở sẵn một cửa sổ SSH thứ hai khi chạy `bat`.

@@ -236,6 +236,12 @@ describe('tools/deploy/doi-ban.sh', () => {
     expect(r.out).toContain('docker stop web-9 && bash tools/deploy/doi-ban.sh sua web');
   }, 60_000);
 
+  it('chạy lại sau mã 5, cửa còn trỏ bản mới hỏng: không dọn bản cũ còn lành', () => {
+    const r = doiBan(['web'], { web: ['web-1', 'web-9'], dich: 'web-9', env: { FAKE_NO_PAGE: '1' } });
+    expect(r).toMatchObject({ status: 2, web: ['web-1', 'web-9'] });
+    expect(r.out).toContain('docker stop web-9 && bash tools/deploy/doi-ban.sh sua web');
+  }, 30_000);
+
   it('`sua web` chỉ sửa web, không vướng api đang hỏng; tên lạ thì từ chối', () => {
     expect(doiBan(['sua', 'web'], { dich: 'web-4' })).toMatchObject({ status: 0, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
     expect(doiBan(['sua', 'la'])).toMatchObject({ status: 2, calls: [] });

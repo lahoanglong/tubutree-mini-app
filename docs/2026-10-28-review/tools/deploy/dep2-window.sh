@@ -106,7 +106,8 @@ if [ "$CUA" = 1 ]; then
     # API cũ phải tắt trước (migration không tương thích, hoặc DUNG_API_TRUOC=1): thay thẳng rồi trỏ cửa về đúng container.
     $DC stop api </dev/null
     $DC up -d --no-build --no-deps api </dev/null 2>&1 | tail -2
-    bash tools/deploy/doi-ban.sh sua </dev/null
+    # Chỉ api: web cũ đang hỏng mà bị hỏi tới ở đây thì chuyến dừng trước khi thay chính nó.
+    bash tools/deploy/doi-ban.sh sua api </dev/null
   fi
 else $DC up -d --no-build --no-deps api </dev/null 2>&1 | tail -2; fi
 ok=0; HET=$(( $(date +%s) + 180 ))
