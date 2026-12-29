@@ -359,6 +359,15 @@ describe('Trang Giờ vàng (web): khách chưa đăng nhập', () => {
       expect(state.addToCart).not.toHaveBeenCalled();
     });
 
+    it('giỏ khách đang có món khác: chỉ món vừa Mua ngay đi thanh toán', async () => {
+      addGuestLine({ variationId: 'v-cu', slug: 'mon-cu', quantity: 1 });
+      const c = await mount();
+      click(named(c, 'Mua ngay Sản phẩm a'));
+      await flush(6);
+      expect(state.push.mock.calls).toEqual([['/thanh-toan']]);
+      expect(JSON.parse(sessionStorage.getItem('tubu_guest_checkout_selection') ?? 'null')).toEqual({ itemIds: ['v-a'] });
+    });
+
     it('chỉ bật giỏ khách: sang giỏ hàng', async () => {
       state.config = { ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: false };
       const c = await mount();

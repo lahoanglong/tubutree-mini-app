@@ -175,7 +175,9 @@ describe('GuestCheckout: đầu trang thấy món và tiền', () => {
     expect(body.lines).toEqual(THREE.map((r) => ({ variationId: r.id, quantity: r.qty })));
     expect(body.expectedTotal).toBe(538_000);
     expect(top(c).querySelectorAll('[data-testid="parcel-head"]')).toHaveLength(2);
-    expect(top(c).textContent).not.toContain('Lau sàn');
+    // Mỗi kiện hiện món đầu của nó; món gập nằm trong đúng kiện.
+    expect(top(c).textContent).toContain('Lau sàn');
+    expect(top(c).textContent).not.toContain('Nước giặt');
     expect(top(c).textContent).toContain('Tạm tính508.000đ');
   });
 });

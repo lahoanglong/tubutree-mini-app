@@ -43,8 +43,16 @@ import { useHydrated } from '@/lib/use-hydrated';
 import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
 import { FreeshipAddons, FreeshipAddonsPending } from './freeship-addons';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
+import { isFlowerProductSlug } from '@tubutree/app-core/flower-zone';
+import { zonesInCart } from '@tubutree/shared-types';
+import { ParcelHeader } from '@/components/cart/parcel-header';
+import { CheckMark, miniCheckbox, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
+import { rememberGuestSelection } from '@/lib/checkout-selection';
+import { fulfillerLabel, groupByFulfiller } from '@/lib/shipments';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
+const PICK_ONE = 'Chọn ít nhất một sản phẩm để thanh toán.';
 
 // Liên kết Refill cho khách mua chai lần đầu: chunk riêng dưới các dòng giỏ (cùng thành phần với giỏ tài khoản, không có gợi ý định kỳ vì cần đăng nhập).
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });
@@ -88,8 +96,8 @@ function FreeshipPending({ reached }: { reached: boolean }) {
 
 /**
  * Giỏ của khách chưa đăng nhập (cờ `web.guest_cart_enabled`): món, giá hiện tại lấy lại từ API công khai, số lượng, xoá, tạm tính và tiến độ
- * Miễn phí giao hàng. Không có mã giảm giá hay điểm (cần tài khoản), không chọn từng món: một nút chính "Đăng nhập để đặt hàng"; đăng nhập
- * xong giỏ khách tự chuyển vào giỏ tài khoản (`mergeGuestCartAfterLogin`).
+ * Miễn phí giao hàng. Không có mã giảm giá hay điểm (cần tài khoản). Đặt hàng không đăng nhập bật: chọn từng món như giỏ tài khoản. Tắt: một nút
+ * "Đăng nhập để đặt hàng", không có ô chọn vì đăng nhập chuyển cả giỏ khách vào giỏ tài khoản (`mergeGuestCartAfterLogin`).
  */
 /**
  * `gridClassName`: lưới của giỏ đã đăng nhập (page.tsx), để hai trạng thái của /gio-hang cùng bố cục. `paid`: đơn giá lần trước của các món vừa
@@ -104,14 +112,38 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   const flashReady = useFlashSalesReady();
   const spentFlash = useSpentFlash(flash, flashReady);
   const [denied, setDenied] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const view = guestCartView(lines, products, [...flash, ...spentFlash], denied);
+  const all = guestCartView(lines, products, [...flash, ...spentFlash], denied);
   const threshold = useFreeShipThreshold();
   // Đặt hàng không đăng nhập (web.guest_checkout_enabled): nút chính sang /thanh-toan; cờ tắt thì vẫn mời đăng nhập như cũ.
   const cfg = usePublicConfig();
   const guestCheckout = cfg.isLoaded && guestCheckoutOn(cfg);
   const ctaHref = guestCheckout ? '/thanh-toan' : LOGIN_TO_ORDER;
+  // Cấu hình chưa về cũng vẽ ô chọn để hàng "Chọn tất cả" không chen vào sau; về mà cờ tắt thì bỏ mọi lựa chọn vì đăng nhập chuyển cả giỏ.
+  const canPick = guestCheckout || cfg.isPending;
+  const [deselected, setDeselected] = useState<ReadonlySet<string>>(() => new Set());
+  const isPicked = (id: string) => !canPick || !deselected.has(id);
+  // Tiền, báo giá và tiến độ Miễn phí giao hàng theo phần ĐANG CHỌN, đúng số sẽ thanh toán.
+  const view = guestCartView(lines.filter((l) => isPicked(l.variationId)), products, [...flash, ...spentFlash], denied);
+  const pickable = all.rows.filter((r) => r.state === 'ok');
+  const allPicked = pickable.length > 0 && pickable.every((r) => isPicked(r.variationId));
+  const nonePicked = pickable.length > 0 && view.rows.every((r) => r.state !== 'ok' && r.state !== 'loading');
+  const toggle = (id: string) =>
+    setDeselected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const toggleAll = () => setDeselected(allPicked ? new Set(all.rows.map((r) => r.variationId)) : new Set());
+  const rememberPicked = () => {
+    if (!guestCheckout) return;
+    const partial = all.rows.some((r) => !isPicked(r.variationId));
+    rememberGuestSelection(partial && !nonePicked ? view.rows.map((r) => r.variationId) : null);
+  };
+  const groups = groupByFulfiller(all.rows.map((r): GuestCartRow & { flowerLine?: boolean } => (isFlowerProductSlug(r.slug) ? { ...r, flowerLine: true } : r)));
+  const cartHasZone = zonesInCart(groups.flatMap((g) => g.items)).length > 0;
+  const parcels = parcelSummary(groups.length);
   // Khách chưa đăng nhập: phí theo mức chung (không hạng, không ưu đãi đơn đầu), hỏi không kèm phiên. Có hàng gian hàng tự giao thì không ước tính.
-  const shipQ = useShippingEstimate(view.settled && !view.hasMerchant ? view.subtotal : null, { anonymous: true });
+  const shipQ = useShippingEstimate(view.settled && !view.hasMerchant && !nonePicked ? view.subtotal : null, { anonymous: true });
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
   // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
   const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
@@ -140,16 +172,16 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   const hydrated = useHydrated();
   const viewed = useRef(false);
   useEffect(() => {
-    if (!hydrated || viewed.current || !view.settled) return;
+    if (!hydrated || viewed.current || !all.settled) return;
     viewed.current = true;
-    trackPurchase('cart_viewed', { itemCount: Math.min(500, lines.length), subtotalBucket: subtotalBucket(view.subtotal) });
+    trackPurchase('cart_viewed', { itemCount: Math.min(500, lines.length), subtotalBucket: subtotalBucket(all.subtotal) });
     if (lines.length > 0) trackPurchase('login_wall_shown', { from: '/gio-hang' });
-  }, [hydrated, view.settled, view.subtotal, lines.length]);
+  }, [hydrated, all.settled, all.subtotal, lines.length]);
 
   const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
   const shapeNow: FreeshipShape = view.hasMerchant && freeshipBase <= 0 ? 'none' : freeshipBase >= cfg.freeshipThreshold ? 'reached' : 'short';
   const [shapeBefore] = useState(savedShape);
-  const shapeKnown = lines.length > 0 && view.settled && threshold !== null;
+  const shapeKnown = lines.length > 0 && view.rows.length === lines.length && view.settled && threshold !== null;
   useEffect(() => {
     if (shapeKnown) saveShape(shapeNow);
   }, [shapeKnown, shapeNow]);
@@ -190,6 +222,16 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   // Tải giá lỗi hẳn thì nói chưa tính được, dòng lỗi đã có nút Thử lại.
   const totalText = view.rows.some((r) => r.state === 'error') ? fillCopy('checkout.totalPending') : formatVnd(total);
   const totalValue = view.settled ? totalText : <Skeleton width={96} height="calc(var(--type-title-md-size) * var(--type-title-md-lh))" />;
+  const ctaButton = (className: string) =>
+    nonePicked ? (
+      <button type="button" disabled data-testid="guest-cart-login" className={className}>
+        {cta}
+      </button>
+    ) : (
+      <Link href={ctaHref} onClick={rememberPicked} data-testid="guest-cart-login" className={className}>
+        {cta}
+      </Link>
+    );
 
   return (
     <>
@@ -198,21 +240,24 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
           {/* Địa chỉ tính phí là địa chỉ khách nhập gần nhất ở /thanh-toan trên máy này: đổi ở đó (giỏ báo giá lại khi quay về). */}
           {/* Cấu hình chưa về: giữ chỗ 44px để dòng không chen vào đẩy danh sách khi cờ bật. Không còn dòng mua được (hết hàng, đã gỡ) thì không có
               báo giá nào để chờ: mời chọn địa chỉ thay vì khung chờ mãi. */}
-          {(guestCheckout || cfg.isPending) && (
-            <CartShipTo
-              view={
-                guestCheckout
-                  ? cartShipToView({ pending: shipTo === undefined && (!view.settled || buyLines.length > 0), area: shipTo })
-                  : { state: 'loading' }
-              }
-              href="/thanh-toan"
-            />
+          {canPick && (
+            // Dòng "Giao tới" và "Đổi địa chỉ" cũng mở trang thanh toán: phải mang theo lựa chọn, không thì trang đó tính cả giỏ hay lựa chọn cũ.
+            <div onClick={rememberPicked}>
+              <CartShipTo
+                view={
+                  guestCheckout
+                    ? cartShipToView({ pending: shipTo === undefined && (!view.settled || buyLines.length > 0), area: shipTo })
+                    : { state: 'loading' }
+                }
+                href="/thanh-toan"
+              />
+            </div>
           )}
           {/* Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất của máy ngoài TP.HCM: không có phí giao, nói rõ vì sao và mời đổi địa chỉ (không để giỏ im lặng mất dòng phí). */}
           {sq?.zoneHint && (
             <p data-testid="cart-zone-hint" role="status" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-caption text-warning-fg">
               {sq.zoneHint.message}{' '}
-              <Link href="/thanh-toan" className="font-medium underline">
+              <Link href="/thanh-toan" onClick={rememberPicked} className="font-medium underline">
                 Đổi địa chỉ
               </Link>
             </p>
@@ -224,9 +269,51 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
             </CartUnlockSlot>
           )}
           {freeshipPending && <FreeshipPending reached={shapeGuess === 'reached'} />}
-          <section aria-label="Sản phẩm trong giỏ" className="flex flex-col gap-2.5">
-            {view.rows.map((row) => (row.state === 'loading' ? <LineItemSkeleton key={row.variationId} /> : <GuestLine key={row.variationId} row={row} retry={products.get(row.slug)} paid={paid?.[row.variationId]} />))}
-          </section>
+          {(canPick || parcels) && (
+            <div className="mb-1 flex min-h-11 items-center gap-3 text-sm text-[color:var(--color-text-primary)] md:mb-2">
+              {canPick && (
+                <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <span className={miniCheckboxWrap}>
+                    <input
+                      type="checkbox"
+                      checked={allPicked}
+                      disabled={pickable.length === 0}
+                      onChange={toggleAll}
+                      aria-label="Chọn tất cả sản phẩm"
+                      className={miniCheckbox}
+                    />
+                    <CheckMark />
+                  </span>
+                  Chọn tất cả
+                </label>
+              )}
+              {parcels && (
+                <span data-testid="parcel-summary" className="ml-auto text-caption text-[color:var(--color-text-secondary)]">
+                  {parcels}
+                </span>
+              )}
+            </div>
+          )}
+          <div className="flex flex-col gap-4">
+            {groups.map((g) => (
+              <section key={g.key} aria-label={groups.length > 1 ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'} className="flex flex-col gap-2.5">
+                <ParcelHeader fulfiller={g.fulfiller} lines={g.items} groups={groups.length} cartHasZone={cartHasZone} />
+                {g.items.map((row) =>
+                  row.state === 'loading' ? (
+                    <LineItemSkeleton key={row.variationId} />
+                  ) : (
+                    <GuestLine
+                      key={row.variationId}
+                      row={row}
+                      retry={products.get(row.slug)}
+                      paid={paid?.[row.variationId]}
+                      pick={canPick ? { checked: row.state === 'ok' && isPicked(row.variationId), onToggle: () => toggle(row.variationId) } : undefined}
+                    />
+                  ),
+                )}
+              </section>
+            ))}
+          </div>
           <CartNudges lines={lines} />
         </div>
 
@@ -252,14 +339,14 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
             <span>{totalLabel}</span>
             <div className="tabular-nums">{totalValue}</div>
           </div>
-          <Link href={ctaHref} data-testid="guest-cart-login" className={`${ui.btnPrimary} w-full`}>
-            {cta}
-          </Link>
+          {nonePicked && <p className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{PICK_ONE}</p>}
+          {ctaButton(`${ui.btnPrimary} w-full`)}
         </div>
       </div>
 
       <StickyActionBar label="Đặt hàng" hideFrom="lg">
         <div className="md:mx-auto md:max-w-2xl">
+          {nonePicked && <p className="mb-1 text-caption text-[color:var(--color-text-secondary)]">{PICK_ONE}</p>}
           {ship && (
             <div className="mb-1 flex justify-between text-sm" data-ds="cart-ship-estimate">
               <span className="text-[var(--color-text-secondary)]">{ship.feeLabel}</span>
@@ -279,9 +366,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
                 </div>
               )}
             </div>
-            <Link href={ctaHref} data-testid="guest-cart-login" className={`${uiBar.primary} flex-[1_0_auto] whitespace-nowrap`}>
-              {cta}
-            </Link>
+            {ctaButton(`${uiBar.primary} flex-[1_0_auto] whitespace-nowrap`)}
           </div>
         </div>
       </StickyActionBar>
@@ -298,9 +383,19 @@ function SummaryOff({ testId, label, amount }: { testId: string; label: string; 
   );
 }
 
-// Dòng giỏ khách là thẻ dòng của design system (`ProductTile` biến thể `line`: ảnh 64px, tên là liên kết phủ cả thẻ, giá): không có trạng thái chọn món hay hoàn tác
-// như giỏ tài khoản. Nút xoá ở chỗ `action`; cảnh báo, Thử lại và bộ chọn số lượng ở `footer`, nổi trên lớp phủ của liên kết tên.
-function GuestLine({ row, retry, paid }: { row: GuestCartRow; retry: { status: string; refetch?: () => void } | undefined; paid: number | undefined }) {
+// Dòng giỏ khách là thẻ dòng của design system (`ProductTile` biến thể `line`: ảnh 64px, tên là liên kết phủ cả thẻ, giá): không có hoàn tác như giỏ tài khoản.
+// Ô chọn đứng ngoài thẻ vì cả thẻ là liên kết. Nút xoá ở chỗ `action`; cảnh báo, Thử lại và bộ chọn số lượng ở `footer`, nổi trên lớp phủ của liên kết tên.
+function GuestLine({
+  row,
+  retry,
+  paid,
+  pick,
+}: {
+  row: GuestCartRow;
+  retry: { status: string; refetch?: () => void } | undefined;
+  paid: number | undefined;
+  pick?: { checked: boolean; onToggle: () => void };
+}) {
   // Chưa tải được sản phẩm thì chưa biết tên: gọi trung tính, không gọi là ngừng bán kẻo khách xoá món vẫn đang bán.
   const name = row.productName ?? fillWebCopy(row.state === 'gone' ? 'guestCart.gone' : 'guestCart.itemFallback');
   const buyable = row.state === 'ok';
@@ -379,17 +474,34 @@ function GuestLine({ row, retry, paid }: { row: GuestCartRow; retry: { status: s
     </div>
   );
   return (
-    <div data-testid="cart-line" data-variation-id={row.variationId} data-state={row.state}>
-      <ProductTile
-        view={view}
-        variant="line"
-        href={href}
-        note={lineVariation ?? undefined}
-        hidePrice={row.unitPrice === null}
-        dimMedia={!buyable}
-        footer={footer}
-        action={<IconButton icon={Trash2} size="sm" label={fillWebCopy('guestCart.removeAria', { name })} onPress={() => removeGuestLine(row.variationId)} />}
-      />
+    <div data-testid="cart-line" data-variation-id={row.variationId} data-state={row.state} className="flex items-center gap-1">
+      {pick && (
+        <label className="relative -ml-1.5 flex h-11 w-9 flex-none cursor-pointer items-center justify-center">
+          <span className={miniCheckboxWrap}>
+            <input
+              type="checkbox"
+              checked={pick.checked}
+              disabled={!buyable}
+              onChange={pick.onToggle}
+              aria-label={`Chọn ${name} để thanh toán`}
+              className={miniCheckbox}
+            />
+            <CheckMark />
+          </span>
+        </label>
+      )}
+      <div className="min-w-0 flex-1">
+        <ProductTile
+          view={view}
+          variant="line"
+          href={href}
+          note={lineVariation ?? undefined}
+          hidePrice={row.unitPrice === null}
+          dimMedia={!buyable}
+          footer={footer}
+          action={<IconButton icon={Trash2} size="sm" label={fillWebCopy('guestCart.removeAria', { name })} onPress={() => removeGuestLine(row.variationId)} />}
+        />
+      </div>
     </div>
   );
 }

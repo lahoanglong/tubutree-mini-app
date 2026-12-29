@@ -240,6 +240,16 @@ describe('runGuestMerge', () => {
     expect(takeGuestMergeNote()).toEqual({ failedLines: 0, reduced: 1, kept: 0 });
   });
 
+  it('đang Mua ngay một món rồi mới đăng nhập: thanh toán của tài khoản cũng chỉ tính món đó', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: ['v2'] }));
+    m.getCart.mockResolvedValue({ items: [{ id: 'ci-1', variationId: 'v1', quantity: 1 }, { id: 'ci-2', variationId: 'v2', quantity: 1 }] });
+    await runGuestMerge(clientWith(null));
+    expect(JSON.parse(sessionStorage.getItem('tubu_checkout_selection') ?? 'null')).toEqual({ itemIds: ['ci-2'] });
+    expect(sessionStorage.getItem('tubu_guest_checkout_selection')).toBeNull();
+  });
+
   it('không có gì để gộp: null, không tải lại giỏ, không lời báo', async () => {
     const qc = clientWith(null);
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
