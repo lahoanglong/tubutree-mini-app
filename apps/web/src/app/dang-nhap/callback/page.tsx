@@ -86,7 +86,7 @@ function CallbackInner() {
       // Mọi kết quả về lại trang hồ sơ, ô xác minh đọc lời báo; không dùng màn "Đăng nhập lại" vì khách vẫn đang đăng nhập.
       const finish = (result: ZaloLinkResult, reason?: ZaloLoginFailReason) => {
         trackZaloLogin(result.kind === 'linked' ? 'ok' : 'error', { link: true, to: back, reason });
-        if (ownsPending) settleZaloAttempts();
+        if (ownsPending) settleZaloAttempts({ keep: result.kind !== 'linked' });
         if (result.kind !== 'linked') console.warn('[xac-minh-zalo] chưa gắn được Zalo', result);
         saveZaloLinkResult(result);
         router.replace(back);
@@ -103,7 +103,7 @@ function CallbackInner() {
     }
     const trackEnd = (step: 'ok' | 'error', reason?: ZaloLoginFailReason) => {
       trackZaloLogin(step, { link: false, to: peekReturnTo(), reason });
-      if (ownsPending) settleZaloAttempts();
+      if (ownsPending) settleZaloAttempts({ keep: step === 'error' });
     };
     const fail = (reason: ZaloLoginFailReason, message: string, detail?: unknown, transient = false) => {
       trackEnd('error', reason);

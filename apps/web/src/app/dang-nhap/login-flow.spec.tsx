@@ -377,6 +377,16 @@ describe('/dang-nhap/callback', () => {
     expect(byText(container, 'a', 'Đăng nhập lại')).toBeNull();
   });
 
+  it('PROD 29/12: Zalo báo -14023, khách lùi lại bấm Cho phép, mã về cùng state: lượt đó còn nguyên', async () => {
+    saveZaloAttempt({ state: 's1', verifier: 'v1', to: '/gio-hang', link: null });
+    mocks.search = new URLSearchParams({ state: 's1', error: '-14023', error_description: 'User not consent' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(pendingZaloLogin()).toBeNull();
+    expect(takeZaloAttempt('s1')).toMatchObject({ verifier: 'v1', to: '/gio-hang' });
+  });
+
   it('thiếu mã: báo thiếu mã bằng câu dễ hiểu', async () => {
     const { container } = mount(<CallbackPage />);
     await flush();

@@ -61,6 +61,13 @@ describe('SiteHeader', () => {
     expect(header).toContain('padding-top:env(safe-area-inset-top, 0px)');
   });
 
+  it('tài khoản email chưa có tên: hiện phần trước @, không hiện cả địa chỉ', () => {
+    mocks.auth = { user: { fullName: null, email: 'mai.tran@example.com' } as never, status: 'authenticated', initialized: true, sessionUnavailable: false };
+    const out = render();
+    expect(out).toContain('mai.tran');
+    expect(out).not.toContain('@example.com');
+  });
+
   it('không dẫn khách vào Kênh Đối Tác (/merchant) — C-025', () => {
     mocks.auth = { user: null, status: 'anonymous', initialized: true, sessionUnavailable: false };
     const out = render();

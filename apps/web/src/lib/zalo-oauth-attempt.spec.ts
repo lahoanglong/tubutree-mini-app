@@ -64,6 +64,14 @@ describe('lượt xin quyền Zalo', () => {
     expect(pendingZaloLogin()).toBeNull();
   });
 
+  it('Zalo báo lỗi rồi khách lùi lại bấm Cho phép: cùng state quay về vẫn đổi mã được, nhưng không còn là "lượt chưa về"', () => {
+    saveZaloAttempt({ ...base, state: 's1' });
+    settleZaloAttempts({ keep: true });
+    expect(pendingZaloLogin()).toBeNull();
+    expect(takeZaloAttempt('s1')).toMatchObject({ verifier: 'v', to: '/quay-qua' });
+    expect(takeZaloAttempt('s1')).toBeNull();
+  });
+
   it('localStorage bị chặn: dùng sessionStorage như trước', () => {
     const real = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {

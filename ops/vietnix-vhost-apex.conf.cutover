@@ -121,6 +121,16 @@
     RewriteRule ^/((?:wp-content|wp-includes)/.+)$ https://blog.tubutree.com/$1 [R=301,L]
     # ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+    # >>> TRANG CHỜ (ops/them-trang-cho.sh chép nguyên khối này vào vhost đang chạy; kiểm bằng ops/test-trang-cho.sh)
+    # Web ngừng vài giây mỗi lần lên bản. Thiếu khối này khách thấy "Internal Server Error" của Apache; người vừa được Zalo trả về /dang-nhap/callback
+    # thì hỏng luôn lần đăng nhập. Trang chờ tự tải lại đúng địa chỉ đang mở nên mã của Zalo còn nguyên.
+    # Phải đặt ở mức vhost: qua HTTP/2, lỗi 500 lúc container vừa tắt không đi qua <Location>. Chữ viết bằng mã thực thể vì Apache gửi trang này kèm iso-8859-1.
+    # ProxyErrorOverride để tắt: trang lỗi do chính Next trả vẫn giữ nguyên.
+    ErrorDocument 500 "<!doctype html><html lang=vi><meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=3><title>Tubu Tree</title><body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;font:16px/1.5 system-ui,sans-serif;color:#1c1917;background:#fafaf9'><main style='padding:24px'><h1 style='font-size:20px;margin:0 0 8px'>Tubu Tree &#273;ang c&#7853;p nh&#7853;t</h1><p style='margin:0'>Trang t&#7921; t&#7843;i l&#7841;i sau v&agrave;i gi&acirc;y, b&#7841;n kh&ocirc;ng c&#7847;n b&#7845;m g&igrave;.</p></main>"
+    ErrorDocument 502 "<!doctype html><html lang=vi><meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=3><title>Tubu Tree</title><body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;font:16px/1.5 system-ui,sans-serif;color:#1c1917;background:#fafaf9'><main style='padding:24px'><h1 style='font-size:20px;margin:0 0 8px'>Tubu Tree &#273;ang c&#7853;p nh&#7853;t</h1><p style='margin:0'>Trang t&#7921; t&#7843;i l&#7841;i sau v&agrave;i gi&acirc;y, b&#7841;n kh&ocirc;ng c&#7847;n b&#7845;m g&igrave;.</p></main>"
+    ErrorDocument 503 "<!doctype html><html lang=vi><meta name=viewport content='width=device-width,initial-scale=1'><meta http-equiv=refresh content=3><title>Tubu Tree</title><body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;font:16px/1.5 system-ui,sans-serif;color:#1c1917;background:#fafaf9'><main style='padding:24px'><h1 style='font-size:20px;margin:0 0 8px'>Tubu Tree &#273;ang c&#7853;p nh&#7853;t</h1><p style='margin:0'>Trang t&#7921; t&#7843;i l&#7841;i sau v&agrave;i gi&acirc;y, b&#7841;n kh&ocirc;ng c&#7847;n b&#7845;m g&igrave;.</p></main>"
+    # <<< TRANG CHỜ
+
     # Next standalone đóng kết nối rảnh sau KEEP_ALIVE_TIMEOUT=55000 ms; `ttl=30` bỏ kết nối rảnh trước mốc đó.
     ProxyPass / http://127.0.0.1:14000/ ttl=30
     ProxyPassReverse / http://127.0.0.1:14000/
