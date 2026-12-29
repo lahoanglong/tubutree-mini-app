@@ -54,6 +54,13 @@ export async function baMon(request: APIRequestContext): Promise<{ mua: Mon; cu:
   };
 }
 
+/** Bản sao của một món bịa với mã, tên, giá, tồn riêng. */
+export function bienThe(goc: Mon, key: string, name: string, price: number, stock = 20): Mon {
+  const d = goc.detail as { variations: object[] };
+  const variation = { ...d.variations[0], id: `var-${key}`, stock, retailPrice: price, salePrice: null };
+  return { variationId: `var-${key}`, slug: key, name, price, store: goc.store, detail: { ...d, id: key, slug: key, name, variations: [variation] } };
+}
+
 export interface CuaHang {
   /** Món còn trong giỏ, theo thứ tự thêm. */
   gio: () => Promise<string[]>;
