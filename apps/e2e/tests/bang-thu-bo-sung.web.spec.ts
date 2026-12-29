@@ -73,14 +73,15 @@ for (const dangNhap of [false, true]) {
     await moCuaHang(page, api, [cu, them], [cu, them], dangNhap);
     if (dangNhap) {
       let dong = [cu, them].map((m) => ({ m, qty: 1 }));
-      const gio = () => {
-        const items = dong.map(({ m, qty }) => ({
+      const gio = (chon?: string[]) => {
+        const items = dong.filter(({ m }) => !chon || chon.includes(`dong-${m.variationId}`)).map(({ m, qty }) => ({
           id: `dong-${m.variationId}`, variationId: m.variationId, slug: m.slug, productName: m.name, variationName: 'Mặc định', thumbnail: null,
           unitPrice: m.price, quantity: qty, stock: 20, weight: 300, total: m.price * qty,
         }));
         return { items, couponCode: null, subtotal: items.reduce((s, i) => s + i.total, 0), discount: 0, freeship: false, freeshipThreshold: 9_000_000, itemCount: items.length };
       };
-      api.get('/cart', gio);
+      // Như máy chủ thật: hỏi giá phần đang chọn (?itemIds=) thì chỉ tính các dòng đó.
+      api.get('/cart', ({ call }) => gio(call.query.get('itemIds')?.split(',')));
       api.patch('/cart/items/:id', ({ params, call }) => {
         const d = dong.find((x) => `dong-${x.m.variationId}` === params.id);
         if (d) d.qty = (call.body as { quantity: number }).quantity;

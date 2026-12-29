@@ -58,6 +58,8 @@ async function nutBamDuoc(nut: Locator, nhan: string): Promise<void> {
 interface Man {
   url: string;
   dau: (page: Page) => Locator;
+  /** Thứ phải thấy sau khi tải lại và quay lại, khi trang cố ý khác lần mở đầu; bỏ trống thì như `dau`. */
+  dauLai?: (page: Page) => Locator;
   nut?: (page: Page, rong: number) => Locator;
 }
 
@@ -65,8 +67,8 @@ async function soat(page: Page, man: Man, vai: string): Promise<void> {
   for (const rong of KHO) {
     const nhan = `${vai} ${rong}px ${man.url}`;
     await page.setViewportSize({ width: rong, height: rong === 390 ? 844 : 900 });
-    const thay = async (khi: string) => {
-      await expect(hien(man.dau(page)), `${nhan}: ${khi}`).toBeVisible({ timeout: 30_000 });
+    const thay = async (khi: string, moc = man.dau) => {
+      await expect(hien(moc(page)), `${nhan}: ${khi}`).toBeVisible({ timeout: 30_000 });
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `${nhan}: tràn ngang ${khi}` })
         .toBeLessThanOrEqual(0);
@@ -76,10 +78,10 @@ async function soat(page: Page, man: Man, vai: string): Promise<void> {
     if (man.nut) await nutBamDuoc(man.nut(page, rong), nhan);
     if (rong !== 390) continue;
     await page.reload();
-    await thay('tải lại');
+    await thay('tải lại', man.dauLai);
     await page.goto('/chinh-sach/doi-tra');
     await page.goBack();
-    await thay('quay lại');
+    await thay('quay lại', man.dauLai);
   }
 }
 
@@ -410,7 +412,8 @@ test('đánh giá', async ({ page, api, request }) => {
     canReview: true, reason: null, rewardAvailable: true, purchaseCount: 1, myReviews: [],
     reviewableOrders: [{ orderId: 'ord-duong', code: 'TUBU-DUONG', deliveredAt: new Date().toISOString() }],
   });
-  const man: Man = { url, dau: (p) => p.getByRole('form', { name: 'Viết đánh giá' }), nut: nutTen('Gửi đánh giá') };
+  // Trang gỡ ?danh-gia= ngay khi mở form (product-reviews.tsx, forgetOrderParam): tải lại hay quay lại chỉ còn nút, form không tự mở lần nữa.
+  const man: Man = { url, dau: (p) => p.getByRole('form', { name: 'Viết đánh giá' }), dauLai: dau('review-write'), nut: nutTen('Gửi đánh giá') };
   await soat(page, man, VAI[1]);
   nhanVien(api);
   await soat(page, man, VAI[2]);
