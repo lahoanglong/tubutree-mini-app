@@ -138,8 +138,11 @@ export async function expectCodeCopyable(page: Page): Promise<void> {
   await page.mouse.move(to.right - 1, to.y, { steps: 4 });
   await page.mouse.up();
   expect(await selected(), 'kéo chuột qua mã').toBe(REAL_CODE);
-  await page.keyboard.press('ControlOrMeta+C');
-  await expect.poll(() => copied.trim(), { message: 'chữ đã chép' }).toBe(REAL_CODE);
+  // iPhone giả lập không nhận phím chép (bản cũ cũng vậy): ở đó chỉ kiểm được chữ đang chọn, đúng thứ mà menu Sao chép của máy lấy.
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    await page.keyboard.press('ControlOrMeta+C');
+    await expect.poll(() => copied.trim(), { message: 'chữ đã chép' }).toBe(REAL_CODE);
+  }
 
   await page.evaluate(() => getSelection()?.removeAllRanges());
   await page.mouse.dblclick(from.left + 20, from.y);

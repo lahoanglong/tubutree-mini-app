@@ -31,7 +31,7 @@ type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'hint' | 'reward'> & { 
 
 /**
  * Một nhiệm vụ: 3 cột cố định (logo, chữ, nút), phần chữ cao tối đa hai dòng ở mọi cỡ máy. Có dòng phụ thì chữ xếp kiểu flex-wrap: số lượt đứng cạnh tên,
- * tên dài quá thì số lượt xuống đứng đầu dòng phụ (dòng phụ chừa 2.75rem, vừa cho "+10") chứ không chiếm thêm một dòng. Tên dài hơn cả cột thì cắt "…", tên đủ vẫn nằm ở nhãn nút.
+ * tên dài quá thì số lượt xuống đứng đầu dòng phụ (dòng phụ chừa 3.25rem, vừa cho "+100") chứ không chiếm thêm một dòng. Tên dài hơn cả cột thì cắt "…", tên đủ vẫn nằm ở nhãn nút.
  * `done`: chữ thay nút trong lúc dòng rời đi. `note`: lời báo ngay dưới dòng vừa bấm.
  */
 function TaskRow({ channel, name, hint, reward, done, note, children }: TaskRowProps & { done?: string }) {
@@ -53,7 +53,7 @@ function TaskRow({ channel, name, hint, reward, done, note, children }: TaskRowP
         <span className={`flex min-w-0 gap-x-1 py-1 ${hint ? 'flex-wrap items-center' : 'items-start'}`}>
           <span className={`text-sm font-medium text-[color:var(--color-text-primary)] ${hint ? 'max-w-full truncate' : 'line-clamp-2 min-w-0'}`}>{name}</span>
           {pill}
-          {hint && <span className="min-w-0 grow basis-[calc(100%-2.75rem)] truncate text-caption text-[color:var(--color-text-secondary)]">{hint}</span>}
+          {hint && <span className="min-w-0 grow basis-[calc(100%-3.25rem)] truncate text-caption text-[color:var(--color-text-secondary)]">{hint}</span>}
         </span>
         <span className="grid">
           {done ? (

@@ -15,7 +15,7 @@ const line: CSSProperties = { display: 'grid', gridTemplateColumns: '1.75rem min
 const title: CSSProperties = { display: 'flex', alignItems: 'flex-start', columnGap: '.25rem', minWidth: 0, padding: '.25rem 0', fontSize: '.875rem', fontWeight: 500 };
 const cut: CSSProperties = { maxWidth: '100%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const twoLines: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minWidth: 0 };
-const hintText: CSSProperties = { ...cut, flex: '1 1 calc(100% - 2.75rem)', fontSize: '.75rem', fontWeight: 400, color: 'var(--color-text-secondary)' };
+const hintText: CSSProperties = { ...cut, flex: '1 1 calc(100% - 3.25rem)', fontSize: '.75rem', fontWeight: 400, color: 'var(--color-text-secondary)' };
 const pill: CSSProperties = { flexShrink: 0, whiteSpace: 'nowrap', borderRadius: '50rem', padding: '0 .375rem', fontSize: '.75rem', fontWeight: 600, background: 'var(--color-promo-bg)', color: 'var(--color-promo-fg)' };
 const doneText: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.25rem', whiteSpace: 'nowrap', fontSize: '.75rem', color: 'var(--color-text-secondary)' };
 const top2: CSSProperties = { marginTop: '.5rem' };
@@ -46,7 +46,7 @@ export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; na
 
 type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'hint' | 'reward'> & { children?: ReactNode };
 
-/** Một nhiệm vụ: 3 cột cố định (logo, chữ, nút) như web, phần chữ tối đa hai dòng ở mọi cỡ máy. Có dòng phụ mà tên dài thì số lượt xuống đứng đầu dòng phụ (chừa 2.75rem, vừa cho "+10"); dài hơn cả cột thì cắt "…". `done`: chữ thay nút trong lúc dòng rời đi. */
+/** Một nhiệm vụ: 3 cột cố định (logo, chữ, nút) như web, phần chữ tối đa hai dòng ở mọi cỡ máy. Có dòng phụ mà tên dài thì số lượt xuống đứng đầu dòng phụ (chừa 3.25rem, vừa cho "+100"); dài hơn cả cột thì cắt "…". `done`: chữ thay nút trong lúc dòng rời đi. */
 function TaskRow({ channel, name, hint, reward, done, children }: TaskRowProps & { done?: string }) {
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {

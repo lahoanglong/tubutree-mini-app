@@ -1,7 +1,7 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/voucher-ticket.tsx
-import { Fragment, useId, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Copy, Store, Tag, Truck, type LucideIcon } from 'lucide-react';
 import type { VoucherView } from '@tubutree/app-core/commerce/voucher';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -89,7 +89,17 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   const showPrimary = primary && !inactive;
   const cover = Boolean(wholeTap && showPrimary && ticket && !onDetail);
   // Lớp phủ của `wholeTap` che hết chữ: mã phải nổi lên trên thì khách mới bôi đen, nhấn giữ để chép được. Đệm dọc chỉ nới chỗ đặt ngón tay, không đẩy dòng.
-  const copyable: CSSProperties | null = cover ? { position: 'relative', zIndex: 1, padding: 'var(--p-space-2) 0', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text' } : null;
+  // Mã đổi quà dài tới 23 ký tự, phải xuống dòng trong cột chữ: tràn ngang thì nó nằm đè lên nút và chặn cú bấm.
+  const copyable: CSSProperties | null = cover ? { position: 'relative', zIndex: 1, padding: 'var(--p-space-2) 0', whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text' } : null;
+  const selecting = useRef(false);
+  // Đang bôi đen mã mà bấm ra phần khác của phiếu là để bỏ chọn, không phải để dùng mã. Bấm đúng khung nút, hoặc bàn phím (detail 0), thì vẫn chạy.
+  const onlyDeselects = (e: MouseEvent<HTMLButtonElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const onButton = e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+    if (!cover || !selecting.current || e.detail === 0 || onButton) return false;
+    window.getSelection()?.removeAllRanges();
+    return true;
+  };
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
     <span data-testid="voucher-code" className={cover ? 'tubu-copy-text' : undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
@@ -141,7 +151,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {footItems.length > 0 && (
         <span data-testid="voucher-foot" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--p-space-1)', ...captionStyle }}>
           {footItems.map((item, i) => (
-            <span key={item.key} style={{ whiteSpace: 'nowrap' }}>
+            <span key={item.key} style={cover && item.key === 'code' ? { minWidth: 0 } : { whiteSpace: 'nowrap' }}>
               {item.node}
               {i < footItems.length - 1 && <span aria-hidden="true" style={{ ...captionStyle, color: 'var(--color-text-tertiary)' }}> ·</span>}
             </span>
@@ -198,8 +208,9 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       aria-busy={primary.busy || undefined}
       aria-label={primary.ariaLabel}
       aria-describedby={describedBy}
-      onClick={() => {
-        if (blocked) return;
+      onPointerDown={cover ? () => { selecting.current = window.getSelection()?.isCollapsed === false; } : undefined}
+      onClick={(e) => {
+        if (onlyDeselects(e) || blocked) return;
         primary.onClick();
       }}
       style={{
