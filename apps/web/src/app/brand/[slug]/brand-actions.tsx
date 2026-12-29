@@ -12,6 +12,7 @@ import { shareDescription } from '@tubutree/app-core/commerce/share-offer';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { Button } from '@/components/mini/button';
+import { Icon } from '@/components/mini/icon';
 import { IconButton } from '@/components/mini/icon-button';
 import { SectionHeader } from '@/components/mini/section-header';
 import { Sheet } from '@/components/ui/sheet';
@@ -87,8 +88,25 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
 
   const buttons = (
     <div className="flex items-center gap-1">
-      <Button variant="secondary" icon={following ? Check : Plus} loading={followMut.isPending} aria-pressed={authed ? following : undefined} onPress={onFollow}>
-        {following ? fillCopy('shop.following') : fillCopy('shop.follow')}
+      {/* Điện thoại: nút đứng cạnh tên thương hiệu, nên đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ. */}
+      <Button
+        variant="secondary"
+        icon={following ? undefined : Plus}
+        loading={followMut.isPending}
+        aria-label={following ? fillCopy('shop.following') : undefined}
+        aria-pressed={authed ? following : undefined}
+        onPress={onFollow}
+        className="!min-w-11 !px-3 md:!min-w-[7.5rem] md:!px-6"
+      >
+        {following ? (
+          // Không dùng prop `icon`: ô của nó luôn chừa 8px bên phải nên dấu tích đứng một mình bị lệch trái.
+          <span className="flex items-center justify-center gap-2">
+            <Icon icon={Check} size="sm" tone="brand" />
+            <span className="sr-only md:not-sr-only">{fillCopy('shop.following')}</span>
+          </span>
+        ) : (
+          fillCopy('shop.follow')
+        )}
       </Button>
       <IconButton icon={Share2} label={fillCopy('shop.share')} onPress={() => setShareOpen(true)} />
     </div>
@@ -204,7 +222,7 @@ function BrandShareSheet({
                 onClick={() => void copy(c)}
                 className="min-h-11 w-full rounded-control bg-stone-100 px-3 py-2 text-left text-sm text-stone-700"
               >
-                {c}
+                {c.replace(url, '').trim()}
               </button>
             ))}
           </div>

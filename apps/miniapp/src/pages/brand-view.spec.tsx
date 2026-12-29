@@ -24,7 +24,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   useParams: () => ({ slug: 'sachi' }),
   useNavigate: () => mocks.navigate,
   useSnackbar: () => ({ openSnackbar: mocks.openSnackbar, closeSnackbar: vi.fn() }),
-  useLocation: () => ({ pathname: '/brand/sachi', search: '', hash: '', state: null, key: 'k' }),
+  useLocation: () => ({ pathname: '/brand/sachi', search: (mocks as { search?: string }).search ?? '', hash: '', state: null, key: 'k' }),
 }));
 vi.mock('../services/brand-api', () => ({
   getPublicBrand: mocks.getPublicBrand,
@@ -46,7 +46,9 @@ vi.mock('../store/auth', () => ({
 vi.mock('../utils/clipboard', () => ({ copyText: mocks.copyText }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../components/share-sheet', () => ({
-  ShareSheet: ({ visible }: { visible: boolean }) => <div data-testid="share-sheet" data-visible={String(visible)} />,
+  ShareSheet: ({ visible, heading, captions }: { visible: boolean; heading?: string; captions?: string[] }) => (
+    <div data-testid="share-sheet" data-visible={String(visible)} data-heading={heading} data-captions={JSON.stringify(captions)} />
+  ),
 }));
 
 import { HttpError } from '../services/http';
@@ -170,7 +172,15 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
   it('đang theo dõi thì bấm lại gọi unfollowBrand', async () => {
     mocks.getBrandFollowState.mockResolvedValue({ following: true, followerCount: 12 });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Đang theo dõi/ }));
+    const following = await screen.findByRole('button', { name: /Đang theo dõi/ });
+    // Chỉ còn dấu tích trên màn: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
+    expect(screen.getByText('Đang theo dõi').style.position).toBe('absolute');
+    expect(following.style.minWidth).toBe('2.75rem');
+    // Ô biểu tượng của nút luôn chừa khoảng bên phải: dấu tích phải nằm chung hộp căn giữa với chữ ẩn.
+    const box = screen.getByText('Đang theo dõi').parentElement!;
+    expect(box.style.justifyContent).toBe('center');
+    expect(box.querySelector('svg')).not.toBeNull();
+    fireEvent.click(following);
     await waitFor(() => expect(mocks.unfollowBrand).toHaveBeenCalledWith('sachi'));
   });
 
@@ -280,10 +290,37 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
     mocks.getPublicBrand.mockResolvedValue({ ...BRAND, slug: 'pineboo', name: 'Pineboo', story: null, origin: null });
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Pineboo' });
-    openTab('Câu chuyện');
     expect(await screen.findByText('Xuất xứ: Thanh Hóa (nhà máy Fuwa3e)')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Câu chuyện' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Xem trên bản đồ' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/brand-story?brand=fuwa3e');
+  });
+
+  it('chỉ có xuất xứ (không bài, không ảnh): không có tab Câu chuyện, dòng xuất xứ nằm ở tab Shop', async () => {
+    mocks.getPublicBrand.mockResolvedValue({ ...BRAND, story: null, storyImages: [], origin: 'Khánh Hòa' });
+    renderPage();
+    expect(await screen.findByText('Xuất xứ: Khánh Hòa')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Câu chuyện' })).toBeNull();
+  });
+
+  it('link cũ ?tab=story của thương hiệu không còn tab đó: rơi về tab Shop, không trang trắng', async () => {
+    (mocks as { search?: string }).search = '?tab=story';
+    try {
+      mocks.getPublicBrand.mockResolvedValue({ ...BRAND, story: null, storyImages: [], origin: 'Khánh Hòa' });
+      renderPage();
+      expect(await screen.findByText('Xuất xứ: Khánh Hòa')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Shop', selected: true })).toBeInTheDocument();
+    } finally {
+      (mocks as { search?: string }).search = undefined;
+    }
+  });
+
+  it('bảng chia sẻ gọi đúng là thương hiệu; không đủ điều kiện CTV thì không có lời đăng gợi ý', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Sachi' });
+    const sheet = screen.getByTestId('share-sheet');
+    expect(sheet.dataset.heading).toBe('Chia sẻ thương hiệu');
+    expect(sheet.dataset.captions).toBe('[]');
   });
 
   it('xuất xứ Admin đã nhập luôn thắng bản đồ', async () => {

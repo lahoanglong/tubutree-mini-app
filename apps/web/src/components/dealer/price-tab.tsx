@@ -86,7 +86,7 @@ const PILL_BUTTON = 'flex min-h-11 items-center gap-1.5 text-xs font-semibold te
 const INVOICE_MISSED = 'Đơn chưa kèm yêu cầu hoá đơn VAT (đã tạo ở lần đặt trước), bạn gửi yêu cầu ở tab Đơn hàng.';
 const invoiceOf = (p: InvoiceRequest): InvoiceRequest => ({ taxCode: p.taxCode, companyName: p.companyName, address: p.address, email: p.email });
 
-function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: (n: number) => void }) {
+function PriceRow({ row, qty, onQty, hasSibling }: { row: PricelistRow; qty: number; onQty: (n: number) => void; hasSibling: boolean }) {
   const preorder = preorderQty(qty, row.stock);
   const discountPct = realDiscountPct(row.retailPrice, row.dealerPrice);
   const variation = variationLabel(row.variation);
@@ -94,14 +94,16 @@ function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: 
     <li className="flex items-start gap-3 border-b border-stone-200 p-3">
       <ThumbLine src={row.thumbnail} className="min-w-0 flex-1">
         <div className="line-clamp-2 text-sm font-semibold text-stone-900">{row.product}</div>
-        {/* Phân loại đậm đứng đầu dòng phụ: hai phân loại của cùng một món không trông giống nhau. SKU giữ lại vì "Dán đơn" khớp theo SKU. */}
+        {/* Phân loại đậm đứng đầu dòng phụ: hai phân loại của cùng một món không trông giống nhau. */}
         <div className="text-xs text-stone-600">
           {variation && (
             <>
               <span className="font-[700] text-stone-900">{variation}</span> ·{' '}
             </>
           )}
-          {row.sku} · {row.stock > 0 ? `tồn ${row.stock}` : OUT_OF_STOCK_PREORDER}
+          {/* Phân loại không tên mà món có nhiều dòng: chỉ còn SKU để phân biệt. */}
+          {!variation && hasSibling && `${row.sku} · `}
+          {row.stock > 0 ? `tồn ${row.stock}` : OUT_OF_STOCK_PREORDER}
         </div>
         <div data-testid="dealer-row-foot" className="mt-1 flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
@@ -561,7 +563,7 @@ export function PriceTab({
         ) : rows.length > 0 ? (
           <ul className="md:grid md:grid-cols-2">
             {rows.map((r) => (
-              <PriceRow key={r.variationId} row={r} qty={qty[r.variationId] ?? 0} onQty={(n) => setQty((s) => ({ ...s, [r.variationId]: n }))} />
+              <PriceRow key={r.variationId} row={r} hasSibling={(priceQ.data ?? []).some((x) => x.product === r.product && x.variationId !== r.variationId)}qty={qty[r.variationId] ?? 0} onQty={(n) => setQty((s) => ({ ...s, [r.variationId]: n }))} />
             ))}
           </ul>
         ) : (
@@ -670,6 +672,8 @@ export function PriceTab({
           Mỗi dòng: <b>SKU</b> và <b>số lượng</b> (cách nhau bằng tab/phẩy/khoảng trắng). VD:
           <br />
           POLANG-SP-500 10
+          <br />
+          Mã SKU nằm trong tệp Excel bảng giá (mục Thêm).
         </p>
         <textarea
           aria-label="Danh sách SKU và số lượng"

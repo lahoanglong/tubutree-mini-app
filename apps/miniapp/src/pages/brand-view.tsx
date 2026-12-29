@@ -30,6 +30,7 @@ import { Button } from '../components/ui/button';
 import { Icon } from '../components/ui/icon';
 import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
+import { SR_ONLY } from '../components/ui/sr-only';
 import { ProductRail } from '../components/ui/product-rail';
 import { ScrollRow } from '../components/ui/scroll-row';
 import { SectionHeader } from '../components/ui/section-header';
@@ -63,7 +64,7 @@ export default function BrandViewPage() {
   const qc = useQueryClient();
   const { notify } = useNotify();
   const [shareOpen, setShareOpen] = useState(false);
-  const [tab, setTab] = useTabParam(SHOP_TAB_KEYS, 'shop');
+  const [rawTab, setTab] = useTabParam(SHOP_TAB_KEYS, 'shop');
   const tabsRef = useRef<HTMLDivElement>(null);
   const setSfContext = useStorefrontContext((s) => s.setContext);
   const q = useQuery({ queryKey: ['public-brand', slug], queryFn: () => getPublicBrand(slug), staleTime: 60_000 });
@@ -161,9 +162,25 @@ export default function BrandViewPage() {
     );
   }
 
-  // Bản ghi Brand chưa nhập xuất xứ thì lấy từ bản đồ (Pineboo → vùng nhà máy Fuwa3e), để tab Câu chuyện và nút bản đồ vẫn có.
+  // Bản ghi Brand chưa nhập xuất xứ thì lấy từ bản đồ (Pineboo → vùng nhà máy Fuwa3e), để dòng xuất xứ và nút bản đồ vẫn có.
   const originText = b.origin || mapOrigin?.text;
-  const hasStory = Boolean(b.story || originText || b.storyImages.length > 0);
+  // Chỉ có xuất xứ thì không đủ làm một tab: dòng xuất xứ nằm ở tab Shop.
+  const hasStory = Boolean(b.story || b.storyImages.length > 0);
+  // Link cũ `?tab=story` của thương hiệu không có tab này không được thành trang trắng.
+  const tab = rawTab === 'story' && !hasStory ? 'shop' : rawTab;
+  const originRow = originText && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <MapPin size={16} color="var(--color-text-brand)" aria-hidden />
+        <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
+      </span>
+      {mapOrigin && (
+        <Button variant="secondary" onPress={() => navigate(`/brand-story?brand=${mapOrigin.id}`)} style={{ flexShrink: 0 }}>
+          Xem trên bản đồ
+        </Button>
+      )}
+    </div>
+  );
   const productCount = b.productCount ?? b.products.length;
   // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; số trong nhãn là tổng của tab đó.
   const featuredSeeAll = productCount > featured.length ? seeAllLabel(productCount) : null;
@@ -196,6 +213,7 @@ export default function BrandViewPage() {
       </div>
       <ShopHeader
         compact
+        actionInNameRow
         stats={stats}
         title={b.name}
         coverUrl={b.coverUrl}
@@ -216,7 +234,7 @@ export default function BrandViewPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <Button
               variant="secondary"
-              icon={followQ.data?.following ? Check : Plus}
+              icon={followQ.data?.following ? undefined : Plus}
               loading={followMut.isPending || followLoading}
               onPress={() => {
                 if (!awaitingFollowState) return followMut.mutate();
@@ -225,8 +243,19 @@ export default function BrandViewPage() {
                   if (r.isError) notify({ text: getLoadErrorMessage(r.error), type: 'error' });
                 });
               }}
+              // Nút đứng cạnh tên thương hiệu: đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ.
+              aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
+              style={{ minWidth: '2.75rem', paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
             >
-              {followQ.data?.following ? fillCopy('shop.following') : fillCopy('shop.follow')}
+              {followQ.data?.following ? (
+                // Không dùng prop `icon`: ô của nó luôn chừa khoảng bên phải nên dấu tích đứng một mình bị lệch trái.
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon icon={Check} size="sm" tone="brand" />
+                  <span style={SR_ONLY}>{fillCopy('shop.following')}</span>
+                </span>
+              ) : (
+                fillCopy('shop.follow')
+              )}
             </Button>
             <IconButton icon={Share2} label="Chia sẻ" onPress={() => setShareOpen(true)} />
           </div>
@@ -336,6 +365,8 @@ export default function BrandViewPage() {
               </div>
             )}
 
+            {!hasStory && originRow && <div style={{ marginTop: 'var(--space-stack-md)' }}>{originRow}</div>}
+
             <BrandReviews slug={b.slug} brandName={b.name} />
 
             {b.dealerRewards.length > 0 && (
@@ -363,19 +394,7 @@ export default function BrandViewPage() {
         {tab === 'story' && hasStory && (
           <div style={{ padding: '0 16px' }}>
             <SectionHeader title="Câu chuyện thương hiệu" />
-            {originText && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <MapPin size={16} color="var(--color-text-brand)" aria-hidden />
-                  <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
-                </span>
-                {mapOrigin && (
-                  <Button variant="secondary" onPress={() => navigate(`/brand-story?brand=${mapOrigin.id}`)} style={{ flexShrink: 0 }}>
-                    Xem trên bản đồ
-                  </Button>
-                )}
-              </div>
-            )}
+            {originRow}
             {b.story && <Text variant="body-sm" tone="secondary" as="div" style={{ whiteSpace: 'pre-line' }}>{b.story}</Text>}
             {b.storyImages.length > 0 && (
               <ScrollRow label="Ảnh câu chuyện thương hiệu" style={{ gap: 8, marginTop: 12, minWidth: 0, maxWidth: '100%' }}>
@@ -403,13 +422,14 @@ export default function BrandViewPage() {
         referralCode={myRef}
         thumbnail={b.coverUrl ?? b.logoUrl ?? b.products[0]?.thumbnail ?? undefined}
         pathPrefix="brand"
+        heading="Chia sẻ thương hiệu"
         captions={
           eligible
             ? [
                 `Mình tin dùng ${b.name} 🌿 Ghé xem & ưu đãi nha`,
                 `${b.name} — hàng chính hãng, sống xanh 💚`,
               ]
-            : undefined
+            : []
         }
       />
     </Page>

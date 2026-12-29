@@ -146,7 +146,7 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
 
   return (
     <div className="mx-auto max-w-xl">
-      <div className="rounded-card bg-stone-900 p-4 text-stone-0 max-md:bg-[var(--color-dealer-ink)]">
+      <div className="rounded-card bg-[var(--color-dealer-ink)] p-4 text-stone-0">
         <Store className="h-6 w-6" aria-hidden="true" />
         <h2 className="mt-1 font-display text-lg font-semibold">Trở thành đại lý Tubu</h2>
         <p className="mt-1 text-sm tabular-nums text-stone-100">{applyPitch(config.isLoaded ? config.dealer?.maxDiscountPct : null)}</p>

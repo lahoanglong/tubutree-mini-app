@@ -164,10 +164,23 @@ describe('ShareSheet — khung sheet và caption gợi ý (DS v2)', () => {
     expect(mocks.copyText).toHaveBeenCalledWith('Ghé gian hàng của mình nhé https://zalo.me/s/2070857098114207963/s/an-lanh?ref=CTV123');
   });
 
-  it('không truyền caption: có đủ 3 caption mặc định, đều kèm liên kết có mã', () => {
+  it('không truyền caption: đủ 3 caption mặc định, không in link, chép thì kèm link có mã', async () => {
     renderSheet();
-    const captionButtons = screen.getAllByRole('button', { name: /zalo\.me\/s\/\d+\/s\/an-lanh\?ref=CTV123/ });
+    const captionButtons = within(screen.getByRole('region', { name: 'Lời đăng gợi ý (chạm để sao chép)' })).getAllByRole('button');
     expect(captionButtons).toHaveLength(3);
+    for (const b of captionButtons) expect(b.textContent).not.toContain('zalo.me');
+    fireEvent.click(captionButtons[0]!);
+    await waitFor(() => expect(mocks.copyText).toHaveBeenCalledWith(expect.stringMatching(/zalo\.me\/s\/\d+\/s\/an-lanh\?ref=CTV123/)));
+  });
+
+  it('in link đúng một lần để chép tay khi clipboard bị chặn', () => {
+    renderSheet();
+    expect(screen.getAllByText(/zalo\.me\/s\/\d+\/s\/an-lanh\?ref=CTV123/)).toHaveLength(1);
+  });
+
+  it('captions rỗng (trang thương hiệu, khách không đủ điều kiện): không có vùng lời đăng', () => {
+    render(<ShareSheet visible onClose={() => {}} slug="visante" title="Visante" pathPrefix="brand" captions={[]} />);
+    expect(screen.queryByRole('region', { name: 'Lời đăng gợi ý (chạm để sao chép)' })).toBeNull();
   });
 
   it('khi sao chép thất bại: báo lỗi hướng dẫn chép tay', async () => {
@@ -189,7 +202,7 @@ function deferred<T>() {
 
 const shareBtn = () => screen.getByRole('button', { name: /Chia sẻ qua Zalo/ });
 const linkBtn = () => screen.getByRole('button', { name: /Sao chép link/ });
-const captionBtns = () => screen.getAllByRole('button', { name: /zalo\.me\/s\/\d+\/s\/an-lanh\?ref=CTV123/ });
+const captionBtns = () => within(screen.getByRole('region', { name: 'Lời đăng gợi ý (chạm để sao chép)' })).getAllByRole('button');
 
 describe('ShareSheet — vùng lời đăng gợi ý có tên', () => {
   beforeEach(() => {
@@ -273,7 +286,7 @@ describe('ShareSheet — khoá khi đang chia sẻ hoặc sao chép', () => {
       fireEvent.click(second!);
     });
     expect(mocks.copyText).toHaveBeenCalledTimes(1);
-    expect(mocks.copyText).toHaveBeenCalledWith(first!.textContent);
+    expect(mocks.copyText).toHaveBeenCalledWith(expect.stringContaining(first!.textContent!));
     await act(async () => pending.resolve(true));
   });
 
