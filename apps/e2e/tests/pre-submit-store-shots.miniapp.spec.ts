@@ -101,7 +101,7 @@ async function fetchLiveShop() {
     liveGet<object>('/products?sort=best_seller_30d&limit=20'),
     Promise.all(LIVE_SLUGS.map((slug) => liveGet<LiveDetail>(`/products/${slug}`))),
     liveGet<object[]>('/categories'),
-    liveGet<{ freeshipThreshold: number; shippingFlatFee: number }>('/config/public'),
+    liveGet<{ freeshipThreshold: number; shippingFlatFee: number; waste: ReturnType<typeof publicConfig>['waste'] }>('/config/public'),
   ]);
   return { list, details, categories, config };
 }
@@ -112,7 +112,7 @@ let liveShop: ReturnType<typeof fetchLiveShop> | undefined;
 async function mockLiveShop(page: Page, api: MockApi): Promise<{ totalText: string }> {
   liveShop ??= fetchLiveShop();
   const { list, details, categories, config } = await liveShop;
-  const { freeshipThreshold, shippingFlatFee } = config;
+  const { freeshipThreshold, shippingFlatFee, waste } = config;
   const lines = details.map((d, i) => {
     const v = d.variations[0]!;
     const unitPrice = v.salePrice ?? v.retailPrice;
@@ -121,7 +121,7 @@ async function mockLiveShop(page: Page, api: MockApi): Promise<{ totalText: stri
   const subtotal = lines.reduce((sum, l) => sum + l.total, 0);
   const shippingFee = subtotal >= freeshipThreshold ? 0 : shippingFlatFee;
 
-  api.get('/config/public', { ...publicConfig({ aiAdvisorEnabled: true, freeshipThreshold }), shippingFlatFee });
+  api.get('/config/public', { ...publicConfig({ aiAdvisorEnabled: true, freeshipThreshold, waste }), shippingFlatFee });
   api.get('/products', list);
   api.get('/products/:slug', details[0]!);
   api.get('/categories', categories);
@@ -145,7 +145,12 @@ async function mockLiveShop(page: Page, api: MockApi): Promise<{ totalText: stri
     async (route) => {
       const url = new URL(route.request().url());
       const target = url.hostname === 'content.pancake.vn' ? url.href : `${new URL(LIVE_API).origin}${url.pathname}${url.search}`;
-      await route.fulfill({ response: await route.fetch({ url: target, timeout: 15_000 }) });
+      try {
+        await route.fulfill({ response: await route.fetch({ url: target, timeout: 15_000 }) });
+      } catch {
+        // Ảnh ngoài khung hình còn đang tải khi test đóng trang; ảnh trong khung hình thiếu thì expectPhotos đã báo đỏ.
+        await route.abort().catch(() => {});
+      }
     },
   );
   return { totalText: `${total.toLocaleString('vi-VN')}đ` };
