@@ -17,6 +17,9 @@ const DEALER_STEPS = [
   { step: '03', title: 'Duyệt nhanh & mở bảng giá sỉ' },
 ] as const;
 
+const LIST_CARD =
+  'grid divide-y divide-[var(--color-border-subtle)] rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] [box-shadow:var(--elevation-1)] md:grid-cols-3 md:divide-x md:divide-y-0';
+
 /**
  * Màn giới thiệu Kênh đại lý cho khách chưa đăng nhập. Không hook, không 'use client': trang `/dai-ly` dựng nó ở máy chủ với chiết khấu tối đa
  * và giờ duyệt lấy từ cấu hình công khai, nên HTML đầu đã có nội dung thật (không khung chờ đăng nhập). Số thiếu (API lỗi, API cũ) thì câu nói chung.
@@ -47,32 +50,28 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
 
       <section aria-label="Đặc quyền Đại lý">
         <h2 className={`${ui.sectionTitle} mb-3`}>Đặc quyền dành riêng cho Đại lý sỉ</h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div data-testid="dealer-pillars" className={LIST_CARD}>
           {DEALER_PILLARS.map(({ Icon, title }) => (
-            <div
-              key={title}
-              className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 [box-shadow:var(--elevation-1)]"
-            >
-              <span className="inline-grid h-10 w-10 place-items-center rounded-control bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
-                <Icon className="h-5 w-5" aria-hidden="true" />
+            <div key={title} className="flex items-center gap-3 px-4 py-3">
+              <span className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-control bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
+                <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
-              <h3 className="mt-3 font-display text-base font-semibold text-[var(--color-text-primary)]">{title}</h3>            </div>
+              <h3 className="font-display text-base font-semibold text-[var(--color-text-primary)]">{title}</h3>
+            </div>
           ))}
         </div>
       </section>
 
       <section aria-label="Quy trình mở tài khoản đại lý">
         <h2 className={`${ui.sectionTitle} mb-3`}>Quy trình 3 bước mở tài khoản Đại lý</h2>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div data-testid="dealer-steps" className={LIST_CARD}>
           {DEALER_STEPS.map((s) => (
-            <div
-              key={s.step}
-              className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 [box-shadow:var(--elevation-1)]"
-            >
-              <span className="font-display text-xs font-semibold tracking-widest text-[var(--color-text-brand)]">
+            <div key={s.step} className="flex items-center gap-3 px-4 py-3">
+              <span className="shrink-0 font-display text-xs font-semibold tracking-widest text-[var(--color-text-brand)]">
                 BƯỚC {s.step}
               </span>
-              <h3 className="mt-1.5 text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>            </div>
+              <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>
+            </div>
           ))}
         </div>
       </section>

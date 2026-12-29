@@ -212,6 +212,7 @@ export default function BrandViewPage() {
       </div>
       <ShopHeader
         compact
+        actionInNameRow
         stats={stats}
         title={b.name}
         coverUrl={b.coverUrl}

@@ -38,6 +38,16 @@ describe('ShopHeader compact: đầu shop thấp để món lên trước', () =
     expect((row.firstElementChild as HTMLElement).style.flex).toBe('1 1 60%');
   });
 
+  it('actionInNameRow: nút ngang hàng tên, lời nhắn một hàng riêng trọn bề ngang', () => {
+    render(<ShopHeader compact actionInNameRow title="Visante" badges={<span>Chính hãng</span>} note="Chăm sóc tóc & da" action={<button type="button">Theo dõi</button>} />);
+    const action = screen.getByTestId('shop-name-action');
+    expect(action).toHaveTextContent('Theo dõi');
+    expect(action.style.gridArea).toBe('1 / 3');
+    expect(screen.getByTestId('shop-note').parentElement!.style.gridColumn).toBe('1 / -1');
+    expect(screen.getByTestId('shop-meta').style.gridColumn).toBe('2 / -1');
+    expect(screen.queryByTestId('shop-note-row')).toBeNull();
+  });
+
   it('không huy hiệu, không số nào: không để lại dòng trống', () => {
     render(<ShopHeader compact title="Sachi" stats={[{ label: 'Sản phẩm', value: '0', spoken: '0 sản phẩm' }]} />);
     expect(screen.queryByTestId('shop-meta')).toBeNull();

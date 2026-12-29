@@ -961,6 +961,20 @@ describe('/dai-ly — màn khách gọn chữ', () => {
     expect(c.textContent).not.toContain('Điền tên Gian hàng');
     expect(c.textContent).not.toContain('Câu hỏi thường gặp');
   });
+
+  it('ba đặc quyền chung một thẻ, ba bước chung một thẻ, mỗi mục một hàng', async () => {
+    m.phase = 'guest';
+    const c = await mount();
+    for (const id of ['dealer-pillars', 'dealer-steps']) {
+      const card = c.querySelector(`[data-testid="${id}"]`)!;
+      expect(card.className).toContain('rounded-card');
+      expect(card.children).toHaveLength(3);
+      for (const row of Array.from(card.children)) {
+        expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex', 'items-center']));
+        expect(row.className).not.toContain('rounded-card');
+      }
+    }
+  });
 });
 
 describe('/dai-ly — diện mạo kênh đại lý (tông xanh lá)', () => {

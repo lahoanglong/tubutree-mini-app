@@ -110,6 +110,7 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
             header={
               <ShopHeader
                 compact
+                actionInNameRow
                 imageSource="brand"
                 title={b.name}
                 coverUrl={b.coverUrl}

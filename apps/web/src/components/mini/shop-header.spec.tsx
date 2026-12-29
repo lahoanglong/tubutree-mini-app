@@ -185,6 +185,15 @@ describe('ShopHeader compact (web): cùng đầu shop gọn với Mini App', () 
     expect(row.firstElementChild!.className).toContain('flex-[1_1_60%]');
   });
 
+  it('actionInNameRow: nút ngang hàng tên, lời nhắn một hàng riêng trọn bề ngang', () => {
+    mount(<ShopHeader compact actionInNameRow title="Visante" badges={<span>Chính hãng</span>} note="Chăm sóc tóc & da" action={<button type="button">Theo dõi</button>} />);
+    expect(cls('shop-name-action')).toEqual(expect.arrayContaining(['col-start-3', 'row-start-1']));
+    expect(q('shop-name-action')!.textContent).toBe('Theo dõi');
+    expect(q('shop-note')!.parentElement!.className.split(/\s+/)).toContain('col-span-3');
+    expect(q('shop-note-row')).toBeNull();
+    expect(cls('shop-meta')).toEqual(expect.arrayContaining(['col-start-2', 'col-span-2']));
+  });
+
   it('có ảnh bìa: bìa thấp hơn bìa thường, ảnh vẫn qua bộ đổi cỡ và có bản rộng cho máy tính', () => {
     mount(<ShopHeader compact imageSource="brand" title="Sachi" coverUrl="https://content.pancake.vn/a/cover.jpg" />);
     expect(cls('shop-cover')).toEqual(expect.arrayContaining([`h-${SHOP_COVER_HEIGHT_COMPACT / 4}`, 'md:h-28']));

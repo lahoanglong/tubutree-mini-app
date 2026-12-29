@@ -24,6 +24,8 @@ export interface ShopHeaderProps {
   note?: string | null;
   /** Đầu shop thấp để món lên trước: bìa chỉ khi có ảnh, avatar cạnh tên, số liệu thành một dòng chữ. */
   compact?: boolean;
+  /** Chỉ dùng ở kiểu `compact`: nút ngang hàng tên, lời nhắn trọn bề ngang (thương hiệu: nút Theo dõi rộng, đứng riêng một hàng thì trống nửa trái). */
+  actionInNameRow?: boolean;
   /** Chỉ dùng ở kiểu `compact`: số liệu nối vào hàng huy hiệu (`shopStatLine`). */
   stats?: readonly ShopStat[];
 }
@@ -92,8 +94,29 @@ function Note({ note, foldChars, lines, style }: { note: string; foldChars: numb
   );
 }
 
-function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, note, stats = [] }: ShopHeaderProps) {
+function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, badges, action, actionInNameRow, note, stats = [] }: ShopHeaderProps) {
   const line = shopStatLine(stats);
+  const heading = (
+    <Heading variant="title-lg" as={titleAs} style={{ minWidth: 0, overflowWrap: 'anywhere', ...CLAMP_2 }}>
+      {title}
+    </Heading>
+  );
+  const meta = (style?: CSSProperties) =>
+    (badges || line.length > 0) && (
+      <div data-testid="shop-meta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 'var(--space-inline-sm)', rowGap: 'var(--p-space-1)', ...style }}>
+        {badges}
+        {line.length > 0 && (
+          <Text variant="caption" tone="secondary" as="span" numeric>
+            {line.map((s, i) => (
+              <Fragment key={s}>
+                {i > 0 && ' · '}
+                <span data-testid="shop-stat">{s}</span>
+              </Fragment>
+            ))}
+          </Text>
+        )}
+      </div>
+    );
   return (
     <div style={{ background: 'var(--color-bg-canvas)' }}>
       {coverUrl && <div data-testid="shop-cover" aria-hidden="true" style={{ height: SHOP_COVER_HEIGHT_COMPACT, background: coverImage(coverUrl) }} />}
@@ -102,30 +125,27 @@ function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, b
         data-testid="shop-header-compact"
         style={{ paddingTop: coverUrl ? 'var(--space-stack-sm)' : 'calc(56px + var(--space-stack-sm))', paddingLeft: 'var(--p-space-5)', paddingRight: 'var(--p-space-5)' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)' }}>
-          <Avatar url={avatarUrl} verified={verified} />
-          <div style={{ flex: '1 1 0', minWidth: 0 }}>
-            <Heading variant="title-lg" as={titleAs} style={{ minWidth: 0, ...CLAMP_2 }}>
-              {title}
-            </Heading>
-            {(badges || line.length > 0) && (
-              <div data-testid="shop-meta" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 'var(--space-inline-sm)', rowGap: 'var(--p-space-1)' }}>
-                {badges}
-                {line.length > 0 && (
-                  <Text variant="caption" tone="secondary" as="span" numeric>
-                    {line.map((s, i) => (
-                      <Fragment key={s}>
-                        {i > 0 && ' · '}
-                        <span data-testid="shop-stat">{s}</span>
-                      </Fragment>
-                    ))}
-                  </Text>
-                )}
-              </div>
-            )}
+        {actionInNameRow ? (
+          // Số liệu chiếm cả cột của nút: nằm chung cột với tên thì chỉ còn ~100px và vỡ ba dòng.
+          <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', columnGap: 'var(--space-inline-md)' }}>
+            <div style={{ gridArea: '1 / 1 / span 2' }}>
+              <Avatar url={avatarUrl} verified={verified} />
+            </div>
+            <div style={{ gridArea: '1 / 2', minWidth: 0 }}>{heading}</div>
+            <div data-testid="shop-name-action" style={{ gridArea: '1 / 3' }}>{action}</div>
+            {meta({ gridColumn: '2 / -1' })}
+            {note && <Note note={note} foldChars={NOTE_FOLD_CHARS} lines={2} style={{ gridColumn: '1 / -1', minWidth: 0, marginTop: 'var(--p-space-2)' }} />}
           </div>
-        </div>
-        {(note || action) && (
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)' }}>
+            <Avatar url={avatarUrl} verified={verified} />
+            <div style={{ flex: '1 1 0', minWidth: 0 }}>
+              {heading}
+              {meta()}
+            </div>
+          </div>
+        )}
+        {!actionInNameRow && (note || action) && (
           // Nút rộng (Theo dõi + Chia sẻ) xuống hàng thay vì ép lời nhắn còn ~160px; một nút biểu tượng vẫn đứng cạnh.
           <div data-testid="shop-note-row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-md)', marginTop: 'var(--p-space-2)' }}>
             {note && <Note note={note} foldChars={NOTE_FOLD_CHARS_COMPACT} lines={3} style={{ flex: '1 1 60%', minWidth: 0 }} />}
