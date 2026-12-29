@@ -40,7 +40,7 @@ export function startMetaPixel(id: string): boolean {
   return true;
 }
 
-/** Pixel không chạy được (trang mở đầu riêng tư): tắt hẳn và bỏ các sự kiện đang xếp hàng. */
+/** Pixel không chạy được (trang mở đầu riêng tư, hoặc lượt không được đo): tắt hẳn và bỏ các sự kiện đang xếp hàng. */
 export function stopMetaPixel(): void {
   window.__tubuMetaOn = false;
   window.__tubuMetaQ = [];

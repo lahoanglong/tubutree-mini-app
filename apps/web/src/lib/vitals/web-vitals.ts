@@ -87,8 +87,8 @@ function post(events: ReturnType<typeof vitalEvent>[]): void {
 
 /**
  * Đo LCP, CLS, INP, FCP, TTFB của lượt xem trang này và gửi MỘT gói (sendBeacon, lùi về fetch keepalive) lần đầu trang bị ẩn hay đóng. Số đo
- * thuộc trang mở đầu (chuyển trang trong app không phải lượt xem mới với trình duyệt). Lấy mẫu một lần mỗi lượt tải; DNT và trang xem trước
- * không đo. Thư viện đo chỉ được tải khi lượt này được chọn. Gói luôn kèm lần khoá luồng chính dài nhất (`BLOCK`); khách thoát khi chưa có số đo
+ * thuộc trang mở đầu (chuyển trang trong app không phải lượt xem mới với trình duyệt). Lấy mẫu một lần mỗi lượt tải; DNT, trình duyệt tự động
+ * và trang xem trước không đo. Thư viện đo chỉ được tải khi lượt này được chọn. Gói luôn kèm lần khoá luồng chính dài nhất (`BLOCK`); khách thoát khi chưa có số đo
  * nào khác thì chỉ gửi nếu máy đã khoá quá 2 giây, vì trang đứng là lúc thư viện đo cũng không tải nổi.
  *
  * Các lượt chuyển trang trong app (`NAV`) đi gói riêng ở mỗi lần ẩn trang, vì khách còn chuyển trang sau khi gói trên đã gửi.
