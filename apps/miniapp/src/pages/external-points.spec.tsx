@@ -63,7 +63,8 @@ vi.mock('../hooks/use-auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('../store/auth', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAuthStore: (sel?: (s: unknown) => unknown) => {
-    const state = { user: mocks.user, ensurePhone: mocks.ensurePhone };
+    // Như store thật: ensurePhone nuốt lỗi thành null, ensurePhoneOrThrow để lỗi ra ngoài.
+    const state = { user: mocks.user, ensurePhone: async () => mocks.ensurePhone()?.catch(() => null), ensurePhoneOrThrow: mocks.ensurePhone };
     return sel ? sel(state) : state;
   },
 }));
@@ -368,6 +369,20 @@ describe('Trang Tích điểm đơn sàn', () => {
       expect(screen.getByRole('button', { name: 'Chia sẻ số điện thoại' })).toBeInTheDocument();
       expect(mocks.submitExternalClaim).not.toHaveBeenCalled();
       expect(mocks.trackEvent).toHaveBeenCalledWith('ext_claim_phone', 'miniapp', { result: 'denied' });
+    });
+
+    it('liên kết số bị máy chủ từ chối: nói đúng lý do, không bảo khách đã từ chối, nút Chia sẻ còn đó', async () => {
+      mocks.user = { phone: null };
+      mocks.ensurePhone.mockRejectedValue(
+        new HttpError('x', undefined, { status: 409, data: { message: 'Số điện thoại này đã gắn với một tài khoản khác.' } }),
+      );
+      renderPage();
+      await typeCode();
+      fireEvent.click(screen.getByRole('button', { name: 'Tích điểm' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Số điện thoại này đã gắn với một tài khoản khác.');
+      expect(screen.queryByTestId('phone-declined')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Chia sẻ số điện thoại' })).toBeInTheDocument();
+      expect(mocks.submitExternalClaim).not.toHaveBeenCalled();
     });
 
     it('khách đồng ý chia sẻ: ghi ext_claim_phone granted', async () => {

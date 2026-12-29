@@ -251,7 +251,7 @@ export function DealerCreditPanel({
                 Dư nợ hiện tại: <span className={balance > 0 ? 'text-danger-fg' : 'text-success-fg'}>{formatVnd(balance)}</span>
               </p>
               <ul className="max-h-32 overflow-y-auto rounded-control border border-stone-200 bg-stone-50 p-1.5 text-[11px] text-stone-600">
-                {ledgerQ.data.entries.slice(0, 20).map((e) => (
+                {ledgerQ.data.entries.map((e) => (
                   <li key={e.id} className="flex justify-between gap-2 py-0.5">
                     <span className="truncate" data-ledger-ref={e.refType === PAYMENT_DISCOUNT_LEDGER_REF ? e.refType : undefined}>
                       {e.note || e.refType}

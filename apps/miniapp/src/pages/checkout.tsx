@@ -227,7 +227,7 @@ export default function CheckoutPage() {
     setVerifyingPhone(true);
     useAuthStore
       .getState()
-      .ensurePhoneOrThrow()
+      .ensurePhoneOrThrow({ reverify: true })
       .then((phone) => (phone ? queryClient.invalidateQueries({ queryKey: ['quote'] }) : undefined))
       .catch((e: unknown) => notify({ text: getErrorMessage(e), type: 'error' }))
       .finally(() => setVerifyingPhone(false));
@@ -1112,7 +1112,7 @@ export default function CheckoutPage() {
             excluded={pickup.excluded}
             onToggle={chosen(pickup.toggleGift)}
             shortfallVnd={quote.data?.giftShortfallVnd ?? 0}
-            onVerifyPhone={user?.phone ? undefined : verifyPhone}
+            onVerifyPhone={verifyPhone}
             verifyingPhone={verifyingPhone}
           />
           <GiftTrialRow

@@ -141,6 +141,17 @@ describe('CampaignOpsCard (thẻ vận hành của đợt đang chạy)', () => 
     expect(t).toContain('285/300 lượt · gần hết lượt');
   });
 
+  it('mã dài 33 ký tự hiện đủ, không cắt bằng dấu ba chấm', async () => {
+    const code = 'TUBUTETANKHANGSUMVAY2027DAILYVIPX';
+    stub({ ...SUMMARY, coupons: { monitored: 1, warnings: [{ ...SUMMARY.coupons.warnings[0]!, code }] } });
+    const c = await mount();
+    click(group(c, 'Mã giảm giá sắp hết lượt').querySelector('button')!);
+    await flush();
+    const el = Array.from(group(c, 'Mã giảm giá sắp hết lượt').querySelectorAll('span')).find((s) => s.textContent === code)!;
+    expect(el.className).not.toMatch(/truncate|line-clamp/);
+    expect(el.className).toContain('break-all');
+  });
+
   it('trống: nói rõ không có combo, không có mã gần hết (kèm số mã đang theo dõi)', async () => {
     stub({ ...SUMMARY, hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, combos: { total: 0, items: [] }, coupons: { monitored: 4, warnings: [] }, stuckOrders: { thresholdMinutes: 120, total: 0, items: [] } });
     const c = await mount();

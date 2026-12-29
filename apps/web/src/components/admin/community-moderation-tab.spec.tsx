@@ -409,6 +409,23 @@ describe('CommunityModerationTab: báo cáo vi phạm (R-75)', () => {
     expect(byText(r.container, 'button[aria-pressed]', 'Báo cáo (73)')).not.toBeNull();
   });
 
+  it('danh sách bị cắt ở 50: dòng đếm ghi cùng số thật với chip, không ghi 50', async () => {
+    const reports = Array.from({ length: 50 }, (_, i) => ({ ...REPORTS[0]!, id: `x${i}` }));
+    const { r } = setup(
+      { '/feed/admin/reports': { body: reports }, '/admin/ops/inbox': { body: { generatedAt: '2026-10-28T03:00:00.000Z', items: [{ key: 'communityReports', count: 73 }] } } },
+      { initialView: 'reports', isAdmin: true },
+    );
+    await flush();
+    expect(r.container.textContent).toContain('73 báo cáo đang mở');
+    expect(r.container.textContent).not.toContain('50 báo cáo đang mở');
+  });
+
+  it('danh sách chưa bị cắt: dòng đếm theo danh sách, không theo số hộp việc còn đệm', async () => {
+    const { r } = setup({ '/admin/ops/inbox': { body: { generatedAt: '2026-10-28T03:00:00.000Z', items: [{ key: 'communityReports', count: 9 }] } } }, { initialView: 'reports', isAdmin: true });
+    await flush();
+    expect(r.container.textContent).toContain('3 báo cáo đang mở');
+  });
+
   it('chip ghi số báo cáo đang mở; danh sách hiện loại, người đăng, trích nội dung và lý do báo cáo; nội dung đã xoá hẳn vẫn đóng được', async () => {
     const { r } = setup({}, { initialView: 'reports', isAdmin: true });
     await flush();

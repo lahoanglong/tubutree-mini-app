@@ -54,6 +54,16 @@ describe('DealerCreditPanel (chi tiết đơn admin) — A5-09', () => {
     expect(container.textContent).toBe('');
   });
 
+  it('sổ có hơn 20 dòng: hiện đủ mọi dòng máy chủ trả', async () => {
+    const entries = Array.from({ length: 25 }, (_, i) => ({ ...LEDGER_BODY.entries[1]!, id: `e${i}`, note: `Đơn TB-${300 + i} ghi công nợ` }));
+    const api = mockFetch({ '/credit-ledger': { body: { balance: 1, entries } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<DealerCreditPanel order={dealerOrder()} />);
+    click(byText(container, 'button', 'Công nợ đại lý'));
+    await flush();
+    expect(container.textContent).toContain('Đơn TB-324 ghi công nợ');
+  });
+
   it('bấm mở → tải sổ công nợ, hiện dư nợ + lịch sử; xác nhận trả nợ → POST đúng endpoint, hỏi xác nhận trước', async () => {
     const api = mockFetch({
       '/credit-ledger': { body: LEDGER_BODY },
