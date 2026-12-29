@@ -1,7 +1,7 @@
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 
 /**
  * Các nút của trang Vườn không đi qua `useLockedMutation`: "Thử lại" lịch điểm danh, cổng đăng nhập, "Đăng nhập Zalo" trong
@@ -69,6 +69,10 @@ vi.mock('../services/account-api', () => ({
 import GamePage from './game';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 
+// PROFILE dựng ngay lúc nạp tệp còn trang đọc giờ lúc vẽ: ghim đồng hồ để hai lần đọc cùng một ngày giờ VN.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-11-18T12:00:00+07:00'));
+afterAll(() => void vi.useRealTimers());
 const PROFILE = {
   totalSeeds: 1_250,
   streakDays: 2,
