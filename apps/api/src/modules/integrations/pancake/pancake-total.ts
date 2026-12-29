@@ -1,6 +1,6 @@
 import { resolvePancakeStatus } from './pancake-status.map';
 import { payloadNonNegInt } from './pancake-payload';
-import { ATTENTION_TOTAL_MISMATCH } from './pancake-attention';
+import { ATTENTION_DUE_LABEL, ATTENTION_SEPARATOR, ATTENTION_TOTAL_MISMATCH, ATTENTION_UNDERPAID } from './pancake-attention';
 import { pancakePaidAmount, pancakeShowsDelivered } from './pancake-payment.util';
 import type { SystemConfigService } from '../../system-config/system-config.service';
 import { formatVnd } from '../../orders/refund-destination';
@@ -108,7 +108,7 @@ export function pancakeMoneySettled(data: Record<string, unknown>, expected: Pan
   return m.pancakeTotal === null && m.pancakeCod !== null && m.pancakeCod < expected.cod! && m.pancakeCod + pancakePaidAmount(data) >= expected.cod!;
 }
 
-export const pancakeDueText = (cod: number): string => `SỐ PHẢI THU KHI GIAO: ${formatVnd(cod)}`;
+export const pancakeDueText = (cod: number): string => `${ATTENTION_DUE_LABEL}: ${formatVnd(cod)}`;
 
 /**
  * Câu mô tả lệch tiền cho nhân viên. Số phải thu (khi biết) và COD đang ghi đứng ĐẦU: tin trên điện thoại chỉ giữ khoảng 110 ký tự
@@ -155,8 +155,27 @@ export function pancakeWholeCodReason(cod: number, partDue: number, pancakeOrder
   );
 }
 
+/**
+ * Lời nhắc lệch tiền có nêu số COD sai trên Pancake (hai mẫu câu ở trên), hoặc nêu số phải thu mà chưa kiểm được đơn: chỉ gỡ được khi thấy số COD
+ * mới, tổng khớp không nói gì về COD.
+ */
+export const mismatchCitesCod = (part: string): boolean =>
+  part.includes('COD trên Pancake ') ||
+  part.startsWith(`${ATTENTION_TOTAL_MISMATCH}: COD `) ||
+  part.startsWith(`${ATTENTION_TOTAL_MISMATCH} hoặc chưa kiểm được: ${ATTENTION_DUE_LABEL}`);
+
 /** Phần "COD phải sửa còn bao nhiêu" trong lời báo khách đã chuyển một phần: bước so tiền tìm đúng cụm này để không báo lại cùng số. */
 export const codSwitchDueText = (due: number): string => `sửa số thu COD còn ${formatVnd(due)}`;
+
+/**
+ * Lời "khách chuyển thiếu" trong ô đã bảo sửa COD còn đúng `due`, và Pancake chỉ sai ở chỗ COD còn nguyên tiền chưa trừ (`fullCod`): báo thêm là hai
+ * tin cùng số. COD đã bị sửa thành số khác, hay tổng cũng lệch, thì vẫn phải báo.
+ */
+export const underpaidAlreadyTellsDue = (cell: string | null | undefined, m: PancakeMoneyMismatch, fullCod: number | null, due: number | null): boolean =>
+  m.pancakeTotal === null &&
+  due !== null &&
+  m.pancakeCod === fullCod &&
+  (cell ?? '').split(ATTENTION_SEPARATOR).some((part) => part.startsWith(ATTENTION_UNDERPAID) && part.includes(codSwitchDueText(due)));
 
 const MONEY_ALERT_MEMORY = 500;
 const moneyAlerted = new WeakMap<object, Set<string>>();
@@ -165,7 +184,7 @@ const moneyAlerted = new WeakMap<object, Set<string>>();
 export const moneyAlertSent = (alerts: object, orderId: string, reason: string): boolean => moneyAlerted.get(alerts)?.has(`${orderId}|${reason}`) ?? false;
 
 /**
- * Ghi nhớ tin lệch tiền đã gửi; false khi đúng tin đó đã gửi rồi. Dùng khi ô "Cần xử lý" đang giữ việc khác nên không giữ được dấu đã báo. Gắn với
+ * Ghi nhớ tin lệch tiền đã gửi; false khi đúng tin đó đã gửi rồi. Dùng khi ô "Cần xử lý" không giữ được dấu đã báo (đã bấm "Đã xử lý"). Gắn với
  * dịch vụ báo động vì hai nơi báo dùng chung nó. API khởi động lại thì có thể báo lại một lần.
  */
 export function firstMoneyAlert(alerts: object, orderId: string, reason: string): boolean {
@@ -176,6 +195,12 @@ export function firstMoneyAlert(alerts: object, orderId: string, reason: string)
   if (sent.size >= MONEY_ALERT_MEMORY) sent.clear();
   sent.add(key);
   return true;
+}
+
+/** Tiền trên Pancake đã đúng: quên các tin đã gửi của đơn, để lần sai lại sau đó được báo như lần đầu. */
+export function forgetMoneyAlerts(alerts: object, orderId: string): void {
+  const sent = moneyAlerted.get(alerts);
+  for (const key of sent ?? []) if (key.startsWith(`${orderId}|`)) sent!.delete(key);
 }
 
 /** Công tắc so tiền Pancake với đơn Tubu (mặc định bật); tắt nếu hợp đồng field thật làm báo nhầm hàng loạt. */

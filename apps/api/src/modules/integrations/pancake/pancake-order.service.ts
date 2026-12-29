@@ -78,10 +78,12 @@ import {
   ATTENTION_TOTAL_MISMATCH,
   clearPancakeAttention,
   flagPancakeAttention,
+  removeAttentionReasonsByPrefix,
   writePancakeAttention,
 } from './pancake-attention';
 import {
   firstMoneyAlert,
+  forgetMoneyAlerts,
   hasPancakeMoney,
   pancakeCodLeft,
   pancakeDueText,
@@ -89,7 +91,9 @@ import {
   pancakeMoneyMismatchReason,
   pancakeMoneySettled,
   pancakeTotalCheckEnabled,
+  underpaidAlreadyTellsDue,
   type PancakeMoneyExpected,
+  type PancakeMoneyMismatch,
 } from './pancake-total';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
@@ -628,10 +632,13 @@ export class PancakeOrderService {
       const dueUnknown = opts.dueKnown === false || awaitingPayment;
       const dueCod = dueUnknown || expected.cod === null ? null : pancakeCodLeft(readable ?? {}, expected.cod);
       let reason: string;
+      let mismatch: PancakeMoneyMismatch | null = null;
       if (readable) {
-        const mismatch = pancakeMoneyMismatch(readable, dueUnknown ? expected : { ...expected, cod: dueCod }, opts.codRule ?? 'exact');
+        mismatch = pancakeMoneyMismatch(readable, dueUnknown ? expected : { ...expected, cod: dueCod }, opts.codRule ?? 'exact');
         if (!mismatch) {
-          if (pancakeMoneySettled(readable, expected)) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
+          if (!pancakeMoneySettled(readable, expected)) return;
+          if (this.alerts) forgetMoneyAlerts(this.alerts, order.id);
+          await removeAttentionReasonsByPrefix(this.prisma, order.id, [ATTENTION_TOTAL_MISMATCH]);
           return;
         }
         reason = pancakeMoneyMismatchReason(mismatch, { ...expected, cod: dueCod }, pancakeOrderId);
@@ -649,7 +656,10 @@ export class PancakeOrderService {
       const now = await this.prisma.order.findUnique({ where: { id: order.id }, select: { status: true, pancakeOrderId: true, pancakeAttention: true } });
       if (!now || now.pancakeOrderId !== pancakeOrderId || now.status === 'CANCELLED' || now.status === 'RETURNED') return;
       if (now.pancakeAttention?.includes(reason)) return;
-      // Ô chỉ giữ một lý do: đang chờ việc khác thì không đè, nhưng thu sai tiền vẫn phải tới tay nhân viên qua báo động.
+      if (mismatch && underpaidAlreadyTellsDue(now.pancakeAttention, mismatch, expected.cod, dueCod)) {
+        await removeAttentionReasonsByPrefix(this.prisma, order.id, [ATTENTION_TOTAL_MISMATCH]);
+        return;
+      }
       const written = await writePancakeAttention(this.prisma, order.id, reason, ATTENTION_TOTAL_MISMATCH, true);
       const first = this.alerts ? firstMoneyAlert(this.alerts, order.id, reason) : true;
       if (!written && !first) return;

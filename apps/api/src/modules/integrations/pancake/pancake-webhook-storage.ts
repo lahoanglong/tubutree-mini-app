@@ -15,7 +15,7 @@ function pick(src: Data | null, keys: readonly string[]): Data {
 
 /** Ô mà PancakeProcessor đọc thêm ngoài phần payloadForStorage đã giữ. Bộ xử lý đọc ô mới thì phải thêm ở đây, nếu không ô đó luôn trống. */
 const PROCESSOR_FIELDS = [
-  'shop_id', 'type', 'prepaid', 'bank_payment', 'is_paid', 'payment_status', 'shipping_status', 'tracking_link', 'partner_name',
+  'shop_id', 'type', 'cod', 'prepaid', 'bank_payment', 'is_paid', 'payment_status', 'shipping_status', 'tracking_link', 'partner_name',
   'invoice_url', 'variation_id', 'remain_quantity',
 ] as const;
 

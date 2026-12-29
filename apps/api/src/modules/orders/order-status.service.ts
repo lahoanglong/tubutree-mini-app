@@ -62,6 +62,7 @@ import {
   clearPancakeAttention,
   flagPancakeAttention,
   removeAttentionReasonsByPrefix,
+  removeDueAfterPaid,
   replaceAttentionReasonsByPrefix,
 } from '../integrations/pancake/pancake-attention';
 import { GOMDON_ALERT_KIND, GomdonAlertService, resolveGomdonAlertKinds } from '../integrations/gomdon/gomdon-alert.service';
@@ -971,6 +972,7 @@ export class OrderStatusService {
       }
 
       await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID);
+      await removeDueAfterPaid(this.prisma, order.id);
       if (revertCodSwitch) {
         const fresh = { ...order, ...(won.waybill ?? {}) };
         await this.alertGomdonCollectAfterRevert(fresh);

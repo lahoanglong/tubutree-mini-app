@@ -1007,6 +1007,19 @@ describe('OrderStatusService.markPaid', () => {
     expect(other.prisma.order.updateMany).not.toHaveBeenCalled();
   });
 
+  it.each([
+    'Tổng tiền Pancake lệch với Tubu: SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 200.000đ.',
+    'Tổng tiền Pancake lệch với Tubu: COD 319.000đ là cả đơn. Thiếu món đối tác giao thì sửa còn 269.000đ, đủ món thì giữ nguyên.',
+  ])('lật PAID → gỡ số phải thu cũ (đơn đã đủ tiền, để lại thì khách trả hai lần), giữ việc khác: %s', async (due) => {
+    const { svc, prisma } = make([pending()], [1], `Việc khác | ${due}`);
+    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+    await svc.markPaid('TUBU1', { actorType: 'PANCAKE' });
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 'o1', pancakeAttention: `Việc khác | ${due}` },
+      data: { pancakeAttention: 'Việc khác' },
+    });
+  });
+
   it('W44: lật PAID gỡ "Khách chuyển thiếu" nhưng giữ phần kiểm tiền sau khi khách sửa địa chỉ', async () => {
     const money = `${ATTENTION_CUSTOMER_EDIT_MONEY_CHECK} (#pk-1): cod 230.000đ→0đ.`;
     const { svc, prisma } = make([pending()], [1], `Khách chuyển thiếu 50.000đ | ${money}`);
