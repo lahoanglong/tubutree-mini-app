@@ -34,6 +34,7 @@ import { MSS_POINTS_EVENT_BRIDGE } from './mss-points-event-types';
 import { MssPointsEventSender } from './mss-points-event.sender';
 import { MSS_REFILL_EVENT_BRIDGE } from './mss-refill-event-types';
 import { MssRefillEventSender } from './mss-refill-event.sender';
+import { MssStaffSigninController, MssStaffSigninService } from './mss-staff-signin';
 
 /**
  * Kết nối MSS (quyết định PO số 5, kiểu strangler): cấu hình, cờ, ký/kiểm HMAC, client có cầu dao, dò sức khoẻ, bộ chọn đường đơn, và
@@ -50,8 +51,9 @@ import { MssRefillEventSender } from './mss-refill-event.sender';
 @Global()
 @Module({
   imports: [PancakeModule, BullModule.registerQueue({ name: MSS_ORDER_EVENTS_QUEUE }), MssCatalogModule, CatalogSyncModule],
-  controllers: [MssOrderEventsCallbackController, MssOrderEventsAdminController, MssCustomerOrdersController],
+  controllers: [MssOrderEventsCallbackController, MssOrderEventsAdminController, MssCustomerOrdersController, MssStaffSigninController],
   providers: [
+    MssStaffSigninService,
     MssCustomerOrdersService,
     MssIntegrationGuard,
     MssReadGate,

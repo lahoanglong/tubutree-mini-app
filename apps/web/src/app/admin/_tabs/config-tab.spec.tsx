@@ -62,6 +62,11 @@ describe('ConfigTab: một hàng tab, mỗi lúc một tab', () => {
     expect(window.location.hash).toBe(`#${id}`);
   });
 
+  it('mục Nối Zalo có thẻ Báo đơn mới qua Zalo đứng đầu', async () => {
+    const c = await open('#noi-zalo');
+    expect(c.querySelector('#noi-zalo > :first-child')!.hasAttribute('data-staff-order-alert')).toBe(true);
+  });
+
   it('API cấu hình hỏng: mục Nối Zalo vẫn mở được để nối lại hay tắt chat; mục khác báo lỗi', async () => {
     vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { status: 500, body: {} } }).fn));
     const c = await open('#noi-zalo');
