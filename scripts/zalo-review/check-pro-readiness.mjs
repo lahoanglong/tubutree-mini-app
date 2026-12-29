@@ -7,8 +7,9 @@
  * - Dung lượng: tổng byte bản build V44 không vượt trần (mặc định 2.442.240 B = 2385 KiB, đúng trần của scripts/ci/bundle-budget.cjs) và
  *   entry không vượt 312 KiB. Trần 2,42 MB của đợt V44 nhỏ hơn trần dự án 22.240 B: in kèm số byte còn/vượt so với mốc đó (chỉ báo, không chặn).
  * - Checkout SDK: máy chủ ký createOrder bằng HMAC-SHA256 và khoá riêng chỉ nằm phía máy chủ, callback kiểm đủ `mac` + `overallMac` bằng so sánh
- *   thời gian không đổi, đủ các route session/sync/bind/config/webhook. Mini App tạm KHÔNG tích hợp SDK (lệnh chủ 20/12): kiểm mã Mini không dùng
- *   CheckoutSDK, không gọi /payments/zalo-checkout/ và zalo-permissions.json không khai CheckoutSDK.
+ *   thời gian không đổi, notify COD kiểm mac, đủ các route session/sync/bind/config/webhook/notify, có updateOrderStatus.
+ * - Mini App (Zalo từ chối bản 46 ngày 23/12 vì có đơn phát sinh tiền mà chưa qua SDK): BẮT BUỘC có CheckoutSDK và CHẶN khi còn đường nào tạo đơn hay
+ *   thu tiền mà không qua SDK, cả ở mã Mini App lẫn ở máy chủ.
  * - Hồ sơ: check-submission.mjs xanh và có runbook một trang.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -24,12 +25,44 @@ export const RUNBOOK_MAX_LINES = 70;
 
 export const FILES = {
   service: 'apps/api/src/modules/integrations/payment/zalo-checkout.service.ts',
+  client: 'apps/api/src/modules/integrations/payment/zalo-checkout.client.ts',
+  cod: 'apps/api/src/modules/integrations/payment/zalo-cod.service.ts',
+  orderStatus: 'apps/api/src/modules/integrations/payment/zalo-order-status.service.ts',
   controller: 'apps/api/src/modules/integrations/payment/payment.controller.ts',
+  checkoutService: 'apps/api/src/modules/checkout/checkout.service.ts',
+  hold: 'apps/api/src/modules/orders/zalo-cod-hold.ts',
   env: 'apps/api/src/config/env.validation.ts',
   miniPermissions: 'apps/miniapp/zalo-permissions.json',
+  miniSdk: 'apps/miniapp/src/services/zalo-checkout.ts',
+  miniApi: 'apps/miniapp/src/services/payment-api.ts',
+  miniRoutes: 'apps/miniapp/src/components/app.tsx',
+  miniCheckout: 'apps/miniapp/src/pages/checkout.tsx',
+  miniRules: 'apps/miniapp/src/utils/checkout-rules.ts',
+  features: 'packages/app-core/src/features.ts',
 };
 const MINI_SRC = 'apps/miniapp/src';
-/** API thanh toán zmp-sdk/apis (2.51.x export cả ở ngoài cùng lẫn trong CheckoutSDK): Mini App không được import hay khai quyền cái nào. */
+/** Máy chủ: mỗi route tạo đơn hay thu tiền không mở được Checkout SDK phải gọi assertWebOrderPath() (403 khi lời gọi đến từ Mini App). */
+export const GUARDED_ROUTES = [
+  ['apps/api/src/modules/subscriptions/subscriptions.controller.ts', 'Post', ''],
+  ['apps/api/src/modules/subscriptions/subscriptions.controller.ts', 'Post', ':id/run-now'],
+  ['apps/api/src/modules/subscriptions/subscription-boxes.controller.ts', 'Post', ''],
+  ['apps/api/src/modules/subscriptions/subscription-boxes.controller.ts', 'Post', ':id/run-now'],
+  ['apps/api/src/modules/dealer/dealer.controller.ts', 'Post', 'orders'],
+  ['apps/api/src/modules/affiliate/affiliate.controller.ts', 'Post', 'orders'],
+  ['apps/api/src/modules/orders/orders.controller.ts', 'Post', ':code/switch-to-cod'],
+];
+export const WASTE_FEE_FILE = 'apps/api/src/modules/waste-exchange/home-pickup/waste-home-pickup-customer.service.ts';
+/** Mã Mini App không được có các lối này: đường dẫn hay lời gọi tạo đơn, thu tiền ngoài Checkout SDK. */
+export const BYPASS_PATTERNS = [
+  ['màn chuyển khoản', /\/bank-payment\b|\/payments\/bank-qr\b|\/payments\/bank-preview\b/],
+  ['cổng ZaloPay ngoài SDK', /\/payments\/zalopay\b/],
+  ['đổi chuyển khoản sang COD', /switch-to-cod|switchOrderToCod/],
+  ['đơn đại lý', /['"`]\/dealer\/orders['"`]\s*,/],
+  ['lên đơn hộ', /['"`]\/affiliate\/orders['"`]/],
+  ['phí lấy rác bằng chuyển khoản', /\/fee-qr\b/],
+  ['phí lấy rác bằng Ví hoặc chuyển khoản', /setHomePickup\(\{\s*payment:(?!\s*null\b)/],
+];
+/** API thanh toán zmp-sdk/apis (2.51.x export cả ở ngoài cùng lẫn trong CheckoutSDK): chỉ services/zalo-checkout.ts được dùng, qua CheckoutSDK. */
 export const PAYMENT_APIS = new Set(['CheckoutSDK', 'CheckoutKit', 'Payment', 'createOrder', 'checkTransaction', 'selectPaymentMethod', 'createOrderIAP', 'purchase']);
 const KEY_NAME = 'ZALO_CHECKOUT_PRIVATE_KEY';
 
@@ -84,25 +117,48 @@ export function checkCheckoutSdk(files) {
   const ctlRaw = read('controller');
   const permsRaw = read('miniPermissions');
   const envRaw = read('env');
-  if (!svcRaw || !ctlRaw || !permsRaw || !envRaw) {
-    const missing = Object.keys(FILES).filter((k) => !read(k)).map((k) => FILES[k]);
+  const missing = Object.keys(FILES).filter((k) => !read(k)).map((k) => FILES[k]);
+  if (missing.length > 0) {
     add('sdk.files', false, `thiếu tệp: ${missing.join(', ')}`);
     return out;
   }
   const svc = strip(svcRaw);
   const ctl = strip(ctlRaw);
+  const client = strip(read('client'));
+  const cod = strip(read('cod'));
+  const signing = [svc, client, cod];
 
-  add('hmac.sign', has(svc, /createHmac\(\s*['"]sha256['"]\s*,\s*this\.privateKey\s*\)/) && has(svc, /static\s+createOrderMacData[\s\S]*?\.sort\(\)/), 'createOrder ký HMAC-SHA256 bằng khoá riêng, tham số sắp khoá tăng dần');
-  add('hmac.session', has(svc, /createSession[\s\S]*?this\.hmac\(\s*ZaloCheckoutService\.createOrderMacData/), 'createSession ký mac phía máy chủ, số tiền lấy từ đơn');
+  add('hmac.sign', has(client, /createHmac\(\s*['"]sha256['"]\s*,\s*this\.privateKey\s*\)/) && has(svc, /static\s+createOrderMacData[\s\S]*?\.sort\(\)/), 'createOrder ký HMAC-SHA256 bằng khoá riêng, tham số sắp khoá tăng dần');
+  add(
+    'hmac.session',
+    has(svc, /createSession[\s\S]*?this\.client\.hmac\(\s*ZaloCheckoutService\.createOrderMacData/) &&
+      has(cod, /this\.client\.hmac\(\s*`amount=\$\{amount\}&desc=\$\{desc\}&extradata=\$\{extradata\}&item=\$\{JSON\.stringify\(item\)\}&method=\$\{COD_METHOD\}`\s*\)/),
+    'createSession ký mac phía máy chủ (gồm method COD), số tiền lấy từ đơn',
+  );
   add(
     'hmac.callback',
-    has(svc, /handleCallback[\s\S]*?overallMac[\s\S]*?this\.safeEqual\([^\n]{0,80}?,\s*overallMac\)[\s\S]*?this\.safeEqual\([^\n]{0,80}?,\s*mac\)/) && has(svc, /UnauthorizedException\(\s*['"`]Sai chữ ký/),
+    has(svc, /handleCallback[\s\S]*?!this\.client\.verify\([^\n]{0,80}?,\s*overallMac\)\s*\|\|\s*!this\.client\.verify\([^\n]{0,80}?,\s*mac\)/) && has(svc, /UnauthorizedException\(\s*['"`]Sai chữ ký/),
     'callback kiểm cả overallMac và mac bằng so sánh thời gian không đổi, sai thì 401',
   );
-  add('hmac.safe-equal', has(svc, /safeEqualStrings/) && !has(svc, /[!=]==\s*(?:overallMac|mac)\b|\b(?:overallMac|mac)\s*[!=]==\s*(?:this\.hmac|computed)/), 'so chữ ký qua safeEqualStrings, không dùng === trên mac');
-  add('hmac.app-id', has(svc, /String\(d\.appId\)\s*!==\s*this\.appId/), 'callback chặn appId không phải của Mini App này');
-  add('hmac.ack', has(svc, /returnCode:\s*1,\s*returnMessage:\s*['"]success['"]/), 'callback trả {returnCode:1, returnMessage:"success"} để Zalo thôi gọi lại');
-  add('key.server-only', has(envRaw, new RegExp(`${KEY_NAME}\\s*:`)) && !has(svc, /console\.log\([^)]*privateKey/), `${KEY_NAME} khai trong env validation, không in ra log`);
+  add(
+    'hmac.notify',
+    has(cod, /handleNotify[\s\S]*?!this\.client\.verify\(\s*`appId=\$\{d\.appId\}&orderId=\$\{d\.orderId\}&method=\$\{d\.method\}`\s*,\s*mac\)[\s\S]{0,200}?UnauthorizedException\(\s*['"`]Sai chữ ký/),
+    'notify COD kiểm mac trên appId, orderId, method; sai thì 401',
+  );
+  add(
+    'hmac.safe-equal',
+    has(client, /verify\([\s\S]{0,60}?\{\s*return\s+safeEqualStrings\(/) && !signing.some((s) => has(s, /[!=]==\s*(?:overallMac|mac)\b|\b(?:overallMac|mac)\s*[!=]==\s*(?:this\.|computed)/)),
+    'so chữ ký qua safeEqualStrings, không dùng === trên mac',
+  );
+  add('hmac.app-id', [svc, cod].every((s) => has(s, /String\(d\.appId\)\s*!==\s*this\.client\.appId/)), 'callback và notify chặn appId không phải của Mini App này');
+  add('hmac.ack', [svc, cod].every((s) => has(s, /returnCode:\s*1,\s*returnMessage:\s*['"]success['"]/)), 'callback và notify trả {returnCode:1, returnMessage:"success"} để Zalo thôi gọi lại');
+  add('cod.never-paid', !has(cod, /paymentStatus:\s*['"]PAID['"]|markPaid|settlePaid/), 'xác nhận COD không bao giờ ghi đơn là đã trả tiền');
+  add(
+    'cod.order-status',
+    has(client, /cod-callback-payment/) && has(strip(read('orderStatus')), /updateCodOrderStatus\(/),
+    'báo trạng thái cuối của đơn COD về Zalo (updateOrderStatus: giao xong, huỷ, hoàn)',
+  );
+  add('key.server-only', has(envRaw, new RegExp(`${KEY_NAME}\\s*:`)) && !signing.some((s) => has(s, /(?:console|logger)\.\w+\((?:[^;\n]*\$\{[^}]*|\s*|[^;\n'"`]*,\s*|[^;\n]*['"`]\s*,\s*)(?:this\.)?(?:privateKey|mac|overallMac|body)\b/)), `${KEY_NAME} khai trong env validation, không in ra log`);
 
   const miniFiles = files.list(MINI_SRC).filter((p) => /\.(ts|tsx)$/.test(p) && !/\.spec\./.test(p));
   const leak = miniFiles.filter((p) => (files.read(p) ?? '').includes(KEY_NAME));
@@ -114,22 +170,67 @@ export function checkCheckoutSdk(files) {
     ['sync', /@Post\(\s*['"]payments\/zalo-checkout\/sync['"]/],
     ['bind', /@Post\(\s*['"]payments\/zalo-checkout\/bind['"]/],
     ['webhook', /@Post\(\s*['"]webhooks\/zalo-checkout['"]/],
+    ['notify', /@Post\(\s*['"]webhooks\/zalo-checkout\/notify['"]/],
   ];
   const lost = routes.filter(([, re]) => !re.test(ctl)).map(([n]) => n);
-  add('route.all', lost.length === 0, lost.length === 0 ? 'đủ 5 route: config, session, sync, bind, webhook' : `thiếu route: ${lost.join(', ')}`);
-  add('route.webhook-public', has(ctl, /@Public\(\)[\s\S]{0,80}?@HttpCode\(\s*200\s*\)[\s\S]{0,40}?@Post\(\s*['"]webhooks\/zalo-checkout['"]/), 'webhook công khai (Zalo gọi server-to-server) trả 200, chữ ký là lớp chặn');
+  add('route.all', lost.length === 0, lost.length === 0 ? 'đủ 6 route: config, session, sync, bind, webhook, notify' : `thiếu route: ${lost.join(', ')}`);
+  const openHook = (path) => new RegExp(`@Public\\(\\)\\s*@SkipThrottle\\(\\)\\s*@HttpCode\\(\\s*200\\s*\\)\\s*@Post\\(\\s*['"]${path}['"]`).test(ctl);
+  add('route.webhook-public', openHook('webhooks/zalo-checkout') && openHook('webhooks/zalo-checkout/notify'), 'webhook và notify công khai (Zalo gọi server-to-server) trả 200, chữ ký là lớp chặn');
 
-  // Checkout tạm gỡ khỏi Mini App theo lệnh chủ 20/12 (Zalo từ chối bản có SDK mà chưa ghi nhận thanh toán qua SDK); bật lại khi có merchant ZaloPay.
-  // Máy chủ giữ nguyên nên các mục hmac/route/key ở trên vẫn kiểm; phía Mini App kiểm ngược: mã chạy được (bỏ chú thích, bỏ spec) không còn SDK.
-  const miniCode = miniFiles.map((p) => [p, files.read(p) ?? '']);
-  const sdkUse = miniCode.flatMap(([p, raw]) => {
-    const apis = sdkImports(p, raw).named.map((n) => n.api).filter((a) => PAYMENT_APIS.has(a));
-    if (/\bCheckoutSDK\b/.test(strip(raw)) && !apis.includes('CheckoutSDK')) apis.push('CheckoutSDK');
+  // Máy chủ là lớp chặn chính: bản Mini App cũ còn trên máy khách cũng không tạo được đơn có tiền ngoài SDK.
+  const checkout = strip(read('checkoutService'));
+  add(
+    'server.gate',
+    has(checkout, /const awaitZaloCod = zaloCheckout !== null && computed\.total > 0;[\s\S]*?MINI_CHECKOUT_METHODS[\s\S]*?!zaloCheckout\.configured[\s\S]*?throw new/) &&
+      has(strip(read('hold')), /MINI_CHECKOUT_METHODS\s*=\s*\[\s*['"]COD['"]\s*\]\s*as const/) &&
+      has(strip(read('hold')), /currentClientChannel\(\)\?\.miniapp\)\s*throw new ForbiddenException/),
+    'đơn có tiền của Mini App chỉ nhận COD, chờ xác nhận qua SDK, chưa có khoá thì không tạo đơn',
+  );
+  const unguarded = GUARDED_ROUTES.filter(([file, verb, path]) => {
+    const src = strip(files.read(file) ?? '');
+    const at = src.search(new RegExp(`@${verb}\\(\\s*${path ? `['"]${path.replace(/[/]/g, '\\/')}['"]` : ''}\\s*\\)`));
+    if (at < 0) return true;
+    const next = src.slice(at + 1).search(/@(?:Get|Post|Patch|Put|Delete)\(/);
+    return !/\bassertWebOrderPath\(\);/.test(next < 0 ? src.slice(at) : src.slice(at, at + 1 + next));
+  }).map(([file, , path]) => `${file.split('/').pop()} ${path || '(gốc)'}`);
+  if (!/if \(body\.shipFeePayment\) assertWebOrderPath\(\);/.test(strip(files.read(WASTE_FEE_FILE) ?? ''))) unguarded.push('phí lấy rác bằng tiền');
+  add('server.bypass', unguarded.length === 0, unguarded.length === 0 ? `${GUARDED_ROUTES.length + 1} đường tạo đơn hay thu tiền ngoài SDK đều đóng với Mini App` : `chưa đóng với Mini App: ${unguarded.join(', ')}`);
+
+  const miniCode = miniFiles.map((p) => [p, strip(files.read(p) ?? '')]);
+  const sdk = strip(read('miniSdk'));
+  const sdkApis = sdkImports(FILES.miniSdk, read('miniSdk')).named.map((n) => n.api);
+  const parts = [
+    ['import CheckoutSDK', sdkApis.includes('CheckoutSDK')],
+    ['CheckoutSDK.createOrder', has(sdk, /CheckoutSDK\.createOrder\(/)],
+    ['gửi method đã ký', has(sdk, /method:\s*session\.method/)],
+    ['nghe PaymentDone', has(sdk, /events\.on\(\s*EventName\.PaymentDone/)],
+    ['nghe OpenApp', has(sdk, /events\.on\(\s*EventName\.OpenApp/)],
+    ['CheckoutSDK.checkTransaction', has(sdk, /CheckoutSDK\.checkTransaction\(/)],
+    ['hỏi kết quả ở máy chủ', has(sdk, /syncZaloCheckout\(/)],
+  ];
+  const lacking = parts.filter(([, ok]) => !ok).map(([n]) => n);
+  add('mini.sdk', lacking.length === 0, lacking.length === 0 ? `${FILES.miniSdk} mở đơn, nghe kết quả, kiểm giao dịch bằng CheckoutSDK rồi hỏi máy chủ` : `luồng Checkout SDK thiếu: ${lacking.join(', ')}`);
+  const strayUse = miniCode.flatMap(([p, code]) => {
+    if (p === FILES.miniSdk) return [];
+    const apis = sdkImports(p, files.read(p) ?? '').named.map((n) => n.api).filter((a) => PAYMENT_APIS.has(a));
+    if (/\bCheckoutSDK\b/.test(code) && !apis.includes('CheckoutSDK')) apis.push('CheckoutSDK');
     return apis.length ? [`${p} (${[...new Set(apis)].join(', ')})`] : [];
   });
-  add('mini.no-sdk', sdkUse.length === 0, sdkUse.length === 0 ? `không tệp nào trong ${MINI_SRC} dùng API thanh toán của zmp-sdk` : `Mini App còn dùng API thanh toán: ${sdkUse.join('; ')}`);
-  const endpointUse = miniCode.filter(([, raw]) => strip(raw).includes('/payments/zalo-checkout/')).map(([p]) => p);
-  add('mini.no-endpoints', endpointUse.length === 0, endpointUse.length === 0 ? 'Mini App không gọi /payments/zalo-checkout/*' : `Mini App còn gọi /payments/zalo-checkout/: ${endpointUse.join(', ')}`);
+  add('mini.sdk-one-place', strayUse.length === 0, strayUse.length === 0 ? `API thanh toán của zmp-sdk chỉ dùng ở ${FILES.miniSdk}` : `dùng API thanh toán ngoài ${FILES.miniSdk}: ${strayUse.join('; ')}`);
+  const miniApi = strip(read('miniApi'));
+  const noCall = ['config', 'session', 'sync', 'bind'].filter((r) => !miniApi.includes(`/payments/zalo-checkout/${r}`));
+  add('mini.endpoints', noCall.length === 0, noCall.length === 0 ? 'Mini App gọi đủ config, session, sync, bind' : `Mini App chưa gọi: ${noCall.join(', ')}`);
+  const flow = [
+    ['route /zalo-payment/:code', has(strip(read('miniRoutes')), /<Route\s+path="\/zalo-payment\/:code"/)],
+    ['đặt xong đơn chờ thì sang màn xác nhận', has(strip(read('miniCheckout')), /o\.status === 'PENDING_PAYMENT'[\s\S]{0,60}?navigate\(\s*`\/zalo-payment\/\$\{o\.code\}`/)],
+    ['chưa mở SDK thì khoá nút đặt', has(strip(read('miniCheckout')), /zaloConfig\?\.enabled === false/)],
+    ['chỉ chào COD', has(strip(read('miniRules')), /CHECKOUT_PAYMENT_METHODS\s*=\s*\[\s*['"]COD['"]\s*\]/)],
+  ];
+  const cut = flow.filter(([, ok]) => !ok).map(([n]) => n);
+  add('mini.flow', cut.length === 0, cut.length === 0 ? 'mọi đơn có tiền đặt trong Mini App đi tới màn Checkout SDK, chỉ chào COD' : `đứt ở: ${cut.join(', ')}`);
+  const bypass = miniCode.flatMap(([p, code]) => BYPASS_PATTERNS.filter(([, re]) => re.test(code)).map(([label]) => `${label} (${p})`));
+  if (!has(strip(read('features')), /SUBSCRIPTIONS_IN_MINIAPP\s*(?::\s*boolean\s*)?=\s*false\b/)) bypass.push('đăng ký đặt định kỳ (SUBSCRIPTIONS_IN_MINIAPP phải là false)');
+  add('mini.no-bypass', bypass.length === 0, bypass.length === 0 ? 'Mini App không còn lối tạo đơn hay thu tiền ngoài Checkout SDK' : `còn lối trả tiền ngoài Checkout SDK: ${bypass.join('; ')}`);
   let declared;
   try {
     const perms = JSON.parse(permsRaw);
@@ -137,11 +238,18 @@ export function checkCheckoutSdk(files) {
   } catch {
     declared = null;
   }
-  const permPay = (declared ?? []).filter((a) => PAYMENT_APIS.has(a));
+  const permOther = (declared ?? []).filter((a) => PAYMENT_APIS.has(a) && a !== 'CheckoutSDK');
+  const permSdk = (declared ?? []).includes('CheckoutSDK');
   add(
     'mini.permissions',
-    declared !== null && permPay.length === 0,
-    declared === null ? `${FILES.miniPermissions} không phải JSON hợp lệ` : permPay.length === 0 ? `${FILES.miniPermissions} không khai API thanh toán` : `${FILES.miniPermissions} còn khai: ${permPay.join(', ')}`,
+    permSdk && permOther.length === 0,
+    declared === null
+      ? `${FILES.miniPermissions} không phải JSON hợp lệ`
+      : !permSdk
+        ? `${FILES.miniPermissions} chưa khai CheckoutSDK`
+        : permOther.length === 0
+          ? `${FILES.miniPermissions} khai CheckoutSDK, không khai API thanh toán nào khác`
+          : `${FILES.miniPermissions} khai thừa: ${permOther.join(', ')}`,
   );
   return out;
 }

@@ -1,6 +1,5 @@
 import { isTaxCodeValid } from '@tubutree/app-core/commerce/tax-code';
-import { walletNegativeCheckoutReason } from '@tubutree/app-core/wallet-rules';
-import { formatNumber, formatPoints, formatVnd } from './format';
+import { formatNumber, formatPoints } from './format';
 import { heldPointsNote } from '@tubutree/app-core/cart-copy';
 import { checkoutMarketplacePoints, lockedPointsLabel } from '@tubutree/app-core/points-lots';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -27,52 +26,34 @@ export function isInvoiceValid(wantInvoice: boolean, invoice: InvoiceInfo): bool
 }
 
 /**
- * Lý do Ví Tubu bị mờ ở màn thanh toán (null = dùng được): số dư < tổng đơn, đúng điều kiện máy chủ từ chối lúc đặt.
- * Ví chỉ trả TOÀN BỘ đơn. Ví âm (đã thu hồi hoa hồng đơn trả hàng) có câu riêng: "cần thêm" tính từ số âm sẽ khó hiểu.
+ * Các cách trả tiền Mini App vẽ được, đều xác nhận trong Checkout SDK của Zalo. Màn thanh toán chỉ bày cách vừa có ở đây vừa được máy chủ mở
+ * (`methods` của /payments/zalo-checkout/config). Chuyển khoản và Ví ngoài SDK chỉ có trên web.
  */
-export function walletUnavailableReason(balance: number, total: number): string | null {
-  if (balance >= total) return null;
-  if (balance < 0) return walletNegativeCheckoutReason(formatVnd(-balance));
-  return `Số dư chưa đủ, cần thêm ${formatVnd(total - balance)}`;
-}
-
-/** Các cách thanh toán màn thanh toán Mini cho chọn. Mini không có ZALOPAY (bản gửi duyệt không tích hợp Checkout SDK). */
-export const CHECKOUT_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER', 'WALLET'] as const;
-/** Cách được tự chọn khi lựa chọn hiện tại không dùng được. Ví trừ tiền ngay khi đặt nên chỉ dùng khi khách tự chọn. */
-const AUTO_PICK_METHODS = ['COD', 'BANK_TRANSFER'] as const;
+export const CHECKOUT_PAYMENT_METHODS = ['COD'] as const;
 
 export interface PaymentQuote {
   total: number;
   blockedPaymentMethods?: Record<string, string>;
 }
 
-/**
- * Lý do một cách thanh toán không dùng được cho đơn này (null = dùng được). COD và chuyển khoản theo đúng blockedPaymentMethods
- * của báo giá (hạn mức COD từng đơn, giỏ tách đơn): máy chủ từ chối đặt đúng các cách đó, cùng câu. Ví so số dư mới nhất.
- */
-export function paymentUnavailableReason(method: string, quote: PaymentQuote, walletBalance: number): string | null {
-  const blocked = quote.blockedPaymentMethods?.[method];
-  if (blocked) return blocked;
-  return method === 'WALLET' ? walletUnavailableReason(walletBalance, quote.total) : null;
+/** Cách trả tiền đang mở. Chưa tải được cấu hình, hoặc API cũ chưa trả danh sách, thì theo danh sách của bản này; máy chủ vẫn chặn khi chưa mở. */
+export function openPaymentMethods(config: { methods?: string[] } | undefined): string[] {
+  return CHECKOUT_PAYMENT_METHODS.filter((m) => !config?.methods || config.methods.includes(m));
 }
 
-/**
- * Cách thanh toán sau mỗi lần báo giá: giữ lựa chọn của khách khi còn dùng được, không thì COD hoặc chuyển khoản nếu dùng được.
- * '' = chưa chọn: nút đặt hàng khoá và `paymentMissingNote` nói khách cần làm gì.
- */
-export function pickPaymentMethod(current: string, quote: PaymentQuote, walletBalance: number, extra: readonly string[] = []): string {
-  const usable = (m: string) => paymentUnavailableReason(m, quote, walletBalance) === null;
-  // `extra`: cách đang mở theo cấu hình máy chủ (Thanh toán qua Zalo); không có trong danh sách thì lựa chọn cũ bị bỏ như cách lạ.
-  if (((CHECKOUT_PAYMENT_METHODS as readonly string[]).includes(current) || extra.includes(current)) && usable(current)) return current;
-  return AUTO_PICK_METHODS.find(usable) ?? '';
+/** Lý do một cách trả tiền không dùng được cho đơn này (null = dùng được): máy chủ từ chối đặt đúng các cách đó, cùng câu. */
+export function paymentUnavailableReason(method: string, quote: PaymentQuote): string | null {
+  return quote.blockedPaymentMethods?.[method] ?? null;
 }
 
-/** Câu dưới danh sách cách thanh toán khi chưa có cách nào được chọn. */
-export function paymentMissingNote(quote: PaymentQuote, walletBalance: number): string {
-  return CHECKOUT_PAYMENT_METHODS.some((m) => paymentUnavailableReason(m, quote, walletBalance) === null)
-    ? 'Chọn một cách thanh toán cho đơn này để đặt hàng.'
-    : 'Đơn này chưa có cách thanh toán dùng được. Xem hướng dẫn dưới từng cách thanh toán ở trên.';
+/** Cách trả tiền sau mỗi lần báo giá: giữ lựa chọn của khách khi còn dùng được, không thì cách đầu tiên dùng được. '' = không có cách nào: nút đặt hàng khoá. */
+export function pickPaymentMethod(current: string, quote: PaymentQuote, methods: readonly string[]): string {
+  const usable = methods.filter((m) => paymentUnavailableReason(m, quote) === null);
+  return usable.includes(current) ? current : (usable[0] ?? '');
 }
+
+/** Câu dưới danh sách khi không có cách nào dùng được. */
+export const PAYMENT_MISSING_NOTE = 'Đơn này chưa đặt được. Xem hướng dẫn ngay phía trên.';
 
 /**
  * Đơn 0đ (điểm hoặc mã giảm giá phủ hết cả hàng lẫn phí ship): BE ép COD và xác nhận luôn, không thu tiền,

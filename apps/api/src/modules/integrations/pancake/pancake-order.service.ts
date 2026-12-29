@@ -80,6 +80,7 @@ import {
   writePancakeAttention,
 } from './pancake-attention';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
+import { isAwaitingZaloCod } from '../../orders/zalo-cod-hold';
 
 export { PANCAKE_TAG_GOMDON, PANCAKE_TAG_RECYCLING } from './pancake-order-body';
 
@@ -273,6 +274,7 @@ export function pancakePushGate(order: {
   if (order.paymentStatus !== 'PAID' && isPrepaidMethod(order.paymentMethod) && order.paymentMethod !== 'BANK_TRANSFER') {
     return 'WAIT_PAYMENT';
   }
+  if (isAwaitingZaloCod(order)) return 'WAIT_PAYMENT';
   if (awaitsGomdonWaybill(order)) return 'WAIT_GOMDON';
   return 'PUSH';
 }
@@ -308,6 +310,9 @@ export function pushRetryGateDecision(
         refusal: `Đơn ${order.code} đã ở trạng thái «${orderStatusLabelVi(order.status)}» — không đẩy để tránh kho giao lần hai.`,
       };
     case 'WAIT_PAYMENT':
+      if (isAwaitingZaloCod(order)) {
+        return { kind: 'WAIT', waitingFor: 'khách xác nhận trong Zalo', refusal: `Đơn ${order.code} chưa được khách xác nhận trong Zalo — sẽ tự đẩy khi khách xác nhận.` };
+      }
       return {
         kind: 'WAIT',
         waitingFor: 'khách thanh toán',

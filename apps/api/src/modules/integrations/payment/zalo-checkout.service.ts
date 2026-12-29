@@ -4,54 +4,42 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ZALO_COD_UNAVAILABLE_MESSAGE } from '../../orders/zalo-cod-hold';
 import { FLASH_HOLD_OVER_MESSAGE, isFlashHoldOver } from '../../orders/pending-payment-ttl';
 import { ConfigService } from '@nestjs/config';
-import axios from 'axios';
-import { createHmac, randomBytes } from 'node:crypto';
-import { safeEqualStrings } from '../../../common/safe-equal';
+import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import type { Env } from '../../../config/env.validation';
+import { appTransIdOf, realTransId, ZaloCheckoutClient, type ZaloStatusResponse } from './zalo-checkout.client';
+import { ZaloCodService } from './zalo-cod.service';
 import { ZalopayService } from './zalopay.service';
 
-const GET_STATUS_URL = 'https://payment-mini.zalo.me/api/transaction/get-status';
 const PROVIDER = 'ZALO_CHECKOUT';
 const MAX_MESSAGE = 200;
 /** Cách trả thật sự thu tiền ngay. COD và mọi cách lạ KHÔNG được đánh PAID; *_SANDBOX chỉ khi không chạy production. */
 const MONEY_METHODS = new Set(['ZALOPAY', 'MOMO', 'VNPAY']);
 const SANDBOX_SUFFIX = '_SANDBOX';
 
-/** Chỉ mã giao dịch thật: Zalo bỏ trống, `null` hay chữ "null" đều coi là không có. */
-const realTransId = (v: unknown): string | undefined => {
-  if (v === null || v === undefined) return undefined;
-  const t = String(v).trim();
-  return t && t !== 'null' && t !== 'undefined' ? t : undefined;
-};
 export const METHOD_NOT_COLLECTED_MESSAGE = 'Cách thanh toán này chưa thu tiền ngay nên đơn chưa được ghi nhận thanh toán. Bạn chọn lại cách khác nhé.';
 export const RECONCILE_WINDOW_HOURS = 48;
 const FLAG_AFTER_MS = 15 * 60_000;
 
-export type ZaloCheckoutStatus = 'PAID' | 'FAILED' | 'PENDING';
+/** CONFIRMED chỉ có ở đơn COD: khách đã chọn trả khi nhận hàng, đơn vẫn chưa thu tiền. */
+export type ZaloCheckoutStatus = 'PAID' | 'CONFIRMED' | 'FAILED' | 'PENDING';
 
 export interface ZaloCheckoutSession {
   amount: number;
   desc: string;
   item: Array<{ id: string; name: string; quantity: number; price: number }>;
   extradata: string;
-  mac: string;
-}
-
-interface ZaloStatusResponse {
-  returnCode?: number;
-  returnMessage?: string;
-  isProcessing?: boolean;
-  transId?: string;
+  /** Có khi máy chủ gắn sẵn cách trả (COD); Mini App phải gửi đúng chuỗi này vì nó nằm trong chữ ký. */
   method?: string;
-  amount?: number;
-  extradata?: string;
+  mac: string;
 }
 
 type MoneyVerdict = 'YES' | 'REVIEW' | 'NO';
@@ -63,34 +51,24 @@ type PaymentAttemptRow = NonNullable<Awaited<ReturnType<PrismaService['paymentAt
  * - `handleCallback`: Zalo gọi khi giao dịch có kết quả; kiểm `overallMac` (và `mac`) bằng Private Key, ghi cả THÀNH CÔNG lẫn THẤT BẠI.
  * - `syncFromClient`: Mini App báo đã đóng SDK; máy chủ KHÔNG tin con số của máy khách mà hỏi lại get-status của Zalo rồi ghi nhận.
  * Tiền chỉ lật PAID qua `ZalopayService.applyGatewayPayment` (cùng guard số tiền, đơn đã huỷ, trả hai lần). Thất bại chỉ đóng lần thử, đơn vẫn chờ thanh toán.
+ * Đơn COD rẽ sang `ZaloCodService` ở mọi lối vào và không bao giờ đi tới đường ghi nhận tiền.
  */
 @Injectable()
 export class ZaloCheckoutService {
   private readonly logger = new Logger(ZaloCheckoutService.name);
-  private readonly privateKey: string;
-  private readonly appId: string;
-  private readonly production: boolean;
+  private readonly client: ZaloCheckoutClient;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly zalopay: ZalopayService,
     config: ConfigService<Env, true>,
+    @Optional() private readonly cod?: ZaloCodService,
   ) {
-    this.privateKey = config.get('ZALO_CHECKOUT_PRIVATE_KEY', { infer: true });
-    this.appId = config.get('ZALO_MINIAPP_ID', { infer: true });
-    this.production = config.get('NODE_ENV', { infer: true }) === 'production';
+    this.client = new ZaloCheckoutClient(config);
   }
 
   get configured(): boolean {
-    return Boolean(this.privateKey && this.appId);
-  }
-
-  private hmac(data: string): string {
-    return createHmac('sha256', this.privateKey).update(data).digest('hex');
-  }
-
-  private safeEqual(a: string, b: string): boolean {
-    return safeEqualStrings(a, b);
+    return this.client.configured;
   }
 
   /** Chuỗi ký của createOrder: khoá sắp tăng dần, giá trị object thì JSON.stringify (đúng công thức của Zalo). */
@@ -102,9 +80,10 @@ export class ZaloCheckoutService {
   }
 
   async createSession(userId: string, orderCode: string): Promise<ZaloCheckoutSession> {
-    if (!this.configured) throw new ServiceUnavailableException('Thanh toán qua Zalo chưa được cấu hình.');
+    if (!this.configured) throw new ServiceUnavailableException(ZALO_COD_UNAVAILABLE_MESSAGE);
     const order = await this.prisma.order.findUnique({ where: { code: orderCode } });
     if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
+    if (this.cod && order.paymentMethod === 'COD') return this.cod.createSession(order);
     if (order.paymentStatus === 'PAID') throw new BadRequestException('Đơn đã thanh toán.');
     if (order.paymentMethod !== 'ZALOPAY') throw new BadRequestException('Đơn này không chọn thanh toán qua Zalo.');
     if (order.status !== 'PENDING_PAYMENT') throw new BadRequestException('Đơn không còn ở trạng thái chờ thanh toán.');
@@ -115,7 +94,7 @@ export class ZaloCheckoutService {
     const item = [{ id: order.code, name: `Đơn ${order.code}`, quantity: 1, price: order.total }];
     const extradata = JSON.stringify({ orderCode: order.code, t: appTransId });
     const params = { amount: order.total, desc: `Tubu Tree - Thanh toán đơn ${order.code}`, extradata, item };
-    const mac = this.hmac(ZaloCheckoutService.createOrderMacData(params));
+    const mac = this.client.hmac(ZaloCheckoutService.createOrderMacData(params));
     await this.prisma.paymentAttempt.create({ data: { orderId: order.id, provider: PROVIDER, appTransId, amount: order.total } });
     await this.prisma.order.update({ where: { id: order.id }, data: { paymentTxnId: appTransId } });
     return { ...params, mac };
@@ -137,7 +116,7 @@ export class ZaloCheckoutService {
         // Mini App bind mã đơn ngay cả khi khách bỏ dở, nên chỉ chặn khi Zalo nói rõ đang xử lý; trả hai lần đã có đường hoàn dư.
         // returnCode 1 mà vẫn PENDING là tiền Zalo báo đã trả nhưng máy chủ đang giữ (chuyển khoản, thiếu/lạ cách trả): mở phiên mới sẽ trả hai lần.
         const explicit = res.returnCode === 1 || res.isProcessing === true || (res.returnCode === 0 && !!res.method);
-        if (status === 'PENDING' && explicit && this.appTransIdOf(res.extradata) === a.appTransId) processing = true;
+        if (status === 'PENDING' && explicit && appTransIdOf(res.extradata) === a.appTransId) processing = true;
       } catch (err) {
         this.logger.warn(`Không tra được lệnh Checkout SDK cũ ${a.appTransId}: ${safeErrorText(err)}`);
       }
@@ -166,15 +145,15 @@ export class ZaloCheckoutService {
       .join('&');
     const simple = ['appId', 'amount', 'description', 'orderId', 'message', 'resultCode', 'transId'].map((k) => `${k}=${d[k]}`).join('&');
     // Hai chữ ký phải cùng đúng: overallMac phủ extradata/method (nơi mang mã lần thử), mac phủ các trường tiền.
-    if (!this.safeEqual(this.hmac(overallData), overallMac) || !this.safeEqual(this.hmac(simple), mac)) {
+    if (!this.client.verify(overallData, overallMac) || !this.client.verify(simple, mac)) {
       this.logger.warn('Callback Checkout SDK sai chữ ký (mac/overallMac).');
       throw new UnauthorizedException('Sai chữ ký.');
     }
-    if (d.appId !== undefined && String(d.appId) !== this.appId) {
+    if (d.appId !== undefined && String(d.appId) !== this.client.appId) {
       this.logger.error('Callback Checkout SDK đúng chữ ký nhưng appId không phải của Mini App này — bỏ qua.');
       throw new BadRequestException('appId không khớp.');
     }
-    const appTransId = this.appTransIdOf(d.extradata);
+    const appTransId = appTransIdOf(d.extradata);
     if (!appTransId) {
       this.logger.error('Callback Checkout SDK đúng chữ ký nhưng extradata không chứa mã lần thử — cần đối soát tay.');
       return { returnCode: 1, returnMessage: 'success' };
@@ -205,7 +184,10 @@ export class ZaloCheckoutService {
     if (!this.configured) throw new ServiceUnavailableException('Thanh toán qua Zalo chưa được cấu hình.');
     const order = await this.prisma.order.findUnique({ where: { code: orderCode } });
     if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
-    const known = await this.prisma.paymentAttempt.findUnique({ where: { gatewayOrderId } });
+    const isCod = !!this.cod && order.paymentMethod === 'COD';
+    if (isCod && order.status !== 'PENDING_PAYMENT' && order.status !== 'CANCELLED') return { status: 'CONFIRMED' };
+    // Đơn COD bỏ qua bước này: mã có thể đang bị đơn khác gắn nhầm, chỉ extradata do Zalo trả mới nói đúng chủ.
+    const known = isCod ? null : await this.prisma.paymentAttempt.findUnique({ where: { gatewayOrderId } });
     if (known) {
       if (known.orderId !== order.id) throw new NotFoundException('Không tìm thấy giao dịch.');
       // Chỉ thành công mới cắt ngắn: thất bại có thể bị thành công muộn của cùng lệnh đè lên, nên luôn hỏi lại Zalo.
@@ -218,11 +200,12 @@ export class ZaloCheckoutService {
       this.logger.warn(`get-status Checkout SDK lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
       throw new BadGatewayException('Chưa kiểm tra được kết quả thanh toán, bạn xem lại đơn sau ít phút nhé.');
     }
-    const appTransId = this.appTransIdOf(res.extradata);
+    const appTransId = appTransIdOf(res.extradata);
     // Phản hồi không đọc được: chưa kết luận gì, callback/cron sẽ ghi sau.
     if (!appTransId) return { status: 'PENDING' };
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { appTransId } });
     if (!attempt || attempt.orderId !== order.id) throw new NotFoundException('Không tìm thấy giao dịch.');
+    if (isCod) return this.cod!.applyStatus(attempt, res, gatewayOrderId);
     const status = await this.applyStatus(appTransId, res, 'query', gatewayOrderId);
     // `held`: Mini App không được coi đây là "chưa chọn cách thanh toán".
     if (status === 'PENDING' && res.returnCode === 1) return { status, held: true };
@@ -255,7 +238,7 @@ export class ZaloCheckoutService {
     const res = await this.getStatus(gatewayOrderId);
     const status = await this.applyStatus(appTransId, res, 'query', gatewayOrderId);
     // Chỉ cron báo: lúc Mini App vừa đồng bộ thì callback còn đang tới. Mất callback mà không báo thì đơn tự huỷ với tiền treo.
-    if (status === 'PENDING' && res.returnCode === 1 && this.appTransIdOf(res.extradata) === appTransId) await this.flagUnreadableSuccess(appTransId, res);
+    if (status === 'PENDING' && res.returnCode === 1 && appTransIdOf(res.extradata) === appTransId) await this.flagUnreadableSuccess(appTransId, res);
     return status;
   }
 
@@ -277,14 +260,14 @@ export class ZaloCheckoutService {
     const m = (method ?? '').trim().toUpperCase();
     const sandbox = m.endsWith(SANDBOX_SUFFIX);
     const base = sandbox ? m.slice(0, -SANDBOX_SUFFIX.length) : m;
-    if (sandbox && this.production) return 'NO';
+    if (sandbox && this.client.production) return 'NO';
     if (MONEY_METHODS.has(base)) return 'YES';
     return base === 'BANK' ? 'REVIEW' : 'NO';
   }
 
   private knownNonMoney(method: string): boolean {
     const m = method.trim().toUpperCase();
-    return m === 'COD' || m === `COD${SANDBOX_SUFFIX}` || (this.production && m.endsWith(SANDBOX_SUFFIX));
+    return m === 'COD' || m === `COD${SANDBOX_SUFFIX}` || (this.client.production && m.endsWith(SANDBOX_SUFFIX));
   }
 
   /**
@@ -312,9 +295,13 @@ export class ZaloCheckoutService {
       return 'PENDING';
     }
     // Kết quả của Zalo phải thuộc đúng lần thử này (extradata do máy chủ ký lúc createOrder): chặn gắn mã giao dịch của người khác vào đơn mình.
-    if (this.appTransIdOf(res.extradata) !== appTransId) {
+    if (appTransIdOf(res.extradata) !== appTransId) {
       this.logger.error(`Checkout SDK ${source}: extradata của giao dịch Zalo không thuộc lần thử ${appTransId} — bỏ qua.`);
       return 'PENDING';
+    }
+    if (this.cod && gatewayOrderId) {
+      const order = await this.prisma.order.findUnique({ where: { id: attempt.orderId }, select: { paymentMethod: true } });
+      if (order?.paymentMethod === 'COD') return (await this.cod.applyStatus(attempt, res, gatewayOrderId)).status;
     }
     if (gatewayOrderId) await this.bindGateway(attempt.id, gatewayOrderId);
     if (source === 'callback' && gatewayOrderId && res.method) await this.storeMethod(attempt, res.method, gatewayOrderId);
@@ -454,37 +441,7 @@ export class ZaloCheckoutService {
     });
   }
 
-  private appTransIdOf(extradata: unknown): string | null {
-    if (typeof extradata !== 'string' || !extradata) return null;
-    let raw = extradata;
-    try {
-      raw = decodeURIComponent(extradata);
-    } catch {
-      // extradata chưa mã hoá: dùng nguyên chuỗi.
-    }
-    try {
-      const t = (JSON.parse(raw) as { t?: unknown }).t;
-      return typeof t === 'string' && t ? t : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * GET get-status của Zalo; mac = HMAC-SHA256(PrivateKey, "appId=..&orderId=..&privateKey=..").
-   * Chịu được cả hai dạng phản hồi: phẳng, hoặc bọc `{ error, msg, data: {...} }` (khi bọc thì lấy `data`, và `error` khác 0 là lỗi truy vấn, không phải "chưa có kết quả").
-   */
-  async getStatus(orderId: string): Promise<ZaloStatusResponse> {
-    const mac = this.hmac(`appId=${this.appId}&orderId=${orderId}&privateKey=${this.privateKey}`);
-    const { data } = await axios.get<unknown>(GET_STATUS_URL, { params: { appId: this.appId, orderId, mac }, timeout: 12000 });
-    const body = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
-    if (typeof body.error === 'number' && body.error !== 0) throw new Error(`get-status trả lỗi ${body.error}: ${String(body.msg ?? '').slice(0, 100)}`);
-    const inner = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? (body.data as Record<string, unknown>) : {};
-    // Có lớp `data` thì chỉ đọc trong đó: `returnCode` ở vỏ ngoài có thể chỉ nghĩa là "truy vấn được".
-    const out = { ...(body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? inner : body) } as ZaloStatusResponse;
-    if (typeof out.amount === 'string' && /^\d+$/.test(out.amount)) out.amount = Number(out.amount);
-    out.transId = realTransId(out.transId);
-    if (typeof out.method !== 'string' || !out.method) out.method = undefined;
-    return out;
+  getStatus(orderId: string): Promise<ZaloStatusResponse> {
+    return this.client.getStatus(orderId);
   }
 }

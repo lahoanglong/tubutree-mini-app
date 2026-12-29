@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { BankQr } from '../../../miniapp/src/services/payment-api';
+import type { BankQr as CoreBankQr } from '../../../../packages/app-core/src/api/payment';
 import { buildVietQrPayload } from '../../../api/src/modules/integrations/payment/vietqr';
+
+/** Lời đáp đủ trường của API: kiểu dùng chung của app-core không khai ba trường chỉ web đọc. */
+type BankQr = CoreBankQr & { paidSoFar?: number; codSwitchable?: boolean; zaloFriendCard?: boolean };
 
 /**
  * Tài khoản nhận chuyển khoản dùng trong mọi spec e2e: chép đúng bốn dòng `payment.bank_*` của `apps/api/prisma/seed.ts` (tài khoản công ty).

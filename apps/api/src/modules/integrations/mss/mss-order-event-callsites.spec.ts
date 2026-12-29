@@ -19,6 +19,10 @@ const REVIEWED: Record<string, Review> = {
     kind: 'records',
     events: 'khách đổi chuyển khoản → COD (PENDING_PAYMENT → CONFIRMED): onStatusChanged, hợp đồng v1.2 chưa có sự kiện; cố ý không phát payment_confirmed',
   },
+  'modules/integrations/payment/zalo-cod.service.ts': {
+    kind: 'records',
+    events: 'khách xác nhận COD trong Zalo Checkout (PENDING_PAYMENT → CONFIRMED): order.created, vì lúc đặt chưa phát; cố ý không phát payment_confirmed',
+  },
   'modules/integrations/payment/zalopay.service.ts': { kind: 'records', events: 'callback ZaloPay lật PAID: order.payment_confirmed' },
   'modules/dealer/dealer.service.ts': { kind: 'exempt', reason: 'chỉ đơn DEALER (type = DEALER); hợp đồng không phát cho đại lý' },
   'modules/dealer/dealer-invoice.service.ts': {
@@ -101,7 +105,7 @@ describe('MSS order events: mọi đường ghi trạng thái đơn đã đượ
 
   it.each(Object.entries(REVIEWED).filter(([, r]) => r.kind === 'records'))('%s gọi recorder trong transaction nghiệp vụ', (file) => {
     const code = stripComments(writers.get(file) ?? '');
-    expect(code).toMatch(/this\.mssOrderEvents\?\.on(OrdersPlaced|StatusChanged|Paid)\(\s*tx\b/);
+    expect(code).toMatch(/this\.mssOrderEvents\?\.on(OrdersPlaced|StatusChanged|Paid|CodConfirmed)\(\s*tx\b/);
   });
 
   it('file miễn có lý do và không gọi recorder', () => {

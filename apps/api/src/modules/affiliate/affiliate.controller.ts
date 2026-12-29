@@ -24,6 +24,7 @@ import { PlaceOrderForCustomerDto, QuoteOrderForCustomerDto } from './dto/place-
 import { RegisterAffiliateDto } from './dto/register-affiliate.dto';
 import { AFFILIATE_LINK_TARGETS } from './affiliate-link-target';
 import { Trim } from '../../common/decorators/trim.decorator';
+import { assertWebOrderPath } from '../orders/zalo-cod-hold';
 
 
 export class CreateLinkDto {
@@ -151,6 +152,7 @@ export class AffiliateController {
     @Body() dto: PlaceOrderForCustomerDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
+    assertWebOrderPath();
     return this.affiliate.placeOrderForCustomer(userId, dto, idempotencyKey);
   }
 

@@ -16,12 +16,12 @@ const state = vi.hoisted(() => ({
   product: (async () => ({})) as () => Promise<unknown>,
   quote: (async () => ({})) as (items: any) => Promise<unknown>,
   order: (async () => ({})) as () => Promise<unknown>,
-  routes: { bank: false, order: true },
 }));
 
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'ctv1' } }) }));
 vi.mock('@/lib/route-map', () => ({
-  isWebRouteReady: (p: string) => (p.startsWith('/thanh-toan/chuyen-khoan') ? state.routes.bank : state.routes.order),
+  // Trang chuyển khoản chỉ có ở web nên không nằm trong bản đồ đường dẫn chung với Mini App.
+  isWebRouteReady: (p: string) => !p.startsWith('/thanh-toan/chuyen-khoan'),
 }));
 vi.mock('@/components/geo-picker', () => ({
   EMPTY_GEO: { province: '', provinceCode: '', ward: '', wardCode: '' },
@@ -120,7 +120,6 @@ beforeEach(() => {
   state.posts = [];
   state.quoteCalls = [];
   state.suggestCalls = [];
-  state.routes = { bank: false, order: true };
   state.suggest = async () => [{ slug: 'nrc', name: 'Nước rửa chén', thumbnail: null, basePrice: 65_000 }];
   state.product = async () => ({ name: 'Nước rửa chén', variations: [{ id: 'var1', name: 'Chanh', retailPrice: 65_000, salePrice: null, stock: 10 }] });
   state.quote = async () => REGULAR;
@@ -253,7 +252,7 @@ describe('CtvOrderSheet — khách gần đây, giảm chạm', () => {
     }
   });
 
-  it('chọn Chuyển khoản: aria-pressed đổi, đơn gửi BANK_TRANSFER; trang chuyển khoản chưa mở thì lối chính là trang đơn (có QR)', async () => {
+  it('chọn Chuyển khoản: aria-pressed đổi, đơn gửi BANK_TRANSFER; lối chính là trang chuyển khoản, kèm lối xem đơn', async () => {
     await readyWithAn();
     const cod = btn(/COD/)!;
     const bank = btn(/Chuyển khoản/)!;
@@ -265,18 +264,8 @@ describe('CtvOrderSheet — khách gần đây, giảm chạm', () => {
     await until(() => text().includes('Đã tạo đơn hộ khách'));
     expect(orderPosts()[0]!.body.paymentMethod).toBe('BANK_TRANSFER');
     expect(text()).not.toContain('Mini App');
-    const links = body().querySelectorAll('a[href="/tai-khoan/don-hang/TUBU9"]');
-    expect(links).toHaveLength(1);
-    expect(links[0]!.textContent).toBe('Mở trang thanh toán (gửi khách)');
-  });
-
-  it('trang chuyển khoản đã mở: có lối "Mở trang thanh toán (gửi khách)"', async () => {
-    state.routes.bank = true;
-    await readyWithAn();
-    click(btn(/Chuyển khoản/));
-    click(submit());
-    await until(() => text().includes('Đã tạo đơn hộ khách'));
     expect(body().querySelector('a[href="/thanh-toan/chuyen-khoan/TUBU9"]')?.textContent).toBe('Mở trang thanh toán (gửi khách)');
+    expect(body().querySelectorAll('a[href="/tai-khoan/don-hang/TUBU9"]')).toHaveLength(1);
   });
 
   it('phân loại hết hàng không thêm được, còn hàng thì thêm', async () => {

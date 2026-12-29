@@ -27,29 +27,30 @@ const ONE_LINE: CSSProperties = { display: 'block', overflow: 'hidden', textOver
 // Mũi tên bên phải chỉ có khi còn việc khác: hàng nhường lề phải cho vùng chạm 44px của nó.
 const rowStyle = (hasMore: boolean): CSSProperties => ({ height: ROW_HEIGHT, padding: hasMore ? '0 0 0 var(--space-inline-sm)' : '0 var(--space-inline-md) 0 var(--space-inline-sm)', boxSizing: 'border-box' });
 
-/** Đơn chuyển khoản chờ tiền: giờ còn lại (kèm "+N việc khác" khi còn việc) và nút "Thanh toán" mở thẳng trang chuyển khoản. */
+/** Đơn COD chờ xác nhận: giờ còn lại (kèm "+N việc khác" khi còn việc) và nút "Xác nhận" mở lại Checkout SDK. Đơn chuyển khoản đặt trên web chỉ mở chi tiết. */
 function PendingPaymentRow({ order, note, hasMore }: { order: OrderView; note?: string; hasMore: boolean }) {
   const navigate = useNavigate();
   const remaining = useRemaining(showsPaymentDeadline(order) ? order.paymentDeadline : null);
   const payable = canPayOrderNow(order);
-  // Hạn chuyển khoản là lý do dòng này đứng đầu nên không nhường chỗ cho "+N việc khác".
-  const detail = [remaining.expired ? homeCopy.todo.payOverdue : remaining.text, note].filter(Boolean).join(' · ');
+  const cod = order.paymentMethod === 'COD';
+  // Hạn của đơn là lý do dòng này đứng đầu nên không nhường chỗ cho "+N việc khác".
+  const detail = [remaining.expired ? (cod ? homeCopy.todo.codOverdue : homeCopy.todo.payOverdue) : remaining.text, note].filter(Boolean).join(' · ');
   return (
     <ListRow
       icon={<Icon icon={AlertTriangle} tone="current" style={{ color: 'var(--color-text-warning)' }} />}
-      title={<span style={ONE_LINE}>{homeCopy.todo.payTitle(formatVnd(order.total))}</span>}
+      title={<span style={ONE_LINE}>{cod ? homeCopy.todo.codTitle(formatVnd(order.total)) : homeCopy.todo.payTitle(formatVnd(order.total))}</span>}
       subtitle={detail ? <span style={ONE_LINE}>{detail}</span> : undefined}
       trailing={
         payable ? (
           <Button
-            aria-label={homeCopy.todo.payNowLabel(order.code)}
+            aria-label={cod ? homeCopy.todo.codNowLabel(order.code) : homeCopy.todo.payNowLabel(order.code)}
             onPress={() => {
               haptic('light');
-              navigate(`/bank-payment/${encodeURIComponent(order.code)}`);
+              navigate(`/zalo-payment/${encodeURIComponent(order.code)}`);
             }}
             style={{ minWidth: 0, flex: '0 0 auto' }}
           >
-            {homeCopy.todo.payNow}
+            {cod ? homeCopy.todo.codNow : homeCopy.todo.payNow}
           </Button>
         ) : hasMore ? undefined : (
           'chevron'

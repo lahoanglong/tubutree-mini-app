@@ -95,15 +95,22 @@ describe('OrderCard', () => {
     afterEach(() => vi.useRealTimers());
 
     const PENDING = {
-      ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', paymentDeadline: '2026-09-21T10:30:00.000Z',
+      ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID', paymentDeadline: '2026-09-21T10:30:00.000Z',
     } as unknown as OrderView;
 
-    it('chuyển khoản chờ tiền: nút "Thanh toán ngay" + hạn; bấm gọi onPay, KHÔNG mở chi tiết', () => {
+    it('chuyển khoản chờ tiền: Mini App không có màn trả nên không có nút trả tiền', () => {
+      render(<OrderCard order={{ ...PENDING, paymentMethod: 'BANK_TRANSFER' } as OrderView} onOpen={() => {}} onPay={() => {}} />);
+      expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull();
+      expect(screen.queryByTestId('order-card-actions')).toBeNull();
+    });
+
+    it('COD chờ xác nhận trong Zalo: nút "Xác nhận" + hạn; bấm gọi onPay, KHÔNG mở chi tiết', () => {
       const onOpen = vi.fn();
       const onPay = vi.fn();
       render(<OrderCard order={PENDING} onOpen={onOpen} onReorder={() => {}} onPay={onPay} />);
-      expect(shell()).toHaveTextContent(/Hạn \d{2}:\d{2} 21\/09\/2026/);
-      fireEvent.click(screen.getByRole('button', { name: 'Thanh toán ngay' }));
+      expect(shell()).toHaveTextContent(/Xác nhận trước \d{2}:\d{2} 21\/09\/2026/);
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
       expect(onPay).toHaveBeenCalledTimes(1);
       expect(onOpen).not.toHaveBeenCalled();
     });
@@ -113,31 +120,31 @@ describe('OrderCard', () => {
       expect(screen.queryByRole('button', { name: 'Mua lại' })).toBeNull();
     });
 
-    it('không truyền onPay, COD/Ví hoặc manualHandling → không có nút thanh toán', () => {
+    it('không truyền onPay, Ví hoặc manualHandling → không có nút xác nhận', () => {
       const { rerender } = render(<OrderCard order={PENDING} onOpen={() => {}} />);
-      expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
-      rerender(<OrderCard order={{ ...PENDING, paymentMethod: 'COD' } as OrderView} onOpen={() => {}} onPay={() => {}} />);
-      expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull();
+      rerender(<OrderCard order={{ ...PENDING, paymentMethod: 'WALLET' } as OrderView} onOpen={() => {}} onPay={() => {}} />);
+      expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull();
       rerender(<OrderCard order={{ ...PENDING, manualHandling: true } as OrderView} onOpen={() => {}} onPay={() => {}} />);
-      expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
-      expect(shell()).not.toHaveTextContent(/Hạn /);
+      expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull();
+      expect(shell()).not.toHaveTextContent(/Xác nhận trước|Hạn /);
     });
 
-    it('quá hạn thanh toán: không còn nút "Thanh toán ngay" và không in "Hạn" đã qua', () => {
+    it('quá hạn xác nhận: không còn nút "Xác nhận" và không in hạn đã qua', () => {
       render(<OrderCard order={{ ...PENDING, paymentDeadline: '2026-09-21T07:59:00.000Z' } as OrderView} onOpen={() => {}} onPay={() => {}} />);
-      expect(screen.queryByRole('button', { name: 'Thanh toán ngay' })).toBeNull();
-      expect(shell()).not.toHaveTextContent(/Hạn /);
+      expect(screen.queryByRole('button', { name: 'Xác nhận' })).toBeNull();
+      expect(shell()).not.toHaveTextContent(/Xác nhận trước|Hạn /);
     });
 
-    it('thiếu hạn thì chỉ có nút, không có chữ "Hạn"', () => {
+    it('thiếu hạn thì chỉ có nút, không có chữ hạn', () => {
       render(<OrderCard order={{ ...PENDING, paymentDeadline: null } as OrderView} onOpen={() => {}} onPay={() => {}} />);
-      expect(screen.getByRole('button', { name: 'Thanh toán ngay' })).toBeInTheDocument();
-      expect(shell()).not.toHaveTextContent(/Hạn /);
+      expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeInTheDocument();
+      expect(shell()).not.toHaveTextContent(/Xác nhận trước|Hạn /);
     });
 
-    it('nút thanh toán nổi trên lớp phủ của nút mở đơn và không lồng phần tử tương tác', () => {
+    it('nút xác nhận nổi trên lớp phủ của nút mở đơn và không lồng phần tử tương tác', () => {
       const { container } = render(<OrderCard order={PENDING} onOpen={() => {}} onPay={() => {}} />);
-      let el: HTMLElement | null = screen.getByRole('button', { name: 'Thanh toán ngay' });
+      let el: HTMLElement | null = screen.getByRole('button', { name: 'Xác nhận' });
       let lifted = false;
       while (el && el !== shell()) {
         if (el.style.zIndex === '1') lifted = true;
