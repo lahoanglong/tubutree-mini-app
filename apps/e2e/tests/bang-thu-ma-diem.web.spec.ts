@@ -208,6 +208,7 @@ test('bảng thử dòng 52: đăng xuất rồi bấm quay lại không còn th
   await expect(page).toHaveURL(/\/tai-khoan\/dia-chi$/);
   await expect(main.getByText(`${address.recipient} · ${address.phone}`)).toBeVisible();
   await push('/tai-khoan/cai-dat');
+  await expect(page).toHaveURL(/\/tai-khoan\/cai-dat$/);
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await expect(main.getByText('Đăng nhập để chỉnh cài đặt của bạn.')).toBeVisible();
 

@@ -138,7 +138,16 @@ jobs:
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
         E2E_WEB_PROD: '1'
         E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+        BANG_THU_SHARD: ${{ strategy.job-index }}
         TEST_JWT_TOKEN: ${{ secrets.TEST_JWT_TOKEN }}
+
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: bang-thu-${{ strategy.job-index }}
+        path: apps/e2e/bang-thu-out/
+        retention-days: 30
+        overwrite: true
 
     # 8. Upload báo cáo nếu test rớt
     - uses: actions/upload-artifact@v4

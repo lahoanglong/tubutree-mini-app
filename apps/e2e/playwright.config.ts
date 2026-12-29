@@ -146,7 +146,7 @@ const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
 // Spec tự đặt khổ màn nên một project web là đủ: chạy thêm ở project kia chỉ sinh ca bỏ qua, vượt mốc của cổng pw-skips.
 const WEBKIT_WEB_SPEC = /(home-tap-prefetch|sticky-bar-grow)\.web\.spec\.ts/;
 const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/, /login-guest-buy\.web\.spec\.ts/, /gio-khach-zalo-tab-moi\.web\.spec\.ts/, WEBKIT_WEB_SPEC];
-const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/, /pdp-variation-link\.web\.spec\.ts/, /luot-hoi-truoc-api\.web\.spec\.ts/];
+const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/, /pdp-variation-link\.web\.spec\.ts/, /luot-hoi-truoc-api\.web\.spec\.ts/, /bang-thu-bo-sung\.web\.spec\.ts/, /bang-thu-duong\.web\.spec\.ts/];
 
 const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
   {
@@ -293,10 +293,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 1,
   workers: process.env.CI ? 1 : undefined,
   // CI cần dòng lỗi trong log: chỉ 'html' thì job bị huỷ hoặc đỏ không để lại tên ca nào.
-  reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : 'html',
+  reporter: process.env.CI ? [['line'], ['html', { open: 'never' }], ['./scripts/bang-thu-reporter.mjs']] : 'html',
   use: {
     baseURL: WEB_URL, // Web Admin là default base
     trace: 'on-first-retry',
+    // Ảnh của ca hỏng đi vào bảng thử website tự sinh.
+    screenshot: 'only-on-failure',
   },
   // Tự khởi động server cần thiết rồi CHỜ tới khi sẵn sàng. cwd = repo root (../..).
   webServer: miniappOnly
