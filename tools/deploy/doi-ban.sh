@@ -4,11 +4,12 @@
 #   bash tools/deploy/doi-ban.sh api|web   thay một service (cửa chưa bật thì thay thẳng như trước nay, có vài giây ngắt)
 #   bash tools/deploy/doi-ban.sh bat       bật cửa, làm MỘT lần, giờ vắng: ngắt vài giây ở lúc trao cổng 14000 và 14001
 #   bash tools/deploy/doi-ban.sh tat       bỏ cửa, về cách cũ (ngắt tới khi api và web mở cổng lại); chạy lại được khi dở dang
-#   bash tools/deploy/doi-ban.sh sua       trỏ cửa về container đang chạy, sau `up -d` gõ tay hoặc sau một lượt bị ngắt (cửa chưa bật: không làm gì)
-#   bash tools/deploy/doi-ban.sh kiem      cửa và đích có lành không, không đổi gì (cửa chưa bật: coi là lành)
+#   bash tools/deploy/doi-ban.sh sua [api|web]   trỏ cửa về container đang chạy, sau `up -d` gõ tay hoặc sau một lượt bị ngắt (cửa chưa bật: không làm gì)
+#   bash tools/deploy/doi-ban.sh kiem      cửa có lành không, không đổi gì (cửa chưa bật: coi là lành); 4 = cửa lành nhưng api hoặc web trả lỗi
 #   bash tools/deploy/doi-ban.sh xem       đích hiện tại, container, RAM
 # Lùi bản không ngắt: docker tag <image cũ> tubutree-web:latest && bash tools/deploy/doi-ban.sh web
-# Thoát: 0 xong; 1 bản mới hỏng, bản cũ vẫn phục vụ; 3 thiếu RAM, chưa làm gì; 2 gọi sai hoặc trạng thái lạ, chưa làm gì.
+# Thoát: 0 xong; 1 bản mới hỏng, bản cũ vẫn phục vụ; 3 thiếu RAM, chưa làm gì; 2 gọi sai hoặc trạng thái lạ, chưa làm gì;
+# 5 bản mới hỏng mà không chắc cửa đã trỏ về bản cũ, cả hai container còn nguyên: chạy lệnh nó in.
 # Mất SSH hay Ctrl-C không làm script chết nửa chừng: nó chạy tiếp tới khi xong hoặc tự lùi. Nhật ký: .doi-ban.log ở gốc repo.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -24,7 +25,9 @@ SO_TIEN_TRINH=2
 CUA=''
 
 LENH="${1:-}"
-case "$LENH" in api | web | bat | tat | sua | kiem | xem) ;; *) sed -n '2,14p' "$0"; exit 2 ;; esac
+MOT="${2:-}"
+case "$LENH" in api | web | bat | tat | sua | kiem | xem) ;; *) sed -n '2,13p' "$0"; exit 2 ;; esac
+case "$MOT" in '' | api | web) ;; *) sed -n '2,13p' "$0"; exit 2 ;; esac
 [ -f .env ] || { echo "DỪNG: không thấy .env ở $(pwd)"; exit 2; }
 
 # Chết giữa chừng để lại hai container và cửa trỏ dở dang, nên các tín hiệu này bị bỏ qua. Đầu ra đi qua vòng đọc riêng: phía nhận (SSH) mất thì
@@ -46,7 +49,16 @@ dung() { bao "DỪNG: $1"; exit "${2:-2}"; }
 cong() { if [ "$1" = web ]; then echo 3000; else echo 3001; fi; }
 cong_may() { if [ "$1" = web ]; then echo 14000; else echo 14001; fi; }
 ten() { docker inspect -f '{{.Name}}' "$1" | sed 's#^/##'; }
-dang_chay() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+# Hỏi docker, lỗi thoáng qua thì hỏi lại. Vẫn lỗi thì trả lỗi, để nơi gọi không hiểu nhầm thành "không có gì".
+hoi() {
+  local ra lan
+  for lan in 1 2 3; do
+    if ra="$("$@" 2>/dev/null </dev/null)"; then echo "$ra"; return 0; fi
+    [ "$lan" = 3 ] || sleep 1
+  done
+  return 1
+}
+dang_chay() { [ "$(hoi docker inspect -f '{{.State.Running}}' "$1")" = true ]; }
 cua_da_bat() { grep -qE '^COMPOSE_PROFILES=(.*,)?cua(,.*)?$' .env; }
 
 # Hai lượt cùng đụng một service sẽ xoá container của nhau. macOS không có flock nên bỏ qua.
@@ -57,10 +69,14 @@ khoa() {
 }
 
 # Container của service, KHÔNG gồm container chạy tay của `docker compose run` (backfill, đối soát, cửa tạm): `ps` liệt kê cả chúng.
+# Không hỏi được danh sách thì trả lỗi: danh sách rỗng giả làm script tưởng container đang phục vụ là container mới.
+# Không hỏi được nhãn (thường vì container vừa bị xoá) thì bỏ qua nó: thà sót một bản thừa còn hơn xoá nhầm một lượt backfill.
 chinh() {
-  local id
-  for id in $(docker compose -f "$COMPOSE_FILE" --profile cua ps -aq --no-trunc "$1" </dev/null); do
-    [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.oneoff"}}' "$id" 2>/dev/null)" = True ] || echo "$id"
+  local id ds nhan
+  ds="$(hoi docker compose -f "$COMPOSE_FILE" --profile cua ps -aq --no-trunc "$1")" || return 1
+  for id in $ds; do
+    nhan="$(hoi docker inspect -f '{{index .Config.Labels "com.docker.compose.oneoff"}}' "$id")" || continue
+    [ "$nhan" = True ] || echo "$id"
   done
 }
 # giu_cong <service> <cổng máy>: container đang giữ cổng đó.
@@ -106,8 +122,8 @@ du_ram() {
   [ "$con" -ge "$can" ]
 }
 
-# Đích ghi trong tệp; nginx có thể còn dùng đích trước đó tới khi nạp lại.
-dich_tep() { docker exec "$CUA" cat "/cua-dich/$1.conf" 2>/dev/null | sed -n "s/^set \$dich_$1 \(.*\):[0-9]*;\$/\1/p" || true; }
+# Đích ghi trong tệp; nginx có thể còn dùng đích trước đó tới khi nạp lại. Rỗng: chưa có tệp hoặc không đọc được.
+dich_tep() { hoi docker exec "$CUA" cat "/cua-dich/$1.conf" | sed -n "s/^set \$dich_$1 \(.*\):[0-9]*;\$/\1/p" || true; }
 
 # Ghi bằng tệp tạm rồi đổi tên: cửa không bao giờ đọc phải tệp viết dở.
 ghi_dich() {
@@ -120,41 +136,57 @@ nap_lai() {
   docker exec "$CUA" "${NGINX[@]}" -s reload >/dev/null 2>&1
 }
 
+# Đích mà nginx đang chạy tự khai có phải $2 không.
+khai_dung() {
+  case "$(docker exec "$CUA" wget -q -T 3 -O - http://127.0.0.1:3009/dich 2>/dev/null || true)" in *"$1=$2:$(cong "$1");"*) return 0 ;; esac
+  return 1
+}
+# Tiến trình cũ còn trả lời trong chốc lát sau khi nạp lại nên phải hỏi nhiều lần.
+cho_khai() {
+  local _
+  for _ in $(seq 1 40); do
+    if khai_dung "$1" "$2"; then return 0; fi
+    sleep 0.25
+  done
+  return 1
+}
+co_trang() {
+  local duong=/
+  [ "$1" = web ] || duong=/api/health
+  docker exec "$CUA" wget -q -T 5 -O /dev/null "http://127.0.0.1:$(cong "$1")$duong" 2>/dev/null
+}
+
 # nginx đang chạy phải TỰ khai đích là $2 và trả được trang. Ba lần liền nhau mới tính, vì tiến trình cũ còn nhận kết nối trong chốc lát
 # sau khi nạp lại và nó vẫn trả trang của bản cũ.
 xac_nhan() {
-  local duong=/ ok=0 khai _
-  [ "$1" = web ] || duong=/api/health
+  local ok=0 _
   for _ in $(seq 1 40); do
-    khai="$(docker exec "$CUA" wget -q -T 3 -O - http://127.0.0.1:3009/dich 2>/dev/null || true)"
-    case "$khai" in
-      *"$1=$2:$(cong "$1");"*)
-        if docker exec "$CUA" wget -q -T 5 -O /dev/null "http://127.0.0.1:$(cong "$1")$duong" 2>/dev/null; then
-          ok=$((ok + 1))
-          [ "$ok" -lt 3 ] || return 0
-          continue
-        fi
-        ;;
-    esac
+    if khai_dung "$1" "$2" && co_trang "$1"; then
+      ok=$((ok + 1))
+      [ "$ok" -lt 3 ] || return 0
+      continue
+    fi
     ok=0
     sleep 0.25
   done
   return 1
 }
 
+# Trả 1: cửa đang ở bản cũ. Trả 2: không chắc cửa đang trỏ đâu, không được xoá bản nào.
 doi_dich() {
-  local cu
+  local cu _
   cu="$(dich_tep "$1")"
+  [ -n "$cu" ] || { bao "LỖI: không đọc được đích hiện tại của cửa, chưa đổi gì"; return 1; }
   if ghi_dich "$1" "$2" && nap_lai && xac_nhan "$1" "$2"; then
     bao "cửa: $1 trỏ sang $2"
     return 0
   fi
-  bao "LỖI: cửa không lấy được trang từ $2, trỏ lại ${cu:-?}"
-  if [ -n "$cu" ]; then
-    ghi_dich "$1" "$cu" || true
-    nap_lai || true
-  fi
-  return 1
+  bao "LỖI: cửa không lấy được trang từ $2, trỏ lại $cu"
+  for _ in 1 2 3; do
+    if ghi_dich "$1" "$cu" && nap_lai && cho_khai "$1" "$cu"; then return 1; fi
+    sleep 1
+  done
+  return 2
 }
 
 # Trỏ cửa về container đang chạy của service: giữ đích hiện tại nếu nó còn chạy, không thì lấy container mới nhất.
@@ -170,6 +202,26 @@ sua_dich() {
     ghi_dich "$1" "$id" || return 1
   fi
   nap_lai && xac_nhan "$1" "$id"
+}
+
+# Đưa nginx về đúng một container CÓ THẬT trước khi thay, không đòi container đó khoẻ: bản đang chạy hỏng chính là lúc cần thay nhất.
+# Không đọc được đích thì dừng: đoán theo container mới nhất có thể trúng bản hỏng còn sót, rồi bản lành bị dọn như bản thừa.
+giu_dich() {
+  local cu id
+  cu="$(dich_tep "$1")"
+  [ -n "$cu" ] || return 1
+  id="$cu"
+  if ! dang_chay "$cu"; then
+    id="$(moi_nhat "$1")"
+    # Không còn bản nào chạy: giữ đích cũ nếu container đó còn, để bản mới lên thay.
+    if [ -n "$id" ]; then id="$(ten "$id")"; elif docker inspect -f '{{.Id}}' "$cu" >/dev/null 2>&1; then id="$cu"; fi
+  fi
+  [ -n "$id" ] || return 1
+  if [ "$id" != "$cu" ]; then
+    bao "cửa: $1 đang trỏ '$cu' không còn chạy, trỏ về $id"
+    ghi_dich "$1" "$id" || return 1
+  fi
+  nap_lai && cho_khai "$1" "$id"
 }
 
 cho_rut() {
@@ -192,10 +244,14 @@ bo() {
 
 # In id container mới; container đang chạy giữ nguyên. Image lấy theo thẻ hiện tại nên container mới là bản vừa build.
 chay_them() {
-  local truoc them id
-  truoc="$(chinh "$1" | sort)"
+  local truoc sau them id dang
+  truoc="$(chinh "$1" | sort)" || return 1
+  # Container cửa đang trỏ phải có trong danh sách, nếu không nó sẽ bị coi là container mới rồi bị xoá.
+  dang="$(docker inspect -f '{{.Id}}' "$(dich_tep "$1")")" || return 1
+  grep -qxF "$dang" <<<"$truoc" || { bao "LỖI: danh sách container $1 thiếu bản đang phục vụ, chưa làm gì" >&2; return 1; }
   dc up -d --no-build --no-deps --no-recreate --scale "$1=$(($(echo "$truoc" | grep -c . || true) + 1))" "$1" >>"$NHAT_KY" 2>&1 || true
-  them="$(comm -13 <(echo "$truoc") <(chinh "$1" | sort))"
+  sau="$(chinh "$1" | sort)" || { bao "LỖI: không đọc được danh sách container $1; bản thừa nếu có sẽ được dọn ở lần sau" >&2; return 1; }
+  them="$(comm -13 <(echo "$truoc") <(echo "$sau"))"
   if [ "$(echo "$them" | grep -c . || true)" != 1 ] || ! dang_chay "$them"; then
     { bao "LỖI: không dựng được container mới của $1"; tail -n 15 "$NHAT_KY" | sed 's/^/    /'; } >&2
     for id in $them; do bo "$id"; done
@@ -213,15 +269,23 @@ hong() {
 }
 
 doi() {
-  local svc="$1" cu cu_id moi id thua='' can=600
+  local svc="$1" cu cu_id moi id thua='' can=600 ma=0
   [ "$svc" = api ] || can=450
   CUA="$(cua_that)"
   [ -n "$CUA" ] || dung ".env đã bật cửa nhưng không có container cua nào giữ cổng 14000 và 14001. Chạy: bash tools/deploy/doi-ban.sh sua (không được thì: ... tat)"
   # Lượt trước có thể bị giết giữa lúc ghi đích và nạp lại: đưa nginx về đúng tệp, có trang rồi mới dọn.
-  sua_dich "$svc" || dung "cửa chưa lấy được trang $svc từ container đang chạy (xem: bash tools/deploy/doi-ban.sh xem)"
+  giu_dich "$svc" || dung "không còn container $svc nào để cửa trỏ tới, hoặc cửa không nạp lại được. Dựng lại rồi trỏ cửa: docker compose -f $COMPOSE_FILE up -d --no-build --no-deps $svc && bash tools/deploy/doi-ban.sh sua"
   cu="$(dich_tep "$svc")"
   cu_id="$(docker inspect -f '{{.Id}}' "$cu")"
   for id in $(chinh "$svc"); do [ "$id" = "$cu_id" ] || thua="$thua $id"; done
+  if ! co_trang "$svc"; then
+    # Sau mã 5 cửa có thể còn trỏ bản mới hỏng, và "bản thừa" chính là bản cũ còn lành.
+    for id in $thua; do
+      [ "$(docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null || true)" != healthy ] \
+        || dung "$cu đang trả lỗi mà $(ten "$id") còn khoẻ. Trỏ cửa về nó trước: docker stop $cu && bash tools/deploy/doi-ban.sh sua $svc"
+    done
+    bao "CHÚ Ý: $cu đang trả lỗi, vẫn dựng bản mới để thay nó"
+  fi
   if [ -n "$thua" ]; then
     cho_rut
     for id in $thua; do bao "dọn $svc thừa từ lần trước: $(ten "$id")"; bo "$id"; done
@@ -232,7 +296,9 @@ doi() {
   bao "$svc mới: $moi, bản cũ $cu vẫn phục vụ"
   cho_khoe "$id" || hong "$id" "$svc mới không khoẻ trong ${CHO_KHOE} giây"
   bao "$svc mới đã khoẻ"
-  doi_dich "$svc" "$moi" || hong "$id" "$svc mới khoẻ nhưng không trả trang qua cửa"
+  doi_dich "$svc" "$moi" || ma=$?
+  [ "$ma" != 2 ] || dung "$svc mới không trả trang và không chắc cửa đã trỏ về $cu, giữ cả hai. Chạy: docker stop $moi && bash tools/deploy/doi-ban.sh sua $svc" 5
+  [ "$ma" = 0 ] || hong "$id" "$svc mới khoẻ nhưng không trả trang qua cửa"
   cho_rut
   bo "$cu"
   bao "$svc: xong, đã tắt $cu"
@@ -341,6 +407,7 @@ bat() {
   trap 'rm -f "$NHAT_KY"' EXIT
   docker rm -f cua-tam "$WEB_CU" "$API_CU" >/dev/null
   bao "đã bật cửa. Bản .env trước đó: $ENV_SAO"
+  bao "VIỆC TIẾP: chạy bash tools/deploy/doi-ban.sh api một lần, để container api nhận .env mới (không ngắt)"
   [ -z "$(dc ps -q --status running zalo-bridge 2>/dev/null || true)" ] || bao "GỢI Ý: zalo-bridge còn gọi thẳng tên api; lần tạo lại kế tiếp nó tự đi qua cửa"
 }
 
@@ -376,21 +443,24 @@ sua() {
     [ -n "$CUA" ] || dung "không bật được cửa (thường vì container cũ còn giữ cổng). Về cách cũ: bash tools/deploy/doi-ban.sh tat"
     docker rm -f cua-tam >/dev/null 2>&1 || true
   fi
-  for s in api web; do
+  for s in ${MOT:-api web}; do
     sua_dich "$s" || { bao "LỖI: cửa chưa lấy được trang $s"; exit 1; }
     bao "cửa: $s -> $(dich_tep "$s")"
   done
 }
 
 kiem() {
-  local s
+  local s ma=0
   cua_da_bat || { bao "cửa chưa bật"; return 0; }
   CUA="$(cua_that)"
   [ -n "$CUA" ] || dung ".env đã bật cửa nhưng không có container cua nào giữ cổng 14000 và 14001. Chạy: bash tools/deploy/doi-ban.sh sua (không được thì: ... tat)"
   for s in api web; do
-    xac_nhan "$s" "$(dich_tep "$s")" || dung "cửa không lấy được trang $s từ '$(dich_tep "$s")'. Chạy: bash tools/deploy/doi-ban.sh sua"
+    { khai_dung "$s" "$(dich_tep "$s")" && docker inspect -f '{{.Id}}' "$(dich_tep "$s")" >/dev/null 2>&1; } \
+      || dung "cửa trỏ $s tới '$(dich_tep "$s")', không còn container đó hoặc nginx chưa nạp. Chạy: bash tools/deploy/doi-ban.sh sua"
+    co_trang "$s" || { bao "CHÚ Ý: cửa lành nhưng $s ($(dich_tep "$s")) đang trả lỗi: thay hoặc lùi bản bằng doi-ban.sh $s"; ma=4; }
   done
-  bao "cửa lành: api -> $(dich_tep api), web -> $(dich_tep web)"
+  bao "cửa: api -> $(dich_tep api), web -> $(dich_tep web)"
+  return "$ma"
 }
 
 xem() {

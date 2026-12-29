@@ -17,10 +17,19 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 S="$FAKE_STATE"
 cuoi="\${@: -1}"
 echo "$*" >> "$S/calls.log"
+if [ -n "$FAKE_LOI_O" ]; then
+  case "$*" in *"$FAKE_LOI_O"*) echo x >> "$S/lan-loi"; [ "$(grep -c x "$S/lan-loi")" != "\${FAKE_LOI_LAN:-1}" ] || exit 1;; esac
+fi
+if [ -n "$FAKE_KET" ] && grep -q web-9 "$S/web.nap"; then case "$*" in *"/cua-dich/.web.moi"*) exit 1;; esac; fi
 case "$*" in
   *"ps "*" cua") [ -n "$FAKE_CUA_TAM" ] && echo cua-run-tam; [ -n "$FAKE_NO_CUA$FAKE_CUA_TAM" ] || echo cua-1;;
   *"ps -q --status running"*) ;;
-  *"ps -aq"*" web"|*"ps -q web"*) cat "$S/web";;
+  *"ps -aq"*" web"|*"ps -q web"*)
+    echo x >> "$S/lan-ps"
+    if [ -n "$FAKE_PS_LOI_SAU" ] && [ "$(grep -c x "$S/lan-ps")" -gt "$FAKE_PS_LOI_SAU" ]; then exit 1; fi
+    if [ "$(grep -c x "$S/lan-ps")" = "$FAKE_PS_LOI_LAN" ]; then exit 1; fi
+    cat "$S/web";;
+  *"up -d"*"--scale web=1 "*) ;;
   *"up -d"*"--scale web="*) [ -n "$FAKE_UP_FAIL" ] || echo web-9 >> "$S/web";;
   *"up -d"*) ;;
   "port cua-1") printf '3000/tcp -> 127.0.0.1:14000\\n3001/tcp -> 127.0.0.1:14001\\n';;
@@ -30,7 +39,7 @@ case "$*" in
   "inspect -f {{.Created}} "*) echo "2026-12-29T00:00:0\${cuoi##*-}Z";;
   "inspect -f {{.State.Running}} "*) grep -qxF "$cuoi" "$S/web" && echo true || exit 1;;
   "inspect -f {{.Id}} "*) grep -qxF "$cuoi" "$S/web" && echo "$cuoi" || exit 1;;
-  "inspect -f {{.State.Health.Status}} "*) case "$cuoi" in *-9) echo "\${FAKE_HEALTH:-healthy}";; *) echo healthy;; esac;;
+  "inspect -f {{.State.Health.Status}} "*) case "$cuoi" in *-9) echo "\${FAKE_HEALTH:-healthy}";; *) echo "\${FAKE_CU_HONG:-healthy}";; esac;;
   "inspect -f {{.RestartCount}} "*) echo 0;;
   "exec cua"*" cat "*) cat "$S/web.conf";;
   "exec cua"*" ps "*) printf 'nginx: worker process\\nnginx: worker process\\n';;
@@ -41,6 +50,7 @@ case "$*" in
   "exec cua"*" wget"*)
     dich="$(sed 's/^set .dich_web \\(.*\\):3000;$/\\1/' "$S/web.nap")"
     grep -qxF "$dich" "$S/web" || exit 1
+    if [ -n "$FAKE_CU_HONG" ] && [ "$dich" != web-9 ]; then exit 1; fi
     if [ -n "$FAKE_NO_PAGE" ] && [ "$dich" = web-9 ]; then exit 1; fi;;
   "stop "*) ;;
   "rm -f "*) grep -vxF "$cuoi" "$S/web" > "$S/web.tmp"; mv "$S/web.tmp" "$S/web";;
@@ -76,6 +86,7 @@ function doiBan(args: string[], opts: DoiBanOpts = {}) {
       calls: existsSync(join(dir, 'calls.log')) ? readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n') : [],
       web: readFileSync(join(dir, 'web'), 'utf8').trim().split('\n').filter(Boolean),
       dich: readFileSync(join(dir, 'web.conf'), 'utf8').trim(),
+      nap: readFileSync(join(dir, 'web.nap'), 'utf8').trim(),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -164,7 +175,7 @@ describe('tools/deploy/doi-ban.sh', () => {
 
   it('`up -d` gõ tay đã xoá container mà cửa trỏ tới: `web` và `sua` tự trỏ về container đang chạy', () => {
     expect(doiBan(['web'], { web: ['web-1'], dich: 'web-4' })).toMatchObject({ status: 0, web: ['web-9'], dich: 'set $dich_web web-9:3000;' });
-  });
+  }, 30_000);
 
   it('container chạy tay (backfill, đối soát) không bị dọn và không bị đếm vào số bản', () => {
     const r = doiBan(['web'], { web: ['web-1', 'web-run-5'] });
@@ -185,6 +196,56 @@ describe('tools/deploy/doi-ban.sh', () => {
     expect(r.status).toBe(1);
     expect(r.web).toEqual(['web-1']);
   }, 60_000);
+
+  it('bản đang chạy hỏng: vẫn thay được bằng bản vá hoặc bản lùi', () => {
+    expect(doiBan(['web'], { env: { FAKE_CU_HONG: 'unhealthy' } })).toMatchObject({ status: 0, web: ['web-9'], dich: 'set $dich_web web-9:3000;' });
+  });
+
+  it.each([1, 2, 3])('docker lỗi đúng một lần, ở lần hỏi danh sách container thứ %i: hỏi lại rồi đổi bản như thường', (lan) => {
+    expect(doiBan(['web'], { env: { FAKE_PS_LOI_LAN: String(lan) } })).toMatchObject({ status: 0, web: ['web-9'], dich: 'set $dich_web web-9:3000;' });
+  });
+
+  it.each([1, 2])('docker chỉ trả được danh sách container %i lần rồi hỏng hẳn: không xoá container đang phục vụ', (lan) => {
+    const r = doiBan(['web'], { env: { FAKE_PS_LOI_SAU: String(lan) } });
+    expect(r.status).not.toBe(0);
+    expect(r.web).toContain('web-1');
+    expect(r.dich).toBe('set $dich_web web-1:3000;');
+  }, 60_000);
+
+  it.each(['cat /cua-dich/web.conf', '{{.State.Running}} web-1'])('còn bản thừa hỏng, docker lỗi đúng một lần ở `%s`: không trỏ khách sang bản thừa, không xoá bản lành', (lenh) => {
+    const r = doiBan(['web'], { web: ['web-1', 'web-2'], env: { FAKE_LOI_O: lenh, FAKE_HEALTH: 'starting' } });
+    expect(r).toMatchObject({ status: 1, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
+  }, 30_000);
+
+  it.each([1, 2, 3])('docker lỗi đúng một lần khi hỏi nhãn container chạy tay, lần %i: không xoá lượt backfill', (lan) => {
+    const r = doiBan(['web'], { web: ['web-1', 'web-run-5'], env: { FAKE_LOI_O: 'oneoff"}} web-run-5', FAKE_LOI_LAN: String(lan) } });
+    expect(r).toMatchObject({ status: 0, web: ['web-run-5', 'web-9'] });
+  }, 30_000);
+
+  it.each<[string, string, number]>([
+    ['ghi lại đích', "echo 'set $dich_web web-1:3000;'", 1],
+    ['nạp lại', '-s reload', 3],
+  ])('bản mới không trả trang và docker lỗi đúng một lần lúc %s: vẫn trỏ được về bản cũ', (_name, lenh, lan) => {
+    const r = doiBan(['web'], { env: { FAKE_NO_PAGE: '1', FAKE_LOI_O: lenh, FAKE_LOI_LAN: String(lan) } });
+    expect(r).toMatchObject({ status: 1, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
+  }, 60_000);
+
+  it('bản mới không trả trang và cửa không trỏ lại được: giữ cả hai container, thoát 5, in lệnh cứu', () => {
+    const r = doiBan(['web'], { env: { FAKE_NO_PAGE: '1', FAKE_KET: '1' } });
+    expect(r).toMatchObject({ status: 5, web: ['web-1', 'web-9'] });
+    expect(r.out).toContain('docker stop web-9 && bash tools/deploy/doi-ban.sh sua web');
+  }, 60_000);
+
+  it('chạy lại sau mã 5, cửa còn trỏ bản mới hỏng: không dọn bản cũ còn lành', () => {
+    const r = doiBan(['web'], { web: ['web-1', 'web-9'], dich: 'web-9', env: { FAKE_NO_PAGE: '1' } });
+    expect(r).toMatchObject({ status: 2, web: ['web-1', 'web-9'] });
+    expect(r.out).toContain('docker stop web-9 && bash tools/deploy/doi-ban.sh sua web');
+  }, 30_000);
+
+  it('`sua web` chỉ sửa web, không vướng api đang hỏng; tên lạ thì từ chối', () => {
+    expect(doiBan(['sua', 'web'], { dich: 'web-4' })).toMatchObject({ status: 0, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
+    expect(doiBan(['sua', 'la'])).toMatchObject({ status: 2, calls: [] });
+  }, 30_000);
 
   it('phía nhận đầu ra mất giữa chừng (SSH rớt): vẫn chạy tới cùng', () => {
     expect(doiBan(['web'], { matNguoiNghe: true })).toMatchObject({ status: 0, web: ['web-9'], dich: 'set $dich_web web-9:3000;' });
@@ -273,7 +334,10 @@ describe('dep2-window.sh: bước thay container', () => {
     for (const call of calls) expect(call).toContain('</dev/null');
   });
 
-  it('.env đã bật cửa mà cửa hỏng: dừng trước khi dừng hay thay container nào', () => {
+  it.each<[string, number, boolean]>([
+    ['cửa hỏng: dừng trước khi dừng hay thay container nào', 2, false],
+    ['cửa lành mà bản đang chạy hỏng: đi tiếp, chuyến này có thể là bản vá', 4, true],
+  ])('.env đã bật cửa, %s', (_name, maKiem, diTiep) => {
     const dir = mkdtempSync(join(tmpdir(), 'tubu-dep2-'));
     try {
       const git = (...a: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a], { cwd: dir, encoding: 'utf8' });
@@ -282,7 +346,7 @@ describe('dep2-window.sh: bước thay container', () => {
       writeFileSync(join(dir, '.env'), CUA_ENV);
       writeFileSync(join(dir, '.pending-migrations'), '');
       mkdirSync(join(dir, 'tools/deploy'), { recursive: true });
-      writeFileSync(join(dir, 'tools/deploy/doi-ban.sh'), 'echo "doi-ban $*" >> calls.log\nexit 2\n');
+      writeFileSync(join(dir, 'tools/deploy/doi-ban.sh'), `echo "doi-ban $*" >> calls.log\nexit ${maKiem}\n`);
       mkdirSync(join(dir, 'bin'));
       writeFileSync(join(dir, 'bin/docker'), `#!/usr/bin/env bash\necho "docker $*" >> "${dir}/calls.log"\n`);
       chmodSync(join(dir, 'bin/docker'), 0o755);
@@ -291,12 +355,18 @@ describe('dep2-window.sh: bước thay container', () => {
         encoding: 'utf8',
         env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, HOME: dir, TUBU_DIR: dir },
       });
-      expect(r.status).toBe(1);
-      expect(r.stdout).toContain('cửa không lành');
-      expect(readFileSync(join(dir, 'calls.log'), 'utf8').trim()).toBe('doi-ban kiem');
+      const calls = readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n');
+      expect(calls[0]).toBe('doi-ban kiem');
+      expect(calls.length > 1).toBe(diTiep);
+      if (!diTiep) expect(r).toMatchObject({ status: 1, stdout: expect.stringContaining('cửa không lành') });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('đường dừng API: chỉ trỏ lại api, web đang hỏng không chặn chuyến vá web', () => {
+    expect(dep2).toContain('doi-ban.sh sua api </dev/null');
+    expect(dep2).not.toMatch(/doi-ban\.sh sua </);
   });
 
   it('đổi api trước, web sau', () => {
