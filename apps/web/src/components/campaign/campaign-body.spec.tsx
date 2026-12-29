@@ -113,7 +113,8 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     const c = await mount(<CampaignBody campaign={DETAIL} initialProducts={page([1], 1, 1)} />);
     const intro = c.querySelector('[data-testid="campaign-intro"]')!;
     const img = intro.querySelector('img')!;
-    expect(img.className.split(/\s+/)).toEqual(expect.arrayContaining(['w-1/2', 'md:w-48']));
+    expect(img.className.split(/\s+/)).toEqual(expect.arrayContaining(['w-full', 'md:w-48']));
+    expect(intro.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex-col', 'md:flex-row']));
     expect(img.className).not.toContain('max-h');
     expect(intro.textContent).toContain('Giảm sâu mùa trăng');
     expect(intro.textContent).toContain('Từ 01/11 đến 11/11');

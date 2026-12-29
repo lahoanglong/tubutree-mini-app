@@ -177,6 +177,7 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
         <PageHeader
           title={title}
           backHref="/"
+          dense
           // Chia sẻ combo kiểu sàn: link /bo-qua-tang kèm mã giới thiệu của người chia sẻ (ShareButton), thẻ chia sẻ mang tên và lời mời của trang.
           actions={<ShareButton title={title} path="/bo-qua-tang" description={fillCopy('giftCombos.metaDescription')} copiedNote="Đã sao chép liên kết Bộ quà tặng." />}
         />

@@ -105,7 +105,7 @@ describe('Trang chiến dịch (Mini)', () => {
     expect(intro).toHaveTextContent('Từ 01/11 đến 11/11');
   });
 
-  it('ảnh hỏng thì bỏ hẳn (không để nửa hàng trống); phụ đề dài cắt 3 dòng', async () => {
+  it('ảnh hỏng thì bỏ hẳn (không để khoảng trống); phụ đề dài cắt 3 dòng', async () => {
     route();
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Giữa Thu' });
