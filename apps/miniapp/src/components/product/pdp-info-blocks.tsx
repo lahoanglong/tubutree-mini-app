@@ -134,7 +134,7 @@ export function PdpDescription({ text, lead, shownUsage }: { text: string | null
   const head = sectioned ? null : lead;
   const blocks = useMemo<RichBlock[]>(() => [...(head ? [{ kind: 'p' as const, inlines: [{ text: head }] }] : []), ...withoutShownUsage(parseRichText(text), shownUsage)], [head, text, shownUsage]);
   if (blocks.length === 0) return null;
-  const folds = pdpDescriptionFolds([head ?? '', text ?? '']);
+  const folds = pdpDescriptionFolds(blocks.map((b) => ('items' in b ? b.items.flat() : b.inlines).map((x) => x.text).join('')));
   return (
     <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
       <h3 id={titleId} className="tubu-pdp-subtitle">

@@ -124,9 +124,12 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     const tops = await specs.evaluateAll((els) => els.filter((e) => !e.hasAttribute('data-wide')).map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(tops.length).toBeGreaterThanOrEqual(2);
     expect(tops[0]).toBe(tops[1]);
-    for (const t of ['Điểm nổi bật', 'Thành phần & Chứng nhận an toàn', 'Hướng dẫn sử dụng', 'Bảo quản & Giao hàng', 'Câu hỏi thường gặp']) {
+    for (const t of ['Điểm nổi bật', 'Thành phần & Chứng nhận an toàn', 'Bảo quản & Giao hàng', 'Câu hỏi thường gặp']) {
       await expect(card.getByRole('heading', { name: t, includeHidden: true })).toBeAttached();
     }
+    // Cách dùng đã đứng trọn ở đầu thẻ nên Mô tả không vẽ lại mục Hướng dẫn sử dụng.
+    await expect(card.getByTestId('pdp-usage')).toHaveCount(1);
+    await expect(card.getByRole('heading', { name: 'Hướng dẫn sử dụng', includeHidden: true })).toHaveCount(0);
     const toggle = card.getByTestId('pdp-description-toggle');
     await expect(toggle).toHaveText('Xem thêm');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

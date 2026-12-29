@@ -1,6 +1,6 @@
 import { productOrigin } from '../brand-origins';
 import { pdpOriginCopy } from './pdp-origin-copy';
-import { parseRichText, type RichBlock } from '../rich-text';
+import { parseRichText, type RichBlock, type RichInline } from '../rich-text';
 
 /**
  * Dòng Đến từ, Cách dùng, Bảo quản của trang sản phẩm (web `/san-pham/[slug]`, Mini App `/product/:slug`) và lối bản đồ ở ô Đến từ; `pdpQuickSpecs`
@@ -148,14 +148,44 @@ export function descriptionGuide(description: string | null | undefined): Record
   return found;
 }
 
+/** Đoạn ghi chú đứng sau Cách dùng vẫn thuộc mục đó: bỏ phần trên thì nó lạc sang mục trước. */
+const NOTE = /^(?:luu y|chu y|canh bao)(?![\p{L}\p{N}])/u;
+
+function splitLines(inlines: readonly RichInline[]): RichInline[][] {
+  const out: RichInline[][] = [[]];
+  for (const inline of inlines) {
+    inline.text.split('\n').forEach((text, i) => {
+      if (i > 0) out.push([]);
+      if (text) out[out.length - 1]!.push({ ...inline, text });
+    });
+  }
+  return out;
+}
+
+/** Bỏ các dòng có số thứ tự (đếm như `guideLines`, chỉ dòng có chữ) nằm trong `drop`; hết dòng thì bỏ cả khối. */
+function withoutLines(block: RichBlock, drop: ReadonlySet<number>): RichBlock | null {
+  let n = 0;
+  const keep = (inlines: readonly RichInline[]): RichInline[] | null => {
+    const lines = splitLines(inlines).filter((line) => !stripLead(line.map((x) => x.text).join('')) || !drop.has(n++));
+    if (!lines.some((line) => stripLead(line.map((x) => x.text).join('')))) return null;
+    return lines.flatMap((line, i) => (i ? [{ text: '\n' }, ...line] : line));
+  };
+  if ('items' in block) {
+    const items = block.items.map(keep).filter((x): x is RichInline[] => x !== null);
+    return items.length ? { ...block, items } : null;
+  }
+  const inlines = keep(block.inlines);
+  return inlines ? { ...block, inlines } : null;
+}
+
 /**
- * Khối Cách dùng ở đầu "Chi tiết sản phẩm" (`shown`) đã hiện trọn thì bỏ đúng đoạn đó khỏi Mô tả ngay bên dưới. Chỉ bỏ khi khớp nguyên văn và bỏ được
- * trọn khối; hiện một phần (quá `PDP_GUIDE_LINES_MAX` mục, câu bị cắt) hay đoạn nằm chung khối với chữ khác thì giữ nguyên Mô tả.
+ * Khối Cách dùng ở đầu "Chi tiết sản phẩm" (`shown`) đã hiện trọn thì bỏ đúng những dòng đó khỏi Mô tả ngay bên dưới. Giữ nguyên Mô tả khi chỉ hiện được
+ * một phần (quá `PDP_GUIDE_LINES_MAX` mục, câu bị cắt), khi câu sau nhãn chỉ là lời dẫn cho danh sách, hay khi sau đó còn chữ thuộc cùng mục.
  */
 export function withoutShownUsage(blocks: readonly RichBlock[], shown: readonly string[] | null | undefined): RichBlock[] {
   const all = [...blocks];
   if (!shown?.length) return all;
-  const lines = all.flatMap((b, block) => guideLines([b]).map((l) => ({ ...l, block })));
+  const lines = all.flatMap((b, block) => guideLines([b]).map((l, n) => ({ ...l, block, n })));
   const start = lines.findIndex((l) => matchLabel(l.text)?.kind === 'usage');
   if (start < 0) return all;
   const { rest } = matchLabel(lines[start]!.text)!;
@@ -163,10 +193,17 @@ export function withoutShownUsage(blocks: readonly RichBlock[], shown: readonly 
   for (let j = start + 1; !rest && j < lines.length && !lines[j]!.heading && !matchLabel(lines[j]!.text); j++) taken.push(lines[j]!);
   const said = rest ? [rest] : taken.map((l) => l.text);
   if (said.length !== shown.length || said.some((t, i) => capitalize(t) !== shown[i])) return all;
-  const used = new Set([lines[start]!, ...taken]);
-  const drop = new Set([...used].map((l) => l.block));
-  if (lines.some((l) => drop.has(l.block) && !used.has(l))) return all;
-  return all.filter((_, i) => !drop.has(i));
+  const next = lines[start + taken.length + 1];
+  if (rest) {
+    const list = all[lines[start]!.block + 1];
+    if (/[:：]$/.test(rest) || (next?.block !== lines[start]!.block && list && 'items' in list && !('items' in all[lines[start]!.block]!))) return all;
+  } else if (next && !matchLabel(next.text) && (!next.heading || NOTE.test(fold(next.text)))) return all;
+  const used = [lines[start]!, ...taken];
+  return all.flatMap((b, i) => {
+    const drop = new Set(used.filter((l) => l.block === i).map((l) => l.n));
+    const kept = drop.size ? withoutLines(b, drop) : b;
+    return kept ? [kept] : [];
+  });
 }
 
 /**

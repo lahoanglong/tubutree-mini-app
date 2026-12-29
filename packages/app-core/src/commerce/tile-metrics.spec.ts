@@ -20,7 +20,7 @@ describe('tileBodyHeight', () => {
     expect(tileBodyHeight('rank')).toBe(118);
     expect(tileBodyHeight('rail-sm')).toBe(96);
   });
-  it('flash hiện tên ba dòng caption: tên món Giá sốc không còn dấu ba chấm', () => {
+  it('flash hiện tên ba dòng caption: tên món Giá sốc ít bị cắt hơn', () => {
     expect(TILE_METRICS.nameFlash).toBe(3 * 20);
     expect(tileBodyHeight('flash')).toBe(116);
   });

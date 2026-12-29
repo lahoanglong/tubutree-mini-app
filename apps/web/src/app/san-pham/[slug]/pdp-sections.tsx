@@ -166,7 +166,9 @@ export function PdpDescription({ source, lead, shownUsage }: { source: string | 
   const usageShown = !!sections && withoutShownUsage([{ kind: 'h', inlines: [{ text: DESCRIPTION_SECTION_TITLES.usage }] }, ...parseRichText(sections.usage)], shownUsage).length === 0;
   const items = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0 && !(k === 'usage' && usageShown))) : [];
   if (sections ? items.length === 0 : blocks.length === 0) return null;
-  const folds = pdpDescriptionFolds(sections ? [source ?? ''] : [lead ?? '', source ?? '']);
+  const folds = pdpDescriptionFolds(
+    sections ? [usageShown ? (source ?? '').replace(sections.usage, '') : (source ?? '')] : blocks.map((b) => ('items' in b ? b.items.flat() : b.inlines).map((x) => x.text).join('')),
+  );
   return (
     <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
       <h3 id={titleId} className="tubu-pdp-subtitle">
