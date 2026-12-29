@@ -204,6 +204,13 @@ describe('/tai-khoan/don-hang/[code] — chi tiết đơn và thanh toán lại'
     expect(container.textContent).not.toContain('Mã giảm giá đã áp dụng');
   });
 
+  it('phí giao 0đ: "Miễn phí" giữ màu xanh và chữ đậm trên điện thoại', async () => {
+    mocks.order = { ...structuredClone(ORDER), shippingFee: 0 };
+    const { container } = await mount();
+    const value = rowOf(container, 'Phí vận chuyển')!.lastElementChild!;
+    expect([...value.classList]).toEqual(expect.arrayContaining(['max-md:font-semibold', 'text-success-fg']));
+  });
+
   it('khoản nào bằng 0 thì không có dòng', async () => {
     mocks.order = { ...structuredClone(ORDER), discount: 30000, couponDiscount: 30000, comboDiscount: 0, tierDiscount: 0, pointsDiscount: 0 };
     const { container } = await mount();
