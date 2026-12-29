@@ -15,6 +15,10 @@ for (const entry of ANH_ENTRIES) {
       .toBeGreaterThan(0)
       .catch(() => {});
     await chup(page, `miniapp-${entry.key.slice(1)}@390`);
-    if (entry.key === '/recycle') await chupTheLe(page, 'miniapp-the-le@390', 390);
+    if (entry.key === '/recycle') {
+      await page.setViewportSize({ width: 390, height: 1100 });
+      await chup(page, 'miniapp-recycle-cao@390');
+      await chupTheLe(page, 'miniapp-the-le@390', 390);
+    }
   });
 }
