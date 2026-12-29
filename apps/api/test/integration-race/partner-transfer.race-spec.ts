@@ -413,11 +413,11 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
       expect(r.transfer[1]).toBe(r.transfer[0]);
     }
     const other = await reasons([khac]);
-    expect(other.transfer[0]).toContain('đối tác tự giao');
+    expect(other.transfer[0]).toContain('nhà cung cấp tự giao');
     expect(other.transfer[1]).toBe(other.transfer[0]);
     const only = await reasons([hoa], flower());
     expect(only.transfer).toEqual([null, null]);
-    expect(only.zalopay[0]).toContain('đối tác tự giao');
+    expect(only.zalopay[0]).toContain('nhà cung cấp tự giao');
     expect(only.zalopay[1]).toBe(only.zalopay[0]);
   });
 

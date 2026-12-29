@@ -220,7 +220,7 @@ Tubu Tree giao hàng tới các khu vực mà đơn vị vận chuyển phục v
 
 - ${freeship}
 ${flatFee}
-- Hàng giao từ kho nhà cung cấp: kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree. Phí của kiện này theo mức của từng kho (mặc định hiện là 30.000đ), hiện ở bước thanh toán trước khi bạn đặt. Một số kho miễn phí khi giá trị hàng đạt mức.
+- Hàng giao từ kho nhà cung cấp: kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree. Phí của kiện này theo mức của từng kho, hiện ở bước thanh toán trước khi bạn đặt. Một số kho miễn phí khi giá trị hàng đạt mức.
 
 ## 3. Thời gian giao hàng dự kiến
 

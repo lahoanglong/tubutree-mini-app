@@ -45,7 +45,7 @@ WITH RECURSIVE pairs("key", n, old_text, new_text) AS (
       $n$kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree.$n$),
     ('legal.van-chuyen', 2,
       $o$Phí vận chuyển do nhà cung cấp đặt (nếu chưa đặt, hệ thống dùng mức mặc định hiện là 30.000đ). Nhà cung cấp có thể miễn phí khi giá trị hàng của kiện đạt mức họ quy định.$o$,
-      $n$Phí của kiện này theo mức của từng kho (mặc định hiện là 30.000đ), hiện ở bước thanh toán trước khi bạn đặt. Một số kho miễn phí khi giá trị hàng đạt mức.$n$),
+      $n$Phí của kiện này theo mức của từng kho, hiện ở bước thanh toán trước khi bạn đặt. Một số kho miễn phí khi giá trị hàng đạt mức.$n$),
     ('legal.van-chuyen', 3,
       $o$nhà cung cấp cần xác nhận đơn trong vòng 24 giờ và bàn giao$o$,
       $n$Tubu Tree yêu cầu kho nhà cung cấp xác nhận đơn trong vòng 24 giờ và bàn giao$n$),
