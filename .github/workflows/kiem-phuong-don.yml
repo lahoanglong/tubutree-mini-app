@@ -1,0 +1,91 @@
+name: Kiểm phường cũ và thẻ đơn (nháp)
+on:
+  push:
+    branches: [chore/tubu-kiem-phuong-the-don-29-12]
+permissions:
+  contents: read
+jobs:
+  kiem:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ten: truoc
+            ref: release/tubu-29-12-w
+            sha: 4c5c292e0f
+            args: zz-anh-phuong-don --project="Web Customer" --project="Zalo Mini App"
+          - ten: sau
+            ref: fix/tubu-phuong-cu-the-don-29-12
+            sha: ''
+            args: zz-anh-phuong-don --project="Web Customer" --project="Zalo Mini App"
+          - ten: spec
+            ref: fix/tubu-phuong-cu-the-don-29-12
+            sha: ''
+            args: address-location-sheet.web account.web touch-ergonomics.web w46b-orders-search.miniapp touch-ergonomics-p4.miniapp --project="Web Customer" --project="Web Customer Mobile" --project="Zalo Mini App"
+    name: ${{ matrix.ten }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: kich-ban
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ matrix.ref }}
+        path: ma
+        fetch-depth: 50
+    - run: |
+        if [ -n "${{ matrix.sha }}" ]; then git -C ma checkout -q ${{ matrix.sha }}; fi
+        git -C ma rev-parse HEAD
+        cp kich-ban/apps/e2e/tests/zz-anh-phuong-don.*.spec.ts ma/apps/e2e/tests/
+        cp kich-ban/apps/e2e/tests/support/zz-don-mau.ts ma/apps/e2e/tests/support/
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: ma/.nvmrc
+    - run: pnpm install
+      working-directory: ma
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+      working-directory: ma
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+      working-directory: ma
+    - name: Env API tạm
+      working-directory: ma
+      run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - name: Dữ liệu mẫu
+      working-directory: ma/apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+      run: |
+        pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => { if (!ok) process.exit(1); })"
+        pnpm exec tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) process.exit(1); })"
+    - run: pnpm build --filter='!@tubutree/web'
+      working-directory: ma
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - name: Chạy
+      working-directory: ma
+      run: pnpm --filter @tubutree/e2e exec playwright test ${{ matrix.args }} --no-deps --workers=2 --retries=1 --reporter=line
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        E2E_WEB_PROD: '1'
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: anh-${{ matrix.ten }}
+        path: |
+          ma/apps/anh/
+          ma/apps/e2e/test-results/
+        retention-days: 3
