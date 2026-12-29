@@ -429,6 +429,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     await config.set(SLUGS, slugs as never, 'it');
     const hoa = await variation(450_000, store.id);
     const old = 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
+    // clock-guard-ignore: flower() chỉ là đầu vào, giá trị mong đợi là câu cố định
     expect((await reasons([hoa], flower())).transfer).toEqual([old, old]);
     const b = await buyer([hoa]);
     const res = await checkout.placeOrder(b.userId, { addressId: b.addressId, paymentMethod: 'COD', flower: flower() } as never, `itpt-${randCode(16)}`);
