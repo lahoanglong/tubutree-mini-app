@@ -27,7 +27,9 @@ if [ "$EXPECT" -eq 0 ]; then GIU_API=1
 elif [ "$CUA" = 1 ] && [ "${DUNG_API_TRUOC:-0}" != 1 ] && bash tools/deploy/giu-api-khi-migrate.sh </dev/null; then GIU_API=1; fi
 SONG_SONG=0; [ "$CUA" = 1 ] && [ "$GIU_API" = 1 ] && [ "${DUNG_API_TRUOC:-0}" != 1 ] && SONG_SONG=1
 # Cửa hỏng mà vẫn đi tiếp thì dừng API là 14001 chết hẳn: hỏi trước khi đụng bất cứ gì.
-[ "$CUA" = 0 ] || bash tools/deploy/doi-ban.sh kiem </dev/null || { echo "DỪNG: cửa không lành, chưa làm gì"; exit 1; }
+# Mã 4 là cửa lành còn api hoặc web đang lỗi: vẫn đi tiếp, vì chuyến này có thể chính là bản vá.
+KIEM=0; [ "$CUA" = 0 ] || bash tools/deploy/doi-ban.sh kiem </dev/null || KIEM=$?
+case "$KIEM" in 0|4) ;; *) echo "DỪNG: cửa không lành, chưa làm gì"; exit 1;; esac
 
 STAGE=pre
 on_err() {
