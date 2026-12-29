@@ -234,7 +234,7 @@ export default function BrandViewPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <Button
               variant="secondary"
-              icon={followQ.data?.following ? Check : Plus}
+              icon={followQ.data?.following ? undefined : Plus}
               loading={followMut.isPending || followLoading}
               onPress={() => {
                 if (!awaitingFollowState) return followMut.mutate();
@@ -247,7 +247,15 @@ export default function BrandViewPage() {
               aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
               style={{ minWidth: '2.75rem', paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
             >
-              {followQ.data?.following ? <span style={SR_ONLY}>{fillCopy('shop.following')}</span> : fillCopy('shop.follow')}
+              {followQ.data?.following ? (
+                // Không dùng prop `icon`: ô của nó luôn chừa khoảng bên phải nên dấu tích đứng một mình bị lệch trái.
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon icon={Check} size="sm" tone="brand" />
+                  <span style={SR_ONLY}>{fillCopy('shop.following')}</span>
+                </span>
+              ) : (
+                fillCopy('shop.follow')
+              )}
             </Button>
             <IconButton icon={Share2} label="Chia sẻ" onPress={() => setShareOpen(true)} />
           </div>
