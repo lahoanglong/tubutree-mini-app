@@ -94,8 +94,10 @@ test('dòng 23: duyệt xong khách thấy đánh giá ở trang sản phẩm, �
     const block = p.locator('#danh-gia');
     const real = co ? block.getByText(comment).first() : block.getByTestId('pdp-reviews-empty');
     await expect(real).toBeVisible({ timeout: 20_000 });
-    await real.scrollIntoViewIfNeeded();
-    await expect(real).toBeInViewport();
+    await expect(async () => {
+      await real.scrollIntoViewIfNeeded({ timeout: 2_000 });
+      await expect(real).toBeInViewport({ timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
     if (!co) await expect(p.locator('main').getByText(comment)).toHaveCount(0);
   };
   const card = p.getByRole('article').filter({ hasText: comment });
