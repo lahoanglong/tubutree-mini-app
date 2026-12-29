@@ -57,4 +57,4 @@ Thân không có tên, số điện thoại hay địa chỉ khách. Số điệ
 
 - Cron mỗi phút đọc đơn đã ghi trong DB, ghi một dòng `staff_order_zalo_notices` cho mỗi đơn và loại tin, rồi gửi. Luồng đặt đơn không gọi MSS.
 - Mọi lỗi (kể cả 4xx) thử lại sau 30 giây, 2 phút, 10 phút, 30 phút, rồi mỗi 2 giờ, tới 24 giờ thì thôi. Lỗi liên tiếp thì báo ở Sức khoẻ hệ thống.
-- Không báo bù đơn đặt trước lúc bật cờ.
+- Không báo bù đơn đặt trước lúc cả cờ lẫn nơi nhận đều đã khai, và không bao giờ lùi quá 24 giờ.

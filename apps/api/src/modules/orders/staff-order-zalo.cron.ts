@@ -58,7 +58,7 @@ export class StaffOrderZaloCron {
   async tick(now: Date): Promise<void> {
     try {
       // Cờ tắt thì không giành khoá, không ghi gì mỗi phút.
-      if (!this.client.isConfigured() || !(await readStaffZaloSettings(this.prisma))) return markCronSkipped('DISABLED');
+      if (!this.client.isConfigured() || !(await readStaffZaloSettings(this.prisma, now))) return markCronSkipped('DISABLED');
       const run = await runExclusive(this.prisma, LOCK_KEY, () => this.run(now));
       if (!run.acquired) return markCronSkipped('LOCKED');
       if (run.value === 'DISABLED') return markCronSkipped('DISABLED');
@@ -70,7 +70,7 @@ export class StaffOrderZaloCron {
   }
 
   async run(now: Date): Promise<StaffOrderZaloStats | 'DISABLED'> {
-    const settings = await readStaffZaloSettings(this.prisma);
+    const settings = await readStaffZaloSettings(this.prisma, now);
     if (!settings || !this.client.isConfigured()) return 'DISABLED';
     const queued = await this.enqueue(settings.since, now);
     const expired = await this.expire(now);

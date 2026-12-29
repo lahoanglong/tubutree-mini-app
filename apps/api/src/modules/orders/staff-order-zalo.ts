@@ -26,9 +26,17 @@ export function parseStaffZaloRecipient(value: unknown): StaffZaloRecipient | nu
 
 /** Lùi thêm để lưu lại cờ (mốc nhích lên) không bỏ sót đơn vừa đặt mà chưa kịp quét; đơn đã có dòng thì không bị ghi lần hai. */
 const SINCE_GRACE_MS = 10 * 60_000;
+/** Trần báo bù khi cron ngừng lâu mà cờ vẫn bật (thiếu biến MSS, máy tắt): đơn cũ hơn thì tin nhắc đơn chưa có vận đơn lo. */
+const MAX_BACKLOG_MS = 24 * 3_600_000;
 
-/** Đọc thẳng DB, không qua cache: cần cả lúc bật cờ, để không báo bù đơn cũ. Null: cờ tắt hoặc chưa khai người nhận. */
-export async function readStaffZaloSettings(prisma: Pick<PrismaService, 'systemConfig'>): Promise<{ recipient: StaffZaloRecipient; since: Date } | null> {
+/**
+ * Đọc thẳng DB, không qua cache. `since` tính từ lúc cả cờ lẫn người nhận đều đã khai, để khai muộn hay khai lại không dồn tin đơn cũ. Null: cờ tắt
+ * hoặc chưa khai người nhận.
+ */
+export async function readStaffZaloSettings(
+  prisma: Pick<PrismaService, 'systemConfig'>,
+  now: Date,
+): Promise<{ recipient: StaffZaloRecipient; since: Date } | null> {
   const rows = await prisma.systemConfig.findMany({
     where: { key: { in: [MSS_STAFF_ORDER_ZALO_KEY, MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY] } },
     select: { key: true, value: true, updatedAt: true },
@@ -36,7 +44,8 @@ export async function readStaffZaloSettings(prisma: Pick<PrismaService, 'systemC
   const flag = rows.find((r) => r.key === MSS_STAFF_ORDER_ZALO_KEY);
   const recipient = parseStaffZaloRecipient(rows.find((r) => r.key === MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY)?.value);
   if (flag?.value !== true || !recipient) return null;
-  return { recipient, since: new Date(flag.updatedAt.getTime() - SINCE_GRACE_MS) };
+  const readyAt = Math.max(...rows.map((r) => r.updatedAt.getTime()));
+  return { recipient, since: new Date(Math.max(readyAt - SINCE_GRACE_MS, now.getTime() - MAX_BACKLOG_MS)) };
 }
 
 /** Dài hơn mọi hạn chờ tiền; chỉ để lượt quét mỗi phút không đọc lại toàn bộ đơn cũ. */

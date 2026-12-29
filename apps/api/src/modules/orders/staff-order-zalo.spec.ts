@@ -3,7 +3,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { readMssEnv } from '../integrations/mss/mss-config';
 import { MSS_JSON_RULES, MSS_STAFF_ORDER_ZALO_KEY, MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY } from '../integrations/mss/mss-flag-keys';
 import { MssClient, type MssFetch } from '../integrations/mss/mss.client';
-import { parseStaffZaloRecipient, staffOrderZaloText, type StaffOrderFacts, type StaffOrderZaloCandidate } from './staff-order-zalo';
+import { parseStaffZaloRecipient, readStaffZaloSettings, staffOrderZaloText, type StaffOrderFacts, type StaffOrderZaloCandidate } from './staff-order-zalo';
 import { StaffOrderZaloCron } from './staff-order-zalo.cron';
 
 /** Phần không cần DB: chữ tin, thử lại, chống trùng, cờ. Câu SQL chọn đơn và nhãn đơn thử nằm ở test/integration-race/staff-order-zalo.race-spec.ts. */
@@ -124,6 +124,25 @@ describe('người nhận và cờ', () => {
     expect(await t.cron.run(NOW)).toBe('DISABLED');
     expect(t.rows).toEqual([]);
     expect(t.calls).toEqual([]);
+  });
+});
+
+describe('mốc xếp tin: không báo bù đơn cũ', () => {
+  const since = async (flagAt: Date, recipientAt: Date) => {
+    const findMany = async () => [
+      { key: MSS_STAFF_ORDER_ZALO_KEY, value: true, updatedAt: flagAt },
+      { key: MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY, value: GROUP, updatedAt: recipientAt },
+    ];
+    return (await readStaffZaloSettings({ systemConfig: { findMany } } as unknown as PrismaService, NOW))!.since;
+  };
+
+  it('tính từ lúc cả cờ lẫn người nhận đều đã khai', async () => {
+    expect(await since(later(-600), later(-30))).toEqual(later(-40));
+    expect(await since(later(-30), later(-600))).toEqual(later(-40));
+  });
+
+  it('không lùi quá 24 giờ, kể cả khi cờ bật từ lâu mà thiếu biến MSS nhiều ngày', async () => {
+    expect(await since(later(-20 * 1440), later(-20 * 1440))).toEqual(later(-1440));
   });
 });
 
