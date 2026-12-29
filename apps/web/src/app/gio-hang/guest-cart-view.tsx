@@ -109,7 +109,6 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   // Đặt hàng không đăng nhập (web.guest_checkout_enabled): nút chính sang /thanh-toan; cờ tắt thì vẫn mời đăng nhập như cũ.
   const cfg = usePublicConfig();
   const guestCheckout = cfg.isLoaded && guestCheckoutOn(cfg);
-  const ctaHref = guestCheckout ? '/thanh-toan' : LOGIN_TO_ORDER;
   // Khách chưa đăng nhập: phí theo mức chung (không hạng, không ưu đãi đơn đầu), hỏi không kèm phiên. Có hàng gian hàng tự giao thì không ước tính.
   const shipQ = useShippingEstimate(view.settled && !view.hasMerchant ? view.subtotal : null, { anonymous: true });
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
@@ -134,6 +133,15 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
     // Chỉ xét khi báo giá về, không theo từng lần `flash` đổi: suất mở SAU báo giá không phải suất máy chủ đã từ chối.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sq]);
+
+  // Đơn trên trần trả khi nhận hàng của khách chưa đăng nhập: nói ngay ở giỏ thay vì để khách điền xong biểu mẫu mới biết. Giữ câu của báo giá gần nhất
+  // trong lúc hỏi lại, nếu không mỗi lần bấm +/- câu này tắt rồi hiện, đẩy danh sách món dưới ngón tay.
+  const [payRule, setPayRule] = useState<{ notice: string | null; login: boolean }>({ notice: null, login: false });
+  useEffect(() => {
+    if (sq) setPayRule({ notice: sq.blockedPaymentMethods?.COD ?? null, login: sq.loginRequired === true });
+  }, [sq]);
+  const canOrderAsGuest = guestCheckout && !payRule.login;
+  const ctaHref = canOrderAsGuest ? '/thanh-toan' : LOGIN_TO_ORDER;
 
   // Cùng sự kiện với giỏ đã đăng nhập; khách chưa đăng nhập phân biệt bằng sự kiện không có tài khoản. Một lần mỗi lần mở giỏ, khi mọi dòng đã có giá.
   // Chờ hydrate: bản dựng sẵn cho khách hydrate ngay khối này với giỏ trống của máy chủ, giỏ thật (localStorage) chỉ có từ lượt vẽ sau.
@@ -163,7 +171,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   const shapeGuess = view.settled || shapeNow === 'reached' ? shapeNow : (shapeBefore ?? shapeNow);
   const freeshipPending = !showFreeship && (cfg.isPending || (threshold !== null && !view.settled)) && shapeGuess !== 'none';
   const subtotalLabel = fillCopy('cart.subtotal');
-  const cta = guestCheckout ? guestCopy('cartCta') : fillWebCopy('guestCart.loginCta');
+  const cta = canOrderAsGuest ? guestCopy('cartCta') : fillWebCopy('guestCart.loginCta');
   const freeship = threshold !== null ? freeshipProgress({ base: freeshipBase, threshold }) : null;
   const freeshipReached = freeship?.reached ?? false;
   // Dải 2 món mua thêm như giỏ tài khoản, chỉ mốc Miễn phí giao hàng: giỏ khách chưa có khối quà dùng thử nên đạt mốc là hết dải.
@@ -215,6 +223,11 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
               <Link href="/thanh-toan" className="font-medium underline">
                 Đổi địa chỉ
               </Link>
+            </p>
+          )}
+          {guestCheckout && payRule.notice && (
+            <p data-testid="cart-payment-notice" role="status" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-caption text-warning-fg">
+              {payRule.notice}
             </p>
           )}
           {showFreeship && (

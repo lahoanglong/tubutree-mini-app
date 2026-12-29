@@ -806,6 +806,36 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     expect(c.textContent).not.toContain('Phí vận chuyển');
   });
 
+  it('đơn trên trần COD: giỏ báo sớm phải chuyển khoản, nút vẫn sang Thanh toán; đổi số lượng không làm câu báo nháy', async () => {
+    const message = 'Đơn trên 500.000đ khi chưa đăng nhập cần chuyển khoản trước. Bạn chọn Chuyển khoản nhé.';
+    quote = reply({ subtotal: 600_000, comboDiscount: 0, shippingFee: null, total: null, blockedPaymentMethods: { COD: message } } as never);
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 4 }]);
+    const c = await mountOn((el) => !!el.querySelector('[data-testid="cart-payment-notice"]'));
+    const notice = () => c.querySelector('[data-testid="cart-payment-notice"]');
+    expect(notice()!.textContent).toBe(message);
+    for (const a of c.querySelectorAll('a[data-testid="guest-cart-login"]')) expect(a.getAttribute('href')).toBe('/thanh-toan');
+    act(() => putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 5 }]));
+    expect(notice()).not.toBeNull();
+  });
+
+  it('không còn cách trả nào khi chưa đăng nhập: giỏ nói lý do và nút chính là Đăng nhập', async () => {
+    const message = 'Đơn trên 500.000đ cần đăng nhập Zalo để trả tiền khi nhận hàng.';
+    quote = reply({ subtotal: 600_000, comboDiscount: 0, shippingFee: null, total: null, blockedPaymentMethods: { COD: message, BANK_TRANSFER: 'x' }, loginRequired: true } as never);
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 4 }]);
+    const c = await mountOn((el) => !!el.querySelector('[data-testid="cart-payment-notice"]'));
+    expect(c.querySelector('[data-testid="cart-payment-notice"]')!.textContent).toBe(message);
+    const ctas = [...c.querySelectorAll('a[data-testid="guest-cart-login"]')];
+    expect(ctas.map((a) => a.textContent)).toEqual(['Đăng nhập để đặt hàng', 'Đăng nhập để đặt hàng']);
+    expect(ctas[0]!.getAttribute('href')).toContain('/dang-nhap');
+  });
+
+  it('đơn trong trần: không có câu báo cách trả tiền', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: 19_000, total: 319_000, blockedPaymentMethods: {} } as never);
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => text(el, 'cart-total-value') === formatVnd(319_000));
+    expect(c.querySelector('[data-testid="cart-payment-notice"]')).toBeNull();
+  });
+
   it('giỏ không có hàng khu: không có gợi ý', async () => {
     quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: 19_000, total: 319_000, shipTo: { ward: 'Phường Bến Thành', province: 'TP. Hồ Chí Minh' } });
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
