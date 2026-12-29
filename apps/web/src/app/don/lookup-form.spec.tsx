@@ -107,7 +107,7 @@ describe('/don tra cứu đơn đặt không đăng nhập', () => {
     await submit(r);
     const alert = () => r.container.querySelector('[data-testid="guest-lookup-error"]');
     expect(alert()?.getAttribute('role')).toBe('alert');
-    expect(alert()?.textContent).toBe('Không tra được bằng mã và số này. Bạn kiểm tra lại nhé.');
+    expect(alert()?.textContent).toBe('Không tìm thấy đơn khớp mã và số điện thoại này. Bạn kiểm tra lại nhé.');
     expect(m.push).not.toHaveBeenCalled();
     typeInto(phoneInput(r), '0912345679');
     await flush(2);
