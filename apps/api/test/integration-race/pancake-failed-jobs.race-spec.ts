@@ -46,7 +46,10 @@ const url = process.env.TEST_REDIS_URL;
     createOrder: jest.fn(),
     searchOrders: jest.fn().mockResolvedValue([]),
     resolveOrderTags: jest.fn().mockResolvedValue([]),
-    getOrder: jest.fn(),
+    // Đọc lại sau lệnh tạo: đơn có thật và đúng tiền của `order()`. Trả rỗng thì service báo "không tìm thấy đơn" muộn 0,5 giây, rơi vào ca sau.
+    getOrder: jest.fn(async (id: string) => ({
+      id, status: 0, total_price: 100_000, total_price_after_sub_discount: 100_000, total_discount: 0, shipping_fee: 30_000, cod: 130_000,
+    })),
     updateOrder: jest.fn(),
   };
   const alerts = { alert: jest.fn().mockResolvedValue(undefined), resolveKinds: jest.fn().mockResolvedValue(0) };
@@ -269,7 +272,7 @@ const url = process.env.TEST_REDIS_URL;
       expect(r.pancakeAttention).toBeNull();
     }
     expect(calls()).toBe(4);
-    expect(alerts.alert.mock.calls.filter(([code]) => mine.has(code as string))).toHaveLength(0);
+    expect(alerts.alert.mock.calls.filter(([code]) => orders.some((o) => o.code === code))).toHaveLength(0);
 
     // Cron: nhóm CONFIG nghỉ, chỉ một đơn được dò.
     await prisma.order.updateMany({ where: { id: { in: ids } }, data: { createdAt: new Date(Date.now() - 30 * 60_000), pancakeLastAttemptAt: new Date(Date.now() - 2 * 3_600_000) } });
@@ -363,7 +366,7 @@ const url = process.env.TEST_REDIS_URL;
     await until(async () => (await prisma.order.count({ where: { id: { in: ids }, pancakeErrorKind: 'CONFIG', pancakePushStatus: 'FAILED', pancakePushAttempts: 0 } })) === 3);
     const rows = await prisma.order.findMany({ where: { id: { in: ids } } });
     for (const r of rows) expect(r).toMatchObject({ pancakePushAttempts: 0, pancakeAttention: null });
-    expect(alerts.alert.mock.calls.filter(([code]) => mine.has(code as string))).toHaveLength(0);
+    expect(alerts.alert.mock.calls.filter(([code]) => orders.some((o) => o.code === code))).toHaveLength(0);
   });
 
   /** Mọi giá trị pancakeErrorKind đơn từng được ghi (theo thứ tự), từ nhật ký trigger. */
@@ -842,9 +845,6 @@ const url = process.env.TEST_REDIS_URL;
       }
       return { success: true, data: { id: quick } };
     });
-    client.getOrder.mockImplementation(async (id: string) =>
-      id === quick ? { id, status: 0, total_price: 100_000, total_price_after_sub_discount: 100_000, total_discount: 0, shipping_fee: 30_000, cod: 130_000 } : null,
-    );
     alerts.alert.mockClear();
     let a: Promise<unknown> = Promise.resolve();
     try {
@@ -854,9 +854,8 @@ const url = process.env.TEST_REDIS_URL;
       expect(await service.pushOrder(x.id)).toBe(quick);
     } finally {
       release();
-      await a;
-      client.getOrder.mockReset();
     }
+    await a;
     window.restore();
     lease.restore();
     const reason = `Pancake có 2 đơn cho đơn ${x.code}: #${quick} và #${slow}. Huỷ #${slow} trên Pancake trước khi kho giao.`;

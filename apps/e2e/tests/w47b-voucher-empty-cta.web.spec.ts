@@ -64,7 +64,7 @@ for (const size of SIZES) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('kho mã mở cả mà trống: khối Nhận mã chỉ có một nút "Xem sản phẩm"',async ({ page, api }) => {
+    test('kho mã mở cả mà trống: khối Nhận mã chỉ có một nút "Xem sản phẩm"', async ({ page, api }) => {
       mockCollectable(api, []);
       await page.goto('/uu-dai?codes=all');
       const panel = page.getByRole('region', { name: 'Nhận mã', exact: true });
