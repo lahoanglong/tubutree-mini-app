@@ -1,0 +1,53 @@
+name: Số đo còn lại (nháp)
+on:
+  push:
+    branches: [test/tubu-so-do-con-lai-29-12]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/shared-types build
+    - working-directory: apps/web
+      run: >-
+        npx vitest run src/lib/link-click.spec.ts src/lib/content-tracker.spec.ts src/lib/meta-pixel.spec.ts src/components/meta-pixel/meta-pixel.spec.tsx
+        src/components/entry-source-capture.spec.tsx src/lib/analytics.spec.ts src/lib/vitals/web-vitals.spec.tsx src/lib/meta-track.spec.ts
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: pnpm --filter @tubutree/shared-types build
+    - run: |
+        PORT=3141 node apps/e2e/scripts/cam-nang-fixture-api.mjs &
+        sleep 2
+        pnpm --filter @tubutree/e2e exec playwright test tests/clips.web.spec.ts --project="Web Customer" --project="Web Customer Mobile" --no-deps --workers=1
+      env:
+        E2E_SCOPE: web
+        E2E_API_PORT: '3141'
+        E2E_WEB_PORT: '3142'
+        E2E_API_PREBOOTED: '1'
+  web:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      matrix: '[{"name":"so do","split":"web","zones":"","args":"tests/link-click.web.spec.ts tests/meta-pixel.web.spec.ts tests/meta-pixel-events.web.spec.ts --project=\"Web Customer\" --project=\"Web Customer Mobile\" --no-deps"}]'
