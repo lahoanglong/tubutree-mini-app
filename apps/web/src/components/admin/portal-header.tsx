@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Leaf, LogOut, Settings, Store } from 'lucide-react';
@@ -8,6 +9,9 @@ import { useAuth } from '@/lib/auth-context';
 import { isPortalPath } from '@/lib/site';
 import { HeaderBell } from '@/components/header-bell';
 import { BTN_SECONDARY } from './ui-classes';
+
+// Tải riêng: thanh này nằm trong khung chung của mọi trang, khách không phải tải mã của nút chỉ quản trị viên thấy.
+const OpenMssButton = dynamic(() => import('./open-mss-button').then((m) => m.OpenMssButton), { ssr: false });
 
 /** Nhãn cổng theo đường dẫn; null ở trang khách. /admin gồm cả POS (/admin/pos). */
 export function portalLabel(pathname: string | null | undefined): string | null {
@@ -64,8 +68,9 @@ export default function PortalHeader() {
           </span>
         </Link>
 
-        <nav aria-label="Điều hướng cổng" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link href="/" className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
+        <nav aria-label="Điều hướng cổng" className="group/nav flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Điện thoại không đủ chỗ cho năm nút: có nút Mở MSS thì ẩn nút này, logo bên trái cũng về cửa hàng. */}
+          <Link href="/" className={`${BTN_SECONDARY} max-sm:group-has-[[data-open-mss]]/nav:hidden inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
             <Store className="h-4 w-4" aria-hidden="true" />
             <span className="max-sm:sr-only">Về cửa hàng</span>
           </Link>
@@ -75,6 +80,7 @@ export default function PortalHeader() {
                 {user.fullName ? user.fullName.split(' ').slice(-1)[0] : 'Tài khoản'}
               </span>
               {(user.role === 'ADMIN' || user.role === 'STAFF') && label === 'Quản trị' && <HeaderBell authed staff />}
+              {user.role === 'ADMIN' && label === 'Quản trị' && <OpenMssButton />}
               {/* Chỉ ADMIN, chỉ ở /admin: lối thẳng tới Cấu hình (Bật/tắt tính năng...). Thẻ <a> thường để trang nạp lại và đọc ?tab=config, vì /admin chỉ đọc URL lúc mở. */}
               {user.role === 'ADMIN' && label === 'Quản trị' && (
                 <a href="/admin?tab=config" data-portal-settings className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
