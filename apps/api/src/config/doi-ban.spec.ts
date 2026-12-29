@@ -251,7 +251,7 @@ describe('tools/deploy/doi-ban.sh', () => {
   }, 30_000);
 
   it('`sua` chờ tiến trình nginx cũ thoát rồi mới báo xong: nó còn gửi khách về container đã mất', () => {
-    const r = doiBan(['sua', 'web'], { dich: 'web-4', env: { FAKE_CON_CU: '1' } });
+    const r = doiBan(['sua', 'web'], { dich: 'web-4', env: { FAKE_CON_CU: '1', CHO_RUT: '10' } });
     expect(r.status).toBe(0);
     const hoi = r.calls.flatMap((c, i) => (c.includes(' ps -o args') ? [i] : []));
     expect(hoi).toHaveLength(2);

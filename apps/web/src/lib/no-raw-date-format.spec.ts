@@ -53,6 +53,7 @@ const NUMBER_TO_LOCALE_STRING: Record<string, { count: number; why: string }> = 
   'components/admin/reviews-tab.tsx': { count: 2, why: 'rewardPoints, photoRewardPoints: Điểm Xanh cộng khi duyệt đánh giá ảnh (Góc Sống Xanh)' },
   'components/admin/pos-credits-tab.tsx': { count: 1, why: 'sum.points (điểm đã tích)' },
   'components/admin/order-ops.tsx': { count: 1, why: 'num: số đơn trong ô chọn trạng thái của tab Đơn hàng' },
+  'components/admin/product-edit-drawer.tsx': { count: 1, why: 'v.stock: tồn web của từng phân loại (số món)' },
   'components/admin/ns1-card.tsx': { count: 1, why: 'formatPct: phần trăm làm tròn 1 chữ số' },
   'components/settlement-table.tsx': { count: 1, why: 'formatPct: phần trăm phí sàn / phí Tubu giao hộ' },
   'components/admin/account-deletion-panel.tsx': { count: 1, why: 'pointsConvertedBalance (điểm không hết hạn)' },
