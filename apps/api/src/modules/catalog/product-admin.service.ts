@@ -104,7 +104,7 @@ export class ProductAdminService {
     // Truy vấn riêng vì `variations` trong SELECT chỉ lấy phân loại đang bán (Story Studio), còn tồn thì quản trị cần thấy cả phân loại đang tắt.
     const webStock = await this.prisma.variation.findMany({
       where: { productId: id },
-      select: { id: true, name: true, stock: true, isActive: true },
+      select: { id: true, name: true, sku: true, stock: true, isActive: true },
       orderBy: VARIATION_ORDER_BY,
     });
     return { ...this.view(p), webStock };

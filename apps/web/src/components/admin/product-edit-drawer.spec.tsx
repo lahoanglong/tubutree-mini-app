@@ -51,7 +51,7 @@ function mount(opts: { cached?: ProductDetail; server: ProductDetail; toast?: bo
   const drawer = <ProductEditDrawer id="p1" categories={CATS} onClose={onClose} onSaved={onSaved} />;
   const r = render(opts.toast ? <AdminToastProvider>{drawer}</AdminToastProvider> : drawer, client);
   mounted.push(r);
-  return { m, onClose, onSaved };
+  return { m, onClose, onSaved, client };
 }
 const patches = (m: ReturnType<typeof mockFetch>) => m.calls.filter((c) => c.init?.method === 'PATCH').map((c) => JSON.parse(String(c.init!.body)));
 const textarea = () => document.querySelector('textarea')!;
@@ -484,24 +484,55 @@ describe('ProductEditDrawer: tồn web theo phân loại', () => {
     mount({
       server: product({
         webStock: [
-          { id: 'v1', name: '300ml', stock: 1250, isActive: true },
-          { id: 'v2', name: '500ml', stock: 0, isActive: true },
-          { id: 'v3', name: '5L', stock: 3, isActive: false },
+          { id: 'v1', name: '300ml', sku: 'A-300', stock: 1250, isActive: true },
+          { id: 'v2', name: '500ml', sku: 'A-500', stock: 0, isActive: true },
+          { id: 'v3', name: '5L', sku: 'A-5L', stock: 3, isActive: false },
         ],
       }),
     });
     await flush(6);
-    expect(rows()).toEqual(['300ml1.250', '500ml0', '5L (đang tắt)3']);
+    expect(rows()).toEqual(['300ml · SKU A-3001.250', '500ml · SKU A-5000', '5L · SKU A-5L (đang tắt)3']);
     expect(stockBox()!.querySelector('input, select, textarea, button')).toBeNull();
+  });
+
+  it('phân loại chưa đặt tên (đồng bộ ghi tên món): không in lại tên món, hai dòng phân biệt bằng SKU', async () => {
+    mount({
+      server: product({
+        webStock: [
+          { id: 'v1', name: 'Nước rửa chén', sku: 'NRC-1', stock: 4, isActive: true },
+          { id: 'v2', name: 'Nước rửa chén', sku: 'NRC-2', stock: 0, isActive: true },
+        ],
+      }),
+    });
+    await flush(6);
+    expect(rows()).toEqual(['Mặc định · SKU NRC-14', 'Mặc định · SKU NRC-20']);
+  });
+
+  it('một phân loại chưa đặt tên: chỉ ghi "Số lượng"', async () => {
+    mount({ server: product({ webStock: [{ id: 'v1', name: 'Nước rửa chén', sku: 'NRC-1', stock: 4, isActive: true }] }) });
+    await flush(6);
+    expect(rows()).toEqual(['Số lượng4']);
+  });
+
+  it('tải lại nền khi ngăn đang mở thì số tồn đổi theo', async () => {
+    const one = (stock: number) => product({ webStock: [{ id: 'v1', name: '300ml', sku: 'A-300', stock, isActive: true }] });
+    const opts = { server: one(9) };
+    const { client } = mount(opts);
+    await flush(6);
+    expect(rows()).toEqual(['300ml · SKU A-3009']);
+    opts.server = one(2);
+    await act(() => client.invalidateQueries());
+    await flush(6);
+    expect(rows()).toEqual(['300ml · SKU A-3002']);
   });
 
   it('bản cache cũ không được hiện: số tồn lấy theo bản vừa tải', async () => {
     mount({
-      cached: product({ webStock: [{ id: 'v1', name: '300ml', stock: 9, isActive: true }] }),
-      server: product({ webStock: [{ id: 'v1', name: '300ml', stock: 2, isActive: true }] }),
+      cached: product({ webStock: [{ id: 'v1', name: '300ml', sku: 'A-300', stock: 9, isActive: true }] }),
+      server: product({ webStock: [{ id: 'v1', name: '300ml', sku: 'A-300', stock: 2, isActive: true }] }),
     });
     await flush(6);
-    expect(rows()).toEqual(['300ml2']);
+    expect(rows()).toEqual(['300ml · SKU A-3002']);
   });
 
   it('món không có phân loại thì nói rõ', async () => {

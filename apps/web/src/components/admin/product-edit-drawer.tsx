@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { parseStoryConfig, type ProductStoryConfig } from '@tubutree/shared-types';
 import { getAdminProduct, patchAdminProduct, type CategoryOption, type ProductDetail, type ProductPatch } from '@/lib/product-categories';
 import { formatVnd } from '@/lib/format-vnd';
+import { variationLabel } from '@/lib/variation-label';
 import { ImageUrlField } from './image-url-field';
 import { ProductStoryStudio } from './product-story-studio';
 import { SideDrawer, useSideDrawerClose } from './side-drawer';
@@ -210,15 +211,18 @@ function Form({
               <p>Món này chưa có phân loại.</p>
             ) : (
               <ul>
-                {live.webStock.map((v) => (
-                  <li key={v.id} className="flex justify-between gap-3">
-                    <span className="min-w-0 break-words">
-                      {v.name}
-                      {!v.isActive && ' (đang tắt)'}
-                    </span>
-                    <span className="shrink-0 font-medium tabular-nums text-stone-900">{v.stock.toLocaleString('vi-VN')}</span>
-                  </li>
-                ))}
+                {live.webStock.map((v, _i, all) => {
+                  const label = variationLabel(v.name, all.length, live.name);
+                  return (
+                    <li key={v.id} className="flex justify-between gap-3">
+                      <span className="min-w-0 break-words">
+                        {label ? `${label} · SKU ${v.sku}` : 'Số lượng'}
+                        {!v.isActive && ' (đang tắt)'}
+                      </span>
+                      <span className="shrink-0 font-medium tabular-nums text-stone-900">{v.stock.toLocaleString('vi-VN')}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

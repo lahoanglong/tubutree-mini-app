@@ -111,7 +111,7 @@ export interface ProductDetail {
   certifications?: string[];
   variations?: { id: string; name: string }[];
   /** Tồn bán được của mọi phân loại, chỉ để xem. Chỉ GET trả; API cũ không trả. */
-  webStock?: { id: string; name: string; stock: number; isActive: boolean }[];
+  webStock?: { id: string; name: string; sku: string; stock: number; isActive: boolean }[];
 }
 export interface ProductPatch {
   images?: string[];

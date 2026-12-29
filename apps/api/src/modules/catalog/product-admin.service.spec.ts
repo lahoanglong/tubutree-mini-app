@@ -433,16 +433,16 @@ describe('ProductAdminService — dữ liệu cho Story Studio', () => {
 describe('ProductAdminService — tồn web theo phân loại', () => {
   it('xem trả tồn của mọi phân loại, kể cả đang tắt và hết hàng, theo thứ tự ổn định', async () => {
     const stored = [
-      { id: 'v1', name: '300ml', stock: 12, isActive: true },
-      { id: 'v2', name: '500ml', stock: 0, isActive: true },
-      { id: 'v3', name: '5L', stock: 3, isActive: false },
+      { id: 'v1', name: '300ml', sku: 'A-300', stock: 12, isActive: true },
+      { id: 'v2', name: '500ml', sku: 'A-500', stock: 0, isActive: true },
+      { id: 'v3', name: '5L', sku: 'A-5L', stock: 3, isActive: false },
     ];
     const { svc, prisma } = setup();
     prisma.variation.findMany.mockResolvedValue(stored);
     expect(await svc.get('p1')).toMatchObject({ webStock: stored });
     expect(prisma.variation.findMany).toHaveBeenCalledWith({
       where: { productId: 'p1' },
-      select: { id: true, name: true, stock: true, isActive: true },
+      select: { id: true, name: true, sku: true, stock: true, isActive: true },
       orderBy: [{ retailPrice: 'asc' }, { sku: 'asc' }, { id: 'asc' }],
     });
   });
