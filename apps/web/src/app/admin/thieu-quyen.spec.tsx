@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ComponentType } from 'react';
-import { choBanSua } from '@/test-utils/cho-ban-sua';
 import { flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import { staffTabs, TABS } from './admin-tabs';
 import { CATALOG_DIFF_TAB } from './doi-soat-kho/catalog-diff-api';
@@ -13,9 +12,6 @@ import AdminPage from './page';
  * Cổng quyền: người không đủ quyền mở link của BẤT KỲ mục quản trị nào phải đọc được câu nói thiếu quyền, không bị chuyển đi im lặng và không gặp
  * màn trống. Mục mới tự vào danh sách qua `TABS`; trang riêng mới chưa khai ở `PAGES` thì ca cuối đỏ.
  */
-const NOTICE_FIX = 'fix/tubu-admin-gop-y-nguoi-thu-29-12';
-const NO_NOTICE = /^expected '' to contain /;
-
 const auth = vi.hoisted(() => ({ role: 'STAFF' }));
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'nv-1', role: auth.role }, status: 'authenticated', initialized: true }),
@@ -58,7 +54,7 @@ describe('mục của /admin: mở link khi thiếu quyền', () => {
   it.each(DENIED.filter((d) => d.perms !== null))('?tab=$tab ($label), nhóm $perms', async ({ tab, label, perms }) => {
     const c = await open(AdminPage, `/admin?tab=${tab}`, perms!);
     expect(c.querySelector('nav[aria-label="Mục quản trị"]'), 'trang quản trị đã dựng').not.toBeNull();
-    await choBanSua(NOTICE_FIX, NO_NOTICE, () => expect(notices(c).join(' ')).toContain(label));
+    expect(notices(c).join(' ')).toContain(label);
   });
 
   it('mục ai cũng mở được chỉ có Đổi rác', () => {
@@ -90,7 +86,7 @@ describe('trang riêng /admin/*: mở khi thiếu quyền', () => {
   it('nhóm KHO mở bảng "So với web" của trang kho', async () => {
     const c = await open((await import('./doi-soat-kho/page')).default, `/admin/doi-soat-kho?tab=${CATALOG_DIFF_TAB}`, ['KHO']);
     expect(c.querySelector('[data-stock-tabs]'), 'trang kho đã dựng').not.toBeNull();
-    await choBanSua(NOTICE_FIX, NO_NOTICE, () => expect(notices(c).join(' ')).toContain('So với web'));
+    expect(notices(c).join(' ')).toContain('So với web');
   });
 
   it('mọi trang riêng đều có trong danh sách trên', () => {

@@ -1,12 +1,8 @@
 import { PancakeOrderService } from './pancake-order.service';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { PancakeClient } from './pancake.client';
-import { choBanSua } from '../../../../test/fakes/cho-ban-sua';
 import { baseOrder, fakeOrderDb, fakeQueue } from '../../../../test/fakes/pancake-order.fake';
 import { FakePancakeShop } from '../../../../test/fakes/pancake-shop.fake';
-
-/** Cổng tiền: đẩy đơn rồi ĐỌC LẠI đơn Pancake giữ; tổng và tiền thu hộ phải bằng web từng đồng. Không so thân lệnh gửi đi. */
-const DISCOUNT_FIX = 'fix/tubu-giam-gia-sang-pancake-29-12';
 
 interface Line {
   price: number;
@@ -18,21 +14,18 @@ interface Case {
   lines: Line[];
   discount: number;
   ship: number;
-  /** Nhánh đang giữ bản sửa của ca này. */
-  waiting?: string;
 }
 
 const CASES: Case[] = [
   { name: 'không giảm, có phí giao', lines: [{ price: 100_000, qty: 2 }], discount: 0, ship: 30_000 },
   { name: 'giá Giờ vàng dưới giá danh mục', lines: [{ price: 233_000, qty: 1, retail: 317_000 }, { price: 50_000, qty: 2 }], discount: 0, ship: 0 },
-  { name: 'mã giảm giá', lines: [{ price: 100_000, qty: 2 }], discount: 30_000, ship: 19_000, waiting: DISCOUNT_FIX },
-  { name: 'combo, số lượng 3', lines: [{ price: 75_000, qty: 3 }], discount: 11_250, ship: 0, waiting: DISCOUNT_FIX },
+  { name: 'mã giảm giá', lines: [{ price: 100_000, qty: 2 }], discount: 30_000, ship: 19_000 },
+  { name: 'combo, số lượng 3', lines: [{ price: 75_000, qty: 3 }], discount: 11_250, ship: 0 },
   {
     name: 'mã, hạng và điểm trên ba dòng',
     lines: [{ price: 89_000, qty: 2, retail: 99_000 }, { price: 33_000, qty: 5 }, { price: 215_000, qty: 1 }],
     discount: 57_431,
     ship: 0,
-    waiting: DISCOUNT_FIX,
   },
 ];
 
@@ -64,22 +57,18 @@ function setup(c: Case, over: Record<string, unknown>) {
   return { ...db, svc, total, kept };
 }
 
-/** Lỗi đã biết của ca chờ: Pancake giữ tổng chưa trừ giảm giá, đúng bằng tổng web cộng phần giảm. */
-const gate = (c: Case, total: number, check: () => void) => (c.waiting ? choBanSua(c.waiting, new RegExp(`\\+ +"total": ${total + c.discount},`), check) : check());
-
+/** Cổng tiền: đẩy đơn rồi ĐỌC LẠI đơn Pancake giữ; tổng và tiền thu hộ phải bằng web từng đồng. Không so thân lệnh gửi đi. */
 describe('Pancake giữ đúng số tiền web báo khách', () => {
   it.each(CASES)('COD, $name', async (c) => {
     const t = setup(c, {});
     await t.svc.pushOrder('o1');
-    const kept = await t.kept();
-    await gate(c, t.total, () => expect(kept).toEqual({ total: t.total, cod: t.total }));
+    expect(await t.kept()).toEqual({ total: t.total, cod: t.total });
   });
 
   it.each(CASES)('trả trước bằng ZaloPay, $name', async (c) => {
     const t = setup(c, { paymentMethod: 'ZALOPAY', paymentStatus: 'PAID' });
     await t.svc.pushOrder('o1');
-    const kept = await t.kept();
-    await gate(c, t.total, () => expect(kept).toEqual({ total: t.total, cod: 0 }));
+    expect(await t.kept()).toEqual({ total: t.total, cod: 0 });
   });
 
   it.each(CASES)('chuyển khoản về sau khi đơn đã sang Pancake, $name', async (c) => {
@@ -87,7 +76,6 @@ describe('Pancake giữ đúng số tiền web báo khách', () => {
     await t.svc.pushOrder('o1');
     Object.assign(t.row(), { paymentStatus: 'PAID' });
     await t.svc.syncPayment('o1');
-    const kept = await t.kept();
-    await gate(c, t.total, () => expect(kept).toEqual({ total: t.total, cod: 0 }));
+    expect(await t.kept()).toEqual({ total: t.total, cod: 0 });
   });
 });

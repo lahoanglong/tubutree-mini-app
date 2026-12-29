@@ -24,8 +24,6 @@ const createdClients: { createOrder: jest.Mock }[] = [];
 afterEach(() => {
   const bodies = createdClients.splice(0).flatMap((c) => c.createOrder.mock.calls.map(([b]) => b as PancakeCreateOrderBody));
   for (const b of bodies) {
-    // Pancake bỏ `total_discount`: đơn có giảm giá đang sai tiền, chờ fix/tubu-giam-gia-sang-pancake-29-12. Gộp nhánh đó thì xoá dòng này.
-    if (b.total_discount) continue;
     expect({ custom_id: b.custom_id, cod: pancakeMoney(b).cod }).toEqual({ custom_id: b.custom_id, cod: b.cod });
   }
 });

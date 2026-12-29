@@ -68,5 +68,5 @@ test('chi tiết đơn: mã dài không đẩy số tiền ra khỏi khung', asy
   await mockOrderWorld(api, page, 'web', { ...base, world: () => ({ ...world, order }) }, now);
   await page.goto(`/tai-khoan/don-hang/${order.code}`);
   await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
-  await expectInside(page, { branch: 'fix/tubu-gop-y-dot-2-29-12', known: /\[-1\.250\.000đ\]/ });
+  await expectInside(page, null);
 });
