@@ -46,10 +46,12 @@ const url = process.env.TEST_REDIS_URL;
     createOrder: jest.fn(),
     searchOrders: jest.fn().mockResolvedValue([]),
     resolveOrderTags: jest.fn().mockResolvedValue([]),
-    // Đọc lại sau lệnh tạo: đơn có thật và đúng tiền của `order()`. Trả rỗng thì service báo "không tìm thấy đơn" muộn 0,5 giây, rơi vào ca sau.
-    getOrder: jest.fn(async (id: string) => ({
-      id, status: 0, total_price: 100_000, total_price_after_sub_discount: 100_000, total_discount: 0, shipping_fee: 30_000, cod: 130_000,
-    })),
+    // Đọc lại sau lệnh tạo: đơn có thật và đúng tiền của `order()`, khách đã trả thì COD 0. Trả rỗng thì service báo "không tìm thấy đơn" muộn 0,5 giây,
+    // rơi vào ca sau.
+    getOrder: jest.fn(async (id: string) => {
+      const paid = (await prisma.order.count({ where: { pancakeOrderId: id, paymentStatus: 'PAID' } })) > 0;
+      return { id, status: 0, total_price: 100_000, total_price_after_sub_discount: 100_000, total_discount: 0, shipping_fee: 30_000, cod: paid ? 0 : 130_000 };
+    }),
     updateOrder: jest.fn(),
   };
   const alerts = { alert: jest.fn().mockResolvedValue(undefined), resolveKinds: jest.fn().mockResolvedValue(0) };
