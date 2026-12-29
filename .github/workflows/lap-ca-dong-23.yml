@@ -13,10 +13,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ten: ca mới 10 lượt
-            loc: 'dòng 23:|dòng 30: Quà của tôi|dòng 47:'
+          - ten: ca mới 20 mức trễ
+            loc: 'dòng 23:'
             cu: ''
-          - ten: ca cũ 10 lượt (đối chứng)
+          - ten: ca cũ 20 mức trễ (đối chứng)
             loc: 'dòng 23:'
             cu: 0f7bc9ebecc21fe2d12bdc1f6c159a47e64f686f
     steps:
@@ -60,8 +60,12 @@ jobs:
       run: |
         git fetch -q --depth=1 origin ${{ matrix.cu }}
         git checkout ${{ matrix.cu }} -- apps/e2e/tests/bang-thu-bo-sung.admin.spec.ts
-    - name: 10 lượt mỗi ca, không chạy lại
-      run: pnpm --filter @tubutree/e2e exec playwright test bang-thu-bo-sung.admin bang-thu-l2-khach.web bang-thu-l2.admin --grep "$LOC" --project="Web Admin" --project="Web Customer" --project="Web Customer Mobile" --no-deps --retries=0 --repeat-each=10
+    - name: Mã của khối đánh giá về trễ thêm 20 ms mỗi lượt
+      run: |
+        sed -i "s|^  test.setTimeout(120_000);|&\n  await p.route('**/_next/static/chunks/**', async (r) => { const res = await r.fetch(); const body = await res.text(); if (body.includes('pdp-reviews-empty')) await new Promise((d) => setTimeout(d, 20 * test.info().repeatEachIndex)); await r.fulfill({ response: res, body }); });|" apps/e2e/tests/bang-thu-bo-sung.admin.spec.ts
+        grep -n "repeatEachIndex" apps/e2e/tests/bang-thu-bo-sung.admin.spec.ts
+    - name: 20 lượt, trễ 0 tới 380 ms, không chạy lại
+      run: pnpm --filter @tubutree/e2e exec playwright test bang-thu-bo-sung.admin --grep "$LOC" --project="Web Admin" --no-deps --retries=0 --repeat-each=20
       env:
         LOC: ${{ matrix.loc }}
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
