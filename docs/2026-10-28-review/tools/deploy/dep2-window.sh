@@ -8,6 +8,8 @@
 #   Lỗi ở bước migrate hoặc seed: API để tắt, làm runbook mục 7.1. Lỗi lúc thay API: bảng 7.0. Lỗi lúc thay web: 7.4.
 # Khi cửa đã bật (.env có COMPOSE_PROFILES=cua, xem tools/deploy/doi-ban.sh): bước 8 và 9 chạy bản mới cạnh bản cũ rồi mới chuyển nên khách
 # không bị ngắt, và chuyến chỉ có migration nhẹ, chỉ thêm (tools/deploy/giu-api-khi-migrate.sh) cũng không dừng API.
+# Hai API cùng nhặt việc trong hàng đợi khoảng một phút. Chuyến đổi định dạng việc trong hàng đợi thì chạy với DUNG_API_TRUOC=1
+# (ssh ... 'DUNG_API_TRUOC=1 bash -s' -- <SHA> <số> < dep2-window.sh): dừng API cũ rồi mới bật API mới, khách bị ngắt như trước nay.
 set -euo pipefail
 SHA="${1:?thiếu SHA}"; EXPECT="${2:?thiếu số migration chờ áp}"
 case "$EXPECT" in *[!0-9]*) echo "DỪNG: số migration phải là số, đang là '$EXPECT'"; exit 1;; esac
@@ -22,15 +24,18 @@ psqlq() { $DC exec -T postgres psql -U "$PGUSER" -d "$PGDB" "$@"; }
 CUA=0; grep -qE '^COMPOSE_PROFILES=(.*,)?cua(,.*)?$' .env && CUA=1
 GIU_API=0
 if [ "$EXPECT" -eq 0 ]; then GIU_API=1
-elif [ "$CUA" = 1 ] && bash tools/deploy/giu-api-khi-migrate.sh </dev/null; then GIU_API=1; fi
+elif [ "$CUA" = 1 ] && [ "${DUNG_API_TRUOC:-0}" != 1 ] && bash tools/deploy/giu-api-khi-migrate.sh </dev/null; then GIU_API=1; fi
+SONG_SONG=0; [ "$CUA" = 1 ] && [ "$GIU_API" = 1 ] && [ "${DUNG_API_TRUOC:-0}" != 1 ] && SONG_SONG=1
+# Cửa hỏng mà vẫn đi tiếp thì dừng API là 14001 chết hẳn: hỏi trước khi đụng bất cứ gì.
+[ "$CUA" = 0 ] || bash tools/deploy/doi-ban.sh kiem </dev/null || { echo "DỪNG: cửa không lành, chưa làm gì"; exit 1; }
 
 STAGE=pre
 on_err() {
-  if [ "$CUA" = 1 ] && [ "$GIU_API" = 1 ]; then
+  if [ "$SONG_SONG" = 1 ]; then
     case "$STAGE" in
       pre|seed) echo "LỖI ở bước $STAGE: API cũ và web cũ vẫn phục vụ khách, chưa thay container nào";;
       migrate) echo "LỖI ở bước migrate: API cũ và web cũ vẫn phục vụ khách. ĐỪNG khởi động lại API trước khi làm runbook 7.1 điểm 1 tới 4 (container API tự chạy migrate lúc khởi động)";;
-      up) echo "LỖI lúc thay API: API cũ và web cũ vẫn phục vụ khách. Đọc nhật ký bản mới ở trên; muốn bỏ chuyến thì gắn lại nhãn image cũ (runbook 7.5)";;
+      up) echo "LỖI lúc thay API, web vẫn là bản cũ. Bản API nào đang phục vụ: xem bằng 'doi-ban.sh xem'. Đọc nhật ký ở trên; muốn bỏ chuyến thì làm runbook 7.5";;
       web) echo "LỖI lúc thay web: API mới đang chạy, web cũ vẫn phục vụ khách. Sửa rồi chạy lại doi-ban.sh web, hoặc lùi API theo runbook 7.5";;
     esac
     return
@@ -94,15 +99,20 @@ STAGE=up
 echo "== $(date '+%H:%M:%S') bước 8: thay API"
 [ "$GIU_API" = 0 ] || T0=$(date +%s)
 if [ "$CUA" = 1 ]; then
-  # API đã dừng ở bước 5 thì bật lại container cũ sẽ chạy mã cũ trên schema mới: thay thẳng, web giữ nguyên đích.
-  if [ "$GIU_API" = 1 ]; then bash tools/deploy/doi-ban.sh api </dev/null; else $DC up -d --no-build --no-deps api </dev/null 2>&1 | tail -2; fi
+  if [ "$SONG_SONG" = 1 ]; then bash tools/deploy/doi-ban.sh api </dev/null
+  else
+    # API cũ phải tắt trước (migration không tương thích, hoặc DUNG_API_TRUOC=1): thay thẳng rồi trỏ cửa về đúng container.
+    $DC stop api </dev/null
+    $DC up -d --no-build --no-deps api </dev/null 2>&1 | tail -2
+    bash tools/deploy/doi-ban.sh sua </dev/null
+  fi
 else $DC up -d --no-build --no-deps api </dev/null 2>&1 | tail -2; fi
 ok=0; HET=$(( $(date +%s) + 180 ))
 while [ "$(date +%s)" -lt "$HET" ]; do
   curl -fs -m 3 http://127.0.0.1:14001/api/health 2>/dev/null | grep -q '"status":"ok"' && { ok=1; break; }; sleep 0.5
 done
 echo "$(date '+%H:%M:%S') API trả lời=$ok"
-if [ "$CUA" = 1 ] && [ "$GIU_API" = 1 ]; then echo "đổi API mất $(( $(date +%s) - T0 )) giây, khách không bị ngắt"; else echo "API ngừng $(( $(date +%s) - T0 )) giây"; fi
+if [ "$SONG_SONG" = 1 ]; then echo "đổi API mất $(( $(date +%s) - T0 )) giây, khách không bị ngắt"; else echo "API ngừng $(( $(date +%s) - T0 )) giây"; fi
 [ "$ok" = 1 ] || { echo "DỪNG: API mới không trả lời"; false; }
 s=unknown
 for i in $(seq 1 60); do

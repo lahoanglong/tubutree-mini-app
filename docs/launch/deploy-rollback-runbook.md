@@ -865,13 +865,17 @@ Lệnh, chạy ở `/opt/tubutree`:
 | Xem đích, container, RAM | `bash tools/deploy/doi-ban.sh xem` | không |
 | Bật cửa, một lần, giờ vắng | `bash tools/deploy/doi-ban.sh bat` | vài giây, script in số giây; hỏng thì tự quay về |
 | Thay API hoặc web | `bash tools/deploy/doi-ban.sh api`, `... web` | không |
-| Bỏ cửa, về cách cũ | `bash tools/deploy/doi-ban.sh tat` | tới khi API và web mở cổng lại, khoảng 15 giây |
+| Kiểm cửa có lành không, không đổi gì | `bash tools/deploy/doi-ban.sh kiem` | không |
+| Trỏ cửa về container đang chạy, sau `up -d` gõ tay hoặc sau một lượt bị ngắt | `bash tools/deploy/doi-ban.sh sua` | không |
+| Bỏ cửa, về cách cũ (chạy lại được khi dở dang) | `bash tools/deploy/doi-ban.sh tat` | tới khi API và web mở cổng lại, khoảng 15 giây |
 
 - **RAM:** lúc thay một service cần thêm một container nữa. Script đòi 600 MB trống cho API, 450 MB cho web, 1.100 MB khi bật cửa; thiếu thì dừng với mã 3 trước khi làm gì. Mức xấu nhất theo `mem_limit` là 768 MB và 512 MB.
 - **Thời gian:** mỗi lần thay lâu thêm khoảng 40 giây, để kết nối cũ của Apache đóng hết rồi mới tắt bản cũ.
-- **Hai API cùng sống khoảng một phút:** cron chỉ chạy ở bản giữ lease (`CronLeaderService`), hàng đợi BullMQ chia đều. Kết nối Postgres tối đa 40, trần 100.
+- **Hai API cùng sống khoảng một phút:** cron chỉ chạy ở bản giữ lease (`CronLeaderService`), kết nối Postgres tối đa 40, trần 100. Hàng đợi BullMQ thì chia đều: API cũ có thể nhặt việc do API mới xếp. **Chuyến đổi định dạng việc trong hàng đợi** (ca thật: `zns-send` ở bản w402b, mục 7.2) phải chạy dep2 với `DUNG_API_TRUOC=1`.
+- **Mất SSH hoặc Ctrl-C:** script chạy tiếp tới khi xong hoặc tự lùi. Đọc `.doi-ban.log` ở gốc repo, rồi `kiem`. Bị giết hẳn (hết RAM, máy tắt): chạy `kiem`, nó in lệnh cần làm.
 - **Tên container đổi số** (`tubutree-web-2`...) sau mỗi lần thay. Dùng `$DC ps -q web`, đừng gõ tên.
-- **`$DC up -d web` vẫn chạy được** nhưng ngắt vài giây như trước. Đừng `$DC rm` hay `$DC down` rồi `up`: container mới mang tên khác tên mà cửa đang trỏ.
+- **`$DC up -d api` hoặc `web` gõ tay** (đổi `.env` chẳng hạn) vẫn dùng được, ngắt vài giây như trước, nhưng phải chạy `bash tools/deploy/doi-ban.sh sua` ngay sau đó: nếu đang có hai container thì Compose có thể xoá đúng cái cửa đang trỏ. Không muốn ngắt thì dùng `doi-ban.sh api` hoặc `web`, chúng cũng đọc `.env` mới.
+- **Dữ liệu khi giữ API lúc migrate:** đơn khách đặt sau lúc backup sẽ mất nếu phải khôi phục backup (7.3), nên 7.3 phải dừng API trước và báo Chủ shop như thường lệ.
 - **Diễn tập trên máy không phải PROD:** `bash tools/deploy/dien-tap/dien-tap.sh` (Docker và Apache thật, api và web giả, có tải).
 
 ## 2. Trỏ lại GitHub Actions (máy ảo GCP đã đóng)
@@ -1484,6 +1488,8 @@ Các bước, dán nguyên cả khối (khối chạy trong một shell con có 
   docker tag "${WEB_NAME%%:*}:rollback" "$WEB_NAME"
   $DC up -d --no-build --no-deps api
   $DC up -d --no-build --no-deps web
+  # Cửa đã bật (mục 1.26) thì trỏ nó về hai container vừa dựng; image cũ không có script này, hoặc cửa chưa bật, thì bỏ qua.
+  [ ! -f tools/deploy/doi-ban.sh ] || bash tools/deploy/doi-ban.sh sua </dev/null
   docker inspect -f '{{.Image}}' "$($DC ps -q api)"; echo "mong đợi: $API_ID"
 )
 echo "mã thoát khối: $?"
@@ -1552,7 +1558,7 @@ Việc sau khôi phục:
 
 ### 7.4 Chỉ web có vấn đề
 
-Web không có schema riêng: quay web một mình bằng `docker tag "${WEB_NAME%%:*}:rollback" "$WEB_NAME" && $DC up -d --no-build --no-deps web`. Lưu ý cặp web cũ với API mới: tab admin cũ sẽ gửi `null` cho mã Pancake rỗng (xem bước 12), nên chỉ làm tạm. Riêng việc duyệt/chi lệnh rút thì cặp web cũ với API mới không lỗi, vì `expectedAmount` là tuỳ chọn; chỉ cặp web mới với API cũ là hỏng (xem mục 0.2, ràng buộc 3). Từ bản hard/1105 đợt 2 (mục 1.21), web cũ với API mới làm vỡ ảnh trong tab "Duyệt SP đối tác" và ảnh của đánh giá đã ẩn: quay web thì quay luôn API.
+Web không có schema riêng: quay web một mình bằng `docker tag "${WEB_NAME%%:*}:rollback" "$WEB_NAME" && $DC up -d --no-build --no-deps web`; cửa đã bật (mục 1.26) thì thay lệnh `$DC up` đó bằng `bash tools/deploy/doi-ban.sh web`. Lưu ý cặp web cũ với API mới: tab admin cũ sẽ gửi `null` cho mã Pancake rỗng (xem bước 12), nên chỉ làm tạm. Riêng việc duyệt/chi lệnh rút thì cặp web cũ với API mới không lỗi, vì `expectedAmount` là tuỳ chọn; chỉ cặp web mới với API cũ là hỏng (xem mục 0.2, ràng buộc 3). Từ bản hard/1105 đợt 2 (mục 1.21), web cũ với API mới làm vỡ ảnh trong tab "Duyệt SP đối tác" và ảnh của đánh giá đã ẩn: quay web thì quay luôn API.
 
 ### 7.5 Lùi image khi cửa đã bật (mục 1.26), khách không bị ngắt
 
@@ -1565,7 +1571,7 @@ docker tag "${API_NAME%%:*}:rollback" "$API_NAME" && bash tools/deploy/doi-ban.s
 docker inspect -f '{{.Image}}' "$($DC ps -q api)"; echo "mong đợi: $API_ID"
 ```
 
-`doi-ban.sh` hỏng giữa chừng thì bản đang phục vụ vẫn giữ nguyên. Khối 7.2 (dừng cả hai rồi bật lại) vẫn dùng được khi cửa đã bật, chỉ khác là khách bị ngắt.
+`doi-ban.sh` hỏng giữa chừng thì bản đang phục vụ vẫn giữ nguyên. Khối 7.2 (dừng cả hai rồi bật lại) vẫn dùng được khi cửa đã bật, chỉ khác là khách bị ngắt; dòng `sua` cuối khối trỏ cửa về đúng container. Image cũ gặp việc định dạng mới trong hàng đợi (cảnh báo w402b ở 7.2) thì dùng khối 7.2, đừng dùng mục này.
 
 ## 8. Tham chiếu
 

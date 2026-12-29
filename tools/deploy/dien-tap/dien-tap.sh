@@ -49,6 +49,17 @@ dung_anh() {
 
 doi() { bash "$T/repo/tools/deploy/doi-ban.sh" "$@" 2>&1 | sed 's/^/    /'; return "${PIPESTATUS[0]}"; }
 tai() { node "$GOC/tools/deploy/dien-tap/tai.mjs" "http://127.0.0.1:$1" "$2" 20 > "$T/$3"; }
+dem_ban() { echo "$(docker compose -f docker-compose.vietnix.yml ps -aq web | grep -c .) $(docker compose -f docker-compose.vietnix.yml ps -aq api | grep -c .)"; }
+# giet_khi <điều kiện> <lệnh doi-ban>: kill -9 đúng lúc điều kiện đúng, như hết RAM hoặc máy bị tắt.
+giet_khi() {
+  local dk="$1" p _
+  shift
+  bash "$T/repo/tools/deploy/doi-ban.sh" "$@" >/dev/null 2>&1 & p=$!
+  for _ in $(seq 1 200); do if eval "$dk"; then break; fi; sleep 0.2; done
+  kill -9 "$p" 2>/dev/null || { echo "  SAI  script xong trước khi kịp giết"; SAI=1; }
+  wait "$p" 2>/dev/null || true
+  sleep 2
+}
 ban() { curl -s -m 5 "http://127.0.0.1:$1/" | sed -n 's/.*"ban":"\([^"]*\)".*/\1/p'; }
 mong() { if [ "$2" = "$3" ]; then echo "  ĐẠT  $1: $3"; else echo "  SAI  $1: mong $2, được $3"; SAI=1; fi; }
 loi() { sed -n 's/.*"loi":\([0-9]*\).*/\1/p' "$T/$1"; }
@@ -81,11 +92,25 @@ docker tag tubu-dien-tap-web:giu tubu-dien-tap-web
 mong "mã thoát" 2 "$rc"
 mong "đang phục vụ" "web-1b api-1" "$(ban 18000) $(ban 18001)"
 
-echo "== bật cửa (một lần)"
+echo "== bật cửa bị giết giữa chừng: khách không biết gì, lần thay sau vẫn chạy và dọn sạch"
+giet_khi '[ "$(docker compose -f docker-compose.vietnix.yml ps -aq web | grep -c .)" = 2 ]' bat
+mong "đang phục vụ" "web-1b api-1" "$(ban 18000) $(ban 18001)"
+if cmp -s "$T/env-goc" .env; then echo "  ĐẠT  .env chưa đổi"; else echo "  SAI  .env đã đổi"; SAI=1; fi
+doi web
+mong "đang phục vụ" "web-1b api-1" "$(ban 18000) $(ban 18001)"
+mong "số container web và api" "1 1" "$(dem_ban)"
+
+echo "== bật cửa (một lần), phía đọc đầu ra đóng sau dòng đầu như SSH rớt"
 tai 18000 35 bat &
 sleep 1
-doi bat
+rc=0
+bash tools/deploy/doi-ban.sh bat | head -n 1 >/dev/null || rc="${PIPESTATUS[0]}"
+mong "mã thoát" 0 "$rc"
 wait
+grep 'trao cổng xong' .doi-ban.log | sed 's/^/    /'
+rc=0
+doi kiem || rc=$?
+mong "kiểm cửa" 0 "$rc"
 echo "  $(cat "$T/bat")"
 
 echo "== đổi web và api sang bản 2 cùng lúc, có tải"
@@ -102,7 +127,7 @@ echo "  api $(cat "$T/api2")"
 mong "lỗi khi đổi web" 0 "$(loi web2)"
 mong "lỗi khi đổi api" 0 "$(loi api2)"
 mong "đang phục vụ" "web-2 api-2" "$(ban 18000) $(ban 18001)"
-mong "số container web và api" "1 1" "$(docker compose -f docker-compose.vietnix.yml ps -aq web | grep -c .) $(docker compose -f docker-compose.vietnix.yml ps -aq api | grep -c .)"
+mong "số container web và api" "1 1" "$(dem_ban)"
 
 echo "== bản 3 hỏng (không bao giờ mở cổng): bản 2 phải còn nguyên, và container web khởi động lại vẫn tìm thấy"
 dung_anh web web-3 99999999
@@ -125,10 +150,24 @@ for k in '"url":"/a%2Fb//c?x=1"' '"host":"api.example.test"' '"x-forwarded-for":
 done
 mong "đường dẫn, Host, X-Forwarded-For" 3 "$dem"
 
+echo "== đổi web bị giết lúc chờ bản cũ rút, rồi up -d gõ tay: sua phải cứu được"
+dung_anh web web-4
+tai 18000 5 dem &
+: > .doi-ban.log
+giet_khi 'grep -q "đang chờ kết nối cũ" .doi-ban.log' web
+wait
+echo "  còn $(dem_ban) container web và api"
+docker compose -f docker-compose.vietnix.yml up -d --no-build --no-deps web >/dev/null 2>&1
+echo "  sau up -d, trước sua: '$(ban 18000)'"
+doi sua
+mong "đang phục vụ" "web-4 api-2" "$(ban 18000) $(ban 18001)"
+doi web
+mong "đang phục vụ" "web-4 api-2" "$(ban 18000) $(ban 18001)"
+mong "số container web và api" "1 1" "$(dem_ban)"
+
 echo "== bỏ cửa, về cách cũ"
-dung_anh web web-2
 doi tat
-mong "đang phục vụ" "web-2 api-2" "$(ban 18000) $(ban 18001)"
+mong "đang phục vụ" "web-4 api-2" "$(ban 18000) $(ban 18001)"
 if cmp -s "$T/env-goc" .env; then echo "  ĐẠT  .env trở lại như trước"; else echo "  SAI  .env khác lúc đầu"; SAI=1; fi
 echo "== lỗi Apache ghi trong cả buổi"
 grep -oE 'AH[0-9]+' "$T/ap/loi" | sort | uniq -c | sed 's/^/  /' || true
