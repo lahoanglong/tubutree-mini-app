@@ -1,14 +1,7 @@
-'use client';
-
-import { useContext } from 'react';
-import { AuthContext } from './auth-context-ref';
-
 /**
- * Giá gạch + nhãn "-x%" của giá bán thường trực chỉ hiện cho người đã đăng nhập (chủ chốt 07/12, UX-01): khách chưa đăng nhập chỉ thấy một giá
- * bán lẻ rõ ràng, giá khách trả không đổi. Giá gạch của Giờ vàng và giá tham chiếu (combo, gói mua kèm, phí ship) KHÔNG đi qua đây. Không có AuthProvider
- * (thành phần dựng riêng) thì giữ nguyên. Lượt render đầu và lúc phiên chưa khôi phục là "chưa đăng nhập" nên không bao giờ lộ giá gạch rồi giấu đi.
+ * Giá gạch + nhãn "-x%" của giá bán thường trực hiện cho mọi khách, kể cả chưa đăng nhập (chủ chốt 29/12, thay UX-01 ngày 07/12): thẻ, giỏ và
+ * trang sản phẩm phải cùng một giá gốc. Mọi chỗ gạch giá bán thường trực đi qua đây để quy tắc chỉ có một nơi.
  */
 export function useShowStrikePrice(): boolean {
-  const auth = useContext(AuthContext);
-  return auth === null ? true : auth.user !== null;
+  return true;
 }

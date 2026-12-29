@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * UX-01: khách chưa đăng nhập chỉ thấy một giá bán lẻ, không giá gạch và không "-x%". Mọi chỗ trên web vẽ gạch ngang phải đi qua useShowStrikePrice,
+ * Quy tắc hiện giá gạch của giá bán thường trực chỉ có một nơi: mọi chỗ trên web vẽ gạch ngang phải đi qua useShowStrikePrice,
  * hoặc nằm trong danh sách dưới đây kèm lý do (không phải giá khách, hoặc chữ gạch có nghĩa khác). Thêm chỗ gạch mới mà quên cổng thì spec này đỏ.
  */
 const SRC = __dirname;
@@ -31,7 +31,7 @@ function files(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('giá gạch chỉ cho người đã đăng nhập (UX-01)', () => {
+describe('giá gạch đi qua một quy tắc chung', () => {
   const withStrike = files(SRC)
     .filter((p) => /line-through/.test(readFileSync(p, 'utf8')))
     .map((p) => ({ rel: relative(SRC, p).split(sep).join('/'), text: readFileSync(p, 'utf8') }));
