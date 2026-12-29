@@ -152,6 +152,24 @@
   font-weight: var(--type-label-weight);
 }
 
+/* Khung mở ván (game mini, Chọn Chuẩn Xanh): thẻ có hình, chữ và nút không dính mép thanh đầu trang. */
+.tubu-mg-intro {
+  padding: var(--space-stack-md) var(--space-inline-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-1);
+}
+.tubu-mg-intro-art {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-pill);
+  background: var(--color-action-secondary-bg);
+}
+
 /* ── Đúng Thùng ── */
 .tubu-mg-stage {
   display: flex;

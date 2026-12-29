@@ -44,7 +44,7 @@ function jumpTo(id: string, bar: HTMLElement | null) {
  */
 function GreenBoxStepper({ view }: { view: GreenBoxStepperView }) {
   return (
-    <div data-testid="green-box-stepper" data-done={view.done ? 'true' : 'false'} className="mt-3 md:max-w-xl">
+    <div data-testid="green-box-stepper" data-done={view.done ? 'true' : 'false'} className="mt-3">
       <Card variant="flat" padding={12} style={{ background: 'var(--color-bg-subtle)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-inline-sm)' }}>
           <Text variant="body-sm" as="p" numeric style={{ fontWeight: 600, minWidth: 0 }} data-testid="green-box-stepper-text">
@@ -160,8 +160,8 @@ function GreenBoxBody({ page, title }: { page: GreenBoxPage; title: string }) {
   return (
     <HomeQuickAddProvider>
       <PageHeader title={title} backHref="/" />
-      <p className="pt-2 text-caption text-[color:var(--color-text-secondary)]">{greenBoxWebCopy('pageRule')}</p>
       {stepper && <GreenBoxStepper view={stepper} />}
+      <p className="pt-2 text-caption text-[color:var(--color-text-secondary)]">{greenBoxWebCopy('pageRule')}</p>
       {/* Một khối dính: ở điện thoại là hàng chip danh mục (dưới nút lùi), từ md thêm thanh đếm phía trên (thanh đáy chỉ có ở điện thoại). */}
       <div
         ref={jumpRef}

@@ -46,7 +46,8 @@ import { initialRoundState, roundReducer, submitDelayMs, type RoundState } from 
 import { xmasTierName } from '@tubutree/app-core/seasonal/xmas-tier-names';
 import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
-import { Button, EmptyState, Heading, ProductTile, Text } from '@/components/mini';
+import { Sprout } from 'lucide-react';
+import { Button, EmptyState, Heading, Icon, ProductTile, Text } from '@/components/mini';
 import { PageHeader } from '@/components/ui/page-header';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -419,7 +420,10 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
         <EmptyState art="sprout" heading={gameCopy('error.disabled')} ctaLabel={gameCopy('result.done')} onCta={back} />
       </div>
     ) : (
-      <div className="tubu-mg-panel" data-testid="mini-intro">
+      <div className="tubu-mg-panel tubu-mg-intro" data-testid="mini-intro">
+        <span className="tubu-mg-intro-art" aria-hidden>
+          <Icon icon={Sprout} size="lg" tone="brand" />
+        </span>
         {/* Từ 1024px cột "Cách chơi" đã nói luật. */}
         <Text variant="body-md" as="p" className="lg:hidden">
           {miniGameRules(game)}
@@ -500,7 +504,7 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
         <div className="tubu-mg-main">{body}</div>
         {!disabled && (
           <aside className="tubu-mg-aside" aria-labelledby="mini-aside-title">
-            <div className="tubu-mg-panel">
+            <div className="tubu-mg-panel tubu-mg-intro">
               <Heading id="mini-aside-title" as="h2" variant="title-sm" font="ui">
                 {gameWebCopy('aside.how')}
               </Heading>

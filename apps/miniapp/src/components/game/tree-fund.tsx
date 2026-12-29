@@ -4,6 +4,7 @@ import { formatPoints } from '../../utils/format';
 import { newIdempotencyKey } from '../../utils/idempotency';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { Button } from '../ui/button';
+import { Card } from '../ui/card';
 import { Text } from '../ui/text';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 
@@ -68,48 +69,50 @@ export function TreeFund({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {short ? (
-        <>
-          <Text variant="body-sm" tone="secondary" as="div" style={{ textAlign: 'center' }}>
-            {gameNewbieCopy.fund.have(points ?? 0, treePointsPrice ?? 0)}
-          </Text>
-          <Button fullWidth variant="secondary" icon={TreePine} onPress={onEarnPoints}>
-            {gameNewbieCopy.fund.howToEarn}
+    <Card padding={16}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {short ? (
+          <>
+            <Text variant="body-sm" tone="secondary" as="div" style={{ textAlign: 'center' }}>
+              {gameNewbieCopy.fund.have(points ?? 0, treePointsPrice ?? 0)}
+            </Text>
+            <Button fullWidth variant="secondary" icon={TreePine} onPress={onEarnPoints}>
+              {gameNewbieCopy.fund.howToEarn}
+            </Button>
+          </>
+        ) : (
+          <Button fullWidth variant="secondary" icon={TreePine} disabled={busy} loading={busy} onPress={openConfirm}>
+            Góp quỹ trồng cây
+            {treePointsPrice != null && ` (${formatPoints(treePointsPrice)})`}
           </Button>
-        </>
-      ) : (
-        <Button fullWidth variant="secondary" icon={TreePine} disabled={busy} loading={busy} onPress={openConfirm}>
-          Góp quỹ trồng cây
-          {treePointsPrice != null && ` (${formatPoints(treePointsPrice)})`}
-        </Button>
-      )}
-      <Text variant="caption" tone="tertiary" as="div" style={{ textAlign: 'center' }}>
-        {gameNewbieCopy.fund.line}
-      </Text>
-      <BottomSheet
-        open={confirmOpen}
-        onClose={closeConfirm}
-        dismissible={!busy}
-        title="Góp quỹ trồng cây?"
-        footer={
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button fullWidth variant="secondary" disabled={busy} onPress={closeConfirm}>
-              Huỷ
-            </Button>
-            <Button fullWidth disabled={busy} loading={busy} onPress={confirm}>
-              Xác nhận
-            </Button>
-          </div>
-        }
-      >
-        <Text variant="body-sm" as="div">
-          {treePointsPrice != null ? `Góp quỹ trồng cây sẽ trừ ${formatPoints(treePointsPrice)} từ Điểm Xanh của bạn.` : 'Góp quỹ trồng cây sẽ trừ Điểm Xanh của bạn.'}
+        )}
+        <Text variant="caption" tone="tertiary" as="div" style={{ textAlign: 'center' }}>
+          {gameNewbieCopy.fund.line}
         </Text>
-        <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 8 }}>
-          {gameNewbieCopy.fund.confirmOrder}
-        </Text>
-      </BottomSheet>
-    </div>
+        <BottomSheet
+          open={confirmOpen}
+          onClose={closeConfirm}
+          dismissible={!busy}
+          title="Góp quỹ trồng cây?"
+          footer={
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button fullWidth variant="secondary" disabled={busy} onPress={closeConfirm}>
+                Huỷ
+              </Button>
+              <Button fullWidth disabled={busy} loading={busy} onPress={confirm}>
+                Xác nhận
+              </Button>
+            </div>
+          }
+        >
+          <Text variant="body-sm" as="div">
+            {treePointsPrice != null ? `Góp quỹ trồng cây sẽ trừ ${formatPoints(treePointsPrice)} từ Điểm Xanh của bạn.` : 'Góp quỹ trồng cây sẽ trừ Điểm Xanh của bạn.'}
+          </Text>
+          <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 8 }}>
+            {gameNewbieCopy.fund.confirmOrder}
+          </Text>
+        </BottomSheet>
+      </div>
+    </Card>
   );
 }

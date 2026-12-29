@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useIsMutating, useMutation } from '@tanstack/react-query';
@@ -222,6 +222,8 @@ export default function AiAdvisorPage() {
       >
         <div style={{ flex: 1, minWidth: 0 }}>
           <Input.TextArea
+            ref={fieldRef}
+            className="tubu-input--line"
             placeholder="Nhập câu hỏi…"
             aria-label="Nhập câu hỏi"
             value={draft}

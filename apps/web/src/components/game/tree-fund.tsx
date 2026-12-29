@@ -6,7 +6,7 @@ import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 import { Sheet } from '@/components/ui/sheet';
 import { newIdempotencyKey } from '@/lib/idempotency-key';
 import { ui } from '@/lib/guest-ui';
-import { miniBtnSecondary } from '@/components/loyalty/mini-surface';
+import { miniBtnSecondary, miniCard } from '@/components/loyalty/mini-surface';
 import { formatPoints } from './format';
 
 /**
@@ -67,7 +67,7 @@ export function TreeFund({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 p-4 ${miniCard}`}>
       {short ? (
         <>
           <p className="text-center text-sm tabular-nums text-stone-700">{gameNewbieCopy.fund.have(points ?? 0, treePointsPrice ?? 0)}</p>
