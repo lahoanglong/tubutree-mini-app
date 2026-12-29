@@ -359,6 +359,32 @@ describe('CtvOrderSheet — giá như khách tự đặt, kể cả giờ vàng'
     expect(cls).not.toContain('font-bold');
   });
 
+  it('đơn hai món: báo giá và lệnh tạo đơn gửi đủ cả hai, màn hiện tổng của cả hai', async () => {
+    const PRICE: Record<string, number> = { var1: 65_000, var2: 40_000 };
+    state.quote = async (items: { variationId: string; quantity: number }[]) => {
+      const lines = items.map((i) => line({ ...i, unitPrice: PRICE[i.variationId]!, total: PRICE[i.variationId]! * i.quantity }));
+      const goods = lines.reduce((s, l) => s + l.total, 0);
+      return { items: lines, goods, shippingFee: 19_000, total: goods + 19_000, blockedPaymentMethods: {} };
+    };
+    await readyWithAn();
+    state.suggest = async () => [{ slug: 'nls', name: 'Nước lau sàn', thumbnail: null, basePrice: 40_000 }];
+    state.product = async () => ({ name: 'Nước lau sàn', variations: [{ id: 'var2', name: 'Sả', retailPrice: 40_000, salePrice: null, stock: 10 }] });
+    typeInto(body().querySelector('input[type="search"]'), 'lau sàn');
+    await until(() => !!btn(/Nước lau sàn/));
+    click(btn(/Nước lau sàn/));
+    await until(() => !!btn(/^Sả/));
+    click(btn(/^Sả/));
+    await until(() => body().querySelector('[data-testid="ctv-order-total"]')?.textContent === '124.000đ');
+    const both = [{ variationId: 'var1', quantity: 1 }, { variationId: 'var2', quantity: 1 }];
+    expect(state.quoteCalls.at(-1)).toEqual(both);
+    expect(text()).toContain('Chanh · 65.000đ');
+    expect(text()).toContain('Sả · 40.000đ');
+    await until(() => !submit().disabled);
+    click(submit());
+    await until(() => orderPosts().length === 1);
+    expect(orderPosts()[0]!.body).toMatchObject({ items: both, expectedTotal: 124_000 });
+  });
+
   it('vượt số suất giờ vàng: báo lý do dưới dòng hàng, giá thường', async () => {
     const notice = 'Giá giờ vàng chỉ áp dụng tối đa 1 sản phẩm cho bạn.';
     state.quote = async (items: { quantity: number }[]) => {
