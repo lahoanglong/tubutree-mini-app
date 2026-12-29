@@ -175,6 +175,7 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
     const following = await screen.findByRole('button', { name: /Đang theo dõi/ });
     // Chỉ còn dấu tích trên màn: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
     expect(screen.getByText('Đang theo dõi').style.position).toBe('absolute');
+    expect(following.style.minWidth).toBe('2.75rem');
     fireEvent.click(following);
     await waitFor(() => expect(mocks.unfollowBrand).toHaveBeenCalledWith('sachi'));
   });

@@ -127,6 +127,8 @@ describe('/brand/[slug] — theo dõi thương hiệu', () => {
     expect(btn(c, 'Đang theo dõi')!.getAttribute('aria-pressed')).toBe('true');
     // Điện thoại chỉ còn dấu tích: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
     expect(btn(c, 'Đang theo dõi')!.querySelector('.sr-only')?.className).toContain('md:not-sr-only');
+    // `.zaui-btn` có min-width 120px: không gỡ thì nút dấu tích vẫn rộng như cũ.
+    expect(btn(c, 'Đang theo dõi')!.className).toContain('!min-w-11');
     click(btn(c, 'Đang theo dõi')!);
     await flush(5);
     expect(mocks.del).toHaveBeenCalledWith('/brand/sachi/follow');

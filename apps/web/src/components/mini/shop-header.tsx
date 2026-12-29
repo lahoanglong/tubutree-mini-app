@@ -199,10 +199,10 @@ function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, b
         {actionInNameRow ? (
           // Số liệu chiếm cả cột của nút: nằm chung cột với tên thì chỉ còn ~100px và vỡ ba dòng.
           <>
-            <Avatar url={avatarUrl} verified={verified} imageSource={imageSource} className=" row-span-2 md:row-span-3" />
+            <Avatar url={avatarUrl} verified={verified} imageSource={imageSource} className=" col-start-1 row-span-2 row-start-1 md:row-span-3 md:row-start-1" />
             <div className="col-start-2 row-start-1 min-w-0">{heading}</div>
             <div data-testid="shop-name-action" className="col-start-3 row-start-1 md:row-span-3 md:row-start-1">{action}</div>
-            {meta(' col-start-2 col-span-2 row-start-2 md:col-span-1')}
+            {meta(' col-start-2 col-span-2 row-start-2 md:col-span-1 md:col-start-2')}
             {note && <Note note={note} foldChars={NOTE_FOLD_CHARS} lines={2} className="col-span-3 row-start-3 mt-1 min-w-0 md:col-span-1 md:col-start-2 md:mt-0.5" />}
           </>
         ) : (

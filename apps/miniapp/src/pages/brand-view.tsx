@@ -245,7 +245,7 @@ export default function BrandViewPage() {
               }}
               // Nút đứng cạnh tên thương hiệu: đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ.
               aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
-              style={{ paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
+              style={{ minWidth: '2.75rem', paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
             >
               {followQ.data?.following ? <span style={SR_ONLY}>{fillCopy('shop.following')}</span> : fillCopy('shop.follow')}
             </Button>

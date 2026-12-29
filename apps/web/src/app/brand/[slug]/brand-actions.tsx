@@ -95,7 +95,7 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
         aria-label={following ? fillCopy('shop.following') : undefined}
         aria-pressed={authed ? following : undefined}
         onPress={onFollow}
-        className="!px-3 md:!px-6"
+        className="!min-w-11 !px-3 md:!min-w-[7.5rem] md:!px-6"
       >
         {following ? <span className="sr-only md:not-sr-only">{fillCopy('shop.following')}</span> : fillCopy('shop.follow')}
       </Button>

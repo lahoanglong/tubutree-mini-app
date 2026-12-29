@@ -192,6 +192,10 @@ describe('ShopHeader compact (web): cùng đầu shop gọn với Mini App', () 
     expect(q('shop-note')!.parentElement!.className.split(/\s+/)).toContain('col-span-3');
     expect(q('shop-note-row')).toBeNull();
     expect(cls('shop-meta')).toEqual(expect.arrayContaining(['col-start-2', 'col-span-2']));
+    // `col-span-*`/`row-span-*` là viết tắt: ở md chúng xoá vị trí đã ghim, lưới tự xếp và đảo avatar với huy hiệu.
+    expect(cls('shop-meta')).toContain('md:col-start-2');
+    expect(cls('shop-name-action')).toContain('md:row-start-1');
+    expect(q('shop-avatar')!.parentElement!.className.split(/\s+/)).toEqual(expect.arrayContaining(['col-start-1', 'row-start-1', 'md:row-start-1']));
   });
 
   it('có ảnh bìa: bìa thấp hơn bìa thường, ảnh vẫn qua bộ đổi cỡ và có bản rộng cho máy tính', () => {
