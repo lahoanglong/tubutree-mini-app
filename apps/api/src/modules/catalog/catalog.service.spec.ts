@@ -2287,7 +2287,7 @@ describe('CatalogService — thẻ: fulfiller và isLoved', () => {
     const { svc } = setup(rows, { stores: [{ ...OPEN_STORE, ordersPausedAt: new Date() }] });
     const r = await svc.list({ page: 1, limit: 10 });
     expect(r.data[0]!.fulfiller).toEqual({ kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', name: 'Shop A', shippingFee: null, freeShipFrom: null });
-    expect(r.data[1]!.fulfiller).toMatchObject({ kind: 'MERCHANT', name: 'Gian hàng đối tác', freeShipFrom: null });
+    expect(r.data[1]!.fulfiller).toMatchObject({ kind: 'MERCHANT', name: 'Nhà cung cấp', freeShipFrom: null });
   });
 
   it('related, boughtTogether và getForYou cũng trả hai trường', async () => {

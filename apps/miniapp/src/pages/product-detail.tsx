@@ -238,10 +238,10 @@ const PDP_TITLE = 'Chi tiết sản phẩm';
 
 /** Phí giao của gian hàng tự giao, như lúc thanh toán tính cho kiện của gian hàng. */
 function merchantShippingLine(fee: number, freeShipFrom: number | null): string {
-  if (fee <= 0) return 'Gian hàng miễn phí giao hàng';
+  if (fee <= 0) return 'Nhà cung cấp miễn phí giao hàng';
   const base = `Phí vận chuyển ${formatVnd(fee)}`;
   return freeShipFrom != null
-    ? `${base}, miễn phí cho đơn của gian hàng từ ${formatVnd(freeShipFrom)}`
+    ? `${base}, miễn phí cho đơn của nhà cung cấp từ ${formatVnd(freeShipFrom)}`
     : base;
 }
 
@@ -1214,7 +1214,7 @@ export default function ProductDetailPage() {
         Thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay.
       </div>,
     );
-    shippingNotes.push(<div key="retail">{retailNote('Hàng gian hàng tự giao')}</div>);
+    shippingNotes.push(<div key="retail">{retailNote('Hàng nhà cung cấp tự giao')}</div>);
   }
   if (unavailable) {
     shippingNotes.push(
@@ -1230,7 +1230,7 @@ export default function ProductDetailPage() {
     );
   }
   if (!fromStore && p.partnerOwned) {
-    shippingNotes.push(<div key="partner">{retailNote('Hàng của gian hàng đối tác')}</div>);
+    shippingNotes.push(<div key="partner">{retailNote('Hàng của nhà cung cấp')}</div>);
   }
   if (!fromStore && freeshipFrom != null) {
     freeshipLines.push(

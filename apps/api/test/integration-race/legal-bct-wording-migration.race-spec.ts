@@ -18,9 +18,17 @@ const BEFORE: Record<string, string> = {
     '- Thời gian: 7 ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng.',
   ),
   'legal.khieu-nai': doc('- Yêu cầu đổi trả được phản hồi trong 1 ngày làm việc.', '- Xác nhận: trong 1 ngày làm việc, Tubu Tree báo bạn đã nhận được.'),
-  'legal.dieu-khoan': doc('Tubu Tree vẫn là người bán, chịu trách nhiệm về sản phẩm.', '## 9. Cộng tác viên, đại lý và gian hàng', '- Gian hàng của bạn sẽ bị ẩn.'),
+  'legal.dieu-khoan': doc(
+    'Tubu Tree vẫn là người bán, chịu trách nhiệm về sản phẩm.',
+    '## 9. Cộng tác viên, đại lý và gian hàng',
+    '- Hoa hồng được tính trên đơn do link hoặc gian hàng của bạn giới thiệu.',
+    '- Gian hàng của bạn sẽ bị ẩn.',
+  ),
+  'legal.gia': doc('- Phần hàng giao thẳng từ kho nhà cung cấp: phí theo mức của kho đó, hiện ở giỏ hàng.'),
   'legal.van-chuyen': doc(
     '- Hàng giao từ kho nhà cung cấp: nhà cung cấp tự đóng gói và bàn giao cho đơn vị vận chuyển.',
+    'Phí được tính cho từng kiện hàng và hiển thị ở giỏ hàng, bước thanh toán trước khi bạn đặt.',
+    'Phí vận chuyển do nhà cung cấp đặt (nếu chưa đặt, hệ thống dùng mức mặc định hiện là 30.000đ). Nhà cung cấp có thể miễn phí khi giá trị hàng của kiện đạt mức họ quy định.',
     '- Hoàn tiền: khi yêu cầu được chấp nhận, tiền được hoàn vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn, xem [Chính sách đổi trả](/chinh-sach/doi-tra).',
   ),
   'legal.bao-mat': doc('**Nếu bạn là cộng tác viên (CTV), đại lý hoặc chủ gian hàng**', 'Với CTV, đại lý và gian hàng đối tác, chúng tôi chỉ cho xem.'),
@@ -54,6 +62,11 @@ describe('migration bct_policy_wording (real Postgres)', () => {
     for (const gone of ['1 đến 3 ngày', 'VNPAY', 'ZaloPay', 'gian hàng', 'Gian hàng']) expect(all).not.toContain(gone);
     expect(after['legal.doi-tra']).toContain('trong 7 ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm)');
     expect(after['legal.doi-tra']).toContain('Đơn trả bằng Ví Tubu hoàn về Ví Tubu');
+    expect(after['legal.doi-tra']).toContain('của bạn trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng, miễn phí.');
+    expect(after['legal.gia']).toContain('phí theo mức của kho đó, hiện ở bước thanh toán trước khi bạn đặt.');
+    expect(after['legal.van-chuyen']).toContain('hiển thị ở bước thanh toán trước khi bạn đặt.');
+    expect(after['legal.van-chuyen']).toContain('hiện ở bước thanh toán trước khi bạn đặt. Một số kho');
+    expect(after['legal.dieu-khoan']).toContain('đơn đến từ link hoặc trang giới thiệu của bạn.');
     expect(after['legal.thanh-toan']).toContain('về Ví Tubu ngay khi yêu cầu được duyệt');
     expect(after['legal.van-chuyen']).toContain('Hoàn tiền: tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng bạn chọn trong 7 ngày làm việc kể từ khi Tubu Tree nhận lại và kiểm tra sản phẩm; đơn đã trả bằng Ví Tubu hoàn về Ví Tubu, xem [Chính sách đổi trả](/chinh-sach/doi-tra).');
     expect(after['legal.khieu-nai']).toContain('phản hồi trong 24 giờ');

@@ -251,6 +251,10 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261229160000_ops_order_cancelled_by_customer_template',
   // Bảng mới rỗng mss_staff_signins, không khoá ngoại, và khoá cấu hình `mss.staff_signin_enabled` (tắt); image cũ không đọc, không ghi.
   '20261229180000_mss_staff_signins',
+  // Chỉ dữ liệu: thay câu cũ trong các dòng system_configs chính sách và ghi system_config_history; không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
+  '20261229200000_bct_policy_wording',
+  // Chỉ UPDATE chữ vài mẫu tin thông báo khi còn đúng bản mặc định cũ; không đổi schema, image cũ đọc cùng mẫu.
+  '20261229200100_bct_refund_notice_days',
 ];
 
 /**

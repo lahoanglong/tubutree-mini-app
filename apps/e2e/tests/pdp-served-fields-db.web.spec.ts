@@ -123,7 +123,7 @@ for (const size of SIZES) {
     await expect(subscribe).toBeVisible();
     await expect(subscribe).toContainText('Định kỳ');
     await expect(subscribe).toContainText('5%');
-    await expect(page.getByTestId('pdp-partner-note')).toHaveText('Hàng của gian hàng đối tác không dùng Điểm Xanh.');
+    await expect(page.getByTestId('pdp-partner-note')).toHaveText('Hàng của nhà cung cấp không dùng Điểm Xanh.');
     await subscribe.click();
     await expect(page.getByTestId('pdp-buy-mode-detail')).toBeVisible();
     expect(await noOverflow(page)).toBe(true);

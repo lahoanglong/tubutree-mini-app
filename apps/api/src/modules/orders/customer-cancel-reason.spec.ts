@@ -78,11 +78,11 @@ describe('customerCancelReason', () => {
 
   describe('MERCHANT', () => {
     it('gian hàng nhập lý do: chính chữ đó đã gửi khách (MERCHANT_ORDER_CANCELLED_BY_SELLER) nên được dùng', () => {
-      expect(customerCancelReason([row({ actorType: 'MERCHANT', note: 'Hết hàng đợt này' })])).toBe('Gian hàng đã huỷ đơn này. Lý do: Hết hàng đợt này');
+      expect(customerCancelReason([row({ actorType: 'MERCHANT', note: 'Hết hàng đợt này' })])).toBe('Nhà cung cấp đã huỷ đơn này. Lý do: Hết hàng đợt này');
     });
 
     it('không có lý do → câu cố định kèm CSKH', () => {
-      expect(customerCancelReason([row({ actorType: 'MERCHANT', note: null })])).toBe(`Gian hàng đã huỷ đơn này. ${CONTACT}`);
+      expect(customerCancelReason([row({ actorType: 'MERCHANT', note: null })])).toBe(`Nhà cung cấp đã huỷ đơn này. ${CONTACT}`);
     });
   });
 
@@ -130,7 +130,7 @@ describe('customerCancelReason: che SĐT trong lý do gõ tay (P-T4-441)', () =>
   it('MERCHANT: lý do gian hàng có SĐT bị che', () => {
     const out = customerCancelReason([row({ actorType: 'MERCHANT', note: `Liên hệ ${PHONE} nhé` })])!;
     expect(out).not.toContain(PHONE);
-    expect(out.startsWith('Gian hàng đã huỷ đơn này. Lý do: ')).toBe(true);
+    expect(out.startsWith('Nhà cung cấp đã huỷ đơn này. Lý do: ')).toBe(true);
   });
 
   it('CUSTOMER: chữ khách tự gõ cũng không in lại số điện thoại thô', () => {

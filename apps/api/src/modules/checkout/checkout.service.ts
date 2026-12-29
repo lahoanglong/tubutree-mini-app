@@ -176,7 +176,7 @@ export const CART_CHANGED = 'CART_CHANGED';
 const CART_CHANGED_MESSAGE =
   'Giỏ hàng vừa thay đổi trong lúc đặt đơn. Bạn xem lại giỏ hàng và mục Đơn hàng trước khi đặt lại nhé.';
 /** Gian hàng đối tác vừa thôi là đối tác giữa lúc tính tiền và lúc ghi đơn (admin tắt cờ): 409; tải lại giỏ thì thấy tình trạng mới. */
-export const STORE_CHANGED_MESSAGE = 'Gian hàng vừa thay đổi, bạn đặt lại nhé.';
+export const STORE_CHANGED_MESSAGE = 'Nhà cung cấp vừa thay đổi, bạn đặt lại nhé.';
 
 /**
  * Lần bấm "Đặt hàng" đến sau khi giỏ đã thành đơn (app báo lỗi mạng/quá thời gian rồi khách bấm lại, có khi với key mới) nhận
@@ -2332,7 +2332,7 @@ export class CheckoutService {
         pointsEarned: o.pointsEarned,
         status: o.status,
         fulfiller: o.fulfiller,
-        fulfillerName: o.fulfiller === 'MERCHANT' ? o.fulfillerStorefront?.title ?? 'Gian hàng đối tác' : TUBU_FULFILLER_NAME,
+        fulfillerName: o.fulfiller === 'MERCHANT' ? o.fulfillerStorefront?.title ?? 'Nhà cung cấp' : TUBU_FULFILLER_NAME,
       })),
     };
   }

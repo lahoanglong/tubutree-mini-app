@@ -108,7 +108,7 @@ export const ANY_SUBSCRIPTION_INTERVAL_WEEKS: readonly number[] = [
 /** Đối tác tự giao chỉ nhận COD hoặc Ví Tubu (checkout-split `MERCHANT_METHODS`), nên gói chương trình đối tác cũng vậy. */
 const PROGRAM_PAYMENT_METHODS: readonly string[] = ['COD', 'WALLET'];
 const PROGRAM_PAYMENT_MESSAGE =
-  'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
+  'Hàng do nhà cung cấp tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
 const PROGRAM_STORE_PAUSED_MESSAGE = 'Gian hàng đang tạm nghỉ, bạn đặt định kỳ lại sau nhé.';
 const PROGRAM_FLOWER_CLOSED_MESSAGE = 'Khu hoa chưa mở, chưa đặt hoa định kỳ được.';
 const PROGRAM_CLOSED_MESSAGE = 'Đặt định kỳ của gian hàng này đang tạm ngưng, bạn thử lại sau nhé.';

@@ -487,7 +487,7 @@ describe('DealerService.placeOrder idempotency (chống double-submit đơn CRED
     ).rejects.toMatchObject({
       response: {
         code: 'PARTNER_GOODS_NOT_ELIGIBLE',
-        message: 'Sản phẩm "Mật ong rừng" là hàng của gian hàng đối tác, không bán theo giá đại lý. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.',
+        message: 'Sản phẩm "Mật ong rừng" là hàng của nhà cung cấp, không bán theo giá đại lý. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.',
       },
     });
     expect((prisma.variation.findMany as jest.Mock).mock.calls[0]![0].include.product.select.storefrontId).toBe(true);

@@ -92,7 +92,7 @@ export async function assertVariationsSellable(
         statusCode: 400,
         error: 'Bad Request',
         code: NOT_TUBU_FULFILLED,
-        message: `Sản phẩm "${merchantLine.productName ?? ''}" do gian hàng đối tác tự giao, chỉ đặt được qua giỏ hàng.`,
+        message: `Sản phẩm "${merchantLine.productName ?? ''}" do nhà cung cấp tự giao, chỉ đặt được qua giỏ hàng.`,
       });
     }
   }

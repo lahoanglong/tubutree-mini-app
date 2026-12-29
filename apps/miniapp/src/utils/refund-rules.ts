@@ -127,19 +127,20 @@ export function refundStatusText(r: MyRefund): { title: string; detail: string; 
           tone: 'success',
         };
   }
+  const since = r.kind === 'RETURN' ? ' kể từ khi nhận lại và kiểm tra hàng' : '';
   if (!r.bankAccountNo) {
-    return { title: `${lead}: chờ bạn chọn nơi nhận`, detail: 'Nhận về Ví Tubu ngay, hoặc tài khoản ngân hàng trong 7 ngày làm việc (miễn phí).', tone: 'warning' };
+    return { title: `${lead}: chờ bạn chọn nơi nhận`, detail: `Nhận về Ví Tubu ngay, hoặc tài khoản ngân hàng trong 7 ngày làm việc${since} (miễn phí).`, tone: 'warning' };
   }
   if (r.status === 'PROCESSING') {
     return {
       title: `${lead}: Tubu đang chuyển khoản`,
-      detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 7 ngày làm việc, miễn phí. Nơi nhận đã chốt, không đổi được nữa.`,
+      detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 7 ngày làm việc${since}, miễn phí. Nơi nhận đã chốt, không đổi được nữa.`,
       tone: 'muted',
     };
   }
   return {
     title: `${lead}: chờ Tubu chuyển khoản`,
-    detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 7 ngày làm việc, miễn phí. Bạn vẫn đổi sang Ví Tubu được tới khi Tubu bắt đầu chuyển.`,
+    detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 7 ngày làm việc${since}, miễn phí. Bạn vẫn đổi sang Ví Tubu được tới khi Tubu bắt đầu chuyển.`,
     tone: 'muted',
   };
 }
@@ -201,10 +202,10 @@ export function returnStatusLabel(
     const bank = maskedBank(refund.bankName, refund.bankAccountNo);
     return refund.status === 'COMPLETED'
       ? `Đổi/trả đã duyệt — Tubu đã chuyển khoản ${money} về ${bank}`
-      : `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${bank} (7 ngày làm việc)`;
+      : `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${bank} (7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng)`;
   }
   return r.refundMethod === 'BANK' && r.bankAccountNo
-    ? `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${maskedBank(r.bankName, r.bankAccountNo)} (7 ngày làm việc)`
+    ? `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${maskedBank(r.bankName, r.bankAccountNo)} (7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng)`
     : `Đổi/trả đã duyệt — đã hoàn ${money} vào Ví Tubu`;
 }
 

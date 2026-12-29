@@ -126,7 +126,7 @@ describe('GroupBuyService.create', () => {
     await expect(new GroupBuyService(prisma, makeConfig()).create('u1', 'prod1')).rejects.toMatchObject({
       response: {
         code: 'PARTNER_GOODS_NOT_ELIGIBLE',
-        message: 'Sản phẩm "Mật ong rừng" là hàng của gian hàng đối tác, không mở mua chung được. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.',
+        message: 'Sản phẩm "Mật ong rừng" là hàng của nhà cung cấp, không mở mua chung được. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.',
       },
     });
     expect(prisma.groupBuy.create).not.toHaveBeenCalled();
@@ -549,7 +549,7 @@ describe('Q8 review vòng 3 S2: nhóm đã mở trên hàng của gian hàng đ�
   const NOT_ELIGIBLE = {
     response: {
       code: 'PARTNER_GOODS_NOT_ELIGIBLE',
-      message: 'Sản phẩm "Mật ong rừng" là hàng của gian hàng đối tác, không mở mua chung được. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.',
+      message: 'Sản phẩm "Mật ong rừng" là hàng của nhà cung cấp, không mở mua chung được. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.',
     },
   };
 

@@ -182,7 +182,7 @@ describe('đơn trên trần COD mà chuyển khoản cũng đang khoá (hàng �
   };
 
   it('không bảo khách chọn Chuyển khoản khi cách đó đang khoá: mời đăng nhập và đánh dấu `loginRequired`', async () => {
-    const q = await quoteWith({ BANK_TRANSFER: 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.' });
+    const q = await quoteWith({ BANK_TRANSFER: 'Hàng do nhà cung cấp tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.' });
     expect(q).toMatchObject({ loginRequired: true });
     expect(q.blockedPaymentMethods!.COD).toContain('500.000đ');
     expect(q.blockedPaymentMethods!.COD).toContain('đăng nhập');

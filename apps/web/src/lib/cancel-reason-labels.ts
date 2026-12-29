@@ -16,7 +16,7 @@ const STAFF_LABELS: Record<StaffCancelReasonCode, string> = {
 const SYSTEM_LABELS: Record<SystemCancelReasonCode, string> = {
   PAYMENT_TIMEOUT: 'Quá hạn thanh toán',
   RETURNED_TO_SENDER: 'Giao không thành công',
-  SELLER: 'Gian hàng huỷ',
+  SELLER: 'Nhà cung cấp huỷ',
 };
 
 const LABELS = new Map<string, string>([

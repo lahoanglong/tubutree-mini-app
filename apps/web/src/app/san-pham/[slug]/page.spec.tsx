@@ -900,7 +900,7 @@ describe('/san-pham/[slug] — ai giao hàng (R2-MERCHANT-7, R2-BUYERWEB-10)', (
     api.product = { ...PRODUCT, fulfilment: 'MERCHANT' };
     const c = await mount();
     const line = c.querySelector('[data-testid="pdp-fulfiller"]')!;
-    expect(line.textContent).toContain('Gian hàng đối tác tự giao');
+    expect(line.textContent).toContain('Nhà cung cấp tự giao');
     expect(line.textContent).toContain('phí vận chuyển riêng');
   });
 
@@ -1008,7 +1008,7 @@ describe('/san-pham/[slug] — hàng của gian hàng đối tác không dùng �
     api.product = { ...PRODUCT, fulfilment: 'TUBU', partnerOwned: true, fulfiller: { kind: 'TUBU', name: 'Tubu Tree', shippingFee: null, freeShipFrom: null } };
     const c = await mount();
     expect(c.querySelector('[data-testid="pdp-fulfiller"]')!.textContent).toContain('Tubu Tree giao hàng');
-    expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toBe('Hàng của gian hàng đối tác: chỉ bán theo giá lẻ, không dùng Điểm Xanh.');
+    expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toBe('Hàng của nhà cung cấp: chỉ bán theo giá lẻ, không dùng Điểm Xanh.');
   });
 
   it('hàng của gian hàng tự giao: có lời báo không dùng Điểm Xanh', async () => {
@@ -1022,7 +1022,7 @@ describe('/san-pham/[slug] — hàng của gian hàng đối tác không dùng �
     api.product = { ...PRODUCT, fulfilment: 'MERCHANT', subscribeProgram: 'food', fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli', shippingFee: 25000, freeShipFrom: null } };
     const c = await mount();
     expect(c.querySelector('[data-testid="pdp-buy-modes"] [data-mode="subscribe"]')).not.toBeNull();
-    expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toBe('Hàng của gian hàng đối tác không dùng Điểm Xanh.');
+    expect(c.querySelector('[data-testid="pdp-partner-note"]')!.textContent).toBe('Hàng của nhà cung cấp không dùng Điểm Xanh.');
   });
 
   it('chương trình vừa bật hoặc vừa tắt khi HTML còn trong đệm: lời báo theo cùng cấu hình tươi với nút Định kỳ', async () => {

@@ -1393,7 +1393,7 @@ export class CatalogService {
       DEFAULT_MERCHANT_SHIPPING_FEE;
     return {
       kind: 'MERCHANT',
-      name: store && partner ? store.title : 'Gian hàng đối tác',
+      name: store && partner ? store.title : 'Nhà cung cấp',
       shippingFee: store?.shippingFee ?? defaultFee,
       freeShipFrom: store?.freeShipFrom ?? null,
     };

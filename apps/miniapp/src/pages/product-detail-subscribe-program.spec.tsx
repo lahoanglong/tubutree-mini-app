@@ -180,7 +180,7 @@ describe('ProductDetailPage: Đặt định kỳ của gian hàng đối tác', 
     await screen.findByText('Sản phẩm đối tác');
     const notes = screen.getByTestId('pdp-shipping-notes');
     expect(notes).toHaveTextContent(
-      'Hàng gian hàng tự giao không dùng Điểm Xanh, chưa mua chung được.',
+      'Hàng nhà cung cấp tự giao không dùng Điểm Xanh, chưa mua chung được.',
     );
     expect(notes).not.toHaveTextContent(/chưa đặt định kỳ/);
   });
