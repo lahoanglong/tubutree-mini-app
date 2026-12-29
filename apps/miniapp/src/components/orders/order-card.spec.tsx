@@ -19,14 +19,28 @@ const openButton = () => screen.getByRole('button', { name: 'Đơn TUBU-777' });
 const shell = () => screen.getByTestId('order-card');
 
 describe('OrderCard', () => {
-  it('ảnh SP đầu, tên + "+1", "3 món", tổng tiền, trạng thái', () => {
+  it('ảnh SP đầu, từng món kèm phân loại và số lượng, "3 món", tổng tiền, trạng thái', () => {
     render(<OrderCard order={ORDER} onOpen={() => {}} onReorder={() => {}} />);
     const card = shell();
     expect(card.querySelector('img')).toHaveAttribute('src', 'https://img.test/a.jpg');
-    expect(card).toHaveTextContent('Nước rửa chén +1');
+    expect(screen.getAllByTestId('order-card-item').map((l) => l.textContent)).toEqual(['Nước rửa chén · Chanh ×2', 'Xà phòng ×1']);
+    expect(screen.queryByTestId('order-card-more')).toBeNull();
     expect(card).toHaveTextContent(/3 món/);
     expect(card).toHaveTextContent('149.000đ');
     expect(card).toHaveTextContent('Giao thành công');
+  });
+
+  it('đơn trên 2 món: kê 2 món đầu rồi "+n món"; tên dài bị cắt, dung tích và số lượng thì không', () => {
+    const line = (n: number, productName: string) => ({ id: `i${n}`, variationId: `v${n}`, productName, variationName: '', unitPrice: 1, quantity: n, total: n });
+    const items = [line(1, 'Bọt rửa bình sữa cho bé Pineboo 500ml'), line(2, 'Khăn'), line(3, 'Xơ mướp'), line(4, 'Túi')];
+    render(<OrderCard order={{ ...ORDER, items } as unknown as OrderView} onOpen={() => {}} />);
+    const lines = screen.getAllByTestId('order-card-item');
+    expect(lines.map((l) => l.textContent)).toEqual(['Bọt rửa bình sữa cho bé Pineboo 500ml ×1', 'Khăn ×2']);
+    expect(screen.getByTestId('order-card-more')).toHaveTextContent('+2 món');
+    const [name, note] = Array.from(lines[0]!.children) as HTMLElement[];
+    expect(name!.style.textOverflow).toBe('ellipsis');
+    expect(note!.textContent).toBe('500ml ×1');
+    expect(note!.style.flexShrink).toBe('0');
   });
 
   it('ngày tạo đơn hiện dd/MM/yyyy có đệm số 0 (qua formatDate, không phụ thuộc ICU của webview)', () => {
@@ -36,7 +50,7 @@ describe('OrderCard', () => {
 
   it('nút mở đơn có tên "Đơn <mã>" và mô tả là tóm tắt (món, ngày, tổng) để trình đọc màn hình đọc được', () => {
     render(<OrderCard order={ORDER} onOpen={() => {}} onReorder={() => {}} />);
-    expect(openButton()).toHaveAccessibleDescription(/Nước rửa chén \+1.*3 món.*149\.000đ/);
+    expect(openButton()).toHaveAccessibleDescription(/Nước rửa chén · Chanh ×2.*Xà phòng ×1.*3 món.*149\.000đ/);
   });
 
   it('thẻ co nhẹ khi nhấn (`.tubu-press-card` 0,985, không phải 0,97 của nút); số món, ngày và tổng vẽ bằng số đều', () => {

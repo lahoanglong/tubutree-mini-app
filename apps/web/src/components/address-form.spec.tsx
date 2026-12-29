@@ -671,6 +671,28 @@ describe('AddressForm — dán cả khối địa chỉ', () => {
     expect(selectByLabel(c, 'Phường/Xã')!.getAttribute('data-value')).toBe('');
   });
 
+  it.each([
+    ['đổi sang tỉnh khác rồi về tỉnh cũ', ['Hà Nội', 'Hồ Chí Minh']],
+    ['chọn lại đúng tỉnh cũ', ['Hồ Chí Minh']],
+  ])('phường điền sẵn từ lần trước bị xoá khi khách %s; Lưu bắt chọn phường', async (_name, picks) => {
+    geoMocks.provinces = [{ code: '84_VN01', name: 'Hà Nội' }, { code: '84_VN79', name: 'Hồ Chí Minh' }];
+    localStorage.setItem('tubu_last_geo:u1', JSON.stringify({ province: 'Hồ Chí Minh', provinceCode: '84_VN79', ward: 'Phường Sài Gòn', wardCode: '84_VN79_2' }));
+    const c = await mount();
+    expect(selectByLabel(c, 'Phường/Xã')!.getAttribute('data-value')).toBe('84_VN79_2');
+    typeInto(input(c, 'Số nhà, tên đường'), '12 Lê Lợi');
+    for (const p of picks) {
+      chooseGeo(c, 'Tỉnh/Thành phố', p);
+      await flush();
+      act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    }
+    expect(selectByLabel(c, 'Tỉnh/Thành phố')!.getAttribute('data-value')).toBe('84_VN79');
+    expect(selectByLabel(c, 'Phường/Xã')!.getAttribute('data-value')).toBe('');
+    click(saveBtn(c));
+    await flush();
+    expect(submit).not.toHaveBeenCalled();
+    expect(selectByLabel(c, 'Phường/Xã')!.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('khối dán không ghi tỉnh: không khớp phường trong tỉnh đang nhớ', async () => {
     mocks.me = {};
     localStorage.setItem('tubu_last_geo:u1', JSON.stringify({ province: 'Thành phố Hồ Chí Minh', provinceCode: '84_VN79', ward: 'Phường Sài Gòn', wardCode: '84_VN79_2' }));

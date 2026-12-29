@@ -4,6 +4,7 @@ import { useId } from 'react';
 import Link from 'next/link';
 import { Star } from 'lucide-react';
 import type { OrderView } from '@tubutree/app-core/api/orders';
+import { orderCardItems } from '@tubutree/app-core/order-card-items';
 import { orderReviewCta, withReviewFocus } from '@tubutree/app-core/order-review-cta';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { bankPaymentHref, buyerOrderStatusLabel, isReorderable, orderDetailHref } from '@/lib/order-view';
@@ -31,12 +32,12 @@ export interface OrderCardProps {
 }
 
 /**
- * Thẻ đơn trong trang Đơn hàng: ảnh SP đầu, số món, tổng tiền, trạng thái, "Mua lại" ở đơn đã xong, "Thanh toán ngay" + hạn ở
+ * Thẻ đơn dùng chung cho trang Đơn hàng và khối "Đơn của tôi" ở Cá nhân: ảnh SP đầu, từng món (`orderCardItems`), số món, tổng tiền, trạng thái, "Mua lại" ở đơn đã xong, "Thanh toán ngay" + hạn ở
  * đơn chuyển khoản còn chờ tiền, "Đánh giá (n SP)" cùng hàng với "Mua lại" ở đơn đã nhận còn sản phẩm chờ đánh giá. Mã đơn là liên kết phủ cả thẻ (`after:inset-0`), các nút hành động nổi lên trên bằng z-index nên
  * không có phần tử tương tác lồng nhau.
  */
 export function OrderCard({ order: o, onReorder }: OrderCardProps) {
-  const first = o.items[0];
+  const { lines, more } = orderCardItems(o.items);
   const canReorder = onReorder !== undefined && isReorderable(o.status);
   const canPay = canPayNow(o);
   const review = orderReviewCta(o);
@@ -54,22 +55,31 @@ export function OrderCard({ order: o, onReorder }: OrderCardProps) {
         </Link>
         <Badge tone={STATUS_TONE[o.status] ?? 'neutral'}>{buyerOrderStatusLabel(o)}</Badge>
       </div>
-      <div id={summaryId} className="flex items-center gap-3">
+      <div id={summaryId} className="flex items-start gap-3">
         <div className="flex-none">
-          <ProductThumb src={first?.thumbnail} alt="" size={56} />
+          <ProductThumb src={o.items[0]?.thumbnail} alt="" size={56} />
         </div>
         <div className="min-w-0 flex-1">
-          {first && (
-            <div className="truncate text-sm text-stone-900">
-              {first.productName}
-              {o.items.length > 1 ? ` +${o.items.length - 1}` : ''}
+          {lines.map((l, i) => (
+            <div key={i} data-testid="order-card-item" className="flex gap-1 text-sm text-stone-900">
+              <span className="min-w-0 truncate">{l.name}</span>{' '}
+              <span className="flex-none tabular-nums">
+                {l.note && `${l.note} `}×{l.quantity}
+              </span>
+            </div>
+          ))}
+          {more && (
+            <div data-testid="order-card-more" className="text-xs tabular-nums text-stone-600">
+              {more}
             </div>
           )}
-          <div className="text-xs tabular-nums text-stone-600">
-            {orderUnitCount(o.items)} món · {formatDate(o.createdAt)}
+          <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums text-stone-600">
+            <span>
+              {orderUnitCount(o.items)} món · {formatDate(o.createdAt)}
+            </span>
+            <span className="flex-none text-sm font-semibold tabular-nums text-stone-900">{formatVnd(o.total)}</span>
           </div>
         </div>
-        <span className="flex-none text-sm font-semibold tabular-nums text-stone-900">{formatVnd(o.total)}</span>
       </div>
       {canPay && (
         <div data-testid="order-card-actions" className="flex items-center justify-between gap-2">

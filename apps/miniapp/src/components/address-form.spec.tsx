@@ -255,6 +255,27 @@ describe('AddressForm', () => {
       expect(onSaved).toHaveBeenCalled();
     });
 
+    it.each([
+      ['đổi sang tỉnh khác rồi về tỉnh cũ', ['Đà Nẵng', 'TP. Hồ Chí Minh']],
+      ['chọn lại đúng tỉnh cũ', ['TP. Hồ Chí Minh']],
+    ])('phường điền sẵn bị xoá khi khách %s; Lưu bắt chọn phường', async (_name, picks) => {
+      vi.mocked(geoApi.getProvinces).mockResolvedValueOnce([{ code: '84_VN48', name: 'Đà Nẵng' }, { code: '84_VN79', name: 'TP. Hồ Chí Minh' }]);
+      localStorage.setItem(LAST_GEO_KEY, JSON.stringify(HCM));
+      renderForm(<AddressForm initial={null} onCancel={() => {}} onSaved={() => {}} />);
+      typeStreet();
+      expect(screen.getByRole('button', { name: `Phường/Xã: ${HCM.ward}` })).toBeInTheDocument();
+      for (const p of picks) {
+        fireEvent.click(screen.getByRole('button', { name: /^Tỉnh\/Thành phố/ }));
+        fireEvent.click(await screen.findByRole('option', { name: p }));
+        await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+      }
+      expect(screen.getByRole('button', { name: `Tỉnh/Thành phố: ${HCM.province}` })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: `Phường/Xã: ${HCM.ward}` })).toBeNull();
+      fireEvent.click(screen.getByText('Lưu'));
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Phường\/Xã/ })).toHaveAttribute('aria-invalid', 'true'));
+      expect(shopApi.createAddress).not.toHaveBeenCalled();
+    });
+
     it('tỉnh/phường nhớ của tài khoản khác trên cùng máy không được điền sẵn', async () => {
       localStorage.setItem(`${LAST_GEO_KEY}:u1`, JSON.stringify(HCM));
       mocks.user.current = { id: 'u2', fullName: 'Long', phone: '0900000000' };
