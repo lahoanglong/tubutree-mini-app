@@ -1,0 +1,128 @@
+name: Ảnh và test bảy góp ý còn lại (nháp)
+on:
+  push:
+    branches: [test/tubu-anh-gop-y-con-lai-29-12]
+permissions:
+  contents: read
+env:
+  GOC: 3f0f1f376557ada6d68b095a66529feead77ec53
+jobs:
+  anh:
+    name: ảnh (${{ matrix.nhan }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        nhan: [truoc, sau]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - if: matrix.nhan == 'truoc'
+      run: |
+        git rm -rq apps/web/src packages/app-core/src packages/shared-types/src
+        git checkout $GOC -- apps/web/src packages/app-core/src packages/shared-types/src
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: pnpm --filter @tubutree/shared-types build
+    - name: Chụp
+      run: |
+        node apps/e2e/scripts/zz-api-gia.mjs &
+        sleep 2
+        pnpm --filter @tubutree/e2e exec playwright test zz-anh-gop-y.web --project="Web Customer" --no-deps --workers=1 --retries=1
+      env:
+        ANH_NHAN: ${{ matrix.nhan }}
+        E2E_SCOPE: web
+        E2E_API_PORT: '3141'
+        E2E_API_PREBOOTED: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-${{ matrix.nhan }}
+        path: |
+          apps/e2e/anh-gop-y/
+          apps/e2e/test-results/
+        retention-days: 7
+  test:
+    name: test (${{ matrix.ma }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ma: [do, xanh]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Mã cũ, test mới
+      if: matrix.ma == 'do'
+      run: |
+        git diff -z --name-only --diff-filter=AM $GOC HEAD -- apps/api/src apps/web/src packages/app-core/src | grep -zE '\.spec\.tsx?$' > /tmp/spec
+        git rm -rq apps/api/src apps/web/src packages/app-core/src packages/shared-types/src
+        git checkout $GOC -- apps/api/src apps/api/prisma apps/web/src packages/app-core/src packages/shared-types/src
+        xargs -0 -a /tmp/spec git --literal-pathspecs checkout ${{ github.sha }} --
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/shared-types build && pnpm --filter @tubutree/api exec prisma generate
+    - name: api
+      if: ${{ !cancelled() }}
+      working-directory: apps/api
+      run: >-
+        npx jest --ci guest-order-cancel.spec order-zalo-messages.service.spec orders.service.spec staff-order-notify.spec users.service.spec meal-kit.service.spec
+        notification-templates-seed.spec notification-variables.spec notification-delivery.spec db-checks.spec shared-lookup-throttle.spec
+        throttle.config.spec app-throttler.guard.spec authz-matrix.spec rate-limit-scan.spec staff-permissions.matrix.spec endpoint-inventory.spec
+        admin-config-rules.spec new-flags-default-off.spec reference-config-selection.spec mss-order-events.admin.spec modules/checkout/guest
+    - name: web
+      if: ${{ !cancelled() }}
+      working-directory: apps/web
+      run: >-
+        npx vitest run src/app/don src/app/gio-hang/guest-cart-view.spec.tsx src/components/admin/order-zalo-messages.spec.tsx
+        src/components/admin/notification-template-names.spec.ts src/lib/admin-feature-flags.default-off.spec.ts src/lib/guest-checkout
+        src/app/admin/mss-order-events-card.spec.tsx src/components/ds-shop-guard.spec.ts
+    - name: app-core
+      if: ${{ !cancelled() }}
+      working-directory: packages/app-core
+      run: npx vitest run src/notification-route
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tubu
+          POSTGRES_PASSWORD: tubu
+          POSTGRES_DB: tubutree_it
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U tubu -d tubutree_it" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tubu:tubu@localhost:5432/tubutree_it?schema=public&connection_limit=20&pool_timeout=30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/shared-types build && pnpm --filter @tubutree/api exec prisma generate && pnpm --filter @tubutree/api exec prisma migrate deploy
+    - working-directory: apps/api
+      run: npx jest -c test/integration-race/jest.config.js --runInBand guest-order-cancel order-cancel guest-reorder reference-seed refund
