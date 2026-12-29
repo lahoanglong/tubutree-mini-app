@@ -1,5 +1,6 @@
 import { resolvePancakeStatus } from './pancake-status.map';
 import { payloadNonNegInt } from './pancake-payload';
+import { pancakePaidAmount } from './pancake-payment.util';
 import type { SystemConfigService } from '../../system-config/system-config.service';
 import { formatVnd } from '../../orders/refund-destination';
 
@@ -12,6 +13,9 @@ function amount(v: unknown): number | null {
 }
 
 const TOTAL_FIELDS = ['total_price_after_sub_discount', 'total_price', 'total_discount', 'shipping_fee'] as const;
+
+/** Phí giao gửi lên có thể lệch phí của đơn vài đồng để tổng khớp (spreadOrderDiscount); dưới mức này không phải nhân viên đổi phí giao. */
+const SHIP_ROUNDING = 1_000;
 
 /** Tên các ô tổng tiền có mặt (khác null/undefined/'') mà không đọc được: người gọi ghi warn để biết vì sao đơn không được so tổng. */
 export function unreadableTotalFields(data: Record<string, unknown>): string[] {
@@ -40,7 +44,7 @@ export function pancakeTotalReadings(data: Record<string, unknown>, orderShippin
   const readings: number[] = [];
   if (afterSub !== null) readings.push(afterSub + ship);
   if (price !== null && discount !== null && price >= discount) readings.push(price - discount + ship);
-  if (afterSub !== null && (rawShip === null || rawShip === orderShippingFee)) readings.push(afterSub);
+  if (afterSub !== null && (rawShip === null || Math.abs(rawShip - orderShippingFee) < SHIP_ROUNDING)) readings.push(afterSub);
   return [...new Set(readings)];
 }
 
@@ -90,16 +94,31 @@ export function pancakeMoneyMismatch(data: Record<string, unknown>, expected: Pa
 /** Đơn Pancake có mang số tiền nào so được không (tổng hoặc COD). */
 export const hasPancakeMoney = (data: Record<string, unknown>): boolean => pancakeTotalReadings(data, 0).length > 0 || amount(data['cod']) !== null;
 
-export const pancakeDueText = (cod: number | null): string => (cod === null ? '' : ` SỐ PHẢI THU KHI GIAO: ${formatVnd(cod)}.`);
+/**
+ * Lời nhắc lệch tổng gỡ được chưa. Webhook chỉ BÁO khi COD cao hơn, nhưng GỠ thì COD phải đúng số phải thu, hoặc phần thiếu là tiền Pancake
+ * ghi khách đã trả: không thì lời báo "COD thấp" sau lệnh tạo đơn bị webhook kế tiếp xoá và kho giao thu thiếu.
+ */
+export function pancakeMoneySettled(data: Record<string, unknown>, expected: PancakeMoneyExpected): boolean {
+  const m = pancakeMoneyMismatch(data, expected, 'exact');
+  if (!m) return true;
+  return m.pancakeTotal === null && m.pancakeCod !== null && m.pancakeCod < expected.cod! && m.pancakeCod + pancakePaidAmount(data) >= expected.cod!;
+}
 
-/** Câu mô tả lệch tiền cho nhân viên, kèm số shipper phải thu khi biết. */
+export const pancakeDueText = (cod: number): string => `SỐ PHẢI THU KHI GIAO: ${formatVnd(cod)}`;
+
+/**
+ * Câu mô tả lệch tiền cho nhân viên. Số phải thu (khi biết) và COD đang ghi đứng ĐẦU: tin trên điện thoại chỉ giữ khoảng 110 ký tự
+ * (opsAlertSlot), và khi ô "Cần xử lý" đang giữ việc khác thì tin đó là chỗ duy nhất nhân viên thấy số này.
+ */
 export function pancakeMoneyMismatchText(m: PancakeMoneyMismatch, expected: PancakeMoneyExpected): string {
-  const parts: string[] = [];
-  if (m.pancakeTotal !== null) {
-    parts.push(`Pancake ghi ${formatVnd(m.pancakeTotal)}, Tubu ghi ${formatVnd(expected.total)}, lệch ${m.diff > 0 ? '+' : '-'}${formatVnd(Math.abs(m.diff))}`);
-  }
-  if (m.pancakeCod !== null) parts.push(`COD trên Pancake ${formatVnd(m.pancakeCod)}`);
-  return `${parts.join('; ')}.${pancakeDueText(expected.cod)}`;
+  const lead: string[] = [];
+  if (expected.cod !== null) lead.push(pancakeDueText(expected.cod));
+  if (m.pancakeCod !== null) lead.push(`COD trên Pancake ${formatVnd(m.pancakeCod)}`);
+  const total =
+    m.pancakeTotal === null
+      ? ''
+      : `Pancake ghi ${formatVnd(m.pancakeTotal)}, Tubu ghi ${formatVnd(expected.total)}, lệch ${m.diff > 0 ? '+' : '-'}${formatVnd(Math.abs(m.diff))}`;
+  return `${[lead.join(', '), total].filter(Boolean).join('; ')}.`;
 }
 
 /** Công tắc so tiền Pancake với đơn Tubu (mặc định bật); tắt nếu hợp đồng field thật làm báo nhầm hàng loạt. */

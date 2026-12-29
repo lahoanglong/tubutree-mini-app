@@ -317,7 +317,7 @@ export function giftWrapSegment(parsed: ReturnType<typeof parseGiftNote>): strin
  * Chia giảm cấp đơn (mã, combo, hạng, điểm) thành số giảm nguyên đồng cho MỖI ĐƠN VỊ của từng dòng, theo tỉ lệ giá. Bảo đảm
  * Σ(giá − giảm) × số lượng + phí giao trả về = Σ giá × số lượng + `shippingFee` − `discount`, đúng từng đồng.
  * Phần lẻ không chia hết cho số lượng: dồn vào một dòng số lượng 1; không có thì tăng 1đ/đơn vị ở các dòng vừa đủ; còn dư nữa thì chỉnh vào phí
- * giao (ít hơn số lượng của một dòng, vài đồng). Không tách dòng cùng mã hàng thành hai: kho dễ soạn nhầm, và Pancake có gộp lại hay không thì
+ * giao (ít đồng hơn số lượng của một dòng). Không tách dòng cùng mã hàng thành hai: kho dễ soạn nhầm, và Pancake có gộp lại hay không thì
  * chưa kiểm được. Giảm quá tiền hàng thì ăn vào phí giao. Dòng 0đ (quà) không nhận phần giảm.
  */
 export function spreadOrderDiscount(

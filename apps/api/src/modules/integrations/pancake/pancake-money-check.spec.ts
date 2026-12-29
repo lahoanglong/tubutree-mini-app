@@ -3,6 +3,7 @@ import { PancakeApiError } from './pancake-outbound';
 import { ATTENTION_TOTAL_MISMATCH } from './pancake-attention';
 import { pancakeMoneyMismatch } from './pancake-total';
 import { PANCAKE_ALERT_TEMPLATE } from '../gomdon/gomdon-alert.service';
+import { OPS_WHERE, opsAlertSlot } from '../../ops/ops-alert-line';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { PancakeClient } from './pancake.client';
 import { baseOrder, fakeOrderDb, fakeQueue } from '../../../../test/fakes/pancake-order.fake';
@@ -29,6 +30,9 @@ function setup(order: Record<string, unknown>, client: Record<string, unknown> =
   const svc = new PancakeOrderService(db.prisma as unknown as PrismaService, c as unknown as PancakeClient, fakeQueue() as never, systemConfig as never, alerts as never);
   return { ...db, client: c, alerts, svc };
 }
+
+/** Tin in-app thật sự tới nhân viên: GomdonAlertService cắt lời bằng opsAlertSlot. */
+const staffLine = (alert: jest.Mock): string => opsAlertSlot(alert.mock.calls.at(-1)![1] as string, OPS_WHERE.pancakeQueue);
 
 describe('sau khi tạo đơn: đọc lại tổng và COD trên Pancake', () => {
   it('Pancake làm mất phần giảm: đơn vào "Cần xử lý Pancake", nhân viên được báo ngay kèm số phải thu', async () => {
@@ -80,6 +84,41 @@ describe('sau khi tạo đơn: đọc lại tổng và COD trên Pancake', () =>
     expect(t.client.createOrder).toHaveBeenCalledTimes(1);
     expect(t.row().pancakeAttention).toContain('không đọc lại được');
     expect(t.row().pancakeAttention).toContain('SỐ PHẢI THU KHI GIAO: 188.750đ');
+    expect(staffLine(t.alerts.alert)).toContain('SỐ PHẢI THU KHI GIAO: 188.750đ');
+  });
+
+  it('đọc lại hỏng một lần rồi được: so bình thường, không báo', async () => {
+    const t = setup({}, { getOrder: jest.fn().mockRejectedValueOnce(new PancakeApiError('timeout', true)).mockResolvedValue(RIGHT) });
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeAttention).toBeNull();
+    expect(t.alerts.alert).not.toHaveBeenCalled();
+  });
+
+  it('đơn chờ chuyển khoản mà không đọc lại được: không ghi ô "Cần xử lý" (ô có chữ thì đơn Giờ vàng quá hạn không tự huỷ)', async () => {
+    const t = setup({ paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID' }, { getOrder: jest.fn().mockRejectedValue(new PancakeApiError('timeout', true)) });
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeOrderId).toBe('pk-new');
+    expect(t.row().pancakeAttention).toBeNull();
+    expect(t.alerts.alert).not.toHaveBeenCalled();
+  });
+
+  it('đơn chờ chuyển khoản bị mất phần giảm: báo lệch, không ghi số phải thu vì khách trả xong thì phải thu là 0đ', async () => {
+    const t = setup({ paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID' }, { getOrder: jest.fn().mockResolvedValue(LOST) });
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeAttention).toContain('Pancake ghi 200.000đ');
+    expect(t.row().pancakeAttention).not.toContain('PHẢI THU');
+  });
+
+  it.each([
+    ['ô trống', null],
+    ['ô đang giữ việc khác', 'Khách chuyển thiếu: việc khác'],
+  ])('tin nhân viên nhận trên điện thoại (đã cắt ngắn) vẫn còn số phải thu và COD đang ghi: %s', async (_n, pancakeAttention) => {
+    const big = { discount: 1_125_000, total: 21_375_000, items: [{ ...baseOrder({}).items[0], unitPrice: 11_250_000, quantity: 2, total: 22_500_000 }] };
+    const wrong = { ...LOST, total_price: 22_500_000, total_price_after_sub_discount: 22_500_000, cod: 22_500_000 };
+    const t = setup({ ...big, pancakeAttention }, { getOrder: jest.fn().mockResolvedValue(wrong) });
+    await t.svc.pushOrder('o1');
+    expect(staffLine(t.alerts.alert)).toContain('SỐ PHẢI THU KHI GIAO: 21.375.000đ');
+    expect(staffLine(t.alerts.alert)).toContain('COD trên Pancake 22.500.000đ');
   });
 
   it('không đọc lại được nhưng phản hồi tạo đơn có tiền: so bằng số đó', async () => {
@@ -113,7 +152,7 @@ describe('sau khi sửa đơn đã lên Pancake', () => {
     const t = setup({ pancakeOrderId: 'pk-new', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID' }, { getOrder: jest.fn().mockResolvedValue({ ...LOST, transfer_money: 188_750, cod: 11_250 }) });
     await t.svc.syncPayment('o1');
     expect(t.row().pancakePaymentSynced).toBe(true);
-    expect(t.row().pancakeAttention).toMatch(/COD trên Pancake 11\.250đ.*SỐ PHẢI THU KHI GIAO: 0đ/);
+    expect(t.row().pancakeAttention).toMatch(/SỐ PHẢI THU KHI GIAO: 0đ.*COD trên Pancake 11\.250đ/);
   });
 
   it('đổi chuyển khoản sang COD trên đơn cũ bị mất phần giảm: báo số phải thu', async () => {
