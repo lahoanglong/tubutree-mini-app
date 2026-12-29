@@ -64,6 +64,7 @@ async function carrySelection(): Promise<void> {
   const picked = recallGuestSelection();
   clearGuestSelection();
   if (!picked) return;
+  if (picked.length === 0) return rememberCheckoutSelection([]);
   const cart = await getCart().catch(() => null);
   const ids = (cart?.items ?? []).filter((it) => picked.includes(it.variationId)).map((it) => it.id);
   if (ids.length > 0) rememberCheckoutSelection(ids);

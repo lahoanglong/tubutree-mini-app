@@ -17,7 +17,9 @@ export const rememberCheckoutSelection = (itemIds: RememberedSelection): void =>
 export const recallCheckoutSelection = (): RememberedSelection | undefined => recall(KEY);
 export const clearCheckoutSelection = (): void => clear(KEY);
 
-/** Các phân loại khách chưa đăng nhập chọn thanh toán (Mua ngay: đúng món vừa bấm); null = cả giỏ. */
+export const PICK_ONE = 'Chọn ít nhất một sản phẩm để thanh toán.';
+
+/** Các phân loại khách chưa đăng nhập chọn thanh toán (Mua ngay: đúng món vừa bấm); null = cả giỏ; mảng rỗng = đã bỏ chọn hết. */
 export const rememberGuestSelection = (variationIds: RememberedSelection): void => remember(GUEST_KEY, variationIds);
 export const recallGuestSelection = (): RememberedSelection | undefined => recall(GUEST_KEY);
 export const clearGuestSelection = (): void => clear(GUEST_KEY);

@@ -250,6 +250,13 @@ describe('runGuestMerge', () => {
     expect(sessionStorage.getItem('tubu_guest_checkout_selection')).toBeNull();
   });
 
+  it('đã bỏ chọn hết rồi mới đăng nhập: thanh toán của tài khoản không tự tính cả giỏ', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: [] }));
+    await runGuestMerge(clientWith(null));
+    expect(JSON.parse(sessionStorage.getItem('tubu_checkout_selection') ?? 'null')).toEqual({ itemIds: [] });
+  });
+
   it('không có gì để gộp: null, không tải lại giỏ, không lời báo', async () => {
     const qc = clientWith(null);
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
