@@ -116,6 +116,9 @@ test.describe('Trang chuyển khoản web: thẻ kết bạn Zalo (w39-02)', () 
     await expect(page.getByRole('button', { name: CHECK }).filter({ visible: true })).toBeVisible();
     await expect(page.getByTestId('bank-zalo-friend')).toHaveCount(0);
     expect(errors).toEqual([]);
+    // Trang còn tải trước chunk khi ca đã xong: đóng trang lúc handler đang đọc phản hồi thì ca đỏ "Response has been disposed".
+    // Không dùng 'wait': gỡ route thì request đang giữ được thả ngay, handler gọi fulfill sau đó đỏ "Route is already handled".
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('đã nhận tiền: thẻ vẫn ở dưới "Xem đơn hàng / Về trang chủ"', async ({ page, api }) => {

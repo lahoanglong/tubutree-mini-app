@@ -283,9 +283,14 @@ describe('Màn chat với Tubu Tree', () => {
 
   it('chat bật, chưa có tin: lời chào kèm giờ trực và các câu hỏi nhanh; chạm là gửi câu đó', async () => {
     mocks.send.mockResolvedValue({});
+    // Lời chào và hàng câu hỏi nhanh chờ hai truy vấn khác nhau: giữ truy vấn đơn lại để ca này luôn đi đúng thứ tự chậm.
+    let releaseOrders!: (v: unknown) => void;
+    mocks.fetchOrders.mockReturnValue(new Promise((resolve) => (releaseOrders = resolve)));
     renderPage();
     expect(await screen.findByText('Tubu Tree hỗ trợ 8:00–21:00 mỗi ngày. Bạn cần hỏi gì ạ?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đơn của tôi đang ở đâu?' })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.fetchOrders).toHaveBeenCalled());
+    releaseOrders({ data: [], meta: { page: 1, limit: 1, total: 0 } });
+    expect(await screen.findByRole('button', { name: 'Đơn của tôi đang ở đâu?' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Đổi trả hàng' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Hỏi về đơn/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Đổi trả hàng' }));
