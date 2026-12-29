@@ -23,8 +23,8 @@ vi.mock('@/lib/guest-cart/products', () => ({ useGuestCartProducts: () => new Ma
 vi.mock('@/lib/use-flash-sales', () => ({ useRunningFlash: () => ({ flash: [], now: 0 }) }));
 vi.mock('@/lib/guest-cart/view', () => ({
   guestCartView: (lines: unknown[]) => ({
-    rows: lines.map(() => ({
-      variationId: 'v1', slug: 'dau-goi', quantity: 2, sku: 'DG-500', state: 'ok', productName: 'Dầu gội', variationName: 'Chai 500ml', thumbnail: null,
+    rows: lines.map((l) => ({
+      variationId: 'v1', slug: (l as { slug: string }).slug, quantity: 2, sku: 'DG-500', state: 'ok', productName: 'Dầu gội', variationName: 'Chai 500ml', thumbnail: null,
       unitPrice: 120_000, compareAt: null, isFlash: false, total: 240_000, stock: 9, maxQty: 9, tubu: true, blockedText: null,
     })),
     subtotal: 240_000,
@@ -115,12 +115,20 @@ describe('GuestCheckout: phễu thanh toán của khách chưa đăng nhập', (
     expect(funnel()[0]![1]).toEqual({ step: 'payment_method_selected', paymentMethod: 'BANK_TRANSFER' });
   });
 
-  it('bấm Đặt hàng khi còn thiếu ô: ghi place_order_click', async () => {
+  it('bấm Đặt hàng khi còn thiếu ô: chưa phải bước đặt (cùng nghĩa với khách đã đăng nhập)', async () => {
     await open();
     await place();
     await leave();
-    expect(names()).toEqual(['step:place_order_click', 'abandoned:place_order_click']);
+    expect(names()).toEqual(['abandoned:started']);
     expect(m.place).not.toHaveBeenCalled();
+  });
+
+  it('giỏ có hàng Chợ Deli: checkout_started ghi khu food, không tính là Gia dụng', async () => {
+    m.lines = [{ variationId: 'v1', slug: 'cdl-rau-muong', quantity: 2, addedAt: 1 }];
+    await open();
+    await fill();
+    await leave();
+    expect(funnel().find((c) => c[0] === 'checkout_started')![1].zones).toBe('food');
   });
 
   it('điền đủ địa chỉ rồi rời: địa chỉ, báo giá, bỏ dở; không gửi tên, SĐT, địa chỉ; Meta InitiateCheckout một lần', async () => {
