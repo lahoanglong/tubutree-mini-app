@@ -3,7 +3,7 @@ import { seedSession } from './support/a11y-buyer';
 import { SETUPS } from './support/tour-setups';
 import { mockTourWorld, tourUser } from './support/tour-world';
 
-for (const width of [1280, 1440]) {
+for (const width of [1024, 1280, 1440]) {
   test(`ảnh danh sách đơn ${width}`, async ({ page, api }, testInfo) => {
     test.skip(testInfo.project.name !== 'Web Customer');
     await seedSession(page);
