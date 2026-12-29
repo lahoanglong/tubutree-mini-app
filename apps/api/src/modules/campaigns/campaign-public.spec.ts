@@ -1,4 +1,5 @@
 import { audienceWhere, BANNER_FETCH_LIMIT, liveWhere, listLiveBanners, listPublicCampaignSlugs, PUBLIC_SLUGS_LIMIT, toBannerDTO } from './campaign-public';
+import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const SVG = 'data:image/svg+xml;base64,PHN2Zz4=';
@@ -52,6 +53,8 @@ describe('toBannerDTO', () => {
   });
 });
 
+const PAGE_HAS_PRODUCT = [{ linkType: { not: 'CAMPAIGN_PAGE' } }, { products: { some: { product: PUBLIC_PRODUCT_WHERE } } }];
+
 describe('listLiveBanners', () => {
   const make = (rows: unknown[]) => {
     const findMany = jest.fn().mockResolvedValue(rows);
@@ -64,7 +67,7 @@ describe('listLiveBanners', () => {
     expect(BANNER_FETCH_LIMIT).toBe(10);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: liveWhere(NOW, 'HOME_TOP'),
+        where: { ...liveWhere(NOW, 'HOME_TOP'), OR: PAGE_HAS_PRODUCT },
         orderBy: [{ sortOrder: 'asc' }, { startAt: 'desc' }, { id: 'asc' }],
         take: 10,
       }),
@@ -79,7 +82,7 @@ describe('listLiveBanners', () => {
   it('hỏi theo loại khách thì đẩy điều kiện đối tượng xuống truy vấn', async () => {
     const { prisma, findMany } = make([row()]);
     await listLiveBanners(prisma, 'HOME_TOP', { now: NOW, audience: 'RETURNING' });
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ...liveWhere(NOW, 'HOME_TOP'), audience: { in: ['ALL', 'RETURNING'] } } }));
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ...liveWhere(NOW, 'HOME_TOP'), audience: { in: ['ALL', 'RETURNING'] }, OR: PAGE_HAS_PRODUCT } }));
   });
 });
 
@@ -192,7 +195,7 @@ describe('listPublicCampaignSlugs', () => {
     const { prisma, findMany } = make([]);
     expect(await listPublicCampaignSlugs(prisma, NOW)).toEqual([]);
     expect(findMany).toHaveBeenCalledWith({
-      where: { ...liveWhere(NOW), linkType: 'CAMPAIGN_PAGE' },
+      where: { ...liveWhere(NOW), linkType: 'CAMPAIGN_PAGE', products: { some: { product: PUBLIC_PRODUCT_WHERE } } },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       take: PUBLIC_SLUGS_LIMIT,
       select: { slug: true, updatedAt: true },

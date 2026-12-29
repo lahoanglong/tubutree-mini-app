@@ -21,6 +21,7 @@ vi.mock('../services/shop-api', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   fetchActiveFlashSales: vi.fn(() => new Promise(() => undefined)),
   getPublicConfig: vi.fn(() => new Promise(() => undefined)),
+  fetchCategories: vi.fn(async () => [{ id: 'cat-cleaning', parentId: null, name: 'Tẩy rửa sinh học', slug: 'tay-rua-sinh-hoc', image: null, sortOrder: 1, productCount: 5, children: [] }]),
 }));
 
 import CampaignPage from './campaign';
@@ -174,16 +175,16 @@ describe('Trang chiến dịch (Mini)', () => {
     expect(screen.queryByRole('heading', { name: 'Mã giảm giá của chương trình' })).toBeNull();
   });
 
-  it('không mã và không sản phẩm: một dòng "Chương trình chưa có sản phẩm" thay cho trang trống', async () => {
-    route({ detail: { ...DETAIL, coupons: [], productCount: 0 }, products: (p) => productsPage([], p, 0) });
+  it('không mã và không sản phẩm: không còn dòng "chưa có sản phẩm", dẫn sang nhóm hàng đang bán', async () => {
+    route({ detail: { ...DETAIL, coupons: [], productCount: 0 } });
     renderPage();
-    expect(await screen.findByText('Chương trình chưa có sản phẩm')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tẩy rửa sinh học' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse?category=cat-cleaning');
+    expect(screen.queryByText('Chương trình chưa có sản phẩm')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Sản phẩm trong chương trình' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse?all=1');
   });
 
-  it('có mã nhưng không có sản phẩm: chỉ khối mã, không báo "chưa có sản phẩm"', async () => {
+  it('có mã nhưng không có sản phẩm: khối mã kèm nhóm hàng đang bán, không báo "chưa có sản phẩm"', async () => {
     route({ detail: { ...DETAIL, productCount: 0 }, products: (p) => productsPage([], p, 0) });
     renderPage();
     await screen.findByRole('region', { name: 'Mã giảm giá của chương trình' });

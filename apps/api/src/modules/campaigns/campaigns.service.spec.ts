@@ -71,7 +71,7 @@ describe('CampaignsService.listPublicSlugs', () => {
     const { svc, prisma } = setup();
     prisma.campaign.findMany.mockResolvedValue([{ slug: 'giua-thu', updatedAt: new Date('2026-11-04T01:00:00Z') }]);
     await expect(svc.listPublicSlugs(NOW)).resolves.toEqual([{ slug: 'giua-thu', updatedAt: '2026-11-04T01:00:00.000Z' }]);
-    expect(prisma.campaign.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ...liveWhere(NOW), linkType: 'CAMPAIGN_PAGE' }, select: { slug: true, updatedAt: true } }));
+    expect(prisma.campaign.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ...liveWhere(NOW), linkType: 'CAMPAIGN_PAGE', products: { some: { product: { isActive: true, approvalStatus: 'APPROVED' } } } }, select: { slug: true, updatedAt: true } }));
   });
 });
 
