@@ -91,7 +91,7 @@ describe('Gói định kỳ: thử lại khi hết hàng và quét nhiều trang
   }
 
   it('hết hàng → hẹn 0h ngày mai + retryCount 1, không đơn, báo khách một lần; có hàng lại thì ra đơn và reset bộ đếm', async () => {
-    constv = await variation(0);
+    const v = await variation(0);
     const sub = await dueSubscription(v.id);
 
     await subs.processDue();
