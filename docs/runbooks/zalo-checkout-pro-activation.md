@@ -14,7 +14,8 @@ Trang quản lý Mini App → chọn Mini App Tubu Tree (ID `2070857098114207963
 source ~/.config/tubu/ops.env   # có TUBU_VPS_IP
 ssh -i ~/.ssh/chodeli_vietnix_vps root@$TUBU_VPS_IP
 cd /opt/tubutree
-grep -q '^ZALO_CHECKOUT_PRIVATE_KEY=' .env && echo "đã có dòng, sửa tay" || echo 'ZALO_CHECKOUT_PRIVATE_KEY=<dán Private Key, không dấu nháy>' >> .env
+# Dán khoá rồi Enter: không hiện trên màn hình, không vào lịch sử lệnh
+grep -q '^ZALO_CHECKOUT_PRIVATE_KEY=' .env && echo "đã có dòng, sửa tay" || { read -rs K; printf 'ZALO_CHECKOUT_PRIVATE_KEY=%s\n' "$K" >> .env; unset K; }
 grep '^ZALO_MINIAPP_ID=' .env          # phải là 2070857098114207963
 docker compose up -d --force-recreate api
 ```

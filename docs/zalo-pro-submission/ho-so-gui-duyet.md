@@ -65,7 +65,7 @@ Khi sửa chữ: không chèn link, không viết "diệt khuẩn", "kháng khu�
 | Quyền | Lý do | Khi nào hỏi | Ảnh |
 | --- | --- | --- | --- |
 | Số điện thoại (`scope.userPhonenumber`) | Điền sẵn số điện thoại nhận hàng và gắn đơn hàng, điểm, quà tặng, mã giảm giá của khách vào đúng một tài khoản. | Chỉ khi khách mở biểu mẫu địa chỉ đầu tiên (hỏi một lần) hoặc bấm Điền nhanh từ Zalo, nhận quà khách mới, lưu mã giảm giá, liên kết đơn và điểm đã mua, gửi yêu cầu đổi rác. Không hỏi lúc mở Mini App. | `quyen-so-dien-thoai-ten.png` |
-| Vị trí (`scope.userLocation`) | Tìm điểm nhận rác tái chế gần khách nhất và xác nhận nhân sự chấm công đúng điểm làm việc. | Chỉ khi khách bấm Gần tôi ở danh sách điểm đổi rác, chọn gửi rác tại điểm khi tạo yêu cầu đổi rác, hoặc nhân sự bấm chấm công. Không hỏi lúc mở Mini App. | `quyen-vi-tri.png` |
+| Vị trí (`scope.userLocation`) | Tìm điểm nhận rác tái chế gần khách nhất và xác nhận nhân sự chấm công đúng điểm làm việc. | Chỉ khi khách bấm Dùng vị trí của tôi ở danh sách điểm đổi rác, chọn gửi rác tại điểm khi tạo yêu cầu đổi rác, hoặc nhân sự bấm chấm công. Không hỏi lúc mở Mini App. | `quyen-vi-tri.png` |
 | Tên (`scope.userInfo`) | Điền sẵn tên người nhận trong sổ địa chỉ khi tài khoản chưa có tên. | Chỉ khi khách mở biểu mẫu địa chỉ đầu tiên (hỏi một lần) hoặc bấm Điền nhanh từ Zalo. Không hỏi lúc mở Mini App. | `quyen-so-dien-thoai-ten.png` |
 
 Checkout SDK và quét mã không cần xin quyền.

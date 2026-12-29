@@ -9,7 +9,7 @@
     "scope.userLocation": {
       "apis": ["getLocation"],
       "purpose": "Tìm điểm nhận rác tái chế gần khách nhất và xác nhận nhân sự chấm công đúng điểm làm việc.",
-      "trigger": "Chỉ khi khách bấm Gần tôi ở danh sách điểm đổi rác, chọn gửi rác tại điểm khi tạo yêu cầu đổi rác, hoặc nhân sự bấm chấm công. Không hỏi lúc mở Mini App."
+      "trigger": "Chỉ khi khách bấm Dùng vị trí của tôi ở danh sách điểm đổi rác, chọn gửi rác tại điểm khi tạo yêu cầu đổi rác, hoặc nhân sự bấm chấm công. Không hỏi lúc mở Mini App."
     },
     "scope.userInfo": {
       "apis": ["getUserInfo"],

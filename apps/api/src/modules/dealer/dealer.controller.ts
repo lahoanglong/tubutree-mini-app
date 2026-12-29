@@ -92,6 +92,7 @@ export class DealerController {
     @Body() dto: LastMonthReorderDto,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
+    assertWebOrderPath();
     return this.dealer.placeLastMonthReorder(userId, dto.quote, idempotencyKey);
   }
 
