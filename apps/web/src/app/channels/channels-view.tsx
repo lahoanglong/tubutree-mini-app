@@ -58,6 +58,7 @@ const MARK: Record<CompareCell['mark'], { icon: LucideIcon; color: string; label
 const WEB_COL_BG = 'var(--color-action-secondary-bg)';
 const CELL = 'px-2 py-2.5 text-left align-top';
 const ROW_LINE = '1px solid var(--color-border-subtle)';
+
 function MarkCell({ cell, highlight }: { cell: CompareCell; highlight?: boolean }) {
   const m = MARK[cell.mark];
   return (
