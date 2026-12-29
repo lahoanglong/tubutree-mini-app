@@ -93,8 +93,10 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
     }),
   );
   expect(rows.filter((r) => r.lines > 2), `${region}: dòng cao quá hai dòng chữ`).toEqual([]);
-  // LONG_SHOP và SUBSCRIBE: tên chiếm hết dòng đầu, số lượt xuống đứng cạnh dòng phụ nên ở máy 360 dòng phụ cũng bị cắt. Hai dòng không đủ chỗ cho cả ba, phải rút tên mới hết.
-  const unexpected = rows.filter((r) => ![LONG_SHOP, SUBSCRIBE].some((name) => r.text.includes(name))).flatMap((r) => r.cut).filter((text) => !MAY_CUT.includes(text));
+  // LONG_SHOP và SUBSCRIBE: tên chiếm hết dòng đầu, số lượt xuống đứng cạnh dòng phụ nên dòng phụ có thể hết chỗ (SUBSCRIBE: chỉ ở máy 360). Phải rút tên mới hết.
+  const narrow = page.viewportSize()!.width <= 360;
+  const hintMayCut = (row: string, text: string) => row.includes(LONG_SHOP) || (narrow && row.includes(SUBSCRIBE) && text === 'Theo dõi YouTube');
+  const unexpected = rows.flatMap((r) => r.cut.filter((text) => !MAY_CUT.includes(text) && !hintMayCut(r.text, text)));
   expect(unexpected, `${region}: tên hoặc dòng phụ bị cắt`).toEqual([]);
   return rows.flatMap((r) => r.cut);
 }

@@ -86,7 +86,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   const press = useRef<{ x: number; y: number; selecting: boolean } | null>(null);
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
-    <span data-testid="voucher-code" className={tapCard ? 'tubu-copy-text' : undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
+    <span data-testid="voucher-code" data-copy-text={tapCard || undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
       {v.code}
     </span>
   );
@@ -189,7 +189,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   // lúc nhấn thì cú bấm chỉ để bỏ chọn. Phiếu không co khi nhấn như thẻ khác: chữ xê dịch dưới con trỏ thì Chrome không cho kéo chọn. Bàn phím và trình đọc màn hình dùng nút thật.
   const onCardClick = (e: MouseEvent<HTMLDivElement>) => {
     const p = press.current;
-    if ((e.target as Element).closest('button, .tubu-copy-text') || (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8)) return;
+    if ((e.target as Element).closest('button, [data-copy-text]') || (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8)) return;
     if (p?.selecting) window.getSelection()?.removeAllRanges();
     else if (!blocked && !hasSelection()) primary?.onClick();
   };
@@ -222,7 +222,6 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
         background: blocked ? 'var(--color-action-primary-bg-disabled)' : 'var(--color-action-primary-bg)',
         color: blocked ? 'var(--color-text-secondary)' : 'var(--color-action-primary-fg)',
         marginRight: variant === 'ticket' ? 10 : 0,
-        ...(tapCard ? { userSelect: 'none', WebkitUserSelect: 'none' } : null),
       }}
     >
       {primary.label}
