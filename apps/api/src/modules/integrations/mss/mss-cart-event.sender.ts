@@ -17,6 +17,7 @@ import {
   MSS_CART_PURGE_BATCH,
   MSS_CART_RECOVERY_WINDOW_MS,
   MSS_CART_SEND_BATCH,
+  MSS_CART_SINCE_KEY,
   mssCartResultOf,
   type MssCartStatus,
 } from './mss-cart-event-types';
@@ -102,10 +103,13 @@ export class MssCartEventSender {
     stats.expired = await this.expireStale(now);
     stats.purged = await this.purge(now);
     if (!(await this.health.assertCapability('cartAbandonedZalo'))) return stats;
+    const since = await this.startedAt(now);
+    if (!since) return stats;
     stats.recovered = await this.detectRecoveries(now);
     const rows = await this.claim(now);
     for (let i = 0; i < rows.length; i++) {
-      const outcome = await this.deliver(rows[i]!, now);
+      const row = rows[i]!;
+      const outcome = row.type === 'cart.abandoned' && row.cartUpdatedAt < since ? await this.finish(row, 'SKIPPED', 'before_start') : await this.deliver(row, now);
       if (outcome === 'back_off') {
         stats.retried++;
         await this.release(rows.slice(i + 1));
@@ -119,6 +123,24 @@ export class MssCartEventSender {
       else if (outcome === 'EXPIRED') stats.expired++;
     }
     return stats;
+  }
+
+  /** Mốc MSS_CART_SINCE_KEY; chưa có thì ghi `now` (một lần, hai máy chạy chồng cùng nhận một mốc). Giá trị hỏng: null, lượt này không gửi gì. */
+  private async startedAt(now: Date): Promise<Date | null> {
+    const read = () => this.prisma.systemConfig.findUnique({ where: { key: MSS_CART_SINCE_KEY }, select: { value: true } });
+    let saved = await read();
+    if (!saved) {
+      await this.prisma.systemConfig.createMany({
+        data: [{ key: MSS_CART_SINCE_KEY, value: now.toISOString(), category: 'mss', description: 'Giỏ bỏ trước mốc này không được nhắc qua Zalo. Hệ thống tự ghi, không sửa tay.' }],
+        skipDuplicates: true,
+      });
+      saved = await read();
+    }
+    const at = typeof saved?.value === 'string' ? new Date(saved.value) : null;
+    if (at && !Number.isNaN(at.getTime())) return at;
+    noteCronError(`${MSS_CART_SINCE_KEY} không phải mốc giờ, dừng gửi nhắc giỏ`);
+    this.logger.error(`${MSS_CART_SINCE_KEY} không phải mốc giờ, dừng gửi nhắc giỏ`);
+    return null;
   }
 
   /** Dòng chờ (hoặc bị bỏ dở quá 2 phút) đã quá hạn gửi: EXPIRED. Chạy cả khi cờ tắt. */
@@ -209,6 +231,8 @@ export class MssCartEventSender {
         eventId: row.eventId,
         idempotencyKey: row.eventId,
         op: 'POST /cart-events',
+        // MSS trả 401 cho chữ ký v1 ở route này, và 401 là REJECTED (không gửi lại): khách mất lần nhắc.
+        bound: true,
       });
       return this.finish(row, 'ACCEPTED', mssCartResultOf(res.data?.reason), { resultStatus: mssCartResultOf(res.data?.status), lastHttpStatus: res.status });
     } catch (err) {

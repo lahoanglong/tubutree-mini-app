@@ -35,9 +35,17 @@ const row = (over: Partial<MssCartClaimedRow> = {}): MssCartClaimedRow => ({
   ...over,
 });
 
-function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; user?: unknown; claimed?: MssCartClaimedRow[]; pendingDeletion?: boolean } = {}) {
+function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; user?: unknown; claimed?: MssCartClaimedRow[]; pendingDeletion?: boolean; since?: string | null } = {}) {
   const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }));
+  let since = opts.since === undefined ? '2026-11-01T00:00:00.000Z' : opts.since;
   const prisma = {
+    systemConfig: {
+      findUnique: jest.fn(async () => (since === null ? null : { value: since })),
+      createMany: jest.fn(async (args: { data: { value: string }[] }) => {
+        since ??= args.data[0]!.value;
+        return { count: 1 };
+      }),
+    },
     mssCartEvent: { updateMany, createMany: jest.fn(async () => ({ count: 0 })) },
     $executeRaw: jest.fn(async () => 0),
     $queryRaw: jest.fn(async () => [] as unknown[]),
@@ -69,7 +77,7 @@ describe('MssCartEventSender.deliver: ánh xạ phản hồi MSS', () => {
     const { sender, request, lastData } = setup();
     request.mockResolvedValue({ status: 202, data: { event_id: 'x', status: 'queued', duplicate: false } });
     await expect(sender.deliver(row(), NOW)).resolves.toBe('ACCEPTED');
-    expect(request).toHaveBeenCalledWith('POST', '/cart-events', { body: BODY, eventId: row().eventId, idempotencyKey: row().eventId, op: 'POST /cart-events' });
+    expect(request).toHaveBeenCalledWith('POST', '/cart-events', { body: BODY, eventId: row().eventId, idempotencyKey: row().eventId, op: 'POST /cart-events', bound: true });
     expect(lastData()).toMatchObject({ status: 'ACCEPTED', resultStatus: 'queued', resultReason: null, lastHttpStatus: 202 });
   });
 
@@ -231,6 +239,27 @@ describe('MssCartEventSender.runOnce', () => {
       where: { id: { in: ['r2', 'r3'] }, status: 'SENDING' },
       data: { status: 'PENDING', claimedAt: null, attempts: { decrement: 1 } },
     });
+  });
+
+  it('giỏ bỏ trước mốc bắt đầu: SKIPPED before_start, không gọi MSS; cart.recovered cũ vẫn gửi (chỉ để huỷ)', async () => {
+    const old = row({ id: 'r1' });
+    const { sender, request, lastData } = setup({ claimed: [old, row({ id: 'r2', type: 'cart.recovered' })], since: new Date(old.cartUpdatedAt.getTime() + 1).toISOString() });
+    request.mockResolvedValue({ status: 200, data: { status: 'nothing_open' } });
+    await expect(sender.runOnce(NOW)).resolves.toMatchObject({ skipped: 1, accepted: 1 });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(lastData('r1')).toMatchObject({ status: 'SKIPPED', resultReason: 'before_start' });
+  });
+
+  it('lượt đầu chưa có mốc: ghi mốc bằng giờ của lượt, không đè mốc đã có', async () => {
+    const { sender, prisma } = setup({ since: null });
+    await sender.runOnce(NOW);
+    expect(prisma.systemConfig.createMany).toHaveBeenCalledWith({ data: [expect.objectContaining({ key: 'mss.cart_zalo_since', value: NOW.toISOString() })], skipDuplicates: true });
+  });
+
+  it('mốc bị sửa hỏng: không nhận dòng nào', async () => {
+    const { sender, request } = setup({ claimed: [row()], since: 'hôm qua' });
+    await sender.runOnce(NOW);
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('đếm kết quả từng dòng', async () => {

@@ -6,7 +6,7 @@ import { MssClient } from '../../src/modules/integrations/mss/mss.client';
 import type { MssHealthService } from '../../src/modules/integrations/mss/mss-health.service';
 import { MssCartEventRecorder } from '../../src/modules/integrations/mss/mss-cart-event.recorder';
 import { MssCartEventSender } from '../../src/modules/integrations/mss/mss-cart-event.sender';
-import { MSS_CART_SEND_BATCH } from '../../src/modules/integrations/mss/mss-cart-event-types';
+import { MSS_CART_SEND_BATCH, MSS_CART_SINCE_KEY } from '../../src/modules/integrations/mss/mss-cart-event-types';
 import { AccountDeletionService } from '../../src/modules/users/account-deletion.service';
 import { UsersService } from '../../src/modules/users/users.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -46,6 +46,8 @@ describe('MSS cart events (real Postgres)', () => {
   const fetchFake = jest.fn(async (url: string, init: RequestInit) => {
     calls.push({ url, body: String(init.body ?? '') });
     if (reply.delayMs) await new Promise((res) => setTimeout(res, reply.delayMs));
+    // MSS đòi chữ ký v2 ở /cart-events: v1 bị trả 401 trước khi đọc thân.
+    if (!(init.headers as Record<string, string>)['X-Tubu-Signature']?.startsWith('v2=')) return new Response('{"error":"unauthorized"}', { status: 401 });
     return new Response(reply.body === undefined ? '' : JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } });
   });
 
@@ -95,7 +97,9 @@ describe('MSS cart events (real Postgres)', () => {
     sender = new MssCartEventSender(prisma, client, health);
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const value = new Date(Date.now() - 60 * DAY).toISOString();
+    await prisma.systemConfig.upsert({ where: { key: MSS_CART_SINCE_KEY }, create: { key: MSS_CART_SINCE_KEY, value, category: 'mss' }, update: { value } });
     reply = { status: 202, body: { status: 'queued' } };
     calls.length = 0;
     fetchFake.mockClear();
@@ -226,6 +230,8 @@ describe('MSS cart events (real Postgres)', () => {
     const sending = await prisma.mssCartEvent.count({ where: { userId: u.id, status: 'SENDING' } });
     expect(sending).toBe(MSS_CART_SEND_BATCH);
     expect(await prisma.mssCartEvent.count({ where: { userId: u.id, status: 'PENDING' } })).toBe(total - MSS_CART_SEND_BATCH);
+    // Để lại thì các dòng này chiếm hết lô của lượt gửi ở ca sau.
+    await prisma.mssCartEvent.deleteMany({ where: { userId: u.id } });
   });
 
   it('hai lượt gửi chồng nhau: SKIP LOCKED, đúng MỘT POST /cart-events, dòng ACCEPTED với kết quả MSS', async () => {
@@ -239,6 +245,55 @@ describe('MSS cart events (real Postgres)', () => {
     expect(calls.find((x) => x.body.includes(row!.cartRef))!.url).toBe('https://mss.example.test/api/ext/tubu/v1/cart-events');
     const after = await prisma.mssCartEvent.findUniqueOrThrow({ where: { id: row!.id } });
     expect(after).toMatchObject({ status: 'ACCEPTED', resultStatus: 'queued', attempts: 1 });
+  });
+
+  it('lượt gửi đầu sau khi lên bản tự đặt mốc: giỏ bỏ trước đó (PENDING, SENDING bỏ dở, hay nhắc sau mốc) không bao giờ được gửi; giỏ mới thì gửi', async () => {
+    await prisma.systemConfig.deleteMany({ where: { key: MSS_CART_SINCE_KEY } });
+    const [pending, stuck, late, fresh] = [await abandonedCart(), await abandonedCart(), await abandonedCart(), await abandonedCart()];
+    expect(await remind(pending)).toBe('recorded');
+    expect(await remind(stuck)).toBe('recorded');
+    await prisma.mssCartEvent.updateMany({ where: { userId: stuck.user.id }, data: { status: 'SENDING', claimedAt: new Date(Date.now() - 10 * 60_000), attempts: 1 } });
+
+    const start = new Date();
+    await Promise.all([sender.runOnce(start), sender.runOnce(start)]);
+    const saved = await prisma.systemConfig.findUniqueOrThrow({ where: { key: MSS_CART_SINCE_KEY } });
+    expect(saved.value).toBe(start.toISOString());
+
+    // Job nhắc chạy sau khi lên bản cho giỏ đã bỏ từ trước.
+    expect(await remind(late)).toBe('recorded');
+    const later = new Date(start.getTime() + 4 * HOUR);
+    expect(await remind({ ...fresh, abandonedAt: new Date(start.getTime() + 60_000) }, later)).toBe('recorded');
+    await sender.runOnce(later);
+    expect((await prisma.systemConfig.findUniqueOrThrow({ where: { key: MSS_CART_SINCE_KEY } })).value).toBe(start.toISOString());
+
+    for (const c of [pending, stuck, late]) {
+      const [row] = await rowsOf(c.user.id);
+      expect(row).toMatchObject({ status: 'SKIPPED', resultReason: 'before_start' });
+      expect(postsFor(row!.cartRef)).toHaveLength(0);
+    }
+    const [sent] = await rowsOf(fresh.user.id);
+    expect(sent).toMatchObject({ status: 'ACCEPTED', lastHttpStatus: 202 });
+    expect(postsFor(sent!.cartRef)).toHaveLength(1);
+  });
+
+  it('dòng đã bị MSS từ chối 401 không được gửi bù, kể cả còn hạn; lần bỏ giỏ mới của khách vẫn gửi', async () => {
+    const c = await abandonedCart();
+    expect(await remind(c)).toBe('recorded');
+    const [old] = await rowsOf(c.user.id);
+    await prisma.mssCartEvent.update({ where: { id: old!.id }, data: { status: 'REJECTED', resultReason: 'unauthorized', lastHttpStatus: 401, attempts: 1 } });
+    await sender.runOnce(new Date());
+    // Cùng lần bỏ giỏ thì không ghi thêm dòng nào.
+    expect(await remind(c)).toBe('duplicate');
+    await sender.runOnce(new Date(Date.now() + HOUR));
+    expect(postsFor(old!.cartRef)).toHaveLength(0);
+    expect(await prisma.mssCartEvent.findUniqueOrThrow({ where: { id: old!.id } })).toMatchObject({ status: 'REJECTED', lastHttpStatus: 401, attempts: 1 });
+
+    const again = { ...c, abandonedAt: new Date(c.abandonedAt.getTime() + HOUR) };
+    expect(await remind(again)).toBe('recorded');
+    await sender.runOnce(new Date());
+    const fresh = (await rowsOf(c.user.id)).find((r) => r.id !== old!.id)!;
+    expect(postsFor(fresh.cartRef)).toHaveLength(1);
+    expect(fresh).toMatchObject({ status: 'ACCEPTED', lastHttpStatus: 202 });
   });
 
   it('khách sửa giỏ sau lần nhắc: kiểm lại trước khi gửi, SKIPPED cart_changed, không POST', async () => {
