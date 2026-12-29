@@ -127,6 +127,7 @@ const PUBLIC_ROUTES = [
   'POST /b2b-gifting/inquiries',
   'POST /bundles/ai-gift-combo',
   'POST /cart-shares',
+  'POST /checkout/guest/cancel',
   'POST /checkout/guest/lookup',
   'POST /checkout/guest/orders',
   'POST /checkout/guest/orders/:code/reviews',

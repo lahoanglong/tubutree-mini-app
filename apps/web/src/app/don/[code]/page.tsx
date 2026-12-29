@@ -11,6 +11,7 @@ import { BANK_DEADLINE_EXPIRED, BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, COD_SWIT
 import { orderDeliveryEtaLabel } from '@tubutree/app-core/shipping-eta';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CodSwitchAction } from '@/components/orders/cod-switch-action';
+import { GuestCancelAction } from '@/components/orders/guest-cancel-action';
 import { GuestReorderNoteBox } from '@/components/orders/guest-reorder-note';
 import { OrderTimelineTracker } from '@/components/orders/order-timeline-tracker';
 import { DesktopLines, MobileItems, NO_LINE_FIX, Row, type CheckoutLineView } from '@/components/checkout/checkout-lines';
@@ -187,6 +188,16 @@ export default function GuestOrderPage() {
               {COD_SWITCH_DONE}
             </p>
           )}
+          <GuestCancelAction
+            code={o.code}
+            available={o.cancellable === true}
+            awaitingTransfer={awaitingTransfer}
+            onCancelled={(order) => {
+              qc.setQueryData(['guest-order', code, key], order);
+              void qc.invalidateQueries({ queryKey: ['bank-qr', o.code] });
+            }}
+            onStale={() => void q.refetch()}
+          />
           {canReorder && <GuestReorderButton code={o.code} trackingKey={key} quick={o.quickReorder === true} />}
         </section>
 

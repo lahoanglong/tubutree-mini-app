@@ -22,6 +22,7 @@ import { NO_HTML } from '../../../users/dto/address.dto';
 import { MAX_ITEM_QUANTITY } from '../../../cart/dto/cart.dto';
 import { toLocalPhone } from '../../../../common/phone';
 import { FlowerOrderDto } from '../../dto/checkout.dto';
+import { CANCEL_REASON_CODES, type CancelReasonCode } from '../../../orders/cancel-reasons';
 
 /** Số di động Việt Nam dạng 0xxxxxxxxx (đầu 03, 05, 07, 08, 09): web chuẩn hoá +84, dấu cách trước khi gửi. */
 export const GUEST_MOBILE_RE = /^0[35789]\d{8}$/;
@@ -124,4 +125,10 @@ export class GuestLookupDto {
   @IsString()
   @Matches(GUEST_MOBILE_RE, MOBILE_MSG)
   phone!: string;
+}
+
+/** Khách tự huỷ đơn: đủ mã đơn và SĐT như tra cứu (đường dẫn theo dõi một mình không đủ, khách hay chuyển nó cho người khác) và lý do chọn sẵn. */
+export class GuestCancelDto extends GuestLookupDto {
+  @IsIn(CANCEL_REASON_CODES) cancelReasonCode!: CancelReasonCode;
+  @IsOptional() @Trim() @IsString() @MaxLength(200) cancelReasonText?: string;
 }

@@ -21,6 +21,7 @@ import { customerCancelReason } from './customer-cancel-reason';
 import { parseRefundDestination, type RefundDestinationInput } from './refund-destination';
 import { announceBankRefund, announceDeletedAccountRefund, receivedRefundNote, refundReportedUnderpayment } from './refund-queue';
 import { codSwitchEligible } from './cod-switch';
+import { guestCancelRefusal } from './guest-cancel-rule';
 import { OrderCustomerEditService } from './order-customer-edit.service';
 import { orderCsatAsk, recordOrderCsat, type OrderCsatAnswer, type OrderCsatPlatform } from './order-csat';
 import { refundNote } from './order-returns.service';
@@ -627,12 +628,13 @@ export class OrdersService {
     }));
   }
 
-  async cancel(userId: string, code: string, refundInput: CancelOrderInput = {}) {
-    const order = await this.cancelOrder(userId, code, refundInput);
+  /** `opts.guest`: khách chưa đăng nhập huỷ bằng mã đơn + SĐT, thêm luật chặt hơn của `guestCancelBlock` (kiểm lại dưới khoá dòng đơn). */
+  async cancel(userId: string, code: string, refundInput: CancelOrderInput = {}, opts: { guest?: boolean } = {}) {
+    const order = await this.cancelOrder(userId, code, refundInput, opts);
     return { ...forBuyer(order), note: customerFacingNote(order), canCancel: customerCancelBlock(order, userId) === null, manualHandling: isManualHandling(order) };
   }
 
-  private async cancelOrder(userId: string, code: string, refundInput: CancelOrderInput) {
+  private async cancelOrder(userId: string, code: string, refundInput: CancelOrderInput, opts: { guest?: boolean }) {
     // Kiểm tra sớm trên ảnh chụp (thông báo thân thiện, không mở tx vô ích). Ảnh chụp này đọc NGOÀI tx
     // nên KHÔNG được dùng để quyết định ghi — tx bên dưới khoá dòng đơn rồi kiểm tra lại trên dữ liệu thật.
     const order = await this.detail(userId, code);
@@ -640,6 +642,7 @@ export class OrdersService {
     // bên dưới, không để assertCustomerCancellable báo "đã vào quy trình giao" cho một đơn vừa huỷ thành công.
     if (order.status === 'CANCELLED') return order;
     this.assertCustomerCancellable(order, userId);
+    if (opts.guest) await this.assertGuestCancellable(this.prisma, order);
     // D2: khách chọn nhận tiền hoàn về Ví (ngay) hay tài khoản ngân hàng (admin chuyển tay). Kiểm trước tx để báo lỗi
     // nhập liệu sớm; chỉ có tác dụng khi đơn thật sự đã thanh toán (guard PAID→REFUNDED trong reverseFinancials).
     const destination = parseRefundDestination(refundInput, order.paymentMethod);
@@ -669,6 +672,11 @@ export class OrdersService {
       const current = await tx.order.findUnique({ where: { id: order.id }, include: { items: true } });
       if (!current || current.status === 'CANCELLED') return false; // request khác đã huỷ trước → không hoàn lần 2
       this.assertCustomerCancellable(current, userId);
+      if (opts.guest) {
+        // Đơn vừa về tài khoản Zalo giữa hai lần đọc: từ đây chỉ chủ tài khoản được huỷ.
+        if (current.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
+        await this.assertGuestCancellable(tx, current);
+      }
       const res = await tx.order.updateMany({
         where: { id: current.id, status: current.status },
         data: { status: 'CANCELLED' },
@@ -780,6 +788,11 @@ export class OrdersService {
   /** Luật khách tự huỷ — dùng cả cho ảnh chụp (kiểm tra sớm) lẫn bản đọc lại trong tx (quyết định). */
   private assertCustomerCancellable(order: CustomerCancelFacts, actorId: string) {
     const blocked = customerCancelBlock(order, actorId);
+    if (blocked) throw new BadRequestException(blocked);
+  }
+
+  private async assertGuestCancellable(db: Parameters<typeof guestCancelRefusal>[0], order: Parameters<typeof guestCancelRefusal>[1]) {
+    const blocked = await guestCancelRefusal(db, order);
     if (blocked) throw new BadRequestException(blocked);
   }
 

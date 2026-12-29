@@ -1,3 +1,4 @@
+import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
 import { syncServerClock } from '@tubutree/app-core/server-clock';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { CodSwitchResultDTO, FlowerOrderInput, GiftTrialSummaryDTO, GuestOrderLookupDTO, GuestOrderReviewResultDTO, GuestOrderTrackDTO, GuestReorderDTO } from '@tubutree/shared-types';
@@ -199,6 +200,10 @@ export const guestReviewOrderItem = (code: string, key: string, body: { slug: st
 /** Tra đơn bằng mã đơn + SĐT đặt hàng (khách mất đường dẫn theo dõi). Sai mã hay sai SĐT: ApiError 404. */
 export const guestLookupOrder = (body: { orderCode: string; phone: string }) =>
   apiFetch<GuestOrderLookupDTO>('/checkout/guest/lookup', { method: 'POST', body, auth: false, cache: 'no-store' });
+
+/** Tự huỷ đơn chưa đóng gói, chưa trả tiền bằng mã đơn + SĐT đặt hàng; trả bản xem mới của đơn. Sai SĐT: ApiError 404 như tra cứu, chung trần thử. */
+export const guestCancelOrder = (body: { orderCode: string; phone: string } & CancelReasonBody) =>
+  apiFetch<GuestTrackedOrder>('/checkout/guest/cancel', { method: 'POST', body, auth: false, cache: 'no-store' });
 
 /** Đưa đơn vãng lai của trình duyệt này về tài khoản đang đăng nhập (cần phiên). */
 export const claimGuestOrdersRequest = (deviceId: string) =>

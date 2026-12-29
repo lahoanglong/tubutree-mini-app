@@ -160,8 +160,8 @@ describe('quét giới hạn tốc độ route công khai', () => {
     }
   });
 
-  it('tra đơn khách bằng SĐT: thêm trần theo SĐT 10 lần mỗi 15 phút dùng chung mọi IP', () => {
-    const lookup = pub.find((r) => key(r) === 'POST /checkout/guest/lookup')!;
+  it.each(['lookup', 'cancel'])('tra và huỷ đơn khách bằng SĐT (%s): thêm trần theo SĐT 10 lần mỗi 15 phút dùng chung mọi IP', (route) => {
+    const lookup = pub.find((r) => key(r) === `POST /checkout/guest/${route}`)!;
     expect(lookup.customThrottle).toEqual(expect.arrayContaining(['AuthThrottle', 'LookupThrottle']));
     expect(lookup.throttle.lookupPhone).toEqual({ limit: 10, ttl: 900_000 });
   });

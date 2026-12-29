@@ -215,6 +215,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dòng nhắc ẩn, Quà khách mới hiện lại như trước. Giỏ trong trình duyệt của khách giữ nguyên.',
   },
   {
+    key: 'web.guest_order_cancel_enabled',
+    group: 'checkout',
+    label: 'Khách chưa đăng nhập tự huỷ đơn',
+    description:
+      'Trang theo dõi đơn đặt không đăng nhập (/don): đơn chưa đóng gói và chưa có thanh toán nào có thêm nút "Huỷ đơn". Khách nhập đúng số điện thoại đặt hàng và chọn lý do thì đơn huỷ ngay: Pancake huỷ theo, hàng về kho, nhân viên nhận thông báo. Đơn đã đóng gói hay đã có tiền thì khách vẫn phải nhắn Tubu. Mini App không đổi.',
+    fallback: false,
+    onWarning: 'Ai biết cả mã đơn và số điện thoại đặt hàng đều huỷ được đơn chưa đóng gói. Kho nên xem thông báo "Khách huỷ đơn" trước khi gói.',
+    offWarning: 'Nút Huỷ đơn ẩn đi, khách lại phải nhắn Zalo hoặc gọi để huỷ. Đơn đã huỷ giữ nguyên.',
+  },
+  {
     key: 'web.guest_reorder_enabled',
     group: 'checkout',
     label: 'Đặt lại đơn cũ cho khách chưa đăng nhập, điền sẵn địa chỉ',
