@@ -12,9 +12,13 @@ const DEALER_PILLARS = [
 ] as const;
 
 const DEALER_STEPS = [
-  { step: '01', title: 'Đăng nhập tài khoản Tubu Tree' },
-  { step: '02', title: 'Gửi thông tin đơn vị kinh doanh' },
-  { step: '03', title: 'Duyệt nhanh & mở bảng giá sỉ' },
+  { step: '01', title: 'Đăng nhập tài khoản Tubu Tree', body: null },
+  {
+    step: '02',
+    title: 'Gửi thông tin đơn vị kinh doanh',
+    body: 'Điền tên Gian hàng hoặc doanh nghiệp, địa chỉ nhận hàng và ảnh CCCD hai mặt của người đại diện.',
+  },
+  { step: '03', title: 'Duyệt nhanh & mở bảng giá sỉ', body: null },
 ] as const;
 
 const LIST_CARD =
@@ -70,7 +74,10 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
               <span className="shrink-0 font-display text-xs font-semibold tracking-widest text-[var(--color-text-brand)]">
                 BƯỚC {s.step}
               </span>
-              <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>
+                {s.body ? <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">{s.body}</p> : null}
+              </div>
             </div>
           ))}
         </div>

@@ -958,8 +958,18 @@ describe('/dai-ly — màn khách gọn chữ', () => {
     expect(c.textContent).toContain('Chiết khấu sỉ theo bậc rõ ràng');
     expect(c.textContent).toContain('Gửi thông tin đơn vị kinh doanh');
     expect(c.textContent).not.toContain('Bảng giá sỉ minh bạch theo bậc');
-    expect(c.textContent).not.toContain('Điền tên Gian hàng');
     expect(c.textContent).not.toContain('Câu hỏi thường gặp');
+  });
+
+  it('chỉ bước gửi hồ sơ có câu mô tả: khách biết trước là cần ảnh CCCD hai mặt', async () => {
+    m.phase = 'guest';
+    const c = await mount();
+    const steps = Array.from(c.querySelector('[data-testid="dealer-steps"]')!.children);
+    expect(steps.map((row) => row.querySelector('p')?.textContent ?? null)).toEqual([
+      null,
+      'Điền tên Gian hàng hoặc doanh nghiệp, địa chỉ nhận hàng và ảnh CCCD hai mặt của người đại diện.',
+      null,
+    ]);
   });
 
   it('ba đặc quyền chung một thẻ, ba bước chung một thẻ, mỗi mục một hàng', async () => {
