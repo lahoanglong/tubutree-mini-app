@@ -6,15 +6,11 @@ import { solidPng } from './noise-png';
 
 const IMAGE_PNG = solidPng(150, 60, [47, 107, 79]);
 
-type Shot = { file: string; key: '/dealer' | '/brand/:slug' | '/s/:slug'; web: string; miniapp: string | null; guest?: boolean; click?: string };
+type Shot = { file: string; key: '/dealer' | '/brand/:slug' | '/s/:slug'; web: string; miniapp: string | null; guest?: boolean; click?: string; following?: boolean };
 export const SHOTS: Shot[] = [
   { file: 'dai-ly-khach', key: '/dealer', web: '/dai-ly', miniapp: null, guest: true },
-  { file: 'dai-ly-bang-gia', key: '/dealer', web: '/dai-ly', miniapp: '/dealer' },
-  { file: 'dai-ly-cong-no', key: '/dealer', web: '/dai-ly?tab=credit', miniapp: null },
   { file: 'thuong-hieu', key: '/brand/:slug', web: '/brand/visante', miniapp: '/brand/visante' },
-  { file: 'thuong-hieu-cau-chuyen', key: '/brand/:slug', web: '/brand/visante?tab=story', miniapp: '/brand/visante?tab=story' },
-  { file: 'thuong-hieu-chia-se', key: '/brand/:slug', web: '/brand/visante', miniapp: '/brand/visante', click: 'Chia sẻ' },
-  { file: 'gian-hang-ctv', key: '/s/:slug', web: '/s/ctv-pilot', miniapp: '/s/ctv-pilot' },
+  { file: 'thuong-hieu-dang-theo-doi', key: '/brand/:slug', web: '/brand/visante', miniapp: '/brand/visante', following: true },
 ];
 
 export async function shoot(page: Page, api: MockApi, shot: Shot, app: 'web' | 'miniapp'): Promise<void> {
@@ -30,6 +26,7 @@ export async function shoot(page: Page, api: MockApi, shot: Shot, app: 'web' | '
       origin: 'Khánh Hòa (Nha Trang)', isVerified: true, followerCount: 12, certifications: [], promotions: [], products: [], dealerRewards: [],
     });
   }
+  if (shot.following) api.get('/brand/:slug/follow-state', { following: true, followerCount: 13 });
   await page.route(
     (url) => url.pathname === '/api/img' || url.pathname.startsWith('/api/public-image/'),
     (route) => route.fulfill({ contentType: 'image/png', body: IMAGE_PNG }),
