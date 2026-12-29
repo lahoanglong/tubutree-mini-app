@@ -111,7 +111,7 @@ test('ci.yml: bảng thử đứng sau Dấu xanh đủ, vẫn chạy khi e2e đ
 });
 
 test('dòng có lỗi đã biết hay phần chưa kiểm thì ghi lý do cần người', () => {
-  for (const so of [30, 33, 35, 40, 44]) assert.ok(bang[so - 1].nguoi, `dòng ${so}`);
+  for (const so of [33, 35, 40, 44, 47]) assert.ok(bang[so - 1].nguoi, `dòng ${so}`);
   assert.ok(!bang[32].ca.some((k) => k.startsWith('admin-uat-r3')), 'ca bị bỏ qua trên GitHub không được ghi ở dòng 33');
 });
 

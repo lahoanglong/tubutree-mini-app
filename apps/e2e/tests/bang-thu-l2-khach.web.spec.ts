@@ -4,6 +4,7 @@ import { mockBuyer, seedSession } from './support/a11y-buyer';
 import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { placedOrderFor } from './support/checkout-mocks';
+import { MA_DAI } from './support/du-lieu-dai';
 import { mockWheel, wheelState } from './support/event-wheel-mocks';
 import { expect, makeOrder, makeUser, mockSession, publicConfig, reply, test, type MockApi } from './support/mock-api';
 import { noisePng } from './support/noise-png';
@@ -409,6 +410,30 @@ test.describe('vòng quay', () => {
     await expect(bag).toContainText('Còn 7 ngày để nhận');
     await expect(bag.locator(`img[src="${imageUrl}"]`)).toBeVisible();
     await expect(bag.getByRole('button', { name: 'Nhận quà ngay' })).toBeEnabled();
+  });
+
+  test('dòng 30: Quà của tôi hiện cả quà trúng ở vòng quay lẫn mã đã đổi, không tràn ngang; nhận quà thì mở giỏ', async ({ page, api }) => {
+    mockBuyer(api);
+    api.get('/event-wheel/gifts', { gifts: wheelState(0, 0).me.gifts });
+    api.post('/event-wheel/gifts/c1/cart', { ok: true });
+    api.get('/me/loyalty/rewards/mine', [
+      {
+        id: 'red-dai', giftId: 'reward-freeship', giftKind: 'VOUCHER', giftName: 'Miễn phí vận chuyển', pointsCost: 20_000, status: 'FULFILLED', code: null,
+        claimExpiresAt: null, claimPoint: null, fulfilledAt: null, cancelledAt: null, cancelReason: null, refundedPoints: null,
+        couponCode: MA_DAI, couponEndAt: '2099-12-31T05:00:00.000Z', couponUsed: false, createdAt: '2026-12-17T03:00:00.000Z',
+      },
+    ]);
+    await page.goto('/kho-qua/cua-toi');
+    const bag = page.getByRole('heading', { name: 'Túi quà của tôi' }).locator('..');
+    await expect(bag).toContainText('Ly tre Pineboo', { timeout: 60_000 });
+    await expect(bag).toContainText('Còn 7 ngày để nhận');
+    await expect(page.locator('[data-redemption]').getByText(MA_DAI)).toBeVisible();
+    await expect(page.getByText('Bạn chưa đổi quà nào')).toHaveCount(0);
+    await noSideScroll(page);
+    const taken = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
+    await bag.getByRole('button', { name: 'Nhận quà ngay' }).click();
+    expect((await taken).body).toMatchObject({ on: true });
+    await expect(page).toHaveURL(/\/gio-hang$/);
   });
 });
 
