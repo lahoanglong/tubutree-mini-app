@@ -447,6 +447,8 @@ sua() {
     sua_dich "$s" || { bao "LỖI: cửa chưa lấy được trang $s"; exit 1; }
     bao "cửa: $s -> $(dich_tep "$s")"
   done
+  # Tiến trình cũ còn nhận yêu cầu trên kết nối Apache giữ sẵn (keepalive_min_timeout) và gửi về đích cũ đã mất: chưa rút hết thì khách còn thấy 502.
+  cho_rut
 }
 
 kiem() {
