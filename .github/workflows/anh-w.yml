@@ -62,7 +62,7 @@ jobs:
         VITE_API_BASE_URL: https://api.tubutree.com/api
     - name: Chụp
       working-directory: ma
-      run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-w -g "tra đơn" --project="Web Customer" --no-deps --workers=2 --retries=1 --reporter=line
+      run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-w -g "tra đơn" --project="Web Customer" --no-deps --workers=1 --retries=1 --reporter=line
       env:
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
         E2E_WEB_PROD: '1'

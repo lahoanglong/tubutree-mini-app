@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, publicConfig, reply, test, type MockApi } from './support/mock-api';
 import { seedSession } from './support/a11y-buyer';
 import { baMon, moCuaHang } from './support/cua-hang-gia';
+import { setServerGuestCheckout } from './support/guest-checkout-flag';
 import { SETUPS } from './support/tour-setups';
 import { mockTourWorld, tourUser } from './support/tour-world';
 
@@ -46,11 +47,12 @@ for (const size of SIZES) {
       });
     }
 
-    test('tra đơn sai số', async ({ page, api }) => {
+    test('tra đơn sai số', async ({ page, api, request }) => {
+      expect(await setServerGuestCheckout(request, true)).toBe(true);
       world(api);
       api.get('/config/public', { ...publicConfig(), webGuestCartEnabled: true, webGuestCheckoutEnabled: true, loginZaloFirst: true });
       api.post('/checkout/guest/lookup', reply(404, { statusCode: 404, message: 'Không tìm thấy' }));
-      await page.goto('/don?ma=TUBU20261229001');
+      await page.goto('/don?ma=TUBU2026111800042');
       await page.getByTestId('guest-lookup-phone').fill('0900000009');
       await page.getByTestId('guest-lookup-submit').click();
       await expect(page.getByTestId('guest-lookup-error')).toBeVisible({ timeout: 20_000 });
