@@ -35,17 +35,16 @@ COD báo về qua **Notify URL**, không qua Callback URL. Để trống Notify 
 ## 4. Kiểm tra
 
 ```bash
-# a. Cổng bật chưa: cần {"enabled":true,"methods":["COD"]}
-curl -s https://api.tubutree.com/api/payments/zalo-checkout/config
-
-# b. Notify sống: body rỗng phải 400 (404/502 là sai URL hoặc api chết)
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.tubutree.com/api/webhooks/zalo-checkout/notify \
+# a. Cổng đã bật: thân rỗng phải 400. Trả "not configured" là API chưa nhận khoá; 404/502 là sai URL hoặc api chết
+curl -s -w '\n%{http_code}\n' -X POST https://api.tubutree.com/api/webhooks/zalo-checkout/notify \
   -H 'content-type: application/json' -d '{}'
 
-# c. Chữ ký sai phải bị từ chối: 401 (không được 200)
+# b. Chữ ký sai phải bị từ chối: 401 (không được 200)
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.tubutree.com/api/webhooks/zalo-checkout/notify \
   -H 'content-type: application/json' -d '{"data":{"appId":"x","orderId":"x","method":"COD"},"mac":"x"}'
 ```
+
+`GET /api/payments/zalo-checkout/config` cần đăng nhập, gọi trần luôn trả 401, nên không dùng để kiểm.
 
 Go-live check `env.zalo.checkout`: PASS là xong. WARN là chưa đặt khoá. FAIL là khoá quá ngắn hoặc thiếu `ZALO_MINIAPP_ID`.
 

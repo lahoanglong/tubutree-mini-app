@@ -1,35 +1,57 @@
-# Runbook gửi duyệt Zalo Mini App Pro (1 trang)
+# Các bước nộp lại Mini App Zalo
 
-Mục tiêu: trước khi bấm gửi duyệt, một lệnh nói rõ đã đủ chưa. Chủ sở hữu bấm gửi, không phải agent.
+Chữ, ảnh, quyền, rủi ro: [ho-so-gui-duyet.md](ho-so-gui-duyet.md). Chi tiết Checkout SDK và sự cố: [zalo-checkout-pro-activation.md](../runbooks/zalo-checkout-pro-activation.md). Làm đúng thứ tự. Bước ghi **Chủ** thì không ai làm thay được.
 
-## 1. Dựng bản phát hành và đo
-1. `pnpm install --frozen-lockfile`
-2. Build Mini App đúng cấu hình phát hành (API production): `VITE_API_BASE_URL=https://api.tubutree.com/api pnpm --filter @tubutree/miniapp build`
-3. `node scripts/zalo-review/check-pro-readiness.mjs` (hoặc `pnpm check:zalo-pro`)
-   - Dung lượng: tổng bản build ≤ trần dự án 2.442.240 B (2385 KiB), entry ≤ 312 KiB. Mốc 2,42 MB (2.420.000 B) của V44 chỉ được in kèm để so.
-   - Số byte lệch chục byte nếu URL API khác bản phát hành: luôn đo lại trên đúng SHA.
+## 1. Kiểm gói, không cần khoá
 
-## 2. Checkout SDK: bắt buộc cho mọi đơn có tiền
-Ngày 23/12 Zalo từ chối bản 46: "Mini App có phát sinh giao dịch thanh toán nhưng chưa tích hợp Checkout SDK", và yêu cầu cập nhật đủ trạng thái sau thanh toán, gồm thành công và thất bại. Từ đó Mini App chỉ nhận COD, khách chọn và xác nhận COD trong Checkout SDK. Không cần merchant ZaloPay. Chuyển khoản và Ví chỉ còn trên web. Đơn 0đ không mở SDK.
+Lượt "Gói nộp Zalo" trên GitHub phải xanh ở đúng SHA sắp lên: dựng gói phát hành, đo cỡ, chạy hai bộ kiểm, chụp ảnh. Chạy tay ở máy:
 
-Script kiểm tĩnh, không gọi mạng:
-- Mini App: `mini.sdk` (createOrder, PaymentDone, OpenApp, checkTransaction), `mini.sdk-one-place`, `mini.endpoints`, `mini.flow` (đặt xong đi tới `/zalo-payment/:code`), `mini.permissions` (khai `CheckoutSDK`), `mini.no-bypass` (đỏ khi còn lối tạo đơn hay thu tiền ngoài SDK).
-- Máy chủ: ký HMAC-SHA256, khoá `ZALO_CHECKOUT_PRIVATE_KEY` chỉ ở máy chủ; callback và notify kiểm chữ ký; `server.gate` và `server.bypass` (bản Mini App cũ cũng không tạo được đơn ngoài SDK); `cod.order-status` báo giao xong, huỷ, hoàn về Zalo.
+```bash
+VITE_API_BASE_URL=https://api.tubutree.com/api VITE_WEB_BASE_URL=https://tubutree.com pnpm --filter @tubutree/miniapp build
+node scripts/zalo-review/check-pro-readiness.mjs      # gọi luôn check-submission.mjs
+```
 
-Việc chủ làm trên trang quản lý của Zalo (script không kiểm được): bật phương thức COD, điền Notify URL. Từng bước ở `docs/runbooks/zalo-checkout-pro-activation.md`.
+Trần cỡ gói: tổng 2.442.240 B, tệp đầu 319.488 B.
 
-## 3. Hồ sơ
-- Script chạy luôn `check-submission.mjs` (quyền, pháp lý, xoá tài khoản, thanh toán).
-- Quyền, giấy ĐKKD, xác thực chủ sở hữu và KYB: chủ tự nộp trên console Zalo.
+## 2. Nhập khoá và khai Checkout
 
-## 4. Gửi
-1. Tất cả mục `ĐẠT`, thoát mã 0.
-2. API có khoá đã chạy trên PROD và `/api/payments/zalo-checkout/config` trả `{"enabled":true,"methods":["COD"]}`.
-3. Dựng gói ZMP bằng `scripts/ops/publish-zmp-release.sh` (đọc kỹ trước khi chạy), tải lên Testing, quét QR.
-4. Thử bốn ca trên máy thật: xác nhận COD; thoát SDK rồi mở lại từ chi tiết đơn; huỷ đơn đã xác nhận; đơn giao xong. Trang quản lý Checkout của Zalo phải ghi nhận giao dịch và trạng thái cuối.
-5. Chủ bấm gửi duyệt Live.
+Trên trang quản lý Mini App `2070857098114207963`, mục Thanh toán / Checkout SDK:
 
-## Gặp lỗi
-- `bundle.total` đỏ: cắt byte Mini trước (xem `scripts/release/mini-entry-baseline.json`), không nâng trần khi chưa có chủ duyệt.
-- `hmac.*` đỏ: ai đó đổi cách ký hoặc kiểm chữ ký ở `apps/api/src/modules/integrations/payment/`; đối chiếu spec cạnh tệp rồi sửa code, không sửa script.
-- `mini.no-bypass` hoặc `server.bypass` đỏ: có lối trả tiền không qua SDK; gỡ hoặc đóng lối đó, không sửa script. Gửi duyệt lúc này sẽ bị từ chối lần nữa.
+1. **Chủ** chấp nhận điều khoản nếu trang hỏi, bật COD, tắt mọi cách khác.
+2. **Chủ** điền Notify URL `https://api.tubutree.com/api/webhooks/zalo-checkout/notify` và Callback URL `https://api.tubutree.com/api/webhooks/zalo-checkout`.
+3. **Chủ** chép Private Key, chạy script nhập khoá Coordinator đưa rồi dán. Khoá không hiện, không gửi qua chat, có hiệu lực ở lần deploy kế tiếp.
+
+## 3. Lên bản (Coordinator, sau khi chủ đồng ý)
+
+1. Sao lưu DB, migration, API, rồi web. Thiếu khoá thì chưa lên API: Mini App sẽ không đặt được đơn có tiền.
+2. Chủ đọc xong thì nhập sáu chính sách đã sửa vào Cấu hình: `legal.thanh-toan`, `legal.dieu-khoan`, `legal.van-chuyen`, `legal.doi-tra`, `legal.dieu-kien-cung-cap`, `legal.bao-mat`.
+3. Kiểm cổng theo mục 4 của zalo-checkout-pro-activation.md. Go-live check `env.zalo.checkout` phải PASS.
+
+## 4. Đưa gói lên kênh Testing
+
+1. **Chủ** đăng nhập: `cd apps/miniapp && zmp login`, quét QR bằng Zalo của tài khoản quản lý.
+2. Coordinator chạy `bash scripts/ops/publish-zmp-release.sh --testing "<mô tả phiên bản>"`. Script kiểm API, dựng gói, đo cỡ rồi tải lên Testing, không bao giờ nộp duyệt.
+
+## 5. Thử bốn ca trên điện thoại, đủ mới nộp
+
+1. Đặt đơn nhỏ, chọn COD trong màn của Zalo: đơn sang "Đã xác nhận" sau vài giây, vẫn là chưa thanh toán.
+2. Đặt đơn khác, đóng màn của Zalo: đơn chờ xác nhận. Mở chi tiết đơn, bấm "Xác nhận đặt hàng", chọn COD.
+3. Huỷ đơn ở ca 1: trang quản lý Checkout hiện thất bại.
+4. Đơn ở ca 2 giao xong và đã thu tiền: trang quản lý hiện thành công.
+
+**Dừng, không nộp** nếu log API có "get-status chưa trả extradata" và đơn ca 1 không tự xác nhận. Báo người phụ trách mã.
+
+## 6. Nộp duyệt
+
+1. Coordinator dán mô tả, ảnh, lý do xin quyền và ghi chú cho người duyệt từ hồ sơ.
+2. **Chủ** đọc lại, chấp nhận điều khoản nếu trang hỏi, bấm gửi duyệt.
+
+## 7. Lùi bản
+
+Xử lý hết đơn COD đang chờ xác nhận TRƯỚC khi lùi API. API cũ không nhận báo từ Zalo và không tự huỷ loại đơn này, nên đơn sẽ kẹt.
+
+## Bộ kiểm báo đỏ
+
+- `bundle.total`: cắt byte Mini trước, không nâng trần khi chủ chưa duyệt.
+- `hmac.*`: có người đổi cách ký hoặc kiểm chữ ký ở `apps/api/src/modules/integrations/payment/`. Sửa mã theo spec, không sửa script.
+- `mini.no-bypass`, `server.bypass`: còn lối trả tiền ngoài SDK. Đóng lối đó, không sửa script. Nộp lúc này sẽ bị từ chối lần nữa.
