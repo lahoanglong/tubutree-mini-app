@@ -393,6 +393,25 @@ test('--testing khi zmp-api không gọi được: thoát 1 trước build, khô
   assert.doesNotMatch(r.stderr, /zmp login/);
 });
 
+test('bước build đặt cả API và web chính thức, để .env.production cũ trên máy không lọt tên miền cũ vào gói', async (t) => {
+  const health = await fakeServer(() => ({ body: {} }));
+  const dir = mkdtempSync(join(tmpdir(), 'zmp-build-env-'));
+  t.after(async () => {
+    await health.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const log = join(dir, 'build-env.txt');
+  // pnpm giả: ba bước đầu qua, bước build ghi biến rồi thoát 9 để script dừng ở đó.
+  writeFileSync(
+    join(dir, 'pnpm'),
+    `#!/bin/bash\n[ "$2 $3" = "@tubutree/miniapp build" ] || exit 0\nprintf '%s\\n%s\\n' "$VITE_API_BASE_URL" "$VITE_WEB_BASE_URL" > "${log}"\nexit 9\n`,
+  );
+  chmodSync(join(dir, 'pnpm'), 0o755);
+  const r = await run([SCRIPT], cleanEnv({ NODE22_BIN: dir, API_HEALTH_URL: `${health.base}api/health`, VITE_WEB_BASE_URL: 'https://app.tubutree.com' }));
+  assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`);
+  assert.equal(readFileSync(log, 'utf8'), 'https://api.tubutree.com/api\nhttps://tubutree.com\n');
+});
+
 test('chế độ chỉ kiểm (không --testing) mà zmp-api không gọi được: báo chưa xác nhận, thoát 3 chứ không 1', async (t) => {
   const fx = fixture();
   const dead = await fakeServer(() => ({ body: {} }));
