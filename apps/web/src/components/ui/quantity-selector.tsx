@@ -13,7 +13,7 @@ interface QuantitySelectorProps {
   disabled?: boolean;
   /** Cho gõ số trực tiếp vào ô giữa thay vì chỉ bấm − và +. */
   editable?: boolean;
-  /** Nút cộng nhanh (+5, +10...) đặt dưới bộ đếm; cộng dồn rồi kẹp vào max. */
+  /** Nút cộng nhanh (+5, +10...) đứng cạnh bộ đếm, hẹp thì xuống hàng; cộng dồn rồi kẹp vào max. */
   quickSteps?: readonly number[];
   /** Tên món: bộ chọn lặp theo danh sách thì tên nút phải khác nhau ("Giảm số lượng Sữa tắm"), không thì trình đọc màn hình đọc chục nút "Giảm số lượng" y hệt. */
   itemLabel?: string;

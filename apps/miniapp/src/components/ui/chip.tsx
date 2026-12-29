@@ -59,7 +59,7 @@ export function Chip({
         alignItems: 'center',
         gap: 4,
         background: selected ? (tone ? 'var(--color-action-secondary-bg)' : 'var(--color-action-primary-bg)') : size === 'md' ? 'var(--color-bg-surface)' : 'var(--color-bg-chip)',
-        boxShadow: selected && tone ? 'inset 0 0 0 1px var(--color-action-secondary-border)' : !selected && size === 'md' ? 'inset 0 0 0 1px var(--color-border-subtle)' : undefined,
+        boxShadow: selected && tone ? 'inset 0 0 0 1px var(--color-border-selected)' : !selected && size === 'md' ? 'inset 0 0 0 1px var(--color-border-subtle)' : undefined,
         color: selected ? (tone ? 'var(--color-action-secondary-fg)' : 'var(--color-action-primary-fg)') : 'var(--color-text-secondary)',
         fontWeight: 600,
         fontSize: 'var(--type-body-sm-size)',
@@ -75,7 +75,7 @@ export function Chip({
         ...style,
       }}
     >
-      {IconCmp && <Icon icon={IconCmp} size="sm" tone={selected && !tone ? 'inverse' : 'muted'} />}
+      {IconCmp && <Icon icon={IconCmp} size="sm" tone={selected ? (tone ? 'brand' : 'inverse') : 'muted'} />}
       {children}
       {typeof count === 'number' && <span style={{ fontWeight: 500 }}>({count})</span>}
     </button>
