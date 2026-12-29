@@ -739,7 +739,7 @@ describe('StorefrontService items', () => {
     await expect(new StorefrontService(combo, config, affiliate).addItem('u1', 'c1', { productId: 'p9' })).rejects.toMatchObject({
       response: {
         code: 'PARTNER_GOODS_NOT_ELIGIBLE',
-        message: 'Sản phẩm "Mật ong rừng" là hàng của gian hàng đối tác, không thêm vào combo được. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.',
+        message: 'Sản phẩm "Mật ong rừng" là hàng của nhà cung cấp, không thêm vào combo được. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.',
       },
     });
     expect(combo.storefrontItem.create).not.toHaveBeenCalled();

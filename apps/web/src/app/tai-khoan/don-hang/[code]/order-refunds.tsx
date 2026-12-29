@@ -174,12 +174,12 @@ function ChooseDestination({
     mutationFn: (choice: RefundMethodChoice) => chooseRefundDestination(refund.id, destinationBody(choice, bank)),
     onSuccess: (_data, choice) => {
       void qc.invalidateQueries({ queryKey: ['my-refunds', refund.orderId] });
-      // Chỉ Ví Tubu đổi số dư; chuyển khoản chỉ ghi tài khoản để Tubu chuyển trong 1-3 ngày làm việc.
+      // Chỉ Ví Tubu đổi số dư; chuyển khoản chỉ ghi tài khoản để Tubu chuyển trong 7 ngày làm việc.
       if (choice === 'WALLET') invalidateBalances(qc);
       onSaved(
         choice === 'WALLET'
           ? `Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.`
-          : 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 1-3 ngày làm việc.',
+          : `Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc${refund.kind === 'RETURN' ? ' kể từ khi nhận lại và kiểm tra hàng' : ''}.`,
       );
     },
     // Khoản hoàn đã khác thẻ: tải lại để thẻ và nút theo số thật, khoá giữ tới lúc đó (có hạn). Ví cũng tải lại vì bên thắng có thể vừa cộng tiền vào Ví.
@@ -227,6 +227,7 @@ function ChooseDestination({
         onBank={setBank}
         bankError={touched ? bankError : null}
         amountLabel={formatVnd(refund.amount)}
+        isReturn={refund.kind === 'RETURN'}
       />
       {error && (
         <p role="alert" className={`mt-2 ${ui.error}`}>

@@ -511,7 +511,7 @@ export class OrdersService {
         where: { id: storefrontId },
         select: { title: true, warehousePhone: true },
       });
-      return { kind: 'MERCHANT' as const, name: sf?.title ?? 'Gian hàng đối tác', phone: sf?.warehousePhone ?? null };
+      return { kind: 'MERCHANT' as const, name: sf?.title ?? 'Nhà cung cấp', phone: sf?.warehousePhone ?? null };
     };
     const fulfilment = await nameOf(order.fulfiller, order.fulfillerStorefrontId);
     const parcel = parcelOfShippingAddress(order.shippingAddress);
@@ -537,7 +537,7 @@ export class OrdersService {
         code: r.code,
         status: r.status,
         total: r.total,
-        fulfillerName: r.fulfiller === 'MERCHANT' ? (r.fulfillerStorefront?.title ?? 'Gian hàng đối tác') : 'Tubu Tree',
+        fulfillerName: r.fulfiller === 'MERCHANT' ? (r.fulfillerStorefront?.title ?? 'Nhà cung cấp') : 'Tubu Tree',
         parcel: parcelOfShippingAddress(r.shippingAddress),
       })),
     };

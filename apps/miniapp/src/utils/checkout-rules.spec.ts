@@ -315,7 +315,7 @@ describe('pointsUseLabel / pointsEarnLabel (C-080)', () => {
   });
 });
 
-const PARTNER_NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+const PARTNER_NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';
 
 describe('pointsCapState (Q8 S7, R4-BUYER-2)', () => {
   it('voucher đã dùng một phần trần giảm gộp: câu của máy chủ thay câu chung; trần 0 thì tắt ô kèm câu đó', () => {

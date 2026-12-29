@@ -45,7 +45,7 @@ afterEach(() => {
   calls.used = 20;
 });
 
-const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';
 
 // Hàng Điểm Xanh một dòng (w47-01): câu "Dùng N Điểm Xanh (-Xđ)" + nút ⓘ + công tắc; lưu ý (trần, đối tác, quy đổi, đang giữ, đơn sàn) nằm trong tấm ⓘ.
 const row = (r: Rendered) => r.container.querySelector<HTMLElement>('[data-testid="checkout-points"]')!;

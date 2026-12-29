@@ -18,7 +18,7 @@ const CUSTOMER_PLAIN = 'Bạn đã huỷ đơn này';
 const SYSTEM_EXPIRED = 'Đơn tự huỷ vì quá hạn thanh toán';
 const GENERIC = 'Đơn đã được huỷ';
 const TUBU_FIXED = `Tubu Tree đã huỷ đơn này. ${CONTACT}`;
-const MERCHANT_FIXED = `Gian hàng đã huỷ đơn này. ${CONTACT}`;
+const MERCHANT_FIXED = `Nhà cung cấp đã huỷ đơn này. ${CONTACT}`;
 /** Ghi chú cron pending-payment-expiry: "Tự huỷ: quá N giờ chưa thanh toán[ — đã mở lệnh <cổng>: đối chiếu ...]"; phần sau dấu gạch là gợi ý nội bộ. */
 const SYSTEM_EXPIRY_NOTE = /^Tự huỷ: quá [\d.,]+ giờ chưa thanh toán/;
 /** Chữ của chính khách (tối đa 200 ký tự ở DTO) và lý do admin/gian hàng (tối đa 500) đã được gửi cho khách; cắt thêm để không trả chuỗi dài bất thường. */
@@ -66,7 +66,7 @@ export function customerCancelReason(history: readonly CancelHistoryRow[]): stri
       return withReason('Tubu Tree đã huỷ đơn này.', sentReason(note, ADMIN_ORDER_NOTE_PREFIX));
     case 'MERCHANT': {
       const reason = note === null ? null : maskThenCap(trimInvisible(note).replace(/[.\s]+$/, ''), REASON_MAX);
-      return reason ? `Gian hàng đã huỷ đơn này. Lý do: ${reason}` : MERCHANT_FIXED;
+      return reason ? `Nhà cung cấp đã huỷ đơn này. Lý do: ${reason}` : MERCHANT_FIXED;
     }
     case 'PANCAKE':
       return TUBU_FIXED;

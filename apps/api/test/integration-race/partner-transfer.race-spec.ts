@@ -413,11 +413,11 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
       expect(r.transfer[1]).toBe(r.transfer[0]);
     }
     const other = await reasons([khac]);
-    expect(other.transfer[0]).toContain('đối tác tự giao');
+    expect(other.transfer[0]).toContain('nhà cung cấp tự giao');
     expect(other.transfer[1]).toBe(other.transfer[0]);
     const only = await reasons([hoa], flower());
     expect(only.transfer).toEqual([null, null]);
-    expect(only.zalopay[0]).toContain('đối tác tự giao');
+    expect(only.zalopay[0]).toContain('nhà cung cấp tự giao');
     expect(only.zalopay[1]).toBe(only.zalopay[0]);
   });
 
@@ -428,7 +428,7 @@ describe('Chuyển khoản trước cho đơn hoa (real Postgres)', () => {
     await config.set(FLAG, on as never, 'it');
     await config.set(SLUGS, slugs as never, 'it');
     const hoa = await variation(450_000, store.id);
-    const old = 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
+    const old = 'Hàng do nhà cung cấp tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
     expect((await reasons([hoa], flower())).transfer).toEqual([old, old]);
     const b = await buyer([hoa]);
     const res = await checkout.placeOrder(b.userId, { addressId: b.addressId, paymentMethod: 'COD', flower: flower() } as never, `itpt-${randCode(16)}`);

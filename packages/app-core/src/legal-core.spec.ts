@@ -57,7 +57,7 @@ describe('legalSummary — bản tóm tắt Mini App khi chưa có nội dung đ
     expect(text).toContain('trong vòng 14 ngày kể từ khi đơn được giao thành công');
     expect(text).toContain('hư hỏng, đổ vỡ');
     expect(text).toContain('Tubu Tree chịu phí vận chuyển đổi trả');
-    expect(text).toContain('Ví Tubu hoặc tài khoản ngân hàng bạn chọn, trong 7 ngày làm việc');
+    expect(text).toContain('Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng bạn chọn trong 7 ngày làm việc');
     const deadline = /Thời hạn báo: [^\n]+/.exec(text)?.[0];
     expect(deadline).toBeTruthy();
     expect(defaultLegalContent('doi-tra', vars, DEFAULT_LEGAL_SUPPORT)).toContain(deadline!);

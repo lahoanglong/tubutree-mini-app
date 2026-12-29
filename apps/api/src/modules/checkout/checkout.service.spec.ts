@@ -2749,7 +2749,7 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
     );
     const err = await off.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).message).toBe('Gian hàng vừa thay đổi, bạn đặt lại nhé.');
+    expect((err as ConflictException).message).toBe('Nhà cung cấp vừa thay đổi, bạn đặt lại nhé.');
     expect(off.orderCreate).not.toHaveBeenCalled();
   });
 

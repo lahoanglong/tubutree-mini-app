@@ -133,7 +133,7 @@ describe('refundStatusText', () => {
   it('chờ chuyển (còn đổi sang Ví được) / đang chuyển (đã chốt) / đã chuyển kèm mã giao dịch / đã vào Ví', () => {
     expect(refundStatusText(r({ kind: 'CANCEL', bankName: 'VCB', bankAccountNo: '0071000123456' }))).toEqual({
       title: 'Hoàn tiền huỷ đơn: chờ Tubu chuyển khoản',
-      detail: 'Về VCB ••• 3456 trong 1-3 ngày làm việc, miễn phí. Bạn vẫn đổi sang Ví Tubu được tới khi Tubu bắt đầu chuyển.',
+      detail: 'Về VCB ••• 3456 trong 7 ngày làm việc, miễn phí. Bạn vẫn đổi sang Ví Tubu được tới khi Tubu bắt đầu chuyển.',
       tone: 'muted',
     });
     // R2-LIFECYCLE-2: Tubu đã bắt đầu chuyển thì nơi nhận chốt — nói rõ để khách không tìm nút đổi.
@@ -141,7 +141,7 @@ describe('refundStatusText', () => {
       refundStatusText(r({ kind: 'CANCEL', status: 'PROCESSING', canChooseDestination: false, bankName: 'VCB', bankAccountNo: '0071000123456' })),
     ).toEqual({
       title: 'Hoàn tiền huỷ đơn: Tubu đang chuyển khoản',
-      detail: 'Về VCB ••• 3456 trong 1-3 ngày làm việc, miễn phí. Nơi nhận đã chốt, không đổi được nữa.',
+      detail: 'Về VCB ••• 3456 trong 7 ngày làm việc, miễn phí. Nơi nhận đã chốt, không đổi được nữa.',
       tone: 'muted',
     });
     expect(
@@ -212,7 +212,7 @@ describe('returnStatusLabel / returnLinesText', () => {
     );
     expect(
       returnStatusLabel({ status: 'APPROVED', refundAmount: 89_000, refundMethod: 'BANK', bankName: 'VCB', bankAccountNo: '0071000123456' }),
-    ).toBe('Đổi/trả đã duyệt — Tubu chuyển khoản 89.000đ về VCB ••• 3456 (1-3 ngày làm việc)');
+    ).toBe('Đổi/trả đã duyệt — Tubu chuyển khoản 89.000đ về VCB ••• 3456 (7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng)');
     expect(returnStatusLabel({ status: 'APPROVED', refundAmount: null })).toBe('Đổi/trả đã duyệt — tiền hoàn vào Ví Tubu');
     expect(returnStatusLabel({ status: 'APPROVED', refundAmount: 0 })).toBe('Đổi/trả đã duyệt');
   });
@@ -222,7 +222,7 @@ describe('returnStatusLabel / returnLinesText', () => {
     const bank = { bankName: 'MB Bank', bankAccountNo: '0123453456' };
     expect(returnStatusLabel(ret, { method: 'WALLET', status: 'COMPLETED', ...bank })).toBe('Đổi/trả đã duyệt — đã hoàn 19.500đ vào Ví Tubu');
     expect(returnStatusLabel(ret, { method: 'MANUAL_TRANSFER', status: 'PROCESSING', ...bank })).toBe(
-      'Đổi/trả đã duyệt — Tubu chuyển khoản 19.500đ về MB Bank ••• 3456 (1-3 ngày làm việc)',
+      'Đổi/trả đã duyệt — Tubu chuyển khoản 19.500đ về MB Bank ••• 3456 (7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng)',
     );
     expect(returnStatusLabel(ret, { method: 'MANUAL_TRANSFER', status: 'COMPLETED', ...bank })).toBe(
       'Đổi/trả đã duyệt — Tubu đã chuyển khoản 19.500đ về MB Bank ••• 3456',

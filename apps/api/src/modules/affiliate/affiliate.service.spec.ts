@@ -966,7 +966,7 @@ describe('AffiliateService.placeOrderForCustomer (CTV lên đơn hộ — MONEY-
       findMany.mockReset();
       findMany.mockResolvedValueOnce(GRANOLA).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'v1' }]);
       await expect(svc.quoteOrderForCustomer('ctv', { items: [{ variationId: 'v1', quantity: 1 }] })).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'NOT_TUBU_FULFILLED', message: expect.stringContaining('do gian hàng đối tác tự giao') }),
+        response: expect.objectContaining({ code: 'NOT_TUBU_FULFILLED', message: expect.stringContaining('do nhà cung cấp tự giao') }),
       });
     });
 

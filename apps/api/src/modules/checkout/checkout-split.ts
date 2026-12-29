@@ -390,7 +390,7 @@ function transferBlockReason(groups: PaymentGroup[], transferPartners: ReadonlyS
     return 'Đơn gồm hàng do nhiều nơi giao nên chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu. Muốn chuyển khoản, hãy đặt riêng phần hàng Tubu Tree giao.';
   }
   if (groups.some((g) => g.fulfiller.kind === 'MERCHANT' && !transferPartners.has(g.fulfiller.storefrontId ?? ''))) {
-    return 'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
+    return 'Hàng do nhà cung cấp tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
   }
   return null;
 }

@@ -172,7 +172,7 @@ describe('legal — phí vận chuyển đúng luật tính phí thật', () => 
     const text = vc({ freeshipThreshold: 300000, shippingFlatFee: 25000 });
     expect(text).toContain('Phần hàng do Tubu Tree giao từ 300.000đ được miễn phí vận chuyển');
     expect(text).toContain('của riêng phần đó');
-    expect(text).toContain('gian hàng đối tác được giao riêng, theo phí và mức miễn phí vận chuyển của chính gian hàng đó');
+    expect(text).toContain('kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree. Phí của kiện này theo mức của từng kho');
     expect(text).toContain('phí vận chuyển cố định 25.000đ');
     expect(text).not.toContain('được tính theo địa chỉ nhận hàng và khối lượng');
   });

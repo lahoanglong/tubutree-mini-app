@@ -1,3 +1,4 @@
+GHI CHÚ (không dán dòng này): bản đang chạy trên web mới hơn tệp nháp này, đừng dán đè.
 Hiệu lực từ ngày 31/10/2026.
 
 ## 1. Ai bán hàng cho bạn
@@ -84,18 +85,18 @@ Mã giảm giá và các ưu đãi khác áp dụng theo điều kiện hiển t
 
 Việc giao hàng thực hiện theo [Chính sách vận chuyển](/chinh-sach/van-chuyen). Việc đổi trả và hoàn tiền thực hiện theo [Chính sách đổi trả](/chinh-sach/doi-tra). Hai chính sách này là một phần của điều khoản.
 
-## 9. Cộng tác viên, đại lý và gian hàng
+## 9. Cộng tác viên và đại lý
 
-Phần này chỉ áp dụng nếu bạn tham gia làm cộng tác viên (CTV), đại lý hoặc mở gian hàng trên Tubu Tree.
+Phần này chỉ áp dụng nếu bạn tham gia làm cộng tác viên (CTV), đại lý hoặc có trang giới thiệu riêng trên Tubu Tree. Đơn đặt qua trang đó vẫn do Tubu Tree bán.
 
 - Chỉ CTV và đại lý được hưởng hoa hồng giới thiệu. Bạn cần đăng nhập Zalo để đăng ký CTV. Tỷ lệ hoa hồng của từng sản phẩm hiển thị trong trang CTV.
-- Hoa hồng được tính trên đơn do link hoặc gian hàng của bạn giới thiệu. Một số sản phẩm không áp dụng hoa hồng. Hàng do gian hàng đối tác giao không có hoa hồng, trừ sản phẩm có ghi mức hoa hồng riêng. Bạn không nhận hoa hồng khi tự mua hàng bằng link của mình.
+- Hoa hồng được tính trên đơn do link hoặc trang giới thiệu của bạn. Một số sản phẩm không áp dụng hoa hồng. Hàng do gian hàng đối tác giao không có hoa hồng, trừ sản phẩm có ghi mức hoa hồng riêng. Bạn không nhận hoa hồng khi tự mua hàng bằng link của mình.
 - Hoa hồng được giữ sau khi đơn giao thành công (hiện là 10 ngày, và không ngắn hơn thời hạn đổi trả) để chờ hết thời hạn đổi trả. Sau đó hoa hồng được duyệt và chuyển vào Ví Tubu.
 - Nếu đơn bị huỷ hoặc bị trả, cả đơn hay một phần, hoa hồng của phần hàng bị trả bị thu hồi. Việc thu hồi áp dụng cả khi hoa hồng đã được duyệt hoặc đã chuyển vào Ví Tubu. Trả sản phẩm không có hoa hồng thì không thu hồi gì.
 - Nếu hoa hồng đó đã vào Ví Tubu, Tubu Tree trừ thẳng vào Ví số tiền bạn đã thực nhận của phần hoa hồng bị thu hồi, tức là sau khi trừ thuế thu nhập cá nhân đã khấu trừ. Số dư Ví có thể âm vì khoản trừ này (mục 6). Khi Ví âm, bạn không thanh toán được bằng Ví và chưa xoá được tài khoản. Bạn không phải trả lại phần thuế thu nhập cá nhân đã khấu trừ của khoản hoa hồng bị thu hồi; Tubu Tree tự xử lý phần thuế đó với cơ quan thuế theo quy định.
 - Khi hoa hồng được chuyển vào Ví Tubu, Tubu Tree khấu trừ thuế thu nhập cá nhân 10% theo quy định hiện hành và cấp chứng từ khấu trừ cho bạn. Mức và ngưỡng áp dụng hiển thị ở trang CTV. Bạn cần cung cấp mã số thuế cá nhân hoặc số căn cước công dân khi được yêu cầu.
-- Gian hàng của CTV phải được Tubu Tree duyệt trước khi hiển thị lần đầu. Chúng tôi có thể ẩn gian hàng nếu nội dung vi phạm điều khoản này.
-- Nếu vai trò của bạn bị thay đổi hoặc bị thu hồi, bạn vẫn nhận hoa hồng của những đơn đã đặt trước thời điểm đó. Gian hàng của bạn sẽ bị ẩn.
+- Trang giới thiệu của CTV phải được Tubu Tree duyệt trước khi hiển thị lần đầu. Chúng tôi có thể ẩn trang nếu nội dung vi phạm điều khoản này.
+- Nếu vai trò của bạn bị thay đổi hoặc bị thu hồi, bạn vẫn nhận hoa hồng của những đơn đã đặt trước thời điểm đó. Trang giới thiệu của bạn sẽ bị ẩn.
 - Chúng tôi có thể dừng chi trả và thu hồi hoa hồng nhận được do gian lận, tạo đơn ảo hoặc vi phạm điều khoản.
 
 ## 10. Cộng đồng và nội dung của bạn

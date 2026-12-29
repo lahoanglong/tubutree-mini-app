@@ -313,7 +313,7 @@ describe('Hàng của gian hàng đối tác không hưởng chương trình kh�
   });
 
   describe('Q8 S7: Điểm Xanh chỉ trả cho hàng của Tubu', () => {
-    const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+    const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';
     const key = () => `itpg-${randCode(12)}`;
 
     it('giỏ Tubu + hàng giao hộ: trần điểm = giá trị hàng Tubu; báo giá kẹp kèm lời giải thích; đặt đúng số đã báo; dòng giao hộ không nhận điểm', async () => {

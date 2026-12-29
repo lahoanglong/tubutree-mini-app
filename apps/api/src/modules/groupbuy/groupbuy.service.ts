@@ -94,7 +94,7 @@ export class GroupBuyService {
     // Mã giảm của nhóm là chương trình của Tubu: hàng của gian hàng đối tác (kể cả Tubu giao hộ) chỉ bán giá lẻ (partner-goods.ts).
     if (isPartnerOwnedProduct(product)) throw partnerGoodsError('GROUP_BUY', product.name);
     if (product.fulfilment === 'MERCHANT') {
-      throw new BadRequestException('Sản phẩm do gian hàng đối tác tự giao, chưa hỗ trợ mua chung.');
+      throw new BadRequestException('Sản phẩm do nhà cung cấp tự giao, chưa hỗ trợ mua chung.');
     }
     await this.assertRealUser(userId);
 

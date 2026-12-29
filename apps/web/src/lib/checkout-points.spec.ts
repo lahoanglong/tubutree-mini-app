@@ -164,7 +164,7 @@ describe('zeroTotalNote', () => {
   });
 });
 
-const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';
 
 describe('pointsCapState (Q8 S7, R4-BUYER-2)', () => {
   it('voucher đã dùng một phần trần giảm gộp: câu của máy chủ thay câu chung; trần 0 thì tắt ô kèm câu đó', () => {
@@ -219,7 +219,7 @@ describe('pointsCapState (Q8 S7, R4-BUYER-2)', () => {
 // R5-CHECKOUT-5: cùng luật với Mini App (R4-BUYER-2): đơn bị trần thì dòng điểm quy đổi không hứa "trả tới 100% giá trị hàng".
 describe('convertedPointsLine', () => {
   const offer = checkoutPointsOffer({ pointsBalance: 93, redeemablePoints: 93, pointsConvertedBalance: 300, redeemableConvertedPoints: 300 });
-  const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+  const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';
 
   it('không bị trần → giữ câu của offer (trả tới 100% giá trị hàng)', () => {
     expect(convertedPointsLine(offer, { capNote: null, partnerNote: null })).toBe('trong đó 300 điểm không hết hạn, trả tới 100% giá trị hàng');

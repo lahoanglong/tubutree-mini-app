@@ -179,14 +179,14 @@ function allocOrder(order: OrderWithItems): AllocOrder {
 }
 
 /** Câu "đã hoàn bao nhiêu, về đâu" cho thông báo khách (D2: khách được báo ở mỗi bước). */
-export function refundNote(refund: RefundOutcome | null, bank: { bankName?: string | null; bankAccountNo?: string | null } | null, pointsBack = 0): string {
+export function refundNote(refund: RefundOutcome | null, bank: { bankName?: string | null; bankAccountNo?: string | null } | null, pointsBack = 0, isReturn = false): string {
   const parts: string[] = [];
   if (refund && refund.amount > 0) {
     if (refund.to === 'WALLET') parts.push(`Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.`);
     else if (refund.awaitingDestination) {
       parts.push(`Tubu Tree sẽ hoàn ${formatVnd(refund.amount)}. Bạn vào chi tiết đơn để chọn nhận về Ví Tubu (ngay) hoặc tài khoản ngân hàng.`);
     } else if (refund.to === 'BANK') {
-      parts.push(`Tubu Tree sẽ chuyển khoản ${formatVnd(refund.amount)} về ${bank ? maskedBank(bank) : 'tài khoản của bạn'} trong 1-3 ngày làm việc, không mất phí.`);
+      parts.push(`Tubu Tree sẽ chuyển khoản ${formatVnd(refund.amount)} về ${bank ? maskedBank(bank) : 'tài khoản của bạn'} trong 7 ngày làm việc${isReturn ? ' kể từ khi nhận lại và kiểm tra hàng' : ''}, không mất phí.`);
     } else if (refund.to === 'END_CUSTOMER') parts.push(`Khoản hoàn ${formatVnd(refund.amount)} được trả cho người nhận hàng.`);
   }
   if (pointsBack > 0) parts.push(`Đã hoàn ${formatPoints(pointsBack)} Điểm Xanh.`);
@@ -624,7 +624,7 @@ export class OrderReturnsService {
     await this.notifications
       .notifySafe(order.userId, 'RETURN_APPROVED_DETAIL', {
         order_code: order.code,
-        refund_note: refundNote(money, req, outcome.pointsBack),
+        refund_note: refundNote(money, req, outcome.pointsBack, true),
       }, undefined, `order=${order.code}`);
     // Đảo điểm/hoa hồng lỗi đã ném ở dòng trên nên tới đây là đảo xong: lỗi thì đơn không có mốc và cron chạy lại. Trả một phần không
     // đổi trạng thái đơn nên cron không quét, không cần mốc.
@@ -1015,6 +1015,6 @@ export function returnDestinationOf(order: {
   fulfillerStorefront?: { title: string } | null;
 }): { kind: 'TUBU' | 'MERCHANT'; name: string } {
   return order.fulfiller === 'MERCHANT'
-    ? { kind: 'MERCHANT', name: order.fulfillerStorefront?.title ?? 'Gian hàng đối tác' }
+    ? { kind: 'MERCHANT', name: order.fulfillerStorefront?.title ?? 'Nhà cung cấp' }
     : { kind: 'TUBU', name: 'Kho Tubu Tree' };
 }

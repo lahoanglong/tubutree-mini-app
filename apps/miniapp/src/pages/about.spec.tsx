@@ -249,7 +249,9 @@ describe('Trang Về Tubu Tree — DS v2 (C-076, C-114)', () => {
   it('bản nháp đổi trả nói đúng kênh hoàn: Ví Tubu hoặc tài khoản ngân hàng khách chọn (D8-4)', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Chính sách đổi trả/ }));
-    expect((await screen.findByTestId('legal-markdown')).textContent).toMatch(/Ví Tubu hoặc tài khoản ngân hàng/);
+    expect((await screen.findByTestId('legal-markdown')).textContent).toMatch(
+      /về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng bạn chọn/,
+    );
   });
 
   it('không còn nút Xoá tài khoản và Đăng xuất ở trang Về Tubu Tree (chỉ có ở Cài đặt)', async () => {

@@ -181,14 +181,26 @@ describe('ChooseDestination (web): khoá lưu đồng bộ', () => {
     });
   });
 
-  it('lưu tài khoản ngân hàng: lời xác nhận nói Tubu chuyển khoản trong 1-3 ngày làm việc', async () => {
+  it('lưu tài khoản ngân hàng: lời xác nhận nói Tubu chuyển khoản trong 7 ngày làm việc', async () => {
     const r = await mount();
     const confirm = await openSheet(r);
     await pickBank(r);
     fillBank(r);
     await act(async () => click(confirm));
     await flush(3);
-    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 1-3 ngày làm việc.');
+    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.');
+  });
+
+  it('khoản hoàn trả hàng: ô chọn và lời xác nhận tính hạn từ khi nhận lại hàng', async () => {
+    m.fetchMyRefunds.mockResolvedValue([{ ...LATE, kind: 'RETURN' }]);
+    const r = await mount();
+    const confirm = await openSheet(r);
+    await pickBank(r);
+    expect(r.container.textContent).toContain('trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng, miễn phí');
+    fillBank(r);
+    await act(async () => click(confirm));
+    await flush(3);
+    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng.');
   });
 });
 
@@ -247,7 +259,7 @@ describe('ChooseDestination (web): chỉ Ví Tubu mới làm mới số dư', ()
     expect(m.chooseRefundDestination).toHaveBeenCalledWith('r1', expect.objectContaining({ refundMethod: 'BANK' }));
     expect(keys()).not.toContain('["wallet"]');
     expect(keys()).not.toContain('["me"]');
-    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 1-3 ngày làm việc.');
+    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.');
   });
 
   it('API lỗi: không làm mới gì', async () => {

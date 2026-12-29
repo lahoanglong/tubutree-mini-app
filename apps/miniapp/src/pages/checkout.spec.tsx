@@ -1687,7 +1687,7 @@ describe('CheckoutPage — bấm lại sau lỗi mạng không đặt đơn th�
 });
 
 describe('CheckoutPage — Điểm Xanh chỉ dùng cho hàng Tubu (Q8 S7)', () => {
-  const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+  const NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';
   beforeEach(() => {
     mocks.publicConfig.waste.pickup = false;
     vi.clearAllMocks();

@@ -634,7 +634,7 @@ describe('paymentMethodBlockReason', () => {
   it('hàng đối tác tự giao hoặc lần đặt bị tách: chỉ COD/Ví', () => {
     expect(paymentMethodBlockReason([g(SHOP_A)], 'COD')).toBeNull();
     expect(paymentMethodBlockReason([g(SHOP_A)], 'WALLET')).toBeNull();
-    expect(paymentMethodBlockReason([g(SHOP_A)], 'BANK_TRANSFER')).toContain('đối tác tự giao');
+    expect(paymentMethodBlockReason([g(SHOP_A)], 'BANK_TRANSFER')).toContain('nhà cung cấp tự giao');
     expect(paymentMethodBlockReason([g(TUBU), g(SHOP_A)], 'BANK_TRANSFER')).toContain('nhiều nơi giao');
     expect(paymentMethodBlockReason([g(TUBU), g(SHOP_A)], 'ZALOPAY')).not.toBeNull();
   });
@@ -645,7 +645,7 @@ describe('paymentMethodBlockReason', () => {
     it('đơn chỉ gồm một gian hàng trong danh sách: mở chuyển khoản, cổng ví vẫn chặn', () => {
       expect(paymentMethodBlockReason([g(SHOP_A)], 'BANK_TRANSFER', open)).toBeNull();
       expect(paymentMethodBlockReason([g(SHOP_A)], 'ZALOPAY', open)).toBe(paymentMethodBlockReason([g(SHOP_A)], 'ZALOPAY'));
-      expect(paymentMethodBlockReason([g(SHOP_A)], 'VNPAY', open)).toContain('đối tác tự giao');
+      expect(paymentMethodBlockReason([g(SHOP_A)], 'VNPAY', open)).toContain('nhà cung cấp tự giao');
     });
 
     it('gian hàng khác, hoặc nhiều nơi giao: chặn đúng câu cũ', () => {

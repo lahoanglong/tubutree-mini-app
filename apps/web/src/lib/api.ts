@@ -180,7 +180,7 @@ export interface ProductFulfiller {
 export function pdpUnavailableText(p: Pick<ProductDetail, 'fulfiller'>): string | null {
   const f = p.fulfiller;
   if (f?.kind !== 'UNAVAILABLE') return null;
-  const who = f.name || 'Gian hàng';
+  const who = f.name || 'Nhà cung cấp';
   return f.reason === 'STORE_PAUSED' ? `${who} đang tạm nghỉ, chưa nhận đơn.` : `${who} đã ngừng bán trên Tubu Tree.`;
 }
 
@@ -190,7 +190,7 @@ export function pdpFulfillerText(p: Pick<ProductDetail, 'fulfilment' | 'fulfille
   if (f?.kind === 'UNAVAILABLE') return null;
   if (f?.kind === 'TUBU' || (!f && p.fulfilment === 'TUBU')) return 'Tubu Tree giao hàng';
   if (!f && p.fulfilment !== 'MERCHANT') return null;
-  const who = f ? `Do ${f.name} giao` : 'Gian hàng đối tác tự giao';
+  const who = f ? `Do ${f.name} giao` : 'Nhà cung cấp tự giao';
   const fee =
     f?.shippingFee != null
       ? `phí vận chuyển ${formatVnd(f.shippingFee)}${f.freeShipFrom != null ? ` (miễn phí từ ${formatVnd(f.freeShipFrom)})` : ''}`
@@ -204,7 +204,7 @@ export function pdpFulfillerText(p: Pick<ProductDetail, 'fulfilment' | 'fulfille
 export function pdpPartnerNote(p: Pick<ProductDetail, 'partnerOwned' | 'fulfilment' | 'fulfiller'>, programOpen = false): string | null {
   const partner = p.partnerOwned === true || p.fulfiller?.kind === 'MERCHANT' || (!p.fulfiller && p.fulfilment === 'MERCHANT');
   if (!partner) return null;
-  return programOpen ? 'Hàng của gian hàng đối tác không dùng Điểm Xanh.' : 'Hàng của gian hàng đối tác: chỉ bán theo giá lẻ, không dùng Điểm Xanh.';
+  return programOpen ? 'Hàng của nhà cung cấp không dùng Điểm Xanh.' : 'Hàng của nhà cung cấp: chỉ bán theo giá lẻ, không dùng Điểm Xanh.';
 }
 interface Page<T> {
   data: T[];

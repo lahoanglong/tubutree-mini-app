@@ -32,7 +32,7 @@ const PROGRAM_TEXT: Record<PartnerGoodsProgram, string> = {
 
 export function partnerGoodsMessage(program: PartnerGoodsProgram, productName?: string | null): string {
   const subject = productName ? `Sản phẩm "${productName}"` : 'Sản phẩm này';
-  return `${subject} là hàng của gian hàng đối tác, ${PROGRAM_TEXT[program]}. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.`;
+  return `${subject} là hàng của nhà cung cấp, ${PROGRAM_TEXT[program]}. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.`;
 }
 
 export function partnerGoodsError(program: PartnerGoodsProgram, productName?: string | null): BadRequestException {
@@ -45,4 +45,4 @@ export function partnerGoodsError(program: PartnerGoodsProgram, productName?: st
 }
 
 /** Câu giải thích cạnh ô Điểm Xanh khi lần đặt có hàng của gian hàng đối tác (báo giá trả về, màn thanh toán hiện). */
-export const PARTNER_POINTS_NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của gian hàng đối tác';
+export const PARTNER_POINTS_NOTE = 'Điểm Xanh chỉ dùng cho hàng của Tubu, không dùng cho hàng của nhà cung cấp';

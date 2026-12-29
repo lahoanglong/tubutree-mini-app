@@ -666,7 +666,10 @@ describe('refundNote — khách được báo số tiền và nơi nhận (D2)',
   it('Ví, ngân hàng (che số tài khoản), điểm, không có tiền', () => {
     expect(refundNote({ amount: 114_000, to: 'WALLET' }, null)).toBe(' Đã hoàn 114.000đ vào Ví Tubu.');
     expect(refundNote({ amount: 60_000, to: 'BANK' }, { bankName: 'Techcombank', bankAccountNo: '190312345678' })).toBe(
-      ' Tubu Tree sẽ chuyển khoản 60.000đ về Techcombank ••• 5678 trong 1-3 ngày làm việc, không mất phí.',
+      ' Tubu Tree sẽ chuyển khoản 60.000đ về Techcombank ••• 5678 trong 7 ngày làm việc, không mất phí.',
+    );
+    expect(refundNote({ amount: 60_000, to: 'BANK' }, null, 0, true)).toBe(
+      ' Tubu Tree sẽ chuyển khoản 60.000đ về tài khoản của bạn trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng, không mất phí.',
     );
     expect(refundNote(null, null, 18)).toBe(' Đã hoàn 18 Điểm Xanh.');
     expect(refundNote(null, null, 7000)).toBe(' Đã hoàn 7.000 Điểm Xanh.');

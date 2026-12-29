@@ -177,8 +177,8 @@ ${window}
 
 ## 5. Hoàn tiền
 
-- Tubu Tree hoàn tiền vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn sau khi duyệt yêu cầu.
-- Thời gian hoàn tiền: ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree nhận lại và kiểm tra sản phẩm.
+- Tubu Tree hoàn tiền vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn sau khi duyệt yêu cầu; đơn đã trả bằng Ví Tubu hoàn về Ví Tubu.
+- Thời gian hoàn tiền: ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree nhận lại và kiểm tra sản phẩm nếu về tài khoản ngân hàng; về Ví Tubu thì ngay khi yêu cầu được duyệt.
 - Điểm thưởng hoặc mã giảm giá đã dùng cho đơn được xử lý theo điều kiện của từng chương trình.
 
 ## 6. Chi phí vận chuyển đổi trả
@@ -220,7 +220,7 @@ Tubu Tree giao hàng tới các khu vực mà đơn vị vận chuyển phục v
 
 - ${freeship}
 ${flatFee}
-- Sản phẩm của gian hàng đối tác được giao riêng, theo phí và mức miễn phí vận chuyển của chính gian hàng đó. Các khoản này hiển thị ở bước thanh toán trước khi bạn bấm đặt hàng.
+- Hàng giao từ kho nhà cung cấp: kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree. Phí của kiện này theo mức của từng kho, hiện ở bước thanh toán trước khi bạn đặt. Một số kho miễn phí khi giá trị hàng đạt mức.
 
 ## 3. Thời gian giao hàng dự kiến
 
@@ -236,7 +236,7 @@ ${deliveryTimes(vars.delivery ?? DEFAULT_LEGAL_DELIVERY)}
 - Đồng kiểm: khi nhận hàng, bạn được cùng nhân viên giao hàng (bưu tá) kiểm tra ngoại quan kiện hàng và số lượng sản phẩm trước khi ký nhận hoặc thanh toán (với đơn COD). Đồng kiểm chưa bao gồm mở nắp hay dùng thử sản phẩm.
 - Quay video: bạn nên quay video liên tục từ lúc mở kiện đến khi kiểm xong, thấy rõ nhãn vận đơn. Nếu thấy móp méo, rách, ướt, thiếu hoặc sai sản phẩm, hãy chụp ảnh và liên hệ ngay với Tubu Tree.
 - ${inspectionDeadline}
-- Hoàn tiền: khi yêu cầu được chấp nhận, tiền được hoàn vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn, xem [Chính sách đổi trả](/chinh-sach/doi-tra).
+- Hoàn tiền: tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng bạn chọn trong ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree nhận lại và kiểm tra sản phẩm; đơn đã trả bằng Ví Tubu hoàn về Ví Tubu, xem [Chính sách đổi trả](/chinh-sach/doi-tra).
 
 ## 5. Thanh toán khi nhận hàng (COD)
 
@@ -280,8 +280,8 @@ Cách thanh toán khả dụng có thể khác nhau theo từng đơn. Số ti�
 ## 4. Hoàn tiền
 
 - Trường hợp được hoàn: đơn bị huỷ sau khi bạn đã thanh toán trước, đơn bị từ chối do hết hàng hoặc sai giá, hoặc yêu cầu đổi trả đã được duyệt theo [Chính sách đổi trả](/chinh-sach/doi-tra).
-- Hoàn về đâu: vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn. Đơn COD chưa giao chưa phát sinh khoản thu nên không có tiền cần hoàn.
-- Thời gian: ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng.
+- Hoàn về đâu: vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn; đơn đã trả bằng Ví Tubu hoàn về Ví Tubu. Đơn COD chưa giao chưa phát sinh khoản thu nên không có tiền cần hoàn.
+- Thời gian: về Ví Tubu ngay khi yêu cầu được duyệt; về tài khoản ngân hàng trong ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng.
 - Điểm Xanh hoặc mã giảm giá đã dùng cho đơn được xử lý theo điều kiện của từng chương trình.
 
 ## 5. Bảo mật giao dịch
@@ -320,7 +320,7 @@ ${operator(support, vars)}
 Phí vận chuyển tính riêng cho từng kiện hàng và hiện trước khi bạn đặt hàng.
 
 ${shipping}
-- Phần hàng giao thẳng từ kho nhà cung cấp: phí theo mức của kho đó, hiện ở giỏ hàng.
+- Phần hàng giao thẳng từ kho nhà cung cấp: phí theo mức của kho đó, hiện ở bước thanh toán trước khi bạn đặt.
 
 Xem thêm [Chính sách vận chuyển](/chinh-sach/van-chuyen).
 
@@ -346,8 +346,8 @@ Hotline ${support.hotline} hoặc email ${support.email}.`;
 function khieuNai(vars: LegalVars, support: LegalSupport): string {
   const returnReply =
     vars.returnWindowDays > 0
-      ? 'Yêu cầu đổi trả được phản hồi trong 1 ngày làm việc.'
-      : 'Phản ánh về hàng lỗi, thiếu hoặc sai khi nhận được phản hồi trong 1 ngày làm việc.';
+      ? 'Yêu cầu đổi trả được phản hồi trong 24 giờ.'
+      : 'Phản ánh về hàng lỗi, thiếu hoặc sai khi nhận được phản hồi trong 24 giờ.';
   return `## 1. Phạm vi
 
 Trang này nêu cách bạn gửi phản ánh, khiếu nại tới ${companyName(vars)} ("Tubu Tree") và cách Tubu Tree giải quyết.

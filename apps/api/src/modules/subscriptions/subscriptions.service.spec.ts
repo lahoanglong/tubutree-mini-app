@@ -91,7 +91,7 @@ describe('SubscriptionsService.create', () => {
     await expect(svc.create('u1', dto())).rejects.toMatchObject({
       response: {
         code: 'PARTNER_GOODS_NOT_ELIGIBLE',
-        message: 'Sản phẩm "Mật ong rừng" là hàng của gian hàng đối tác, không đặt định kỳ được. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.',
+        message: 'Sản phẩm "Mật ong rừng" là hàng của nhà cung cấp, không đặt định kỳ được. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.',
       },
     });
     expect(create).not.toHaveBeenCalled();
@@ -601,7 +601,7 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
     expect(orderCreate).not.toHaveBeenCalled();
     expect(stockExecuteRaw).not.toHaveBeenCalled();
     expect(updateMany).toHaveBeenCalledWith({ where: { id: 's1', status: 'ACTIVE' }, data: { status: 'PAUSED', pausedReason: 'partner_goods' } });
-    expect(JSON.stringify(notify.mock.calls)).toContain('hàng của gian hàng đối tác, không đặt định kỳ được');
+    expect(JSON.stringify(notify.mock.calls)).toContain('hàng của nhà cung cấp, không đặt định kỳ được');
     expect(analytics.recordBestEffort).toHaveBeenCalledWith(
       expect.objectContaining({ props: expect.objectContaining({ action: 'order_failed', reason: 'partner_goods' }) }),
     );
@@ -777,7 +777,7 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
       expect(err).toBeInstanceOf(BadRequestException);
       expect((err as BadRequestException).getResponse()).toMatchObject({
         code: 'PARTNER_GOODS_NOT_ELIGIBLE',
-        message: 'Sản phẩm "P" là hàng của gian hàng đối tác, không đặt định kỳ được. Hàng của gian hàng đối tác chỉ bán theo giá lẻ niêm yết.',
+        message: 'Sản phẩm "P" là hàng của nhà cung cấp, không đặt định kỳ được. Hàng của nhà cung cấp chỉ bán theo giá lẻ niêm yết.',
       });
       expect(stockExecuteRaw).not.toHaveBeenCalled();
       expect(orderCreate).not.toHaveBeenCalled();
