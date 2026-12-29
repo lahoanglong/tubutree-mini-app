@@ -29,7 +29,7 @@ export interface VoucherTicketProps {
   saving?: string;
   /** Sắp hết hạn: dòng hạn dùng tông cảnh báo (chữ vẫn là "Còn 2 ngày", không chỉ màu). */
   expiring?: boolean;
-  /** Chỉ cho `ticket` không có `onDetail`: bấm đâu trên phiếu cũng là bấm nút chính (Quà của tôi). */
+  /** Chỉ cho `ticket` không có `onDetail`: bấm đâu trên phiếu cũng là bấm nút chính, trừ chữ mã để khách chép (Quà của tôi). */
   wholeTap?: boolean;
 }
 
@@ -86,9 +86,13 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {v.quota}
     </span>
   );
+  const showPrimary = primary && !inactive;
+  const cover = Boolean(wholeTap && showPrimary && ticket && !onDetail);
+  // Lớp phủ của `wholeTap` che hết chữ: mã phải nổi lên trên thì khách mới bôi đen, nhấn giữ để chép được. Đệm dọc chỉ nới chỗ đặt ngón tay, không đẩy dòng.
+  const copyable: CSSProperties | null = cover ? { position: 'relative', zIndex: 1, padding: 'var(--p-space-2) 0', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text' } : null;
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
-    <span data-testid="voucher-code" style={chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }}>
+    <span data-testid="voucher-code" className={cover ? 'tubu-copy-text' : undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
       {v.code}
     </span>
   );
@@ -116,7 +120,6 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   );
   // Không có `reason` thì không vẽ thêm dòng: điều kiện đã nằm ở dòng meta, nút trỏ aria-describedby về đó (không lặp chữ trên màn hình).
   const reasonText = inactive ? '' : reason ?? '';
-  const showPrimary = primary && !inactive;
   const blocked = ineligible || Boolean(primary?.busy) || Boolean(primary?.disabled);
   const describedBy = reasonText ? `${uid}-reason` : ineligible && v.condition ? `${uid}-meta` : undefined;
 
@@ -186,7 +189,6 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
     </div>
   );
 
-  const cover = Boolean(wholeTap && showPrimary && ticket && !onDetail);
   const primaryNode = showPrimary && (
     <button
       type="button"
