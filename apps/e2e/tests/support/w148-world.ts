@@ -31,10 +31,12 @@ export class World {
   placedBodies: Record<string, unknown>[] = [];
   repurchased: unknown[] = [];
 
-  subtotal = () => this.lines.reduce((s, l) => s + l.unit * l.qty, 0);
+  /** Như API thật: không gửi `itemIds` thì tính cả giỏ. */
+  selected = (itemIds?: string[]) => (itemIds?.length ? this.lines.filter((l) => itemIds.includes(l.id)) : this.lines);
+  subtotal = (lines = this.lines) => lines.reduce((s, l) => s + l.unit * l.qty, 0);
   /** XANH1212: 12% của đơn từ 299.000đ, tối đa 60.000đ. */
-  discount = () => (this.coupon === 'XANH1212' && this.subtotal() >= 299_000 ? Math.min(Math.round(this.subtotal() * 0.12), 60_000) : 0);
-  shipping = () => (this.subtotal() - this.discount() >= FREESHIP_FROM ? 0 : SHIP_FEE);
+  discount = (lines = this.lines) => (this.coupon === 'XANH1212' && this.subtotal(lines) >= 299_000 ? Math.min(Math.round(this.subtotal(lines) * 0.12), 60_000) : 0);
+  shipping = (lines = this.lines) => (this.subtotal(lines) - this.discount(lines) >= FREESHIP_FROM ? 0 : SHIP_FEE);
 
   cart(): CartSummary {
     const subtotal = this.subtotal();
@@ -52,14 +54,16 @@ export class World {
     };
   }
 
-  quote(pointsToUse = 0) {
-    const subtotal = this.subtotal();
+  quote(pointsToUse = 0, itemIds?: string[]) {
+    const lines = this.selected(itemIds);
+    const subtotal = this.subtotal(lines);
+    const discount = this.discount(lines);
     const pointsUsed = Math.min(Math.max(0, pointsToUse), 100);
     const pointsDiscount = pointsUsed * POINT_VND;
-    const shippingFee = this.shipping();
+    const shippingFee = this.shipping(lines);
     return {
-      subtotal, discount: this.discount(), comboDiscount: 0, tierDiscount: 0, pointsUsed, pointsUsedConverted: 0, pointsDiscount,
-      pointsMax: 100, shippingFee, total: subtotal - this.discount() - pointsDiscount + shippingFee, pointsEarned: Math.floor(subtotal / 10_000), pointsBalance: 100,
+      subtotal, discount, comboDiscount: 0, tierDiscount: 0, pointsUsed, pointsUsedConverted: 0, pointsDiscount,
+      pointsMax: 100, shippingFee, total: subtotal - discount - pointsDiscount + shippingFee, pointsEarned: Math.floor(subtotal / 10_000), pointsBalance: 100,
     };
   }
 }
@@ -97,12 +101,16 @@ export function install(api: MockApi, w: World): void {
   api.get('/me/addresses', [CHECKOUT_ADDRESS]);
   api.get('/me/loyalty', CHECKOUT_LOYALTY);
   api.get('/me/wallet', CHECKOUT_WALLET);
-  api.post('/checkout/quote', ({ call }) => w.quote(((call.body ?? {}) as { pointsToUse?: number }).pointsToUse ?? 0));
+  api.post('/checkout/quote', ({ call }) => {
+    const b = (call.body ?? {}) as { pointsToUse?: number; itemIds?: string[] };
+    return w.quote(b.pointsToUse ?? 0, b.itemIds);
+  });
   api.post('/checkout/place-order', ({ call }) => {
     const body = (call.body ?? {}) as Record<string, unknown>;
     w.placedBodies.push(body);
     const bank = body.paymentMethod === 'BANK_TRANSFER';
-    const q = w.quote(Number(body.pointsToUse ?? 0));
+    const ordered = w.selected(body.itemIds as string[] | undefined);
+    const q = w.quote(Number(body.pointsToUse ?? 0), body.itemIds as string[] | undefined);
     const order = makeOrder({
       code: bank ? ORDER_CODE_BANK : ORDER_CODE_COD,
       status: bank ? 'PENDING_PAYMENT' : 'CONFIRMED',
@@ -114,13 +122,13 @@ export function install(api: MockApi, w: World): void {
       pointsUsed: q.pointsUsed,
       shippingFee: q.shippingFee,
       total: q.total,
-      items: w.lines.map((l, i) => ({
+      items: ordered.map((l, i) => ({
         id: `oi-${i + 1}`, variationId: l.variationId, productName: l.name, productSlug: l.slug, variationName: 'Mặc định', unitPrice: l.unit,
         quantity: l.qty, backorderedQty: 0, total: l.unit * l.qty, reviewId: null, reviewable: false,
       })),
     });
     w.orders.unshift(order);
-    w.lines = [];
+    w.lines = w.lines.filter((l) => !ordered.includes(l));
     w.coupon = null;
     return order;
   });
