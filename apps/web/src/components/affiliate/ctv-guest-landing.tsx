@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BadgePercent, Handshake, Landmark, Store } from 'lucide-react';
+import { ctvRateLine } from '@tubutree/app-core/commerce/affiliate-share';
 import { ui } from '@/lib/guest-ui';
 
 const CTV_GUEST_PILLARS = [
@@ -42,7 +43,8 @@ const CTV_GUEST_STEPS = [
  * Màn giới thiệu Cộng tác viên cho khách chưa đăng nhập. Không hook, không 'use client': trang `/ctv` dựng nó ở máy chủ nên HTML đầu có nội dung
  * thật. `storeHref`: một gian hàng đã đăng (danh sách công khai, không gồm gian hàng mẫu) để khách xem gian hàng CTV trông thế nào; chưa có thì bỏ nút.
  */
-export function CtvGuestLanding({ storeHref = null }: { storeHref?: string | null }) {
+export function CtvGuestLanding({ storeHref = null, ratePct }: { storeHref?: string | null; ratePct?: number }) {
+  const rateLine = ctvRateLine(ratePct);
   return (
     <div className="space-y-6" data-testid="ctv-guest-landing">
       <section className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-6 [box-shadow:var(--elevation-1)]">
@@ -56,6 +58,9 @@ export function CtvGuestLanding({ storeHref = null }: { storeHref?: string | nul
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--color-text-secondary)]">
           Mở Gian hàng cá nhân miễn phí trên Tubu Tree. Bạn giới thiệu những sản phẩm sinh học gia đình tin dùng, Tubu lo trọn khâu đóng gói, giao nhận và chăm sóc khách hàng.
         </p>
+        {rateLine && (
+          <p data-testid="ctv-rate" className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">{rateLine}</p>
+        )}
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link href="/dang-nhap?returnTo=%2Fctv" className={ui.btnPrimary}>
             Đăng nhập để đăng ký CTV

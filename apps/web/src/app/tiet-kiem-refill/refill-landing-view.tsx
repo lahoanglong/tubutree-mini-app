@@ -3,7 +3,7 @@
 // Nguồn: apps/miniapp/src/pages/refill-deals.tsx
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { refillLandingBottleCaption, refillLandingCopy, refillLandingIntro, refillLandingQuery, refillLandingRows, type RefillLandingDTO } from '@tubutree/app-core/refill/refill-landing';
+import { refillLandingBottleCaption, refillLandingCompactLine, refillLandingCopy,refillLandingIntro, refillLandingQuery, refillLandingRows, type RefillLandingDTO } from '@tubutree/app-core/refill/refill-landing';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyState } from '@/components/empty-state';
 import { Skeleton, Text } from '@/components/mini';
@@ -42,7 +42,7 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
 
   return (
     <>
-      <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows) : undefined} backHref="/san-pham" />
+      <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows, compact) : undefined} backHref="/san-pham" />
       <RefillNextDelivery landing={q.data} />
       <RepurchaseDueCard surface="refill_landing" />
       <div style={{ marginTop: 'var(--space-stack-md)' }}>
@@ -62,7 +62,9 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
               {refillLandingCopy('listLabel', { n: rows.length })}
             </h2>
             <ul className={`${GRID} tabular-nums`} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {rows.map((row, i) => (
+              {rows.map((row, i) => {
+                const line = compact ? refillLandingCompactLine(row) : null;
+                return (
                 <li key={row.key} data-refill-row={i} data-testid="refill-landing-row" style={{ minWidth: 0 }}>
                   {!compact && (
                     <Text variant="caption" tone="secondary" as="p" className="line-clamp-2 break-words" data-testid="refill-landing-bottle">
@@ -72,14 +74,15 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
                   <PdpRefillOffer
                     view={row.view}
                     surface="landing"
-                    thumbnail={row.thumbnail}
-                    compactLine={compact ? { bottle: refillLandingBottleCaption(row), price: formatVnd(row.view.price) } : undefined}
+                    thumbnail={line ? line.thumbnail : row.thumbnail}
+                    compactLine={line ? { title: line.title, saving: line.saving, price: formatVnd(row.view.price) } : undefined}
                     busy={busy === row.view.variationId}
                     blocked={busy !== null && busy !== row.view.variationId}
                     onAdd={(v) => refill.add(v, addButtonOf(i))}
                   />
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         )}

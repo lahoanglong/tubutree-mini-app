@@ -16,10 +16,10 @@ export interface ProductThumbProps {
  * thumbnail) hoặc ảnh tải lỗi (kể cả lỗi trước khi React hydrate ở SSR) hiện lá xanh thay cho icon ảnh vỡ kèm chữ alt.
  */
 /** Khung dòng món dùng chung: ảnh 64px bên trái, nội dung bên phải chiếm hết bề ngang còn lại. Đặt trong một hàng flex. */
-export function ThumbLine({ src, className, children }: { src?: string | null; className?: string; children: ReactNode }) {
+export function ThumbLine({ src, size, className, children }: { src?: string | null; size?: number; className?: string; children: ReactNode }) {
   return (
     <>
-      <ProductThumb src={src ?? null} alt="" />
+      <ProductThumb src={src ?? null} alt="" size={size} />
       <div className={className}>{children}</div>
     </>
   );

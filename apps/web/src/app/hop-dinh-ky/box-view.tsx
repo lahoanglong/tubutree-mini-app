@@ -32,7 +32,8 @@ const PAY: { key: Extract<SubscriptionPaymentMethod, 'COD' | 'WALLET'>; label: s
 export const BOX_COPY = {
   title: 'Hộp định kỳ',
   intro: 'Gom 2 tới 8 món vào một hộp, giao cùng lúc theo chu kỳ bạn chọn.',
-  closed: 'Hộp định kỳ chưa mở. Bạn quay lại sau nhé.',
+  closed: 'Hộp nhiều món chưa mở. Bạn vẫn đặt định kỳ được từng món.',
+  closedCta: 'Xem món đặt định kỳ',
   login: 'Đăng nhập để tạo và xem hộp định kỳ của bạn.',
   mine: 'Hộp của bạn',
   none: 'Bạn chưa có hộp nào.',
@@ -288,9 +289,18 @@ export default function BoxView() {
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: authed && enabled });
 
   if (!initialized || status === 'loading') return <AuthLoading />;
-  if (!authed) return <LoginRequired message={BOX_COPY.login} returnTo="/hop-dinh-ky" />;
   if (!cfg.isLoaded) return <AuthLoading />;
-  if (!enabled) return <p className="py-16 text-center text-stone-700">{BOX_COPY.closed}</p>;
+  if (!enabled) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-stone-700">{BOX_COPY.closed}</p>
+        <Link href="/san-pham?filter=subscription" className="tubu-hit-44 mt-2 inline-flex min-h-11 items-center font-semibold text-[color:var(--color-text-brand)] underline">
+          {BOX_COPY.closedCta}
+        </Link>
+      </div>
+    );
+  }
+  if (!authed) return <LoginRequired message={BOX_COPY.login} returnTo="/hop-dinh-ky" />;
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['subscription-boxes'] });

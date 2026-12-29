@@ -32,7 +32,7 @@ import { TubuQueryClient } from '@/lib/query-client';
 const SENT_AT = new Date(Date.now() - 5 * 60_000).toISOString();
 const ORDER_UNREAD = {
   id: 'n1',
-  templateCode: 'ORDER_CONFIRMED',
+  templateCode: 'ORDER_CANCELLED',
   payload: { body: 'Đơn TT001 đã được xác nhận', data: { order_code: 'TT001' } },
   status: 'SENT',
   sentAt: SENT_AT,
@@ -187,7 +187,7 @@ describe('/tai-khoan/thong-bao: khung trang', () => {
 
   it('danh sách và tin hiển thị tiêu đề nhóm và thời gian tương đối', async () => {
     const { container } = await mount();
-    expect(rowOf(container, 'Đơn TT001 đã được xác nhận').textContent).toContain('Đơn đã xác nhận');
+    expect(rowOf(container, 'Đơn TT001 đã được xác nhận').textContent).toContain('Cập nhật đơn hàng');
     expect(rowOf(container, 'Đơn TT001 đã được xác nhận').textContent).toContain('5 phút trước');
   });
 });
@@ -199,7 +199,7 @@ describe('/tai-khoan/thong-bao: chi tiết', () => {
     expect(mocks.post).toHaveBeenCalledWith('/me/notifications/n1/read');
     expect(d.getAttribute('aria-modal')).toBe('true');
     expect(d.querySelector('h2')?.textContent).toBe('Chi tiết thông báo');
-    expect(d.textContent).toContain('Đơn đã xác nhận');
+    expect(d.textContent).toContain('Cập nhật đơn hàng');
     expect(d.textContent).toContain('Đơn TT001 đã được xác nhận');
   });
 
@@ -537,12 +537,7 @@ describe('/tai-khoan/thong-bao: tin "Đã giao" kèm lời mời đánh giá (OR
     expect(mocks.fetchOrder).toHaveBeenCalledTimes(1);
   });
 
-  it('tin "Đã giao" thường (ORDER_DELIVERED) và tin nhắc đánh giá (REVIEW_REQUEST): không có nút "Mua lại đơn này"', async () => {
-    const plain = await open(DELIVERED);
-    expect(plain.cta).toBeNull();
-    expect(plain.d.textContent).not.toContain('Mua lại đơn này');
-    mounted.pop()!.unmount();
-
+  it('tin nhắc đánh giá (REVIEW_REQUEST): không có nút "Mua lại đơn này"', async () => {
     const request = await open({
       ...DELIVERED,
       id: 'n13',

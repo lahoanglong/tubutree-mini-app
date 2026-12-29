@@ -47,6 +47,14 @@ describe('Hộp định kỳ trên web', () => {
     expect(m.calls.some((c) => c.url.includes('/me/subscriptions/boxes'))).toBe(false);
   });
 
+  it('cờ tắt, chưa đăng nhập: báo ngay hộp chưa mở và lối đặt từng món, không bắt đăng nhập', async () => {
+    auth.value = { status: 'unauthenticated', initialized: true };
+    const { r } = setup({ flag: false });
+    await flush();
+    expect(r.container.textContent).toContain(BOX_COPY.closed);
+    expect(r.container.querySelector('a[href="/san-pham?filter=subscription"]')).not.toBeNull();
+  });
+
   it('cờ tắt: báo chưa mở, không gọi API hộp', async () => {
     const { r, m } = setup({ flag: false });
     await flush();

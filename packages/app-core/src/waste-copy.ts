@@ -22,14 +22,17 @@ export const wasteGuestCopy = {
 
 /**
  * Chữ giới thiệu và ba bước của màn khách chưa đăng nhập, dựng theo cờ công khai để không hứa cách giao mà admin đã tắt.
- * Cờ pickup không nêu ở đây: thu kèm đơn chỉ có khi khách đang mua hàng.
+ * Cờ pickup (gửi kèm đơn đang mua) chỉ nêu cạnh điểm nhận, cùng cách nói với phần hỏi đáp.
  */
-export function wasteIntroCopy(flags: { dropoff: boolean; mailin: boolean }): { intro: string; steps: readonly [string, string, string] } {
+export function wasteIntroCopy(flags: { dropoff: boolean; mailin: boolean; pickup?: boolean }):{ intro: string; steps: readonly [string, string, string] } {
   const tail = 'Điểm Xanh dùng để đổi quà và mã giảm giá.';
   const first = 'Chọn món và số lượng bạn có';
   const last = 'Tubu đếm xong là cộng Điểm Xanh cho bạn';
   if (flags.dropoff && flags.mailin) {
     return { intro: `Mang bao bì sạch tới điểm nhận hoặc gửi về kho Tubu. ${tail}`, steps: [first, 'Mang tới điểm nhận hoặc gửi về kho Tubu', last] };
+  }
+  if (flags.dropoff && flags.pickup) {
+    return { intro: `Mang bao bì sạch tới điểm nhận hoặc gửi kèm đơn Tubu. ${tail}`, steps: [first, 'Mang tới điểm nhận hoặc gửi kèm đơn Tubu', last] };
   }
   if (flags.dropoff) return { intro: `Mang bao bì sạch tới điểm nhận. ${tail}`, steps: [first, 'Mang tới điểm nhận', last] };
   if (flags.mailin) return { intro: `Gửi bao bì sạch về kho Tubu. ${tail}`, steps: [first, 'Gửi về kho Tubu', last] };
@@ -42,12 +45,12 @@ export type WasteStepKind = 'pick' | 'deliver' | 'points';
  * Dải 3 bước có biểu tượng ở màn Đổi rác (Mini App và web): nhãn ngắn để ba cột vừa khổ 360px, câu đầy đủ của
  * `wasteIntroCopy` nằm trong sheet Thể lệ. Bước giữa theo cùng cờ công khai như `wasteIntroCopy`.
  */
-export function wasteStepStrip(flags: { dropoff: boolean; mailin: boolean }): readonly [
+export function wasteStepStrip(flags: { dropoff: boolean; mailin: boolean; pickup?: boolean }):readonly [
   { kind: 'pick'; label: string },
   { kind: 'deliver'; label: string },
   { kind: 'points'; label: string },
 ] {
-  const deliver = flags.dropoff && flags.mailin ? 'Mang tới điểm hoặc gửi kho' : flags.dropoff ? 'Mang tới điểm nhận' : flags.mailin ? 'Gửi về kho Tubu' : 'Chọn cách giao';
+  const deliver = flags.dropoff && flags.mailin ? 'Mang tới điểm hoặc gửi kho' : flags.dropoff ? (flags.pickup ? 'Mang tới điểm hoặc kèm đơn' : 'Mang tới điểm nhận') : flags.mailin ? 'Gửi về kho Tubu' : 'Chọn cách giao';
   return [
     { kind: 'pick', label: 'Chọn món' },
     { kind: 'deliver', label: deliver },

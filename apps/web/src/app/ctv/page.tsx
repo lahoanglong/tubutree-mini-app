@@ -1,6 +1,8 @@
 import { PrebuiltGuest } from '@/lib/auth-phase';
+import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { getStorefront, getStorefrontList } from '@/lib/api';
 import { CtvGuestLanding } from '@/components/affiliate/ctv-guest-landing';
+import { createServerHttp } from '@/lib/core-http-server';
 import CtvPage from './ctv-page';
 
 /** Danh sách gian hàng đã đăng đổi chậm: bản dựng sẵn làm mới sau 5 phút như các trang công khai khác. */
@@ -32,10 +34,15 @@ async function openCtvStoreHref(): Promise<string | null> {
  * nào hợp lệ thì bỏ nút, trang vẫn dựng. `PrebuiltGuest` cho lượt vẽ đầu là khách; sau hydrate CTV đã đăng nhập chuyển sang bảng điều khiển.
  */
 export default async function CtvRoute() {
-  const storeHref = await openCtvStoreHref();
+  const [storeHref, ratePct] = await Promise.all([
+    openCtvStoreHref(),
+    getPublicConfig(createServerHttp({ revalidate }))
+      .then((c) => c.affiliateDefaultRatePct)
+      .catch(() => undefined),
+  ]);
   return (
     <PrebuiltGuest>
-      <CtvPage guestLanding={<CtvGuestLanding storeHref={storeHref} />} />
+      <CtvPage guestLanding={<CtvGuestLanding storeHref={storeHref} ratePct={ratePct} />} />
     </PrebuiltGuest>
   );
 }

@@ -8,7 +8,7 @@ import { ArrowUpRight, ChevronDown, Leaf, MapPin, Recycle, Sparkles } from 'luci
 import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { ProductThumb } from '@/components/mini/product-thumb';
 import { Sheet } from '@/components/ui/sheet';
-import { BRAND_ORIGINS, brandBrowseTarget, type BrandOrigin } from '@/lib/brand-origins';
+import { BRAND_ORIGINS, brandBrowseTarget, originPlace, type BrandOrigin } from '@/lib/brand-origins';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
@@ -210,7 +210,7 @@ export function BrandStoryView() {
                   <span className="block text-sm font-bold">{loc.brand}</span>
                   <span className="mt-0.5 flex items-start gap-1 text-xs text-[var(--color-text-secondary)]">
                     <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{loc.province}</span>
+                    <span>{originPlace(loc)}</span>
                   </span>
                   <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{loc.ingredient}</span>
                 </span>
@@ -231,7 +231,7 @@ export function BrandStoryView() {
             <div className="min-w-0 flex-1">
               <span className="inline-flex items-center gap-1 rounded-pill bg-[var(--color-bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-text-brand)]">
                 <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                Vùng nguyên liệu · {active.province}
+                Vùng nguyên liệu · {originPlace(active)}
               </span>
               <h3 className={`${ui.blockTitle} mt-1.5 font-display`}>{active.brand}</h3>
               <p className="mt-1 text-sm font-medium text-[var(--color-text-secondary)]">{active.ingredient}</p>
@@ -250,7 +250,7 @@ export function BrandStoryView() {
           <BrandBadge id={active.id} className="h-16 w-16" />
           <p className="flex min-w-0 items-center gap-1 text-sm text-[var(--color-text-secondary)]">
             <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {active.province} · {active.ingredient}
+            {originPlace(active)} · {active.ingredient}
           </p>
         </div>
         <p className="mt-4 leading-relaxed text-[var(--color-text-primary)]">{active.story}</p>

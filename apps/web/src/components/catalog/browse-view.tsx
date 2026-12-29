@@ -30,6 +30,7 @@ import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import { subscriptionTermsLine } from '@tubutree/app-core/commerce/subscription-terms';
 import { clearRecentSearches, pushRecentSearch, readRecentSearches, RECENT_SEARCHES_CHANGED_EVENT } from '@/lib/recent-searches';
 import {
   BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseUrl, isBrowseHub, isBrowseRoot,
@@ -128,6 +129,7 @@ function SubscriptionStrip() {
   const pct = subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : null);
   const backLabel = fillWebCopy('browse.backToOffers');
   return (
+    <>
     <section
       data-testid="subscription-browse-banner"
       aria-label="Quyền lợi Mua xoay vòng"
@@ -152,6 +154,8 @@ function SubscriptionStrip() {
         {fillCopy('subs.myScheduleLink')}
       </Link>
     </section>
+    <p data-testid="subscription-terms" className="text-xs text-[color:var(--color-text-secondary)]">{subscriptionTermsLine()}</p>
+    </>
   );
 }
 

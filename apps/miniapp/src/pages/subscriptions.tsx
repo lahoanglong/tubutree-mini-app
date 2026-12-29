@@ -5,6 +5,7 @@ import { bestSellersListQuery } from '@tubutree/app-core/queries/browse';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import type { SubscriptionSuggestion } from '@tubutree/app-core/commerce/green-box';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { subscriptionTermsLine } from '@tubutree/app-core/commerce/subscription-terms';
 import { PullToRefresh } from '../components/pull-to-refresh';
 import { SubscriptionSuggestionRow, SuggestedSubscribe, useSubscriptionSuggestion } from '../components/reorder/subscription-suggestion';
 import { SubscriptionsPanel } from '../components/subscriptions-panel';
@@ -12,7 +13,7 @@ import { Button } from '../components/ui/button';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
 import { ProductGrid } from '../components/ui/product-grid';
-import { Heading } from '../components/ui/text';
+import { Heading, Text } from '../components/ui/text';
 import { useAuthPhase } from '../hooks/use-auth-phase';
 import { hasLiveSubscription } from '../hooks/use-has-subscription';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -63,6 +64,7 @@ export default function SubscriptionsPage() {
           </button>
         </section>
         {noOpenSub && suggestion && <SubscriptionSuggestionRow suggestion={suggestion} discountFraction={discountFraction} onAccept={setSubscribeTo} />}
+        <Text variant="caption" tone="secondary" as="p" data-testid="subscription-terms">{subscriptionTermsLine()}</Text>
 
         {subsFailed && !productsFailed && (
           <ErrorState variant="inline" message={getLoadErrorMessage(subsQ.error)} retrying={subsQ.isFetching} onRetry={() => subsQ.refetch()} />
