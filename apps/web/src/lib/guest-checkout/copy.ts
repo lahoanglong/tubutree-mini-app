@@ -68,7 +68,7 @@ export const GUEST_CHECKOUT_COPY = {
   lookupPhoneHint: 'Số điện thoại đã dùng khi đặt đơn.',
   lookupSubmit: 'Tra cứu đơn',
   lookupBusy: 'Đang tra cứu…',
-  lookupNotFound: 'Không tra được bằng mã và số này. Đơn đặt khi đã đăng nhập thì xem ở Đơn của tôi.',
+  lookupNotFound: 'Không tra được bằng mã và số này. Bạn kiểm tra lại nhé.',
   lookupTooMany: 'Bạn tra hơi nhiều lần. Thử lại sau 15 phút nhé.',
   lookupClaimed: 'Đơn này đã được lưu vào tài khoản Zalo. Bạn đăng nhập Zalo để xem đơn trong Đơn của tôi nhé.',
   lookupClaimedLogin: 'Đăng nhập Zalo để xem đơn',

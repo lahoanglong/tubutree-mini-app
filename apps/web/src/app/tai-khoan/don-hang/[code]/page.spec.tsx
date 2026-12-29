@@ -197,6 +197,9 @@ describe('/tai-khoan/don-hang/[code] — chi tiết đơn và thanh toán lại'
     expect(rowOf(container, 'Ưu đãi hạng thành viên')?.textContent).toContain('-5.000đ');
     expect(rowOf(container, 'Điểm Xanh (35 điểm)')?.textContent).toContain('-35.000đ');
     expect(rowOf(container, 'Giảm giá')).toBeUndefined();
+    const value = rowOf(container, 'Ưu đãi combo')!.lastElementChild!;
+    expect([...value.classList]).toEqual(expect.arrayContaining(['tabular-nums', 'max-md:font-semibold']));
+    expect(value.classList.contains('shrink-0')).toBe(false);
     expect(container.textContent).not.toContain('đã tính trong giảm giá');
     expect(container.textContent).not.toContain('Mã giảm giá đã áp dụng');
   });
