@@ -525,6 +525,13 @@ describe('/recycle một kiểu thẻ', () => {
     expect(redeem.closest(SURFACE)).not.toBeNull();
     expect(document.querySelector('[data-item]')!.closest(SURFACE)).not.toBeNull();
   });
+  it('hai hàng trong cùng thẻ có vạch ngăn như web', async () => {
+    renderPage();
+    const redeem = await screen.findByRole('button', { name: /^Đổi quà/ });
+    const mine = screen.getByRole('button', { name: /^Quà của tôi/ });
+    expect(redeem.parentElement!.style.borderTop).toBe('');
+    expect(mine.parentElement!.style.borderTop).toContain('--color-border-subtle');
+  });
   it('điều kiện từng món trong sheet Thể lệ không dùng cỡ chú thích', async () => {
     mocks.getWasteMe.mockResolvedValue(makeWasteMe({ items: [ITEM_CARTON, { ...ITEM_MILK, warehouseOnly: true }] }));
     renderPage();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Children, useEffect, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
@@ -108,7 +108,11 @@ function NoticeCard({ text }: { text: string }) {
 function RowsCard({ children }: { children: React.ReactNode }) {
   return (
     <Card padding={0}>
-      <div style={{ padding: '0 var(--space-inset-page)' }}>{children}</div>
+      {Children.toArray(children).map((row, i) => (
+        <div key={i} style={{ padding: '0 var(--space-inset-page)', borderTop: i > 0 ? '1px solid var(--color-border-subtle)' : undefined }}>
+          {row}
+        </div>
+      ))}
     </Card>
   );
 }

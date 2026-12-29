@@ -97,13 +97,13 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
               ))}
             </ul>
             {guide.comingSoon.length > 0 && (
-              <p className="mt-2 text-xs text-stone-600" data-testid="waste-collect-soon">
+              <p className="mt-2 text-sm text-stone-600" data-testid="waste-collect-soon">
                 <span className="font-semibold text-stone-900">{wasteCollectCopy.comingSoon}</span>
                 {`: ${guide.comingSoon.join(', ')}`}
               </p>
             )}
             {guide.pickupWeightText && (
-              <p className="mt-2 text-xs text-stone-600" data-testid="waste-collect-pickup">
+              <p className="mt-2 text-sm text-stone-600" data-testid="waste-collect-pickup">
                 {guide.pickupWeightText}
               </p>
             )}
