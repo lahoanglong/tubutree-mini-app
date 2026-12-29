@@ -9,7 +9,8 @@ import { ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/lo
 import { rememberZaloUnavailable, zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
 import { ui } from '@/lib/guest-ui';
 import { pendingZaloLogin, saveZaloAttempt, takeZaloAttempt } from '@/lib/zalo-oauth-attempt';
-import { recallCheckoutSelection, recallGuestSelection, rememberGuestSelection } from '@/lib/checkout-selection';
+import { recallCheckoutSelection, recallGuestPick, recallGuestSelection, rememberGuestSelection } from '@/lib/checkout-selection';
+import { addGuestLine } from '@/lib/guest-cart/store';
 
 // BUYERWEB-15 (quay lại đúng trang sau đăng nhập), BUYERWEB-19 (lỗi thân thiện), BUYERWEB-4 (thiếu App ID).
 
@@ -1329,6 +1330,61 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/thanh-toan?can-dang-nhap=1'));
     expect(recallCheckoutSelection()).toEqual(['ci-2']);
     expect(mocks.replace).toHaveBeenCalledTimes(1);
+  });
+
+  describe('khách chọn cả giỏ rồi mở trang đăng nhập', () => {
+    const TO = '/thanh-toan?can-dang-nhap=1';
+    const open = async (returnTo: string | null, flag = true) => {
+      mocks.config.mockResolvedValue({ webGuestCartEnabled: flag });
+      addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+      addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+      mocks.search = new URLSearchParams(returnTo ? { returnTo } : {});
+      mount(<LoginPage />);
+      await flush(4);
+    };
+
+    it.each([
+      ['bấm từ giỏ', null],
+      ['vào thẳng thanh toán', undefined],
+    ])('%s: nhớ đúng các món đang thấy, với giỏ khách vẫn là cả giỏ', async (_name, stored) => {
+      if (stored === null) rememberGuestSelection(null);
+      await open(TO);
+      expect(recallGuestPick()).toEqual(['v1', 'v2']);
+      expect(recallGuestSelection()).toBeNull();
+    });
+
+    it('đã chọn một phần: giữ nguyên phần đó', async () => {
+      rememberGuestSelection(['v2']);
+      await open(TO);
+      expect(recallGuestPick()).toEqual(['v2']);
+    });
+
+    it.each([
+      ['đăng nhập để về giỏ', '/gio-hang', true],
+      ['giỏ khách đang tắt', TO, false],
+    ])('%s: không nhớ', async (_name, returnTo, flag) => {
+      await open(returnTo, flag);
+      expect(recallGuestPick()).toBeUndefined();
+    });
+
+    it('mở lại ở tab mới khi lượt Zalo còn dở: các món đã thấy về cùng nơi quay lại', async () => {
+      mocks.config.mockResolvedValue({ webGuestCartEnabled: true });
+      attempt({ to: TO, picked: null, seen: ['v1'] });
+      mount(<LoginPage />);
+      await flush();
+      expect(recallGuestPick()).toEqual(['v1']);
+      expect(recallGuestSelection()).toBeNull();
+    });
+
+    it('tab khác đăng nhập và gộp xong, tab này tự sang thanh toán: không tính món cũ của tài khoản', async () => {
+      rememberGuestSelection(null, ['v1', 'v2']);
+      mocks.apiFetch.mockResolvedValue({ items: ['cu', '1', '2'].map((k) => ({ id: `ci-${k}`, variationId: `v${k}`, quantity: 1 })) });
+      mocks.auth.status = 'authenticated';
+      mocks.search = new URLSearchParams({ returnTo: TO });
+      mount(<LoginPage />);
+      await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(TO));
+      expect(recallCheckoutSelection()).toEqual(['ci-1', 'ci-2']);
+    });
   });
 
   const clickLink = (href: string) => {

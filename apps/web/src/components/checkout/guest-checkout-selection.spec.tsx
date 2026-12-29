@@ -20,6 +20,9 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   guestPlaceOrder: (...a: unknown[]) => m.place(...a),
 }));
 
+import { act } from 'react';
+import { recallGuestPick, recallGuestSelection } from '@/lib/checkout-selection';
+import { removeGuestLine } from '@/lib/guest-cart/store';
 import { GuestCheckout } from './guest-checkout';
 
 const CART_KEY = 'tubu.guestCart.v1';
@@ -119,6 +122,16 @@ describe('GuestCheckout: chỉ thanh toán món đã chọn', () => {
     await order(c);
     expect((m.place.mock.calls[0]![0] as { lines: unknown[] }).lines).toHaveLength(3);
     expect(inCart()).toEqual([]);
+  });
+
+  it('thanh toán cả giỏ: nhớ các món đang thấy; tab khác đăng nhập và gộp giỏ làm giỏ khách vơi đi thì vẫn nhớ đủ', async () => {
+    await mount(THREE);
+    expect(recallGuestPick()).toEqual(['nrc', 'ng', 'ls']);
+    expect(recallGuestSelection()).toBeNull();
+    localStorage.setItem('tubu_web_session', '1');
+    act(() => void removeGuestLine('nrc'));
+    await flush(2);
+    expect(recallGuestPick()).toEqual(['nrc', 'ng', 'ls']);
   });
 
   it('cả giỏ có một món hết hàng: chỉ đặt món còn hàng, món hết hàng vẫn ở lại giỏ', async () => {

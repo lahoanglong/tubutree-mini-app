@@ -16,6 +16,8 @@ export interface ZaloAttempt {
   link: string | null;
   /** Món khách chưa đăng nhập đã chọn ở giỏ (`rememberGuestSelection`): null là cả giỏ, thiếu là lượt không mang lựa chọn. */
   picked?: string[] | null;
+  /** Đi kèm `picked: null`: các món khách thấy trong giỏ lúc chọn cả giỏ (`recallSeenGuestCart`). */
+  seen?: string[];
   /** Đã đem đi đổi mã: không đổi lại, chỉ còn cho biết nơi quay lại khi trang nhận mã bị tải lại. */
   used?: boolean;
   /** Đã ghi sự kiện "quay về mà chưa xong". */
@@ -70,7 +72,7 @@ function write(list: ZaloAttempt[]): boolean {
   return false;
 }
 
-export function saveZaloAttempt(a: Pick<ZaloAttempt, 'state' | 'verifier' | 'to' | 'link' | 'picked'>): boolean {
+export function saveZaloAttempt(a: Pick<ZaloAttempt, 'state' | 'verifier' | 'to' | 'link' | 'picked' | 'seen'>): boolean {
   return write([...read().filter((x) => x.state !== a.state), { ...a, at: Date.now() }]);
 }
 
