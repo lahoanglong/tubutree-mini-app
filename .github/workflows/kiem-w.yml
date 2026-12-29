@@ -55,5 +55,5 @@ jobs:
           pnpm --filter @tubutree/api exec prisma migrate deploy
       - working-directory: apps/api
         run: |
-          npx jest -c test/integration-race/jest.config.js --runInBand pancake
           for i in 1 2 3 4; do npx jest -c test/integration-race/jest.config.js --runInBand pancake-failed-jobs; done
+          npx jest -c test/integration-race/jest.config.js --runInBand pancake
