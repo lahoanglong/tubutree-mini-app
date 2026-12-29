@@ -7,6 +7,8 @@ vi.mock('./core-http', () => ({ coreHttp: { post: mocks.post } }));
 import { CONTENT_TOUCH_KEY } from '@tubutree/app-core/content/content-touch';
 import { resetContentTrackerForTests, trackContent } from './content-tracker';
 
+const setNav = (key: 'webdriver' | 'doNotTrack', value: unknown) => Object.defineProperty(navigator, key, { value, configurable: true });
+
 describe('trackContent (web)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -14,7 +16,23 @@ describe('trackContent (web)', () => {
     resetContentTrackerForTests();
     localStorage.clear();
   });
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    setNav('webdriver', undefined);
+    setNav('doNotTrack', null);
+  });
+
+  it.each([
+    ['trình duyệt tự động', 'webdriver', true],
+    ['khách bật Do Not Track', 'doNotTrack', '1'],
+  ] as const)('%s: không gửi lượt nào, nhưng vẫn nhớ lần chạm để đơn đặt sau đó giữ dấu nguồn', (_name, key, value) => {
+    setNav(key, value);
+    trackContent({ kind: 'ARTICLE_VIEW', contentType: 'ARTICLE', contentId: 'rua-rau' });
+    trackContent({ kind: 'VIDEO_VIEW_3S', contentType: 'VIDEO', contentId: 'v1' });
+    trackContent({ kind: 'PRODUCT_TAP', contentType: 'VIDEO', contentId: 'v1', productId: 'p1' });
+    expect(mocks.post).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(CONTENT_TOUCH_KEY)!)).toMatchObject({ type: 'VIDEO', id: 'v1' });
+  });
 
   it('gửi /content-events nền web, công khai, và nhớ lần chạm cuối', () => {
     trackContent({ kind: 'ARTICLE_VIEW', contentType: 'ARTICLE', contentId: 'rua-rau' });

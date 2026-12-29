@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
 import { mockWorld, openState } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * tubu-w76-02, web khách (project "Web Customer" 1280px và "Web Customer Mobile" 412px): video ngắn.
@@ -185,6 +186,7 @@ test.describe('Video ngắn trên web: trang /cam-nang/video/:id', () => {
     allowShell(api);
     mockPdpStock(api);
     await serveVideoHost(page);
+    await asRealBrowser(page);
     await page.goto(videoPath(A.id));
 
     const section = page.getByTestId('clip-products');
