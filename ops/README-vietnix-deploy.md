@@ -181,6 +181,8 @@ Kiểm thử (không cần Docker/rclone/mạng): `bash tools/backup/test-backup
   HTTP, nén, `Cache-Control`, `cf-cache-status` và `/api/health`; thêm `--local` trên VPS để kiểm đĩa (WARN 80%, FAIL 90%),
   container `unhealthy`, cron certbot và bản backup mới nhất. Chỉ đọc, thoát 1 khi có FAIL, `--help` liệt kê tuỳ chọn. Chưa
   có giám sát ngoài: chạy tay trước và sau mỗi deploy, hoặc đặt UptimeRobot/BetterStack cho `https://api.tubutree.com/api/health`.
+- `bash ops/them-trang-cho.sh --apply` (trên VPS, một lần, trước khi thay web): lúc web ngừng vài giây khách thấy trang chờ tự tải lại thay vì
+  "Internal Server Error", người đang đăng nhập Zalo không mất lượt. Không có `--apply` thì chỉ in phần sẽ đổi. Kiểm bằng `bash ops/test-trang-cho.sh`.
 - Trần CPU của api/web và `USER node` của container web: xem phần đầu `docker-compose.vietnix.yml` và runbook mục 1.5.
 - Đổi cấu hình `postgres` hoặc `redis` trong compose thì `tools/deploy/deploy.sh` bước 4 (`up -d --no-build api`, không có `--no-deps`)
   sẽ tạo lại chúng giữa lúc deploy (DB ngắt ~10 giây, 5xx). Muốn đổi, chạy chủ động ngoài giờ cao điểm TRƯỚC deploy:

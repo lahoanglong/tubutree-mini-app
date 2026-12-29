@@ -7,6 +7,7 @@ import { ChevronRight, Leaf } from 'lucide-react';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { HOME_HERO_HEIGHT, memberCardAriaLabel, memberCardView } from '@tubutree/app-core/home-layout';
 import { givenName } from '@tubutree/app-core/person-name';
+import { accountDisplayName } from '@tubutree/app-core/profile-name';
 import { loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -59,7 +60,7 @@ export function MemberCard() {
     pointsTotal: pointsSummary(loyaltyQ.data ?? user).total,
     vndPerPointRedeem: cfg.loyalty?.vndPerPointRedeem,
   });
-  const greeting = homeCopy.member.greeting(givenName(user.fullName) ?? homeCopy.member.greetingFallback);
+  const greeting = homeCopy.member.greeting(givenName(accountDisplayName(user)) ?? homeCopy.member.greetingFallback);
   const loyaltyFailed = loyaltyQ.isError && !loyaltyQ.data && !pageErrorShown;
 
   return (

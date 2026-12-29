@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ShoppingBag, User } from 'lucide-react';
 import { givenName } from '@tubutree/app-core/person-name';
+import { accountDisplayName } from '@tubutree/app-core/profile-name';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useCartBadgeCount } from '@/lib/guest-cart/use-cart-badge-count';
@@ -18,6 +19,7 @@ import tubuLogo from '@/assets/tubu-logo.png';
 
 export default function SiteHeader() {
   const { user, status } = useAuth();
+  const accountName = accountDisplayName(user);
   const sessionDown = useAuthPhase() === 'unavailable';
   const pathname = useShellPathname();
   const count = useCartBadgeCount();
@@ -72,10 +74,10 @@ export default function SiteHeader() {
               className="flex min-h-11 items-center gap-1.5 rounded-control border border-stone-200 bg-stone-0 px-3 text-xs font-semibold text-stone-800 shadow-card transition hover:border-stone-300 hover:bg-stone-50"
             >
               <div aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-forest-100 text-xs font-bold text-forest-800">
-                {user?.fullName ? user.fullName.slice(0, 1).toUpperCase() : <User className="h-3.5 w-3.5" aria-hidden="true" />}
+                {accountName ? accountName.slice(0, 1).toUpperCase() : <User className="h-3.5 w-3.5" aria-hidden="true" />}
               </div>
               <span className="max-w-[100px] truncate">
-                {givenName(user?.fullName) ?? 'Tài khoản'}
+                {givenName(accountName) ?? 'Tài khoản'}
               </span>
             </Link>
           ) : (

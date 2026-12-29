@@ -13,6 +13,7 @@ import { trackWebEvent } from '@/lib/analytics';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { wheelEntryOn } from '@tubutree/app-core/commerce/wheel-entry';
 import { homeCopy } from '@tubutree/app-core/home-copy';
+import { accountDisplayName } from '@tubutree/app-core/profile-name';
 import { PROFILE_MENU_COPY, PROFILE_ORDER_ROW, type ProfileRowKey } from '@tubutree/app-core/profile-menu';
 import { PROFILE_REFERRAL_SECTION } from '@tubutree/app-core/profile-sections';
 import { dealerMeQuery } from '@tubutree/app-core/queries/dealer';
@@ -242,7 +243,7 @@ function AccountContent() {
 
   const balances = meQ.data ?? user;
   const points = pointsSummary(balances);
-  const fullName = meQ.data?.fullName !== undefined ? meQ.data.fullName : user.fullName;
+  const fullName = accountDisplayName({ fullName: meQ.data?.fullName !== undefined ? meQ.data.fullName : user.fullName, email: user.email });
   const tierName = loyaltyQ.data?.tier?.name ?? null;
   const tierFailed = loyaltyQ.isError && !loyaltyQ.data;
   const referral = referralQ.data;

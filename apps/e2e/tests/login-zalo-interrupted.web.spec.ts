@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
 
@@ -74,5 +76,45 @@ test.describe('Đăng nhập Zalo bị đứt giữa chừng', () => {
     await tab.waitForURL('**/chinh-sach/bao-mat', { timeout: 20_000 });
     expect(body.code).toBe('zalo-code-ok');
     expect(body.codeVerifier).toMatch(/^[0-9a-f]{96}$/);
+  });
+
+  test('Zalo trả khách về đúng lúc web rồi API đang thay bản: lần đầu vẫn vào được, khách không bấm gì', async ({ page, api }) => {
+    // Đúng trang máy chủ đang gửi: lấy thẳng từ cấu hình Apache.
+    const vhost = readFileSync(join(__dirname, '../../../ops/vietnix-vhost-apex.conf.cutover'), 'utf8');
+    const waiting = /^\s*ErrorDocument 502 "(.*)"$/m.exec(vhost)![1]!;
+    await page.route('https://oauth.zaloapp.com/**', async (route) => {
+      const u = new URL(route.request().url());
+      const cb = new URL(u.searchParams.get('redirect_uri')!);
+      cb.searchParams.set('code', 'zalo-code-ok');
+      cb.searchParams.set('state', u.searchParams.get('state')!);
+      await route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(cb.toString())})</script>` });
+    });
+    let pageHits = 0;
+    await page.route(/\/dang-nhap\/callback\?/, async (route) => {
+      if (route.request().resourceType() !== 'document' || (pageHits += 1) > 1) return route.fallback();
+      await route.fulfill({ status: 502, contentType: 'text/html; charset=iso-8859-1', body: waiting });
+    });
+    const codes: string[] = [];
+    await page.route('**/auth/zalo-oauth', async (route) => {
+      const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,authorization' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      codes.push((route.request().postDataJSON() as { code: string }).code);
+      // Lần gọi thứ 5 rơi vào giây thứ 10: quá mốc 5 giây hiện "Thử lại" của màn chờ thường.
+      if (codes.length < 5) return route.abort('connectionrefused');
+      await route.fulfill({ status: 200, headers, json: { accessToken: 'e2e-token', refreshToken: '', user: USER } });
+    });
+
+    const zalo = await openLogin(page, api);
+    await zalo.click();
+    await expect(page.getByRole('heading', { name: 'Tubu Tree đang cập nhật' })).toBeVisible();
+    await expect(page.getByText('Trang tự tải lại sau vài giây, bạn không cần bấm gì.')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang-cho-375.png` });
+    await expect(page.getByText('Tubu Tree đang cập nhật. Bạn chờ thêm chút nhé.')).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => codes.length, { timeout: 15_000 }).toBe(4);
+    await expect(page.getByRole('link', { name: 'Thử lại' })).toHaveCount(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/dang-cho-api-375.png` });
+    await page.waitForURL('**/chinh-sach/bao-mat', { timeout: 30_000 });
+    expect(codes).toEqual(Array(5).fill('zalo-code-ok'));
   });
 });

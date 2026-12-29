@@ -177,6 +177,17 @@ describe('hub /tai-khoan — thẻ danh tính và mã giới thiệu', () => {
     expect(Array.from(c.querySelectorAll('button')).some((b) => b.textContent === 'Thử lại')).toBe(true);
   });
 
+  it('tài khoản email chưa có tên: tạm hiện phần trước @, đặt tên rồi thì hiện tên', async () => {
+    mocks.auth.user = { ...mocks.auth.user, fullName: null, email: 'mai.tran@example.com' };
+    mocks.meName = null;
+    const c = await mount();
+    expect(identityCard(c).textContent).toContain('mai.tran');
+    expect(identityCard(c).textContent).not.toContain('@example.com');
+    expect(identityCard(c).textContent).not.toContain('Khách Tubu');
+    mocks.meName = 'Trần Mai';
+    expect(identityCard(await mount()).textContent).toContain('Trần Mai');
+  });
+
   it('hiện ảnh đại diện khi có', async () => {
     mocks.auth.user = { ...mocks.auth.user, avatarUrl: 'https://img.test/a.jpg' };
     const c = await mount();
