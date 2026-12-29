@@ -17,7 +17,7 @@ import {
   isPancakeHandedOver,
 } from './pancake-outbound';
 import { enqueuePancakeCancel, enqueuePancakeCodSwitch, enqueuePancakeCustomerEdit, enqueuePancakePayment, removeFailedPancakePush } from './pancake-queue';
-import { ATTENTION_CANCEL_PENDING, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, flagPancakeAttention } from './pancake-attention';
+import { ATTENTION_CANCEL_PENDING, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, clearAttentionAfterBothCancelled, flagPancakeAttention } from './pancake-attention';
 import { isMerchantFulfilledOrder } from './pancake-fulfilment';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
@@ -182,6 +182,9 @@ export class PancakeSyncHooks {
         if (settled.count > 0) {
           // pancakeOrderId được phản chiếu sang MSS và vừa ghi SAU lần touch của setStatus: touch lại để bản sao không thiếu id.
           if (decision.pancakeOrderId) await touchOrderMirror(orderId);
+          await clearAttentionAfterBothCancelled(this.prisma, orderId).catch((err: unknown) =>
+            this.logger.warn(`Không gỡ được "Cần xử lý Pancake" của đơn ${orderId} đã huỷ ở cả hai bên: ${pancakeErrorText(err)}`),
+          );
           return true;
         }
       }

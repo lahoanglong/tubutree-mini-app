@@ -1,7 +1,9 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
 import { UnrecoverableError, type Job } from 'bullmq';
-import { PancakeOrderService } from './pancake-order.service';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { clearAttentionAfterBothCancelled } from './pancake-attention';
+import { PANCAKE_CANCEL, PancakeOrderService } from './pancake-order.service';
 import { QUEUE_PANCAKE_PUSH } from '../../../jobs/queues';
 import { PANCAKE_JOB_CANCEL, PANCAKE_JOB_COD_SWITCH, PANCAKE_JOB_CUSTOMER_EDIT, PANCAKE_JOB_PAYMENT, PANCAKE_JOB_STAFF_NOTE } from './pancake-queue';
 import { PancakeCancelRefusedError, pancakeErrorText } from './pancake-outbound';
@@ -23,8 +25,23 @@ import { classifyPushError, isPermanentPushError, PUSH_ERROR_KIND } from './panc
 export class PancakePushProcessor extends WorkerHost {
   private readonly logger = new Logger(PancakePushProcessor.name);
 
-  constructor(private readonly pancakeOrder: PancakeOrderService) {
+  constructor(
+    private readonly pancakeOrder: PancakeOrderService,
+    @Optional() private readonly prisma?: PrismaService,
+  ) {
     super();
+  }
+
+  /** `cancelOnPancake` trả về êm cả khi chưa huỷ được (đã giao vận chuyển, Pancake chưa cấu hình), nên đọc lại kết quả đã ghi rồi mới gỡ. */
+  private async settleAttentionIfBothCancelled(orderId: string): Promise<void> {
+    if (!this.prisma) return;
+    try {
+      const row = await this.prisma.order.findUnique({ where: { id: orderId }, select: { status: true, pancakeCancelStatus: true } });
+      const goneOnPancake = row?.pancakeCancelStatus === PANCAKE_CANCEL.CANCELLED || row?.pancakeCancelStatus === PANCAKE_CANCEL.NOT_FOUND;
+      if (row?.status === 'CANCELLED' && goneOnPancake) await clearAttentionAfterBothCancelled(this.prisma, orderId);
+    } catch (err) {
+      this.logger.warn(`Không gỡ được "Cần xử lý Pancake" của đơn ${orderId} đã huỷ ở cả hai bên: ${pancakeErrorText(err)}`);
+    }
   }
 
   async process(job: Job<{ orderId: string }>): Promise<void> {
@@ -40,6 +57,7 @@ export class PancakePushProcessor extends WorkerHost {
         if (err instanceof PancakeCancelRefusedError) throw new UnrecoverableError(pancakeErrorText(err));
         throw err;
       }
+      await this.settleAttentionIfBothCancelled(orderId);
       return;
     }
     if (job.name === PANCAKE_JOB_COD_SWITCH) {

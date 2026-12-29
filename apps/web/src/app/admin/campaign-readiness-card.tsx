@@ -87,7 +87,7 @@ function Body({ d, onOpen }: { d: CampaignReadinessDto; onOpen: (t: ReadinessTar
             <PresetRow
               key={c.code}
               name={c.code}
-              hint={`${formatDate(c.startAt)} – ${formatDate(c.endAt)}${c.usedCount !== null ? ` · đã dùng ${c.usedCount}${c.usageLimit !== null ? `/${c.usageLimit}` : ''}` : ''}`}
+              hint={`${formatDate(c.startAt)} – ${formatDate(c.endAt)}${c.usedCount !== null ? ` · đã dùng ${c.usedCount}${c.usageLimit !== null ? `/${c.usageLimit}` : ' (không giới hạn)'}` : ''}`}
               status={c.status}
             />
           ))}

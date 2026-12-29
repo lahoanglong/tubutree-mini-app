@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
-import { OrderInvoiceBreakdown } from './order-detail-extras';
+import { OrderInvoiceBreakdown, OrderMoneySummary } from './order-detail-extras';
 import { render, type Rendered } from '@/test-utils/dom';
 import type { AdminOrder } from '@/lib/admin-client';
 
@@ -28,7 +28,34 @@ const order = (over: Partial<AdminOrder> = {}): AdminOrder => ({
 
 const rowText = (root: ParentNode, key: string) => root.querySelector(`[data-invoice-row="${key}"]`)?.textContent ?? null;
 
+describe('OrderMoneySummary: tiền của đơn cho nhân viên không xem hoá đơn', () => {
+  const lines = (o: AdminOrder) => Array.from(mount(<OrderMoneySummary order={o} />).container.querySelectorAll('dl > div')).map((d) => d.textContent);
+
+  it('mỗi khoản giảm một dòng, phí giao 0đ vẫn hiện', () => {
+    expect(
+      lines(order({ type: 'RETAIL', subtotal: 200_000, discount: 60_000, couponCode: 'XANH10', couponDiscount: 20_000, comboDiscount: 10_000, tierDiscount: 5_000, pointsDiscount: 25_000, pointsUsed: 25_000, shippingFee: 0, total: 140_000 })),
+    ).toEqual(['Tiền hàng200.000đ', 'Mã giảm giá (XANH10)-20.000đ', 'Ưu đãi combo-10.000đ', 'Ưu đãi hạng thành viên-5.000đ', 'Điểm Xanh (25.000 điểm)-25.000đ', 'Phí giao hàng0đ', 'Tổng tiền140.000đ']);
+  });
+  it('đơn cũ chỉ có tổng giảm: tách tiền điểm ra; đơn đại lý ghi chiết khấu thương mại; đơn định kỳ ghi đúng tên', () => {
+    expect(lines(order({ type: 'RETAIL', subtotal: 100_000, discount: 30_000, pointsUsed: 10_000, total: 70_000 }))).toEqual(['Tiền hàng100.000đ', 'Giảm giá-20.000đ', 'Điểm Xanh (10.000 điểm)-10.000đ', 'Phí giao hàng0đ', 'Tổng tiền70.000đ']);
+    expect(lines(order({ subtotal: 100_000, discount: 20_000, tierDiscount: 20_000 }))).toContain('Chiết khấu thương mại-20.000đ');
+    expect(lines(order({ type: 'RETAIL', subtotal: 100_000, discount: 5_000, source: 'subscription', total: 95_000 }))).toContain('Ưu đãi đặt định kỳ-5.000đ');
+  });
+  it('API cũ không trả subtotal: không dựng khối', () => {
+    expect(mount(<OrderMoneySummary order={order({ discount: 20_000 })} />).container.textContent).toBe('');
+  });
+});
+
 describe('OrderInvoiceBreakdown: chiết khấu thương mại ghi thẳng trên hoá đơn', () => {
+  it('đơn lẻ nêu tên khoản giảm dưới chiết khấu thương mại và số điểm đã dùng; đơn đại lý thì không', () => {
+    const { container } = mount(
+      <OrderInvoiceBreakdown order={order({ type: 'RETAIL', subtotal: 100_000, discount: 25_000, couponCode: 'XANH10', couponDiscount: 10_000, tierDiscount: 10_000, pointsDiscount: 5_000, pointsUsed: 5_000, total: 75_000 })} />,
+    );
+    expect(rowText(container, 'trade')).toBe('Chiết khấu thương mạiMã giảm giá (XANH10): 10.000đ · Ưu đãi hạng thành viên: 10.000đ-20.000đ');
+    expect(rowText(container, 'points')).toBe('Quy đổi Điểm Xanh (5.000 điểm)-5.000đ');
+    expect(rowText(mount(<OrderInvoiceBreakdown order={order({ subtotal: 100_000, discount: 20_000, tierDiscount: 20_000 })} />).container, 'trade')).toBe('Chiết khấu thương mại-20.000đ');
+  });
+
   it('hàng 100.000đ, CK thương mại 20.000đ → dòng hàng nguyên giá, dòng giảm riêng, tổng hoá đơn 80.000đ', () => {
     const { container } = mount(<OrderInvoiceBreakdown order={order({ subtotal: 100_000, discount: 20_000, total: 80_000 })} />);
     expect(rowText(container, 'goods')).toBe('Tổng tiền hàng100.000đ');

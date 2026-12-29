@@ -90,6 +90,7 @@ describe('/admin/doi-soat-kho?tab=pancake-web (tubu-w129)', () => {
     await flush(8);
     expect(r.container.querySelector('h1')!.textContent).toBe('Đối soát tồn Pancake');
     expect(r.container.querySelector('[data-stock-tabs]')!.textContent).not.toContain('So với web');
+    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Bạn chưa có quyền mở So với web. Chỉ quản trị viên mở được.');
     expect(m.calls.some((c) => c.url.includes('catalog-diff'))).toBe(false);
   });
 

@@ -1,10 +1,12 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import type { JwtPayload } from '@tubutree/shared-types';
 import { ArrayMaxSize, IsArray, IsString, MaxLength, MinLength } from 'class-validator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserBlockService } from './user-block.service';
 import { AdminService } from './admin.service';
+import { seesFullOrderPhones } from './order-actor-transitions';
 import { AllowStaff } from '../../common/staff-permissions';
 import { StaffLookupThrottle } from '../../common/throttle/throttle.config';
 import { ForfeitCommissionsDto } from './dto/forfeit-commissions.dto';
@@ -43,8 +45,8 @@ export class AdminUsersController {
   @StaffLookupThrottle(30)
   @AllowStaff('CSKH')
   @Get(':id/detail')
-  detail(@CurrentUser('sub') viewerId: string, @Param('id') id: string, @CurrentUser('role') role?: string) {
-    return this.admin.getUserDetail(id, viewerId, { withExports: role === 'ADMIN' });
+  detail(@CurrentUser() viewer: JwtPayload, @Param('id') id: string) {
+    return this.admin.getUserDetail(id, viewer.sub, { withExports: viewer.role === 'ADMIN', fullPhones: seesFullOrderPhones(viewer) });
   }
 
   @Put(':id/staff-permissions')

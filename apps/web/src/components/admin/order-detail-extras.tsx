@@ -12,6 +12,8 @@ import { useConfirm } from './confirm-dialog';
 import { BTN_LINK, INPUT_CLASS, Notice, ToneBadge, Field } from './ui';
 import { formatDateTime } from '@/lib/format-date';
 import { COMMISSION_STATUS, getOrderReferral } from '@/lib/commission-rates';
+import { formatCount } from '@/lib/checkout-points';
+import { discountRows } from '@/lib/order-view';
 import { formatVnd } from '@/lib/shop-client';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { settleWithin } from '@/lib/settle-within';
@@ -21,14 +23,10 @@ import { invoiceBreakdownOf, PAYMENT_DISCOUNT_LABEL, TRADE_DISCOUNT_LABEL } from
 
 const statusText = (s: string) => ORDER_STATUS_LABELS[s] ?? s;
 
-/**
- * Hoá đơn bán hàng theo chuẩn kế toán: tiền hàng đủ đơn giá gốc, chiết khấu thương mại là một dòng giảm riêng, rồi tổng cộng hoá đơn.
- * Chiết khấu thanh toán không bao giờ nằm ở đây: nó phát sinh lúc thu tiền và nằm ở khối Công nợ đại lý.
- * Đơn không có `subtotal` (bản API cũ) thì không dựng được hoá đơn nên không hiện.
- */
-export function OrderInvoiceBreakdown({ order }: { order: AdminOrder }) {
+/** null khi đơn không có `subtotal` (bản API cũ): thiếu tiền hàng thì các dòng không cộng lại được thành tổng. */
+function breakdownOf(order: AdminOrder) {
   if (typeof order.subtotal !== 'number') return null;
-  const b = invoiceBreakdownOf({
+  return invoiceBreakdownOf({
     subtotal: order.subtotal,
     discount: order.discount ?? order.discountTotal ?? 0,
     shippingFee: order.shippingFee,
@@ -38,10 +36,78 @@ export function OrderInvoiceBreakdown({ order }: { order: AdminOrder }) {
     pointsDiscount: order.pointsDiscount,
     pointsUsed: order.pointsUsed,
   });
-  const rows: { key: string; label: string; value: string; strong?: boolean }[] = [
+}
+
+/** Các khoản giảm ngoài Điểm Xanh, cùng tên với màn đơn của khách. Đơn đại lý chỉ có một khoản: chiết khấu thương mại. */
+function tradeDiscountRows(order: AdminOrder, amount: number): { label: string; amount: number }[] {
+  if (order.type === 'DEALER') return amount > 0 ? [{ label: TRADE_DISCOUNT_LABEL, amount }] : [];
+  return discountRows({
+    discount: amount,
+    couponCode: order.couponCode,
+    couponDiscount: order.couponDiscount,
+    comboDiscount: order.comboDiscount,
+    tierDiscount: order.tierDiscount,
+    source: order.source,
+  });
+}
+
+const pointsSuffix = (order: AdminOrder) => ((order.pointsUsed ?? 0) > 0 ? ` (${formatCount(order.pointsUsed!)} điểm)` : '');
+
+type MoneyRow = { key: string; label: string; value: string; detail?: string; strong?: boolean };
+
+function MoneyRows({ rows }: { rows: MoneyRow[] }) {
+  return (
+    <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-xs tabular-nums text-stone-700">
+      {rows.map((r) => (
+        <div key={r.key} data-invoice-row={r.key} className="contents">
+          <dt className={`min-w-0 break-words ${r.strong ? 'font-semibold text-stone-900' : ''}`}>
+            {r.label}
+            {r.detail && <span className="block text-stone-500">{r.detail}</span>}
+          </dt>
+          <dd className={`text-right ${r.strong ? 'font-semibold text-stone-900' : ''}`}>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * Tiền của đơn cho nhân viên không xem hoá đơn (CSKH, kho): trả lời được khách vì sao ra số tiền này. Người xem được hoá đơn đã có
+ * `OrderInvoiceBreakdown`, không hiện cả hai. Phí giao 0đ vẫn hiện để phân biệt miễn phí giao với thiếu số liệu.
+ */
+export function OrderMoneySummary({ order }: { order: AdminOrder }) {
+  const b = breakdownOf(order);
+  if (!b) return null;
+  const rows: MoneyRow[] = [
+    { key: 'goods', label: 'Tiền hàng', value: formatVnd(b.goodsSubtotal) },
+    ...tradeDiscountRows(order, b.tradeDiscountAmount).map((r) => ({ key: r.label, label: r.label, value: `-${formatVnd(r.amount)}` })),
+    ...(b.pointsDiscountAmount > 0 ? [{ key: 'points', label: `Điểm Xanh${pointsSuffix(order)}`, value: `-${formatVnd(b.pointsDiscountAmount)}` }] : []),
+    { key: 'ship', label: 'Phí giao hàng', value: formatVnd(b.shippingFee) },
+    { key: 'total', label: 'Tổng tiền', value: formatVnd(order.total), strong: true },
+  ];
+  return (
+    <section aria-label="Tiền của đơn" className="rounded-card border border-stone-200 bg-stone-0 p-3">
+      <div className="text-xs font-semibold uppercase text-stone-600">Tiền của đơn</div>
+      <MoneyRows rows={rows} />
+    </section>
+  );
+}
+
+/**
+ * Hoá đơn bán hàng theo chuẩn kế toán: tiền hàng đủ đơn giá gốc, chiết khấu thương mại là một dòng giảm riêng, rồi tổng cộng hoá đơn.
+ * Chiết khấu thanh toán không bao giờ nằm ở đây: nó phát sinh lúc thu tiền và nằm ở khối Công nợ đại lý.
+ */
+export function OrderInvoiceBreakdown({ order }: { order: AdminOrder }) {
+  const b = breakdownOf(order);
+  if (!b) return null;
+  const parts = tradeDiscountRows(order, b.tradeDiscountAmount);
+  // Đơn đại lý và đơn cũ chỉ có tổng giảm: không có tên khoản nào để nói thêm ngoài nhãn chiết khấu thương mại.
+  const named = order.type !== 'DEALER' && ((order.couponDiscount ?? 0) + (order.comboDiscount ?? 0) + (order.tierDiscount ?? 0) > 0 || order.source === 'subscription');
+  const tradeDetail = !named || parts.length === 0 ? undefined : parts.length === 1 ? parts[0]!.label : parts.map((r) => `${r.label}: ${formatVnd(r.amount)}`).join(' · ');
+  const rows: MoneyRow[] = [
     { key: 'goods', label: 'Tổng tiền hàng', value: formatVnd(b.goodsSubtotal) },
-    { key: 'trade', label: TRADE_DISCOUNT_LABEL, value: b.tradeDiscountAmount > 0 ? `-${formatVnd(b.tradeDiscountAmount)}` : formatVnd(0) },
-    ...(b.pointsDiscountAmount > 0 ? [{ key: 'points', label: 'Quy đổi Điểm Xanh', value: `-${formatVnd(b.pointsDiscountAmount)}` }] : []),
+    { key: 'trade', label: TRADE_DISCOUNT_LABEL, detail: tradeDetail, value: b.tradeDiscountAmount > 0 ? `-${formatVnd(b.tradeDiscountAmount)}` : formatVnd(0) },
+    ...(b.pointsDiscountAmount > 0 ? [{ key: 'points', label: `Quy đổi Điểm Xanh${pointsSuffix(order)}`, value: `-${formatVnd(b.pointsDiscountAmount)}` }] : []),
     ...(b.shippingFee > 0 ? [{ key: 'ship', label: 'Phí giao hàng', value: formatVnd(b.shippingFee) }] : []),
     { key: 'total', label: 'Tổng cộng hoá đơn', value: formatVnd(b.invoiceTotal), strong: true },
   ];
@@ -51,14 +117,7 @@ export function OrderInvoiceBreakdown({ order }: { order: AdminOrder }) {
         <FileText className="h-4 w-4 text-stone-500" aria-hidden />
         <span className="text-xs font-semibold uppercase text-stone-600">Hoá đơn bán hàng</span>
       </div>
-      <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-xs tabular-nums text-stone-700">
-        {rows.map((r) => (
-          <div key={r.key} data-invoice-row={r.key} className="contents">
-            <dt className={r.strong ? 'font-semibold text-stone-900' : undefined}>{r.label}</dt>
-            <dd className={`text-right ${r.strong ? 'font-semibold text-stone-900' : ''}`}>{r.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <MoneyRows rows={rows} />
       <p className="mt-2 text-[11px] text-stone-500">
         Đơn giá từng sản phẩm giữ nguyên. {PAYMENT_DISCOUNT_LABEL} (trả sớm, đúng hạn) không giảm hoá đơn: ghi lúc thu tiền ở khối Công nợ đại lý.
       </p>

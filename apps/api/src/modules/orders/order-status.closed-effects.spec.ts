@@ -5,7 +5,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { LoyaltyService } from '../loyalty/loyalty.service';
 import type { AffiliateService } from '../affiliate/affiliate.service';
 import type { NotificationsService } from '../notifications/notifications.service';
-import { ATTENTION_CANCEL_AFTER_HANDOVER, ATTENTION_COD_RETURN_UNVERIFIED } from '../integrations/pancake/pancake-attention';
+import { ATTENTION_CANCEL_AFTER_HANDOVER, ATTENTION_COD_RETURN_UNVERIFIED, ATTENTION_TOTAL_MISMATCH } from '../integrations/pancake/pancake-attention';
 import { PANCAKE_RETURNING_PREFIX } from '../integrations/pancake/pancake-status.map';
 
 /**
@@ -91,6 +91,16 @@ function build(order: Record<string, unknown>, over: { loyalty?: Record<string, 
 
 describe('OrderStatusService — việc sau commit của CANCELLED/RETURNED (D12-02)', () => {
   const dbDown = () => new Error('P2024: hết kết nối trong pool');
+
+  it('Pancake báo huỷ (hai bên đã huỷ): gỡ dòng lệch tổng tiền; người khác huỷ thì chưa gỡ ở bước này vì chưa biết Pancake đã huỷ chưa', async () => {
+    const cleared = async (actorType: 'PANCAKE' | 'ADMIN') => {
+      const { svc, prisma } = build(makeOrder(), { attention: ATTENTION_TOTAL_MISMATCH });
+      await svc.setStatus('o1', 'CANCELLED' as never, { actorType });
+      return prisma.order.updateMany.mock.calls.some(([a]) => a.where.pancakeAttention === ATTENTION_TOTAL_MISMATCH && a.data.pancakeAttention === null);
+    };
+    expect(await cleared('PANCAKE')).toBe(true);
+    expect(await cleared('ADMIN')).toBe(false);
+  });
 
   it('reverseOrderPoints ném lỗi: hoa hồng, xếp lệnh huỷ Pancake, báo khách vẫn chạy đúng một lần, rồi ném lỗi để người gọi thử lại', async () => {
     const { svc, loyalty, affiliate, hooks, notifications } = build(makeOrder(), {

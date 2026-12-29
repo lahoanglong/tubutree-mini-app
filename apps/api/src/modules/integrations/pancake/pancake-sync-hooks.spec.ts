@@ -1,5 +1,13 @@
 import { PancakeHandedOverError, PancakeSyncHooks, PancakeUnreachableError } from './pancake-sync-hooks';
 import { PancakeApiError } from './pancake-outbound';
+import {
+  ATTENTION_COD_RETURN_UNVERIFIED,
+  ATTENTION_COD_SWITCH_PENDING,
+  ATTENTION_CUSTOMER_EDIT_PENDING,
+  ATTENTION_PUSH_FAILED,
+  ATTENTION_TOTAL_MISMATCH,
+  ATTENTION_UNDERPAID,
+} from './pancake-attention';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { PancakeClient } from './pancake.client';
 import { baseOrder, fakeOrderDb, fakeQueue } from '../../../../test/fakes/pancake-order.fake';
@@ -226,6 +234,29 @@ describe('PancakeSyncHooks.afterLocalCancel', () => {
     await t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED', pancakeOrderId: '88' });
     expect(t.row()).toMatchObject({ pancakeCancelStatus: 'CANCELLED', pancakeOrderId: '88', pancakePushClaimedAt: null });
     expect(t.queue.add).not.toHaveBeenCalled();
+  });
+
+  it('CONFIRMED: đã huỷ cả hai bên thì rời "Cần xử lý Pancake" (lệch tổng tiền, chưa đẩy, chưa sửa xong...); việc tiền thật còn chờ thì ở lại', async () => {
+    const confirmed = { kind: 'CONFIRMED', cancelStatus: 'CANCELLED', pancakeOrderId: '88' } as const;
+    const after = async (pancakeAttention: string) => {
+      const t = setup({ status: 'CANCELLED', pancakeOrderId: '88', pancakeAttention, pancakeAttentionAt: new Date() });
+      expect(await t.hooks.afterLocalCancel('o1', confirmed)).toBe(true);
+      return t.row();
+    };
+    const mismatch = `${ATTENTION_TOTAL_MISMATCH}: Pancake 120.000đ, Tubu 100.000đ`;
+    for (const moot of [mismatch, `${ATTENTION_PUSH_FAILED}: thiếu SĐT`, `${ATTENTION_CUSTOMER_EDIT_PENDING}: timeout`, `${mismatch} | ${ATTENTION_COD_SWITCH_PENDING}`]) {
+      expect(await after(moot)).toMatchObject({ pancakeAttention: null, pancakeAttentionAt: null });
+    }
+    expect((await after(`${mismatch} | ${ATTENTION_UNDERPAID} 20.000đ`)).pancakeAttention).toBe(`${ATTENTION_UNDERPAID} 20.000đ`);
+    // Kế toán còn phải quyết tiền thì con số lệch là thứ họ cần đọc.
+    expect((await after(`${mismatch} | ${ATTENTION_COD_RETURN_UNVERIFIED}`)).pancakeAttention).toBe(`${mismatch} | ${ATTENTION_COD_RETURN_UNVERIFIED}`);
+  });
+
+  it('CONFIRMED mà gỡ dòng "Cần xử lý" lỗi: lần huỷ vẫn tính là xong, không bắt người gọi chạy lại', async () => {
+    const t = setup({ status: 'CANCELLED', pancakeOrderId: '88', pancakeAttention: ATTENTION_TOTAL_MISMATCH });
+    t.prisma.order.findUnique.mockRejectedValueOnce(new Error('P2024'));
+    await expect(t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED', pancakeOrderId: '88' })).resolves.toBe(true);
+    expect(t.row().pancakeCancelStatus).toBe('CANCELLED');
   });
 
   it('DEFERRED → PENDING + "Cần xử lý Pancake" + job huỷ có retry', async () => {

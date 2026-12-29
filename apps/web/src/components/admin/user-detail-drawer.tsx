@@ -159,7 +159,10 @@ function DetailBody({ d, isAdmin, onOpenOrder, onOpenUserOrders }: { d: AdminUse
       <Section title="Hồ sơ">
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
           <dt className="text-stone-500">SĐT</dt>
-          <dd className="break-words">{u.phone ?? '—'}</dd>
+          <dd className="break-words">
+            {u.phone ?? u.guestPhone ?? '—'}
+            {!u.phone && u.guestPhone && <span className="block text-xs text-stone-500">Số trên đơn, chưa xác minh</span>}
+          </dd>
           <dt className="text-stone-500">Vai trò</dt>
           <dd>
             {roleLabel(u.role)}

@@ -31,7 +31,7 @@ import { INVOICE_FILTER_LABELS, InvoiceFilterSelect } from '@/components/admin/i
 import { VnDateInput, datePresets } from '@/components/admin/vn-date-input';
 import { FilterSelect, OrderExtraFilters, orderFilterTags, withoutExtra } from '@/components/admin/order-extra-filters';
 import { searchEmptyHint } from '@/components/admin/search-empty-hint';
-import { OrderInvoiceBreakdown, OrderInvoicePanel, OrderReferralPanel, OrderShippingAddress, OrderStatusHistory } from '@/components/admin/order-detail-extras';
+import { OrderInvoiceBreakdown, OrderInvoicePanel, OrderMoneySummary, OrderReferralPanel, OrderShippingAddress, OrderStatusHistory } from '@/components/admin/order-detail-extras';
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -987,7 +987,7 @@ function OrderDetailBody({
         )}
       </div>
 
-      {canFinance && <OrderInvoiceBreakdown order={o} />}
+      {canFinance ? <OrderInvoiceBreakdown order={o} /> : <OrderMoneySummary order={o} />}
 
       <OrderShippingAddress order={o} />
 

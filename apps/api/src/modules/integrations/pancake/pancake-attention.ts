@@ -285,6 +285,21 @@ export async function removeAttentionReasonsByPrefix(
   await rewriteAttentionReasons(db, orderId, (parts) => parts.filter((part) => !prefixes.some((prefix) => part.startsWith(prefix))));
 }
 
+/** Việc sửa đơn bên Pancake cho khớp Tubu: hết nghĩa khi đơn đã huỷ ở cả hai bên. */
+const ATTENTION_MOOT_AFTER_CANCEL = [...ATTENTION_SETTLED_BY_CANCEL, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING];
+
+/**
+ * Đơn đã huỷ ở cả Tubu lẫn Pancake: gỡ các việc hết nghĩa để đơn rời "Cần xử lý Pancake", giữ việc tiền thật còn chờ (khách chuyển thiếu,
+ * chờ Kế toán, kiểm tiền...). Dòng lệch tổng tiền ở lại khi còn việc chờ Kế toán hay kiểm tiền, vì họ cần con số đó để quyết.
+ * Người gọi phải chắc cả hai bên đã huỷ: hàm này không tự kiểm trạng thái.
+ */
+export async function clearAttentionAfterBothCancelled(db: Pick<Prisma.TransactionClient, 'order'>, orderId: string): Promise<void> {
+  await rewriteAttentionReasons(db, orderId, (parts) => {
+    const moot = parts.some(isStickyPart) ? ATTENTION_MOOT_AFTER_CANCEL : [...ATTENTION_MOOT_AFTER_CANCEL, ATTENTION_TOTAL_MISMATCH];
+    return parts.filter((part) => !moot.some((prefix) => part.startsWith(prefix)));
+  });
+}
+
 /** Thay mọi lý do mở đầu bằng `prefix` bằng một dòng `replacement` (giữ vị trí lý do đầu tiên khớp, không lặp), giữ lý do khác. */
 export async function replaceAttentionReasonsByPrefix(
   db: Pick<Prisma.TransactionClient, 'order'>,

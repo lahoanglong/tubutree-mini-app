@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { HelpButton } from '@/components/admin/help-button';
-import { LoadError, chipClass } from '@/components/admin/ui';
+import { LoadError, Notice, chipClass } from '@/components/admin/ui';
 import { getOpsAccess } from '@/lib/admin-client';
 import { useAuth } from '@/lib/auth-context';
 import { CATALOG_DIFF_TAB } from './catalog-diff-api';
@@ -116,6 +116,13 @@ export default function StockReconcilePage() {
           ))}
         </div>
       </div>
+      {tab === 'catalog' && !isAdmin && (
+        <div className="mt-2">
+          <Notice tone="warning" role="status">
+            Bạn chưa có quyền mở So với web. Chỉ quản trị viên mở được.
+          </Notice>
+        </div>
+      )}
       <div className="mt-1 md:mt-3">{active === 'plan' ? <RestockPlanner /> : active === 'catalog' ? <CatalogDiffBoard /> : <ReconcileBoard canEdit={isAdmin} />}</div>
     </main>
   );

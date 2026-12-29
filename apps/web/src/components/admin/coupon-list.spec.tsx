@@ -59,6 +59,16 @@ describe('CouponList — xem, tắt, gia hạn mã (ADMINOPS-8)', () => {
     expect(text).toContain('đơn từ 199.000');
   });
 
+  it('mã không giới hạn lượt ghi rõ không giới hạn, ở danh sách và ngăn sửa', async () => {
+    const api = mockFetch({ '/admin/coupons': { body: { data: [coupon({ usageLimit: null, redeemedCount: 0 })], meta: { page: 1, limit: 20, total: 1 } } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const r = render(<CouponList />);
+    mounted.push(r);
+    await flush();
+    expect(r.container.textContent).toContain('Đã dùng 0 lượt (không giới hạn)');
+    expect((await openEdit(r)).textContent).toContain('Đã dùng 0 lượt (không giới hạn)');
+  });
+
   it('hiệu quả tiền (trong ngăn sửa): mã có đơn hiện đơn, doanh thu, tiền giảm, trung bình; mã chưa có đơn một câu ngắn; máy chủ cũ không trả số liệu thì không có dòng', async () => {
     const api = mockFetch({
       '/admin/coupons': {

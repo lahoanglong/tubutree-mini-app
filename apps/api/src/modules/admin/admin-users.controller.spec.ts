@@ -57,8 +57,17 @@ describe('AdminUsersController — chi tiết kèm người xem (m5)', () => {
   it('chuyển id admin đang xem sang service để tính cờ được cắt phiên', async () => {
     const admin = { getUserDetail: jest.fn().mockResolvedValue({}) };
     const ctrl = new AdminUsersController({} as never, admin as never);
-    await ctrl.detail('admin1', 'u9', 'ADMIN');
-    expect(admin.getUserDetail).toHaveBeenCalledWith('u9', 'admin1', { withExports: true });
+    await ctrl.detail({ sub: 'admin1', role: 'ADMIN' } as never, 'u9');
+    expect(admin.getUserDetail).toHaveBeenCalledWith('u9', 'admin1', { withExports: true, fullPhones: true });
+  });
+
+  it('SĐT trên đơn của khách vãng lai theo đúng luật che số của danh sách đơn', async () => {
+    const admin = { getUserDetail: jest.fn().mockResolvedValue({}) };
+    const ctrl = new AdminUsersController({} as never, admin as never);
+    for (const [staffPermissions, fullPhones] of [[['CSKH'], true], [['KE_TOAN'], false], [[], false]] as const) {
+      await ctrl.detail({ sub: 's1', role: 'STAFF', staffPermissions } as never, 'u9');
+      expect(admin.getUserDetail).toHaveBeenLastCalledWith('u9', 's1', { withExports: false, fullPhones });
+    }
   });
 });
 
