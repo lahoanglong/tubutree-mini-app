@@ -24,15 +24,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nhan: [nhanh, dang-chay]
+        include:
+        - { nhan: nhanh, ref: '' }
+        - { nhan: dang-chay, ref: 6b0f86e61a }
+        - { nhan: chuyen-u, ref: origin/release/tubu-29-12-u }
     steps:
     - uses: actions/checkout@v4
       with:
         fetch-depth: 0
-    - name: Lấy bản đang chạy, giữ bộ cổng, bỏ dấu chờ
-      if: matrix.nhan == 'dang-chay'
+    - name: Lấy bản cần thử, giữ bộ cổng, bỏ dấu chờ
+      if: matrix.ref != ''
       run: |
-        git checkout -q $DANG_CHAY
+        git checkout -q ${{ matrix.ref }}
+        git log --oneline -1
         git checkout -q ${{ github.sha }} -- $TEP_CONG bo-dau-cho.ts
         mkdir -p apps/web/src/test-utils && cp bo-dau-cho.ts apps/web/src/test-utils/cho-ban-sua.ts
     - uses: pnpm/action-setup@v4
