@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Controller,ForbiddenException, Get, Header, HttpException, HttpStatus, Injectable, Logger, Post, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, HttpException, HttpStatus, Injectable, Logger, Post, ServiceUnavailableException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Throttle } from '@nestjs/throttler';
 import { runExclusive } from '../../../common/cron-leader/run-exclusive';
@@ -18,7 +18,7 @@ export const MSS_STAFF_SIGNIN_PATH = '/staff-signin';
 const LOCK_KEY = 'cron:mss.staff_signin_revoke';
 /** Phiên MSS dài 12 giờ: nhịp lùi tới 2 giờ của tin khách là quá thưa cho việc thu hồi quyền. */
 const MAX_REVOKE_DELAY_MS = 5 * 60_000;
-const DEFAULT_NAME ='Quản trị viên';
+const DEFAULT_NAME = 'Quản trị viên';
 const NOT_ADMIN = 'Chỉ quản trị viên mở được MSS.';
 const UNAVAILABLE = 'Chưa mở được MSS. Thử lại sau, hoặc đăng nhập MSS bằng mật khẩu.';
 
