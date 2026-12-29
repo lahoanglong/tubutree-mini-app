@@ -61,7 +61,7 @@ describe('AdminReportsService.reviewFunnel (real Postgres)', () => {
     for (let i = 0; i < 6; i++) orders.push(await deliver(signedIn.id, a.v.id, i < 4 ? { reviewInvitedAt: new Date() } : {}));
     await prisma.review.create({ data: { userId: signedIn.id, productId: a.p.id, orderId: orders[0]!.id, rating: 5, images: [] } });
     await prisma.review.create({ data: { userId: signedIn.id, productId: a.p.id, orderId: orders[1]!.id, rating: 4, images: ['https://example.com/a.jpg'] } });
-    await deliver(guest.id, b.v.id);
+    const lastCounted = await deliver(guest.id, b.v.id);
     await deliver(signedIn.id, b.v.id, { placedForCustomer: true });
     await createOrder(prisma, { userId: signedIn.id, status: 'CONFIRMED', total: 100_000, items: { create: [{ variationId: b.v.id, productName: 'x', variationName: 'x', unitPrice: 100_000, quantity: 1, total: 100_000 }] } });
     // đánh giá nhập từ sàn không tính vào "đã đánh giá" của đơn
@@ -78,7 +78,7 @@ describe('AdminReportsService.reviewFunnel (real Postgres)', () => {
     });
     expect(after.windowWeeks).toBe(8);
     expect(after.weeks.length).toBeGreaterThan(0);
-    expect(after.weeks.at(-1)!.week).toBe(vnLabel(vnMonday(new Date())));
+    expect(after.weeks.at(-1)!.week).toBe(vnLabel(vnMonday(lastCounted.deliveredAt!)));
 
     const mine = after.products.find((p) => p.productId === a.p.id);
     expect(mine).toMatchObject({ lines: 6, reviewed: 2, missing: 4, reviewedPct: 33.3 });
@@ -125,6 +125,9 @@ describe('AdminReportsService.reviewFunnel (real Postgres)', () => {
     });
 
     it('cửa sổ 1 tuần cắt đúng 00:00 thứ Hai VN, dù phiên DB đặt TimeZone UTC hay giờ VN', async () => {
+      // Cửa sổ 1 tuần cắt theo now() của DB, không giả được: sát 00:00 thứ Hai VN thì đợi sang tuần mới rồi mới dựng dữ liệu.
+      const toNextWeek = vnMonday(new Date()).getTime() + 7 * DAY - Date.now();
+      if (toNextWeek < 20_000) await new Promise((r) => setTimeout(r, toNextWeek + 1_000));
       const monday = vnMonday(new Date());
       const week = vnLabel(monday);
       const vnSession = new AdminReportsService(inVnSession(prisma));

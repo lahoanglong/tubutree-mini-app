@@ -511,6 +511,7 @@ afterEach(() => {
   window.localStorage.removeItem('tubu_admin_nav_open');
   mounted.forEach((m) => m.unmount());
   mounted = [];
+  vi.useRealTimers();
 });
 
 const answerDialog = async (accept: boolean, reason?: string) => {
@@ -5663,6 +5664,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
   });
 
   it('số "Đơn hôm nay" mở tab Đơn hàng lọc đúng ngày hôm nay; "Khách mới hôm nay" mở tab Người dùng (E-56)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
     const today = vnTodayKey();
     const { container } = await mount();
     const stat = (label: string) => container.querySelector<HTMLButtonElement>(`[role="group"][aria-label="${label}"] button`)!;
@@ -5695,6 +5697,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
   });
 
   it('số "Đã thu từ đơn hôm nay" mở tab Báo cáo ở mốc Hôm nay (E-56)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
     const today = vnTodayKey();
     const api = mockFetch({
       '/admin/reports/revenue': { body: { range: { from: today, to: today, days: 1 }, basis: 'ngày đặt đơn, giờ Việt Nam', totals: { orders: 0, cancelled: 0, paidOrders: 0, gross: 0, partialRefund: 0, revenue: 0, gmv: 0, newUsers: 0 }, byDay: [], byChannel: [], byPlatform: [] } },
@@ -6771,6 +6774,7 @@ describe('admin/page — ô ngày giờ và ghi chú link video', () => {
   });
 
   it('mã giảm giá: Bắt đầu để trống mà Hết hạn đã qua thì khoá nút và báo ngày hết hạn đã qua; hôm nay thì cho tạo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
     window.history.replaceState(null, '', '/admin?tab=coupons');
     click(btn((await mount()).container, 'Tạo mã'));
     await flush();

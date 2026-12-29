@@ -150,6 +150,8 @@ const expectIdle = (b: HTMLElement) => {
 };
 
 beforeEach(() => {
+  // The page decides "today" from its own clock reading, after the fixtures read theirs.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
   window.sessionStorage.clear();
   state.search = '';
   state.seasonPass = false;
@@ -180,6 +182,7 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+  vi.useRealTimers();
 });
 
 describe('Vườn Xanh: nút chính trên cây', () => {

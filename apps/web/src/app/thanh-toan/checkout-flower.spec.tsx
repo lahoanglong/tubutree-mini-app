@@ -99,6 +99,8 @@ const place = async (c: HTMLElement) => {
 };
 
 beforeEach(() => {
+  // tomorrow() is read again when asserting the order body.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
   mocks.config = { freeshipThreshold: 500000, shippingEta: null };
   mocks.slug = 'dau-goi';
   mocks.flowerLine = false;
@@ -112,6 +114,7 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+  vi.useRealTimers();
 });
 
 const setVal = (el: Element, v: string) => {

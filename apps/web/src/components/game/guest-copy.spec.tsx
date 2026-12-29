@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameProfile } from '@tubutree/app-core/api/game';
 import type { CheckInStatusResponse } from '@tubutree/app-core/api/loyalty';
 import { render, type Rendered } from '@/test-utils/dom';
@@ -9,6 +9,10 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'guest' }));
 import { CheckInStreak } from './checkin-streak';
 import { GameLoginGate } from './game-states';
 import { GardenDayActions } from './garden-day-actions';
+
+// Pinned before the fixtures read the clock: the components decide "today" from their own reading.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
+afterAll(() => vi.useRealTimers());
 
 const PROFILE = { streakDays: 0, totalSeeds: 5, dailyLoginSeeds: 10, firstCheckinBonus: 0, lastCheckInAt: new Date().toISOString(), lastDewAt: null } as unknown as GameProfile;
 const STATUS = { checkedInToday: false, streakDays: 0, streakDay: 1, currentCycleDay: 1, rewards: Array.from({ length: 7 }, (_, i) => ({ day: i + 1, points: 1000, claimed: false, isToday: i === 0 })) } as unknown as CheckInStatusResponse;

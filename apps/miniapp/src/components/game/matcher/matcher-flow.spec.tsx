@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { MATCHER_CONTENT_KEY } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
@@ -99,7 +99,12 @@ async function play(resultId = 'matcher-result') {
   return screen.findByTestId(resultId);
 }
 
+afterEach(() => void vi.useRealTimers());
+
 beforeEach(() => {
+  // Ván được ghi theo giờ lúc nộp, ca đọc số ván theo giờ lúc khẳng định: ghim để không rơi sang hai tuần.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-18T12:00:00+07:00'));
   mocks.status = 'authenticated';
   mocks.real = true;
   localStorage.clear();

@@ -399,6 +399,12 @@ function makeSvc(opts: Opts = {}) {
 }
 
 const later = (days: number) => addDaysKey(vnDateKey(), days);
+/** later() và service cùng đọc đồng hồ: đứng giữa ngày để hai lần đọc không lệch ngày. */
+const pinClock = () =>
+  jest.useFakeTimers({
+    now: new Date('2026-12-16T12:00:00+07:00'),
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+  });
 const foodDto = (over: Record<string, unknown> = {}) => ({
   variationId: 'v1',
   quantity: 2,
@@ -409,6 +415,9 @@ const foodDto = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('SubscriptionsService — tạo gói chương trình đối tác', () => {
+  beforeEach(pinClock);
+  afterEach(() => jest.useRealTimers());
+
   it('Giỏ Thực Phẩm Tươi: ghi chương trình food, % 5 chốt lúc đăng ký, kỳ đầu lên đơn trước ngày giao một ngày', async () => {
     const { svc, subCreate } = makeSvc();
     await svc.create('u1', foodDto());
@@ -763,6 +772,9 @@ describe('SubscriptionsService — đơn đầu giao ngay giữ thứ giao cố 
 });
 
 describe('SubscriptionsService — sửa gói chương trình', () => {
+  beforeEach(pinClock);
+  afterEach(() => jest.useRealTimers());
+
   function withLocked(o: Opts = {}) {
     const ctx = makeSvc(o);
     const at = new Date(Date.now() - 60_000);
@@ -1567,6 +1579,9 @@ describe('SubscriptionsService — đơn 1 nguyên giá, tặng Điểm Xanh; t�
 });
 
 describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật đơn 1 / từ đơn 2', () => {
+  beforeEach(pinClock);
+  afterEach(() => jest.useRealTimers());
+
   function listCtx(history: HistoryRow[], more: Record<string, unknown>[] = [], daysOff?: unknown) {
     const ctx = makeSvc({ history, daysOff });
     const sub = {

@@ -11,7 +11,7 @@ import { PancakeOrderService } from '../../src/modules/integrations/pancake/panc
 import { WalletLedgerService } from '../../src/modules/wallet/wallet-ledger.service';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { vnDateKey } from '../../src/common/vn-time';
-import { createUser, randCode, setConfig, warmPool } from './helpers';
+import { createUser, pinVnNoon, randCode, setConfig, warmPool } from './helpers';
 
 /**
  * ENGAGE-14 trên Postgres thật: hết hàng đúng đêm cron không được làm gói 4-10 tuần mất cả kỳ (hẹn lại 0h ngày mai,
@@ -55,7 +55,11 @@ describe('Gói định kỳ: thử lại khi hết hàng và quét nhiều trang
     await moduleRef?.close();
   });
 
-  beforeEach(() => notify.mockClear());
+  beforeEach(() => {
+    notify.mockClear();
+    pinVnNoon();
+  });
+  afterEach(() => jest.useRealTimers());
 
   const randomPhone = () => `09${String(randomInt(0, 100_000_000)).padStart(8, '0')}`;
   const tomorrowVn = () => new Date(`${vnDateKey(new Date(Date.now() + 864e5))}T00:00:00+07:00`);

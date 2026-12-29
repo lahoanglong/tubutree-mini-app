@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 // Ô ảnh thật gỡ khỏi cây khi tắt "Đột xuất" nhưng lượt tải đã chạy vẫn gọi onChange/onBusyChange lúc xong: giữ lại cặp hàm của lần vẽ cuối để mô phỏng ảnh về muộn.
 const slot = vi.hoisted(() => ({ late: null as null | { onChange: (v: string[]) => void; onBusyChange?: (busy: boolean) => void } }));
@@ -47,6 +47,10 @@ afterEach(() => {
   mounted = [];
   vi.unstubAllGlobals();
 });
+
+// Pinned before the fixtures read the clock: the hub shows the week of its own reading.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
+afterAll(() => vi.useRealTimers());
 
 const today = vnDateKey(new Date());
 const SHIFT = {

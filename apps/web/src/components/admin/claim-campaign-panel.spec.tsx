@@ -226,6 +226,7 @@ describe('ClaimCampaignPanel — đợt thẻ in tặng mã (D2-03)', () => {
   });
 
   it('Hết hạn trước hôm nay (giờ VN) thì khoá nút tạo lô và tạo mã chung, dù Bắt đầu để trống hay đã điền; hết hạn hôm nay vẫn tạo được', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
     const { r } = mount({ '/admin/coupon-batches/claim-url-base': configRoute(BASE), '/admin/coupon-batches': { body: [] } });
     await flush();
     const today = vnTodayKey().split('-').reverse().join('');

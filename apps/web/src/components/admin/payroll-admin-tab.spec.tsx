@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 const downloads: { csv: string; name: string }[] = [];
 vi.mock('@/lib/export-csv', () => ({ downloadCsvFile: (csv: string, name: string) => downloads.push({ csv, name }) }));
@@ -21,6 +21,10 @@ afterEach(() => {
   downloads.length = 0;
   vi.unstubAllGlobals();
 });
+
+// Pinned before the fixtures read the clock: the tab reads its own "today" and current month.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
+afterAll(() => vi.useRealTimers());
 
 const { year, month } = currentVnYearMonth();
 const mon = (status: string, over: Record<string, unknown> = {}) => ({

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ERROR_NETWORK } from '@tubutree/app-core/client-copy';
 
 /**
@@ -142,7 +142,12 @@ async function openTab(name: 'Chăm vườn' | 'Sảnh Game' | 'Khu vườn') {
   fireEvent.click(await screen.findByRole('tab', { name }));
 }
 
+afterEach(() => void vi.useRealTimers());
+
 beforeEach(() => {
+  // Ca so todayIso() với giờ trang đọc lúc vẽ: ghim đồng hồ để hai lần đọc cùng một ngày giờ VN.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-18T12:00:00+07:00'));
   mocks.publicConfig.waste.enabled = true;
   vi.clearAllMocks();
   mocks.login.mockReset();

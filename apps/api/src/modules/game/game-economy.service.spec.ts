@@ -6,6 +6,14 @@ import type { SeasonPassService } from './season-pass.service';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
 
 const DAY = 24 * 3600 * 1000;
+// Hồ sơ giả và service cùng đọc đồng hồ: đứng giữa ngày để "hôm nay" không lệch.
+beforeEach(() =>
+  jest.useFakeTimers({
+    now: new Date('2026-12-16T12:00:00+07:00'),
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+  }),
+);
+afterEach(() => jest.useRealTimers());
 /**
  * Mock analytics dùng chung cho các test không assert riêng — checkIn KHÔNG có transaction bao
  * quanh nên chỉ dùng recordBestEffort (Task 9). Wiring THẬT (không @Optional() no-op câm lặng)

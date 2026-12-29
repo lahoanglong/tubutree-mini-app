@@ -192,6 +192,7 @@ function profile(extra: Record<string, unknown> = {}) {
 }
 
 describe('GameService.spin', () => {
+  afterEach(() => jest.useRealTimers());
   const PRIZES = [
     { id: 'a', name: 'A', weight: 70, rewardType: 'POINTS', value: 5 },
     { id: 'b', name: 'B', weight: 30, rewardType: 'NONE', value: 0 },
@@ -780,6 +781,7 @@ describe('GameService.spin', () => {
   });
 
   it('đếm lượt TRONG tx, SAU khi trừ điểm (khoá dòng user) và theo ngày giờ VN', async () => {
+    freezeNow('2026-12-16T05:00:00Z');
     const prisma = makePrisma();
     withBalance(prisma, 100);
     const svc = new GameService(

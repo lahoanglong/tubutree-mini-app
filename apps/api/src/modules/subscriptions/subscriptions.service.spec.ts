@@ -20,6 +20,12 @@ const pricing = {} as unknown as PricingService;
 const loyalty = {} as unknown as LoyaltyService;
 const notifications = {} as unknown as NotificationsService;
 const walletLedger = (applyDelta: jest.Mock = jest.fn()) => ({ applyDelta }) as unknown as WalletLedgerService;
+/** Test và service cùng đọc đồng hồ: đứng giữa ngày để hai lần đọc không lệch ngày. */
+const pinClock = () =>
+  jest.useFakeTimers({
+    now: new Date('2026-12-16T12:00:00+07:00'),
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+  });
 /** Ngày bắt đầu sau hôm nay: create() không sinh đơn đầu ngay, các ca dưới chỉ xét phần tạo gói. */
 const LATER = new Date(Date.now() + 7 * 3600e3 + 3 * 864e5).toISOString().slice(0, 10);
 
@@ -178,6 +184,8 @@ describe('SubscriptionsService.create', () => {
 });
 
 describe('SubscriptionsService.processDue (claim chống double-order)', () => {
+  afterEach(() => jest.useRealTimers());
+
   type Tier = { minActive: number; pct: number };
   function makeProcess(
     claimCount: number,
@@ -329,6 +337,7 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
   });
 
   it('khách đổi chu kỳ sau lúc quét, trước lúc tới lượt claim: kỳ kế tính theo chu kỳ trên dòng đang khoá, không theo bản quét', async () => {
+    pinClock();
     const { svc, updateMany } = makeProcess(1, { claimIntervalWeeks: 8, lockedIntervalWeeks: 8 });
     await svc.processDue();
     expect((updateMany.mock.calls[0][0].data.nextRunAt as Date).getTime()).toBe(startOfVnDay().getTime() + 8 * 7 * 864e5);
@@ -382,6 +391,7 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
   });
 
   it('khách đổi chu kỳ chen giữa claim và khoá dòng: đơn kỳ này đặt lại nextRunAt theo chu kỳ mới, không để ngày PATCH tính từ đơn cũ', async () => {
+    pinClock();
     // Quét thấy chu kỳ 4, lúc khoá dòng đã là 6 (PATCH vừa ghi nextRunAt = 0h ngày mai vì thấy đơn cũ quá xa).
     const { svc, subUpdate } = makeProcess(1, { lockedIntervalWeeks: 6 });
     await svc.processDue();
@@ -500,8 +510,10 @@ describe('SubscriptionsService.processDue (claim chống double-order)', () => {
     const tomorrowVn = () => new Date(`${vnDateKey(new Date(Date.now() + 864e5))}T00:00:00+07:00`);
     const retryWrite = (updateMany: jest.Mock) =>
       updateMany.mock.calls.find(([a]) => a.data && 'retryCount' in a.data && a.data.nextRunAt)?.[0];
+    beforeEach(pinClock);
 
     it('hết hàng lần đầu → hẹn thử lại 0h ngày mai (giờ VN) thay vì bỏ cả chu kỳ, retryCount +1', async () => {
+      pinClock();
       const { svc, updateMany } = makeProcess(1, { stockCount: 0 });
       await svc.processDue();
       const write = retryWrite(updateMany);

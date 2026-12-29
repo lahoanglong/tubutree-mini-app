@@ -22,6 +22,15 @@ const p2002 = (target: string) =>
 type Row = Record<string, any>;
 const DAY = 864e5;
 
+// Hồ sơ giả và service cùng đọc đồng hồ: đứng giữa ngày để hai lần đọc không lệch ngày.
+beforeEach(() =>
+  jest.useFakeTimers({
+    now: new Date('2026-12-16T12:00:00+07:00'),
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+  }),
+);
+afterEach(() => jest.useRealTimers());
+
 function applyData(target: Row, data: Row) {
   for (const [k, v] of Object.entries(data)) {
     if (v && typeof v === 'object' && !(v instanceof Date) && 'increment' in v) target[k] += v.increment;

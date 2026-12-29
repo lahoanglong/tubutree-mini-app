@@ -1959,6 +1959,14 @@ describe('LoyaltyService.dailyCheckIn — Task 9 analytics (engagement_action)',
 });
 
 describe('LoyaltyService.dailyCheckIn: quà Ngày 7 (200 Điểm Xanh + 1 lượt quay)', () => {
+  // Test và service cùng đọc đồng hồ: đứng giữa ngày để khoá theo ngày không lệch.
+  beforeEach(() =>
+    jest.useFakeTimers({
+      now: new Date('2026-12-16T12:00:00+07:00'),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+    }),
+  );
+  afterEach(() => jest.useRealTimers());
   const yesterday = () => new Date(Date.now() - 864e5);
   function world(flag: unknown, opts: { phone?: string | null; isBlocked?: boolean; table?: number[] } = {}) {
     const tx = {

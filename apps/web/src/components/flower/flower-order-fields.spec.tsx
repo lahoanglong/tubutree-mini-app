@@ -91,6 +91,7 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
   });
 
   it('ô ngày giao có giới hạn hôm nay..+30 ngày; ngày mai thì mọi khung giờ chọn được', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
     const { container } = render(<FlowerOrderFields />);
     const date = container.querySelector('input[type="date"]') as HTMLInputElement;
     const vn = (n: number) => new Date(Date.now() + 7 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);

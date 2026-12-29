@@ -5,7 +5,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { VouchersService } from '../../src/modules/vouchers/vouchers.service';
 import { vnDateParts } from '../../src/common/vn-time';
-import { createUser, randCode, warmPool } from './helpers';
+import { createUser, pinVnNoon, randCode, warmPool } from './helpers';
 
 /** birthdayVouchers xử lý lô song song (tối đa 10): cùng tập coupon + mức theo hạng, chạy lại / 2 instance không trùng. */
 describe('VouchersService.birthdayVouchers chunked (real Postgres)', () => {
@@ -31,6 +31,9 @@ describe('VouchersService.birthdayVouchers chunked (real Postgres)', () => {
   afterAll(async () => {
     await moduleRef?.close();
   });
+
+  beforeEach(() => pinVnNoon());
+  afterEach(() => jest.useRealTimers());
 
   it('27 user nhiều hạng: mỗi người đúng 1 coupon đúng mức hạng; chạy lại và 2 instance song song không tạo thêm', async () => {
     const tag = randCode(6);

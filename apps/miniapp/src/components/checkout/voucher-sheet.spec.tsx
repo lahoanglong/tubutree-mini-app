@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished, type MockInstance } from 'vitest';
 import type * as ZmpUi from 'zmp-ui';
 import type * as VoucherPickerModule from '@tubutree/app-core/commerce/voucher-picker';
 
@@ -106,6 +106,10 @@ describe('VoucherSheet — hành vi (C-076 di cư DS v2: giữ nguyên hành vi)
   });
 
   it('tiêu đề h2, ghi chú 1 mã/đơn, ô nhập có tên truy cập, mô tả từng loại mã và điều kiện đơn tối thiểu', async () => {
+    // Chữ hạn đổi theo ngày giờ VN: ghim để lần vẽ và mong đợi cùng một ngày. Chỉ ghim ở ca này vì tấm trượt đo thời gian trôi bằng Date.now.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T12:00:00+07:00'));
+    onTestFinished(() => void vi.useRealTimers());
     renderSheet();
     expect(await screen.findByRole('heading', { level: 2, name: 'Chọn mã giảm giá' })).toBeInTheDocument();
     expect(screen.getByText(fillCopy('coupon.oneCodeHint'))).toBeInTheDocument();

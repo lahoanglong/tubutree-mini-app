@@ -39,17 +39,18 @@ vi.mock('../components/community/post-card', () => ({
 import CommunityEventsPage from './community-events';
 
 const DAY = 24 * 3600 * 1000;
+const NOW = Date.now();
 const EVENT = (id: string, over: Partial<CommunityEvent> = {}): CommunityEvent => ({
   id,
   title: `Sự kiện ${id}`,
   description: `Mô tả ${id}`,
   coverUrl: null,
-  startAt: new Date(Date.now() - 2 * DAY).toISOString(),
-  endAt: new Date(Date.now() + 5 * DAY).toISOString(),
+  startAt: new Date(NOW - 2 * DAY).toISOString(),
+  endAt: new Date(NOW + 5 * DAY).toISOString(),
   rewardPoints: 5,
   status: 'ACTIVE',
   winnerUserId: null,
-  createdAt: new Date(Date.now() - 3 * DAY).toISOString(),
+  createdAt: new Date(NOW - 3 * DAY).toISOString(),
   ...over,
 });
 const POST = (id: string) => ({ id }) as FeedItem;

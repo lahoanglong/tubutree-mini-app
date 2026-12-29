@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 
 /**
  * Nhịp chơi người mới của Vườn Xanh (docs/2026-10-25-ux-review/03-game-nguoi-moi.md, 2.3, 2.6, 2.7, F1-F10): nút chính
@@ -65,6 +65,10 @@ vi.mock('../services/account-api', () => ({ getLoyalty: () => mocks.getLoyalty()
 import GamePage from './game';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 
+// DRY dựng ngay lúc nạp tệp còn trang đọc giờ lúc vẽ: ghim đồng hồ để hai lần đọc cùng một ngày giờ VN.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-11-18T12:00:00+07:00'));
+afterAll(() => void vi.useRealTimers());
 const todayIso = () => new Date().toISOString();
 const yesterdayIso = () => new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 

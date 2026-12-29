@@ -7,7 +7,7 @@ import { WasteHoldService } from '../../src/modules/waste-exchange/core/waste-ho
 import { WasteShipLockService } from '../../src/modules/waste-exchange/core/waste-ship-lock.service';
 import { WasteNotifierService } from '../../src/modules/waste-exchange/core/waste-notifier.service';
 import { vnDateKey, vnMonthKey } from '../../src/common/vn-time';
-import { createOrder, createUser as createItUser, deleteItData, warmPool } from './helpers';
+import { createOrder, createUser as createItUser, deleteItData, pinVnNoon, warmPool } from './helpers';
 import { cleanupWaste, createWarehouse, createWasteItem, createWastePoint, createWasteRequest } from './fixtures/waste-fixtures';
 
 let moduleRef: TestingModule;
@@ -141,7 +141,10 @@ describe('WasteAccessService (real Postgres)', () => {
 });
 
 describe('WasteHoldService.capUsage (real Postgres)', () => {
+  afterEach(() => jest.useRealTimers());
+
   it('counts COALESCE(received, declared) over OPEN..REVERSED, skips CANCELLED/REJECTED/EXPIRED, excludes the given request; day keys across all methods', async () => {
+    pinVnNoon();
     const u = await createUser(prisma, { phone: phone() });
     const item = await createWasteItem(prisma, { dailyCapQty: 20, monthlyCapQty: 60 }); itemIds.push(item.id);
     const wh = await createWarehouse(prisma);

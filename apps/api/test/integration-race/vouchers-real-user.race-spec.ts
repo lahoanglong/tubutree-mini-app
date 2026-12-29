@@ -5,7 +5,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { VouchersService } from '../../src/modules/vouchers/vouchers.service';
 import { vnDateParts } from '../../src/common/vn-time';
-import { createOrder, createUser, pinConfig, randCode, warmPool } from './helpers';
+import { createOrder, createUser, pinConfig, pinVnNoon, randCode, warmPool } from './helpers';
 
 /**
  * Voucher tự động (C-059, Q-05) trên Postgres thật: chỉ user thật (zaloId Zalo hoặc SĐT đã xác
@@ -38,8 +38,11 @@ describe('VouchersService real-user + batching (real Postgres)', () => {
     originalPage = statics.BATCH_PAGE;
   });
 
+  beforeEach(() => pinVnNoon());
+
   afterEach(() => {
     statics.BATCH_PAGE = originalPage;
+    jest.useRealTimers();
   });
 
   afterAll(async () => {

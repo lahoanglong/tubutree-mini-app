@@ -29,6 +29,7 @@ import type { ZaloService } from '../../src/modules/auth/zalo.service';
 import type { RbacService } from '../../src/modules/staff/rbac/rbac.service';
 import type { Env } from '../../src/config/env.validation';
 import { createOrder, createUser, randCode, setConfig, summarize, warmPool, legacyBankWithdraw } from './helpers';
+import { vnMonthKey } from '../../src/common/vn-time';
 
 /**
  * C-060: mọi luồng nghiệp vụ đổi Ví Tubu (rút, hoàn lệnh rút, đổi xu, rút hoa hồng về ví, cashback,
@@ -252,7 +253,7 @@ describe('Sổ cái ví qua các luồng nghiệp vụ (real Postgres)', () => {
     expect(payouts[0]).toMatchObject({ grossAmount: 6_000_000, taxWithheld: 600_000, amount: 5_400_000, taxId: '079201001234' });
     const user = await prisma.user.findUniqueOrThrow({ where: { id: ctv.id }, select: { personalTaxId: true } });
     expect(user.personalTaxId).toBe('079201001234');
-    const report = await affiliate.pitReport(new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7));
+    const report = await affiliate.pitReport(vnMonthKey(payouts[0]!.paidAt!));
     expect(report.rows.find((r) => r.userId === ctv.id)).toMatchObject({ taxId: '079201001234', grossAmount: 6_000_000, taxWithheld: 600_000 });
   });
 

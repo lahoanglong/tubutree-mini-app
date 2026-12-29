@@ -9,7 +9,7 @@ import type { SeasonPassService } from '../../src/modules/game/season-pass.servi
 import { DailyCheckInService } from '../../src/modules/daily-check-in/daily-check-in.service';
 import { CHECKIN_DAY7_GIFT, CHECKIN_DAY7_REASON } from '../../src/modules/event-wheel/checkin-day7';
 import { EVENT_WHEEL_ENABLED_KEY } from '../../src/modules/event-wheel/event-wheel.rules';
-import { createRealUser, createUser, randCode, setConfig, warmPool } from './helpers';
+import { createRealUser, createUser, pinVnNoon, randCode, setConfig, warmPool } from './helpers';
 
 /**
  * Quà Ngày 7 trên Postgres thật: ô Ngày 7 cộng thêm 200 Điểm Xanh và 1 lượt Vòng quay cho mỗi sự kiện đang mở.
@@ -55,6 +55,9 @@ describe('Điểm danh Ngày 7: 200 Điểm Xanh + 1 lượt quay (real Postgres
     const draft = await mk(false, now - DAY, now + 7 * DAY);
     eventIds.push(open.id, ended.id, draft.id);
   });
+
+  beforeEach(() => pinVnNoon());
+  afterEach(() => jest.useRealTimers());
 
   afterAll(async () => {
     if (prisma) {

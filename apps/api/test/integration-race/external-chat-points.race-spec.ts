@@ -312,7 +312,8 @@ describe('Điểm đơn chat/điện thoại: tạo, liên kết, giữ, cộng,
       await linkClaimsByPhone(prisma, deps(), user);
       const pb = payload({ phone: ph, goods: 500_000 });
       await ingest(pb);
-      expect(await chatMonthPoints(prisma, { phone: ph, userId: user.id, since: startOfVnMonth(new Date()) })).toBe(20_000);
+      const since = startOfVnMonth((await claimOf(String(pa.id)))!.createdAt);
+      expect(await chatMonthPoints(prisma, { phone: ph, userId: user.id, since })).toBe(20_000);
     });
   });
 

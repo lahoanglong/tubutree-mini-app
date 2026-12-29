@@ -82,7 +82,9 @@ test.describe('Nhiệm vụ tuần (Mini App)', () => {
   }
 
   test('lượt quét hợp lệ trong tuần: ô Quét đơn sàn thành nhãn đã xong, không còn là nút', async ({ page, api }) => {
-    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    const now = new Date();
+    await page.clock.setFixedTime(now);
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: now.toISOString(), state: 'CREDITED' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
     await page.goto('/game');
 
     const scan = page.getByTestId('weekly-eco-scan');
@@ -110,6 +112,8 @@ test.describe('Nhiệm vụ tuần (Mini App)', () => {
     mockMiniGames(api);
     mockMatcherOn(api);
     await page.setViewportSize({ width: 375, height: 812 });
+    const now = new Date();
+    await page.clock.setFixedTime(now);
     await page.goto('/game');
     await expect(page.getByTestId('weekly-eco-play')).toContainText('0/3', { timeout: 15_000 });
     await page.evaluate(() => ((window as unknown as { __sameDoc: boolean }).__sameDoc = true));
@@ -128,14 +132,16 @@ test.describe('Nhiệm vụ tuần (Mini App)', () => {
     await expect(page.getByRole('group', { name: 'Nhiệm vụ tuần này, đã xong 0 trên 3' })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __sameDoc?: boolean }).__sameDoc === true), 'không tải lại trang').toBe(true);
     const stored = await page.evaluate((key) => window.localStorage.getItem(key), WEEKLY_ECO_STORAGE_KEY);
-    expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(new Date())]: 1 });
+    expect(JSON.parse(stored ?? '{}')).toEqual({ [vnDayKey(now)]: 1 });
     await page.getByTestId('weekly-eco').screenshot({ path: test.info().outputPath('weekly-eco-after-matcher-375.png') });
   });
 
   test('xong cả ba: khối co về một dòng với huy hiệu Xanh Tuần, không còn ô nào', async ({ page, api }) => {
-    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: new Date().toISOString(), state: 'PENDING' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
-    const today = vnDayKey(new Date());
-    const week = vnWeekStartKey(new Date());
+    const now = new Date();
+    await page.clock.setFixedTime(now);
+    mockGarden(api, { data: [{ id: 'c1', kind: 'SCAN', createdAt: now.toISOString(), state: 'PENDING' }], meta: { page: 1, limit: 10, total: 1 }, searching: [] });
+    const today = vnDayKey(now);
+    const week = vnWeekStartKey(now);
     await page.addInitScript(
       ({ runsKey, careKey, today: t, week: w }) => {
         window.localStorage.setItem(runsKey, JSON.stringify({ [t]: 3 }));
