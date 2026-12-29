@@ -26,9 +26,9 @@ import {
   ATTENTION_UNDERPAID,
   PANCAKE_COD_SWITCH_PAID_NOTE,
   PANCAKE_PARTIAL_RETURN_MANUAL_NOTE,
-  attentionHeadIgnoringMoneyCheck,
   clearPancakeAttention,
   removeAttentionReasonsByPrefix,
+  totalMismatchPart,
   writePancakeAttention,
 } from './pancake-attention';
 import {
@@ -61,6 +61,8 @@ import { LoyaltyService } from '../../loyalty/loyalty.service';
 import {
   codSwitchDueText,
   firstMoneyAlert,
+  forgetMoneyAlerts,
+  mismatchCitesCod,
   moneyAlertSent,
   pancakeCodAmount,
   pancakeCodLeft,
@@ -71,6 +73,7 @@ import {
   pancakeStatusSkipsTotalCheck,
   pancakeTotalCheckEnabled,
   pancakeWholeCodReason,
+  underpaidAlreadyTellsDue,
   unreadableTotalFields,
 } from './pancake-total';
 import { pancakePartDue } from './pancake-order-body';
@@ -384,10 +387,13 @@ export class PancakeProcessor extends WorkerHost {
       const left = dueKnown ? { ...expected, cod: pancakeCodLeft(data, expected.cod) } : expected;
       return { expected, left, mismatch: pancakeMoneyMismatch(data, left, 'over') };
     };
-    // Phần kiểm tiền sau khi khách sửa địa chỉ luôn đứng sau và không phải việc của job khác: xét lý do đầu ngoài phần đó.
-    const head = attentionHeadIgnoringMoneyCheck(order.pancakeAttention);
-    const own = head?.startsWith(ATTENTION_TOTAL_MISMATCH) ?? false;
-    const wholeOk = !compare(order.total).mismatch;
+    const own = totalMismatchPart(order.pancakeAttention);
+    const settle = async () => {
+      forgetMoneyAlerts(this.alerts, order.id);
+      if (own) await removeAttentionReasonsByPrefix(this.prisma, order.id, [ATTENTION_TOTAL_MISMATCH]);
+    };
+    const whole = compare(order.total);
+    const wholeOk = !whole.mismatch;
     const cod = pancakeCodAmount(data);
     // Khớp cả đơn mà không thu tiền khi giao (hoặc chưa chốt số phải thu) thì không thể thu dư: khỏi đọc dòng hàng.
     if (!own && wholeOk && !(dueKnown && cod)) return;
@@ -396,7 +402,8 @@ export class PancakeProcessor extends WorkerHost {
     if (part === null) return;
     const { expected, left, mismatch } = compare(part);
     if (!mismatch) {
-      if (own && pancakeMoneySettled(data, expected)) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
+      if (cod === null && own && mismatchCitesCod(own)) return;
+      if (pancakeMoneySettled(data, expected)) await settle();
       return;
     }
 
@@ -404,23 +411,22 @@ export class PancakeProcessor extends WorkerHost {
     if (wholeOk) {
       // Tổng trùng cả đơn, chỉ còn COD nói lên có thu dư phần món đối tác không.
       if (!dueKnown || cod === null || cod < left.cod) return;
-      if (cod === left.cod) {
-        if (own) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
-        return;
+      if (cod === left.cod) return settle();
+      if (own?.includes(pancakeDueText(left.cod))) return;
+      if (cod === whole.left.cod) {
+        reason = pancakeWholeCodReason(cod, left.cod, order.pancakeOrderId);
+        // Lời này có thể kết thúc bằng "giữ nguyên": nhân viên bấm "Đã xử lý" thì webhook sau không gắn lại.
+        if (!own && moneyAlertSent(this.alerts, order.id, reason)) return;
+      } else {
+        // COD không phải tiền cả đơn cũng không phải phần kho Tubu giao: chỉ nêu số đang ghi, vì chưa biết kho giao đủ món hay thiếu món đối tác.
+        reason = pancakeMoneyMismatchReason({ pancakeTotal: null, diff: 0, pancakeCod: cod }, { ...left, cod: null }, order.pancakeOrderId);
       }
-      if (own && head!.includes(pancakeDueText(left.cod))) return;
-      reason = pancakeWholeCodReason(cod, left.cod, order.pancakeOrderId);
-      // Lời này có thể kết thúc bằng "giữ nguyên": nhân viên bấm "Đã xử lý" thì webhook sau không gắn lại.
-      if (!head && moneyAlertSent(this.alerts, order.id, reason)) return;
     } else {
       reason = pancakeMoneyMismatchReason(mismatch, { ...left, cod: dueKnown ? left.cod : null }, order.pancakeOrderId);
     }
-    // Lời "khách chuyển thiếu" của chính webhook này đã bảo sửa COD còn đúng số đó. COD đã bị sửa thành số khác, hay tổng cũng lệch, thì vẫn báo.
-    if (mismatch.pancakeTotal === null && cod === expected.cod && head?.startsWith(ATTENTION_UNDERPAID) && head.includes(codSwitchDueText(left.cod))) return;
-    // Hàng đợi chỉ có một ô lý do: đang chờ việc khác (khách chuyển thiếu, huỷ chưa tới Pancake…) thì không ghi đè, nhưng thu sai tiền vẫn phải
-    // tới tay nhân viên qua báo động. Việc chặn ghi đè thật nằm trong điều kiện updateMany vì job khác có thể ghi chen sau lúc đọc đơn.
-    if (head && !own) {
-      if (firstMoneyAlert(this.alerts, order.id, reason)) await this.alerts.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
+    if (underpaidAlreadyTellsDue(order.pancakeAttention, mismatch, expected.cod, left.cod)) {
+      // Lời lệch tiền còn trong ô là số trước khi khách chuyển thêm: để lại thì ô có hai số phải thu khác nhau.
+      if (own) await removeAttentionReasonsByPrefix(this.prisma, order.id, [ATTENTION_TOTAL_MISMATCH]);
       return;
     }
     if (await this.flagAttention(order, reason, ATTENTION_TOTAL_MISMATCH)) firstMoneyAlert(this.alerts, order.id, reason);

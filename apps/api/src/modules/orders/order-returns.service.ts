@@ -42,6 +42,7 @@ import {
   ATTENTION_PARTIAL_RETURN_SETTLED,
   ATTENTION_RETURN_APPROVED,
   ATTENTION_SEPARATOR,
+  ATTENTION_TOTAL_MISMATCH,
   STICKY_ATTENTION_PREFIXES,
   appendPancakeAttention,
   replaceAttentionReasonsByPrefix,
@@ -750,10 +751,10 @@ export class OrderReturnsService {
       return this.reversal.restockReturnedItems(tx, order, items, prior.restockedQty);
     });
     // Pancake đã báo "Hoàn một phần" và chỉ còn chờ nhận hàng: nhận hết rồi thì việc trong "Cần xử lý Pancake" đã xong. Các phần
-    // STICKY_ATTENTION_PREFIXES (kiểm tiền sau khi khách sửa địa chỉ, dòng chờ Kế toán) vẫn ở lại, giữ thứ tự cũ; ô không có phần nào thành NULL.
+    // STICKY_ATTENTION_PREFIXES (kiểm tiền sau khi khách sửa địa chỉ, dòng chờ Kế toán) và lời nhắc lệch tiền vẫn ở lại, giữ thứ tự cũ; ô không có phần nào thành NULL.
     const moneyParts = Prisma.sql`NULLIF(array_to_string(ARRAY(
         SELECT part FROM unnest(string_to_array("pancakeAttention", ${ATTENTION_SEPARATOR})) WITH ORDINALITY AS t(part, idx)
-        WHERE EXISTS (SELECT 1 FROM unnest(${[...STICKY_ATTENTION_PREFIXES]}::text[]) AS s(p) WHERE starts_with(part, s.p)) ORDER BY idx), ${ATTENTION_SEPARATOR}), '')`;
+        WHERE EXISTS (SELECT 1 FROM unnest(${[...STICKY_ATTENTION_PREFIXES, ATTENTION_TOTAL_MISMATCH]}::text[]) AS s(p) WHERE starts_with(part, s.p)) ORDER BY idx), ${ATTENTION_SEPARATOR}), '')`;
     await this.prisma.$executeRaw`
       UPDATE "orders" SET "pancakeAttention" = ${moneyParts},
         "pancakeAttentionAt" = CASE WHEN ${moneyParts} IS NULL THEN NULL ELSE "pancakeAttentionAt" END

@@ -27,6 +27,13 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('thẻ nhắc đánh giá: phân loại đặt bằng tên món', () => {
+  it('không lặp tên', () => {
+    const c = mount({ ...CARD, items: [{ ...CARD.items[0]!, name: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }] });
+    expect(c.textContent!.split('Hoa ly trắng')).toHaveLength(2);
+  });
+});
+
 describe('ReviewReminderCardView (web, hộp thông báo)', () => {
   it('nêu tiêu đề, số món chưa đánh giá kèm mã đơn; mỗi món là một liên kết tới đúng form đánh giá của đơn đó', () => {
     const c = mount(CARD);

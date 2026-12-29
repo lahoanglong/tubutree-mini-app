@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
-import { QueryClient } from '@tanstack/react-query';
+import { act } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { recallCheckoutSelection, recallGuestSelection, rememberCheckoutSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 import { NetworkError } from '@/lib/client-api';
 
@@ -15,6 +16,7 @@ const line = (id: string, name: string, over: Record<string, unknown> = {}) => (
 const QUOTE = { subtotal: 100000, discount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 30000, total: 130000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0 };
 
 const m = vi.hoisted(() => ({
+  status: 'authenticated',
   items: [] as Record<string, unknown>[],
   quote: vi.fn(),
   cart: vi.fn(),
@@ -26,8 +28,8 @@ const m = vi.hoisted(() => ({
   back: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: m.replace, push: m.push, back: m.back }) }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u', walletBalance: 0 }, status: 'authenticated' }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: m.replace, push: m.push, back: m.back }), usePathname: () => '/thanh-toan' }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u', walletBalance: 0 }, status: m.status, initialized: true }) }));
 vi.mock('@/lib/geo-client', () => ({ getProvinces: async () => [], getCommunes: async () => [] }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),
@@ -61,6 +63,7 @@ const quoteItemIds = () => m.quote.mock.calls.map((c) => c[3]);
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
+  m.status = 'authenticated';
   m.quote.mockReset().mockResolvedValue(QUOTE);
   m.place.mockReset();
   m.removeCartItem.mockReset().mockResolvedValue({});
@@ -199,6 +202,27 @@ describe('/thanh-toan: khách chọn vài món rồi đăng nhập, lựa chọn
     rememberGuestSelection(['v-A']);
     m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
     const r = await mount();
+    expectOnlyA();
+    expect(r.container.textContent).not.toContain('Mật ong');
+  });
+
+  it('khách chọn cả giỏ, giỏ tài khoản có món cũ: chỉ tính món khách đã thấy', async () => {
+    rememberGuestSelection(null, ['v-A']);
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    const r = await mount();
+    expectOnlyA();
+    expect(r.container.textContent).not.toContain('Mật ong');
+  });
+
+  it('trang đang mở lúc chưa đăng nhập, khách đăng nhập ở tab khác: chỉ tính món khách đã thấy, không báo giá món cũ dù một lần', async () => {
+    m.status = 'idle';
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    const { r, client } = await mountWith();
+    expect(m.quote).not.toHaveBeenCalled();
+    rememberGuestSelection(null, ['v-A']);
+    m.status = 'authenticated';
+    act(() => r.root.render(<QueryClientProvider client={client}><CheckoutPage /></QueryClientProvider>));
+    await flush(8);
     expectOnlyA();
     expect(r.container.textContent).not.toContain('Mật ong');
   });

@@ -92,7 +92,9 @@ export default function BottomNav() {
                 e.preventDefault();
                 resetToRootTab((href) => (router ? router.replace(href) : window.location.replace(href)), t.path);
               }}
-              className={`relative flex min-h-11 min-w-0 flex-1 flex-col items-center gap-[3px] justify-center ${active ? 'font-semibold text-forest-700' : 'font-medium text-stone-500'}`}
+              // Bề rộng cố định theo số mục, không giãn theo số mục đã có: HTML tới dần thì mục vẽ trước không bị mục sau đẩy.
+              style={{ flex: `0 0 ${100 / tabs.length}%` }}
+              className={`relative flex min-h-11 min-w-0 flex-col items-center gap-[3px] justify-center ${active ? 'font-semibold text-forest-700' : 'font-medium text-stone-500'}`}
             >
               {t.center ? (
                 <>

@@ -400,7 +400,7 @@ export function CtvOrderSheet({ onClose }: { onClose: () => void }) {
               {l.productName}
             </Text>
             <Text variant="caption" tone="tertiary" as="div">
-              {joinDetailParts([variationLabel(l.variationName), formatVnd(quotedLines.get(l.variationId)?.unitPrice ?? l.unitPrice)])}
+              {joinDetailParts([variationLabel(l.variationName, 1, l.productName), formatVnd(quotedLines.get(l.variationId)?.unitPrice ?? l.unitPrice)])}
             </Text>
             {quotedLines.get(l.variationId)?.isFlash && (
               <Text variant="caption" tone="brand" as="div">

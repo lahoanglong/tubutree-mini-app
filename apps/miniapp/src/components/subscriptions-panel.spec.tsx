@@ -78,6 +78,17 @@ const ADDR = (id: string, street: string) => ({
   provinceCode: '79', districtCode: '760', wardCode: '1', isDefault: id === 'a1',
 });
 
+describe('SubscriptionsPanel: phân loại đặt bằng tên món', () => {
+  it('thẻ gói không ghi lại tên', async () => {
+    vi.clearAllMocks();
+    mocks.getSubscriptions.mockResolvedValue([{ ...SUB, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }]);
+    mocks.getAddresses.mockResolvedValue([ADDR('a1', '1 Lê Lợi')]);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 50000 });
+    renderPanel();
+    expect(await screen.findByText('SL 2')).toBeInTheDocument();
+  });
+});
+
 describe('SubscriptionsPanel: gợi ý giao định kỳ theo nhịp mua', () => {
   const SUGGESTION = {
     variationId: 'v-giat', productName: 'Nước giặt Tubu', variationName: 'Can 3,8L', slug: 'nuoc-giat', thumbnail: null,

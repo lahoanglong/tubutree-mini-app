@@ -5,6 +5,7 @@ import { Star } from 'lucide-react';
 import type { ReviewReminderCard } from '@tubutree/shared-types';
 import { REVIEW_REMINDER_COPY, reviewReminderTotal } from '@tubutree/app-core/review-reminder';
 import { reviewHref } from '@/lib/reviews-client';
+import { variationLabel } from '@/lib/variation-label';
 
 /**
  * Thẻ "Đánh giá món đã mua" ở đầu hộp thông báo (cờ `reviews.reminder_card_enabled`, cùng thẻ với Mini App `components/notifications/review-reminder-card.tsx`).
@@ -28,7 +29,7 @@ export function ReviewReminderCardView({ card }: { card: ReviewReminderCard }) {
               <Star className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="line-clamp-2 min-w-0 flex-1 break-words">
                 {it.name}
-                {it.variationName ? <span className="font-normal text-[color:var(--color-text-secondary)]"> · {it.variationName}</span> : null}
+                {variationLabel(it.variationName, 1, it.name) ? <span className="font-normal text-[color:var(--color-text-secondary)]"> · {variationLabel(it.variationName, 1, it.name)}</span> : null}
               </span>
             </Link>
           </li>

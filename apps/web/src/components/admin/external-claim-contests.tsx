@@ -66,7 +66,7 @@ export function ExternalClaimContests({
     const ok = await confirm({
       title: 'Chuyển điểm sang người này',
       message: credited
-        ? `Mã ${maskedCode} đã cộng điểm cho người trước. Chuyển sang ${who}: thu hồi điểm của người trước (không làm âm số dư) rồi cộng đủ điểm cho người này. Cả hai nhận thông báo. Có ghi nhật ký.`
+        ? `Mã ${maskedCode} đã cộng điểm cho người trước. Chuyển sang ${who}: thu hồi điểm của người trước (không làm âm số dư) rồi cộng điểm cho người này. Cả hai nhận thông báo. Có ghi nhật ký.`
         : `Chuyển yêu cầu ${maskedCode} sang ${who} rồi duyệt. Người trước nhận thông báo điểm không được cộng và nằm lại trong danh sách tranh chấp (chuyển ngược được). Có ghi nhật ký.`,
       confirmLabel: 'Chuyển điểm',
       ...(credited ? { tone: 'danger' as const } : {}),

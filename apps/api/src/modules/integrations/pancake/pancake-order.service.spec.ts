@@ -2183,6 +2183,18 @@ describe('PancakeOrderService.pushOrder — hai đơn Pancake cho một đơn Tu
     expect(error).toHaveBeenCalledWith(expect.stringContaining('#pk-new'));
   });
 
+  it('ô đang giữ số phải thu của đơn đã lưu → lời "2 đơn" vào ô mà số đó còn nguyên', async () => {
+    const due = 'Tổng tiền Pancake lệch với Tubu: SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 200.000đ.';
+    const t = setup();
+    t.client.createOrder.mockImplementation(async () => {
+      savedElsewhere(t, 'pk-saved');
+      Object.assign(t.row(), { pancakeAttention: due });
+      return { id: 'pk-new' };
+    });
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeAttention).toBe(`Pancake có 2 đơn cho đơn TUBU1: #pk-saved và #pk-new. Huỷ #pk-new trên Pancake trước khi kho giao. | ${due}`);
+  });
+
   it('cùng mã đã lưu → không nhắc, không báo', async () => {
     const t = setup();
     t.client.createOrder.mockImplementation(async () => {

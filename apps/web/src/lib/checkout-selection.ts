@@ -29,28 +29,29 @@ export const clearCheckoutSelection = (): void => {
 export const PICK_ONE = 'Chọn ít nhất một sản phẩm để thanh toán.';
 
 /** Các phân loại khách chưa đăng nhập chọn thanh toán (Mua ngay: đúng món vừa bấm); null = cả giỏ; mảng rỗng = đã bỏ chọn hết. */
-export const rememberGuestSelection = (variationIds: RememberedSelection): void => remember(GUEST_KEY, variationIds);
+export const rememberGuestSelection = (variationIds: RememberedSelection, seen?: readonly string[]): void => remember(GUEST_KEY, variationIds, seen);
 export const recallGuestSelection = (): RememberedSelection | undefined => recall(GUEST_KEY);
 export const clearGuestSelection = (): void => clear(GUEST_KEY);
+/** Các món trong giỏ khách lúc khách chọn cả giỏ rồi đi đăng nhập: "cả giỏ" của khách không gồm món cũ đang nằm trong giỏ tài khoản. */
+export const recallSeenGuestCart = (): string[] | undefined => (recallGuestSelection() === null ? (recall(GUEST_KEY, 'seen') ?? undefined) : undefined);
+/** Các phân loại được tính tiền sau khi đăng nhập: phần đã chọn, hoặc mọi món khách đã thấy khi chọn cả giỏ. */
+export const recallGuestPick = (): string[] | undefined => recallGuestSelection() ?? recallSeenGuestCart();
 
-function remember(key: string, itemIds: RememberedSelection): void {
+function remember(key: string, itemIds: RememberedSelection, seen?: readonly string[]): void {
   try {
-    sessionStorage.setItem(key, JSON.stringify({ itemIds }));
+    sessionStorage.setItem(key, JSON.stringify({ itemIds, seen }));
   } catch {
     /* chế độ riêng tư/hết dung lượng: mất trí nhớ chấp nhận được, không được làm hỏng thanh toán */
   }
 }
 
-function recall(key: string): RememberedSelection | undefined {
+function recall(key: string, field: 'itemIds' | 'seen' = 'itemIds'): RememberedSelection | undefined {
   try {
     const raw = sessionStorage.getItem(key);
     if (!raw) return undefined;
-    const parsed = JSON.parse(raw) as { itemIds?: unknown };
-    if (parsed.itemIds === null) return null;
-    if (Array.isArray(parsed.itemIds) && parsed.itemIds.every((x) => typeof x === 'string')) {
-      return parsed.itemIds as string[];
-    }
-    return undefined;
+    const ids = (JSON.parse(raw) as Record<string, unknown>)[field];
+    if (ids === null) return null;
+    return Array.isArray(ids) && ids.every((x) => typeof x === 'string') ? (ids as string[]) : undefined;
   } catch {
     return undefined;
   }
