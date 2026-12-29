@@ -30,7 +30,9 @@ test.describe('Web khách: trang sản phẩm khổ điện thoại giống Mini
     // Khung chờ của khối đánh giá có cùng id tiêu đề và bị thay khi khối thật về: chờ khối thật rồi mới đọc kiểu chữ.
     const empty = page.getByText('Chưa có đánh giá', { exact: true });
     await expect(empty).toBeVisible();
-    await expect(page.locator('#danh-gia-title')).toHaveCSS('font-family', bodyFamily);
+    const reviewsTitle = page.locator('#danh-gia-title');
+    await expect(reviewsTitle).toBeVisible();
+    await expect(reviewsTitle).toHaveCSS('font-family', bodyFamily);
 
     const minus = page.getByRole('button', { name: 'Giảm số lượng' });
     const plus = page.getByRole('button', { name: 'Tăng số lượng' });
