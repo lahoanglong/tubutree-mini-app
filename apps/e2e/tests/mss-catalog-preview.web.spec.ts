@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { adminShellDefaults, expect, test, type MockApi } from './support/mock-api';
 import { solidPng } from './support/noise-png';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Nội dung sản phẩm từ MSS trên web (wave tubu-mss-catalog-enrichment) ở 360px: trang sản phẩm đã ghép nội dung MSS, trang xem trước
@@ -101,6 +102,7 @@ test('(1) trang sản phẩm đã ghép nội dung MSS: 5 ảnh https + 1 video,
 });
 
 test('(2) xem trước frame=miniapp: băng BẢN XEM TRƯỚC, nút mua tắt, noindex, frame-ancestors chỉ ở đường xem trước, không gọi đo hay giỏ', async ({ page, api }) => {
+  await asRealBrowser(page);
   await requireFixtureApi(page);
   const res = await page.goto(previewUrl(fixture.tokens.ok, 'miniapp'));
   expect(res!.status()).toBe(200);

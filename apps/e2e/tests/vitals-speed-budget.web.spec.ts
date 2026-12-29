@@ -5,6 +5,7 @@ import { observeCls, readClsTotal } from './support/cls-observer';
 import { solidPng } from './support/noise-png';
 import { seedTourPublicData } from './support/tour-db';
 import { mockTourWorld, tourUser } from './support/tour-world';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Đợt tốc độ trên máy khách, phía web:
@@ -112,6 +113,7 @@ for (const size of SIZES) {
 }
 
 test('Cờ perf.rum_enabled tắt: ẩn trang không gửi web_vital nào, sự kiện web thường vẫn gửi', async ({ page, api }) => {
+  await asRealBrowser(page);
   const posted: string[] = [];
   page.on('request', (req: Request) => {
     if (req.method() === 'POST') posted.push(`${req.url()} ${req.postData() ?? ''}`);

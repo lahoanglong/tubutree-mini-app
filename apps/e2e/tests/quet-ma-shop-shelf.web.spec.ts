@@ -2,6 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { expect, publicConfig, reply, test, type MockApi } from './support/mock-api';
 import { mockNoSession } from './support/flash-slot-mocks';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Kệ mua tiếp sau khi quét ở /quet-ma cho khách sàn chưa đăng nhập (cờ `loyalty.scan_shop_shelf_enabled`): gửi mã giả, thấy tối đa 6 món Tubu bán chạy còn hàng,
@@ -142,6 +143,7 @@ test('quét mã giả → kệ bán chạy → có hàng trong giỏ → đặt 
     items: [{ id: v.id, variationId: v.id, productName: single.name, variationName: v.name, slug: single.slug, thumbnail: single.thumbnail, unitPrice: unit, quantity: 1, total: unit }],
   });
   api.post('/checkout/guest/orders', { code: ORDER, status: 'CONFIRMED', paymentMethod: 'COD', total, codes: [ORDER], keyAccepted: true });
+  await asRealBrowser(page);
   const funnel = watchFunnel(page);
 
   await scan(page);
