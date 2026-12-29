@@ -34,6 +34,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 
 let asked: { variationId: string; quantity: number }[][] = [];
 let quoteExtra: Record<string, unknown> = {};
+let quoteFor: ((ids: string[]) => Response) | null = null;
 let mounted: Rendered[] = [];
 const waitUntil = async (cond: () => boolean, ms = 4000) => {
   const end = Date.now() + ms;
@@ -55,6 +56,7 @@ const open = async (slugs: string[], checkoutOn = true) => {
       if (path.endsWith('/checkout/guest/quote')) {
         const { lines } = JSON.parse(String(init?.body)) as { lines: { variationId: string; quantity: number }[] };
         asked.push(lines);
+        if (quoteFor) return quoteFor(lines.map((l) => l.variationId));
         const subtotal = lines.reduce((s, l) => s + PRODUCTS.find((p) => `v-${p.slug}` === l.variationId)!.basePrice * l.quantity, 0);
         return json({ subtotal, comboDiscount: 0, shippingFee: null, total: null, ...quoteExtra });
       }
@@ -80,6 +82,7 @@ beforeEach(() => {
   resetFlashSales();
   asked = [];
   quoteExtra = {};
+  quoteFor = null;
 });
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
@@ -140,6 +143,44 @@ describe('Giỏ khách: chọn món', () => {
     expect(cta(c)!.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthanh-toan%3Fcan-dang-nhap%3D1');
     click(cta(c));
     expect(picked()).toEqual({ itemIds: ['v-ga-ta'] });
+  });
+
+  describe('đơn phải đăng nhập, khách bỏ món đắt rồi báo giá không về được', () => {
+    const NEED_LOGIN = { subtotal: 240_000, comboDiscount: 0, shippingFee: null, total: null, loginRequired: true, blockedPaymentMethods: { COD: 'Đơn này cần đăng nhập.' } };
+    const serverError = () => new Response('{"message":"Lỗi máy chủ"}', { status: 500 });
+    const hrefs = (c: HTMLElement) => [...c.querySelectorAll('a[data-testid="guest-cart-login"]')].map((a) => a.getAttribute('href'));
+    const notice = (c: HTMLElement) => c.querySelector('[data-testid="cart-payment-notice"]');
+    const dropExpensive = async (failing: () => Response) => {
+      quoteFor = (ids) => (ids.includes('v-ga-ta') ? json(NEED_LOGIN) : failing());
+      const c = await open(['ga-ta', 'xa-bong']);
+      await waitUntil(() => notice(c) !== null);
+      expect(hrefs(c)).toEqual(['/dang-nhap?returnTo=%2Fgio-hang', '/dang-nhap?returnTo=%2Fgio-hang']);
+      click(box(c, 'Chọn Gà ta để thanh toán'));
+      await waitUntil(() => asked.length === 2);
+      expect(asked.at(-1)).toEqual([{ variationId: 'v-xa-bong', quantity: 1 }]);
+      await waitUntil(() => notice(c) === null, 1000);
+      return c;
+    };
+
+    it.each([
+      ['máy chủ lỗi', serverError],
+      ['quá lượt hỏi', () => new Response('{"message":"Thử lại sau"}', { status: 429 })],
+      ['số trả về hỏng', () => json({ comboDiscount: 0, shippingFee: null, total: null })],
+    ])('%s: nút trở lại Đặt hàng, bỏ câu báo của giỏ cũ, mang đúng món còn chọn', async (_n, failing) => {
+      const c = await dropExpensive(failing);
+      expect(hrefs(c)).toEqual(['/thanh-toan', '/thanh-toan']);
+      expect(notice(c)).toBeNull();
+      click(cta(c));
+      expect(picked()).toEqual({ itemIds: ['v-xa-bong'] });
+    });
+
+    it('chọn lại món đắt: lại mời đăng nhập', async () => {
+      const c = await dropExpensive(serverError);
+      expect(notice(c)).toBeNull();
+      click(box(c, 'Chọn Gà ta để thanh toán'));
+      await waitUntil(() => notice(c) !== null);
+      expect(hrefs(c)).toEqual(['/dang-nhap?returnTo=%2Fgio-hang', '/dang-nhap?returnTo=%2Fgio-hang']);
+    });
   });
 
   it('đặt hàng không đăng nhập tắt: đăng nhập chuyển cả giỏ nên không có ô chọn', async () => {

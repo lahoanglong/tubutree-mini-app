@@ -148,7 +148,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
   // để giỏ cùng số với /thanh-toan. Chưa có báo giá khớp giỏ hiện tại thì giữ cách tính trên máy.
   const buyLines = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
-  const { quote: sq, shipTo } = useGuestCartQuote(buyLines, guestCheckout && view.settled, flash);
+  const { quote: sq, shipTo, failed: quoteFailed } = useGuestCartQuote(buyLines, guestCheckout && view.settled, flash);
   // Nhớ số lượng máy chủ đã tính giá thường thay vì đọc thẳng báo giá: mỗi lần bấm +/- báo giá về null khoảng một giây, đọc thẳng thì giá và câu báo nháy.
   useEffect(() => {
     if (!sq?.items) return;
@@ -170,10 +170,12 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
 
   // Đơn trên trần trả khi nhận hàng của khách chưa đăng nhập: nói ngay ở giỏ thay vì để khách điền xong biểu mẫu mới biết. Giữ câu của báo giá gần nhất
   // trong lúc hỏi lại, nếu không mỗi lần bấm +/- câu này tắt rồi hiện, đẩy danh sách món dưới ngón tay.
+  // Hỏi lại mà lỗi thì bỏ: câu đó nói về giỏ trước, giữ lại là bắt đăng nhập oan. Đơn thật sự phải đăng nhập thì trang thanh toán tự hỏi và nói.
   const [payRule, setPayRule] = useState<{ notice: string | null; login: boolean }>({ notice: null, login: false });
   useEffect(() => {
     if (sq) setPayRule({ notice: sq.blockedPaymentMethods?.COD ?? null, login: sq.loginRequired === true });
-  }, [sq]);
+    else if (quoteFailed) setPayRule({ notice: null, login: false });
+  }, [sq, quoteFailed]);
   const canOrderAsGuest = guestCheckout && !payRule.login;
   // Giỏ của tài khoản mở ra là chọn lại mọi món: khách đã bỏ bớt món thì đăng nhập xong vào thẳng thanh toán, nơi đọc lựa chọn vừa nhớ.
   const ctaHref = canOrderAsGuest ? '/thanh-toan' : guestCheckout && partialPick ? LOGIN_WITH_PICKED : LOGIN_TO_ORDER;
