@@ -638,9 +638,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
 
   // Mỗi nơi giao thành một đơn riêng: nói trước khi khách bấm Đặt hàng, cả khi báo giá chưa về.
   const splitNote = parcelSummary(groupByFulfiller(items).length);
-  const partNote = lines.length < cartLines.length && (
+  // Chờ mọi dòng tải xong mới nói số: dòng đang tải chưa tính là mua được, nói sớm thì số nhảy trước mắt khách.
+  const partNote = view.settled && lines.length < cartLines.length && (
     <p className="mt-2 text-caption text-[color:var(--color-text-secondary)]">
-      Đang thanh toán {lines.length}/{cartLines.length} sản phẩm trong giỏ.{' '}
+      Đang thanh toán {buyable.length}/{cartLines.length} sản phẩm trong giỏ.{' '}
       <Link href="/gio-hang" className="font-semibold text-[color:var(--color-text-brand)] underline">
         Đổi lựa chọn
       </Link>
