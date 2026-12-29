@@ -74,12 +74,12 @@ describe('BrandGrid', () => {
     expect(c.querySelector('a[aria-label^="Tubu"] [data-testid="brand-chip"]')).toBeNull();
   });
 
-  it('ô cao tối thiểu 44px; tên dài xuống tối đa hai dòng (không cắt cụt như "Le Platea…")', () => {
+  it('ô cao tối thiểu 44px; tên dài xuống tối đa ba dòng (không cắt cụt như "Le Platea…")', () => {
     const { c } = mount([{ brand: 'Một thương hiệu có cái tên rất là dài', count: 9 }, ...brands(3)]);
     for (const b of c.querySelectorAll<HTMLElement>('a')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(44);
     const label = c.querySelector<HTMLElement>('[data-brand-label]')!;
     expect(label.style.display).toBe('-webkit-box');
-    expect(label.style.webkitLineClamp || label.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(label.style.webkitLineClamp || label.style.getPropertyValue('-webkit-line-clamp')).toBe('3');
     expect(label.style.whiteSpace).not.toBe('nowrap');
   });
 

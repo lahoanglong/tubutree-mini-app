@@ -25,7 +25,6 @@ const CELL: CSSProperties = {
 };
 const ROW_HEAD: CSSProperties = { ...CELL, fontWeight: 'inherit' };
 const COL_HEAD: CSSProperties = { ...CELL, borderTop: 'none' };
-const CLAMP_3: CSSProperties = { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 
 function Row({ label, cells }: { label: string; cells: ReactNode[] }) {
   return (
@@ -89,7 +88,7 @@ export function PdpCompare({ slug }: { slug: string }) {
             <td style={COL_HEAD} />
             {cols.map((c, i) => (
               <th key={c.productId} scope="col" style={COL_HEAD}>
-                <Text variant="label" tone={i === 0 ? 'brand' : 'primary'} as="span" style={CLAMP_3}>
+                <Text variant="label" tone={i === 0 ? 'brand' : 'primary'} as="span">
                   {i === 0 ? fillCopy('pdp.compareThis') : c.name}
                 </Text>
               </th>

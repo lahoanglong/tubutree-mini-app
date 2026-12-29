@@ -149,6 +149,27 @@ export function descriptionGuide(description: string | null | undefined): Record
 }
 
 /**
+ * Khối Cách dùng ở đầu "Chi tiết sản phẩm" (`shown`) đã hiện trọn thì bỏ đúng đoạn đó khỏi Mô tả ngay bên dưới. Chỉ bỏ khi khớp nguyên văn và bỏ được
+ * trọn khối; hiện một phần (quá `PDP_GUIDE_LINES_MAX` mục, câu bị cắt) hay đoạn nằm chung khối với chữ khác thì giữ nguyên Mô tả.
+ */
+export function withoutShownUsage(blocks: readonly RichBlock[], shown: readonly string[] | null | undefined): RichBlock[] {
+  const all = [...blocks];
+  if (!shown?.length) return all;
+  const lines = all.flatMap((b, block) => guideLines([b]).map((l) => ({ ...l, block })));
+  const start = lines.findIndex((l) => matchLabel(l.text)?.kind === 'usage');
+  if (start < 0) return all;
+  const { rest } = matchLabel(lines[start]!.text)!;
+  const taken: typeof lines = [];
+  for (let j = start + 1; !rest && j < lines.length && !lines[j]!.heading && !matchLabel(lines[j]!.text); j++) taken.push(lines[j]!);
+  const said = rest ? [rest] : taken.map((l) => l.text);
+  if (said.length !== shown.length || said.some((t, i) => capitalize(t) !== shown[i])) return all;
+  const used = new Set([lines[start]!, ...taken]);
+  const drop = new Set([...used].map((l) => l.block));
+  if (lines.some((l) => drop.has(l.block) && !used.has(l))) return all;
+  return all.filter((_, i) => !drop.has(i));
+}
+
+/**
  * Dạng hiển thị của khối (THUẦN). `originChip`: trang đang có chip xuất xứ ở đầu trang (`pdpOriginLink(product.brand)` khác null); khi đó dòng
  * Đến từ không thêm lối bản đồ thứ hai. Không biết nhãn đến từ đâu, không cách dùng, không bảo quản thì null.
  */
