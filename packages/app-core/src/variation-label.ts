@@ -19,12 +19,15 @@ function stripObjectString(text: string): string {
  * Nhãn phân loại để hiện cho khách, hoặc `null` khi không có gì để hiện. Tên trống/toàn khoảng trắng (nhiều phân loại trên sàn không đặt tên)
  * hoặc chỉ gồm "[object Object]": chỉ có một phân loại thì ẩn hẳn (không có gì để chọn), có anh em thì "Mặc định" để còn phân biệt được với các phân loại có tên.
  * Nơi không biết số phân loại anh em (giỏ, đơn, thanh toán) để `siblingCount` mặc định: tên trống là ẩn.
+ * `productName`: hàng đối tác đặt tên phân loại bằng chính tên món; dòng đã ghi tên món thì không ghi lại.
  */
-export function variationLabel(name: string | null | undefined, siblingCount = 1): string | null {
+export function variationLabel(name: string | null | undefined, siblingCount = 1, productName?: string): string | null {
   const trimmed = typeof name === 'string' ? stripObjectString(name).trim() : '';
-  if (trimmed) return trimmed;
+  if (trimmed && !(productName && fold(trimmed) === fold(productName))) return trimmed;
   return siblingCount > 1 ? DEFAULT_VARIATION_LABEL : null;
 }
+
+const fold = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
 
 /** Ghép nhãn vào sau `base` ("Tên SP · Nhãn"); không có nhãn thì trả đúng `base`, không để lại dấu phân cách treo. */
 export function joinVariationLine(base: string, label: string | null | undefined, sep = ' · '): string {

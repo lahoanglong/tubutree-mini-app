@@ -532,7 +532,7 @@ export default function OrderDetailPage() {
               >
                 <ProductThumb src={it.thumbnail} alt="" size={48} />
                 <Text variant="body-sm" data-testid="order-line-name" style={{ display: 'block', flex: 1, minWidth: 0, textWrap: 'pretty' }}>
-                  {joinVariationLine(it.productName, variationLabel(it.variationName))}{' '}
+                  {joinVariationLine(it.productName, variationLabel(it.variationName, 1, it.productName))}{' '}
                   <Text variant="caption" tone="tertiary" numeric>
                     ×{it.quantity}
                   </Text>

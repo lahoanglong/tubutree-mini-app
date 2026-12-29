@@ -1046,7 +1046,7 @@ export default function CheckoutPage() {
                   <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{it.productName}</Text>
                   {/* Phân loại và đơn giá × số lượng chung một dòng chú thích. */}
                   <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13, fontVariantNumeric: 'tabular-nums' }}>
-                    {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
+                    {lineMeta(it.variationName, it.productName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                   </Text>
                   <ParcelLineNote line={it} lines={grp.items} />
                   {lineProblems[it.id] && (
@@ -1792,8 +1792,8 @@ export default function CheckoutPage() {
 }
 
 /** Tên phân loại của dòng đơn có thể là đối tượng `{ name }` (mã cũ đọc cả dạng này); kiểu khai báo là chuỗi nên đọc qua `unknown`. */
-function lineMeta(name: unknown, qty: string): string {
-  const label = variationLabel(typeof name === 'object' && name !== null ? (name as { name?: string }).name : (name as string | null | undefined));
+function lineMeta(name: unknown, productName: string, qty: string): string {
+  const label = variationLabel(typeof name === 'object' && name !== null ? (name as { name?: string }).name : (name as string | null | undefined), 1, productName);
   return label ? `${label} · ${qty}` : qty;
 }
 

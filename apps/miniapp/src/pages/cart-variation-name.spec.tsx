@@ -95,4 +95,13 @@ describe('CartPage Mini — phân loại không có tên', () => {
     const texts = Array.from(document.querySelectorAll<HTMLElement>('[style*="line-through"]')).map((n) => n.textContent);
     expect(texts).toEqual(['Nước rửa chén cũ × 2', 'Dầu xả cũ × 1', 'Sữa tắm cũ · 250ml × 3']);
   });
+
+  it('tên phân loại trùng tên món: không in hai lần', async () => {
+    mocks.getCart.mockResolvedValue(summary([line('Xà bông thảo mộc')], [gone('g1', 'Dầu xả cũ', 'Dầu xả cũ', 2)]));
+    renderPage();
+    const row = await screen.findByTestId('cart-line');
+    expect(within(row).getAllByText('Xà bông thảo mộc')).toHaveLength(1);
+    const texts = Array.from(document.querySelectorAll<HTMLElement>('[style*="line-through"]')).map((n) => n.textContent);
+    expect(texts).toEqual(['Dầu xả cũ × 2']);
+  });
 });

@@ -866,7 +866,7 @@ export default function CartPage() {
     const lineError = lineErrors.get(it.id);
     // Giờ vàng giữ giá gạch của nó; giá gạch giá bán thường trực chỉ cho người đã đăng nhập (UX-01).
     const compareAt = strikeAllowed || it.isFlash ? lineCompareAt(it) : null;
-    const lineVariation = variationLabel(it.variationName);
+    const lineVariation = variationLabel(it.variationName, 1, it.productName);
     const swap = refillViews.get(it.id);
     const lostDeal = soldOut || it.isFlash ? undefined : spentFlash.find((f) => f.variationId === it.variationId && f.flashPrice < it.unitPrice);
     const flashNote = it.flashLimitNotice || (lostDeal ? fillBootCopy('flash.sheetSpent') : null);
@@ -1197,7 +1197,7 @@ export default function CartPage() {
             {cart.unavailableItems!.map((it) => (
               <li key={it.id} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 break-words line-through">
-                  {joinVariationLine(it.productName, variationLabel(it.variationName))} ×{' '}
+                  {joinVariationLine(it.productName, variationLabel(it.variationName, 1, it.productName))} ×{' '}
                   {it.quantity}
                 </span>
                 <button
