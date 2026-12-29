@@ -11,7 +11,6 @@ export const MAN = [
   { ten: 'trang-chu', web: '/', miniapp: '/' },
   { ten: 'danh-muc', web: '/san-pham', miniapp: '/browse' },
   { ten: 'trang-mon', web: `/san-pham/${TOUR_PRODUCT_SLUG}`, miniapp: `/product/${TOUR_PRODUCT_SLUG}` },
-  { ten: 'gio-vang', web: '/gio-vang', miniapp: '/flash-sale' },
   { ten: 'gio-hang', web: '/gio-hang', miniapp: '/cart' },
   { ten: 'chi-tiet-don', web: `/tai-khoan/don-hang/${ORDER_DELIVERED}`, miniapp: `/order/${ORDER_DELIVERED}` },
 ] as const;

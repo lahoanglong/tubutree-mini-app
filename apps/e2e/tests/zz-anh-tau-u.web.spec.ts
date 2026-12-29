@@ -6,8 +6,8 @@ for (const width of [390, 1280]) {
   const khung = { width, height: width === 390 ? 844 : 900 };
   for (const m of MAN) {
     test(`ảnh ${m.ten} ${width}`, async ({ page, api }) => {
-      await page.setViewportSize(khung);
       await moMan(page, api, 'web');
+      await page.setViewportSize(khung);
       await page.goto(m.web, { waitUntil: 'domcontentloaded' });
       await chup(page, `web-${m.ten}@${width}`);
     });
