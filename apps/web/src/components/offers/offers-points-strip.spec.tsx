@@ -69,4 +69,11 @@ describe('OffersPointsStrip (web) — dải Điểm Xanh gọn ở trang Ưu đ�
     click([...c.querySelectorAll('button')].find((b) => b.textContent === 'Thử lại')!);
     expect(refetch).toHaveBeenCalledTimes(1);
   });
+
+  it('cùng kiểu thẻ với Vườn Xanh và Mua chung: nền mặt thẻ, viền nhạt', async () => {
+    const c = await mount(loaded());
+    const box = c.querySelector<HTMLElement>('section > div')!;
+    expect(box.style.background).toBe('var(--color-bg-surface)');
+    expect(box.style.border).toBe('1px solid var(--color-border-subtle)');
+  });
 });

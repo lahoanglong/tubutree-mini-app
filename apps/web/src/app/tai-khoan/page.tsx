@@ -295,7 +295,8 @@ function AccountContent() {
       <h1 className="sr-only">Cá nhân</h1>
 
       <div className="md:mt-3 md:items-start lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
-       <div className="lg:col-span-full">
+       {/* Từ xl menu đứng cạnh thẻ tên ở hàng đầu, đơn hàng rộng hết cột ở dưới: menu cao hay mở thêm dòng cũng không chen giữa thẻ "Đơn của tôi" và danh sách. */}
+       <div className="lg:col-span-full xl:col-span-2 xl:row-start-1">
         <div data-surface="inverse" className="bg-[linear-gradient(135deg,var(--color-action-primary-bg),var(--color-action-primary-bg-pressed))] p-4 pb-7 text-[color:var(--color-text-inverse)] md:rounded-card">
           <div className="flex min-h-11 items-center gap-3">
             <ProfileAvatar size={56} name={fullName} src={user.avatarUrl} />
@@ -352,7 +353,7 @@ function AccountContent() {
 
         <RepurchaseDueCard surface="account" />
 
-        <section aria-label={homeCopy.profile.ordersTitle} className="px-4 pt-3 md:px-0 lg:col-span-full lg:pt-0 xl:col-span-2">
+        <section aria-label={homeCopy.profile.ordersTitle} className="px-4 pt-3 md:px-0 lg:col-span-full lg:pt-0">
           <Card padding={12}>
             <div className="mb-2 flex items-center justify-between">
               <Heading variant="title-sm" as="h2" font="ui">
@@ -417,7 +418,7 @@ function AccountContent() {
 
         <BadgeRow />
 
-        <div className="mx-4 mt-3 md:mx-0 lg:col-span-full lg:mt-0 xl:col-span-1 xl:col-start-3 xl:row-start-2">
+        <div className="mx-4 mt-3 md:mx-0 lg:col-span-full lg:mt-0 xl:col-span-1 xl:col-start-3 xl:row-start-1">
           <ul className="divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-card bg-[var(--color-bg-surface)] shadow-e1">
             {menu.map((row) => {
               // Từ md, dòng đã có ở cột trái AccountShell thì ẩn để hai bên không lặp.

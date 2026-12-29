@@ -2,6 +2,7 @@
 
 // Nguồn: apps/miniapp/src/components/offers/offers-collect.tsx
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import type { CouponDTO } from '@tubutree/app-core/api/loyalty';
 import { OFFERS_CODES_ALL, OFFERS_CODES_PARAM } from '@tubutree/app-core/commerce/offers-hub';
@@ -47,6 +48,7 @@ export interface OffersWallet {
  * Web không có snackbar: kết quả nhận/dùng mã là một dòng ngay dưới tiêu đề.
  */
 export function OffersCollect({ wallet, openAll = false, alsoRetry }: { wallet: OffersWallet; openAll?: boolean; alsoRetry?: () => unknown }) {
+  const router = useRouter();
   const titleId = useId();
   const listId = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -205,7 +207,7 @@ export function OffersCollect({ wallet, openAll = false, alsoRetry }: { wallet: 
       <div id={listId} data-testid="offers-collect-grid" className={GRID}>
         {all.length === 0 ? (
           <div className="col-span-full">
-            <EmptyState variant="inline" art="leaf" heading={fillCopy('coupon.emptyClaimTitle')} />
+            <EmptyState variant="inline" art="leaf" heading={fillCopy('coupon.emptyClaimTitle')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => router.push('/san-pham')} />
           </div>
         ) : rows.length === 0 ? (
           <div className="col-span-full">
