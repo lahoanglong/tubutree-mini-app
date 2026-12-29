@@ -456,6 +456,14 @@ describe('câu trả lời giỏ hỏi từ trước khi gộp mà về sau cùn
     expect(qc.getQueryData(['cart', null])).toEqual({ items: ITEMS });
   });
 
+  it('khách sửa giỏ đúng lúc đang chuyển lựa chọn: giỏ vừa ghi được đánh dấu phải hỏi lại', async () => {
+    rememberGuestSelection(['v2']);
+    m.getCart.mockResolvedValue({ items: ITEMS });
+    const qc = clientWith(null);
+    await carrySelectionFromOtherTab(qc);
+    expect(qc.getQueryState(['cart', null])?.isInvalidated).toBe(true);
+  });
+
   it('đăng nhập từ giỏ, không mang lựa chọn: giỏ trống cũ không được coi là giỏ hiện tại', async () => {
     addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
     const qc = clientWith(null);

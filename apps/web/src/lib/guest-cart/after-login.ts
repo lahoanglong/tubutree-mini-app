@@ -76,6 +76,8 @@ async function carrySelection(qc: QueryClient): Promise<void> {
   const key = cartKey();
   await qc.cancelQueries({ queryKey: key, exact: true });
   qc.setQueryData(key, cart);
+  // Lệnh vừa huỷ có thể là lần tải lại sau khi khách sửa giỏ, mới hơn `cart`: hỏi lại để giỏ không đứng ở bản cũ.
+  void qc.invalidateQueries({ queryKey: key, exact: true });
   if (changed()) return;
   const ids = cart.items.filter((it) => picked.includes(it.variationId)).map((it) => it.id);
   const wholeCart = recallGuestSelection() === null && ids.length > 0 && ids.length === cart.items.length;

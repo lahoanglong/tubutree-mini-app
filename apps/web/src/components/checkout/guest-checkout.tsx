@@ -33,7 +33,7 @@ import { StickyActionBar } from '@/components/sticky-action-bar';
 import { CheckMark, miniCheckbox, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
 import { trackScanOrder } from '@/lib/scan-funnel';
-import { ApiError } from '@/lib/client-api';
+import { ApiError, hasSessionMarker } from '@/lib/client-api';
 import { isOutcomeUnknown } from '@/lib/checkout-waste';
 import { actionErrorText } from '@/lib/error-text';
 import { formatVnd } from '@/lib/format-vnd';
@@ -45,7 +45,7 @@ import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
 import { trackReminderOrder } from '@/lib/guest-cart/reminder';
 import { removeGuestLine } from '@/lib/guest-cart/store';
-import { clearGuestSelection, PICK_ONE, recallGuestSelection, reconcileSelection } from '@/lib/checkout-selection';
+import { clearGuestSelection, PICK_ONE, recallGuestSelection, reconcileSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 import { groupByFulfiller } from '@/lib/shipments';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
@@ -187,6 +187,12 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }, [lines]);
 
   const placed = useRef(false);
+  // Thanh toán cả giỏ: nhớ các món đang thấy, vì khách có thể đăng nhập ở tab khác và giỏ tài khoản có thể còn món cũ. Đã có phiên thì giỏ khách vơi đi là do
+  // tab kia đang gộp, không phải khách bỏ món.
+  useEffect(() => {
+    if (picked || placed.current || cartLines.length === 0 || hasSessionMarker()) return;
+    rememberGuestSelection(null, cartLines.map((l) => l.variationId));
+  }, [picked, cartLines]);
   useEffect(() => {
     // Máy đã nhớ thì bản nhớ tự nói lên lựa chọn; nháp giữ thêm sẽ chọn lại ô sau khi tab khác đã xoá.
     if (!placed.current) saveGuestDraft({ name, phone, geo, street, note, remember: remember && saved === null });

@@ -245,6 +245,13 @@ export default function CheckoutPage() {
   // Lựa chọn lúc chưa đăng nhập mà việc chuyển sang giỏ tài khoản chưa xong (mạng chậm, tab khác đang gộp): nhận món theo phân loại, và nhận lại
   // mỗi khi giỏ tải lại. Bỏ qua nó thì trang tính tiền cả giỏ.
   const [guestPick, setGuestPick] = useState(() => recallGuestPick() ?? null);
+  // Trang mở lúc chưa đăng nhập rồi tự nhận phiên khi khách đăng nhập ở tab khác: đọc lại ngay trong lượt vẽ, để không có lần báo giá nào tính cả giỏ tài khoản.
+  const [openedAsGuest, setOpenedAsGuest] = useState(false);
+  if (phase === 'guest' && !openedAsGuest) setOpenedAsGuest(true);
+  if (phase === 'authenticated' && openedAsGuest) {
+    setOpenedAsGuest(false);
+    setGuestPick(recallGuestPick() ?? null);
+  }
   const cartLoaded = !!cartQ.data;
   const picked = guestPick ? (cartQ.data?.items ?? []).filter((it) => guestPick.includes(it.variationId)).map((it) => it.id) : selection;
   // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
