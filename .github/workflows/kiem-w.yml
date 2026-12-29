@@ -1,0 +1,57 @@
+name: Kiểm hẹp chuyến w (nháp)
+on:
+  push:
+    branches: [chore/tubu-kiem-w-29-12]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      matrix: >-
+        [{"name":"spec đã chạm","split":"web","zones":"","args":"tests/account.web.spec.ts tests/w47b-voucher-empty-cta.web.spec.ts tests/signed-in-layout.web.spec.ts tests/responsive-sweep.web.spec.ts tests/profile-touch-count.web.spec.ts tests/w46b-orders-search-reorder.web.spec.ts tests/zz-anh-don.web.spec.ts"}]
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tubu
+          POSTGRES_PASSWORD: tubu
+          POSTGRES_DB: tubutree_it
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tubu -d tubutree_it"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_REDIS_URL: redis://localhost:6379
+      DATABASE_URL: postgresql://tubu:tubu@localhost:5432/tubutree_it?schema=public&connection_limit=20&pool_timeout=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm --filter @tubutree/shared-types build
+          pnpm --filter @tubutree/api exec prisma generate
+          pnpm --filter @tubutree/api exec prisma migrate deploy
+      - working-directory: apps/api
+        run: npx jest -c test/integration-race/jest.config.js --runInBand pancake
