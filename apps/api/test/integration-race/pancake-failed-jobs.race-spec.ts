@@ -842,6 +842,9 @@ const url = process.env.TEST_REDIS_URL;
       }
       return { success: true, data: { id: quick } };
     });
+    client.getOrder.mockImplementation(async (id: string) =>
+      id === quick ? { id, status: 0, total_price: 100_000, total_price_after_sub_discount: 100_000, total_discount: 0, shipping_fee: 30_000, cod: 130_000 } : null,
+    );
     alerts.alert.mockClear();
     let a: Promise<unknown> = Promise.resolve();
     try {
@@ -851,8 +854,9 @@ const url = process.env.TEST_REDIS_URL;
       expect(await service.pushOrder(x.id)).toBe(quick);
     } finally {
       release();
+      await a;
+      client.getOrder.mockReset();
     }
-    await a;
     window.restore();
     lease.restore();
     const reason = `Pancake có 2 đơn cho đơn ${x.code}: #${quick} và #${slow}. Huỷ #${slow} trên Pancake trước khi kho giao.`;
