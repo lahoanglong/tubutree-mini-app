@@ -8,6 +8,7 @@ import { BTN_SECONDARY, FIELD_XS, ListSkeleton, LoadError, Notice, ToneBadge } f
 import { actionErrorText } from '@/lib/admin-error-text';
 import type { Tone } from '@/lib/recycling';
 import { useDebounced } from '@/lib/use-debounced';
+import { variationLabel } from '@/lib/variation-label';
 import { GuestReady, GuestWaiters } from './guest-waiters';
 import {
   RESTOCK_TARGET_DAYS_DEFAULT,
@@ -153,7 +154,7 @@ export function RestockPlanner() {
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 break-words text-sm font-medium text-stone-900">
                         {r.productName}
-                        {r.variationName && r.variationName !== r.productName ? <span className="font-normal text-stone-600"> · {r.variationName}</span> : null}
+                        {variationLabel(r.variationName, 1, r.productName) ? <span className="font-normal text-stone-600"> · {variationLabel(r.variationName, 1, r.productName)}</span> : null}
                       </p>
                       <p className="shrink-0 text-right text-xs text-stone-600" data-restock-qty>
                         Nhập <span className="text-base font-semibold text-stone-900">{r.suggestedQty}</span>

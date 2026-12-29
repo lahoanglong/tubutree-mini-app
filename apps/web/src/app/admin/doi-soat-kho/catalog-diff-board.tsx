@@ -7,6 +7,7 @@ import { BTN_SECONDARY, ListSkeleton, LoadError, Notice, ToneBadge, chipClass } 
 import { actionErrorText } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
+import { variationLabel } from '@/lib/variation-label';
 import type { Tone } from '@/lib/recycling';
 import { CATALOG_DIFF_FLAGS, downloadCatalogDiffCsv, getCatalogDiff, type CatalogDiffFlag, type CatalogDiffRow } from './catalog-diff-api';
 
@@ -116,7 +117,7 @@ export function CatalogDiffBoard() {
                 <li key={`${r.pancakeId}-${r.sku}`} className="px-3 py-2" data-sku={r.sku}>
                   <p className="break-words text-sm font-medium text-stone-900">
                     {r.productName}
-                    {r.variationName && r.variationName !== r.productName ? <span className="font-normal text-stone-600"> · {r.variationName}</span> : null}
+                    {variationLabel(r.variationName, 1, r.productName) ? <span className="font-normal text-stone-600"> · {variationLabel(r.variationName, 1, r.productName)}</span> : null}
                   </p>
                   <p className="text-xs text-stone-500">
                     SKU {r.sku || '—'}

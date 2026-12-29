@@ -64,7 +64,7 @@ export function OffersFlash() {
     <RailShell label={`${title}, vuốt ngang để xem thêm`}>
       {live.map((item) => (
         <RailCell key={item.itemId} variant="flash">
-          <ActiveFlashCard item={item} reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName, 1, it.productName)))} greenHour={look.quickAdd} />
+          <ActiveFlashCard item={item} reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName)))} greenHour={look.quickAdd} />
         </RailCell>
       ))}
     </RailShell>

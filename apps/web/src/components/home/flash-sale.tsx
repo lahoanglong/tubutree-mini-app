@@ -164,7 +164,7 @@ export function FlashSale({ items, loading, error, onRetry, retrying = false, on
           <RailCell key={item.itemId} variant="flash">
             <ActiveFlashCard
               item={item}
-              reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName, 1, it.productName)))}
+              reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName)))}
               shelf="flash"
               position={i + 1}
               priority={i < priorityCount}
@@ -268,7 +268,7 @@ export function ActiveFlashCard({
       // Sản phẩm nhiều phân loại thì flash chỉ gắn vào MỘT phân loại, mà trang chi tiết mặc định chọn phân loại đầu còn hàng:
       // mở ra là giá thường, không nhãn, không đếm ngược. `?v=` mở đúng phân loại có suất (chỉ khi suất thật sự rẻ hơn).
       href={productHref(encodeURIComponent(item.productSlug), view.isFlash ? item.variationId : null)}
-      note={reserveVariation ? (variationLabel(item.variationName, 1, item.productName) ?? '') : undefined}
+      note={reserveVariation ? (variationLabel(item.variationName) ?? '') : undefined}
       onOpen={shelf && position ? () => trackCardClick(shelf, position, item.productSlug) : undefined}
       imageOverlay={overlay}
       footerHeight={SOLD_FOOTER_HEIGHT}

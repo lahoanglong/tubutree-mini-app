@@ -22,6 +22,7 @@ import { ProductPicker } from './product-picker';
 import { BTN_LINK_DANGER, BTN_PRIMARY, BTN_SECONDARY, Field, FIELD_CLASS, INPUT_CLASS, TOUCH_H } from './ui';
 import { VnDateTimeInput } from './vn-date-input';
 import { actionErrorText } from '@/lib/admin-error-text';
+import { variationLabel } from '@/lib/variation-label';
 
 export const KIND_LABELS: Record<AdminBundleKind, string> = { BUNDLE_PCT: 'Combo giảm %', ADDON: 'Mua kèm (giá riêng)' };
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? actionErrorText(e) : fallback);
@@ -170,7 +171,7 @@ export function BundleForm({ initial, onDone, onCancel }: { initial?: AdminBundl
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 break-words">
                     {i.name}
-                    {i.variationName ? <span className="text-stone-500">{` · ${i.variationName}`}</span> : null}
+                    {variationLabel(i.variationName, 1, i.name) ? <span className="text-stone-500">{` · ${variationLabel(i.variationName, 1, i.name)}`}</span> : null}
                     {i.price !== null ? <span className="text-stone-500">{` · giá bán ${vnd(i.price)}`}</span> : null}
                     {refNote(i) ? <span className="text-stone-500">{` · ${refNote(i)}`}</span> : null}
                   </span>
