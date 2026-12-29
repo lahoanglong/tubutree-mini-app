@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Dọn thẻ :prev-<sha8> cũ của image api và web trên VPS, chỉ giữ KEEP_PREV bản gần nhất (mặc định 3) để quay lại.
+# Dọn thẻ :prev-<sha8> cũ của image api và web trên VPS, chỉ giữ KEEP_PREV bản gần nhất (mặc định 3) để quay lại;
+# rồi dọn cache build của Docker xuống dưới BUILD_CACHE_MAX (mặc định 5GB).
 # Mỗi deploy gắn thêm một cặp :prev-* (dep1-prepare.sh, runbook mục 5 bước 2); không dọn thì đĩa đầy dần.
 #
 #   bash tools/deploy/prune-prev-images.sh            # chỉ in kế hoạch, không xoá gì
@@ -7,6 +8,7 @@
 #   bash tools/deploy/prune-prev-images.sh --apply    # xoá thật
 #   bash tools/deploy/prune-prev-images.sh --keep=5   # giữ 5 bản thay vì 3 (cờ thắng biến KEEP_PREV)
 #   KEEP_PREV=5 REPO_DIR=/opt/tubutree bash tools/deploy/prune-prev-images.sh --apply
+#   BUILD_CACHE_MAX=8GB bash tools/deploy/prune-prev-images.sh --apply   # đổi trần cache build (số nguyên kèm MB hoặc GB)
 #
 # Chỉ động tới thẻ đúng dạng prev-<8 ký tự hex> của tubutree-api và tubutree-web. KHÔNG động tới :latest, :rollback hay thẻ khác.
 # Luôn giữ ít nhất 3 bản (hạ dưới 3 phải đặt PRUNE_ALLOW_LOW_KEEP=1). Cặp image đang gắn :latest hoặc đang được container (chạy hay đã dừng)
@@ -16,10 +18,15 @@
 # "Bản" = một cặp image (id api + id web) khác nhau, không phải một thẻ: nhiều SHA cùng trỏ vào một cặp image (commit không đổi nội dung
 # image, hoặc thẻ dán nhầm sau rollback) chỉ tính MỘT bản, để "giữ 3 bản" luôn là 3 image khác nhau. Thẻ phụ của bản được giữ ở lại (không tốn đĩa).
 # `docker rmi <repo>:<thẻ>` chỉ gỡ thẻ khi image còn thẻ khác; gỡ thẻ cuối thì xoá image, và Docker từ chối nếu có container đang dùng.
+#
+# Cache build: `docker builder prune --max-used-space` (cờ cũ --keep-storage đã lỗi thời) xoá mục ít dùng nhất trước tới khi dưới trần.
+# KHÔNG thêm --all: thiếu cờ đó BuildKit bỏ qua phần cache dùng chung với image, thứ có xoá cũng không trả lại đĩa.
+# Trần không tính phần dùng chung đó (đo 30/12/2026: 2,9GB), nên `docker system df` hiện cao hơn trần; vì vậy 5GB chứ không phải 8GB.
 set -euo pipefail
 
 KEEP="${KEEP_PREV:-3}"
 REPO_DIR="${REPO_DIR:-/opt/tubutree}"
+CACHE_MAX="${BUILD_CACHE_MAX:-5GB}"
 MIN_KEEP=3
 REPOS=(tubutree-api tubutree-web)
 APPLY=0
@@ -49,6 +56,35 @@ if [ "$KEEP" -lt "$MIN_KEEP" ] && [ "${PRUNE_ALLOW_LOW_KEEP:-0}" != 1 ]; then
   exit 2
 fi
 
+# Trần 0 với BuildKit nghĩa là không có trần, tức xoá sạch cache; số thiếu đơn vị thì Docker hiểu là byte.
+if ! grep -qE '^[1-9][0-9]*(MB|GB)$' <<<"$CACHE_MAX"; then
+  echo "BUILD_CACHE_MAX phải là số nguyên dương kèm MB hoặc GB, ví dụ 5GB" >&2
+  exit 2
+fi
+
+# Dọn cache build. Lỗi chỉ báo, không làm script thoát khác 0. Có hạn giờ vì dep1 đứng chờ script này trước khi build.
+prune_build_cache() {
+  local out rc=0 limit=""
+  echo "Cache build: giữ tối đa $CACHE_MAX (không tính phần dùng chung với image)"
+  if [ "$APPLY" != 1 ]; then
+    { docker system df 2>/dev/null || true; } | { grep '^Build Cache' || true; } | sed 's/^/  đang dùng: /'
+    echo "  sẽ dọn phần vượt trần (chạy lại với --apply)"
+    return 0
+  fi
+  if command -v timeout >/dev/null 2>&1; then limit="timeout -k 10 300"; fi
+  # shellcheck disable=SC2086 # tách từ có chủ ý: limit rỗng hoặc "timeout -k 10 300"
+  out="$($limit docker builder prune --force --max-used-space "$CACHE_MAX" 2>&1 </dev/null)" || rc=$?
+  if [ "$rc" = 0 ]; then
+    echo "  đã dọn: $(tail -n 1 <<<"$out")"
+  elif [ "$rc" = 124 ] || [ "$rc" = 137 ]; then
+    echo "  Dọn cache build quá 5 phút, dừng giữa chừng (có thể đã dọn một phần, lần sau dọn tiếp)" >&2
+  else
+    echo "  KHÔNG dọn được cache build (bỏ qua): $(tail -n 3 <<<"$out")" >&2
+  fi
+  docker system df || true
+  df -h / | tail -1
+}
+
 # Giờ của một bản (epoch giây): giờ commit nếu SHA còn trong repo, không thì giờ build image.
 deploy_epoch() {
   local sha="$1" t r
@@ -69,6 +105,7 @@ all_tags="$(docker images --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}'
 listing="$({ grep -E '^tubutree-(api|web):prev-[0-9a-f]{8} ' <<<"$all_tags" || true; })"
 if [ -z "$listing" ]; then
   echo "Không có thẻ :prev-* nào."
+  prune_build_cache
   exit 0
 fi
 shas="$(sed -E 's/^tubutree-(api|web):prev-([0-9a-f]{8}) .*$/\2/' <<<"$listing" | sort -u)"
@@ -125,6 +162,7 @@ echo "Giữ $KEEP bản gần nhất:"
 printf '%s' "$keep_lines"
 if [ -z "$drop" ]; then
   echo "Không có gì để xoá."
+  prune_build_cache
   exit 0
 fi
 echo "$([ "$APPLY" = 1 ] && echo Xoá || echo 'Sẽ xoá (chạy lại với --apply)'):"
@@ -150,6 +188,5 @@ done <<<"$drop"
 
 if [ "$APPLY" = 1 ]; then
   echo "Đã gỡ $removed thẻ, lỗi $failed."
-  docker system df
-  df -h / | tail -1
 fi
+prune_build_cache

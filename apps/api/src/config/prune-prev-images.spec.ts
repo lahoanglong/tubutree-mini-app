@@ -65,6 +65,7 @@ exit 0
     status: res.status,
     out: `${res.stdout}${res.stderr}`,
     rmi: calls.filter((c) => c.startsWith('docker rmi ')).map((c) => c.slice('docker rmi '.length)),
+    cache: calls.filter((c) => c.startsWith('docker builder ')),
     remaining,
   };
 }
@@ -96,6 +97,13 @@ describe('tools/deploy/prune-prev-images.sh', () => {
     expect(r.rmi.sort()).toEqual(['tubutree-api:prev-ddddddd4', 'tubutree-api:prev-eeeeeee5', 'tubutree-web:prev-ddddddd4', 'tubutree-web:prev-eeeeeee5']);
     expect(r.remaining.sort()).toEqual([...names(FIXED), ...['aaaaaaa1', 'bbbbbbb2', 'ccccccc3'].flatMap((s) => [`tubutree-api:prev-${s}`, `tubutree-web:prev-${s}`])].sort());
     expect(r.out).toContain('Đã gỡ 4 thẻ, lỗi 0.');
+  });
+
+  it('cache build: chỉ --apply mới dọn, đúng một lệnh có trần và không --all, kể cả khi không có ảnh nào phải gỡ', () => {
+    const cmd = ['docker builder prune --force --max-used-space 5GB'];
+    expect(run({ commits: COMMITS, images: ALL }).cache).toEqual([]);
+    expect(run({ commits: COMMITS, images: ALL, args: ['--apply'] }).cache).toEqual(cmd);
+    expect(run({ commits: {}, images: FIXED, args: ['--apply'] }).cache).toEqual(cmd);
   });
 
   it('chạy lại sau khi đã dọn: không còn gì để xoá', () => {
