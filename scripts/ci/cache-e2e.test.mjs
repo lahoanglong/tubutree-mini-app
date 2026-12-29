@@ -16,8 +16,35 @@ test('mảnh dựng web nhớ bản dịch webpack, khoá theo lockfile và mã 
   assert.match(s, /if: matrix\.split != 'mini'/);
   assert.match(s, /apps\/web\/\.next\/cache\/webpack/);
   assert.match(s, /hashFiles\('pnpm-lock\.yaml'\)/);
-  assert.match(s, /hashFiles\('apps\/web\/src\/\*\*', 'apps\/web\/next\.config\.mjs', 'packages\/\*\/src\/\*\*'\)/);
+  assert.match(s, /hashFiles\('apps\/web\/src\/\*\*', 'packages\/\*\/src\/\*\*'\)/);
+  assert.match(s, /uses: actions\/cache\/restore@v4/);
   assert.ok(at('- name: Cache bản dịch web') < at('- name: Run Playwright tests'));
+});
+
+test('khoá Server Actions cố định, không thì mỗi máy một khoá và webpack bỏ cả cache', () => {
+  const value = step('Run Playwright tests').match(/NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: (\S+)/)?.[1];
+  assert.ok(value, 'thiếu NEXT_SERVER_ACTIONS_ENCRYPTION_KEY');
+  assert.equal(Buffer.from(value, 'base64').length, 32);
+});
+
+test('đổi cấu hình dựng (Tailwind preset, PostCSS) thì không lấy lại cache cũ, kể cả theo restore-keys', () => {
+  const s = step('Cache bản dịch web');
+  const restore = s.match(/restore-keys: (.+)/)[1];
+  for (const file of ['packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json']) {
+    assert.ok(restore.includes(`'${file}'`), `restore-keys thiếu ${file}`);
+  }
+});
+
+test('chỉ một mảnh lưu bản dịch web, repo đã quá hạn mức cache', () => {
+  const s = step('Lưu bản dịch web');
+  assert.match(s, /uses: actions\/cache\/save@v4/);
+  assert.match(s, /matrix\.name == 'web 1\/7'/);
+  assert.ok(at('- name: Lưu bản dịch web') > at('- name: Run Playwright tests'));
+});
+
+test('cache gói hệ thống đổi theo tuần và bỏ gói đã cũ', () => {
+  assert.match(yml, /key: apt-playwright-\$\{\{ runner\.os \}\}-\$\{\{ steps\.tuan\.outputs\.tuan \}\}/);
+  assert.match(step('Dọn khoá apt trước khi lưu cache'), /apt-get autoclean/);
 });
 
 test('không nhớ thứ làm đổi kết quả kiểm: dữ liệu fetch, ảnh đã dựng, cả thư mục .next', () => {

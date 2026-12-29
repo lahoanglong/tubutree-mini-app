@@ -48,11 +48,14 @@ jobs:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
     # `--with-deps` còn tải khoảng 140 MB gói hệ thống từ máy chủ Ubuntu; lúc máy chủ đó chậm, bước này từng mất 2650 giây.
-    # Nhớ tệp .deb thì apt chỉ tải gói còn thiếu và vẫn tự kiểm từng gói.
+    # Nhớ tệp .deb thì apt chỉ tải gói còn thiếu. Gói đã nằm sẵn chỉ được apt so kích thước, không so mã băm; cache của PR không lọt sang main.
+    # Khoá đổi theo tuần để lấy kịp bản Ubuntu mới.
+    - id: tuan
+      run: echo "tuan=$(date +%G%V)" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@v4
       with:
         path: ~/apt-cache
-        key: apt-playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        key: apt-playwright-${{ runner.os }}-${{ steps.tuan.outputs.tuan }}
         restore-keys: apt-playwright-${{ runner.os }}-
     - name: Cho apt dùng thư mục được cache
       run: |
@@ -61,7 +64,9 @@ jobs:
     - name: Install Playwright Browsers
       run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
     - name: Dọn khoá apt trước khi lưu cache
-      run: sudo rm -rf "$HOME/apt-cache/lock" "$HOME/apt-cache/partial"
+      run: |
+        sudo apt-get autoclean
+        sudo rm -rf "$HOME/apt-cache/lock" "$HOME/apt-cache/partial"
 
     # 5. Khởi chạy Database (Postgres :5434) + Redis (:6381) qua Docker Compose.
     #    --wait: chờ container đạt trạng thái healthy (postgres có healthcheck pg_isready
@@ -134,15 +139,17 @@ jobs:
 
     # 8b. Web được dựng trong bước chạy test bên dưới. Chỉ nhớ bản dịch của webpack và swc (khoá theo nội dung mã và biến build);
     #     fetch-cache và images là dữ liệu của lượt trước nên không được mang sang.
+    #     Mã cấu hình nằm ở cả restore-keys: Tailwind không báo webpack khi preset trong packages/design-tokens đổi, cache cũ sẽ trả CSS cũ.
     - name: Cache bản dịch web
+      id: web_cache
       if: matrix.split != 'mini'
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           apps/web/.next/cache/webpack
           apps/web/.next/cache/swc
-        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.mjs', 'packages/*/src/**') }}
-        restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json') }}-${{ hashFiles('apps/web/src/**', 'packages/*/src/**') }}
+        restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json') }}-
 
     # 9. Chạy Playwright — webServer trong playwright.config.ts TỰ start API/web/miniapp rồi chờ health.
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
@@ -163,7 +170,20 @@ jobs:
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
         E2E_WEB_PROD: '1'
         E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+        # Không đặt thì Next sinh khoá ngẫu nhiên trên mỗi máy, khoá đó nằm trong phiên bản cache webpack nên cache lấy về bị bỏ.
+        # Giá trị công khai, chỉ dùng cho bản build thử trong CI.
+        NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: dHVidS1jaS1vbmx5LW5vdC1hLXNlY3JldC0wMDAwMDA=
         TEST_JWT_TOKEN: ${{ secrets.TEST_JWT_TOKEN }}
+
+    # Mọi mảnh dựng cùng một bản web nên một mảnh lưu là đủ.
+    - name: Lưu bản dịch web
+      if: matrix.name == 'web 1/7' && steps.web_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          apps/web/.next/cache/webpack
+          apps/web/.next/cache/swc
+        key: ${{ steps.web_cache.outputs.cache-primary-key }}
 
     # 8. Upload báo cáo nếu test rớt
     - uses: actions/upload-artifact@v4
