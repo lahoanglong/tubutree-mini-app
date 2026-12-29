@@ -100,7 +100,7 @@ describe('MSS cart events (real Postgres)', () => {
   beforeEach(async () => {
     const value = new Date(Date.now() - 60 * DAY).toISOString();
     await prisma.systemConfig.upsert({ where: { key: MSS_CART_SINCE_KEY }, create: { key: MSS_CART_SINCE_KEY, value, category: 'mss' }, update: { value } });
-    reply ={ status: 202, body: { status: 'queued' } };
+    reply = { status: 202, body: { status: 'queued' } };
     calls.length = 0;
     fetchFake.mockClear();
   });
@@ -230,6 +230,8 @@ describe('MSS cart events (real Postgres)', () => {
     const sending = await prisma.mssCartEvent.count({ where: { userId: u.id, status: 'SENDING' } });
     expect(sending).toBe(MSS_CART_SEND_BATCH);
     expect(await prisma.mssCartEvent.count({ where: { userId: u.id, status: 'PENDING' } })).toBe(total - MSS_CART_SEND_BATCH);
+    // Để lại thì các dòng này chiếm hết lô của lượt gửi ở ca sau.
+    await prisma.mssCartEvent.deleteMany({ where: { userId: u.id } });
   });
 
   it('hai lượt gửi chồng nhau: SKIP LOCKED, đúng MỘT POST /cart-events, dòng ACCEPTED với kết quả MSS', async () => {
