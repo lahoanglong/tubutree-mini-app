@@ -219,6 +219,10 @@ down -v`) + xoá 2 file vhost Apache + xoá `/opt/tubutree`.
 
 `bash tools/deploy/prune-prev-images.sh` mặc định chỉ in kế hoạch; `--dry-run` nói rõ điều đó (thắng `--apply` nếu đưa cả hai), `--apply` mới xoá, `--keep=N` hoặc `KEEP_PREV=N` đổi số bản giữ (cờ thắng biến). Luôn giữ ít nhất 3 bản: dưới 3 bị từ chối (thoát 2) trừ khi `PRUNE_ALLOW_LOW_KEEP=1`. Chỉ động tới thẻ `prev-<8 hex>` của `tubutree-api` và `tubutree-web`; không bao giờ động tới `:latest`, `:rollback`, thẻ khác, hay cặp image đang gắn `:latest` hoặc đang được một container (chạy hay đã dừng) dùng: cặp đó được giữ thêm, kế hoạch ghi `(đang chạy hoặc gắn :latest, giữ thêm)`. `dep1-prepare.sh` vẫn gọi `--apply` như cũ. Kiểm thử: `bash tools/deploy/test-prune-prev-images.sh`. Lần `--apply` thật đầu tiên trên VPS (2026-11-14 21:50, chủ duyệt): gỡ 12 thẻ (6 cặp cũ nhất, từ `prev-d2fd5f40` đến `prev-8c69755a`), 0 lỗi, giữ `prev-3eb67a6e`, `prev-0efcc543`, `prev-0e42e04e` cùng `:latest` và `:rollback`; đĩa `/` từ 78% xuống 67% (trống 11G lên 16G), `docker system df` ảnh 9,419 GB xuống 3,787 GB; `check-edge --local` 16 OK, 0 FAIL, 4 container healthy trước và sau.
 
+### Dọn cache build trong cùng script
+
+Sau phần thẻ `:prev-*`, script dọn cache build của Docker xuống dưới `BUILD_CACHE_MAX` (mặc định `5GB`, số nguyên kèm `MB` hoặc `GB`) bằng `docker builder prune --force --max-used-space`. Không cờ `--apply` thì chỉ in dung lượng đang dùng. Không đụng image, volume, container; lỗi hoặc quá 5 phút thì báo rồi đi tiếp, không chặn lên bản. Trần không tính phần cache dùng chung với image, nên `docker system df` hiện cao hơn trần. Đo 30/12/2026 trước khi có bước này: cache 20,24GB, đĩa trống 8,8G. Build chậm đi rõ rệt thì nâng trần bằng `BUILD_CACHE_MAX`.
+
 ## Cutover apex tubutree.com (chuẩn bị xong, CHƯA chạy)
 
 Kết quả diễn tập, đường dẫn backup, 4 điều kiện còn thiếu và lệnh một chạm: ghi chú nội bộ, ngoài kho.

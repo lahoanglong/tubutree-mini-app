@@ -17,7 +17,8 @@ lacks() { if grep -qF -- "$3" <<<"$2"; then fail "$1: không được có '$3'";
 
 cat > "$WORK/docker" <<'STUB'
 #!/usr/bin/env bash
-# Tệp trạng thái do test đặt: IMAGES (repo:tag giờ-build id), CONTAINERS (id-container id-image), CALLS (nhật ký), FAIL_RMI (tham chiếu rmi cố ý lỗi).
+# Tệp trạng thái do test đặt: IMAGES (repo:tag giờ-build id), CONTAINERS (id-container id-image), CALLS (nhật ký), FAIL_RMI (tham chiếu rmi cố ý lỗi),
+# FAIL_BUILDER=1 (docker builder cố ý lỗi).
 echo "docker $*" >> "$CALLS"
 case "$1" in
   images) awk '{print $1" "$3}' "$IMAGES" ;;
@@ -37,7 +38,11 @@ case "$1" in
     grep -vF "$2 " "$IMAGES" > "$IMAGES.new" || true
     mv "$IMAGES.new" "$IMAGES"
     ;;
-  system) echo "TYPE TOTAL" ;;
+  builder)
+    if [ "${FAIL_BUILDER:-}" = 1 ]; then echo "unknown flag: --max-used-space" >&2; exit 125; fi
+    printf 'ID RECLAIMABLE SIZE\nabc true 9.7GB\nTotal:\t9.7GB\n'
+    ;;
+  system) printf 'TYPE TOTAL\nBuild Cache 149 28 20.24GB 13.68GB\n' ;;
 esac
 exit 0
 STUB
@@ -76,7 +81,7 @@ add_fixed() {
     echo "postgres:16 2024-01-01T00:00:00Z sha256:pg"
   } >> "$D/images.txt"
 }
-# run_prune [tham số...]: đặt OUT, RC, RMI (mỗi lệnh gỡ một dòng), REMAIN (các thẻ còn lại, xếp thứ tự). PRUNE_ENV = "BIẾN=giá-trị ..." thêm cho lần chạy.
+# run_prune [tham số...]: đặt OUT, RC, RMI (mỗi lệnh gỡ một dòng), CACHE (lệnh docker builder), REMAIN (các thẻ còn lại, xếp thứ tự). PRUNE_ENV = "BIẾN=giá-trị ..." thêm cho lần chạy.
 PRUNE_ENV=""
 run_prune() {
   # shellcheck disable=SC2086 # tách từ có chủ ý: PRUNE_ENV là danh sách BIẾN=giá-trị
@@ -84,6 +89,7 @@ run_prune() {
     $PRUNE_ENV bash "$SCRIPT" "$@" 2>&1)"
   RC=$?
   RMI="$(grep '^docker rmi ' "$D/calls.log" | sed 's/^docker rmi //' | sort)"
+  CACHE="$(grep '^docker builder ' "$D/calls.log" || true)"
   REMAIN="$(awk '{print $1}' "$D/images.txt" | sort)"
 }
 
@@ -246,5 +252,50 @@ for n in 4 5 7 9 12; do
   fi
   check "n=$n không gỡ nhầm" "$bad" ""
 done
+
+echo "--- 11. cache build: mặc định và --dry-run chỉ in kế hoạch, không gọi docker builder"
+for args in "" "--dry-run" "--apply --dry-run"; do
+  standard s11
+  # shellcheck disable=SC2086 # tách từ có chủ ý
+  run_prune $args
+  check "[$args] thoát 0" "$RC" 0
+  check "[$args] không dọn cache" "$CACHE" ""
+  contains "[$args] kế hoạch nêu trần" "$OUT" "Cache build: giữ tối đa 5GB"
+  contains "[$args] kế hoạch nêu cache đang dùng" "$OUT" "Build Cache 149 28 20.24GB 13.68GB"
+done
+
+echo "--- 12. --apply: dọn cache đúng một lần, có trần, sau khi gỡ ảnh; không đụng volume, container, cache đang gắn với image"
+CACHE_CMD="docker builder prune --force --max-used-space 5GB"
+standard s12; run_prune --apply
+check "thoát 0" "$RC" 0
+check "đúng một lệnh dọn cache" "$CACHE" "$CACHE_CMD"
+contains "báo dung lượng đã dọn" "$OUT" "9.7GB"
+check "dọn cache sau lệnh rmi cuối" "$(grep -E '^docker (rmi|builder) ' "$D/calls.log" | tail -1)" "$CACHE_CMD"
+check "không có lệnh xoá nào khác" "$(grep -E ' (prune|rm|down|stop|kill|restart)( |$)' "$D/calls.log")" "$CACHE_CMD"
+
+echo "--- 13. không có ảnh nào phải gỡ thì vẫn dọn cache (lần lên bản nào cũng qua đây)"
+setup s13a; add_fixed; run_prune --apply
+contains "không có thẻ :prev-*" "$OUT" "Không có thẻ :prev-* nào."
+check "vẫn dọn cache khi không có thẻ" "$CACHE" "$CACHE_CMD"
+setup s13b; add_fixed; add_pair c1c1c1c1 $((T0 + 100)); run_prune --apply
+contains "không có gì để xoá" "$OUT" "Không có gì để xoá."
+check "vẫn dọn cache khi không có bản cũ" "$CACHE" "$CACHE_CMD"
+
+echo "--- 14. dọn cache lỗi: báo kèm lý do, thoát 0, ảnh vẫn được dọn"
+standard s14; PRUNE_ENV="FAIL_BUILDER=1" run_prune --apply
+check "thoát 0" "$RC" 0
+contains "báo lỗi" "$OUT" "KHÔNG dọn được cache build"
+contains "kèm lý do" "$OUT" "unknown flag: --max-used-space"
+check "vẫn gỡ đúng 3 cặp cũ" "$RMI" "$OLD"
+
+echo "--- 15. BUILD_CACHE_MAX đổi trần; giá trị sai thoát 2 (0 nghĩa là không có trần: BuildKit xoá sạch cache)"
+standard s15; PRUNE_ENV="BUILD_CACHE_MAX=6500MB" run_prune --apply
+check "trần 6500MB" "$CACHE" "docker builder prune --force --max-used-space 6500MB"
+for bad in 0 0GB 00GB 5 5TB -5GB abc; do
+  standard s15b; PRUNE_ENV="BUILD_CACHE_MAX=$bad" run_prune --apply
+  check "BUILD_CACHE_MAX=$bad thoát 2" "$RC" 2
+  check "BUILD_CACHE_MAX=$bad không xoá gì" "$RMI$CACHE" ""
+done
+PRUNE_ENV=""
 
 exit "$FAILED"
