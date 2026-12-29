@@ -10,18 +10,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ten: truoc
-            ref: release/tubu-29-12-w
-            sha: 4c5c292e0f
-            args: zz-anh-phuong-don --project="Web Customer" --project="Zalo Mini App"
           - ten: sau
             ref: fix/tubu-phuong-cu-the-don-29-12
-            sha: ''
+            sha: 00555bce42
             args: zz-anh-phuong-don --project="Web Customer" --project="Zalo Mini App"
-          - ten: spec
+          - ten: spec-web
             ref: fix/tubu-phuong-cu-the-don-29-12
-            sha: ''
-            args: address-location-sheet.web account.web touch-ergonomics.web w46b-orders-search.miniapp touch-ergonomics-p4.miniapp --project="Web Customer" --project="Web Customer Mobile" --project="Zalo Mini App"
+            sha: 00555bce42
+            args: address-location-sheet.web account.web touch-ergonomics.web --project="Web Customer" --project="Web Customer Mobile"
+          - ten: spec-mini
+            ref: fix/tubu-phuong-cu-the-don-29-12
+            sha: 00555bce42
+            args: w46b-orders-search.miniapp touch-ergonomics-p4.miniapp --project="Zalo Mini App"
     name: ${{ matrix.ten }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
