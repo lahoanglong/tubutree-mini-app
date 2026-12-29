@@ -88,16 +88,16 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   );
   const showPrimary = primary && !inactive;
   const tapCard = Boolean(wholeTap && showPrimary && ticket && !onDetail);
-  // Mã đổi quà dài tới 23 ký tự, phải xuống dòng trong cột chữ: tràn ngang thì nó chui xuống dưới nút, khách đọc và chép thiếu.
-  const copyable: CSSProperties | null = tapCard ? { whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'text' } : null;
+  // Ticket và row: mã tới 40 ký tự. Khối inline-block xuống hàng nguyên khối khi hàng còn thiếu chỗ, chỉ ngắt bên trong khi dài hơn cả hàng: tràn ngang thì nó chui xuống dưới nút, khách đọc và chép thiếu.
+  const codeBlock: CSSProperties = { display: 'inline-block', maxWidth: '100%', overflowWrap: 'anywhere', ...(tapCard ? { cursor: 'text' } : null) };
   const press = useRef<{ x: number; y: number; selecting: boolean } | null>(null);
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
-    <span data-testid="voucher-code" data-copy-text={tapCard || undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
+    <span data-testid="voucher-code" data-copy-text={tapCard || undefined} style={chipCode ? { overflowWrap: 'anywhere' } : codeBlock}>
       {v.code}
     </span>
   );
-  // Hàng đáy của ticket: hạn dùng · số lượt · mã. Mã (dài nhất, ví dụ 15 ký tự) đứng cuối để hàng hẹp chỉ gãy ở mã: hạn và số lượt đi cùng nhau trên một dòng, phiếu có cả ba cao nhiều nhất hai dòng đáy. Mỗi mục nguyên khối (nowrap) và dấu "·" dính đuôi mục trước, nên gãy dòng không cắt giữa mã hay dấu.
+  // Hàng đáy của ticket: hạn dùng · số lượt · mã. Mã (dài nhất, ví dụ 15 ký tự) đứng cuối để hàng hẹp chỉ gãy ở mã: hạn và số lượt đi cùng nhau trên một dòng, phiếu có cả ba cao nhiều nhất hai dòng đáy. Mỗi mục nguyên khối và dấu "·" dính đuôi mục trước, nên gãy dòng không tách dấu; chỉ mã dài hơn cả hàng mới ngắt bên trong.
   const footItems: { key: string; node: ReactNode }[] = [];
   if (ticket) {
     if (expiryNode) footItems.push({ key: 'expiry', node: expiryNode });
@@ -142,7 +142,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {footItems.length > 0 && (
         <span data-testid="voucher-foot" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--p-space-1)', ...captionStyle }}>
           {footItems.map((item, i) => (
-            <span key={item.key} style={tapCard && item.key === 'code' ? { minWidth: 0 } : { whiteSpace: 'nowrap' }}>
+            <span key={item.key} style={item.key === 'code' ? { minWidth: 0 } : { whiteSpace: 'nowrap' }}>
               {item.node}
               {i < footItems.length - 1 && <span aria-hidden="true" style={{ ...captionStyle, color: 'var(--color-text-tertiary)' }}> ·</span>}
             </span>

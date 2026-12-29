@@ -1419,8 +1419,8 @@ export default function CartPage() {
                 </div>
               )}
               {shownDiscount > 0 && (
-                <div className="mt-1 flex justify-between text-sm text-success-fg">
-                  <span>Giảm giá{cart.couponCode ? ` (${cart.couponCode})` : ''}</span>
+                <div className="mt-1 flex justify-between gap-2 text-sm text-success-fg">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">Giảm giá{cart.couponCode ? ` (${cart.couponCode})` : ''}</span>
                   <span>-{formatVnd(shownDiscount)}</span>
                 </div>
               )}

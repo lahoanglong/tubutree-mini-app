@@ -88,6 +88,12 @@ describe('SectionTitle / KeyValueRow', () => {
     expect(value.style.color).toBe('var(--color-text-danger)');
   });
 
+  it('KeyValueRow: nhãn mang mã giảm giá dài được co và xuống dòng, không đẩy số tiền ra khỏi khung', () => {
+    const label = mount(<KeyValueRow label="Mã giảm giá (WELCOME-CMWMWMWMWM0123456789MWMWM)" value="-20.000đ" />).container.querySelector('span')!;
+    expect(parseFloat(label.style.minWidth)).toBe(0);
+    expect(label.style.overflowWrap).toBe('anywhere');
+  });
+
   it('KeyValueRow: giá trị luôn dùng số đều (tabular-nums) như Mini App, kể cả khi emphasis', () => {
     const plain = mount(<KeyValueRow label="Phí ship" value="15.000đ" />).container;
     expect((plain.querySelectorAll('span')[1] as HTMLElement).style.fontVariantNumeric).toBe('tabular-nums');

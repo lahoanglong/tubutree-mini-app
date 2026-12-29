@@ -128,7 +128,7 @@ describe('VoucherTicket', () => {
     const { rerender } = render(<VoucherTicket voucher={view({ condition: 'Đơn từ 500k', code: 'CHUADU' })} variant="ticket" primary={{ label: 'Dùng ngay', onClick: vi.fn() }} />);
     const code = q('voucher-code')!;
     expect(code.textContent).toBe('CHUADU');
-    expect(code.style.whiteSpace).toBe('nowrap');
+    expect(code.style.display).toBe('inline-block');
     expect(q('voucher-foot')!.contains(code)).toBe(true);
     const meta = q('voucher-meta')!;
     expect(meta.textContent).toBe('Đơn từ 500k');
@@ -136,7 +136,15 @@ describe('VoucherTicket', () => {
     expect(meta.style.textOverflow).toBe('');
     rerender(<VoucherTicket voucher={view({ condition: 'Đơn từ 500k', code: 'CHUADU' })} variant="row" primary={{ label: 'Dùng ngay', onClick: vi.fn() }} />);
     expect(q('voucher-meta')!.textContent).toBe('Đơn từ 500k · CHUADU');
-    expect(q('voucher-code')!.style.whiteSpace).toBe('nowrap');
+    expect(q('voucher-code')!.style.display).toBe('inline-block');
+  });
+
+  it.each(['ticket', 'row'] as const)('%s: mã 40 ký tự dài hơn cả hàng thì xuống dòng trong cột chữ, không khối bọc nào cấm ngắt', (variant) => {
+    render(<VoucherTicket voucher={view({ code: 'WELCOME-CMWMWMWMWM0123456789MWMWMWMWMWMW' })} variant={variant} primary={{ label: 'Dùng ngay', onClick: vi.fn() }} />);
+    const code = q('voucher-code')!;
+    expect(code.style.maxWidth).toBe('100%');
+    expect(code.style.overflowWrap).toBe('anywhere');
+    for (let el = code; el !== q('voucher-body'); el = el.parentElement!) expect(el.style.whiteSpace).not.toBe('nowrap');
   });
 
   it('chip: mã (nếu có) ở hàng riêng ngay sau điều kiện, không nằm trong dòng meta; không có mã thì không vẽ hàng mã; ticket và row giữ mã trong meta/hàng đáy', () => {

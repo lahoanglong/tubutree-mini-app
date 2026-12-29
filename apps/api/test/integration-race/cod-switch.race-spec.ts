@@ -338,6 +338,23 @@ describe('COD switch vs payment webhook / expiry cron (real Postgres)', () => {
       expect(credited._sum.delta).toBe(200_000);
     });
 
+    it('tiền về đúng lúc nhân viên bấm huỷ, đang chờ Pancake trả lời: đơn huỷ vẫn hoàn Ví đủ tiền', async () => {
+      const { order, userId, variationId } = await switched();
+      const asking = jest.spyOn(orderStatus, 'precheckPancakeCancel').mockImplementationOnce(async () => {
+        expect((await orderStatus.markPaid(order.id, { actorType: 'PANCAKE' })).outcome).toBe('PAID');
+        return { kind: 'NONE' };
+      });
+      try {
+        await orderStatus.setStatus(order.id, 'CANCELLED', { actorType: 'ADMIN' });
+        expect(asking).toHaveBeenCalledTimes(1);
+      } finally {
+        asking.mockRestore();
+      }
+      expect((await state(order.id, variationId)).order).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED', paymentMethod: 'BANK_TRANSFER' });
+      const credited = await prisma.walletTransaction.aggregate({ where: { userId, refId: order.id }, _sum: { delta: true } });
+      expect(credited._sum.delta).toBe(200_000);
+    });
+
     it('hàng đã rời kho, hay đơn COD thường: markPaid không lật (NOT_PAYABLE), đơn giữ COD chưa trả', async () => {
       const handed = await switched();
       await prisma.order.update({ where: { id: handed.order.id }, data: { shippedAt: new Date() } });

@@ -2,10 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './support/mock-api';
 import { mockWorld as mockCheckoutWorld, lineOf } from './support/checkout-states';
 import { CHECKOUT_ADDRESS } from './support/checkout-mocks';
+import { mockDonDai } from './support/don-dai';
 import { DIA_CHI_DAI, MA_DAI, NGUOI_NHAN_DAI, PHAN_LOAI_DAI, TEN_MON_DAI, tranKhung } from './support/du-lieu-dai';
-import { itemOf, mockWorld as mockOrderWorld, STATES } from './support/order-detail-states';
 
-/** Cổng tràn khung: mã giảm giá, tên món, phân loại, tên người nhận và địa chỉ dài như thật ở 390px (project Mobile) và 1280px. */
+/** Cổng tràn khung: mã giảm giá, tên món, phân loại, tên người nhận và địa chỉ dài như thật ở 390px và 320px (project Mobile), 1280px (project máy tính). */
 const mobile = () => test.info().project.name === 'Web Customer Mobile';
 
 test.beforeEach(async ({ page }) => {
@@ -14,6 +14,9 @@ test.beforeEach(async ({ page }) => {
 
 async function expectInside(page: Page): Promise<void> {
   expect(await tranKhung(page)).toEqual([]);
+  if (!mobile()) return;
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect.poll(() => tranKhung(page), { message: 'ở 320px' }).toEqual([]);
 }
 
 async function longCheckout(page: Page, api: Parameters<typeof mockCheckoutWorld>[0]): Promise<void> {
@@ -38,6 +41,18 @@ async function longCheckout(page: Page, api: Parameters<typeof mockCheckoutWorld
   );
 }
 
+test('giỏ hàng: mã dài không đẩy số tiền giảm ra khỏi khung tóm tắt', async ({ page, api }) => {
+  await longCheckout(page, api);
+  api.get('/me/coupons', []);
+  api.get('/me/wishlist/ids', []);
+  api.get('/flash-sales/active', []);
+  api.allowUnmocked('POST /coupons/preview', 'GET /coupons/available');
+  await page.goto('/gio-hang');
+  await expect(page.getByTestId('cart-line').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible();
+  await expectInside(page);
+});
+
 test('thanh toán: mã dài không đẩy nút Đổi mã ra khỏi khung', async ({ page, api }) => {
   await longCheckout(page, api);
   await page.goto('/thanh-toan');
@@ -47,22 +62,8 @@ test('thanh toán: mã dài không đẩy nút Đổi mã ra khỏi khung', asyn
 });
 
 test('chi tiết đơn: mã dài không đẩy số tiền ra khỏi khung', async ({ page, api }) => {
-  const now = Date.now();
-  const base = STATES[0]!;
-  const world = base.world(now);
-  const items = [itemOf(1, { productName: TEN_MON_DAI, variationName: PHAN_LOAI_DAI, quantity: 12, unitPrice: 1_189_000, total: 14_268_000 })];
-  const order = {
-    ...world.order,
-    items,
-    subtotal: 14_268_000,
-    discount: 1_250_000,
-    couponCode: MA_DAI,
-    couponDiscount: 1_250_000,
-    total: 14_268_000 - 1_250_000 + world.order.shippingFee,
-    shippingAddress: { ...world.order.shippingAddress, recipient: NGUOI_NHAN_DAI, phone: '0900000002', street: DIA_CHI_DAI },
-  };
-  await mockOrderWorld(api, page, 'web', { ...base, world: () => ({ ...world, order }) }, now);
-  await page.goto(`/tai-khoan/don-hang/${order.code}`);
+  const code = await mockDonDai(api, page, 'web');
+  await page.goto(`/tai-khoan/don-hang/${code}`);
   await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
   await expectInside(page);
 });
