@@ -2,7 +2,7 @@
 
 Cài đặt và chạy test: xem [README.md](README.md).
 
-Nếu máy có thư mục ghi chú cạnh kho (`../tubutree-tai-lieu-noi-bo/`), đọc `AGENTS.md` trong đó trước khi sửa mã.
+Nếu máy có thư mục `tubutree-tai-lieu-noi-bo` cạnh bản checkout chính, đọc `AGENTS.md` trong đó trước khi sửa mã.
 
 ## Giao diện
 
