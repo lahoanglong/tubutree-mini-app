@@ -11,6 +11,8 @@ import { getLoadErrorMessage, isNotFoundError } from '../services/api';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { trackEvent } from '../services/analytics';
 import { useCouponUse } from '../hooks/use-coupon-use';
+import { useCategories } from '../hooks/use-categories';
+import { CategoryRow } from '../components/home/category-row';
 import { serverNow } from '../utils/server-clock';
 import { Button } from '../components/ui/button';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
@@ -52,6 +54,24 @@ function Products({ slug }: { slug: string }) {
   );
 }
 
+/** Chiến dịch chưa có món: dẫn khách sang nhóm hàng đang bán (cùng hàng danh mục của Trang chủ). */
+function SellingCategories() {
+  const goSmart = useSmartNavigate();
+  const { entries, isLoading, placeholderCount } = useCategories();
+  return (
+    // Hàng danh mục tự đệm 16px như ở Trang chủ, nên tràn ra khỏi lề của cột.
+    <div className="tubu-bleed">
+      <CategoryRow
+        entries={entries}
+        isLoading={isLoading}
+        placeholderCount={placeholderCount}
+        onSelect={(e) => goSmart(`/browse?${e.kind === 'category' ? 'category' : 'segment'}=${encodeURIComponent(e.key)}`)}
+        onSeeAll={() => goSmart('/browse')}
+      />
+    </div>
+  );
+}
+
 /**
  * Trang một chiến dịch (banner bấm vào): tên, ảnh banner rộng hết cột, phụ đề và thời gian, dòng mã giảm giá bấm để chép (khách chưa đăng nhập cũng xem), rồi
  * ngay lưới sản phẩm "Xem thêm" từng 20 món. Chiến dịch hết hạn, chưa mở hay không có đều 404 như nhau nên cùng một màn "đã kết thúc" kèm đường về Trang chủ.
@@ -59,7 +79,6 @@ function Products({ slug }: { slug: string }) {
 export default function CampaignPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const goSmart = useSmartNavigate();
   const { copy } = useCouponUse();
   const [brokenImage, setBrokenImage] = useState<string | null>(null);
   const q = useQuery({ ...campaignQuery(coreHttp, slug), staleTime: STALE_MS });
@@ -158,9 +177,7 @@ export default function CampaignPage() {
             <Products slug={slug} />
           </section>
         ) : (
-          vouchers.length === 0 && (
-            <EmptyState art="leaf" heading={fillCopy('campaign.productsEmpty')} ctaLabel={fillCopy('guide.seeProducts')} onCta={() => goSmart('/browse?all=1')} />
-          )
+          <SellingCategories />
         )}
       </div>
     </Page>

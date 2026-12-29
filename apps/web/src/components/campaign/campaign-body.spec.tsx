@@ -21,7 +21,6 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CampaignBody } from './campaign-body';
 
 const DAY = 86_400_000;
@@ -205,16 +204,26 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     expect(c.textContent).not.toContain('Mã giảm giá của chương trình');
   });
 
-  it('không mã và không sản phẩm: một dòng "Chương trình chưa có sản phẩm", không gọi API sản phẩm', async () => {
+  const sellingCategories = () =>
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/categories') return [{ id: 'cat-cleaning', parentId: null, name: 'Tẩy rửa sinh học', slug: 'tay-rua-sinh-hoc', image: null, sortOrder: 1, productCount: 5, children: [] }];
+      throw new Error(`không mock ${path}`);
+    });
+
+  it('không mã và không sản phẩm: không còn dòng "chưa có sản phẩm", dẫn sang nhóm hàng đang bán', async () => {
+    sellingCategories();
     const c = await mount(<CampaignBody campaign={{ ...DETAIL, coupons: [], productCount: 0 }} />);
-    expect(c.textContent).toContain('Chương trình chưa có sản phẩm');
+    expect(c.textContent).not.toContain('Chương trình chưa có sản phẩm');
+    click(byText(c, 'button', 'Tẩy rửa sinh học'));
+    expect(mocks.push.mock.calls[0]![0]).toContain('tay-rua-sinh-hoc');
     expect(productCalls()).toHaveLength(0);
   });
 
-  it('có mã nhưng không có sản phẩm: chỉ khối mã, không báo "chưa có sản phẩm"', async () => {
+  it('có mã nhưng không có sản phẩm: khối mã kèm nhóm hàng đang bán', async () => {
+    sellingCategories();
     const c = await mount(<CampaignBody campaign={{ ...DETAIL, productCount: 0 }} />);
     expect(c.textContent).toContain('THU10');
-    expect(c.textContent).not.toContain('Chương trình chưa có sản phẩm');
+    expect(c.textContent).toContain('Tẩy rửa sinh học');
     expect(c.textContent).not.toContain('Sản phẩm trong chương trình');
   });
 
@@ -295,13 +304,5 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     act(() => mounted!.root.render(<QueryClientProvider client={client}><QueryClientProvider client={client}>{ui}</QueryClientProvider></QueryClientProvider>));
     await flush(4);
     expect(mocks.track.mock.calls.filter(([n]) => n === 'campaign_landing_view')).toHaveLength(1);
-  });
-});
-
-describe('CampaignBody (web): chương trình rỗng', () => {
-  it('không món, không mã: một câu và nút sang trang sản phẩm', async () => {
-    const c = await mount(<CampaignBody campaign={{ ...DETAIL, productCount: 0, coupons: [] }} />);
-    expect(c.textContent).toContain(fillCopy('campaign.productsEmpty'));
-    expect(c.querySelector('a[href="/san-pham"]')?.textContent).toBe('Xem sản phẩm');
   });
 });

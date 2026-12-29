@@ -68,7 +68,12 @@ export function compareBannerOrder(a: { id: string; sortOrder: number; startAt: 
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-type BannerPrisma = Pick<PrismaService, 'campaign'> & Partial<Pick<PrismaService, 'product' | 'category' | 'brand' | 'campaignProduct' | 'seasonalEvent'>>;
+/** Chiến dịch còn ít nhất một món khớp `product`; trang `/chien-dich/<slug>` không có món thì không được có lối vào. */
+export function hasProductWhere(product: Prisma.ProductWhereInput): Prisma.CampaignWhereInput {
+  return { products: { some: { product } } };
+}
+
+type BannerPrisma = Pick<PrismaService, 'campaign'> & Partial<Pick<PrismaService, 'product' | 'category' | 'brand' | 'seasonalEvent'>>;
 
 /** `config` để biết vòng quay sự kiện có đang mở không; thiếu thì banner trỏ trang quay quà không được trả. */
 export async function listLiveBanners(
@@ -78,7 +83,12 @@ export async function listLiveBanners(
 ): Promise<CampaignBannerDTO[]> {
   const now = opts.now ?? new Date();
   const found = await prisma.campaign.findMany({
-    where: { ...liveWhere(now, placement), ...audienceWhere(opts.audience) },
+    // Lọc ở DB để trần BANNER_FETCH_LIMIT không bị các trang trống chiếm chỗ. Theo kênh: Mini App không tính món bị ẩn.
+    where: {
+      ...liveWhere(now, placement),
+      ...audienceWhere(opts.audience),
+      OR: [{ linkType: { not: 'CAMPAIGN_PAGE' } }, hasProductWhere(channelProductWhere(PUBLIC_PRODUCT_WHERE))],
+    },
     orderBy: BANNER_ORDER_BY,
     take: BANNER_FETCH_LIMIT,
     select: { id: true, slug: true, title: true, image: true, linkType: true, linkValue: true, audience: true, startAt: true, endAt: true },
@@ -134,47 +144,33 @@ function safeDecode(x: string): string {
   }
 }
 
-/**
- * Mini App đang ẩn nhóm hàng hạn chế (catalog/miniapp-restricted.ts): bỏ banner dẫn tới sản phẩm, danh mục, thương hiệu của nhóm đó, và banner trang
- * chiến dịch có sản phẩm mà không còn món nào khách Mini App thấy được (ảnh banner thường chụp chính món hàng).
- */
+/** Mini App đang ẩn nhóm hàng hạn chế (catalog/miniapp-restricted.ts): bỏ banner dẫn tới sản phẩm, danh mục, thương hiệu của nhóm đó. */
 async function dropRestrictedBanners<R extends BannerRow>(prisma: BannerPrisma, rows: R[]): Promise<R[]> {
-  if (rows.length === 0 || !prisma.product || !prisma.category || !prisma.brand || !prisma.campaignProduct) return rows;
-  const { product: products, category: categories, brand: brands, campaignProduct } = prisma;
+  if (rows.length === 0 || !prisma.product || !prisma.category || !prisma.brand) return rows;
+  const { product: products, category: categories, brand: brands } = prisma;
   const targets = rows.map((r) => ({ r, t: bannerTarget(r) }));
   const productSlugs = [...new Set(targets.flatMap(({ t }) => (t.product ? [t.product] : [])))];
   const categorySlugs = [...new Set(targets.flatMap(({ t }) => (t.category ? [t.category] : [])))];
   const brandSlugs = [...new Set(targets.flatMap(({ t }) => (t.brand ? [t.brand] : [])))];
-  const campaignIds = rows.filter((r) => r.linkType === 'CAMPAIGN_PAGE').map((r) => r.id);
   const restrictedBrandNames = new Set(MINIAPP_RESTRICTED_BRANDS.map((b) => b.toLowerCase()));
-  const [hiddenProducts, cats, brandRows, campaignCounts] = await Promise.all([
+  const [hiddenProducts, cats, brandRows] = await Promise.all([
     productSlugs.length > 0
       ? products.findMany({ where: { AND: [{ slug: { in: productSlugs } }, MINIAPP_RESTRICTED_PRODUCT_WHERE] }, select: { slug: true } })
       : Promise.resolve([] as { slug: string }[]),
     categorySlugs.length > 0 ? categories.findMany({ where: { slug: { in: categorySlugs } }, select: { id: true, slug: true } }) : Promise.resolve([] as { id: string; slug: string }[]),
     brandSlugs.length > 0 ? brands.findMany({ where: { slug: { in: brandSlugs } }, select: { slug: true, name: true } }) : Promise.resolve([] as { slug: string; name: string }[]),
-    Promise.all(
-      campaignIds.map(async (id) => {
-        const [all, visible] = await Promise.all([
-          campaignProduct.count({ where: { campaignId: id, product: PUBLIC_PRODUCT_WHERE } }),
-          campaignProduct.count({ where: { campaignId: id, product: channelProductWhere(PUBLIC_PRODUCT_WHERE) } }),
-        ]);
-        return [id, all > 0 && visible === 0] as const;
-      }),
-    ),
   ]);
   const hiddenProductSlugs = new Set(hiddenProducts.map((p) => p.slug));
   const categoryIdBySlug = new Map(cats.map((c) => [c.slug, c.id]));
   const hiddenBrandSlugs = new Set(brandRows.filter((b) => restrictedBrandNames.has(b.name.toLowerCase())).map((b) => b.slug));
-  const emptiedCampaigns = new Set(campaignCounts.filter(([, emptied]) => emptied).map(([id]) => id));
   return targets
-    .filter(({ r, t }) => {
+    .filter(({ t }) => {
       if (t.product && hiddenProductSlugs.has(t.product)) return false;
       // Mini App mở `/browse?category=<linkValue>` theo id danh mục; banner cũ có thể ghi slug, nên xét cả hai.
       if (t.category && (isMiniappRestrictedCategory(t.category) || isMiniappRestrictedCategory(categoryIdBySlug.get(t.category) ?? ''))) return false;
       if (t.categoryId && isMiniappRestrictedCategory(t.categoryId)) return false;
       if (t.brand && hiddenBrandSlugs.has(t.brand)) return false;
-      return !emptiedCampaigns.has(r.id);
+      return true;
     })
     .map(({ r }) => r);
 }
@@ -195,7 +191,7 @@ export interface CampaignSlugDTO {
  */
 export async function listPublicCampaignSlugs(prisma: Pick<PrismaService, 'campaign'>, now: Date = new Date()): Promise<CampaignSlugDTO[]> {
   const rows = await prisma.campaign.findMany({
-    where: { ...liveWhere(now), linkType: 'CAMPAIGN_PAGE' },
+    where: { ...liveWhere(now), linkType: 'CAMPAIGN_PAGE', ...hasProductWhere(PUBLIC_PRODUCT_WHERE) },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
     take: PUBLIC_SLUGS_LIMIT,
     select: { slug: true, updatedAt: true },

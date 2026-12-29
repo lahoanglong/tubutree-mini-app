@@ -31,6 +31,9 @@ describe('Xếp thứ tự banner và combo Trang chủ (real Postgres)', () => 
           slug: `mor-${t}-${i}`,
           title: `Banner lễ ${t} ${i}`,
           placement: 'HOME_TOP',
+          // Trang chiến dịch không có món thì không lên banner, nên banner thử thứ tự trỏ màn khác.
+          linkType: 'URL_INTERNAL',
+          linkValue: '/offers',
           image: `https://img.example/mor-${t}-${i}.webp`,
           startAt: new Date(now - day),
           endAt: new Date(now + 30 * day),

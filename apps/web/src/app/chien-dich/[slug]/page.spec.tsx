@@ -116,7 +116,14 @@ describe('/chien-dich/[slug] — trang chiến dịch (server)', () => {
       throw new Error(`không nên gọi ${path}`);
     });
     const box = await html();
-    expect(box.textContent).toContain('Chương trình chưa có sản phẩm');
+    expect(box.textContent).not.toContain('Chương trình chưa có sản phẩm');
+    expect(box.textContent).toContain('Danh mục');
+  });
+
+  it('chưa có món: noindex; có món: được lập chỉ mục', async () => {
+    expect((await generateMetadata({ params })).robots).toBeUndefined();
+    mocks.get.mockImplementation(async () => ({ ...DETAIL, productCount: 0 }));
+    expect((await generateMetadata({ params })).robots).toEqual({ index: false, follow: true });
   });
 
   describe('JSON-LD (CollectionPage + BreadcrumbList)', () => {

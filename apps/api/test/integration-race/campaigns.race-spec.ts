@@ -59,6 +59,29 @@ describe('Campaigns (real Postgres)', () => {
     ...over,
   });
 
+  it('trang chiến dịch chưa có món đang bán: không có banner, không vào sitemap; gắn món thì có lại; banner trỏ màn khác giữ nguyên', async () => {
+    const slug = base('rong').slug;
+    const other = base('dich-khac').slug;
+    const shared = { image: IMAGE, placement: 'OFFERS_TOP' as const, startAt: new Date(Date.now() - DAY), endAt: new Date(Date.now() + DAY), isActive: true, sortOrder: -100 };
+    const empty = await prisma.campaign.create({ data: { slug, title: slug, linkType: 'CAMPAIGN_PAGE', ...shared } });
+    await prisma.campaign.create({ data: { slug: other, title: other, linkType: 'URL_INTERNAL', linkValue: '/offers', ...shared } });
+    const bannerSlugs = async () => (await pub.listPublic('OFFERS_TOP')).map((b) => b.slug);
+    const sitemapSlugs = async () => (await pub.listPublicSlugs()).map((r) => r.slug);
+
+    expect(await bannerSlugs()).toContain(other);
+    expect(await bannerSlugs()).not.toContain(slug);
+    expect(await sitemapSlugs()).not.toContain(slug);
+
+    const item = await product('Quà', 'qua');
+    await prisma.campaignProduct.create({ data: { campaignId: empty.id, productId: item.id, sortOrder: 0 } });
+    expect(await bannerSlugs()).toContain(slug);
+    expect(await sitemapSlugs()).toContain(slug);
+
+    await prisma.product.update({ where: { id: item.id }, data: { isActive: false } });
+    expect(await bannerSlugs()).not.toContain(slug);
+    expect(await sitemapSlugs()).not.toContain(slug);
+  });
+
   it('hai lệnh tạo cùng slug cùng lúc: một lệnh được, lệnh kia báo trùng slug (409), trong DB chỉ có một dòng', async () => {
     const dto = base('trung');
     const results = await Promise.allSettled([admin.create(dto), admin.create(dto)]);

@@ -239,7 +239,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'campaign.endedTitle': null,
   'campaign.endedBody': null,
   'campaign.copyCode': 14,
-  'campaign.productsEmpty': null,
   'campaign.backHome': 14,
   'guide.title': 10,
   'guide.homeTitle': 20,
