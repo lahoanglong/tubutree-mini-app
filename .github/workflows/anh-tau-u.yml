@@ -1,0 +1,74 @@
+name: Ảnh chuyến 29-12-u trước sau (nháp)
+on:
+  push:
+    branches: [test/tubu-anh-tau-u-29-12]
+permissions:
+  contents: read
+jobs:
+  anh:
+    name: ảnh (${{ matrix.nhan }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        nhan: [truoc, sau]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - if: matrix.nhan == 'truoc'
+      run: |
+        rm -rf apps/web/src apps/miniapp/src packages
+        git checkout c2042de5e545a81e96955fcd120da419878b2585 -- apps/web/src apps/miniapp/src packages
+    - name: Tên món dài như PROD, giống nhau ở hai bên
+      run: |
+        sed -i "s/name: 'Sữa tắm sả chanh Pơ Lang'/name: 'Refill Nước ngâm rửa rau củ quả hữu cơ Fuwa3e khử thuốc trừ sâu can 3,8L'/; s/name: 'Nước tẩy trang rau má Visante'/name: 'Refill Nước ngâm rửa rau củ quả hữu cơ Fuwa3e khử thuốc trừ sâu chai 1L'/; s/name: 'Kem dưỡng cho mẹ bầu Visante'/name: 'Nước lau sàn enzyme sinh học hương sả chanh Fuwa3e an toàn cho bé tập bò'/" apps/api/prisma/seed.ts
+        test "$(grep -cE "Refill Nước ngâm rửa rau củ quả hữu cơ|Nước lau sàn enzyme sinh học hương" apps/api/prisma/seed.ts)" -ge 3
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+    - name: Env API tạm
+      run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+    - run: |
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - name: Dữ liệu mẫu
+      working-directory: apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+      run: |
+        pnpm exec tsx prisma/seed.ts
+        pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => { if (!ok) process.exit(1); })"
+        pnpm exec tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) process.exit(1); })"
+    - name: Chụp
+      run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-tau-u --project="Web Customer" --project="Zalo Mini App" --no-deps --workers=3 --retries=1
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        ANH_NHAN: ${{ matrix.nhan }}
+        E2E_WEB_PROD: '1'
+        E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-tau-u-${{ matrix.nhan }}
+        path: apps/e2e/anh-tau-u/
+        retention-days: 7
