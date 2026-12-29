@@ -117,9 +117,6 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   // Đặt hàng không đăng nhập (web.guest_checkout_enabled): nút chính sang /thanh-toan; cờ tắt thì vẫn mời đăng nhập như cũ.
   const cfg = usePublicConfig();
   const guestCheckout = cfg.isLoaded && guestCheckoutOn(cfg);
-<<<<<<< HEAD
-=======
-  const ctaHref = guestCheckout ? '/thanh-toan' : LOGIN_TO_ORDER;
   // Cấu hình chưa về cũng vẽ ô chọn để hàng "Chọn tất cả" không chen vào sau; về mà cờ tắt thì bỏ mọi lựa chọn vì đăng nhập chuyển cả giỏ.
   const canPick = guestCheckout || cfg.isPending;
   const [deselected, setDeselected] = useState<ReadonlySet<string>>(() => new Set());
