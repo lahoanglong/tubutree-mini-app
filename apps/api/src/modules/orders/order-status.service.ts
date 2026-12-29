@@ -971,8 +971,10 @@ export class OrderStatusService {
         await notifyStaffNewOrder({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order.id);
       }
 
-      await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID);
-      await removeDueAfterPaid(this.prisma, order.id);
+      // Tiền đã commit và webhook gọi lại sẽ bỏ qua đơn PAID: lỗi ở đây không được làm mất lời "kiểm vận đơn", lượt báo Pancake và tin cho khách.
+      const cleanupFailed = (err: unknown) => this.logger.error(`Gỡ lời nhắc tiền sau thanh toán lỗi cho đơn ${order.code}: ${safeErrorText(err)}`);
+      await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID).catch(cleanupFailed);
+      await removeDueAfterPaid(this.prisma, order.id).catch(cleanupFailed);
       if (revertCodSwitch) {
         const fresh = { ...order, ...(won.waybill ?? {}) };
         await this.alertGomdonCollectAfterRevert(fresh);

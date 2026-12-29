@@ -7,7 +7,7 @@ import type { OrderReversalService } from './order-reversal.service';
 import type { LoyaltyService } from '../loyalty/loyalty.service';
 import type { AffiliateService } from '../affiliate/affiliate.service';
 import type { NotificationsService } from '../notifications/notifications.service';
-import { ATTENTION_CUSTOMER_EDIT_MONEY_CHECK, STICKY_ATTENTION_PREFIXES } from '../integrations/pancake/pancake-attention';
+import { ATTENTION_CUSTOMER_EDIT_MONEY_CHECK, ATTENTION_TOTAL_MISMATCH, STICKY_ATTENTION_PREFIXES } from '../integrations/pancake/pancake-attention';
 
 const DAY = 864e5;
 const notifyMock = jest.fn().mockResolvedValue(true);
@@ -799,8 +799,8 @@ describe('OrderReturnsService — hàng trả của đơn gian hàng tự giao v
     const q = Prisma.sql(strings, ...(parts as Prisma.Sql[]));
     expect(q.sql).toMatch(/SET "pancakeAttention" = NULLIF\(array_to_string\(ARRAY\([\s\S]*starts_with\(part, s\.p\)[\s\S]*NOT EXISTS[\s\S]*"receivedAt" IS NULL/);
     expect(q.values).toContain('Pancake đã nhận phiếu hoàn một phần — đã hoàn trên Tubu');
-    // W44: phần kiểm tiền sau khi khách sửa địa chỉ và dòng chờ Kế toán ở lại (câu chỉ giữ các phần mang tiền tố đó).
-    expect(q.values).toContainEqual([...STICKY_ATTENTION_PREFIXES]);
+    // W44: phần kiểm tiền sau khi khách sửa địa chỉ, dòng chờ Kế toán và lời nhắc lệch tiền ở lại (câu chỉ giữ các phần mang tiền tố đó).
+    expect(q.values).toContainEqual([...STICKY_ATTENTION_PREFIXES, ATTENTION_TOTAL_MISMATCH]);
     expect(STICKY_ATTENTION_PREFIXES).toContain(ATTENTION_CUSTOMER_EDIT_MONEY_CHECK);
   });
 

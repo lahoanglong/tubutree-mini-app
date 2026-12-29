@@ -307,13 +307,15 @@ export async function removeAttentionReasonsByPrefix(
 export const ATTENTION_DUE_LABEL = 'SỐ PHẢI THU KHI GIAO';
 
 /**
- * Đơn vừa trả đủ tiền: gỡ lời nhắc lệch tiền nêu số phải thu lúc còn nợ (để lại thì shipper thu lần nữa). Lời chỉ nói tổng lệch vẫn ở lại;
- * lần báo thanh toán sang Pancake ngay sau đó so lại tiền và ghi lời mới nếu còn lệch.
+ * Đơn vừa trả đủ tiền: gỡ lời nhắc lệch tiền nêu số phải thu lúc còn nợ (để lại thì shipper thu lần nữa). Lời "phải thu 0đ" ở lại: lượt đồng bộ
+ * chạy song song đã tính theo đơn trả đủ và không chạy lại. Lần báo thanh toán sang Pancake sau đó so lại tiền, trừ khi bước so đang tắt.
  */
 export async function removeDueAfterPaid(db: Pick<Prisma.TransactionClient, 'order'>, orderId: string): Promise<void> {
-  await rewriteAttentionReasons(db, orderId, (parts) =>
-    parts.filter((part) => !(part.startsWith(ATTENTION_TOTAL_MISMATCH) && (part.includes(ATTENTION_DUE_LABEL) || part.startsWith(`${ATTENTION_TOTAL_MISMATCH}: COD `)))),
-  );
+  const stale = (part: string) =>
+    part.startsWith(ATTENTION_TOTAL_MISMATCH) &&
+    !part.includes(`${ATTENTION_DUE_LABEL}: 0đ`) &&
+    (part.includes(ATTENTION_DUE_LABEL) || part.startsWith(`${ATTENTION_TOTAL_MISMATCH}: COD `));
+  await rewriteAttentionReasons(db, orderId, (parts) => parts.filter((part) => !stale(part)));
 }
 
 /** Việc sửa đơn bên Pancake cho khớp Tubu: hết nghĩa khi đơn đã huỷ ở cả hai bên. */
