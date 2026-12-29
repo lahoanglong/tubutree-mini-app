@@ -15,6 +15,7 @@ env:
     apps/e2e/tests/chu-dai-khong-tran.web.spec.ts
     apps/e2e/tests/support/cua-hang-gia.ts
     apps/e2e/tests/support/du-lieu-dai.ts
+    apps/e2e/tests/support/pdp-product.ts
 jobs:
   trinh-duyet:
     name: trình duyệt (${{ matrix.nhan }})
@@ -70,25 +71,29 @@ jobs:
         name: ket-qua-${{ matrix.nhan }}
         path: apps/e2e/test-results/
         retention-days: 7
-  tien-pancake:
-    name: tiền Pancake (${{ matrix.nhan }})
+  don-vi:
+    name: tiền Pancake và quyền quản trị (${{ matrix.nhan }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-        - { nhan: dang-chay, ref: 6b0f86e61a }
-        - { nhan: ban-sua, ref: origin/fix/tubu-giam-gia-sang-pancake-29-12 }
+        - { nhan: nhanh, ref: '', jest: 'pancake-shop-money pancake-order.service', vitest: 'thieu-quyen cho-ban-sua' }
+        - { nhan: dang-chay, ref: 6b0f86e61a, jest: pancake-shop-money, vitest: thieu-quyen }
+        - { nhan: sua-pancake, ref: origin/fix/tubu-giam-gia-sang-pancake-29-12, jest: pancake-shop-money, vitest: '' }
+        - { nhan: sua-quan-tri, ref: origin/fix/tubu-admin-gop-y-nguoi-thu-29-12, jest: '', vitest: thieu-quyen }
     steps:
     - uses: actions/checkout@v4
       with:
         fetch-depth: 0
-    - run: |
+    - if: matrix.ref != ''
+      run: |
         git checkout -q ${{ matrix.ref }}
         git log --oneline -1
         git checkout -q ${{ github.sha }} -- $TEP_CONG bo-dau-cho.ts
         cp bo-dau-cho.ts apps/api/test/fakes/cho-ban-sua.ts
+        mkdir -p apps/web/src/test-utils && cp bo-dau-cho.ts apps/web/src/test-utils/cho-ban-sua.ts
     - uses: pnpm/action-setup@v4
       with:
         version: 9.15.9
@@ -98,4 +103,7 @@ jobs:
         cache: 'pnpm'
     - run: pnpm install
     - run: pnpm --filter @tubutree/shared-types build && pnpm --filter @tubutree/api exec prisma generate
-    - run: pnpm --filter @tubutree/api exec jest src/modules/integrations/pancake/pancake-shop-money.spec.ts
+    - if: matrix.jest != ''
+      run: pnpm --filter @tubutree/api exec jest ${{ matrix.jest }}
+    - if: ${{ !cancelled() && matrix.vitest != '' }}
+      run: pnpm --filter @tubutree/web exec vitest run ${{ matrix.vitest }}
