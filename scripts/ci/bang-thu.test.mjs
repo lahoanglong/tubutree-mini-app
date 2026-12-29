@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { cham, veBang } from './bang-thu.mjs';
 
 const root = path.join(import.meta.dirname, '../..');
@@ -75,6 +77,50 @@ test('so tên ca: nhận tên mở rộng từ template, không nhận tên đã
   assert.ok(conTen(src, 'thẻ mở đúng danh sách (375 px)'));
   assert.ok(conTen(src, 'ca thường'));
   assert.ok(!conTen(src, 'thẻ mở sai danh sách (375 px)'));
+});
+
+const doc = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+test('main không bao giờ ném: tệp kết quả hỏng hay thư mục không dùng được chỉ in lời báo', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bang-thu-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const chay = (dir) =>
+    spawnSync(process.execPath, [path.join(import.meta.dirname, 'bang-thu.mjs'), dir], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+  fs.writeFileSync(path.join(tmp, 'ket-qua-1.json'), '{hỏng');
+  const hong = chay(tmp);
+  assert.equal(hong.status, 0, hong.stderr);
+  assert.match(hong.stdout, /Không đọc được ket-qua-1\.json/);
+  assert.match(hong.stdout, /## Bảng thử website/);
+  const rong = chay(path.join(tmp, 'chua-co'));
+  assert.equal(rong.status, 0, rong.stderr);
+  assert.match(rong.stdout, /Không thấy tệp kết quả/);
+  const laTep = chay(path.join(tmp, 'ket-qua-1.json'));
+  assert.equal(laTep.status, 0, laTep.stderr);
+  assert.match(laTep.stdout, /Không dựng được bảng/);
+});
+
+test('ci.yml: bảng thử đứng sau Dấu xanh đủ, vẫn chạy khi e2e đỏ, tên tệp ra không khớp mẫu tải vào', () => {
+  const ci = doc('.github/workflows/ci.yml');
+  const tai = ci.indexOf('- name: Lấy kết quả ca e2e cho bảng thử website');
+  assert.ok(tai > ci.indexOf('- name: Dấu xanh đủ trên đúng SHA'), 'các bước bảng thử phải đứng cuối job tổng kết');
+  const phan = ci.slice(tai);
+  assert.equal(phan.match(/if: \$\{\{ !cancelled\(\) && env\.NO_CHANGE == 'false'/g)?.length, 3);
+  const mau = /pattern: (\S+)\*/.exec(phan)[1];
+  const ra = /upload-artifact@v4\n(?:.*\n)*?\s+name: (\S+)/.exec(phan)[1];
+  assert.ok(!ra.startsWith(mau), `${ra} khớp mẫu ${mau}*`);
+});
+
+test('dòng có lỗi đã biết hay phần chưa kiểm thì ghi lý do cần người', () => {
+  for (const so of [30, 33, 35, 40, 44]) assert.ok(bang[so - 1].nguoi, `dòng ${so}`);
+  assert.ok(!bang[32].ca.some((k) => k.startsWith('admin-uat-r3')), 'ca bị bỏ qua trên GitHub không được ghi ở dòng 33');
+});
+
+test('tệp bang-thu có số đo thời gian, và hai tệp tự đặt khổ không chạy lại ở project điện thoại', () => {
+  const web = JSON.parse(doc('scripts/ci/e2e-thoi-gian.json')).web;
+  const tep = fs.readdirSync(path.join(root, 'apps/e2e/tests')).filter((f) => /^bang-thu.*\.spec\.ts$/.test(f));
+  assert.deepEqual(tep.filter((f) => !(f in web)), []);
+  const chiMayTinh = /const DESKTOP_ONLY_WEB = \[(.*)\];/.exec(doc('apps/e2e/playwright.config.ts'))[1];
+  for (const f of ['bang-thu-bo-sung\\.web\\.spec', 'bang-thu-duong\\.web\\.spec']) assert.ok(chiMayTinh.includes(f), f);
 });
 
 // Đổi tên ca mà quên sửa bảng thì dòng đó rơi khỏi "máy tự thử" không ai thấy.

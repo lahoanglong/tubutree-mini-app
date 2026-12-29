@@ -2,7 +2,7 @@ import type { AdminOrder, AdminReview, Page } from '../../web/src/lib/admin-clie
 import { expect, test, type MockApi } from './support/mock-api';
 import { assertProductOnCi, firstProduct } from './support/pdp-product';
 
-/** Bảng test website, phần quản trị chưa spec nào kiểm: dòng 13 (đơn đã sửa) và dòng 23 (ẩn, hiện đánh giá). */
+/** Bảng test website, phần quản trị chưa spec nào kiểm: dòng 13 (đơn đã sửa), 23 (ẩn, hiện đánh giá), 45 (lọc trạng thái). */
 
 function mockAdmin(api: MockApi) {
   api.post('/auth/refresh', {
@@ -38,6 +38,23 @@ test('dòng 13: quản trị mở đơn khách vừa sửa thấy địa chỉ v
   await p.getByRole('button', { name: 'Xem & Sửa', exact: true }).first().click({ timeout: 30_000 });
   await expect(p.getByRole('region', { name: 'Địa chỉ giao hàng' })).toContainText('45 Nguyễn Huệ, Phường Sài Gòn, TP. Hồ Chí Minh');
   await expect(p.getByText('Ghi chú từ khách:').locator('..')).toContainText('Giao sau 18 giờ');
+});
+
+test('dòng 45: lọc theo trạng thái gửi đúng tham số và chỉ còn đơn đúng trạng thái', async ({ page: p, api }) => {
+  const don = (id: string, code: string, status: 'CONFIRMED' | 'SHIPPING'): AdminOrder => ({
+    id, code, status, type: 'RETAIL', paymentMethod: 'COD', paymentStatus: 'UNPAID', subtotal: 200_000, discount: 0, shippingFee: 25_000, total: 225_000,
+    createdAt: '2026-12-30T03:00:00.000Z', user: { id: 'u1', phone: '0900000123', fullName: 'Nguyễn Thị Hoa' }, items: [],
+  });
+  const rows = [don('o1', 'TB2612300001', 'CONFIRMED'), don('o2', 'TB2612300002', 'SHIPPING')];
+  api.get('/admin/orders', ({ call }) => pageOf(rows.filter((r) => !call.query.get('status') || r.status === call.query.get('status'))));
+  api.get('/admin/orders/status-counts', { all: 2, byStatus: { CONFIRMED: 1, SHIPPING: 1 } });
+
+  await p.goto('/admin?tab=orders');
+  await expect(p.getByRole('row').filter({ hasText: 'TB2612300001' })).toBeVisible({ timeout: 30_000 });
+  await p.getByLabel('Lọc đơn theo trạng thái').selectOption('SHIPPING');
+  await expect(p.getByRole('row').filter({ hasText: 'TB2612300001' })).toHaveCount(0);
+  await expect(p.getByRole('row').filter({ hasText: 'TB2612300002' })).toBeVisible();
+  expect(api.callsTo('GET', '/admin/orders').some((c) => c.query.get('status') === 'SHIPPING')).toBe(true);
 });
 
 test('dòng 23: duyệt xong khách thấy đánh giá ở trang sản phẩm, ẩn thì không thấy', async ({ page: p, api, request }) => {

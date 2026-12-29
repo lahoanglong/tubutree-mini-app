@@ -61,15 +61,34 @@ export function veBang(bang, ketQua) {
   ].join('\n');
 }
 
-function main(dir) {
+function docKetQua(dir) {
   const files = fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter((f) => /ket-qua-[^/]*\.json$/.test(f)) : [];
-  const ketQua = files.flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
-  const bang = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'bang-thu.json'), 'utf8'));
-  const md = veBang(bang, ketQua);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'bang-thu.md'), md);
-  console.log(md);
-  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+  if (!files.length) console.log(`Không thấy tệp kết quả ca e2e trong ${dir}.`);
+  return files.flatMap((f) => {
+    try {
+      const ca = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      if (!Array.isArray(ca)) throw new Error('không phải danh sách ca');
+      return ca;
+    } catch (e) {
+      console.log(`Không đọc được ${f}: ${e.message}`);
+      return [];
+    }
+  });
+}
+
+// Không được ném: bước này đứng trong job tổng kết, lỗi ở bảng báo cáo không được làm đỏ cả lượt kiểm.
+function main(dir) {
+  try {
+    const ketQua = docKetQua(dir);
+    const bang = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'bang-thu.json'), 'utf8'));
+    const md = veBang(bang, ketQua);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'bang-thu.md'), md);
+    console.log(md);
+    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+  } catch (e) {
+    console.log(`Không dựng được bảng thử website: ${e.message}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv[2] ?? 'bang-thu-out');

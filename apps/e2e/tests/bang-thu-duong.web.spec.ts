@@ -5,9 +5,10 @@ import { CHECKOUT_ADDRESS, ORDER_CODE_COD } from './support/checkout-mocks';
 import { baMon, bienThe, moCuaHang, type Mon } from './support/cua-hang-gia';
 import { MA_DAI, TEN_MON_DAI } from './support/du-lieu-dai';
 import { mockNoSession } from './support/flash-slot-mocks';
-import { expect, makeOrder, makeUser, mockSession, reply, test, type MockApi } from './support/mock-api';
+import { expect, makeOrder, makeUser, mockSession, publicConfig, reply, test, type MockApi } from './support/mock-api';
 import { mockWorld, STATES } from './support/order-detail-states';
 import { assertProductOnCi, firstProduct } from './support/pdp-product';
+import { refetchStale } from './support/refetch-stale';
 
 /**
  * 12 đường chính × ba vai (chưa đăng nhập, khách, nhân viên ít quyền) × 390 và 1280px, bắt đầu từ dữ liệu không rỗng (giỏ có sẵn món khác, hai gian,
@@ -85,7 +86,11 @@ async function soat(page: Page, man: Man, vai: string): Promise<void> {
 const dau = (testId: string) => (page: Page) => page.getByTestId(testId);
 const chu = (text: string | RegExp) => (page: Page) => page.locator('main').getByText(text);
 const nutTen = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name });
-const dangNhapLink = (page: Page) => page.getByRole('link', { name: /Đăng nhập/ }).or(page.getByRole('button', { name: /Đăng nhập|Dùng email|Nhận mã/ }));
+// Chỉ trong <main>: đầu trang lúc nào cũng có lối "Đăng nhập", không nói lên gì về màn đang mở.
+const dangNhapLink = (page: Page) => {
+  const main = page.getByRole('main');
+  return main.getByRole('link', { name: /Đăng nhập/ }).or(main.getByRole('button', { name: /Đăng nhập|Dùng email|Nhận mã/ }));
+};
 
 interface Gio {
   mua: Mon;
@@ -133,7 +138,9 @@ test('tìm món', async ({ page, api, request }) => {
   const slug = found.data[0]?.slug;
   expect(slug, 'máy chủ tìm ra món').toBeTruthy();
   const gio = await moGio(page, api, request);
-  api.get('/products', found);
+  // Mỗi lần đổi vai, mockSession ghi đè /products bằng danh sách rỗng: đăng ký lại sau đó.
+  const mockTim = () => api.get('/products', found);
+  mockTim();
   const man: Man = {
     url: `/san-pham?q=${encodeURIComponent(q)}`,
     dau: (p) => p.locator(`main a[href^="/san-pham/${slug}"]`),
@@ -141,16 +148,18 @@ test('tìm món', async ({ page, api, request }) => {
   };
   await soat(page, man, VAI[0]);
   await vaoTaiKhoan(page, api, gio);
+  mockTim();
   await soat(page, man, VAI[1]);
   nhanVien(api);
+  mockTim();
   await soat(page, man, VAI[2]);
 
-  // Danh sách dựng ở máy chủ: rớt mạng lúc tải lại nền thì món đã thấy phải còn nguyên.
+  // Lần tải lại nền hỏng: khách vẫn thấy danh sách đang xem, không bị trắng trang.
+  await page.goto(man.url);
   api.get('/products', HONG);
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event('offline'));
-    window.dispatchEvent(new Event('online'));
-  });
+  const rot = page.waitForResponse((r) => r.url().includes('/api/products?') && r.status() === 500);
+  await refetchStale(page, api, 'GET', '/products', api.callsTo('GET', '/products').length + 1);
+  await rot;
   await expect(hien(man.dau(page))).toBeVisible();
 });
 
@@ -274,7 +283,13 @@ async function soatDon(page: Page, api: MockApi, key: string, nut: string) {
   const w = await mockWorld(api, page, 'web', stateOf(key), Date.now());
   const man: Man = { url, dau: (p) => p.getByTestId('status-hero'), nut: nutTen(nut) };
   await soat(page, man, VAI[1]);
+  // mockSession ghi đè cấu hình và danh sách đơn của mockWorld.
+  const lai = () => {
+    api.get('/config/public', publicConfig({ returnWindowDays: 7 }));
+    api.get('/orders', { data: [w.order], meta: { page: 1, limit: 20, total: 1 } });
+  };
   nhanVien(api);
+  lai();
   await soat(page, man, VAI[2]);
   await page.setViewportSize({ width: 390, height: 844 });
   return { w, url };
