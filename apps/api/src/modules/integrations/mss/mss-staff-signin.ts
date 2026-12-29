@@ -19,11 +19,17 @@ const LOCK_KEY = 'cron:mss.staff_signin_revoke';
 /** Phiên MSS dài 12 giờ: nhịp lùi tới 2 giờ của tin khách là quá thưa cho việc thu hồi quyền. */
 const MAX_REVOKE_DELAY_MS = 5 * 60_000;
 const DEFAULT_NAME = 'Quản trị viên';
+const NAME_MAX = 200;
 const NOT_ADMIN = 'Chỉ quản trị viên mở được MSS.';
 const UNAVAILABLE = 'Chưa mở được MSS. Thử lại sau, hoặc đăng nhập MSS bằng mật khẩu.';
 
+/** Tên lấy từ Zalo không có trần, còn MSS từ chối tên quá 200 ký tự (422). Không để lại nửa ký tự ở chỗ cắt. */
+function signinName(fullName: string | null): string {
+  return fullName?.trim().slice(0, NAME_MAX).replace(/[\uD800-\uDBFF]$/, '') || DEFAULT_NAME;
+}
+
 /**
- * "Mở MSS" (hợp đồng một tài khoản v1): quản trị viên Tubu vào MSS bằng vé dùng một lần, không gõ mật khẩu.
+ * "Mở MSS" (hợp đồng một tài khoản v1.1): quản trị viên Tubu vào MSS bằng vé dùng một lần, không gõ mật khẩu.
  *
  * Mỗi người từng được cấp vé có một dòng. Thu hồi đi theo trạng thái (còn dòng mà không còn là ADMIN hoạt động) chứ không theo từng nơi đổi quyền: hạ vai
  * trò, thu hồi quyền theo SĐT, duyệt đại lý, khoá, gộp hay xoá tài khoản đều được phủ, trong khoảng một phút.
@@ -51,7 +57,7 @@ export class MssStaffSigninService {
     let url: unknown;
     try {
       const res = await this.client.request<{ url?: unknown }>('POST', MSS_STAFF_SIGNIN_PATH, {
-        body: { actor: { id: userId, displayName: actor.fullName?.trim() || DEFAULT_NAME, role: 'ADMIN' } },
+        body: { actor: { id: userId, displayName: signinName(actor.fullName), role: 'ADMIN' } },
         op: 'POST staff-signin',
         // MSS bắt buộc có khoá và từ chối khoá đã dùng: mỗi lần bấm là một vé mới.
         idempotencyKey: randomUUID(),
@@ -113,7 +119,9 @@ export class MssStaffSigninService {
       // Vé cấp sau lúc đọc thì mốc đã đổi: không được đánh dấu dòng đó là đã thu hồi.
       const same = { userId: row.userId, lastIssuedAt: row.lastIssuedAt, revokedAt: null };
       try {
-        await this.client.request('DELETE', `${MSS_STAFF_SIGNIN_PATH}/${encodeURIComponent(row.userId)}`, { op: 'DELETE staff-signin', bound: true, noCircuit: true });
+        const res = await this.client.request('DELETE', `${MSS_STAFF_SIGNIN_PATH}/${encodeURIComponent(row.userId)}`, { op: 'DELETE staff-signin', bound: true, noCircuit: true });
+        // Hợp đồng: chỉ 200 là đã khoá tài khoản và xoá phiên; 202 hay 204 chưa nói gì về phiên đang mở.
+        if (res.status !== 200) throw new MssRequestError('invalid_response', 'MSS chưa xác nhận đã thu hồi', { status: res.status });
         await this.prisma.mssStaffSignin.updateMany({ where: same, data: { revokedAt: now, nextAttemptAt: null, lastError: null } });
         this.logger.warn(`Đã thu hồi quyền mở MSS của ${row.userId}.`);
         stats.revoked++;
