@@ -55,8 +55,8 @@ function Products({ slug, initial }: { slug: string; initial?: PageResponse<Prod
   );
 }
 
-/** Bề rộng ảnh đầu trang ở điện thoại lớn (nửa khung ~430px); từ md là 192px (`w-48`). */
-const HERO_MAX_WIDTH = 224;
+/** Bề rộng ảnh đầu trang ở điện thoại lớn (khung ~430px); từ md là 192px (`w-48`). */
+const HERO_MAX_WIDTH = 430;
 
 /**
  * Thân trang một chiến dịch (banner bấm vào), bản web của `pages/campaign.tsx` ở Mini App: tên (h1 duy nhất), ảnh banner, phụ đề và thời gian, dòng mã
@@ -73,7 +73,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
   const couponsLabel = fillCopy('campaign.sectionCoupons');
   const productsLabel = fillCopy('campaign.sectionProducts');
   const showProducts = c.productCount > 0;
-  const hero = sizedImage(c.image ?? '', HERO_MAX_WIDTH, CAMPAIGN_HERO_SIZES, false, true);
+  const hero = sizedImage(c.image ?? '', HERO_MAX_WIDTH, CAMPAIGN_HERO_SIZES, true, true);
   const ticket = (v: VoucherView) => <VoucherTicket voucher={v} variant="line" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />;
   return (
     <>

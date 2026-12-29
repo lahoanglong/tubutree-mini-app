@@ -53,7 +53,7 @@ function Products({ slug }: { slug: string }) {
 }
 
 /**
- * Trang một chiến dịch (banner bấm vào): tên, ảnh thấp cạnh phụ đề và thời gian, dòng mã giảm giá bấm để chép (khách chưa đăng nhập cũng xem), rồi
+ * Trang một chiến dịch (banner bấm vào): tên, ảnh banner rộng hết cột, phụ đề và thời gian, dòng mã giảm giá bấm để chép (khách chưa đăng nhập cũng xem), rồi
  * ngay lưới sản phẩm "Xem thêm" từng 20 món. Chiến dịch hết hạn, chưa mở hay không có đều 404 như nhau nên cùng một màn "đã kết thúc" kèm đường về Trang chủ.
  */
 export default function CampaignPage() {
