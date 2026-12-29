@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
   publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: true } },
   getMyRedemptions: vi.fn(),
   useCoupon: vi.fn(),
+  gifts: vi.fn(),
+  post: vi.fn(),
 }));
+vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.gifts, post: mocks.post } }));
 
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -62,6 +65,83 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.keySeq = 0;
   mocks.auth.status = 'authenticated';
+  mocks.gifts.mockResolvedValue({ gifts: [] });
+  mocks.post.mockResolvedValue({ ok: true });
+});
+
+const GIFT = { id: 'g1', label: 'Bình nước Tubu', status: 'AVAILABLE', expiresAt: '2027-01-10T16:59:59.999Z', live: true, sub: 'Còn 11 ngày' };
+
+describe('/rewards/mine — quà trúng ở vòng quay', () => {
+  it('chỉ có quà vòng quay: hiện Túi quà, không báo chưa đổi quà; "Nhận quà ngay" bỏ quà vào giỏ rồi mở giỏ', async () => {
+    mocks.getMyRedemptions.mockResolvedValue([]);
+    mocks.gifts.mockResolvedValue({ gifts: [GIFT] });
+    renderPage();
+    const take = await screen.findByText('Nhận quà ngay');
+    expect(screen.queryByText('Bạn chưa đổi quà nào')).toBeNull();
+    fireEvent.click(take);
+    await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+    expect(mocks.gifts).toHaveBeenCalledWith('/event-wheel/gifts');
+    expect(mocks.post).toHaveBeenCalledWith('/event-wheel/gifts/g1/cart', { platform: 'miniapp', on: true });
+    expect(mocks.navigate.mock.calls[0]![0]).toBe('/cart');
+  });
+  it('quà tạm hết hàng: báo lời máy chủ, không sang giỏ; bấm dồn chỉ gửi một lần', async () => {
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockResolvedValue({ gifts: [GIFT] });
+    mocks.post.mockRejectedValue(new Error('Quà tạm hết hàng.'));
+    renderPage();
+    const take = await screen.findByText('Nhận quà ngay');
+    fireEvent.click(take);
+    fireEvent.click(take);
+    await vi.waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ text: 'Quà tạm hết hàng.' })));
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByText('Gói hạt giống Tubu')).toBeInTheDocument();
+  });
+  it('không tải được Túi quà và không có quà đổi: không được báo chưa có quà', async () => {
+    mocks.getMyRedemptions.mockResolvedValue([]);
+    mocks.gifts.mockRejectedValue(new Error('mất mạng'));
+    renderPage();
+    expect(await screen.findByText('mất mạng')).toBeInTheDocument();
+    expect(screen.queryByText('Bạn chưa đổi quà nào')).toBeNull();
+  });
+  it('túi quà chưa trả lời thì còn khung chờ: danh sách không hiện trước rồi bị túi quà đẩy xuống', async () => {
+    let open = (_: unknown) => {};
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockReturnValue(new Promise((r) => (open = r)));
+    renderPage();
+    await vi.waitFor(() => expect(mocks.getMyRedemptions).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Gói hạt giống Tubu')).toBeNull();
+    open({ gifts: [GIFT] });
+    expect(await screen.findByText('Gói hạt giống Tubu')).toBeInTheDocument();
+    expect(screen.getByText('Bình nước Tubu')).toBeInTheDocument();
+  });
+  it('tải túi quà lỗi khi đã có quà đổi: vẫn hiện quà đổi, có Thử lại, thử lại thì thấy quà vòng quay', async () => {
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockRejectedValueOnce(new Error('mất mạng')).mockResolvedValue({ gifts: [GIFT] });
+    renderPage();
+    expect(await screen.findByText('Gói hạt giống Tubu')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Thử lại'));
+    expect(await screen.findByText('Bình nước Tubu')).toBeInTheDocument();
+    expect(screen.queryByText('Thử lại')).toBeNull();
+  });
+  it('túi trống còn trong bộ nhớ đệm: hỏi lại khi vào trang, chưa có trả lời thì không báo chưa có quà', async () => {
+    let open = (_: unknown) => {};
+    mocks.getMyRedemptions.mockResolvedValue([]);
+    mocks.gifts.mockReturnValue(new Promise((r) => (open = r)));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    qc.setQueryData(['event-wheel', 'gifts'], { gifts: [] });
+    render(
+      <QueryClientProvider client={qc}>
+        <RewardsMinePage />
+      </QueryClientProvider>,
+    );
+    await vi.waitFor(() => expect(mocks.getMyRedemptions).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Bạn chưa đổi quà nào')).toBeNull();
+    open({ gifts: [GIFT] });
+    expect(await screen.findByText('Bình nước Tubu')).toBeInTheDocument();
+  });
 });
 
 describe('/rewards/mine (§4.8)', () => {

@@ -1,8 +1,12 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchWheelGifts, setWheelGiftInCart, type WheelGift } from '@tubutree/app-core/api/event-wheel';
+import { GiftBag } from '@/components/event-wheel/gift-bag';
+import { actionErrorText } from '@/lib/error-text';
+import { ui } from '@/lib/guest-ui';
 import type { GiftRedemptionDTO } from '@tubutree/shared-types';
 import { myRedemptionsQuery } from '@tubutree/app-core/queries/loyalty';
 import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, sortRedemptions } from '@tubutree/app-core/reward-rules';
@@ -101,21 +105,79 @@ function RedemptionEntry({ r, isNew, couponUse }: { r: GiftRedemptionDTO; isNew?
   );
 }
 
+/** Quà hiện vật trúng ở vòng quay: nằm ở túi quà của sự kiện, không nằm trong lượt đổi quà. */
+function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const working = useRef(false);
+  const take = async (gift: WheelGift) => {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      if (gift.status !== 'IN_CART') {
+        await setWheelGiftInCart(coreHttp, gift.id, true, { platform: 'web' });
+        void qc.invalidateQueries({ queryKey: ['event-wheel'] });
+      }
+      router.push('/gio-hang');
+    } catch (e) {
+      setError(actionErrorText(e));
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <GiftBag gifts={gifts} busy={busy} onTake={(g) => void take(g)} />
+      {error && (
+        <p role="alert" className={`mt-1.5 ${ui.error}`}>
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 function RewardsMineBody() {
   const q = useQuery(myRedemptionsQuery(coreHttp));
+  // Vòng quay không báo cho bộ nhớ đệm này khi khách trúng quà, nên lần nào vào trang cũng hỏi lại.
+  const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp), refetchOnMount: 'always' });
   const router = useRouter();
   const newCode = useSearchParams().get(NEW_COUPON_PARAM);
   const couponUse = useCouponUse();
 
   if (q.isError && !q.data) return <ErrorState message={errText(q.error)} onRetry={() => q.refetch()} />;
-  if (!q.data) return <Skeleton height={120} />;
-  if (q.data.length === 0) return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => smartPush(router, REDEEM_HREF)} />;
+  // Túi quà đứng trên danh sách: chờ nó trả lời (hoặc lỗi) để không đẩy nút khách đang định bấm. Mất mạng (lượt hỏi tạm dừng) thì không chờ.
+  if (!q.data || (bag.isFetching && !bag.isFetchedAfterMount)) return <Skeleton height={120} />;
+  const gifts = bag.data?.gifts ?? [];
+  // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
+  if (q.data.length === 0 && gifts.length === 0) {
+    if (bag.isError) return <ErrorState message={errText(bag.error)} onRetry={() => bag.refetch()} />;
+    if (!bag.data) return <Skeleton height={120} />;
+    return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => smartPush(router, REDEEM_HREF)} />;
+  }
 
   return (
-    <div className="grid gap-3 pb-12 md:grid-cols-2">
-      {sortRedemptions(q.data, newCode).map((r) => (
-        <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} couponUse={couponUse} />
-      ))}
+    <div className="pb-12">
+      {gifts.length > 0 && (
+        <div className="mb-3">
+          <WheelGifts gifts={gifts} />
+        </div>
+      )}
+      {bag.isError && gifts.length === 0 && (
+        <div className="mb-3">
+          <ErrorState variant="inline" message={errText(bag.error)} onRetry={() => bag.refetch()} />
+        </div>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        {sortRedemptions(q.data, newCode).map((r) => (
+          <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} couponUse={couponUse} />
+        ))}
+      </div>
     </div>
   );
 }

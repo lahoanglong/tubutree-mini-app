@@ -404,6 +404,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/cart-shares/:param', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
+      api.fallback('GET', '/event-wheel/gifts', { gifts: [] });
       api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
       // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
       api.fallback('GET', '/event-quests/:slug', { enabled: false });

@@ -44,6 +44,7 @@ vi.mock('@/lib/core-http', () => ({
         if (state.error) throw state.error;
         return state.mine;
       }
+      if (path === '/event-wheel/gifts') return { gifts: [] };
       throw new Error(`chưa mock ${path}`);
     },
   },
