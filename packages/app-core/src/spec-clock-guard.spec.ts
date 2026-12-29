@@ -16,10 +16,12 @@ const CALENDAR = /^(toLocaleDateString|toDateString|getDate|getDay|getMonth|getU
 // Gọi không tham số là các hàm này tự đọc giờ máy.
 const CLOCK_HELPER = /^(vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|startOfVnMonth|todayIso|vnTodayKey)$/;
 const EXPECTATION = /^(expect|toBe|toEqual|toStrictEqual|toContain|toMatchObject|toHaveBeenCalledWith|toHaveTextContent|(get|query|find)(All)?By\w+)$/;
+// Không có tên nào trong nhóm này thì không thể có vi phạm: bỏ qua trước khi dựng cây cú pháp, phần tốn thời gian nhất.
+const CALENDAR_NAME = new RegExp(`\\b${CALENDAR.source.slice(1, -1)}\\b`);
 const PINNED = /setSystemTime|useFakeTimers\(\s*\{[^}]*\bnow\b|pinVnNoon\(/;
 
 export function findClockRereads(fileName: string, text: string): number[] {
-  if (PINNED.test(text) || !/Date\.now\(|new Date\(\)|(vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|startOfVnMonth|todayIso|vnTodayKey)\(\)/.test(text)) return [];
+  if (!CALENDAR_NAME.test(text) || PINNED.test(text) || !/Date\.now\(|new Date\(\)|(vnDateKey|vnDayKey|vnMonthKey|startOfVnDay|startOfVnMonth|todayIso|vnTodayKey)\(\)/.test(text)) return [];
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const clockFns = new Set<string>();
   const calendarFns = new Set<string>();

@@ -68,7 +68,8 @@ describe('không spam xin quyền (W128)', () => {
     const body = auth.slice(start, end);
     expect(body.length).toBeGreaterThan(200);
     expect(body).not.toContain('requestZaloPhoneToken');
-    const ensure = auth.indexOf('ensurePhoneOrThrow: () =>');
+    const ensure = auth.search(/ensurePhoneOrThrow: \(\w*\) => \{/); // phần thân; dòng khai kiểu ở đầu tệp không khớp
+    expect(ensure).toBeGreaterThan(end);
     expect(auth.slice(0, ensure)).not.toContain('requestZaloPhoneToken(');
   });
 });
