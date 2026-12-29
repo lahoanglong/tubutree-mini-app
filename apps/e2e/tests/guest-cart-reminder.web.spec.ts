@@ -167,10 +167,22 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
       await page.setViewportSize(size);
       await seedCart(page, [{ id: 'a', ago: 2 * HOUR }, { id: 'b', ago: 2 * HOUR }, { id: 'c', ago: 2 * HOUR }]);
       await page.addInitScript(() => {
-        const w = window as unknown as { __cls: number };
+        type Rect = { x: number; y: number; width: number; height: number };
+        type Shift = { hadRecentInput: boolean; value: number; startTime: number; sources: { node: Node | null; previousRect: Rect; currentRect: Rect }[] };
+        const w = window as unknown as { __cls: number; __shifts: string[] };
         w.__cls = 0;
+        w.__shifts = [];
+        const rect = (r: Rect) => `${r.x},${r.y} ${r.width}x${r.height}`;
+        const name = (n: Node | null) => {
+          const el = n instanceof Element ? n : n?.parentElement;
+          return el ? `${el.tagName}[${el.closest('[data-home-block]')?.getAttribute('data-home-block') ?? el.getAttribute('class') ?? ''}] "${el.textContent?.slice(0, 40)}"` : '?';
+        };
         new PerformanceObserver((list) => {
-          for (const e of list.getEntries() as unknown as { hadRecentInput: boolean; value: number }[]) if (!e.hadRecentInput) w.__cls += e.value;
+          for (const e of list.getEntries() as unknown as Shift[]) {
+            if (e.hadRecentInput) continue;
+            w.__cls += e.value;
+            for (const s of e.sources) w.__shifts.push(`${Math.round(e.startTime)}ms ${e.value.toFixed(4)} ${name(s.node)}: ${rect(s.previousRect)} -> ${rect(s.currentRect)}`);
+          }
         }).observe({ type: 'layout-shift', buffered: true });
       });
       const items = [product('a', 100_000), product('b', 20_000), product('c', 15_000)];
@@ -183,7 +195,8 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
         const strip = page.locator('[data-home-block="welcome"]');
         const box = (await strip.boundingBox())!;
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        return { cls: await page.evaluate(() => (window as unknown as { __cls: number }).__cls), height: box.height, overflow };
+        const shifts = await page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts.join('\n'));
+        return { cls: await page.evaluate(() => (window as unknown as { __cls: number }).__cls), height: box.height, overflow, shifts };
       };
       const off = await measure(false);
       const on = await measure(true);
@@ -193,7 +206,7 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
         await page.screenshot({ path: `${SHOTS_DIR}/nhac-gio-${size.width}.png` });
       }
       expect(on.height).toBe(off.height);
-      expect(on.cls).toBeLessThanOrEqual(off.cls + 0.001);
+      expect(on.cls, `xê dịch cờ tắt:\n${off.shifts}\nxê dịch cờ bật:\n${on.shifts}`).toBeLessThanOrEqual(off.cls + 0.001);
       expect(on.overflow).toBeLessThanOrEqual(0);
       // Chữ không bị cắt và nút đủ 44px ở mọi khổ.
       expect(await clippedTexts(page)).toEqual([]);
