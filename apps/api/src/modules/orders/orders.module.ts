@@ -11,6 +11,7 @@ import { DeliveredEffectsResyncCron } from './delivered-effects-resync.cron';
 import { ReversalEffectsResyncCron } from './reversal-effects-resync.cron';
 import { StaffOrderNoticeResyncCron } from './staff-order-notice-resync.cron';
 import { OrderWaybillReminderCron } from './waybill-reminder.cron';
+import { StaffOrderZaloCron } from './staff-order-zalo.cron';
 import { PurchasedItemsController } from './purchased-items.controller';
 import { CustomerRefundsService } from './customer-refunds.service';
 import { CustomerRefundsAdminController } from './customer-refunds-admin.controller';
@@ -47,6 +48,7 @@ import { WastePickupModule } from '../waste-exchange/pickup/waste-pickup.module'
     ReversalEffectsResyncCron,
     StaffOrderNoticeResyncCron,
     OrderWaybillReminderCron,
+    StaffOrderZaloCron,
     MssPaymentRescueService,
     OrderCodSwitchService,
     OrderCustomerEditService,

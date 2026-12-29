@@ -506,6 +506,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tubu ngừng báo MSS; khách vẫn nhận tin nhắc Refill trong app.',
   },
   {
+    key: 'mss.staff_order_zalo_enabled',
+    group: 'pancake',
+    label: 'Báo đơn mới qua Zalo cho người phụ trách',
+    description: 'Mỗi đơn mới và mỗi đơn khách tự huỷ có một tin Zalo tới nhóm hoặc người đã khai, trong khoảng một phút. Tin chỉ có mã đơn, tổng tiền, cách trả và đường dẫn mở đơn. Đơn của nhân viên ghi rõ là đơn thử.',
+    relatedKeys: 'Nơi nhận tin: mss.staff_order_zalo_recipient (mã nhóm Zalo hoặc số di động). Để trống thì không gửi.',
+    fallback: false,
+    onWarning: 'Đơn đặt từ lúc bật sẽ được báo qua Zalo; đơn cũ không báo bù. Chỉ bật khi MSS đã mở nhận tin nội bộ (staff-events) và đã khai nơi nhận.',
+    offWarning: 'Ngừng báo đơn qua Zalo. Quản trị và kho vẫn nhận tin trong app.',
+  },
+  {
     key: 'mss.order_mirror_enabled',
     group: 'pancake',
     label: 'Phản chiếu đơn Tubu sang MSS',
