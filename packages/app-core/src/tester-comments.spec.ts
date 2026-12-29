@@ -3,27 +3,26 @@ import { BRAND_ORIGINS, pdpOriginLink } from './brand-origins';
 import { ctvRateLine } from './commerce/affiliate-share';
 import { subscriptionTermsLine } from './commerce/subscription-terms';
 import { notificationDirectOrder } from './notification-route';
-import { refillLandingCompactLine, refillLandingRows } from './refill/refill-landing';
+import { refillLandingCompactLine, refillLandingIntro, refillLandingRows } from './refill/refill-landing';
 import { wasteIntroCopy, wasteStepStrip } from './waste-copy';
 
 const bottle = (id: string, sizeLabel: string, price: number) => ({ productId: id, slug: id, name: `Nước rửa chén Fuwa3e ${sizeLabel}`, thumbnail: 'chai.png', price, compareAt: null, sizeLabel, inStock: true });
 const refill = { productId: 'p-r', slug: 'refill', name: 'Refill Nước rửa chén Fuwa3e 10L', thumbnail: 'can.png', variationId: 'v-r', price: 890_000, compareAt: null, sizeLabel: '10L', inStock: true, tubu: true };
 
 describe('góp ý người thử 29/12', () => {
-  it('hàng gọn Refill: tên gói kèm dung tích, số tiết kiệm so đúng cỡ chai, ảnh gói', () => {
-    const [row] = refillLandingRows({ enabled: true, pairs: [{ bottle: bottle('a', '500ml', 68_000), refill, savingPct: 34 }, { bottle: bottle('b', '3,8L', 385_000), refill, savingPct: 12 }] });
-    expect(refillLandingCompactLine(row!)).toEqual({
-      title: 'Refill Nước rửa chén Fuwa3e 10L',
-      saving: 'Rẻ hơn 470.000đ (~34%) so với chai 500ml cùng lượng',
-      caption: 'Thay cho chai 500ml, 3,8L',
-      thumbnail: 'can.png',
-    });
+  const pairOf = (id: string, size: string, price: number, inStock = true) => ({ bottle: { ...bottle(id, size, price), inStock }, refill, savingPct: null });
+
+  it('hàng gọn Refill: một câu ngắn so với cỡ chai lớn nhất đang bán, ảnh gói, câu đầu trang cùng số', () => {
+    const rows = refillLandingRows({ enabled: true, pairs: [pairOf('a', '500ml', 68_000), pairOf('b', '3,8L', 385_000), pairOf('c', '5L', 400_000, false)] });
+    expect(refillLandingCompactLine(rows[0]!)).toEqual({ title: 'Refill Nước rửa chén Fuwa3e 10L', saving: 'Rẻ hơn 12% so với chai 3,8L', thumbnail: 'can.png' });
+    expect(refillLandingIntro(rows, true)).toContain('tới 12%');
+    expect(refillLandingIntro(rows)).toContain('tới 34%');
   });
 
-  it('hàng gọn Refill: hai chai cùng cỡ chỉ nói cỡ một lần, tên gói đã ghi lượng thì không nối thêm', () => {
-    const pack = { ...refill, name: 'Refill Nước rửa chén Fuwa3e 10 lít' };
-    const [row] = refillLandingRows({ enabled: true, pairs: [{ bottle: bottle('a', '500ml', 68_000), refill: pack, savingPct: 34 }, { bottle: bottle('b', '500ml', 70_000), refill: pack, savingPct: 30 }] });
-    expect(refillLandingCompactLine(row!)).toMatchObject({ title: 'Refill Nước rửa chén Fuwa3e 10 lít', caption: 'Thay cho chai 500ml' });
+  it('hàng gọn Refill: cỡ lớn nhất không rẻ hơn thì ẩn câu, không lấy chai nhỏ thay', () => {
+    const rows = refillLandingRows({ enabled: true, pairs: [pairOf('a', '500ml', 68_000), pairOf('c', '5L', 400_000)] });
+    expect(refillLandingCompactLine(rows[0]!).saving).toBeNull();
+    expect(refillLandingIntro(rows, true)).not.toContain('tới');
   });
 
   it('thông báo đơn: tin hết hạn thanh toán, hoàn hàng, thiếu tiền vẫn mở chi tiết để đọc nội dung', () => {

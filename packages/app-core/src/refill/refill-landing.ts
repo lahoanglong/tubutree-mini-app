@@ -1,4 +1,4 @@
-import { vnd } from '../commerce/money';
+import { parseNetAmount } from '../commerce/unit-price';
 import { fillTemplate } from '../copy-template';
 import type { HttpClient } from '../http';
 import type { RefillOfferDTO } from './refill-api';
@@ -54,8 +54,7 @@ export const REFILL_LANDING_COPY = {
   introUpTo: 'Đã có chai? Túi, can Refill rẻ hơn mua chai mới cùng lượng tới {pct}% và bớt một vỏ nhựa.',
   metaDescription: 'Túi và can Refill cho chai nước giặt, nước rửa chén, sữa tắm bạn đang dùng: rẻ hơn mua chai mới cùng lượng, thêm vào giỏ một chạm.',
   forBottle: 'Thay cho {name}',
-  bottleOfSize: 'chai {sizes}',
-  saveVsBottle: 'Rẻ hơn {amount} (~{pct}%) so với {bottle} cùng lượng',
+  saveVsBottle: 'Rẻ hơn {pct}% so với chai {size}',
   listLabel: 'Danh sách gói Refill, {n} gói',
   empty: 'Chưa có gói Refill nào đang mở bán',
   entrySub: 'Túi, can Refill rẻ hơn mua chai mới',
@@ -64,7 +63,7 @@ export const REFILL_LANDING_COPY = {
   faqWhatQ: 'Refill là gì?',
   faqWhatA: 'Refill là túi hoặc can chứa cùng sản phẩm với chai bạn đang dùng. Bạn rót lại vào chai cũ thay vì mua chai mới.',
   faqSaveQ: 'Mua Refill tiết kiệm được bao nhiêu?',
-  faqSaveA: 'Mỗi gói ghi số tiền và phần trăm rẻ hơn so với mua chai cùng lượng, theo giá đang bán. Giá cuối do giỏ hàng tính lại khi bạn đặt.',
+  faqSaveA: 'Mỗi gói ghi mức rẻ hơn so với mua chai cùng lượng, theo giá đang bán. Giá cuối do giỏ hàng tính lại khi bạn đặt.',
   faqBottleQ: 'Chưa có chai thì sao?',
   faqBottleA: 'Bạn mua chai trước, lần sau rót lại bằng Refill. Mỗi gói ghi rõ chai nó thay.',
   cartEdu: 'Đã có chai sẵn? Xem gói Refill tiết kiệm',
@@ -80,7 +79,6 @@ export const REFILL_LANDING_COPY_MAX: Record<RefillLandingCopyKey, number | null
   introUpTo: null,
   metaDescription: 160,
   forBottle: null,
-  bottleOfSize: null,
   saveVsBottle: null,
   listLabel: 36,
   empty: 40,
@@ -116,6 +114,22 @@ export interface RefillLandingRow {
   view: PdpRefillOfferView;
   /** Ảnh của gói Refill; hàng gọn dùng ảnh này để khách không tưởng mình mua chai nhỏ. */
   packThumbnail?: string;
+  /** Gói rẻ hơn bao nhiêu % so với cỡ chai lớn nhất đang bán; thiếu khi không đọc được cỡ hay gói không rẻ hơn cỡ đó. */
+  vsLargest?: { size: string; pct: number };
+}
+
+/** So với chai lớn nhất: so chai dùng thử thì phần trăm to quá mức, khách nghi. */
+function savingVsLargest(dto: RefillLandingDTO, variationId: string): { size: string; pct: number } | null {
+  let largest: { qty: number; pair: RefillLandingPairDTO } | null = null;
+  for (const pair of dto.pairs) {
+    if (!pair?.bottle?.inStock || !pair.bottle.sizeLabel || pair.refill?.variationId !== variationId) continue;
+    const measure = parseNetAmount(pair.bottle.name, '');
+    if (measure && (!largest || measure.qty > largest.qty)) largest = { qty: measure.qty, pair };
+  }
+  if (!largest) return null;
+  const { bottle, refill } = largest.pair;
+  const pct = pdpRefillOffer({ name: bottle.name, price: bottle.price }, refill)?.comparison?.savedPct;
+  return pct ? { size: bottle.sizeLabel!, pct } : null;
 }
 
 type PairRow = Omit<RefillLandingRow, 'bottles'>;
@@ -161,7 +175,8 @@ export function refillLandingRows(dto: RefillLandingDTO | null | undefined): Ref
     }
     const own = [row.bottle];
     byVariation.set(row.view.variationId, own);
-    rows.push({ ...row, bottles: own });
+    const vsLargest = savingVsLargest(dto!, row.view.variationId);
+    rows.push({ ...row, bottles: own, ...(vsLargest ? { vsLargest } : {}) });
   }
   return rows;
 }
@@ -171,41 +186,28 @@ export function refillLandingBottleCaption(row: RefillLandingRow): string {
   return refillLandingCopy('forBottle', { name: row.bottles.map((b) => b.name).join(', ') });
 }
 
-/**
- * Hàng gọn: tên gói kèm dung tích, số rẻ hơn so với đúng cỡ chai đầu (số trên thẻ tính theo chai đó), các chai được thay và ảnh gói.
- * Thiếu cỡ chai thì gọi bằng tên chai.
- */
-export function refillLandingCompactLine(row: RefillLandingRow): { title: string; saving: string | null; caption: string; thumbnail: string | null } {
-  const sizes = row.bottles.map((b) => b.sizeLabel).filter((s): s is string => !!s);
-  const sized = sizes.length === row.bottles.length;
-  const { comparison, name } = row.view;
+/** Hàng gọn: tên gói, một câu rẻ hơn so với cỡ chai lớn nhất đang bán, ảnh gói. */
+export function refillLandingCompactLine(row: RefillLandingRow): { title: string; saving: string | null; thumbnail: string | null } {
   return {
-    title: name,
-    saving: comparison
-      ? refillLandingCopy('saveVsBottle', {
-          amount: vnd(comparison.savedVnd),
-          pct: comparison.savedPct,
-          bottle: row.bottle.sizeLabel ? refillLandingCopy('bottleOfSize', { sizes: row.bottle.sizeLabel }) : row.bottle.name,
-        })
-      : null,
-    caption: sized ? refillLandingCopy('forBottle', { name: refillLandingCopy('bottleOfSize', { sizes: [...new Set(sizes)].join(', ') }) }) : refillLandingBottleCaption(row),
+    title: row.view.name,
+    saving: row.vsLargest ? refillLandingCopy('saveVsBottle', row.vsLargest) : null,
     thumbnail: row.packThumbnail ?? row.thumbnail,
   };
 }
 
-/** Mức rẻ hơn cao nhất trên các thẻ đang hiện (cùng số khách đọc trên thẻ); null khi không thẻ nào so được. */
-export function refillLandingBestPct(rows: readonly RefillLandingRow[]): number | null {
+/** Mức rẻ hơn cao nhất trên các thẻ đang hiện (cùng số khách đọc trên thẻ; hàng gọn và thẻ đầy đủ tính khác nhau); null khi không thẻ nào so được. */
+export function refillLandingBestPct(rows: readonly RefillLandingRow[], compact = false): number | null {
   let best: number | null = null;
   for (const r of rows) {
-    const pct = r.view.comparison?.savedPct;
+    const pct = compact ? r.vsLargest?.pct : r.view.comparison?.savedPct;
     if (typeof pct === 'number' && (best === null || pct > best)) best = pct;
   }
   return best;
 }
 
 /** Câu mở đầu: nêu "tới X%" chỉ khi có thẻ so được. */
-export function refillLandingIntro(rows: readonly RefillLandingRow[]): string {
-  const pct = refillLandingBestPct(rows);
+export function refillLandingIntro(rows: readonly RefillLandingRow[], compact = false): string {
+  const pct = refillLandingBestPct(rows, compact);
   return pct === null ? refillLandingCopy('intro') : refillLandingCopy('introUpTo', { pct });
 }
 

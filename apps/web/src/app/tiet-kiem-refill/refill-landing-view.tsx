@@ -42,7 +42,7 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
 
   return (
     <>
-      <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows) : undefined} backHref="/san-pham" />
+      <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows, compact) : undefined} backHref="/san-pham" />
       <RefillNextDelivery landing={q.data} />
       <RepurchaseDueCard surface="refill_landing" />
       <div style={{ marginTop: 'var(--space-stack-md)' }}>
@@ -75,7 +75,7 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
                     view={row.view}
                     surface="landing"
                     thumbnail={line ? line.thumbnail : row.thumbnail}
-                    compactLine={line ? { title: line.title, saving: line.saving, bottle: line.caption, price: formatVnd(row.view.price) } : undefined}
+                    compactLine={line ? { title: line.title, saving: line.saving, price: formatVnd(row.view.price) } : undefined}
                     busy={busy === row.view.variationId}
                     blocked={busy !== null && busy !== row.view.variationId}
                     onAdd={(v) => refill.add(v, addButtonOf(i))}

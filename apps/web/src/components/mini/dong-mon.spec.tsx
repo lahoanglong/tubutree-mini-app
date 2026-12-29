@@ -35,12 +35,12 @@ describe('một kiểu dòng món (web)', () => {
 
   it('thẻ Refill có ảnh: tên chiếm hết bề ngang, nút cùng hàng giá', () => {
     const offer = { slug: 'tui', productId: 'r', variationId: 'v', name: 'Túi Refill', price: 200000, title: 'Chọn túi', meta: '200.000đ', addAria: '+ Thêm Túi', comparison: null };
-    const c = mount(<PdpRefillOffer view={offer} surface="landing" busy={false} onAdd={() => {}} thumbnail="chai.jpg" compactLine={{ title: 'Refill Nước rửa chén', saving: null, bottle: 'Thay cho Nước rửa chén', price: '200.000đ' }} />).container;
+    const c = mount(<PdpRefillOffer view={offer} surface="landing" busy={false} onAdd={() => {}} thumbnail="chai.jpg" compactLine={{ title: 'Refill Nước rửa chén', saving: 'Rẻ hơn 12% so với chai 3,8L', price: '200.000đ' }} />).container;
     expect(c.querySelector('img')).not.toBeNull();
     const foot = c.querySelector('.tubu-refill-offer-foot')!;
     expect(foot.querySelector('[data-testid="pdp-refill-add"]')).not.toBeNull();
     expect(foot.querySelector('[data-testid="pdp-refill-line-price"]')).not.toBeNull();
-    expect(foot.querySelector('[data-testid="pdp-refill-line-bottle"]')).toBeNull();
+    expect(foot.querySelector('[data-testid="pdp-refill-line-saving"]')).not.toBeNull();
   });
 
   it('combo itemRows: mỗi món có ảnh, tên 2 dòng, giá; cả khi không giảm; chạm món gọi onItemOpen', () => {

@@ -1233,6 +1233,10 @@
 .tubu-refill-offer-foot .tubu-refill-offer-add:only-child { margin-left: auto; }
 .tubu-refill-offer-price { white-space: nowrap; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-variant-numeric: tabular-nums; }
 .tubu-refill-offer-add.zaui-btn { flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 var(--space-inline-md); }
+/* Hàng gọn: nhường bề ngang cho câu "Rẻ hơn …" nằm một dòng ở 375px, để thẻ không cao thêm. */
+.tubu-refill-offer-card--line { gap: var(--space-inline-sm); padding-inline: var(--space-inline-sm); }
+.tubu-refill-offer-card--line .tubu-refill-offer-foot { gap: var(--space-stack-xs); }
+.tubu-refill-offer-card--line .tubu-refill-offer-add.zaui-btn { padding: 0 var(--space-inline-sm); }
 
 /* ── Nhắc mã sắp mở khoá dưới thanh Miễn phí giao hàng (W44B, CartVoucherHintStrip): chữ + thanh (+ nút "Mua thêm" 44px). Nút `.tubu-vhint-cta` cũng dùng cho "Áp dụng" ở hàng mã chân dính. ── */
 .tubu-vhint { display: flex; flex-direction: column; gap: var(--space-stack-sm); margin-bottom: var(--p-space-3); }

@@ -100,7 +100,7 @@ export default function RefillDealsPage() {
 
   return (
     <Page className="page" style={PAGE_STYLE}>
-      <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows) : undefined} />
+      <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows, compact) : undefined} />
       <div style={BODY}>
         <RefillNextDelivery landing={q.data} />
         <SilentBoundary>
@@ -144,7 +144,7 @@ export default function RefillDealsPage() {
                       view={row.view}
                       surface="landing"
                       thumbnail={line ? line.thumbnail : row.thumbnail}
-                      compactLine={line ? { title: line.title, saving: line.saving, bottle: line.caption, price: formatVnd(row.view.price) } : undefined}
+                      compactLine={line ? { title: line.title, saving: line.saving, price: formatVnd(row.view.price) } : undefined}
                       busy={busy === row.view.variationId}
                       blocked={busy !== null && busy !== row.view.variationId}
                       onAdd={(v) => void refill.add(v, addButtonOf(i))}
