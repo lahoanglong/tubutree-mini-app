@@ -34,9 +34,13 @@ test('PR nháp của nhánh lẻ: chỉ kiểm nhanh, dù đổi tệp nào', ()
   }
 });
 
-test('nhánh release và nhãn full chạy đủ, kể cả còn nháp và chỉ đổi web', () => {
-  assertFull(makePlan(pr({ branch: 'feat/tubu-release-26-12-a', draft: true })));
-  assertFull(makePlan(pr({ branch: 'Release/x', draft: true })));
+test('nhánh release không nhãn full chỉ kiểm nhanh, kể cả hết nháp', () => {
+  for (const branch of ['release/tubu-29-12-w', 'Release/x', 'feat/tubu-release-26-12-a'])
+    for (const draft of [true, false]) assert.equal(makePlan(pr({ branch, draft })).mode, 'quick', `${branch} ${draft}`);
+  assertFull(makePlan(pr({ branch: 'release/x', draft: true, labels: ['full'] })));
+});
+
+test('nhãn full chạy đủ, kể cả còn nháp và chỉ đổi web', () => {
   assertFull(makePlan(pr({ labels: ['bug', 'full'], draft: true })));
   assertFull(makePlan(pr({ labels: ['Full'] })));
   assert.equal(makePlan(pr({ labels: ['bug'], draft: true })).mode, 'quick');
@@ -68,7 +72,7 @@ test('hết nháp, cả web và Mini: đủ e2e, không race', () => {
   assert.equal(p.jobs.race, false);
 });
 
-test('hết nháp, đụng API, packages, prisma hoặc đường dẫn lạ: chạy đủ', () => {
+test('hết nháp, đụng API, packages, prisma hoặc đường dẫn lạ mà chưa gắn nhãn full: chỉ kiểm nhanh', () => {
   for (const file of [
     'apps/api/src/main.ts',
     'apps/api/prisma/schema.prisma',
@@ -82,12 +86,12 @@ test('hết nháp, đụng API, packages, prisma hoặc đường dẫn lạ: ch
     'apps/webhook.ts',
     'tệp lạ.txt',
   ])
-    assertFull(makePlan(pr({ files: [WEB, file] })), file);
+    assert.equal(makePlan(pr({ files: [WEB, file] })).mode, 'quick', file);
 });
 
-test('không đọc được tệp đổi, danh sách rỗng, sự kiện khác: chạy đủ', () => {
-  assertFull(makePlan(pr({ files: null })));
-  assertFull(makePlan(pr({ files: [] })));
+test('PR không đọc được tệp đổi: chỉ kiểm nhanh; sự kiện khác PR: chạy đủ', () => {
+  assert.equal(makePlan(pr({ files: null })).mode, 'quick');
+  assert.equal(makePlan(pr({ files: [] })).mode, 'quick');
   for (const event of ['push', 'schedule', 'workflow_dispatch', 'su_kien_la']) assertFull(makePlan({ event }), event);
 });
 
@@ -173,7 +177,7 @@ test('lệnh ke-hoach đọc commit gộp thật: tệp dời từ API sang web 
     write('apps/api/a.ts', 'nội dung đủ dài để git coi là dời tệp\n'.repeat(20));
     git('add', '.');
     git('commit', '-qm', 'gốc');
-    assertFull(run(), 'commit gốc không có cha thì không so được');
+    assert.equal(run().mode, 'quick', 'commit gốc không có cha thì không so được');
 
     write('apps/web/ảnh bìa.ts', '1');
     git('add', '.');
@@ -183,7 +187,7 @@ test('lệnh ke-hoach đọc commit gộp thật: tệp dời từ API sang web 
     fs.renameSync(path.join(dir, 'apps/api/a.ts'), path.join(dir, 'apps/web/a.ts'));
     git('add', '-A');
     git('commit', '-qm', 'dời');
-    assertFull(run(), 'dời khỏi apps/api');
+    assert.equal(run().mode, 'quick', 'dời khỏi apps/api');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
