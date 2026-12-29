@@ -46,7 +46,16 @@ case "$1" in
 esac
 exit 0
 STUB
-chmod +x "$WORK/docker"
+cat > "$WORK/timeout" <<'STUB'
+#!/usr/bin/env bash
+# macOS không có timeout. TIMEOUT_HIT=1: lệnh con quá giờ.
+echo "timeout $*" >> "$CALLS"
+if [ "${TIMEOUT_HIT:-}" = 1 ]; then exit 124; fi
+if [ "$1" = -k ]; then shift 2; fi
+shift
+exec "$@"
+STUB
+chmod +x "$WORK/docker" "$WORK/timeout"
 
 T0=1800000000
 # setup <tên-kịch-bản>: tạo thư mục riêng, repo git rỗng, tệp trạng thái rỗng. Đặt biến D (thư mục) cho các bước sau.
@@ -271,7 +280,7 @@ check "thoát 0" "$RC" 0
 check "đúng một lệnh dọn cache" "$CACHE" "$CACHE_CMD"
 contains "báo dung lượng đã dọn" "$OUT" "9.7GB"
 check "dọn cache sau lệnh rmi cuối" "$(grep -E '^docker (rmi|builder) ' "$D/calls.log" | tail -1)" "$CACHE_CMD"
-check "không có lệnh xoá nào khác" "$(grep -E ' (prune|rm|down|stop|kill|restart)( |$)' "$D/calls.log")" "$CACHE_CMD"
+check "không có lệnh xoá nào khác" "$(grep -E '^docker (.* )?(prune|rm|down|stop|kill|restart)( |$)' "$D/calls.log")" "$CACHE_CMD"
 
 echo "--- 13. không có ảnh nào phải gỡ thì vẫn dọn cache (lần lên bản nào cũng qua đây)"
 setup s13a; add_fixed; run_prune --apply
@@ -287,6 +296,11 @@ check "thoát 0" "$RC" 0
 contains "báo lỗi" "$OUT" "KHÔNG dọn được cache build"
 contains "kèm lý do" "$OUT" "unknown flag: --max-used-space"
 check "vẫn gỡ đúng 3 cặp cũ" "$RMI" "$OLD"
+
+standard s14b; PRUNE_ENV="TIMEOUT_HIT=1" run_prune --apply
+check "quá giờ: thoát 0" "$RC" 0
+contains "quá giờ: nói rõ là quá giờ" "$OUT" "Dọn cache build quá 5 phút"
+contains "có hạn giờ, kèm hạn buộc dừng" "$(cat "$D/calls.log")" "timeout -k 10 300 $CACHE_CMD"
 
 echo "--- 15. BUILD_CACHE_MAX đổi trần; giá trị sai thoát 2 (0 nghĩa là không có trần: BuildKit xoá sạch cache)"
 standard s15; PRUNE_ENV="BUILD_CACHE_MAX=6500MB" run_prune --apply

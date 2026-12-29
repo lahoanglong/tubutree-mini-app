@@ -221,7 +221,7 @@ down -v`) + xoá 2 file vhost Apache + xoá `/opt/tubutree`.
 
 ### Dọn cache build trong cùng script
 
-Sau phần thẻ `:prev-*`, script dọn cache build của Docker xuống dưới `BUILD_CACHE_MAX` (mặc định `5GB`, số nguyên kèm `MB` hoặc `GB`) bằng `docker builder prune --force --max-used-space`. Không cờ `--apply` thì chỉ in dung lượng đang dùng. Không đụng image, volume, container; lỗi hoặc quá 5 phút thì báo rồi đi tiếp, không chặn lên bản. Trần không tính phần cache dùng chung với image, nên `docker system df` hiện cao hơn trần. Đo 30/12/2026 trước khi có bước này: cache 20,24GB, đĩa trống 8,8G. Build chậm đi rõ rệt thì nâng trần bằng `BUILD_CACHE_MAX`.
+Sau phần thẻ `:prev-*`, script dọn cache build của Docker xuống dưới `BUILD_CACHE_MAX` (mặc định `5GB`, số nguyên kèm `MB` hoặc `GB`) bằng `docker builder prune --force --max-used-space`. Không cờ `--apply` thì chỉ in dung lượng đang dùng. Không đụng image, volume, container; lỗi hoặc quá 5 phút thì báo rồi đi tiếp, không chặn lên bản. Trần không tính phần cache dùng chung với image, nên `docker system df` hiện cao hơn trần. Đo 30/12/2026 trước khi có bước này: cache 20,24GB, đĩa trống 8,8G. Mỗi lần build lại thêm vài GB cache, nên sau khi lên bản số đo cao hơn lúc vừa dọn. Build chậm đi rõ rệt thì nâng trần cho lần đó ở phía máy chủ: `ssh ... 'BUILD_CACHE_MAX=8GB bash -s' -- <SHA> < dep1-prepare.sh` (đặt biến trên máy cá nhân không có tác dụng).
 
 ## Cutover apex tubutree.com (chuẩn bị xong, CHƯA chạy)
 

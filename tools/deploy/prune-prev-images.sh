@@ -19,7 +19,7 @@
 # image, hoặc thẻ dán nhầm sau rollback) chỉ tính MỘT bản, để "giữ 3 bản" luôn là 3 image khác nhau. Thẻ phụ của bản được giữ ở lại (không tốn đĩa).
 # `docker rmi <repo>:<thẻ>` chỉ gỡ thẻ khi image còn thẻ khác; gỡ thẻ cuối thì xoá image, và Docker từ chối nếu có container đang dùng.
 #
-# Cache build: `docker builder prune --max-used-space` (Docker 29 bỏ tên cũ --keep-storage) xoá mục ít dùng nhất trước tới khi dưới trần.
+# Cache build: `docker builder prune --max-used-space` (cờ cũ --keep-storage đã lỗi thời) xoá mục ít dùng nhất trước tới khi dưới trần.
 # KHÔNG thêm --all: thiếu cờ đó BuildKit bỏ qua phần cache dùng chung với image, thứ có xoá cũng không trả lại đĩa.
 # Trần không tính phần dùng chung đó (đo 30/12/2026: 2,9GB), nên `docker system df` hiện cao hơn trần; vì vậy 5GB chứ không phải 8GB.
 set -euo pipefail
@@ -64,17 +64,20 @@ fi
 
 # Dọn cache build. Lỗi chỉ báo, không làm script thoát khác 0. Có hạn giờ vì dep1 đứng chờ script này trước khi build.
 prune_build_cache() {
-  local out limit=""
+  local out rc=0 limit=""
   echo "Cache build: giữ tối đa $CACHE_MAX (không tính phần dùng chung với image)"
   if [ "$APPLY" != 1 ]; then
     { docker system df 2>/dev/null || true; } | { grep '^Build Cache' || true; } | sed 's/^/  đang dùng: /'
     echo "  sẽ dọn phần vượt trần (chạy lại với --apply)"
     return 0
   fi
-  if command -v timeout >/dev/null 2>&1; then limit="timeout 300"; fi
-  # shellcheck disable=SC2086 # tách từ có chủ ý: limit rỗng hoặc "timeout 300"
-  if out="$($limit docker builder prune --force --max-used-space "$CACHE_MAX" 2>&1 </dev/null)"; then
+  if command -v timeout >/dev/null 2>&1; then limit="timeout -k 10 300"; fi
+  # shellcheck disable=SC2086 # tách từ có chủ ý: limit rỗng hoặc "timeout -k 10 300"
+  out="$($limit docker builder prune --force --max-used-space "$CACHE_MAX" 2>&1 </dev/null)" || rc=$?
+  if [ "$rc" = 0 ]; then
     echo "  đã dọn: $(tail -n 1 <<<"$out")"
+  elif [ "$rc" = 124 ] || [ "$rc" = 137 ]; then
+    echo "  Dọn cache build quá 5 phút, dừng giữa chừng (có thể đã dọn một phần, lần sau dọn tiếp)" >&2
   else
     echo "  KHÔNG dọn được cache build (bỏ qua): $(tail -n 3 <<<"$out")" >&2
   fi
