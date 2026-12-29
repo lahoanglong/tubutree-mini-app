@@ -3,7 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { OrderStatusService, InvalidOrderTransitionError } from './order-status.service';
 import { UnpaidPrepaidTransitionError } from './order-transition';
 import { OrderReversalService } from './order-reversal.service';
-import { pendingPaymentCancelOpts } from './pending-payment-cancel';
+import { pendingPaymentCancelOpts, unconfirmedCodCancelOpts } from './pending-payment-cancel';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
@@ -95,6 +95,7 @@ describe('OrderStatusService', () => {
   it.each([
     ['nhân viên chọn lý do', { actorType: 'ADMIN' as const, cancelReasonCode: 'OUT_OF_STOCK' as const }, 'OUT_OF_STOCK'],
     ['tự huỷ quá hạn', pendingPaymentCancelOpts('quá hạn'), 'PAYMENT_TIMEOUT'],
+    ['khách không xác nhận COD trong Zalo', unconfirmedCodCancelOpts(false), 'ZALO_COD_UNCONFIRMED'],
     ['gian hàng huỷ', { actorType: 'MERCHANT' as const }, 'SELLER'],
     ['không rõ (lệnh MSS)', { actorType: 'ADMIN' as const }, null],
   ])('dòng lịch sử huỷ ghi mã lý do: %s', async (_ten, opts, reasonCode) => {
