@@ -17,7 +17,7 @@ interface QuantitySelectorProps {
   onChange: (n: number) => void;
   /** Cho gõ số trực tiếp vào ô giữa (bàn phím số) thay vì chỉ bấm − và +. */
   editable?: boolean;
-  /** Nút cộng nhanh (+5, +10...) đặt dưới bộ đếm; cộng dồn rồi kẹp vào max. */
+  /** Nút cộng nhanh (+5, +10...) đứng cạnh bộ đếm, hẹp thì xuống hàng; cộng dồn rồi kẹp vào max. */
   quickSteps?: readonly number[];
   /** Khoá cả − lẫn + (dòng hết hàng): nút vẫn là phần tử đọc được, chỉ không đổi số. */
   disabled?: boolean;

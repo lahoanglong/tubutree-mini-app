@@ -87,10 +87,10 @@ function EventMeta({ event, rewardPrefix }: { event: CommunityEvent; rewardPrefi
   );
 }
 
-function Cover({ url }: { url: string | null }) {
+function Cover({ url, height = 'max-h-44' }: { url: string | null; height?: string }) {
   const src = safeMediaUrl(url);
   // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} alt="" loading="lazy" className="block aspect-[2/1] max-h-44 w-full object-cover" onError={hideBrokenImage} /> : null;
+  return src ? <img src={src} alt="" loading="lazy" className={`block aspect-[2/1] w-full object-cover ${height}`} onError={hideBrokenImage} /> : null;
 }
 
 function EventsList({ eventsQ, onSelect }: { eventsQ: UseQueryResult<CommunityEvent[]>; onSelect: (e: CommunityEvent) => void }) {
@@ -98,7 +98,7 @@ function EventsList({ eventsQ, onSelect }: { eventsQ: UseQueryResult<CommunityEv
   if (eventsQ.isError && !eventsQ.data) return <ErrorState message={errorText(eventsQ.error)} onRetry={() => eventsQ.refetch()} />;
   if (!eventsQ.data || eventsQ.data.length === 0) return <EmptyState title="Chưa có sự kiện nào" actionHref="/cong-dong" actionLabel="Về Cộng đồng" />;
   return (
-    <div className={`grid gap-3 ${eventsQ.data.length > 1 ? 'md:grid-cols-2' : ''}`}>
+    <div className={`grid gap-3 ${eventsQ.data.length > 1 ? 'md:grid-cols-2' : 'md:max-w-3xl'}`}>
       {eventsQ.data.map((event) => (
         <button
           key={event.id}
@@ -106,7 +106,7 @@ function EventsList({ eventsQ, onSelect }: { eventsQ: UseQueryResult<CommunityEv
           onClick={() => onSelect(event)}
           className={`${miniCard} block min-h-11 w-full overflow-hidden text-left transition active:scale-[0.99]`}
         >
-          <Cover url={event.coverUrl} />
+          <Cover url={event.coverUrl} height={eventsQ.data.length > 1 ? undefined : 'max-h-44 md:max-h-60'} />
           <span className="block p-3">
             <span className="block text-base font-semibold text-stone-900">{event.title}</span>
             {event.description && (

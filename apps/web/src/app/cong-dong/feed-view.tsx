@@ -46,7 +46,7 @@ function Chip({ selected, onClick, icon: Icon, label, children, pressed = true, 
       className={`tubu-hit-44 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium ${
         selected
           ? soft
-            ? 'border-[var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] text-[var(--color-action-secondary-fg)]'
+            ? 'border-[var(--color-border-selected)] bg-[var(--color-action-secondary-bg)] text-[var(--color-action-secondary-fg)]'
             : 'border-forest-600 bg-forest-600 text-stone-0'
           : 'border-stone-450 bg-stone-0 text-stone-800 hover:bg-stone-50 max-md:border-transparent max-md:bg-stone-100 max-md:text-stone-600'
       }`}
