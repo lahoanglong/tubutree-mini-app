@@ -8,6 +8,7 @@ import { isRootPath, useSmartNavigate } from '../../lib/smart-nav';
 import { useRecycleOpenRequests } from '../../hooks/use-recycle-open-requests';
 import { useEngagementDots } from '../../hooks/use-engagement-dots';
 import { useAuthStore } from '../../store/auth';
+import { SUBSCRIPTIONS_IN_MINIAPP } from '../../utils/features';
 import { haptic } from '../../utils/haptic';
 import { Icon } from '../ui/icon';
 import { PILLAR_ICONS, SHORTCUT_ICONS, SHORTCUT_ROUTES } from './shortcut-visuals';
@@ -47,6 +48,7 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
     wastePausedWithOpenRequests: wastePaused && recycleOpenRequests,
     subscribeDiscountPct: cfg.isLoaded ? cfg.subscribeDiscountPct : null,
     flashLive,
+    subscriptionReady: SUBSCRIPTIONS_IN_MINIAPP,
     gardenDot,
   });
 

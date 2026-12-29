@@ -138,6 +138,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261216120000_q_t67_seasonal_event_wheel',
   // Bảng partner_order_pushes mới (trạng thái bền đẩy/huỷ đơn Chợ Deli sang ERP; cờ tắt), không khoá ngoại, không đụng orders; image cũ không đọc, không ghi; lock_timeout 5s.
   '20261217200000_partner_order_pushes',
+  // COD qua Checkout SDK Zalo: hai cột NULL mới trên payment_attempts và hai bảng mới rỗng (zalo_checkout_notifies, zalo_order_status_reports); image cũ không đọc, không ghi,
+  // lock_timeout 5s. Trước khi lùi image phải xử lý hết đơn COD còn PENDING_PAYMENT: image cũ coi là COD thường và đẩy sang kho (RUNBOOK nộp Zalo, mục 7).
+  '20261223200000_zalo_checkout_cod',
   // Một câu CREATE INDEX CONCURRENTLY IF NOT EXISTS trên orders(guestPhone) cho cầu MSS đọc đơn; không khoá ghi, image cũ không dùng chỉ mục.
   '20261217203000_orders_guest_phone_index',
   // Thêm cột ackedAt (nullable) vào partner_order_pushes cho nút "đã kiểm tay"; image cũ không đọc/ghi bảng này.
@@ -247,6 +250,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261229050000_ops_orders_no_waybill_template',
   // Bảng mới rỗng staff_order_zalo_notices, không khoá ngoại, và hai khoá cấu hình `mss.staff_order_zalo_*` (cờ tắt, người nhận trống); image cũ không đọc, không ghi.
   '20261229120000_staff_order_zalo_notices',
+  // Hai câu UPDATE, mỗi câu tối đa một dòng notification_templates theo code (khoá duy nhất), chỉ khi còn đúng chữ mặc định cũ; không đổi cấu trúc.
+  // Image cũ đọc cùng cột, cùng biến mẫu nên vẫn gửi đúng (chữ mới).
+  '20261224150000_payment_templates_neutral_copy',
   // Chỉ INSERT mẫu tin nội bộ OPS_ORDER_CANCELLED_BY_CUSTOMER, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
   '20261229160000_ops_order_cancelled_by_customer_template',
 ];

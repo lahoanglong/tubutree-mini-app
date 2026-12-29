@@ -1425,6 +1425,8 @@ Kỳ vọng: `api=healthy`, log có "No pending migrations to apply" và không 
 
 Bản đợt 29/10 trở đi: đọc mục 1.13 trước (quay image tách tài khoản khách vãng lai và làm Mini App bản mới lỗi đếm đơn).
 
+**Quay từ bản có migration `20261223200000_zalo_checkout_cod` xuống bản chưa có:** làm xong mục 7 của `docs/zalo-pro-submission/RUNBOOK.md` trước (bỏ trống khoá Checkout, tạo lại API, xử lý hết đơn COD chờ xác nhận). Bỏ qua thì API cũ đẩy đơn khách chưa xác nhận sang kho.
+
 **Cảnh báo quay image xuống dưới bản w402b (job ZNS không còn mang số điện thoại).** Từ bản w402b, job `zns-send` ở hàng `notifications` chỉ có `notificationLogId`, `templateId`, `templateData`; worker mới tra số hiện tại của khách từ log. Image cũ lấy số từ `job.phone` và không kiểm tra: gặp job mới (không có số) thì Zalo từ chối số rỗng bằng lỗi vĩnh viễn, log đóng `FAILED` và tin của khách MẤT. Job nằm trong Redis thật sự: tin giữ tới hết giờ yên tĩnh (mặc định 21 đến 8 giờ) và tin đang chờ thử lại. Người gửi (`dispatchZns`) và worker cùng chạy trong container `api`, nên không có cách "chỉ dừng xếp job mới" mà vẫn xả hàng: có hai đường.
 
 **Đường 1, xả hàng trước (khi chưa khẩn):** giữ API mới chạy cho tới khi ba lệnh dưới đều ra `0`. Ngoài giờ yên tĩnh hàng thường về 0 trong vài phút; trong giờ yên tĩnh tin mới còn nằm ở `delayed` tới sáng nên không về 0 được, khi đó dùng đường 2.
@@ -1562,7 +1564,7 @@ Web không có schema riêng: quay web một mình bằng `docker tag "${WEB_NAM
 
 ### 7.5 Lùi image khi cửa đã bật (mục 1.26), khách không bị ngắt
 
-Điều kiện như 7.2 (schema sau migrate phải tương thích với image cũ; đọc cả các cảnh báo ở 7.2). Web lùi trước, API sau, vì web mới không chạy được với API cũ:
+Điều kiện như 7.2 (schema sau migrate phải tương thích với image cũ; đọc cả các cảnh báo ở 7.2, nhất là đơn COD chờ xác nhận trong Zalo). Web lùi trước, API sau, vì web mới không chạy được với API cũ:
 
 ```bash
 . ./.rollback-images

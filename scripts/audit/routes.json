@@ -137,16 +137,6 @@
       "notes": "Reached from /cart; active_customer has 2 addresses + points + wallet + xu."
     },
     {
-      "pattern": "/bank-payment/:code",
-      "personas": [
-        "active_customer"
-      ],
-      "examples": [
-        "/bank-payment/TUBU2026092757778"
-      ],
-      "notes": "PENDING_PAYMENT bank-transfer order (VietQR)."
-    },
-    {
       "pattern": "/orders",
       "personas": [
         "new_customer",

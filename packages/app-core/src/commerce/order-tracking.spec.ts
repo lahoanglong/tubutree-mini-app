@@ -3,6 +3,7 @@ import {
   canCancelOrder,
   canPayOrder,
   deliveredBaseAt,
+  awaitsZaloCod,
   orderActionLabel,
   orderActionPlan,
   orderHeadline,
@@ -310,12 +311,37 @@ describe('điều kiện từng nút', () => {
     expect(canPayOrder({ ...base, paymentDeadline: null }, NOW)).toBe(true);
   });
 
+  it('canPayOrder trong Mini App (zaloCheckout): đơn COD chờ xác nhận có nút, đơn chuyển khoản đặt trên web thì không', () => {
+    const cod = order({ status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentDeadline: iso(HOUR) });
+    expect(canPayOrder(cod, NOW, true)).toBe(true);
+    expect(canPayOrder(cod, NOW)).toBe(false);
+    expect(canPayOrder({ ...cod, paymentDeadline: iso(-1) }, NOW, true)).toBe(false);
+    expect(canPayOrder({ ...cod, manualHandling: true }, NOW, true)).toBe(false);
+    expect(canPayOrder({ ...cod, status: 'CONFIRMED' }, NOW, true)).toBe(false);
+    expect(canPayOrder({ ...cod, paymentMethod: 'BANK_TRANSFER' }, NOW, true)).toBe(false);
+    expect(orderActionPlan(cod, { now: NOW, zaloCheckout: true }).primary).toBe('pay');
+    expect(orderActionPlan({ ...cod, paymentMethod: 'BANK_TRANSFER' }, { now: NOW, zaloCheckout: true }).primary).toBe('contact');
+    expect(awaitsZaloCod(cod)).toBe(true);
+    expect(awaitsZaloCod({ ...cod, status: 'CONFIRMED' })).toBe(false);
+    expect(awaitsZaloCod({ ...cod, paymentMethod: 'BANK_TRANSFER' })).toBe(false);
+  });
+
+  it('đơn COD chờ xác nhận: câu, hạn và bước kế nói "xác nhận", không nói "thanh toán"', () => {
+    const o = order({ status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentDeadline: '2026-11-05T11:30:00Z' });
+    const head = orderHeadline(o, { now: NOW, deadlineLeft: '6 giờ 30 phút', zaloCheckout: true });
+    expect(head.sentence).toBe('Đơn đang chờ bạn xác nhận trong Mini App.');
+    expect(head.milestone).toBe('Xác nhận trước 18:30 05/11, còn 6 giờ 30 phút.');
+    expect(head.next).toBe('Xác nhận xong, Tubu sẽ chuẩn bị hàng.');
+    expect(orderHeadline(o, { now: NOW, zaloCheckout: true }).milestone).toBe('Xác nhận trước 18:30 05/11.');
+    const late = orderHeadline({ ...o, paymentDeadline: iso(-HOUR) }, { now: NOW, zaloCheckout: true });
+    expect(late.sentence).toBe('Đơn đã quá hạn xác nhận và sắp tự huỷ.');
+  });
+
   it('canPayOrder: đơn ZALOPAY chỉ có nút Thanh toán khi Mini App đang mở thanh toán qua Zalo', () => {
     const z = order({ status: 'PENDING_PAYMENT', paymentMethod: 'ZALOPAY', paymentDeadline: iso(HOUR) });
     expect(canPayOrder(z, NOW)).toBe(false);
     expect(canPayOrder(z, NOW, true)).toBe(true);
     expect(canPayOrder({ ...z, paymentDeadline: iso(-1) }, NOW, true)).toBe(false);
-    expect(canPayOrder({ ...z, paymentMethod: 'COD' }, NOW, true)).toBe(false);
     expect(orderActionPlan(z, { now: NOW, zaloCheckout: true }).primary).toBe('pay');
     expect(orderActionPlan(z, { now: NOW }).primary).not.toBe('pay');
   });
@@ -390,6 +416,8 @@ describe('điều kiện từng nút', () => {
     expect(orderActionLabel('cancel')).toBe('Huỷ đơn');
     expect(orderActionLabel('return')).toBe('Yêu cầu đổi/trả');
     expect(orderActionLabel('return', { returnMore: true })).toBe('Trả thêm sản phẩm');
+    expect(orderActionLabel('pay', { codConfirm: true })).toBe('Xác nhận đặt hàng');
+    expect(orderActionLabel('cancel', { codConfirm: true })).toBe('Huỷ đơn');
   });
 });
 
