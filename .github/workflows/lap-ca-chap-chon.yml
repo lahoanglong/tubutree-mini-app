@@ -70,23 +70,14 @@ jobs:
     - name: CLS và thẻ Zalo, 20 lượt mỗi ca, không chạy lại
       run: >
         pnpm --filter @tubutree/e2e exec playwright test guest-cart-reminder.web bank-transfer-zalo-card.web
-        --grep "CLS cờ tắt|chunk thẻ lỗi tải"
+        --grep "CLS cờ tắt và cờ bật, (320|768)px|chunk thẻ lỗi tải"
         --project="Web Customer" --project="Web Customer Mobile"
-        --no-deps --workers=2 --retries=0 --repeat-each=20 --reporter=line,html
+        --no-deps --workers=3 --retries=0 --repeat-each=60 --reporter=line,html
       env:
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
         E2E_WEB_PROD: '1'
         E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
         PLAYWRIGHT_HTML_OPEN: never
-    - name: Ép chunk về chậm để lộ lỗi thẻ Zalo
-      if: ${{ !cancelled() }}
-      run: |
-        sed -i 's/const body = await res.text();/await new Promise((r) => setTimeout(r, 1500));\n      const body = await res.text();/' apps/e2e/tests/bank-transfer-zalo-card.web.spec.ts
-        pnpm --filter @tubutree/e2e exec playwright test bank-transfer-zalo-card.web --grep "chunk thẻ lỗi tải" --project="Web Customer Mobile" --no-deps --workers=2 --retries=0 --repeat-each=10 --reporter=line
-      env:
-        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
-        E2E_WEB_PROD: '1'
-        E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:

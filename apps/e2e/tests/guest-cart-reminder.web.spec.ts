@@ -201,6 +201,7 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
       const off = await measure(false);
       const on = await measure(true);
       console.log(`CLS ${size.width}px: cờ tắt ${off.cls.toFixed(4)} (dải ${off.height}px), cờ bật ${on.cls.toFixed(4)} (dải ${on.height}px)`);
+      if (off.cls > 0.001 || on.cls > 0.001) console.log(`SHIFT ${size.width}px\nTAT:\n${off.shifts}\nBAT:\n${on.shifts}`);
       if (SHOTS_DIR) {
         mkdirSync(SHOTS_DIR, { recursive: true });
         await page.screenshot({ path: `${SHOTS_DIR}/nhac-gio-${size.width}.png` });
