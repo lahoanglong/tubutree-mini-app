@@ -42,7 +42,10 @@ case "$*" in
   "inspect -f {{.State.Health.Status}} "*) case "$cuoi" in *-9) echo "\${FAKE_HEALTH:-healthy}";; *) echo "\${FAKE_CU_HONG:-healthy}";; esac;;
   "inspect -f {{.RestartCount}} "*) echo 0;;
   "exec cua"*" cat "*) cat "$S/web.conf";;
-  "exec cua"*" ps "*) printf 'nginx: worker process\\nnginx: worker process\\n';;
+  "exec cua"*" ps "*)
+    printf 'nginx: worker process\\nnginx: worker process\\n'
+    echo x >> "$S/lan-rut"
+    [ "$(grep -c x "$S/lan-rut")" -gt "\${FAKE_CON_CU:-0}" ] || echo 'nginx: worker process is shutting down';;
   "exec -u 0 cua"*" sh -c "*) eval "$(printf '%s' "$cuoi" | sed "s#/cua-dich/#$S/#g")";;
   "exec cua"*" nginx"*" -t") if [ -n "$FAKE_NGINX_BAD" ] && grep -q web-9 "$S/web.conf"; then echo 'nginx: [emerg] hỏng'; exit 1; fi;;
   "exec cua"*" -s reload") [ -n "$FAKE_NAP_HONG" ] || cp "$S/web.conf" "$S/web.nap";;
@@ -245,6 +248,14 @@ describe('tools/deploy/doi-ban.sh', () => {
   it('`sua web` chỉ sửa web, không vướng api đang hỏng; tên lạ thì từ chối', () => {
     expect(doiBan(['sua', 'web'], { dich: 'web-4' })).toMatchObject({ status: 0, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
     expect(doiBan(['sua', 'la'])).toMatchObject({ status: 2, calls: [] });
+  }, 30_000);
+
+  it('`sua` chờ tiến trình nginx cũ thoát rồi mới báo xong: nó còn gửi khách về container đã mất', () => {
+    const r = doiBan(['sua', 'web'], { dich: 'web-4', env: { FAKE_CON_CU: '1' } });
+    expect(r.status).toBe(0);
+    const hoi = r.calls.flatMap((c, i) => (c.includes(' ps -o args') ? [i] : []));
+    expect(hoi).toHaveLength(2);
+    expect(hoi[0]).toBeGreaterThan(at(r.calls, '-s reload'));
   }, 30_000);
 
   it('phía nhận đầu ra mất giữa chừng (SSH rớt): vẫn chạy tới cùng', () => {

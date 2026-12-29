@@ -866,7 +866,7 @@ Lệnh, chạy ở `/opt/tubutree`:
 | Bật cửa, một lần, giờ vắng | `bash tools/deploy/doi-ban.sh bat` | vài giây, script in số giây; hỏng thì tự quay về |
 | Thay API hoặc web | `bash tools/deploy/doi-ban.sh api`, `... web` | không |
 | Kiểm cửa có lành không, không đổi gì | `bash tools/deploy/doi-ban.sh kiem` | không |
-| Trỏ cửa về container đang chạy, sau `up -d` gõ tay hoặc sau một lượt bị ngắt | `bash tools/deploy/doi-ban.sh sua` | không |
+| Trỏ cửa về container đang chạy, sau `up -d` gõ tay hoặc sau một lượt bị ngắt | `bash tools/deploy/doi-ban.sh sua` | lệnh này không gây ngắt, nhưng nếu container cũ đã mất thì một phần khách còn thấy lỗi tới khi lệnh báo xong, tối đa 75 giây |
 | Bỏ cửa, về cách cũ (chạy lại được khi dở dang) | `bash tools/deploy/doi-ban.sh tat` | tới khi API và web mở cổng lại, khoảng 15 giây |
 
 - **RAM:** lúc thay một service cần thêm một container nữa. Script đòi 600 MB trống cho API, 450 MB cho web, 1.100 MB khi bật cửa; thiếu thì dừng với mã 3 trước khi làm gì. Mức xấu nhất theo `mem_limit` là 768 MB và 512 MB.
@@ -877,7 +877,7 @@ Lệnh, chạy ở `/opt/tubutree`:
 - **Ngay sau `bat` chạy `bash tools/deploy/doi-ban.sh api` một lần** (không ngắt): container api dựng lúc `.env` chưa đổi, để vậy thì Compose coi nó là lệch cấu hình, `tools/ops/set-smtp.sh` từ chối chạy.
 - **`bat` bị giết đúng vài giây trao cổng** (hết RAM, máy tắt; mất SSH thì không sao): hai cổng không ai nghe cho tới khi có người chạy `bash tools/deploy/doi-ban.sh sua`, không được thì `tat`. Mở sẵn một cửa sổ SSH thứ hai khi chạy `bat`.
 - **Tên container đổi số** (`tubutree-web-2`...) sau mỗi lần thay. Dùng `$DC ps -q web`, đừng gõ tên.
-- **`$DC up -d api` hoặc `web` gõ tay** (đổi `.env` chẳng hạn) vẫn dùng được, ngắt vài giây như trước, nhưng phải chạy `bash tools/deploy/doi-ban.sh sua` ngay sau đó: nếu đang có hai container thì Compose có thể xoá đúng cái cửa đang trỏ. Không muốn ngắt thì dùng `doi-ban.sh api` hoặc `web`, chúng cũng đọc `.env` mới.
+- **`$DC up -d api` hoặc `web` gõ tay** (đổi `.env` chẳng hạn) vẫn dùng được, ngắt vài giây như trước, nhưng phải chạy `bash tools/deploy/doi-ban.sh sua` ngay sau đó: nếu đang có hai container thì Compose có thể xoá đúng cái cửa đang trỏ, và một phần khách còn thấy lỗi tới khi `sua` báo xong (tối đa 75 giây). Không muốn ngắt thì dùng `doi-ban.sh api` hoặc `web`, chúng cũng đọc `.env` mới.
 - **Dữ liệu khi giữ API lúc migrate:** đơn khách đặt sau lúc backup sẽ mất nếu phải khôi phục backup (7.3), nên 7.3 phải dừng API trước và báo Chủ shop như thường lệ.
 - **Diễn tập trên máy không phải PROD:** `bash tools/deploy/dien-tap/dien-tap.sh` (Docker và Apache thật, api và web giả, có tải).
 
