@@ -12,7 +12,7 @@ export const DIA_CHI_DAI = 'Số 123/45/6 Ngõ 78 Đường Nguyễn Thị Minh 
 
 /**
  * Chữ và nút thò ra khỏi KHUNG chứa nó (thẻ, viền, nền), không chỉ khỏi màn hình: khung hẹp ở máy tính tràn mà trang vẫn không cuộn ngang.
- * Bỏ qua phần nằm trong khối tự cắt hay tự cuộn. Trả mỗi chỗ một dòng, kèm số px thò ra.
+ * Không thấy hai loại: chữ bị khối `overflow` cắt mất, và chữ trong thanh dính `position: fixed`. Trả mỗi chỗ một dòng, kèm số px thò ra.
  */
 export async function tranKhung(page: Page): Promise<string[]> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));

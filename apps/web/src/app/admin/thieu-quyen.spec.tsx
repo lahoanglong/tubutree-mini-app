@@ -14,6 +14,7 @@ import AdminPage from './page';
  * màn trống. Mục mới tự vào danh sách qua `TABS`; trang riêng mới chưa khai ở `PAGES` thì ca cuối đỏ.
  */
 const NOTICE_FIX = 'fix/tubu-admin-gop-y-nguoi-thu-29-12';
+const NO_NOTICE = /^expected '' to contain /;
 
 const auth = vi.hoisted(() => ({ role: 'STAFF' }));
 vi.mock('@/lib/auth-context', () => ({
@@ -57,7 +58,7 @@ describe('mục của /admin: mở link khi thiếu quyền', () => {
   it.each(DENIED.filter((d) => d.perms !== null))('?tab=$tab ($label), nhóm $perms', async ({ tab, label, perms }) => {
     const c = await open(AdminPage, `/admin?tab=${tab}`, perms!);
     expect(c.querySelector('nav[aria-label="Mục quản trị"]'), 'trang quản trị đã dựng').not.toBeNull();
-    await choBanSua(NOTICE_FIX, () => expect(notices(c).join(' ')).toContain(label));
+    await choBanSua(NOTICE_FIX, NO_NOTICE, () => expect(notices(c).join(' ')).toContain(label));
   });
 
   it('mục ai cũng mở được chỉ có Đổi rác', () => {
@@ -89,7 +90,7 @@ describe('trang riêng /admin/*: mở khi thiếu quyền', () => {
   it('nhóm KHO mở bảng "So với web" của trang kho', async () => {
     const c = await open((await import('./doi-soat-kho/page')).default, `/admin/doi-soat-kho?tab=${CATALOG_DIFF_TAB}`, ['KHO']);
     expect(c.querySelector('[data-stock-tabs]'), 'trang kho đã dựng').not.toBeNull();
-    await choBanSua(NOTICE_FIX, () => expect(notices(c).join(' ')).toContain('So với web'));
+    await choBanSua(NOTICE_FIX, NO_NOTICE, () => expect(notices(c).join(' ')).toContain('So với web'));
   });
 
   it('mọi trang riêng đều có trong danh sách trên', () => {

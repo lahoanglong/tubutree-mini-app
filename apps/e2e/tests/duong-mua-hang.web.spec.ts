@@ -30,6 +30,8 @@ async function fillAddress(page: Page, dangNhap: boolean): Promise<void> {
     await page.getByRole('option', { name: PHUONG.name }).click();
     await form.getByLabel('Số nhà, tên đường').fill('12 Lê Lợi');
   }
+  // Nút bấm được trước khi báo giá về, lúc đó nhãn chưa có tổng: chờ đủ số khách sẽ thấy rồi mới đặt.
+  await expect(placeButton(page)).toHaveText(/^Đặt hàng · [\d.]+đ$/, { timeout: 20_000 });
   await expect(placeButton(page)).toBeEnabled({ timeout: 20_000 });
 }
 
@@ -42,8 +44,13 @@ async function place(page: Page, shop: CuaHang) {
 const totalOf = (mon: Mon[], parcels: number) => mon.reduce((s, m) => s + m.price, 0) + parcels * PHI_GIAO;
 
 for (const dangNhap of [false, true]) {
-  // Ba lỗi của khách chưa đăng nhập đang chờ một nhánh sửa; khách đã đăng nhập thì khẳng định chặn ngay.
-  const gate = (check: () => Promise<void>) => (dangNhap ? check() : choBanSua(GUEST_FIX, check));
+  // Ba lỗi của khách chưa đăng nhập đang chờ một nhánh sửa; khách đã đăng nhập thì khẳng định chặn ngay. Trả `false` khi còn chờ: các bước dựa trên
+  // bản sửa chưa chạy được.
+  const gate = async (known: RegExp, check: () => void | Promise<void>): Promise<boolean> => {
+    if (!dangNhap) return choBanSua(GUEST_FIX, known, check);
+    await check();
+    return true;
+  };
 
   test.describe(dangNhap ? 'Đường mua hàng, đã đăng nhập' : 'Đường mua hàng, chưa đăng nhập', () => {
     test('giỏ có sẵn món khác, bấm Mua ngay: đơn chỉ có món vừa bấm, món cũ còn trong giỏ', async ({ page, api, request }) => {
@@ -61,12 +68,10 @@ for (const dangNhap of [false, true]) {
       const seen = await placeButton(page).textContent();
       const don = await place(page, shop);
       expect(don.tongKhachThay, 'tổng khách thấy bằng tổng máy chủ tính cho đúng các dòng đã gửi').toBe(don.tong);
-      await gate(async () => {
-        expect(don.mon).toEqual([mua.name]);
-        expect(don.tong).toBe(totalOf([mua], 1));
-        expect(seen).toContain(money(totalOf([mua], 1)));
-        await expect.poll(shop.gio).toEqual([cu.name]);
-      });
+      expect(seen, 'số trên nút là số của đơn đã gửi').toContain(money(don.tong));
+      if (!(await gate(new RegExp(`\\+ +"${cu.name}"`), () => expect(don.mon).toEqual([mua.name])))) return;
+      expect(don.tong).toBe(totalOf([mua], 1));
+      await expect.poll(shop.gio).toEqual([cu.name]);
     });
 
     test('bỏ chọn một món ở giỏ: chỉ món còn chọn đi thanh toán', async ({ page, api, request }) => {
@@ -76,15 +81,15 @@ for (const dangNhap of [false, true]) {
       const shop = await start(page, api, [mua, cu], [mua, cu], dangNhap);
       await page.goto('/gio-hang');
       await expect(page.locator('[data-testid="cart-line"]:visible')).toHaveCount(2, { timeout: 20_000 });
-      await gate(async () => {
-        await page.getByRole('checkbox', { name: `Chọn ${cu.name} để thanh toán` }).uncheck({ timeout: 5_000 });
-        await (dangNhap ? page.getByRole('button', { name: /^Thanh toán \(1\)/ }) : page.getByTestId('guest-cart-login')).locator('visible=true').first().click();
-        await page.waitForURL('**/thanh-toan', { timeout: 20_000 });
-        await fillAddress(page, dangNhap);
-        const don = await place(page, shop);
-        expect(don).toEqual({ mon: [mua.name], tong: totalOf([mua], 1), tongKhachThay: totalOf([mua], 1) });
-        await expect.poll(shop.gio).toEqual([cu.name]);
-      });
+      const box = page.getByRole('checkbox', { name: `Chọn ${cu.name} để thanh toán` });
+      if (!(await gate(/getByRole\('checkbox'[\s\S]*element\(s\) not found/, () => expect(box).toBeChecked({ timeout: 5_000 })))) return;
+      await box.uncheck();
+      await (dangNhap ? page.getByRole('link', { name: /^Thanh toán \(1\)/ }) : page.getByTestId('guest-cart-login')).locator('visible=true').first().click();
+      await page.waitForURL('**/thanh-toan', { timeout: 20_000 });
+      await fillAddress(page, dangNhap);
+      const don = await place(page, shop);
+      expect(don).toEqual({ mon: [mua.name], tong: totalOf([mua], 1), tongKhachThay: totalOf([mua], 1) });
+      await expect.poll(shop.gio).toEqual([cu.name]);
     });
 
     test('giỏ hai gian hàng: báo tách đơn trước khi đặt, thấy đủ món của cả hai, đơn đủ món', async ({ page, api, request }) => {
@@ -94,10 +99,9 @@ for (const dangNhap of [false, true]) {
       const shop = await start(page, api, [cu, choDeli], [cu, choDeli], dangNhap);
       await page.goto('/thanh-toan');
       await fillAddress(page, dangNhap);
-      await gate(async () => {
-        await expect(page.getByText('2 kiện giao riêng').locator('visible=true').first()).toBeVisible({ timeout: 5_000 });
-        for (const it of [cu, choDeli]) await expect(page.getByText(it.name).locator('visible=true').first(), it.name).toBeVisible({ timeout: 5_000 });
-      });
+      const split = page.getByText('2 kiện giao riêng').locator('visible=true').first();
+      const told = await gate(/2 kiện giao riêng[\s\S]*element\(s\) not found/, () => expect(split).toBeVisible({ timeout: 5_000 }));
+      if (told) for (const it of [cu, choDeli]) await expect(page.getByText(it.name).locator('visible=true').first(), it.name).toBeVisible({ timeout: 5_000 });
       const don = await place(page, shop);
       expect(don).toEqual({ mon: [cu.name, choDeli.name], tong: totalOf([cu, choDeli], 2), tongKhachThay: totalOf([cu, choDeli], 2) });
       await expect.poll(shop.gio).toEqual([]);

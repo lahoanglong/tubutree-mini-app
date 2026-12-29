@@ -36,11 +36,11 @@ const STORES = {
 
 /** Món thật của DB e2e (trang sản phẩm dựng ở máy chủ) và hai món bịa: một của Tubu, một của Chợ Deli. Null khi DB chưa có món dùng được. */
 export async function baMon(request: APIRequestContext): Promise<{ mua: Mon; cu: Mon; choDeli: Mon } | null> {
-  const d = (await singleVariationProduct(request)) as unknown as Detail | null;
-  const v = d?.variations[0];
-  const usable = !!d && !!v && v.stock >= 1;
-  assertProductOnCi(usable ? d : null, 'sản phẩm một phân loại còn hàng');
-  if (!usable) return null;
+  const found = await singleVariationProduct(request, 50, 1);
+  assertProductOnCi(found, 'sản phẩm một phân loại còn hàng');
+  if (!found) return null;
+  const d = found as unknown as Detail;
+  const v = d.variations[0]!;
   const fake = (key: string, name: string, price: number, store: Mon['store']): Mon => {
     const variation = { ...v, id: `var-${key}`, name: 'Mặc định', stock: 20, retailPrice: price, salePrice: null };
     const fulfiller = { kind: STORES[store].kind, name: STORES[store].name, shippingFee: null, freeShipFrom: null };

@@ -64,21 +64,22 @@ function setup(c: Case, over: Record<string, unknown>) {
   return { ...db, svc, total, kept };
 }
 
-const gate = (c: Case, check: () => void) => (c.waiting ? choBanSua(c.waiting, check) : check());
+/** Lỗi đã biết của ca chờ: Pancake giữ tổng chưa trừ giảm giá, đúng bằng tổng web cộng phần giảm. */
+const gate = (c: Case, total: number, check: () => void) => (c.waiting ? choBanSua(c.waiting, new RegExp(`\\+ +"total": ${total + c.discount},`), check) : check());
 
 describe('Pancake giữ đúng số tiền web báo khách', () => {
   it.each(CASES)('COD, $name', async (c) => {
     const t = setup(c, {});
     await t.svc.pushOrder('o1');
     const kept = await t.kept();
-    await gate(c, () => expect(kept).toEqual({ total: t.total, cod: t.total }));
+    await gate(c, t.total, () => expect(kept).toEqual({ total: t.total, cod: t.total }));
   });
 
   it.each(CASES)('trả trước bằng ZaloPay, $name', async (c) => {
     const t = setup(c, { paymentMethod: 'ZALOPAY', paymentStatus: 'PAID' });
     await t.svc.pushOrder('o1');
     const kept = await t.kept();
-    await gate(c, () => expect(kept).toEqual({ total: t.total, cod: 0 }));
+    await gate(c, t.total, () => expect(kept).toEqual({ total: t.total, cod: 0 }));
   });
 
   it.each(CASES)('chuyển khoản về sau khi đơn đã sang Pancake, $name', async (c) => {
@@ -87,6 +88,6 @@ describe('Pancake giữ đúng số tiền web báo khách', () => {
     Object.assign(t.row(), { paymentStatus: 'PAID' });
     await t.svc.syncPayment('o1');
     const kept = await t.kept();
-    await gate(c, () => expect(kept).toEqual({ total: t.total, cod: 0 }));
+    await gate(c, t.total, () => expect(kept).toEqual({ total: t.total, cod: 0 }));
   });
 });

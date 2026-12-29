@@ -34,11 +34,21 @@ test('ca kiểm và bản chép dữ liệu nguồn được giữ nguyên chữ
   for (const p of ['apps/api/src/a.spec.ts', 'apps/api/test/fixtures/a.json', 'packages/app-core/src/a.fixture.ts', 'docs/a.csv']) assert.deepEqual(at(p, 'Hủ thủy tinh'), [], p);
 });
 
-test('dòng chờ: đủ số thì tha, thêm chỗ sai mới thì đỏ, sửa bớt thì đòi gỡ', () => {
-  const v = (line) => ({ path: 'a.ts', line, rule: 'tinh-cu' });
-  const waiting = [{ file: 'a.ts', rule: 'tinh-cu', count: 2, branch: 'fix/x' }];
-  assert.deepEqual(settle([v(1), v(2)], waiting), { bad: [], stale: [] });
-  assert.equal(settle([v(1), v(2), v(3)], waiting).bad.length, 3);
-  assert.equal(settle([v(1)], waiting).stale[0].left, 1);
-  assert.equal(settle([], waiting).stale[0].left, 0);
+test('khoảng trắng lạ, chữ "tỉnh" đứng trước và phần chú thích trong ngoặc không che được lỗi', () => {
+  const src = 'packages/app-core/src/x.ts';
+  assert.deepEqual(at(src, `a: 'Hủ  thủy\u00a0tinh',\nb: 'vĩ\u00a010 quả'`), ['hu-thuy-tinh:1', 'vi-trung:2']);
+  assert.deepEqual(at(src, `province: 'Bến Tre (Mỏ Cày)',\nprovince: 'tỉnh Bến Tre',\nprovince: 'Trà Vinh, Vĩnh Long'`), ['tinh-cu:1', 'tinh-cu:2', 'tinh-cu:3']);
+  assert.deepEqual(at(src, `province: 'Lâm Đồng (Cầu Đất)',\nprovince: 'Khánh Hòa (Nha Trang)'`), []);
+});
+
+test('dòng chờ: đúng chữ thì tha, chỗ sai khác thì đỏ kể cả khi tổng số không đổi, sửa rồi thì đòi gỡ', () => {
+  const v = (line, text) => ({ path: 'a.ts', line, rule: 'tinh-cu', text });
+  const [a, b, c] = [v(1, "'Bến Tre'"), v(2, "'Trà Vinh'"), v(3, "'Long An'")];
+  const waiting = [{ file: 'a.ts', rule: 'tinh-cu', texts: ["'Bến Tre'", "'Trà Vinh'"], branch: 'fix/x' }];
+  assert.deepEqual(settle([a, b], waiting), { bad: [], stale: [] });
+  assert.deepEqual(settle([a, b, c], waiting).bad, [c]);
+  assert.deepEqual(settle([a, a, b], waiting).stale, []);
+  const swapped = settle([a, c], waiting);
+  assert.deepEqual(swapped.bad, [c]);
+  assert.deepEqual(swapped.stale.map((s) => s.text), ["'Trà Vinh'"]);
 });

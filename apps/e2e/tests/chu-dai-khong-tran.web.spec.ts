@@ -13,12 +13,11 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize(mobile() ? { width: 390, height: 844 } : { width: 1280, height: 800 });
 });
 
-/** `branch`: bản sửa đang chờ ở khổ máy tính; khổ điện thoại chặn ngay. */
-async function expectInside(page: Page, branch: string): Promise<void> {
+/** `waiting`: nhánh giữ bản sửa của khổ này và các chỗ tràn đã biết; null thì chặn ngay. Chỗ tràn ngoài danh sách đó luôn đỏ. */
+async function expectInside(page: Page, waiting: { branch: string; known: RegExp } | null): Promise<void> {
   const out = await tranKhung(page);
-  const check = () => expect(out).toEqual([]);
-  if (mobile()) check();
-  else await choBanSua(branch, check);
+  expect(out.filter((line) => !waiting?.known.test(line))).toEqual([]);
+  if (waiting) await choBanSua(waiting.branch, waiting.known, () => expect(out).toEqual([]));
 }
 
 async function longCheckout(page: Page, api: Parameters<typeof mockCheckoutWorld>[0]): Promise<void> {
@@ -48,7 +47,7 @@ test('thanh toán: mã dài không đẩy nút Đổi mã ra khỏi khung', asyn
   await page.goto('/thanh-toan');
   await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(TEN_MON_DAI).locator('visible=true').first()).toBeVisible();
-  await expectInside(page, 'fix/tubu-mua-ngay-tach-don-29-12');
+  await expectInside(page, mobile() ? null : { branch: 'fix/tubu-mua-ngay-tach-don-29-12', known: /"(?:-1\.250\.000đ"|Đổi mã"|Bỏ mã giảm giá )/ });
 });
 
 test('chi tiết đơn: mã dài không đẩy số tiền ra khỏi khung', async ({ page, api }) => {
@@ -69,5 +68,5 @@ test('chi tiết đơn: mã dài không đẩy số tiền ra khỏi khung', asy
   await mockOrderWorld(api, page, 'web', { ...base, world: () => ({ ...world, order }) }, now);
   await page.goto(`/tai-khoan/don-hang/${order.code}`);
   await expect(page.getByText(MA_DAI).locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
-  await expectInside(page, 'fix/tubu-gop-y-dot-2-29-12');
+  await expectInside(page, { branch: 'fix/tubu-gop-y-dot-2-29-12', known: /"-1\.250\.000đ"/ });
 });
