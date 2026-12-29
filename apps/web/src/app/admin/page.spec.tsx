@@ -5147,6 +5147,33 @@ describe('admin/page — UAT ui-admin-2', () => {
       expect(container.querySelector('nav[aria-label="Mục quản trị"] button[aria-current="page"]')!.textContent).toContain('Hôm nay');
       expect(window.location.search).toBe('');
     });
+    it('nói rõ thiếu quyền gì; đổi mục hay bấm đóng thì tắt; mở thẳng /admin và link được phép thì không báo', async () => {
+      const note = (c: HTMLElement) => c.querySelector('[data-denied-tab]');
+      asStaff(['KE_TOAN']);
+      window.history.replaceState(null, '', '/admin?tab=users');
+      const { container: users } = await mount();
+      await flush();
+      expect(note(users)?.textContent).toContain('Bạn chưa có quyền mở Người dùng. Cần nhóm Chăm sóc khách.');
+      expect(note(users)!.querySelector('[role="status"]')).not.toBeNull();
+      click([...users.querySelectorAll('nav[aria-label="Mục quản trị"] button:not([aria-expanded])')].find((b) => navLabel(b) === 'Đơn hàng')!);
+      await flush();
+      expect(note(users)).toBeNull();
+
+      window.history.replaceState(null, '', '/admin?tab=config');
+      const { container: config } = await mount();
+      await flush();
+      expect(note(config)!.textContent).toContain('Bạn chưa có quyền mở Cấu hình. Chỉ quản trị viên mở được.');
+      click(note(config)!.querySelector('button[aria-label="Đóng thông báo thiếu quyền"]')!);
+      expect(note(config)).toBeNull();
+
+      for (const [perms, url] of [[[], '/admin'], [['CSKH'], '/admin?tab=users']] as [string[], string][]) {
+        asStaff(perms);
+        window.history.replaceState(null, '', url);
+        const { container } = await mount();
+        await flush();
+        expect(note(container), url).toBeNull();
+      }
+    });
     it('nhân viên chưa có nhóm việc: ?tab=users đổi thành ?tab=waste (tab đầu được phép)', async () => {
       asStaff([]);
       window.history.replaceState(null, '', '/admin?tab=users');
@@ -5318,6 +5345,37 @@ describe('admin/page — UAT ui-admin-2', () => {
       await answerDialog(true);
       expect(mocks.reviewDealerApp).toHaveBeenCalledTimes(2);
       expect(mocks.reviewDealerApp).toHaveBeenLastCalledWith('d1', false, undefined, 'Ảnh CCCD bị mờ');
+    });
+  });
+
+  describe('chi tiết đơn ghi đủ tiền cho mọi nhóm xem được đơn', () => {
+    const openMoney = async (perms: string[]) => {
+      mocks.auth = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+      mocks.access = { role: 'STAFF', staffPermissions: perms };
+      mocks.orders = [
+        {
+          id: 'o1', code: 'TT1', type: 'RETAIL', status: 'SHIPPING', paymentMethod: 'COD', createdAt: '2026-10-01T03:00:00.000Z', user: { fullName: 'Khách', phone: '0900000000' },
+          subtotal: 200_000, discount: 50_000, couponCode: 'XANH10', couponDiscount: 20_000, comboDiscount: 0, tierDiscount: 0, pointsDiscount: 30_000, pointsUsed: 30_000, shippingFee: 25_000, total: 175_000,
+        },
+      ];
+      window.history.replaceState(null, '', '/admin?tab=orders');
+      const { container } = await mount();
+      click(btn(container, 'Xem & Sửa'));
+      await flush();
+      return container;
+    };
+    it.each([['CSKH'], ['KHO']])('%s: mã giảm, Điểm Xanh đã dùng, phí giao, tổng tiền trong một khối', async (perm) => {
+      const c = await openMoney([perm]);
+      const money = c.querySelector('section[aria-label="Tiền của đơn"]');
+      expect(money?.textContent).toContain('Tiền hàng200.000đMã giảm giá (XANH10)-20.000đĐiểm Xanh (30.000 điểm)-30.000đPhí giao hàng25.000đTổng tiền175.000đ');
+      expect(c.querySelector('section[aria-label="Hoá đơn bán hàng"]')).toBeNull();
+    });
+    it('KE_TOAN: vẫn là khối hoá đơn, thêm mã giảm và số điểm, không có khối tiền thứ hai', async () => {
+      const c = await openMoney(['KE_TOAN']);
+      const invoice = c.querySelector('section[aria-label="Hoá đơn bán hàng"]')!;
+      expect(invoice.textContent).toContain('Mã giảm giá (XANH10)');
+      expect(invoice.textContent).toContain('30.000 điểm');
+      expect(c.querySelector('section[aria-label="Tiền của đơn"]')).toBeNull();
     });
   });
 

@@ -1027,8 +1027,11 @@ export class AdminService {
    * Chi tiết một người dùng cho admin/CSKH (ADMINOPS-11): hồ sơ + số dư, đơn gần nhất, sổ ví, Điểm Xanh, lịch sử vai trò
    * (sổ user_admin_events + quyền cấp theo SĐT) và lịch sử khoá. Mỗi phần tối đa DETAIL_TAKE dòng mới nhất.
    */
-  /** viewerId: admin đang xem, để tắt cờ sessionsRevocable với chính mình (cắt phiên mình thì dùng Đăng xuất mọi thiết bị). */
-  async getUserDetail(userId: string, viewerId?: string, opts: { withExports?: boolean } = {}) {
+  /**
+   * viewerId: admin đang xem, để tắt cờ sessionsRevocable với chính mình (cắt phiên mình thì dùng Đăng xuất mọi thiết bị).
+   * fullPhones: người xem được thấy đủ số trên đơn (seesFullOrderPhones); không truyền thì `guestPhone` chỉ còn 3 số cuối.
+   */
+  async getUserDetail(userId: string, viewerId?: string, opts: { withExports?: boolean; fullPhones?: boolean } = {}) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -1059,7 +1062,7 @@ export class AdminService {
     // chính admin thì dùng nút Đăng xuất mọi thiết bị của khách.
     const sessionsRevocable = userId !== viewerId && !mergedIntoId && !(zaloId?.startsWith('guest_') ?? false);
     const take = AdminService.DETAIL_TAKE;
-    const [orders, orderTotal, wallet, points, events, partnerEvents, sessionEvents, grants] = await Promise.all([
+    const [orders, orderTotal, wallet, points, events, partnerEvents, sessionEvents, grants, guestOrder] = await Promise.all([
       this.prisma.order.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
@@ -1106,7 +1109,13 @@ export class AdminService {
             select: { id: true, role: true, grantedBy: true, note: true, revokedAt: true, expiresAt: true, createdAt: true },
           })
         : Promise.resolve([]),
+      // Khách vãng lai: số nằm trên đơn, chưa qua OTP nên không được ghi vào hồ sơ; trả ở trường riêng để web nói rõ nguồn.
+      user.phone
+        ? Promise.resolve(null)
+        : this.prisma.order.findFirst({ where: { userId, guestPhone: { not: null } }, orderBy: { createdAt: 'desc' }, select: { guestPhone: true } }),
     ]);
+    const orderPhone = guestOrder?.guestPhone ?? null;
+    const guestPhone = orderPhone && !opts.fullPhones ? maskPhoneKeepLast3(orderPhone) : orderPhone;
     // Chỉ người có dấu thu hồi mới có khoản huỷ được (cùng điều kiện với forfeitRevokedCommissions): web dựa vào đây để hiện nút.
     const pending = user.affiliateRevokedAt
       ? await this.prisma.commission.aggregate({
@@ -1131,7 +1140,7 @@ export class AdminService {
     const actorName = new Map(actors.map((a) => [a.id, a.fullName ?? a.phone ?? a.id]));
     const withActor = <T extends { actorId: string | null }>(e: T) => ({ ...e, actorName: e.actorId ? (actorName.get(e.actorId) ?? null) : null });
     return {
-      user: { ...userFields, sessionsRevocable },
+      user: { ...userFields, guestPhone, sessionsRevocable },
       recentExports,
       forfeitableCommission: pending && pending._count._all > 0 ? { count: pending._count._all, amount: pending._sum.amount ?? 0 } : null,
       orders: { items: orders, total: orderTotal },

@@ -17,7 +17,7 @@ import {
   isPancakeHandedOver,
 } from './pancake-outbound';
 import { enqueuePancakeCancel, enqueuePancakeCodSwitch, enqueuePancakeCustomerEdit, enqueuePancakePayment, removeFailedPancakePush } from './pancake-queue';
-import { ATTENTION_CANCEL_PENDING, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, flagPancakeAttention } from './pancake-attention';
+import { ATTENTION_CANCEL_PENDING, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, clearAttentionAfterBothCancelled, flagPancakeAttention } from './pancake-attention';
 import { isMerchantFulfilledOrder } from './pancake-fulfilment';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
@@ -182,6 +182,7 @@ export class PancakeSyncHooks {
         if (settled.count > 0) {
           // pancakeOrderId được phản chiếu sang MSS và vừa ghi SAU lần touch của setStatus: touch lại để bản sao không thiếu id.
           if (decision.pancakeOrderId) await touchOrderMirror(orderId);
+          await this.clearMootAttention(orderId);
           return true;
         }
       }
@@ -189,7 +190,11 @@ export class PancakeSyncHooks {
         where: { id: orderId },
         select: { id: true, code: true, fulfiller: true, pancakeOrderId: true, pancakePushClaimedAt: true, pancakeCancelStatus: true },
       });
-      if (!order || isMerchantFulfilledOrder(order) || !mayExistOnPancake(order)) return true;
+      if (!order || isMerchantFulfilledOrder(order)) return true;
+      if (!mayExistOnPancake(order)) {
+        await this.clearMootAttention(orderId);
+        return true;
+      }
       await this.prisma.order.update({ where: { id: orderId }, data: { pancakeCancelStatus: PANCAKE_CANCEL.PENDING } });
       queuedOrSettled = true;
       if (decision?.kind === 'DEFERRED') {
@@ -209,6 +214,13 @@ export class PancakeSyncHooks {
       );
       return queuedOrSettled;
     }
+  }
+
+  /** Lỗi chỉ ghi log: lần huỷ đã xong, không bắt người gọi chạy lại vì một dòng nhắc. */
+  private async clearMootAttention(orderId: string): Promise<void> {
+    await clearAttentionAfterBothCancelled(this.prisma, orderId).catch((err: unknown) =>
+      this.logger.warn(`Không gỡ được "Cần xử lý Pancake" của đơn ${orderId} đã huỷ ở cả hai bên: ${pancakeErrorText(err)}`),
+    );
   }
 
   /**

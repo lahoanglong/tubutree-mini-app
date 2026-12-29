@@ -1,6 +1,6 @@
 'use client';
 
-import { type InboxKey, type StaffPermission } from '@/lib/admin-client';
+import { STAFF_PERMISSION_SHORT, type InboxKey, type StaffPermission } from '@/lib/admin-client';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
 import { fold, words, type NavGroup, type NavItem } from '@/components/admin/admin-nav';
 import type { ConfigSectionId } from '@/components/admin/config-section-tabs';
@@ -405,6 +405,12 @@ const STAFF_TABS: Record<'BASE' | StaffPermission, Tab[]> = {
   MARKETING: ['inbox', 'reportFunnel', 'reportSources', 'community', 'coupons', 'flashSales', 'campaigns', 'bundles', 'merchShelves', 'refillPairs', 'faqs', 'contentKit', 'academy', 'notificationTemplates'],
   KE_TOAN: ['inbox', 'orders', 'externalClaims', 'reports', 'merchantFulfilment', 'customerRefunds', 'cashback', 'dealerClaims', 'dealerAccounts', 'payouts'],
 };
+/** Câu báo khi nhân viên mở link của mục không đủ quyền: tên mục và nhóm việc cần có, để biết phải xin quản trị viên nhóm nào. */
+export function deniedTabText(tab: Tab): string {
+  const groups = (Object.keys(STAFF_PERMISSION_SHORT) as StaffPermission[]).filter((p) => STAFF_TABS[p].includes(tab)).map((p) => STAFF_PERMISSION_SHORT[p]);
+  const need = groups.length > 0 ? `Cần nhóm ${groups.join(' hoặc ')}.` : 'Chỉ quản trị viên mở được.';
+  return `Bạn chưa có quyền mở ${TABS.find((t) => t.k === tab)?.label ?? 'mục này'}. ${need}`;
+}
 export type WasteInboxKey =
   | 'wasteToCount'
   | 'wasteUnmatched'
