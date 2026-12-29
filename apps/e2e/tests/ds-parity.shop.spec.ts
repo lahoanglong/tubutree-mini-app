@@ -115,10 +115,13 @@ async function mockWebCheckoutData(api: MockApi): Promise<void> {
   api.post('/checkout/quote', { ...CHECKOUT_QUOTE, pointsBalance: 50, pointsConvertedBalance: 50 });
 }
 
+/** Dòng tổng mang số của báo giá. Trước đó Mini vẽ một dòng tổng tạm rồi thay cả khối bằng khung chờ, nên chỉ chờ dòng tổng hiện là có lúc đo trúng khung chờ. */
+const CHECKOUT_TOTAL_READY = `[data-ds="checkout-summary-total"]:has-text("${CHECKOUT_QUOTE.total.toLocaleString('vi-VN')}")`;
+
 SCENARIOS.push({
   name: 'Thanh toán: thẻ địa chỉ, dòng tóm tắt, ghi chú',
   route: { miniapp: '/checkout', web: '/thanh-toan' },
-  ready: '[data-ds="checkout-summary-total"]',
+  ready: CHECKOUT_TOTAL_READY,
   probeIds: [
     'checkout-block-title', 'checkout-address-card', 'checkout-summary-row', 'checkout-summary-label', 'checkout-summary-value',
     'checkout-summary-total-label', 'checkout-summary-total-value', 'checkout-note',
@@ -220,7 +223,7 @@ test.describe('ds-parity: thanh toán 375px, ghi chú, VAT, câu đồng ý, Đi
       });
     }
     await page.goto(side === 'web' ? '/thanh-toan' : '/checkout');
-    await expect(page.locator('[data-ds="checkout-summary-total"]').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(CHECKOUT_TOTAL_READY).first()).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => document.fonts.ready);
 
     const note = page.getByPlaceholder(/Ví dụ: giao giờ hành chính/);
@@ -329,7 +332,7 @@ test.describe('ds-parity: thanh toán 375px, dòng điểm từ đơn sàn (W43)
       pointsMarketplaceBalance: MARKET, redeemableMarketplacePoints: MARKET, pointsMaxMarketplace: MARKET,
     });
     await page.goto(side === 'web' ? '/thanh-toan' : '/checkout');
-    await expect(page.locator('[data-ds="checkout-summary-total"]').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(CHECKOUT_TOTAL_READY).first()).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => document.fonts.ready);
 
     const row = page.locator('[data-testid="checkout-points"]:visible').first();
@@ -370,7 +373,7 @@ test.describe('ds-parity: thanh toán 375px, câu lý do ví không đủ tiền
     }
     api.get('/me/wallet', { ...CHECKOUT_WALLET, walletBalance: 50000 });
     await page.goto(side === 'web' ? '/thanh-toan' : '/checkout');
-    await expect(page.locator('[data-ds="checkout-summary-total"]').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(CHECKOUT_TOTAL_READY).first()).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => document.fonts.ready);
 
     const walletText = page.getByText(/^Ví Tubu \(/).first();

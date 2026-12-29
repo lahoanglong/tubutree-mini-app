@@ -2,6 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { addToCart, getCart, getProductStock } from '../shop-client';
+import { clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
 import { rememberReturnTo, takeReturnTo } from '../return-to';
 import { settleWithin } from '../settle-within';
 import { guestCartFlagNow } from './flag';
@@ -55,11 +56,25 @@ export function takeGuestMergeNote(now: number = Date.now()): GuestMergeNote | n
   }
 }
 
+/**
+ * Khách đang Mua ngay hay thanh toán một phần giỏ rồi mới đăng nhập: thanh toán của tài khoản cũng chỉ tính phần đó, không tính cả món cũ. Không đọc
+ * được giỏ, hay món không gộp được, thì thôi: khách thấy cả giỏ như trước.
+ */
+async function carrySelection(): Promise<void> {
+  const picked = recallGuestSelection();
+  clearGuestSelection();
+  if (!picked) return;
+  const cart = await getCart().catch(() => null);
+  const ids = (cart?.items ?? []).filter((it) => picked.includes(it.variationId)).map((it) => it.id);
+  if (ids.length > 0) rememberCheckoutSelection(ids);
+}
+
 /** Gộp giỏ khách vào giỏ tài khoản (phiên đã đăng nhập), ghi lời báo cho trang giỏ và tải lại giỏ. Dùng chung cho callback và trang giỏ. */
 export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null> {
-  return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then((r) => {
+  return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then(async (r) => {
     if (r) {
       saveNote(r, Date.now());
+      await carrySelection();
       void qc.invalidateQueries({ queryKey: ['cart'] });
     }
     return r;

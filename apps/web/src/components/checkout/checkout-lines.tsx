@@ -31,9 +31,9 @@ export function Row({ label, value, green, valueGreen, ds, dim }: { label: React
   return (
     <div
       data-ds={ds}
-      className={`flex justify-between gap-2.5 py-1.5 text-sm md:mt-1 md:gap-0 md:py-0 ${green ? 'text-[color:var(--color-text-primary)] md:text-success-fg' : 'text-[color:var(--color-text-primary)]'} ${dim ? RECALC_DIM : ''}`}
+      className={`flex justify-between gap-2.5 py-1.5 text-sm md:mt-1 md:gap-2 md:py-0 ${green ? 'text-[color:var(--color-text-primary)] md:text-success-fg' : 'text-[color:var(--color-text-primary)]'} ${dim ? RECALC_DIM : ''}`}
     >
-      <span className={`leading-[var(--type-body-sm-lh)] md:leading-5 text-[color:var(--color-text-secondary)] ${green ? 'md:text-inherit' : ''}`}>{label}</span>
+      <span className={`min-w-0 [overflow-wrap:anywhere] leading-[var(--type-body-sm-lh)] md:leading-5 text-[color:var(--color-text-secondary)] ${green ? 'md:text-inherit' : ''}`}>{label}</span>
       <span className={`text-[0.9375rem] font-semibold leading-[var(--type-body-sm-lh)] tabular-nums md:text-sm md:font-normal md:leading-5 ${green || valueGreen ? 'text-success-fg' : ''}`}>{value}</span>
     </div>
   );
@@ -45,9 +45,10 @@ export type ShipmentView = { key: string; itemIds: string[]; fulfiller: Paramete
 export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineView[]; shipments: ShipmentView[] | null; fix: LineFixView }) {
   const [expanded, setExpanded] = useState(false);
   // Dòng lỗi nằm sau chỗ gập thì khách thấy nút đặt bị khoá mà không thấy lý do: có dòng lỗi thì mở hết.
-  const { shown, hiddenCount, hiddenTotal } = collapseCheckoutLines(items, expanded || Object.keys(fix.problems).length > 0);
-  // Lịch giao đọc theo cả kiện, kể cả dòng đang gập: dòng gập là món đặt trước mà đầu kiện ghi "Mai giao" là hứa sai.
+  // Nhiều kiện cũng mở hết: gập theo thứ tự giỏ thì cả một kiện biến mất khỏi khung mà khách vẫn trả tiền cho nó.
   const parcels = groupByFulfiller(items);
+  const { shown, hiddenCount, hiddenTotal } = collapseCheckoutLines(items, expanded || parcels.length > 1 || Object.keys(fix.problems).length > 0);
+  // Lịch giao đọc theo cả kiện, kể cả dòng đang gập: dòng gập là món đặt trước mà đầu kiện ghi "Mai giao" là hứa sai.
   const parcelLines = (key: string) => parcels.find((p) => p.key === key)?.items ?? [];
   const cartHasZone = zonesInCart(items).length > 0;
   return (
@@ -155,7 +156,8 @@ function LineProblemNote({ id, fix }: { id: string; fix: LineFixView }) {
 
 // Khối "Sản phẩm (n)" của Mini App (checkout.tsx): ảnh 48px, tên tối đa hai dòng, phân loại, đơn giá × số lượng, thành tiền. Chỉ hiện ở điện thoại;
 // từ md danh sách chữ trong khung "Đơn hàng" giữ nguyên. `lead`: khối đứng đầu thanh toán không đăng nhập, hiện tới dưới lg (cột "Đơn hàng" nằm
-// cạnh biểu mẫu chỉ có từ lg) và gập còn một món để biểu mẫu không bị đẩy xuống; đầu kiện của phần gập vẫn hiện vì mang lịch và khu giao.
+// cạnh biểu mẫu chỉ có từ lg) và mỗi kiện gập còn một món để biểu mẫu không bị đẩy xuống. Gập trong từng kiện: gập chung cả giỏ thì món Tubu bị ẩn
+// lại nằm dưới tên kiện cuối, đọc như món đó do gian hàng kia giao.
 export function MobileItems({
   items,
   shipments,
@@ -169,7 +171,7 @@ export function MobileItems({
   fix: LineFixView;
   lead?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
   if (items.length === 0) return null;
   const count = items.reduce((sum, it) => sum + it.quantity, 0);
   const groups = shipments
@@ -177,7 +179,10 @@ export function MobileItems({
     : // Chưa có báo giá (hay một kiện Tubu): nhóm theo nơi giao của dòng giỏ để kiện Thực phẩm/Hoa có badge lịch giao ngay từ đầu.
       groupByFulfiller(items).map((g) => ({ key: g.key, shipment: null, fulfiller: g.fulfiller, lines: g.items }));
   const cartHasZone = zonesInCart(items).length > 0;
-  const { shown, hiddenCount, hiddenTotal } = collapseCheckoutLines(groups.flatMap((g) => g.lines), !lead || expanded, 1);
+  const folded = groups.map((g) => {
+    const expanded = openKeys.includes(g.key);
+    return { ...g, expanded, ...collapseCheckoutLines(g.lines, !lead || expanded, 1) };
+  });
   return (
     <div className={lead ? 'lg:hidden' : 'md:hidden'}>
       {/* "Sản phẩm (n)" và số kiện cùng một dòng; lịch giao từng kiện nằm ở badge đầu kiện. */}
@@ -186,11 +191,11 @@ export function MobileItems({
         {splitNote && <span data-testid="parcel-summary" className="text-caption text-[color:var(--color-text-secondary)]">{splitNote}</span>}
       </div>
       <div className="mt-2.5 space-y-3">
-        {groups.map((g) => (
+        {folded.map((g) => (
           <section key={g.key} aria-label={g.shipment ? fulfillerLabel(g.shipment.fulfiller) : 'Sản phẩm sẽ mua'}>
             <ParcelHeader spaced fulfiller={g.fulfiller} lines={g.lines} groups={groups.length} cartHasZone={cartHasZone} />
             <div className="space-y-3">
-              {g.lines.filter((it) => shown.includes(it)).map((it) => (
+              {g.shown.map((it) => (
                 <div key={it.id} className="flex items-center gap-2.5">
                   <ProductThumb src={it.thumbnail} alt={it.productName} size={48} />
                   <div className="min-w-0 flex-1">
@@ -218,20 +223,20 @@ export function MobileItems({
                 )}
               </div>
             )}
+            {lead && (g.hiddenCount > 0 || g.expanded) && (
+              <button
+                type="button"
+                aria-expanded={g.expanded}
+                onClick={() => setOpenKeys((keys) => (keys.includes(g.key) ? keys.filter((k) => k !== g.key) : [...keys, g.key]))}
+                className="mt-1 flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[color:var(--color-text-brand)]"
+              >
+                <span>{g.expanded ? fillWebCopy('checkout.fewerLines') : fillWebCopy('checkout.moreItems', { n: g.hiddenCount })}</span>
+                {!g.expanded && <span className="tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(g.hiddenTotal)}</span>}
+              </button>
+            )}
           </section>
         ))}
       </div>
-      {lead && (hiddenCount > 0 || expanded) && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((v) => !v)}
-          className="mt-1 flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold text-[color:var(--color-text-brand)]"
-        >
-          <span>{expanded ? fillWebCopy('checkout.fewerLines') : fillWebCopy('checkout.moreItems', { n: hiddenCount })}</span>
-          {!expanded && <span className="tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(hiddenTotal)}</span>}
-        </button>
-      )}
     </div>
   );
 }

@@ -49,7 +49,8 @@ describe('Pancake webhook: lệch tổng tiền (real Postgres)', () => {
   async function seed(opts: { merchantLine?: boolean } = {}) {
     const tag = randCode(8);
     const user = await createUser(prisma, { role: 'CUSTOMER' });
-    const order = await createOrder(prisma, { userId: user.id, status: 'CONFIRMED', total: 269_000, subtotal: 250_000, shippingFee: 19_000, pancakeOrderId: `pc-${tag}` });
+    const goods = opts.merchantLine ? 300_000 : 250_000;
+    const order = await createOrder(prisma, { userId: user.id, status: 'CONFIRMED', total: goods + 19_000, subtotal: goods, shippingFee: 19_000, pancakeOrderId: `pc-${tag}` });
     const product = await prisma.product.create({
       data: { pancakeId: `it-tm-p-${tag}`, brand: 'IT', slug: `it-tm-${tag.toLowerCase()}`, name: `SP ${tag}`, description: 'IT', basePrice: 125_000 },
     });
@@ -117,14 +118,17 @@ describe('Pancake webhook: lệch tổng tiền (real Postgres)', () => {
     expect(await reload(order.id)).toMatchObject({ pancakeAttention: null, pancakeAttentionAt: null });
   });
 
-  it('đơn nguyên vẹn và đơn có dòng đối tác tự giao đều không bị báo; đang chờ lý do khác thì không bị ghi đè', async () => {
+  it('đơn nguyên vẹn không bị báo; đơn có dòng đối tác tự giao so với phần kho Tubu giao; đang chờ lý do khác thì không bị ghi đè', async () => {
     const intact = await seed();
     await deliver(payload(intact));
     expect((await reload(intact.id)).pancakeAttention).toBeNull();
 
+    // Cả đơn 319.000đ, phần kho Tubu giao qua Pancake 269.000đ.
     const mixed = await seed({ merchantLine: true });
-    await deliver(payload(mixed, EDITED));
+    await deliver(payload(mixed));
     expect((await reload(mixed.id)).pancakeAttention).toBeNull();
+    await deliver(payload(mixed, { total_price: 310_000, total_price_after_sub_discount: 280_000, cod: 299_000 }));
+    expect((await reload(mixed.id)).pancakeAttention).toContain('SỐ PHẢI THU KHI GIAO: 269.000đ, COD trên Pancake 299.000đ');
 
     const busy = await seed();
     await prisma.order.update({ where: { id: busy.id }, data: { pancakeAttention: 'Khách chuyển thiếu: 1/2', pancakeAttentionAt: new Date() } });

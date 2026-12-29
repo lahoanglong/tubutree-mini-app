@@ -2,7 +2,7 @@
   "name": "tubu-local-test",
   "private": true,
   "type": "module",
-  "description": "Bộ test local KHÔNG cần Docker: Postgres nhúng (UTF8) + E2E hành trình B2C + verify prod.",
+  "description": "Bộ test local không cần Docker (Postgres nhúng).",
   "scripts": {
     "pg": "node start-pg.mjs",
     "e2e": "node e2e.mjs",

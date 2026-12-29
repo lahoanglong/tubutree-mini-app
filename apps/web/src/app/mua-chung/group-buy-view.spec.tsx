@@ -109,7 +109,7 @@ describe('/mua-chung — danh sách nhóm', () => {
   it('hiện tên, giá nhóm, giá gốc, % giảm, số người và thời hạn của từng nhóm', async () => {
     const c = await mount();
     expect(c.querySelector('h1')?.textContent).toBe('Mua chung giá tốt');
-    expect(c.textContent).toContain('Rủ thêm bạn cho đủ nhóm — đủ người, ai cũng nhận mã giảm giá!');
+    expect(c.textContent).toContain('Đủ nhóm, ai cũng có mã giảm giá');
     expect(c.textContent).toContain('Sản phẩm a');
     expect(c.textContent).toContain(formatVnd(80_000));
     expect(c.textContent).toContain(formatVnd(100_000));
@@ -932,7 +932,7 @@ describe('/mua-chung — kệ Mở nhóm Mua chung mới (W173)', () => {
     const c = await mount();
     const shelf = c.querySelector('[data-testid="group-buy-starter-shelf"]')!;
     expect(shelf).not.toBeNull();
-    expect(shelf.textContent).toContain('Mở nhóm Mua chung mới — Chọn món giá kho');
+    expect(shelf.textContent).toContain('Mở nhóm mới');
     expect(shelf.textContent).toContain('Nước rửa chén sinh học Fuwa3e');
     expect(shelf.textContent).not.toContain('Món đối tác tự giao');
     expect(headingProblems(c)).toEqual([]);

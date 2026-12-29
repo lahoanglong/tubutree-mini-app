@@ -77,6 +77,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   quantity: '120',
   quarter: 'Quý 4/2026',
   reason: 'lý do mẫu',
+  reason_note: ' Lý do: Đổi ý, không muốn mua nữa.',
   reclaim_note: ' Doanh số lên lại ngưỡng thì bạn nhận lại được.',
   ref: 'REF123456',
   refund_note: ' Đã hoàn 350.000đ vào Ví Tubu.',

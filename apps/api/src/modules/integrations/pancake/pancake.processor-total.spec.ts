@@ -22,6 +22,13 @@ const EDITED = {
 };
 const UNTOUCHED = { ...EDITED, total_price: 280_000, total_price_after_sub_discount: 250_000, cod: 269_000 };
 
+/** Đơn 269.000: 150.000 hàng kho Tubu, 100.000 hàng đối tác tự giao, 19.000 phí giao. Phần qua Pancake là 169.000. */
+const MIXED = [
+  { pancakeId: 'pv1', fulfilment: 'TUBU', price: 150_000 },
+  { pancakeId: null, fulfilment: 'MERCHANT', price: 100_000 },
+];
+const TUBU_PART = { ...EDITED, total_price: 150_000, total_discount: 0, total_price_after_sub_discount: 150_000, cod: 169_000 };
+
 const order = (over: Record<string, unknown> = {}) => ({
   id: 'o1',
   code: 'TUBU20260001',
@@ -29,13 +36,14 @@ const order = (over: Record<string, unknown> = {}) => ({
   status: 'CONFIRMED',
   fulfiller: 'TUBU',
   total: 269_000,
+  discount: 0,
   shippingFee: 19_000,
   pancakeOrderId: '7001',
   pancakeAttention: null,
   ...over,
 });
 
-type Opts = { lines?: { pancakeId: string | null; fulfilment: string | null }[]; config?: unknown; itemsFail?: boolean };
+type Opts = { lines?: { pancakeId: string | null; fulfilment: string | null; price?: number }[]; config?: unknown; itemsFail?: boolean };
 
 function setup(o: Record<string, unknown>, opts: Opts = {}) {
   const lines = opts.lines ?? [{ pancakeId: 'pv1', fulfilment: 'TUBU' }];
@@ -43,7 +51,7 @@ function setup(o: Record<string, unknown>, opts: Opts = {}) {
   const update = jest.fn().mockResolvedValue({});
   const orderItemFindMany = opts.itemsFail
     ? jest.fn().mockRejectedValue(new Error('db down'))
-    : jest.fn().mockResolvedValue(lines.map((_, i) => ({ variationId: `v${i}` })));
+    : jest.fn().mockResolvedValue(lines.map((l, i) => ({ variationId: `v${i}`, unitPrice: l.price ?? 125_000, quantity: 1 })));
   const prisma = {
     order: { findFirst: jest.fn().mockResolvedValue(o), findUnique: jest.fn().mockResolvedValue({ pancakeAttention: o['pancakeAttention'] ?? null }), updateMany, update },
     orderItem: { findMany: orderItemFindMany },
@@ -174,10 +182,42 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
     expect(alerts.alert).toHaveBeenCalledWith('TUBU20260001', expect.stringContaining('SỐ PHẢI THU KHI GIAO: 269.000đ'), PANCAKE_ALERT_TEMPLATE);
   });
 
-  it('đơn có dòng đối tác tự giao, ô đang giữ việc khác: tổng thấp hơn là đúng thiết kế, không báo', async () => {
-    const { proc, alerts } = setup(order({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2` }), { lines: [{ pancakeId: 'pv1', fulfilment: 'TUBU' }, { pancakeId: null, fulfilment: 'MERCHANT' }] });
-    await proc.onOrderEvent(EDITED);
+  it('đơn có dòng đối tác tự giao, ô đang giữ việc khác: Pancake thu đúng phần kho Tubu giao thì không báo', async () => {
+    const { proc, alerts } = setup(order({ pancakeAttention: `${ATTENTION_UNDERPAID}: 1/2` }), { lines: MIXED });
+    await proc.onOrderEvent(TUBU_PART);
     expect(alerts.alert).not.toHaveBeenCalled();
+  });
+
+  describe('khách đã chuyển một phần: số phải thu trừ phần đã chuyển', () => {
+    it('đơn bị sửa trên Pancake: tin báo ghi phần còn lại, không ghi cả đơn', async () => {
+      const { proc, updateMany } = setup(order({ paymentMethod: 'COD' }));
+      await proc.onOrderEvent({ ...EDITED, prepaid: 50_000 });
+      expect(flagged(updateMany)[0]).toContain('SỐ PHẢI THU KHI GIAO: 219.000đ, COD trên Pancake 319.000đ');
+    });
+
+    it('tổng đúng mà COD chưa trừ phần đã chuyển: shipper sẽ thu dư, phải báo', async () => {
+      const { proc, updateMany } = setup(order({ paymentMethod: 'COD' }));
+      await proc.onOrderEvent({ ...UNTOUCHED, bank_payment: 50_000 });
+      expect(flagged(updateMany)[0]).toContain('SỐ PHẢI THU KHI GIAO: 219.000đ, COD trên Pancake 269.000đ');
+    });
+
+    it('đơn chuyển khoản vừa nhận đủ tiền, job thanh toán chưa kịp đưa COD về 0: không báo', async () => {
+      const { proc, updateMany } = setup(order({ paymentMethod: 'BANK_TRANSFER' }));
+      await proc.onOrderEvent({ ...UNTOUCHED, bank_payment: 269_000 });
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
+    it('hãng đã giao và Pancake ghi tiền thu hộ vào prepaid: không phải khách chuyển trước, không báo', async () => {
+      const { proc, updateMany } = setup(order({ paymentMethod: 'COD', status: 'DELIVERED' }));
+      await proc.onOrderEvent({ ...UNTOUCHED, status: 3, prepaid: 269_000 });
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
+    it('COD đã trừ đúng phần đã chuyển: không báo', async () => {
+      const { proc, updateMany } = setup(order({ paymentMethod: 'COD' }));
+      await proc.onOrderEvent({ ...UNTOUCHED, prepaid: 50_000, cod: 219_000 });
+      expect(updateMany).not.toHaveBeenCalled();
+    });
   });
 
   it('đã báo COD thấp hơn số phải thu: webhook cùng số không gỡ lời nhắc; Pancake ghi khách đã chuyển phần còn lại thì gỡ', async () => {
@@ -243,13 +283,22 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
     }
   });
 
-  it('đơn có dòng không qua Pancake (hàng đối tác tự giao): tổng Pancake thấp hơn là đúng thiết kế → không báo', async () => {
-    const { proc, updateMany } = setup(order(), {
-      lines: [
-        { pancakeId: 'pv1', fulfilment: 'TUBU' },
-        { pancakeId: null, fulfilment: 'MERCHANT' },
-      ],
-    });
+  it('đơn có dòng không qua Pancake (hàng đối tác tự giao): Pancake thấp hơn cả đơn là đúng thiết kế → không báo', async () => {
+    const { proc, updateMany } = setup(order(), { lines: MIXED });
+    await proc.onOrderEvent(TUBU_PART);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('đơn có dòng đối tác tự giao mà Pancake thu hơn phần kho Tubu giao: báo, số phải thu là phần đó chứ không phải cả đơn', async () => {
+    const { proc, updateMany } = setup(order({ paymentMethod: 'COD' }), { lines: MIXED });
+    await proc.onOrderEvent({ ...TUBU_PART, total_price: 200_000, total_price_after_sub_discount: 200_000, cod: 219_000 });
+    expect(flagged(updateMany)[0]).toContain('SỐ PHẢI THU KHI GIAO: 169.000đ, COD trên Pancake 219.000đ');
+    expect(flagged(updateMany)[0]).toContain('Tubu ghi 169.000đ, lệch +50.000đ');
+  });
+
+  it('không còn đọc được một dòng hàng của đơn: không biết phần nào qua Pancake, không kết luận', async () => {
+    const { proc, updateMany, prisma } = setup(order());
+    prisma.variation.findMany.mockResolvedValue([]);
     await proc.onOrderEvent(EDITED);
     expect(updateMany).not.toHaveBeenCalled();
   });

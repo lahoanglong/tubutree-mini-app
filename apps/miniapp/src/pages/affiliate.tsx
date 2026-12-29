@@ -64,7 +64,7 @@ import { copyText } from '../utils/clipboard';
 import { miniAppLink } from '../utils/miniapp-link';
 import { pickerProducts } from '../services/storefront-api';
 import { AffiliateFeaturedProducts } from '../components/affiliate/featured-products';
-import { featuredAffiliateProducts } from '@tubutree/app-core/commerce/affiliate-share';
+import { ctvRateLine, featuredAffiliateProducts } from '@tubutree/app-core/commerce/affiliate-share';
 import { COMMISSION_META, PAYOUT_META, PAYOUT_METHOD, WITHDRAWING_META } from '@tubutree/app-core/commerce/ctv-status-copy';
 import { affiliateLinkCaption, affiliateLinkPath, affiliateLinkPoster, affiliateLinkTitle, commissionStatusNote, LINK_BUILDER_COPY, payoutDateNote, LINK_POSTER_COPY } from '@tubutree/app-core/commerce/affiliate-deep-link';
 import { ctvShareMetrics } from '@tubutree/app-core/commerce/ctv-share-card';
@@ -123,6 +123,7 @@ export default function AffiliatePage() {
   // (queryClient retry:false cho 4xx) dù login thành công ~200ms sau (cùng bug đã fix ở wallet.tsx).
   const phase = useAuthPhase();
   const meQ = useQuery({ queryKey: ['affiliate-me'], queryFn: getAffiliateMe, enabled: phase === 'authenticated' });
+  const rateLine = ctvRateLine(usePublicConfig().affiliateDefaultRatePct);
 
   if (phase !== 'authenticated' || meQ.isLoading) {
     const skeleton = <CtvDashboardSkeleton />;
@@ -141,6 +142,11 @@ export default function AffiliatePage() {
               <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-xs)' }}>
                 Mở Gian hàng cá nhân miễn phí, chia sẻ link sản phẩm yêu thích và nhận hoa hồng chuyển thẳng Ví Tubu 1:1.
               </Text>
+              {rateLine && (
+                <Text variant="body-sm" as="p" data-testid="ctv-rate" style={{ marginTop: 'var(--space-stack-xs)' }}>
+                  {rateLine}
+                </Text>
+              )}
             </Card>
           </div>
         )}

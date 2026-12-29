@@ -51,6 +51,11 @@ export interface GuestOrderTrackDTO {
   /** Cờ `web.guest_reorder_enabled` bật: nút mang tên "Đặt lại đơn này". Tắt hay API cũ: không có khoá. */
   quickReorder?: true;
   /**
+   * Khách tự huỷ được ở POST /checkout/guest/cancel (mã đơn + SĐT): cờ `web.guest_order_cancel_enabled` bật, đơn chưa đóng gói và chưa có dấu tiền.
+   * Không huỷ được, cờ tắt hay API cũ: không có khoá.
+   */
+  cancellable?: true;
+  /**
    * Món của đơn đã giao và trạng thái đánh giá, mỗi sản phẩm một dòng (bỏ quà tặng và món đã trả hết). Chỉ có khi cờ `reviews.guest_order_enabled`
    * bật và đơn còn của khách chưa đăng nhập; không có = không hiện mục đánh giá.
    */

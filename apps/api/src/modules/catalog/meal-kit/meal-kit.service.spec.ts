@@ -1,4 +1,3 @@
-import { NotFoundException } from '@nestjs/common';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 import { PUBLIC_CACHE_POLICY_KEY } from '../../../common/decorators/public-cache.decorator';
 import { createValidationPipe } from '../../../common/validation-pipe';
@@ -27,20 +26,21 @@ function setup(flags: Record<string, unknown> = { [MEAL_KIT_ENABLED_KEY]: true, 
 }
 
 describe('MealKitService', () => {
-  it('cờ thực đơn tắt (mặc định): 404, không đọc catalog', async () => {
+  it('cờ thực đơn tắt (mặc định): danh sách rỗng, không đọc catalog', async () => {
     const { service, findMany } = setup({});
-    await expect(service.kits(2)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.kits(2)).resolves.toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it('khu Thực phẩm tắt: 404 dù cờ thực đơn bật', async () => {
-    const { service } = setup({ [MEAL_KIT_ENABLED_KEY]: true });
-    await expect(service.kits(2)).rejects.toBeInstanceOf(NotFoundException);
+  it('khu Thực phẩm tắt: danh sách rỗng dù cờ thực đơn bật', async () => {
+    const { service, findMany } = setup({ [MEAL_KIT_ENABLED_KEY]: true });
+    await expect(service.kits(2)).resolves.toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
   });
 
-  it('không có SystemConfigService: 404 (như cờ tắt)', async () => {
+  it('không có SystemConfigService: danh sách rỗng (như cờ tắt)', async () => {
     const service = new MealKitService({} as PrismaService);
-    await expect(service.kits(2)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.kits(2)).resolves.toEqual([]);
   });
 
   it('cờ bật: dựng thực đơn từ món còn hàng, bỏ món không có phân loại còn tồn', async () => {

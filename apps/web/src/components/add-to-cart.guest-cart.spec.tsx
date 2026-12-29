@@ -317,6 +317,16 @@ describe('AddToCart — giỏ khách (cờ bật)', () => {
     expect(sheet).not.toContain('sẽ thanh toán cả');
   }, 15_000);
 
+  it('giỏ đang có món khác, bấm "Mua ngay": chỉ món vừa bấm đi thanh toán, món cũ vẫn nằm trong giỏ', async () => {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v-cu', slug: 'mon-cu', quantity: 1, addedAt: 1 }]));
+    const { container } = await mount(clientWith(true, true));
+    await tap(buyBtn(container));
+    await flush();
+    expect(mocks.push).toHaveBeenCalledWith('/thanh-toan');
+    expect(readGuestCart().map((l) => l.variationId)).toEqual(['v-cu', 'v1']);
+    expect(JSON.parse(sessionStorage.getItem('tubu_guest_checkout_selection') ?? 'null')).toEqual({ itemIds: ['v1'] });
+  });
+
   it('"Mua ngay" khi đặt hàng không đăng nhập tắt rõ ràng: vẫn dừng ở /gio-hang', async () => {
     const { container } = await mount(clientWith(true, false));
     await tap(buyBtn(container));

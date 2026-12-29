@@ -56,7 +56,8 @@ describe('Cẩm nang (Mini): một chủ đề', () => {
     route({ topic: httpError(404) });
     renderPage();
     expect(await screen.findByText('Không tìm thấy chủ đề này')).toBeInTheDocument();
-    expect(screen.getByText(/Bài có thể đã được gỡ/)).toBeInTheDocument();
+    expect(screen.getByText(/Chủ đề có thể đã đổi hoặc không còn/)).toBeInTheDocument();
+    expect(screen.queryByText(/Bài có thể đã được gỡ/)).toBeNull();
     expect(mocks.get).not.toHaveBeenCalledWith('/articles', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Về Cẩm nang' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/guides', { replace: true });

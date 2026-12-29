@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle } from 'lucide-react';
 import { ui } from '@/lib/guest-ui';
 import { loginHref, peekReturnTo, takeReturnTo } from '@/lib/return-to';
+import { API_AWAY_EVENT } from '@/lib/zalo-exchange-retry';
 
 /** Quá mốc này mà chưa xong thì phải có lời và lối ra. */
 export const LOGIN_SLOW_MS = 5_000;
@@ -26,7 +27,14 @@ export function loginFailure(message: string, detail?: unknown, transient = fals
 /** Màn chờ "Đang đăng nhập…" hoặc màn lỗi, dùng chung cho trang nhận mã Zalo và Google. `slowHref`: nơi thử lại khi không phải trang đăng nhập. */
 export function LoginCompletionScreen({ failure, pendingTitle, slowHref }: { failure: LoginFailure | null; pendingTitle?: string; slowHref?: string }) {
   const waiting = failure === null;
-  const [retryHref, setRetryHref] = useState<string | null>(null);
+  const [slowRetryHref, setRetryHref] = useState<string | null>(null);
+  const [apiAway, setApiAway] = useState(false);
+  const retryHref = apiAway ? null : slowRetryHref;
+  useEffect(() => {
+    const onAway = () => setApiAway(true);
+    window.addEventListener(API_AWAY_EVENT, onAway);
+    return () => window.removeEventListener(API_AWAY_EVENT, onAway);
+  }, []);
   useEffect(() => {
     if (!waiting) return;
     const t = setTimeout(() => setRetryHref(slowHref ?? loginHref(peekReturnTo())), LOGIN_SLOW_MS);
@@ -61,6 +69,7 @@ export function LoginCompletionScreen({ failure, pendingTitle, slowHref }: { fai
             {pendingTitle ?? 'Đang đăng nhập…'}
           </h1>
           <div role="status" className="mt-2 text-sm text-stone-700">
+            {apiAway && 'Tubu Tree đang cập nhật. Bạn chờ thêm chút nhé.'}
             {retryHref && 'Mạng đang chậm. Bạn chờ thêm chút hoặc thử lại nhé.'}
           </div>
           {retryHref && (

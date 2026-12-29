@@ -306,6 +306,22 @@ export function foodDeliverySegment(shippingAddress: unknown): string | null {
   return `🥬 GIAO NGÀY ${m[3]}/${m[2]}/${m[1]} (Thực phẩm${after ? ', đặt sau giờ chốt' : ''})`;
 }
 
+type PricedLine = Pick<PancakePushLine, 'unitPrice' | 'quantity'>;
+
+/** Tiền phần đơn giao qua Pancake. `lines` là các dòng kho Tubu giao, lấy từ `order.items`. */
+export function pancakePartDue(
+  order: Pick<PancakePushOrder, 'discount' | 'shippingFee' | 'total'> & { items: readonly PricedLine[] },
+  lines: readonly PricedLine[],
+): { goods: number; amountDue: number } {
+  const sum = (ls: readonly PricedLine[]) => ls.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const goods = sum(lines);
+  if (lines.length === order.items.length) return { goods, amountDue: order.total };
+  const goodsAll = sum(order.items);
+  // Một phần dòng do nhà bán tự giao: phần giảm cấp đơn chia theo tỉ lệ giá trị hàng.
+  const discountShare = goodsAll === 0 ? order.discount : Math.round((order.discount * goods) / goodsAll);
+  return { goods, amountDue: Math.max(0, goods - discountShare + order.shippingFee) };
+}
+
 /** Đoạn "GÓI QUÀ" của ghi chú Pancake; null khi đơn không gói quà. Cùng bộ lọc với lời dặn khách (không mạo dấu thanh toán, bỏ `|` và `[`). */
 export function giftWrapSegment(parsed: ReturnType<typeof parseGiftNote>): string | null {
   if (!parsed.giftWrap) return null;
@@ -370,13 +386,7 @@ export function buildPancakeOrderBody(order: PancakePushOrder, ctx: PancakeBodyC
   // Dòng không có mã biến thể Pancake thật (hàng đối tác tự giao, mã giả MCH_) không bao giờ tới kho — kể cả khi người gọi
   // quên lọc: gửi id nội bộ thay mã Pancake là kho nhận một dòng hàng không tồn tại.
   const lines = order.items.filter((l) => isLine(l) && isRealPancakeId(ctx.variations.get(l.variationId)?.pancakeId));
-  const value = (l: PancakePushLine) => l.unitPrice * l.quantity;
-  const goodsAll = order.items.reduce((s, l) => s + value(l), 0);
-  const goods = lines.reduce((s, l) => s + value(l), 0);
-  const whole = lines.length === order.items.length;
-  // Một phần dòng do nhà bán tự giao: phần giảm cấp đơn chia theo tỉ lệ giá trị hàng.
-  const discountShare = whole || goodsAll === 0 ? order.discount : Math.round((order.discount * goods) / goodsAll);
-  const amountDue = whole ? order.total : Math.max(0, goods - discountShare + order.shippingFee);
+  const { goods, amountDue } = pancakePartDue(order, lines);
 
   const spread = spreadOrderDiscount(lines, goods + order.shippingFee - amountDue, order.shippingFee);
   const items: PancakeCreateOrderItem[] = lines.map((l, i) => {

@@ -1033,7 +1033,8 @@ describe('GroupBuyPage — kệ Mở nhóm Mua chung mới (W173)', () => {
     mocks.createGroupBuy.mockResolvedValue({ id: 'gb-new-1' });
 
     renderPage();
-    expect(await screen.findByText('Mở nhóm Mua chung mới — Chọn món giá kho')).toBeInTheDocument();
+    expect(await screen.findByText('Mở nhóm mới')).toBeInTheDocument();
+    expect(screen.getByText('Đủ nhóm, ai cũng có mã giảm giá')).toBeInTheDocument();
     expect(screen.getByText('Nước rửa chén sinh học Fuwa3e')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Mở nhóm ngay' }));

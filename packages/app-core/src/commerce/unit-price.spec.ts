@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { PROD_VARIATIONS_2026_11_18 } from './prod-variations.fixture';
-import { parseNetAmount, unitPriceView, variationUnitPrices, type UnitPriceVariation } from './unit-price';
+import { chipVariationName, parseNetAmount, unitPriceView, variationUnitPrices, type UnitPriceVariation } from './unit-price';
+
+describe('chipVariationName: chữ trên chip của phân loại không đặt tên', () => {
+  it.each([
+    ['', 'Nước rửa chén Fuwa3e 3,8L', 1, '3,8L'],
+    ['  ', 'Gel rửa chén cho máy Fuwa3e 2000ml', 1, '2000ml'],
+    ['[object Object]', 'Mật hoa dừa Sokfarm (1 lít)', 1, '1 lít'],
+    // Có tên thì giữ nguyên; nhiều phân loại thì dung tích ở tên món không nói được là của phân loại nào.
+    ['Mùi sả', 'Nước rửa chén 1L', 1, 'Mùi sả'],
+    ['', 'Nước rửa chén 1L', 2, ''],
+    // Gói nhiều món hay hai lượng khác nhau: một con số riêng là số sai.
+    ['', 'Nước uống HECTOR 50ml x 10 Lọ', 1, ''],
+    ['', 'Combo 2 chai 1L', 1, ''],
+    ['', 'Cá lóc 0.7-0.9kg', 1, ''],
+    ['', 'Son dưỡng có màu', 1, ''],
+  ])('%j, "%s", %i phân loại → "%s"', (name, productName, count, expected) => {
+    expect(chipVariationName(name, productName, count)).toBe(expected);
+  });
+});
 
 const amount = (variationName: string, productName = '') => {
   const a = parseNetAmount(variationName, productName);

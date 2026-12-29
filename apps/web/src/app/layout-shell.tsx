@@ -54,7 +54,7 @@ function MiniAppAutoOpenGate() {
 
 /**
  * Cổng tải lười của Meta Pixel: ID để trống ở cấu hình công khai (admin xoá trắng) thì không tải gì thêm. Có ID thì tải bộ nạp pixel (components/meta-pixel), gắn âm thầm
- * cho mọi khách; `fbevents.js` chỉ nạp sau sự kiện `load`.
+ * cho khách, trừ lượt không được đo (Do Not Track, trình duyệt tự động); `fbevents.js` chỉ nạp sau sự kiện `load`.
  */
 function MetaPixelGate() {
   const { metaPixelId, isLoaded } = usePublicConfig();

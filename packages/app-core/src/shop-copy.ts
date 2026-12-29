@@ -238,7 +238,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.savedTitle': 'Đọc sau',
   'guide.topicEmpty': 'Chủ đề này chưa có bài nào',
   'guide.topicNotFound': 'Không tìm thấy chủ đề này',
-  'guide.topicNotFoundBody': 'Bài có thể đã được gỡ. Xem các bài khác trong Cẩm nang nhé.',
+  'guide.topicNotFoundBody': 'Chủ đề có thể đã đổi hoặc không còn. Xem các bài khác trong Cẩm nang nhé.',
   'guide.topicEmptyBody': 'Bài mới sẽ lên sớm. Bạn xem các chủ đề khác nhé.',
 
   // Video mẹo (web /cam-nang/video, Mini /clips): video ngắn gắn sản phẩm, đăng ở admin /admin/cam-nang tab Video.
@@ -328,6 +328,9 @@ export const SHOP_COPY: Record<string, string> = {
   'garden.guestBody': 'Đăng nhập để giữ cây của bạn, nhận Giọt nước mỗi ngày và đổi quà.',
   'groupBuy.guestTitle': 'Mở và tham gia nhóm',
   'groupBuy.guestBody': 'Đăng nhập để mở nhóm mới hoặc tham gia nhóm của bạn bè.',
+  'groupBuy.subtitle': 'Đủ nhóm, ai cũng có mã giảm giá',
+  'groupBuy.starterTitle': 'Mở nhóm mới',
+  'groupBuy.starterBody': 'Chọn món, mở nhóm rồi gửi bạn bè.',
   // Trung tâm Ưu đãi: ba phân mục đổi tại chỗ (commerce/offers-hub.ts).
   'offers.tabsLabel': 'Các mục Ưu đãi',
   // Dải điểm danh mỏng ở Săn mã: điểm danh làm ở Vườn Xanh, đây chỉ báo trạng thái hôm nay.

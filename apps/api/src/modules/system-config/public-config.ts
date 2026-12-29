@@ -2,6 +2,7 @@ import { foodZoneOf, zoneCardsOf, zoneCutoffOf, zoneDaysOffOf, type ZoneSlugLoad
 import type { SystemConfigService } from './system-config.service';
 import { WAREHOUSE_SCHEDULE_KEY, toShippingEta, toWarehouseSchedule } from './shipping-eta';
 import { DEFAULT_PIT_WITHHOLD_PCT, DEFAULT_PIT_WITHHOLD_THRESHOLD } from '../affiliate/affiliate.service';
+import { loadDefaultRate } from '../affiliate/commission-rate';
 import { PUBLIC_PREVIEW_DEFAULT, PUBLIC_PREVIEW_KEY } from '../feed/community-public-preview';
 import { EVENT_REWARD_MAX_POINTS } from '../feed/community-limits';
 import { DEALER_MAX_DISCOUNT_PCT_DEFAULT, DEALER_REVIEW_HOURS_DEFAULT } from '../dealer/dealer-config';
@@ -363,6 +364,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Phí giao cố định của phần hàng Tubu Tree giao chưa đạt ngưỡng miễn phí (cùng khoá và mặc định với pricing.service); JSON-LD sản phẩm của web đọc số này. Giá trị hỏng thì mặc định.
     shippingFlatFee: typeof flatShippingFee === 'number' && Number.isFinite(flatShippingFee) && flatShippingFee >= 0 ? flatShippingFee : FLAT_SHIPPING_FEE_DEFAULT,
     subscribeDiscountPct,
+    affiliateDefaultRatePct: await loadDefaultRate(config),
     // Đặt định kỳ gian hàng đối tác đang mở: { food?: {pct, weeks}, flower?: {pct, weeks} }. Chương trình tắt thì không có khoá, nên trang sản phẩm không mời.
     subscribePrograms,
     // Luật Ví ×1,5 đã bỏ: rút hoa hồng về Ví Tubu là 1:1 (affiliate.service). Giữ trường (cố định 1) để miniapp

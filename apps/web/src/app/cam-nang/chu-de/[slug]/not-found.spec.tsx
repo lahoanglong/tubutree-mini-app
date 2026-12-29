@@ -7,9 +7,9 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/cam-nang/chu-de/khong-c
 import GuideTopicNotFound from './not-found';
 
 describe('chủ đề không tìm thấy', () => {
-  it('có câu dẫn và lối về Cẩm nang', () => {
+  it('nói về chủ đề, không nói "Bài có thể đã được gỡ"', () => {
     const html = renderToStaticMarkup(<GuideTopicNotFound />);
-    expect(html).toContain('Bài có thể đã được gỡ.');
-    expect(html).toContain('href="/cam-nang"');
+    expect(html).toContain('Chủ đề có thể đã đổi hoặc không còn.');
+    expect(html).not.toContain('Bài có thể đã được gỡ');
   });
 });

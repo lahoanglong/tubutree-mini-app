@@ -17,7 +17,11 @@ const mount = async () => {
 const fbScripts = () => Array.from(document.head.querySelectorAll('script')).filter((s) => s.src.includes('connect.facebook.net'));
 const queue = () => ((window.fbq as unknown as { queue: unknown[][] } | undefined)?.queue ?? []).map((a) => Array.from(a as ArrayLike<unknown>));
 
+const setNav = (key: 'webdriver' | 'doNotTrack', value: unknown) => Object.defineProperty(navigator, key, { value, configurable: true });
+
 beforeEach(() => {
+  setNav('webdriver', false);
+  setNav('doNotTrack', null);
   delete window.fbq;
   delete window.__tubuMetaOn;
   delete window.__tubuMetaQ;
@@ -72,5 +76,18 @@ describe('MetaPixel (R57, gắn âm thầm)', () => {
     expect(window.fbq).toBeUndefined();
     expect(fbScripts()).toHaveLength(0);
     expect(window.__tubuMetaOn).toBe(false);
+  });
+
+  it.each([
+    ['trình duyệt tự động', 'webdriver', true],
+    ['khách bật Do Not Track', 'doNotTrack', '1'],
+  ] as const)('%s: không nạp fbevents.js, sự kiện mua sắm đang xếp hàng bị bỏ', async (_name, key, value) => {
+    setNav(key, value);
+    window.__tubuMetaQ = [['ViewContent', { value: 1 }]];
+    await mount();
+    expect(window.fbq).toBeUndefined();
+    expect(fbScripts()).toHaveLength(0);
+    expect(window.__tubuMetaOn).toBe(false);
+    expect(window.__tubuMetaQ).toEqual([]);
   });
 });

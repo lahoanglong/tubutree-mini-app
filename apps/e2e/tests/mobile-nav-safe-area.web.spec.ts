@@ -52,11 +52,20 @@ mocked.describe('thanh đáy 5 tab ở 360–430px', () => {
         expect(Math.round(box.height)).toBe(NAV_H);
         expect(Math.round(box.width)).toBe(width);
 
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        const spacer = (await page.getByTestId('bottom-nav-spacer').boundingBox())!;
-        // Cuộn hết trang: khối đệm nằm trọn trong màn và cao hơn thanh, nên dòng cuối của trang nằm trên mép trên thanh.
-        expect(spacer.height).toBeGreaterThanOrEqual(NAV_H);
-        expect(Math.round(spacer.y + spacer.height)).toBeLessThanOrEqual(HEIGHT);
+        const toBottom = () => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await toBottom();
+        // Cụm cuối Trang chủ chỉ dựng khi khách cuộn tới và làm trang dài thêm: phải có nó rồi mới biết đâu là đáy thật.
+        if (route === '/') await expect(page.getByTestId('home-more-shelves').getByTestId('home-quiz-card')).toBeVisible({ timeout: 20_000 });
+        // Cuộn hết trang: khối đệm nằm trọn trong màn và cao hơn thanh, nên dòng cuối của trang nằm trên mép trên thanh. Kệ trong cụm còn đổi chiều cao
+        // khi dữ liệu về, nên mỗi lần đo đều cuộn lại xuống đáy trước, như khách cuộn tiếp.
+        await expect(async () => {
+          await toBottom();
+          const spacer = (await page.getByTestId('bottom-nav-spacer').boundingBox())!;
+          expect(spacer.height).toBeGreaterThanOrEqual(NAV_H);
+          expect(Math.round(spacer.y + spacer.height)).toBeLessThanOrEqual(HEIGHT);
+        }).toPass({ timeout: 10_000 });
+        const boxAtBottom = (await nav.boundingBox())!;
+        expect(Math.round(boxAtBottom.y + boxAtBottom.height)).toBe(HEIGHT);
         expect(await overflow(page)).toEqual({ doc: 0, body: 0 });
       });
     }

@@ -16,7 +16,7 @@ import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { cartKey } from '@/lib/cart-key';
-import { rememberCheckoutSelection } from '@/lib/checkout-selection';
+import { rememberCheckoutSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 import { markCheckoutEntry } from '@/lib/analytics';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
@@ -216,6 +216,7 @@ export default function FlashSlotsView() {
       return;
     }
     const href = guestCheckoutOn(cfg) ? '/thanh-toan' : '/gio-hang';
+    if (guestCheckoutOn(cfg)) rememberGuestSelection([item.variationId]);
     guestLeaving.current = { variationId: item.variationId, href };
     markCheckoutEntry('flash');
     router.push(href);

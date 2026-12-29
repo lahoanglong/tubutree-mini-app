@@ -785,6 +785,21 @@ export const getOrderStatusHistory = (orderId: string) =>
   apiFetch<{ orderCode: string; history: AdminOrderStatusHistoryRow[] }>(
     `/admin/orders/${encodeURIComponent(orderId)}/status-history`,
   );
+/** Một tin Zalo báo đơn cho khách (GET /admin/orders/:id/zalo-messages); SĐT máy chủ đã che. */
+export interface AdminOrderZaloMessage {
+  id: string;
+  eventType: string;
+  recipientRole: string;
+  status: string;
+  reason: string | null;
+  phone: string | null;
+  createdAt: string;
+  at: string | null;
+  fallbackChannel: string | null;
+  fallbackAt: string | null;
+}
+export const getOrderZaloMessages = (orderId: string) =>
+  apiFetch<{ orderCode: string; messages: AdminOrderZaloMessage[] }>(`/admin/orders/${encodeURIComponent(orderId)}/zalo-messages`);
 /** Số đơn trong hàng đợi "Cần xử lý thu gom" (đọc meta.total, không tải danh sách). */
 export const countRecyclingAttention = () =>
   listOrders(1, undefined, undefined, 'attention', 1).then((r) => r.meta.total);

@@ -1,5 +1,6 @@
 import { variationPricing, type FlashPriceItem } from '../flash-price';
 import { fillBootCopy } from '../shop-copy-boot';
+import { variationLabel } from '../variation-label';
 import { vnd } from './money';
 
 /** Lượng tịnh quy về một chiều: `ml` (thể tích), `g` (khối lượng) hoặc tên món đếm được ("viên", "gói"...). */
@@ -66,6 +67,25 @@ export function parseNetAmount(variationName: string, productName: string): NetA
   const own = scan(variationName ?? '');
   if (own !== null) return own || null;
   return scan(productName ?? '') || null;
+}
+
+/**
+ * Chữ trên chip của phân loại DUY NHẤT không đặt tên, khi chip Refill đứng cạnh: dung tích hay khối lượng đọc từ tên sản phẩm ("3,8L"), đúng chữ
+ * trong tên. Không đọc chắc được (gói nhiều món, hai lượng, khoảng lượng) thì trả chuỗi rỗng để nơi vẽ giữ "Mặc định". Nhiều phân loại thì lượng ở
+ * tên sản phẩm không nói được là của phân loại nào nên không đụng tới.
+ */
+export function chipVariationName(name: string, productName: string, variationCount: number): string {
+  const own = variationLabel(name) ?? '';
+  if (own || variationCount !== 1) return own;
+  const amount = scan(productName ?? '');
+  const text = (productName ?? '').normalize('NFC');
+  const hits = [...text.matchAll(MEASURE)];
+  const hit = hits[0];
+  if (!amount || hits.length !== 1 || !hit) return '';
+  const [unit, factor] = FACTOR[hit[3]!.toLowerCase()]!;
+  const start = hit.index! + hit[1]!.length;
+  if (unit !== amount.unit || num(hit[2]!, factor) !== amount.qty || /\d\s*[-–~]\s*$/.test(text.slice(0, start))) return '';
+  return text.slice(start, hit.index! + hit[0].length);
 }
 
 export interface UnitPriceVariation {

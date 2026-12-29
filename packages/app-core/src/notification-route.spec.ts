@@ -287,6 +287,12 @@ describe('E-90: cảnh báo cầu nối Zalo', () => {
     expect(notificationTitle('OPS_ORDERS_NO_WAYBILL')).toBe('Đơn chưa có vận đơn');
   });
 
+  it('OPS_ORDER_CANCELLED_BY_CUSTOMER: như OPS_ORDER_NEW, web mở đúng đơn ở màn quản trị; Mini không có nút', () => {
+    expect(notificationAction('OPS_ORDER_CANCELLED_BY_CUSTOMER', { order_code: 'TB1' }, web)).toEqual({ kind: 'direct', label: 'Mở đơn', to: '/admin?tab=orders&q=TB1' });
+    expect(notificationAction('OPS_ORDER_CANCELLED_BY_CUSTOMER', { order_code: 'TB1' }, mini)).toBeNull();
+    expect(notificationTitle('OPS_ORDER_CANCELLED_BY_CUSTOMER')).toBe('Khách huỷ đơn');
+  });
+
   it('OPS_* khác vẫn không có nút, kể cả khi mang order_code hoặc route', () => {
     expect(notificationAction('OPS_GOMDON_ALERT', { order_code: 'T1', route: '/admin' }, web)).toBeNull();
     expect(notificationAction('OPS_HEALTH_ALERT', {}, mini)).toBeNull();

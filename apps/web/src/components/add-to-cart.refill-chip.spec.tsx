@@ -101,6 +101,27 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('AddToCart — chai một phân loại không đặt tên, có chip Refill bên cạnh', () => {
+  const chipsOf = async (productName: string) => {
+    const only = [{ id: 'v1', name: '', retailPrice: 440_000, salePrice: 385_000, stock: 9 }];
+    const r = render(<AddToCart slug="nuoc-rua-chen" productId="p-bottle" productName={productName} variations={only} refillPair={PAIR} />);
+    mounted.push(r);
+    await flush();
+    return Array.from(r.container.querySelectorAll('button[aria-pressed]')).map((b) => b.textContent ?? '');
+  };
+
+  it('chip ghi dung tích lấy từ tên món, không ghi "Mặc định"', async () => {
+    const chips = await chipsOf('Nước rửa chén Fuwa3e 3,8L');
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toMatch(/^3,8L/);
+    expect(chips.join()).not.toContain('Mặc định');
+  });
+
+  it('tên món không có dung tích đọc chắc được: vẫn "Mặc định" để phân biệt với chip Refill', async () => {
+    expect((await chipsOf('Nước rửa chén Fuwa3e'))[0]).toMatch(/^Mặc định/);
+  });
+});
+
 describe('AddToCart — chip Túi Refill trong bảng chọn phân loại di động (W301c)', () => {
   const realMatchMedia = window.matchMedia;
   beforeEach(() => {

@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { clearReadNotifications, deleteNotification, markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
-import { NOTIFICATION_GROUP_TABS, NOTIFICATION_REORDER_LABEL, notificationGroup, notificationReorderOrder } from '@tubutree/app-core/notification-route';
+import { NOTIFICATION_GROUP_TABS, NOTIFICATION_REORDER_LABEL, notificationDirectOrder, notificationGroup,notificationReorderOrder } from '@tubutree/app-core/notification-route';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems, type OrderItemView } from '@tubutree/app-core/api/orders';
 import { fetchOrder } from '@/lib/shop-client';
@@ -15,7 +15,7 @@ import { useReorder } from '@/components/reorder/use-reorder';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
-import { notificationAction, notificationMeta, relativeTime } from '@/components/account/notification-view';
+import { notificationAction, notificationMeta, relativeTime, resolveWebRoute } from '@/components/account/notification-view';
 import { ReviewReminderCardView } from '@/components/account/review-reminder-card';
 import { NotificationCardView } from '@/components/account/notification-card-view';
 import { notificationCardView } from '@tubutree/app-core/notification-card';
@@ -208,7 +208,9 @@ export default function NotificationsPage() {
     if (n.status !== 'READ') readMut.mutate(n.id);
     // Chi tiết của tin trả lời chỉ lặp lại một đoạn của câu trả lời; khách bấm vào là để đọc và nhắn tiếp.
     const chat = n.templateCode === 'SUPPORT_CHAT_REPLY' ? notificationAction(n.templateCode, n.payload.data) : null;
-    if (chat) router.push(chat.to);
+    const order = notificationDirectOrder(n.templateCode, n.payload.data);
+    const to = chat?.to ?? (order ? resolveWebRoute(order) : null);
+    if (to) router.push(to);
     else setSelected(n);
   };
 

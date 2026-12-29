@@ -13,6 +13,7 @@ import {
   clearCheckoutSelection,
   recallCheckoutSelection,
   rememberCheckoutSelection,
+  rememberGuestSelection,
 } from '@/lib/checkout-selection';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { phoneBand, phoneBandPad, phoneCaption, phoneSecondary } from '@/lib/phone-ui';
@@ -49,7 +50,7 @@ import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { buyNowToCart, forgetAccountBuyNow, linesBeforeAccountBuyNow } from '@/lib/account-buy-now';
 import { RestockButton, useRestock } from './restock-button';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
-import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
+import { chipVariationName, variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
 import { usePublicConfig } from '@/lib/use-public-config';
 import type { RefillOfferDTO } from '@tubutree/app-core/refill/refill-api';
 import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
@@ -485,6 +486,7 @@ export default function AddToCart({
     // Mua ngay mà giỏ khách đã có đủ số còn hàng: món đã nằm trong giỏ, vẫn đi tiếp để đặt.
     if (buyNow && (res.ok || res.reason === 'max')) {
       const href = checkoutOn ? '/thanh-toan' : '/gio-hang';
+      if (checkoutOn) rememberGuestSelection([target.id]);
       leavingFor.current = { id: target.id, quantity, href };
       router.push(href);
       return true;
@@ -696,7 +698,7 @@ export default function AddToCart({
             {variations.map((v) => (
               <VariationChip
                 key={v.id}
-                variation={v}
+                variation={{ name: chipVariationName(v.name, productName, variations.length), stock: v.stock }}
                 pricing={variationPricing(v, flash)}
                 active={!refillActive && v.id === selectedId}
                 outSelectable={restock.enabled}

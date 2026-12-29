@@ -1,4 +1,4 @@
-name: Smoke purchase flow (VM)
+name: Smoke flow (VM)
 
 # Test luồng MUA HÀNG tới bước báo giá với token thật: thêm giỏ → xem giỏ → tạo địa chỉ → quote,
 # rồi dọn lại giỏ và địa chỉ vừa tạo. Chạy: gh workflow run smoke-purchase.yml

@@ -9,6 +9,7 @@ import { ATTENTION_COD_SWITCH_PENDING, ATTENTION_PUSH_FAILED } from './pancake-a
 import { BULK_RETRY_BUDGET_MS } from './pancake-bulk-retry';
 import { QUEUE_COMMAND_TIMEOUT_MS, QueueTimeoutError } from '../../../jobs/queue-timeout';
 import { baseOrder, fakeOrderDb, fakeQueue } from '../../../../test/fakes/pancake-order.fake';
+import { pancakeMoney } from '../../../../test/fakes/pancake-shop.fake';
 
 const FAKE_TAG_IDS = new Map<string, number>();
 /** Shop giả có đủ mọi thẻ ta cần; id cấp theo thứ tự gặp tên. */
@@ -18,6 +19,14 @@ const resolveAll = async (names: readonly string[]) =>
     return { id: FAKE_TAG_IDS.get(name)!, name };
   });
 const tagNames = (tags?: { name?: string }[]) => tags?.map((t) => t.name);
+
+const createdClients: { createOrder: jest.Mock }[] = [];
+afterEach(() => {
+  const bodies = createdClients.splice(0).flatMap((c) => c.createOrder.mock.calls.map(([b]) => b as PancakeCreateOrderBody));
+  for (const b of bodies) {
+    expect({ custom_id: b.custom_id, cod: pancakeMoney(b).cod }).toEqual({ custom_id: b.custom_id, cod: b.cod });
+  }
+});
 
 function fakeClient(overrides: Record<string, unknown> = {}) {
   return {
@@ -34,6 +43,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
 function setup(order: Record<string, unknown> = {}, opts: { client?: Record<string, unknown>; extra?: Record<string, unknown> } = {}) {
   const db = fakeOrderDb([baseOrder(order)], opts.extra);
   const client = fakeClient(opts.client);
+  createdClients.push(client);
   const queue = fakeQueue();
   const alerts = { alert: jest.fn().mockResolvedValue(undefined), resolveKinds: jest.fn().mockResolvedValue(0) };
   const svc = new PancakeOrderService(

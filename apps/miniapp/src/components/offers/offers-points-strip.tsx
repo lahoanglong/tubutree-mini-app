@@ -34,7 +34,7 @@ export function OffersPointsStrip({ loyalty, hideRetry }: { loyalty: PointsStrip
         style={{
           padding: '12px 16px',
           color: 'var(--color-text-primary)',
-          background: 'var(--color-action-secondary-bg)',
+          background: 'var(--color-bg-surface)',
           border: '1px solid var(--color-border-subtle)',
           borderRadius: 'var(--radius-card)',
         }}

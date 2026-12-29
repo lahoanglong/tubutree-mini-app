@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ORDER_LIST_SELECT, OrdersService } from './orders.service';
 import { OrderReversalService } from './order-reversal.service';
 import * as refundQueue from './refund-queue';
+import * as staffNotify from './staff-order-notify';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { fakeKeysetTable } from '../../common/keyset-cursor.testing';
 import type { LoyaltyService } from '../loyalty/loyalty.service';
@@ -227,6 +228,54 @@ describe('OrdersService.cancel', () => {
       order_code: 'TUBU1',
       refund_note: ' Đã hoàn 95.000đ vào Ví Tubu. Đã hoàn 19 Điểm Xanh.',
     }, undefined, 'order=TUBU1');
+  });
+
+  it('tin huỷ trong chuông của khách nêu lý do khách đã chọn, trước phần hoàn tiền; "Lý do khác", chữ khách tự gõ và mã lạ thì không nêu', async () => {
+    const note = async (input: { cancelReasonCode?: string; cancelReasonText?: string }, over: Record<string, unknown> = {}) => {
+      notifyMock.mockClear();
+      await makeService({ ...baseOrder, status: 'CONFIRMED', ...over }).svc.cancel('u1', 'TUBU1', input);
+      return (notifyMock.mock.calls.find((c) => c[1] === 'ORDER_CANCELLED')![2] as { refund_note: string }).refund_note;
+    };
+    expect(await note({ cancelReasonCode: 'CHANGED_MIND' })).toBe(' Lý do: Đổi ý, không muốn mua nữa.');
+    expect(await note({ cancelReasonCode: 'WRONG_ORDER' }, { paymentMethod: 'WALLET', paymentStatus: 'PAID', total: 95000 })).toBe(
+      ' Lý do: Đặt nhầm sản phẩm hoặc số lượng. Đã hoàn 95.000đ vào Ví Tubu.',
+    );
+    expect(await note({ cancelReasonCode: 'OTHER', cancelReasonText: 'Gọi 0912345678' })).toBe('');
+    expect(await note({ cancelReasonCode: 'HACK' })).toBe('');
+    expect(await note({})).toBe('');
+  });
+
+  it('khách tự huỷ: báo nhân viên một lần, kèm việc đã nhận tiền hay chưa; bấm huỷ lần hai thì không báo lại', async () => {
+    const spy = jest.spyOn(staffNotify, 'notifyStaffOrderCancelled').mockResolvedValue(undefined);
+    try {
+      await makeService({ ...baseOrder, status: 'CONFIRMED' }).svc.cancel('u1', 'TUBU1', { cancelReasonCode: 'WRONG_ORDER' });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]![1]).toEqual({ code: 'TUBU1', total: 300000, paymentMethod: 'COD', moneyReceived: false, reasonCode: 'WRONG_ORDER' });
+      spy.mockClear();
+      await makeService({ ...baseOrder, status: 'CONFIRMED', paymentMethod: 'WALLET', paymentStatus: 'PAID', total: 95000 }).svc.cancel('u1', 'TUBU1');
+      expect(spy.mock.calls[0]![1]).toMatchObject({ moneyReceived: true });
+      spy.mockClear();
+      const partial = jest.spyOn(refundQueue, 'refundReportedUnderpayment').mockResolvedValue(100_000);
+      await makeService({ ...baseOrder, status: 'CONFIRMED' }).svc.cancel('u1', 'TUBU1').finally(() => partial.mockRestore());
+      expect(spy.mock.calls[0]![1]).toMatchObject({ moneyReceived: true });
+      spy.mockClear();
+      await makeService({ ...baseOrder, status: 'CANCELLED' }).svc.cancel('u1', 'TUBU1');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('khách huỷ đơn COD chưa xác nhận trong Zalo: nhân viên chưa từng nhận tin đơn mới nên không báo huỷ, khách vẫn nhận tin', async () => {
+    const spy = jest.spyOn(staffNotify, 'notifyStaffOrderCancelled').mockResolvedValue(undefined);
+    try {
+      notifyMock.mockClear();
+      await makeService({ ...baseOrder, status: 'PENDING_PAYMENT', paymentMethod: 'COD' }).svc.cancel('u1', 'TUBU1', { cancelReasonCode: 'CHANGED_MIND' });
+      expect(notifyMock.mock.calls.map((c) => c[1])).toContain('ORDER_CANCELLED');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('đơn dùng coupon → hoàn coupon (release) khi hủy, không bị đốt vĩnh viễn', async () => {

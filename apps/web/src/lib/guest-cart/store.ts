@@ -156,7 +156,7 @@ export function addGuestLine(
 
 /**
  * Giỏ như trước lần "Mua ngay" gần nhất của các phân loại `ids`: số tiền và câu ghi chú của "Mua ngay" tính trên giỏ này, vì bấm lại chỉ thay phần đã thêm.
- * Phần "Mua ngay" của phân loại khác vẫn nằm trong giỏ và vẫn được thanh toán, nên giữ nguyên.
+ * Phần "Mua ngay" của phân loại khác vẫn nằm trong giỏ nên giữ nguyên.
  */
 export function linesBeforeBuyNow(lines: readonly GuestCartLine[], ids: readonly string[]): readonly GuestCartLine[] {
   if (!lines.some((l) => l.buyNow && ids.includes(l.variationId))) return lines;

@@ -146,21 +146,20 @@ describe('RefillLandingView: hàng gọn sau cờ catalog.refill_variant_ui_enab
     expect(row.textContent).toContain('tiết kiệm');
   });
 
-  it('cờ BẬT (compact): mỗi hàng chỉ còn MỘT dòng "Thay cho <chai> · <giá gói>" và MỘT nút "+ Thêm"; không dòng phụ, không số tiết kiệm, không liên kết mở trang gói', async () => {
+  it('cờ BẬT (compact): mỗi hàng gọn có tên gói, số rẻ hơn, chai được thay, giá gói và MỘT nút "+ Thêm"; không liên kết mở trang gói', async () => {
     const c = await mount(LANDING, true);
     const rows = rowsOf(c);
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.querySelector('[data-testid="pdp-refill-line-bottle"]')?.textContent).toBe('Thay cho Nước rửa chén a 500ml');
+    expect(c.textContent).not.toContain('Thay cho');
     expect(rows[0]!.querySelector('[data-testid="pdp-refill-line-price"]')?.textContent).toBe('200.000đ');
-    expect(rows[1]!.querySelector('[data-testid="pdp-refill-line-bottle"]')?.textContent).toBe('Thay cho Nước rửa chén c 500ml');
     expect(rows[1]!.querySelector('[data-testid="pdp-refill-line-price"]')?.textContent).toBe('230.000đ');
     for (const row of rows) {
       expect(row.querySelectorAll('button')).toHaveLength(1);
       expect(row.querySelector('button')?.textContent).toBe('+ Thêm');
       expect(row.querySelectorAll('a')).toHaveLength(0);
       expect(row.querySelector('[data-testid="refill-landing-bottle"]')).toBeNull();
-      expect(row.querySelector('.tubu-refill-offer-meta')).toBeNull();
-      expect(row.textContent).not.toContain('tiết kiệm');
+      expect(row.querySelector('[data-testid="pdp-refill-line-title"]')?.textContent).toContain('Refill');
+      expect(row.querySelector('[data-testid="pdp-refill-line-saving"]')?.textContent).toContain('Rẻ hơn');
     }
   });
 

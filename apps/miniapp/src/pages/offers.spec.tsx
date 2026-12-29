@@ -303,6 +303,13 @@ describe('Trung tâm Ưu đãi (tab giữa thanh đáy, ba phân mục)', () => 
       expect(h.style.fontFamily).not.toContain('--font-display');
     });
 
+    it('thẻ mời của khách cùng kiểu thẻ viền với Vườn Xanh và Mua chung', async () => {
+      mocks.phase = 'guest';
+      renderPage();
+      const region = await screen.findByRole('region', { name: 'Điểm Xanh và điểm danh' });
+      expect((region.firstElementChild as HTMLElement).style.border).toBe('1px solid var(--color-border-subtle)');
+    });
+
     it('?codes=all (lối tắt Mã giảm giá, link cũ /vouchers): khối Nhận mã mở sẵn cả kho với chip lọc và "Thu gọn"', async () => {
       mocks.search = '?tab=deals&codes=all';
       mocks.collectable.mockResolvedValue(Array.from({ length: 5 }, (_, i) => ({ ...OPEN_CODE, code: `NHAN-${i}` })));

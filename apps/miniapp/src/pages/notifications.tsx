@@ -23,6 +23,7 @@ import {
   notificationReorderOrder,
   NOTIFICATION_GROUP_TABS,
   NOTIFICATION_REORDER_LABEL,
+  notificationDirectOrder,
 } from '@tubutree/app-core/notification-route';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
@@ -402,7 +403,8 @@ export default function NotificationsPage() {
     haptic('light');
     if (n.status !== 'READ') readMut.mutate(n.id);
     // Chi tiết của tin trả lời chỉ lặp lại một đoạn của câu trả lời; khách bấm vào là để đọc và nhắn tiếp.
-    if (n.templateCode === 'SUPPORT_CHAT_REPLY') navigate('/chat');
+    const to = n.templateCode === 'SUPPORT_CHAT_REPLY' ? '/chat' : notificationDirectOrder(n.templateCode, n.payload.data);
+    if (to) navigate(to);
     else setSelectedNotif(n);
   };
 

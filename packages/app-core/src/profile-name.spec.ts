@@ -1,7 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { PROFILE_NAME_REQUIRED, cleanProfileName, profileNameError, usableProfileName } from './profile-name';
+import { PROFILE_NAME_REQUIRED, accountDisplayName, cleanProfileName, profileNameError, usableProfileName } from './profile-name';
+
+describe('accountDisplayName: tên tạm cho tài khoản chưa có tên', () => {
+  it('có họ tên thì dùng họ tên, không đụng tới email', () => {
+    expect(accountDisplayName({ fullName: ' Nguyễn An ', email: 'an.nguyen@example.com' })).toBe('Nguyễn An');
+  });
+
+  it('chưa có tên (null, rỗng, "Khách"): lấy phần trước @, bỏ nhãn sau dấu +', () => {
+    expect(accountDisplayName({ fullName: null, email: 'mai.tran@example.com' })).toBe('mai.tran');
+    expect(accountDisplayName({ fullName: '  ', email: 'mai.tran+shop@example.com' })).toBe('mai.tran');
+    expect(accountDisplayName({ fullName: 'Khách', email: 'mai@example.com' })).toBe('mai');
+  });
+
+  it('không có email dùng được: giữ như cũ để nơi gọi dùng câu dự phòng', () => {
+    expect(accountDisplayName({ fullName: null, email: null })).toBeNull();
+    expect(accountDisplayName(null)).toBeNull();
+    expect(accountDisplayName({ fullName: 'Khách', email: null })).toBe('Khách');
+    expect(accountDisplayName({ fullName: null, email: '@example.com' })).toBeNull();
+  });
+});
 
 describe('usableProfileName', () => {
   it('giữ tên thật và cắt khoảng trắng', () => {

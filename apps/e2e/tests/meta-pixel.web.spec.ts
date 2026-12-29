@@ -1,4 +1,5 @@
 import { test, expect, publicConfig } from './support/mock-api';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * R57 Meta Pixel. fbevents.js được giả (không gọi facebook.com thật): bản giả ghi mọi lệnh `fbq` và gửi một request tới
@@ -28,6 +29,8 @@ const FAKE_FBEVENTS = `
 `;
 
 test.describe('Meta Pixel (R57)', () => {
+  test.beforeEach(async ({ page }) => asRealBrowser(page));
+
   const mockHub = (api: import('./support/mock-api').MockApi, id: string) => {
     api.get('/config/public', { ...publicConfig(), metaPixelId: id });
     api.get('/categories', []);

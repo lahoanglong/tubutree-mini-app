@@ -5,7 +5,7 @@ import { mockCollectable, mockCollectableMine, mockCouponHistory, mockWallet } f
 
 /**
  * W47B, web khách ở 320/375/393px và 1440×900, hub Ưu đãi (trang Mã giảm giá cũ đã gộp vào đây): ví "Mã của tôi" trống có nút "Nhận thêm mã" đưa về tab Săn mã;
- * kho mã mở cả (`?codes=all`) mà trống thì khối Nhận mã không có nút.
+ * kho mã mở cả (`?codes=all`) mà trống thì khối Nhận mã chỉ có nút "Xem sản phẩm".
  * Mọi lời gọi từ trình duyệt đi qua mock; trang không gọi API ở máy chủ nên không cần dữ liệu e2e. Khổ do spec tự đặt, chỉ chạy ở project Web Customer Mobile.
  */
 const SIZES = [
@@ -64,12 +64,12 @@ for (const size of SIZES) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('kho mã mở cả mà trống: khối Nhận mã không có nút', async ({ page, api }) => {
+    test('kho mã mở cả mà trống: khối Nhận mã chỉ có một nút "Xem sản phẩm"', async ({ page, api }) => {
       mockCollectable(api, []);
       await page.goto('/uu-dai?codes=all');
       const panel = page.getByRole('region', { name: 'Nhận mã', exact: true });
       await expect(panel.getByText('Hôm nay chưa có mã mới')).toBeVisible({ timeout: 20_000 });
-      await expect(panel.getByRole('button')).toHaveCount(0);
+      await expect(panel.getByRole('button')).toHaveText(['Xem sản phẩm']);
     });
   });
 }

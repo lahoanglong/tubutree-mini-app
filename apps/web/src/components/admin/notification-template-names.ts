@@ -157,6 +157,7 @@ export const TEMPLATE_NAMES: Readonly<Record<string, string>> = {
   OPS_ORDER_NEW: 'Báo nhân viên: đơn mới',
   OPS_ORDER_OVERDUE: 'Báo nhân viên: đơn đối tác quá hạn',
   OPS_ORDERS_NO_WAYBILL: 'Báo nhân viên: đơn chưa có vận đơn',
+  OPS_ORDER_CANCELLED_BY_CUSTOMER: 'Báo nhân viên: khách huỷ đơn',
   OPS_B2B_INQUIRY: 'Báo nhân viên: yêu cầu quà doanh nghiệp',
   OPS_DEALER_APPLICATION_PENDING: 'Báo nhân viên: hồ sơ đại lý mới',
   OPS_MERCHANT_PRODUCT_PENDING: 'Báo nhân viên: sản phẩm đối tác chờ duyệt',

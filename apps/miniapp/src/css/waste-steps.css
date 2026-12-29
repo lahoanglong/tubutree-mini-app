@@ -98,3 +98,7 @@
 .tubu-waste-rules-methods {
   list-style: none;
 }
+.tubu-waste-rules-methods li + li {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}

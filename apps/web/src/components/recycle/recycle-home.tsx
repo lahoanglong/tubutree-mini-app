@@ -86,9 +86,9 @@ const RULES_HREF = '/doi-rac/quy-dinh';
 /** Lối sang quà, kể cả khi chương trình tạm dừng hay phần Đổi rác lỗi (quà nằm ở API khác); `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản. */
 function GiftLinks({ giftNames, mine = true, children }: { giftNames?: string; mine?: boolean; children?: ReactNode }) {
   return (
-    <div className={`divide-y divide-stone-200 ${skin.plain} max-md:divide-y-0`}>
-      <RecycleLinkRow bare href={offersTabHref('/uu-dai', 'rewards')} title={wasteGiftLinks.redeem} subtitle={giftNames || undefined} />
-      {mine && <RecycleLinkRow bare href="/kho-qua/cua-toi" title={wasteGiftLinks.mine} />}
+    <div className={`divide-y divide-stone-200 ${skin.card}`}>
+      <RecycleLinkRow href={offersTabHref('/uu-dai', 'rewards')} title={wasteGiftLinks.redeem} subtitle={giftNames || undefined} />
+      {mine && <RecycleLinkRow href="/kho-qua/cua-toi" title={wasteGiftLinks.mine} />}
       {children}
     </div>
   );
@@ -140,21 +140,23 @@ function ItemList({ items }: { items: readonly WasteItemDTO[] }) {
   return (
     <section className="space-y-2">
       <h2 className={skin.sectionTitle}>{wasteGuestCopy.itemsTitle}</h2>
-      {items.map((item) => {
-        const comingSoon = item.status === 'COMING_SOON';
-        return (
-          <div key={item.id} data-item data-status={item.status} aria-disabled={comingSoon || undefined} className="flex items-center gap-3">
-            <WasteItemThumb item={item} size={40} />
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`text-sm font-semibold max-md:text-[length:var(--type-body-sm-size)] ${comingSoon ? 'text-stone-500' : 'text-stone-900'}`}>{item.name}</span>
-                {comingSoon && <Badge>Sắp nhận</Badge>}
+      <div className={`space-y-2 p-3 ${skin.card}`}>
+        {items.map((item) => {
+          const comingSoon = item.status === 'COMING_SOON';
+          return (
+            <div key={item.id} data-item data-status={item.status} aria-disabled={comingSoon || undefined} className="flex items-center gap-3">
+              <WasteItemThumb item={item} size={40} />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`text-sm font-semibold max-md:text-[length:var(--type-body-sm-size)] ${comingSoon ? 'text-stone-500' : 'text-stone-900'}`}>{item.name}</span>
+                  {comingSoon && <Badge>Sắp nhận</Badge>}
+                </div>
+                <p className={`text-xs max-md:text-[length:var(--type-caption-size)] max-md:leading-[var(--type-caption-lh)] ${comingSoon ? 'text-stone-500' : 'text-stone-700'}`}>{ruleText(item)}</p>
               </div>
-              <p className={`text-xs max-md:text-[length:var(--type-caption-size)] max-md:leading-[var(--type-caption-lh)] ${comingSoon ? 'text-stone-500' : 'text-stone-700'}`}>{ruleText(item)}</p>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -436,7 +438,7 @@ export function RecycleHome() {
         <div data-recycle-col="side" className="contents lg:flex lg:flex-col lg:gap-4">
           <ItemList items={items} />
 
-          <GiftLinks giftNames={giftNames}>{methods.length === 0 && <RecycleLinkRow bare href={RULES_HREF} title="Thể lệ chương trình" />}</GiftLinks>
+          <GiftLinks giftNames={giftNames}>{methods.length === 0 && <RecycleLinkRow href={RULES_HREF} title="Thể lệ chương trình" />}</GiftLinks>
         </div>
       </div>
     </Shell>

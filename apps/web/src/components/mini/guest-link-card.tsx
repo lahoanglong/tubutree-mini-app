@@ -11,13 +11,13 @@ import { Card } from './card';
 import { Heading, Text } from './text';
 
 /** Thẻ mời đăng nhập ở khối cần tài khoản. Đã đăng nhập, đang khôi phục phiên hay mất mạng (`loading`, `unavailable`) thì không vẽ: người đó có thể đang có phiên. */
-export function GuestLinkCard({ title, body, cta, returnTo }: { title: string; body: string; cta: string; returnTo?: string }) {
+export function GuestLinkCard({ title, body, cta, returnTo, variant = 'flat' }: { title: string; body: string; cta: string; returnTo?: string; variant?: 'flat' | 'outline' }) {
   const phase = useAuthPhase();
   const pathname = usePathname();
   if (phase !== 'guest') return null;
   return (
     <section aria-label={title}>
-      <Card variant="flat" padding={16}>
+      <Card variant={variant} padding={16}>
         <Heading variant="title-sm" as="h2" font="ui">
           {title}
         </Heading>

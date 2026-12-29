@@ -516,3 +516,28 @@ describe('/recycle bố cục (B-35, B-83, B-36)', () => {
     expect(within(items.getByText('Thùng carton').closest('li') as HTMLElement).queryByText('Chỉ kho TP.HCM nhận')).toBeNull();
   });
 });
+
+describe('/recycle một kiểu thẻ', () => {
+  const SURFACE = '[style*="--color-bg-surface"]';
+  it('lối "Đổi quà" và danh sách món nằm trong thẻ', async () => {
+    renderPage();
+    const redeem = await screen.findByRole('button', { name: /^Đổi quà/ });
+    expect(redeem.closest(SURFACE)).not.toBeNull();
+    expect(document.querySelector('[data-item]')!.closest(SURFACE)).not.toBeNull();
+  });
+  it('hai hàng trong cùng thẻ có vạch ngăn như web', async () => {
+    renderPage();
+    const redeem = await screen.findByRole('button', { name: /^Đổi quà/ });
+    const mine = screen.getByRole('button', { name: /^Quà của tôi/ });
+    expect(redeem.parentElement!.style.borderTop).toBe('');
+    expect(mine.parentElement!.style.borderTop).toContain('--color-border-subtle');
+  });
+  it('điều kiện từng món trong sheet Thể lệ không dùng cỡ chú thích', async () => {
+    mocks.getWasteMe.mockResolvedValue(makeWasteMe({ items: [ITEM_CARTON, { ...ITEM_MILK, warehouseOnly: true }] }));
+    renderPage();
+    await screen.findByText('Vỏ hộp sữa');
+    const items = (await openRules()).getByTestId('waste-rules-items');
+    const note = within(items).getByText('Chỉ kho TP.HCM nhận');
+    expect(note.style.fontSize).toBe('var(--type-body-sm-size)');
+  });
+});

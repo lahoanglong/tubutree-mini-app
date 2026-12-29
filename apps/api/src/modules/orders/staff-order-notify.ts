@@ -5,6 +5,7 @@ import { notifyAdmins, type NotifyAdminsContext } from '../../common/notify-admi
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { ZONE_STOREFRONT_REFS } from '../catalog/zone-storefront-owner';
 import { readChodeliPartnerOrderEnv } from '../integrations/chodeli/chodeli-partner-order.config';
+import { cancelReasonSentence } from './cancel-reasons';
 import { isPartnerAwaitingMoney } from './partner-prepaid';
 
 interface StaffOrderNoticeContext {
@@ -29,6 +30,39 @@ export const PAYMENT_TEXT: Record<PaymentMethod, string> = {
   WALLET: 'Ví Tubu',
   XU: 'Xu',
 };
+
+export interface CancelledOrderFacts {
+  code: string;
+  total: number;
+  paymentMethod: PaymentMethod;
+  /** Tiền của đơn đã về Tubu lúc huỷ, tức vừa phát sinh khoản hoàn. */
+  moneyReceived: boolean;
+  /** Mã lý do khách chọn; chỉ nhãn vào tin, chữ khách tự gõ thì xem ở lịch sử đơn. */
+  reasonCode: string | undefined;
+}
+
+/**
+ * Báo ADMIN và nhân viên KHO (cùng nhóm nhận tin đơn mới) khi khách tự huỷ đơn, để ai đang soạn hàng thì dừng. Tin không mang tên, số điện thoại hay
+ * địa chỉ khách. Không bao giờ ném: đơn đã huỷ xong, lỗi gửi tin chỉ ghi log.
+ */
+export async function notifyStaffOrderCancelled(ctx: Omit<StaffOrderNoticeContext, 'prisma'> & { prisma: Pick<PrismaClient, 'user'> }, order: CancelledOrderFacts): Promise<void> {
+  try {
+    await notifyAdmins(ctx, {
+      template: 'OPS_ORDER_CANCELLED_BY_CUSTOMER',
+      audience: 'admins+kho',
+      subject: `khách huỷ đơn ${order.code}`,
+      dedupeKey: `OPS_ORDER_CANCELLED_BY_CUSTOMER:${order.code}`,
+      data: () => ({
+        order_code: order.code,
+        total: order.total.toLocaleString('vi-VN'),
+        payment: `${PAYMENT_TEXT[order.paymentMethod]}${order.moneyReceived ? ', đã nhận tiền' : ''}`,
+        reason_note: cancelReasonSentence(order.reasonCode),
+      }),
+    });
+  } catch (err) {
+    ctx.logger.error(`Báo nhân viên khách huỷ đơn ${order.code} lỗi: ${safeErrorText(err)}`);
+  }
+}
 
 /** Số món của đơn mà Pancake đang báo tồn 0. Đếm theo biến thể: một món có thể nằm ở hai dòng (mua và quà). */
 async function countPancakeOutOfStock(prisma: Pick<PrismaClient, '$queryRaw'>, orderId: string): Promise<number> {

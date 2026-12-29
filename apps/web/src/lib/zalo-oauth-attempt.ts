@@ -18,6 +18,8 @@ export interface ZaloAttempt {
   used?: boolean;
   /** Đã ghi sự kiện "quay về mà chưa xong". */
   backSeen?: boolean;
+  /** Zalo đã trả lời bằng lỗi: không còn là "lượt chưa về", nhưng khách lùi lại bấm Cho phép thì mã mới về cùng state này. */
+  answered?: boolean;
 }
 
 function stores(): Storage[] {
@@ -82,9 +84,14 @@ export function takeZaloAttempt(state: string | null): ZaloAttempt | null {
   return hit;
 }
 
+/** Trả lại lượt vừa lấy bằng `takeZaloAttempt` khi yêu cầu đổi mã không có ai nhận. */
+export function returnZaloAttempt(attempt: ZaloAttempt): void {
+  write(read().map((a) => (a.state === attempt.state ? attempt : a)));
+}
+
 /** Lượt đăng nhập mới nhất đã sang Zalo mà chưa quay về trang nhận mã. */
 export function pendingZaloLogin(): ZaloAttempt | null {
-  return read().filter((a) => !a.used && a.link === null).pop() ?? null;
+  return read().filter((a) => !a.used && !a.answered && a.link === null).pop() ?? null;
 }
 
 /** true đúng một lần cho mỗi lượt, để sự kiện "quay về mà chưa xong" không bị đếm lặp khi khách tải lại trang. */
@@ -94,7 +101,7 @@ export function markZaloBackSeen(state: string): boolean {
   return write(read().map((a) => (a.state === state ? { ...a, backSeen: true } : a)));
 }
 
-/** Đăng nhập xong hoặc Zalo đã trả lời: dọn mọi lượt dở. */
-export function settleZaloAttempts(): void {
-  write(read().filter((a) => a.used));
+/** Đăng nhập xong thì dọn mọi lượt dở. `keep`: Zalo trả lời bằng lỗi, lượt vẫn đổi mã được cho tới khi hết hạn. */
+export function settleZaloAttempts({ keep = false }: { keep?: boolean } = {}): void {
+  write(keep ? read().map((a) => ({ ...a, answered: true })) : read().filter((a) => a.used));
 }

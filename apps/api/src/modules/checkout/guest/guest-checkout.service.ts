@@ -18,6 +18,8 @@ import { flowerMatchesPlaced } from '../flower-checkout';
 import { MAX_ITEM_QUANTITY } from '../../cart/dto/cart.dto';
 import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderBlockReason, type GuestOrderLookupDTO, type GuestOrderTrackDTO, type GuestReorderAddressDTO, type GuestReorderDTO } from '@tubutree/shared-types';
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
+import { OrdersService, customerCancelBlock } from '../../orders/orders.service';
+import { guestCancelRefusal } from '../../orders/guest-cancel-rule';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
 import { guestRefundStatus } from './guest-refund-status';
@@ -27,7 +29,7 @@ import { zoneHcmHintOf } from '../zone-delivery-rules';
 import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-card';
 import { codSwitchEligible } from '../../orders/cod-switch';
 import { guestZaloId } from '../../auth/device-id';
-import { GUEST_DEVICE_RE, type GuestAddressDto, type GuestLineDto, type GuestLookupDto, type GuestPlaceOrderDto, type GuestQuoteDto } from './dto/guest-checkout.dto';
+import { GUEST_DEVICE_RE, type GuestAddressDto, type GuestCancelDto, type GuestLineDto, type GuestLookupDto, type GuestPlaceOrderDto, type GuestQuoteDto } from './dto/guest-checkout.dto';
 import { guestOwnerCannotLogin, isLiveGuestOwner, signGuestLookupKey, verifyGuestLookupKey } from './guest-track-link';
 import { GUEST_ORDER_BLOCKED_EVENT, GUEST_ORDER_PLACED_EVENT } from './guest-order-block-stats';
 import { guestOrderReviews } from './guest-order-reviews';
@@ -41,6 +43,7 @@ import {
   GUEST_PHONE_WINDOW_CAP,
   GUEST_PHONE_WINDOW_DAYS,
   GUEST_TRACK_TTL_DAYS,
+  WEB_GUEST_ORDER_CANCEL_ENABLED_KEY,
   WEB_GUEST_REORDER_ENABLED_KEY,
   guestCodOverMaxMessage,
   readGuestCheckoutSettings,
@@ -138,6 +141,8 @@ export class GuestCheckoutService {
     private readonly env: ConfigService<Env, true>,
     private readonly codSwitch: OrderCodSwitchService,
     @Optional() private readonly mssEvents?: MssOrderEventRecorder,
+    // Optional: test dựng service bằng tay không cần đường huỷ; OrdersModule luôn cấp ở app thật.
+    @Optional() private readonly orders?: OrdersService,
   ) {}
 
   private ipHashOf(ip: string): string | null {
@@ -494,7 +499,7 @@ export class GuestCheckoutService {
 
   private async viewOf({ order, statusTimes, closedAt }: Awaited<ReturnType<GuestCheckoutService['trackable']>>): Promise<GuestOrderTrackDTO> {
     const address = (order.shippingAddress ?? {}) as { ward?: unknown; province?: unknown };
-    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder, refundStatus, paymentDeadline] = await Promise.all([
+    const [items, siblings, codSwitchable, zaloFriendCard, reviews, quickReorder, refundStatus, paymentDeadline, cancellable] = await Promise.all([
       this.prisma.orderItem.findMany({ where: { orderId: order.id }, orderBy: { id: 'asc' } }),
       order.checkoutGroup
         ? this.prisma.order.findMany({
@@ -509,6 +514,7 @@ export class GuestCheckoutService {
       this.quickReorderOn(),
       this.refundStatusOf(order),
       isPartnerPrepaid(order) ? pendingPaymentDeadline(order, this.config) : null,
+      this.cancellableBy(order),
     ]);
     return {
       code: order.code,
@@ -544,7 +550,18 @@ export class GuestCheckoutService {
       ...guestTrackExtras(order, items),
       ...(reviews ? { reviews } : {}),
       ...(quickReorder ? { quickReorder: true as const } : {}),
+      ...(cancellable ? { cancellable: true as const } : {}),
     };
+  }
+
+  /** Đơn đã về tài khoản Zalo thì chủ tài khoản huỷ trong Đơn của tôi: máy còn giữ khoá cũ không thấy nút ở đây. */
+  private async cancellableBy(order: NonNullable<Awaited<ReturnType<GuestCheckoutService['findGuestOrder']>>>): Promise<boolean> {
+    if (!(await this.guestCancelOn()) || customerCancelBlock(order, order.userId) !== null) return false;
+    return (await guestCancelRefusal(this.prisma, order)) === null && !(await this.claimedByAccount(order.userId));
+  }
+
+  private async guestCancelOn(): Promise<boolean> {
+    return (await this.config.get<unknown>(WEB_GUEST_ORDER_CANCEL_ENABLED_KEY, false)) === true;
   }
 
   /** Người được đánh giá món của đơn bằng khoá theo dõi, kèm tên người nhận đã rút gọn. Đơn đã về một tài khoản thì chủ tài khoản đánh giá trong Đơn của tôi. */
@@ -572,13 +589,10 @@ export class GuestCheckoutService {
    * không bản xem, không khoá (chủ tài khoản xem đơn sau khi đăng nhập); câu báo không nói tài khoản nào, và chỉ ai đã gõ đúng cả mã lẫn SĐT mới thấy.
    */
   async lookup(dto: GuestLookupDto): Promise<GuestOrderLookupDTO> {
-    const order = await this.findGuestOrder(dto.orderCode);
-    const phoneMatches = safeEqualStrings(order?.guestPhone ?? DUMMY_PHONE, dto.phone);
-    if (!order?.guestTokenHash || !order.guestPhone || !phoneMatches) throw new NotFoundException(LOOKUP_NOT_FOUND_MESSAGE);
-    const tracked = await this.trackable(order, LOOKUP_NOT_FOUND_MESSAGE);
-    if (await this.claimedByAccount(order.userId)) throw orderClaimed();
+    const { tracked, tokenHash } = await this.orderByPhone(dto);
+    const { order } = tracked;
     const view = await this.viewOf(tracked);
-    const { key, expiresAt } = signGuestLookupKey(order.code, order.guestTokenHash, this.linkSecret());
+    const { key, expiresAt } = signGuestLookupKey(order.code, tokenHash, this.linkSecret());
     const code = encodeURIComponent(order.code);
     const awaitingTransfer = view.paymentMethod === 'BANK_TRANSFER' && view.status === 'PENDING_PAYMENT' && view.paymentStatus !== 'PAID';
     return {
@@ -588,6 +602,26 @@ export class GuestCheckoutService {
       bankPath: awaitingTransfer ? `/thanh-toan/chuyen-khoan/${code}#k=${key}` : null,
       linkExpiresAt: expiresAt.toISOString(),
     };
+  }
+
+  private async orderByPhone(dto: GuestLookupDto) {
+    const order = await this.findGuestOrder(dto.orderCode);
+    const phoneMatches = safeEqualStrings(order?.guestPhone ?? DUMMY_PHONE, dto.phone);
+    if (!order?.guestTokenHash || !order.guestPhone || !phoneMatches) throw new NotFoundException(LOOKUP_NOT_FOUND_MESSAGE);
+    const tracked = await this.trackable(order, LOOKUP_NOT_FOUND_MESSAGE);
+    if (await this.claimedByAccount(order.userId)) throw orderClaimed();
+    return { tracked, tokenHash: order.guestTokenHash };
+  }
+
+  /**
+   * Khách chưa đăng nhập tự huỷ đơn chưa đóng gói, chưa trả tiền bằng mã đơn + SĐT (cờ web.guest_order_cancel_enabled). Không khớp thì trả lời y hệt
+   * `lookup`. Việc huỷ đi đúng đường của khách đăng nhập (OrdersService.cancel: Pancake huỷ theo, trả kho và mã giảm giá, báo nhân viên).
+   */
+  async cancel(dto: GuestCancelDto): Promise<GuestOrderTrackDTO> {
+    if (!this.orders || !(await this.guestCancelOn())) throw new NotFoundException();
+    const { order } = (await this.orderByPhone(dto)).tracked;
+    await this.orders.cancel(order.userId, order.code, { cancelReasonCode: dto.cancelReasonCode, cancelReasonText: dto.cancelReasonText }, { guest: true });
+    return this.viewOf((await this.orderByPhone(dto)).tracked);
   }
 
   async bankQr(code: string, key: string | undefined) {

@@ -127,7 +127,7 @@ export function OrdersSection() {
         </div>
       ) : orders.length > 0 ? (
         <>
-          <ul className="mt-3 flex flex-col gap-2.5">
+          <ul className="mt-3 flex flex-col gap-2.5 lg:grid lg:grid-cols-2">
             {orders.map((o) => (
               <OrderCard key={o.code} order={o} onReorder={() => reorder(o)} />
             ))}

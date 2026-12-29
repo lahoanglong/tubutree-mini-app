@@ -253,6 +253,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Hai câu UPDATE, mỗi câu tối đa một dòng notification_templates theo code (khoá duy nhất), chỉ khi còn đúng chữ mặc định cũ; không đổi cấu trúc.
   // Image cũ đọc cùng cột, cùng biến mẫu nên vẫn gửi đúng (chữ mới).
   '20261224150000_payment_templates_neutral_copy',
+  // Chỉ INSERT mẫu tin nội bộ OPS_ORDER_CANCELLED_BY_CUSTOMER, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
+  '20261229160000_ops_order_cancelled_by_customer_template',
 ];
 
 /**
