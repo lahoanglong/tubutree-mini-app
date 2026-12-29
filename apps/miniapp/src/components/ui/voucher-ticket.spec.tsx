@@ -353,6 +353,21 @@ describe('VoucherTicket', () => {
     clear();
   });
 
+  it('wholeTap: con trỏ đi quá 8px là kéo, không phải bấm; phiếu không co khi nhấn vì chữ xê dịch thì không kéo chọn được', () => {
+    const onClick = vi.fn();
+    const { container } = render(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    getSelection()!.removeAllRanges();
+    const stub = q('voucher-stub')!;
+    const at = (type: string, clientX: number) => fireEvent(stub, new MouseEvent(type, { bubbles: true, clientX, clientY: 40 }));
+    at('pointerdown', 20);
+    at('click', 120);
+    expect(onClick).not.toHaveBeenCalled();
+    at('pointerdown', 20);
+    at('click', 24);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.tubu-press-card')).toBeNull();
+  });
+
   it('cuống ba loại dùng đúng biến màu', () => {
     const { rerender } = render(<VoucherTicket voucher={view({ kind: 'discount' })} variant="ticket" />);
     expect(q('voucher-stub')!.style.background).toBe('var(--color-voucher-stub-bg)');

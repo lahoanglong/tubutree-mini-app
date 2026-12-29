@@ -325,6 +325,21 @@ describe('VoucherTicket (web)', () => {
     clear();
   });
 
+  it('wholeTap: con trỏ đi quá 8px là kéo, không phải bấm; phiếu không co khi nhấn vì chữ xê dịch thì không kéo chọn được', () => {
+    const onClick = vi.fn();
+    const m = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    getSelection()!.removeAllRanges();
+    const stub = q('voucher-stub')!;
+    const at = (type: string, clientX: number) => stub.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 40 }));
+    at('pointerdown', 20);
+    at('click', 120);
+    expect(onClick).not.toHaveBeenCalled();
+    at('pointerdown', 20);
+    at('click', 24);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(m.container.querySelector('.tubu-press-card')).toBeNull();
+  });
+
   it('cuống ba loại đúng biến màu, đã dùng cuống xám, icon aria-hidden', () => {
     const want: Record<string, string> = { discount: 'var(--color-voucher-stub-bg)', freeship: 'var(--color-voucher-ship-bg)', shop: 'var(--color-voucher-shop-stub-bg)' };
     for (const kind of ['discount', 'freeship', 'shop'] as const) {

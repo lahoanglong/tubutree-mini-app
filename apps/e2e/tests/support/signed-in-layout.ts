@@ -93,8 +93,8 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
     }),
   );
   expect(rows.filter((r) => r.lines > 2), `${region}: dòng cao quá hai dòng chữ`).toEqual([]);
-  // Dòng LONG_SHOP: tên chiếm hết dòng đầu, "+100" xuống đứng cạnh dòng phụ nên dòng phụ cũng hết chỗ.
-  const unexpected = rows.filter((r) => !r.text.includes(LONG_SHOP)).flatMap((r) => r.cut).filter((text) => !MAY_CUT.includes(text));
+  // LONG_SHOP và SUBSCRIBE: tên chiếm hết dòng đầu, số lượt xuống đứng cạnh dòng phụ nên ở máy 360 dòng phụ cũng bị cắt. Hai dòng không đủ chỗ cho cả ba, phải rút tên mới hết.
+  const unexpected = rows.filter((r) => ![LONG_SHOP, SUBSCRIBE].some((name) => r.text.includes(name))).flatMap((r) => r.cut).filter((text) => !MAY_CUT.includes(text));
   expect(unexpected, `${region}: tên hoặc dòng phụ bị cắt`).toEqual([]);
   return rows.flatMap((r) => r.cut);
 }
@@ -138,6 +138,8 @@ export async function expectCodeCopyable(page: Page): Promise<void> {
     await page.evaluate(() => getSelection()?.removeAllRanges());
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
+    // Tay người giữ một nhịp rồi mới kéo: đủ lâu để hiệu ứng nhấn (nếu có) làm chữ xê dịch dưới con trỏ.
+    await page.waitForTimeout(150);
     await page.mouse.move((a.x + b.x) / 2, b.y, { steps: 4 });
     await page.mouse.move(b.x, b.y, { steps: 4 });
     await page.mouse.up();
@@ -148,6 +150,7 @@ export async function expectCodeCopyable(page: Page): Promise<void> {
     ['quá mép phải 12px', { ...start, x: start.x + 1 }, { ...end, x: end.x + 12 }],
     ['kéo ngược quá mép trái 8px', { ...end, x: end.x - 1 }, { ...start, x: start.x - 8 }],
     ['từ trước mã 5px tới sau mã 12px', { ...start, x: start.x - 5 }, { ...end, x: end.x + 12 }],
+    ['từ trước mã 8px tới sau mã 12px', { ...start, x: start.x - 8 }, { ...end, x: end.x + 12 }],
   ];
   for (const [how, a, b] of sloppy) {
     const got = await drag(a, b);
@@ -156,6 +159,10 @@ export async function expectCodeCopyable(page: Page): Promise<void> {
     await page.waitForTimeout(300);
     expect(page.url(), `${how}: không được chạy Dùng ngay`).toBe(url);
   }
+  // Trúng khe giữa hai đoạn chữ thì trình duyệt có thể không chọn được gì (bản cũ cũng vậy), nhưng một cú kéo dài không bao giờ là cú bấm.
+  await drag({ ...start, x: start.x - 2 }, { ...end, x: end.x + 12 });
+  await page.waitForTimeout(300);
+  expect(page.url(), 'kéo từ trước mã 2px: không được chạy Dùng ngay').toBe(url);
   expect(await drag({ ...start, x: start.x + 1 }, { ...end, x: end.x - 1 }), 'kéo chuột qua mã').toBe(REAL_CODE);
   // iPhone giả lập không nhận phím chép (bản cũ cũng vậy): ở đó chỉ kiểm được chữ đang chọn, đúng thứ mà menu Sao chép của máy lấy.
   if (page.context().browser()?.browserType().name() === 'chromium') {
