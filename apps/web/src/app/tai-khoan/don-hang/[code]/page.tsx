@@ -663,8 +663,8 @@ function PaymentStatusRow({ order: o }: { order: OrderDetailDTO }) {
 function Row({ label, value, positive, valueTone }: { label: string; value: string; positive?: boolean; valueTone?: 'success' }) {
   return (
     <div className={`flex justify-between gap-3 ${positive ? 'text-success-fg' : 'text-[color:var(--color-text-primary)]'}`}>
-      <span className={positive ? '' : 'text-[color:var(--color-text-secondary)] max-md:text-[color:var(--color-text-tertiary)]'}>{label}</span>
-      <span className={`text-right tabular-nums max-md:font-semibold ${valueTone === 'success' ? 'text-success-fg' : ''}`}>{value}</span>
+      <span className={`min-w-0 [overflow-wrap:anywhere] ${positive ? '' : 'text-[color:var(--color-text-secondary)] max-md:text-[color:var(--color-text-tertiary)]'}`}>{label}</span>
+      <span className={`shrink-0 text-right tabular-numsmax-md:font-semibold ${valueTone === 'success' ? 'text-success-fg' : ''}`}>{value}</span>
     </div>
   );
 }

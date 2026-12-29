@@ -83,7 +83,7 @@ function unlockText(c: CouponDTO, missing: number): string {
  * unlock: mã chưa đủ đơn tối thiểu mà máy chủ báo còn thiếu không quá `CART_VOUCHER_UNLOCK_MAX_GAP`, thiếu ít nhất trước (hoà thì mức giảm
  * cao hơn). Đã có mã dùng được thì chỉ nhắc mã mở khoá sẽ giảm nhiều hơn nó.
  */
-export function cartVoucherHint(coupons: readonly CouponDTO[], ctx: PickerContext): CartVoucherHint {
+export function cartVoucherHint(coupons: readonly CouponDTO[], ctx: PickerContext & { freeShipReached?: boolean }): CartVoucherHint {
   if (ctx.currentCode || ctx.previews.size === 0) return none;
   const rows = pickerRows(coupons, ctx);
 
@@ -113,7 +113,7 @@ export function cartVoucherHint(coupons: readonly CouponDTO[], ctx: PickerContex
   }
 
   const candidates = rows
-    .filter((r) => r.group === 'short')
+    .filter((r) => r.group === 'short' && !(ctx.freeShipReached && r.coupon.type === 'FREESHIP'))
     .map((r) => {
       const missing = ctx.previews.get(r.coupon.code.toUpperCase())?.shortfall ?? 0;
       return { coupon: r.coupon, missing, floor: unlockFloor(r.coupon) };
