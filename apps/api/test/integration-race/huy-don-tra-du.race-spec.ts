@@ -50,6 +50,7 @@ describe('Huỷ đơn trả đủ mã, điểm, Ví ở cả ba lối (real Post
   let cart: CartService;
   let checkout: CheckoutService;
   let orders: OrdersService;
+  let loyalty: LoyaltyService;
   let admin: AdminService;
   let adminId: string;
   let processor: { onStatusUpdated(data: Record<string, unknown>): Promise<void> };
@@ -91,6 +92,7 @@ describe('Huỷ đơn trả đủ mã, điểm, Ví ở cả ba lối (real Post
     cart = moduleRef.get(CartService);
     checkout = moduleRef.get(CheckoutService);
     orders = moduleRef.get(OrdersService);
+    loyalty = moduleRef.get(LoyaltyService);
     const status = moduleRef.get(OrderStatusService);
     const none = {} as never;
     admin = new AdminService(
@@ -247,8 +249,20 @@ describe('Huỷ đơn trả đủ mã, điểm, Ví ở cả ba lối (real Post
     });
 
     notify.mockClear();
-    await cancel(c.id, order);
-    await cancel(c.id, order);
+    // reverseOrderPoints chạy sau commit và bù được lô STANDARD: nhìn số dư lúc nó bắt đầu mới biết giao dịch huỷ đã tự trả đủ, máy chủ tắt giữa chừng khách không mất điểm.
+    const afterCommit: unknown[] = [];
+    const reverseOrderPoints = loyalty.reverseOrderPoints.bind(loyalty);
+    const spy = jest.spyOn(loyalty, 'reverseOrderPoints').mockImplementation(async (id) => {
+      afterCommit.push(await lotsOf(prisma, c.id));
+      return reverseOrderPoints(id);
+    });
+    try {
+      await cancel(c.id, order);
+      await cancel(c.id, order);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(afterCommit[0]).toEqual({ pointsBalance: LOTS.STANDARD, pointsConvertedBalance: LOTS.CONVERTED, pointsMarketplaceBalance: LOTS.MARKETPLACE });
 
     expect(await books(c.id, cp.id, v.id)).toEqual(before);
     expect(await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: 'CANCELLED', paymentStatus: 'REFUNDED' });
