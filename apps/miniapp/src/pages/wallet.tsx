@@ -312,7 +312,7 @@ function SourceCard({
       {...(onClick ? rowKeyboardProps() : null)}
       className={onClick ? 'tubu-press' : undefined}
       onClick={onClick}
-      style={{ ...CARD, flex: 1, minWidth: 0, padding: 12, ...(wide ? { display: 'flex', alignItems: 'center', gap: 'var(--space-stack-sm)' } : null) }}
+      style={{ ...CARD, flex: 1, minWidth: 0, padding: 12, ...(wide ? { display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)' } : null) }}
     >
       <div
         style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: '50%', background: 'var(--color-bg-subtle)', display: 'grid', placeItems: 'center' }}

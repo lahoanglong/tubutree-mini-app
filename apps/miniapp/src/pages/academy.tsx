@@ -42,7 +42,7 @@ function CtvOnlyNotice() {
     <Card padding={16}>
       <div style={{ textAlign: 'center' }}>
         <Heading variant="title-sm" as="h2">{viAcademy.ctvOnlyTitle}</Heading>
-        <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 'var(--space-inline-xs)' }}>
+        <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 'var(--space-stack-xs)' }}>
           {viAcademy.ctvOnlyBody}
         </Text>
         <Button onPress={() => goSmart('/affiliate')} style={{ marginTop: 'var(--space-stack-md)' }}>
