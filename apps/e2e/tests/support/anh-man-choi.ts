@@ -33,6 +33,12 @@ export async function shoot(page: Page, api: MockApi, shot: (typeof SHOTS)[numbe
     await page.goto((app === 'web' ? e.web : e.miniapp) + shot.query);
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForTimeout(2500);
+    // Mini App không đọc ?tab= của địa chỉ: phải chạm tab.
+    const tab = shot.query.includes('games') ? 'Sảnh Game' : shot.query.includes('garden') ? 'Khu vườn' : '';
+    if (app === 'miniapp' && tab) {
+      await page.getByRole('tab', { name: tab }).click();
+      await page.waitForTimeout(1500);
+    }
     await page.screenshot({ path: `anh-man-choi/${app}-${shot.file}-${width}.png` });
     await page.setViewportSize({ width, height: 1600 });
     await page.waitForTimeout(800);
