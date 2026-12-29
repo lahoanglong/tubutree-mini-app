@@ -80,7 +80,7 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     const img = c.querySelector('img')!;
     expect(img.getAttribute('src')).toContain('/img?w=');
     expect(img.getAttribute('srcset')).toMatch(/ 160w, .* 320w, .* 480w, .* 640w/);
-    expect(img.getAttribute('sizes')).toBe('(max-width: 767px) 50vw, 192px');
+    expect(img.getAttribute('sizes')).toBe('(max-width: 767px) calc(100vw - 32px), 192px');
     expect(img.getAttribute('loading')).toBe('eager');
     expect(img.getAttribute('fetchpriority')).toBe('high');
   });
@@ -109,7 +109,7 @@ describe('CampaignBody (web): trang chiến dịch giống Mini App', () => {
     expect(c.querySelector('img')!.style.aspectRatio).toBe('var(--banner-ratio)');
   });
 
-  it('ảnh thấp lại bằng bề rộng (nửa khung ở điện thoại, 192px từ md) nên vẫn 5/2, không cắt; phụ đề và ngày đứng cạnh ảnh', async () => {
+  it('ảnh rộng hết cột ở điện thoại (192px cạnh chữ từ md), vẫn 5/2, không cắt', async () => {
     const c = await mount(<CampaignBody campaign={DETAIL} initialProducts={page([1], 1, 1)} />);
     const intro = c.querySelector('[data-testid="campaign-intro"]')!;
     const img = intro.querySelector('img')!;

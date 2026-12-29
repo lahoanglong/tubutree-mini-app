@@ -162,7 +162,7 @@ export default function GiftCombosPage() {
   };
 
   return (
-    <Page className="page" style={PAGE_STYLE}>
+    <Page style={PAGE_STYLE}>
       {xmas && (
         <Suspense fallback={null}>
           <ChristmasStyles />

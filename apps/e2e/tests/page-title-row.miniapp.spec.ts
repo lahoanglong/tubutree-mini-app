@@ -33,6 +33,7 @@ function mockAll(api: MockApi): void {
   mockCollectable(api);
   mockWallet(api);
   mockCouponHistory(api);
+  api.get('/bundles/gift-landing', { combos: [], freeshipThreshold: null, giftTrialMinOrder: null });
 }
 
 interface Screen {
@@ -68,6 +69,7 @@ for (const safe of SAFE_TOPS) {
         expect(mid(h), `tiêu đề nằm trong dải thanh lùi (${BACK_BAR + safe}px)`).toBeLessThan(BACK_BAR + safe);
         expect(h.x, 'tiêu đề chừa chỗ cho nút Quay lại bên trái').toBeGreaterThanOrEqual(56);
         if (s.oneLine) {
+          await page.evaluate(() => document.fonts.ready);
           const lineHeight = await h1.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
           expect(h.height, 'tiêu đề một dòng').toBeLessThan(lineHeight * 1.5);
         }
