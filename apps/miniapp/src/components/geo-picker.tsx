@@ -41,7 +41,8 @@ const RETRY_STYLE: CSSProperties = {
 
 /**
  * Picker địa giới 2 cấp Tỉnh → Phường/Xã, danh mục lấy TỪ Pancake (mã "84_VN*" chuẩn
- * → đặt đơn không lỗi). Đổi tỉnh sẽ reset phường. `provinceLocked`: tỉnh giữ theo `value` (sửa đơn chỉ trong tỉnh của đơn), không vẽ ô Tỉnh và
+ * → đặt đơn không lỗi). Chọn tỉnh, kể cả chọn lại đúng tỉnh cũ, luôn xoá phường: phường có thể do app điền sẵn từ lần trước, giữ lại thì
+ * khách dễ đặt nhầm nơi giao. `provinceLocked`: tỉnh giữ theo `value` (sửa đơn chỉ trong tỉnh của đơn), không vẽ ô Tỉnh và
  * không tải danh sách tỉnh; màn chứa tự ghi tỉnh đang khoá. Cùng web `components/geo-picker.tsx`.
  */
 export function GeoPicker({
@@ -80,10 +81,7 @@ export function GeoPicker({
             saved={value.province}
             invalid={!!errorProvince}
             errorId={`${errId}-province`}
-            onSelect={(o) => {
-              if (o.code === value.provinceCode && o.name === value.province) return;
-              onChange({ province: o.name, provinceCode: o.code, ward: '', wardCode: '' });
-            }}
+            onSelect={(o) => onChange({ province: o.name, provinceCode: o.code, ward: '', wardCode: '' })}
           />
           {errorProvince && <ErrText id={`${errId}-province`}>{errorProvince}</ErrText>}
           {/* API lỗi thì Select sẽ im lặng mãi ở placeholder nếu không có dòng này — cho user biết + retry */}

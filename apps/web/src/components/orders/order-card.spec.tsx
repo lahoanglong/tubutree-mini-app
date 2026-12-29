@@ -29,13 +29,36 @@ afterEach(() => {
 });
 
 describe('OrderCard', () => {
-  it('ảnh SP đầu, tên + "+1", "3 món", ngày, tổng tiền, trạng thái', () => {
+  it('ảnh SP đầu, từng món kèm phân loại và số lượng, "3 món", ngày, tổng tiền, trạng thái', () => {
     const c = mount(<OrderCard order={ORDER} />);
     expect(c.querySelector('img')?.getAttribute('src')).toBe('https://img.test/a.jpg');
-    expect(c.textContent).toContain('Nước rửa chén +1');
+    const lines = Array.from(c.querySelectorAll('[data-testid="order-card-item"]')).map((l) => l.textContent);
+    expect(lines).toEqual(['Nước rửa chén · Chanh ×2', 'Xà phòng ×1']);
+    expect(c.querySelector('[data-testid="order-card-more"]')).toBeNull();
     expect(c.textContent).toContain('3 món · 20/09/2026');
     expect(c.textContent).toContain('149.000đ');
     expect(c.textContent).toContain('Giao thành công');
+  });
+
+  it('đơn trên 2 món: kê 2 món đầu rồi "+n món"; tên dài bị cắt, dung tích và số lượng thì không', () => {
+    const line = (n: number, productName: string) => ({ id: `i${n}`, variationId: `v${n}`, productName, variationName: '', unitPrice: 1, quantity: n, total: n, thumbnail: null });
+    const items = [line(1, 'Bọt rửa bình sữa cho bé Pineboo 500ml'), line(2, 'Khăn'), line(3, 'Xơ mướp'), line(4, 'Túi')];
+    const c = mount(<OrderCard order={{ ...(ORDER as object), items } as never} />);
+    const lines = Array.from(c.querySelectorAll('[data-testid="order-card-item"]'));
+    expect(lines.map((l) => l.textContent)).toEqual(['Bọt rửa bình sữa cho bé Pineboo 500ml ×1', 'Khăn ×2']);
+    expect(c.querySelector('[data-testid="order-card-more"]')?.textContent).toBe('+2 món');
+    const [name, note] = Array.from(lines[0]!.children);
+    expect(name!.className).toContain('truncate');
+    expect(note!.textContent).toBe('500ml ×1');
+    expect(note!.className).toContain('flex-none');
+  });
+
+  it('phân loại dài hiện đủ ở dòng riêng dưới tên, không cắt', () => {
+    const items = [{ id: 'i1', variationId: 'v1', productName: 'Dầu Xả Visante', variationName: 'SUÔN MƯỢT BỒNG BỀNH - 100ml', unitPrice: 1, quantity: 1, total: 1, thumbnail: null }];
+    const c = mount(<OrderCard order={{ ...(ORDER as object), items } as never} />);
+    const detail = c.querySelector('[data-testid="order-card-detail"]')!;
+    expect(detail.textContent).toBe('SUÔN MƯỢT BỒNG BỀNH - 100ml');
+    expect(detail.className).not.toContain('truncate');
   });
 
   it('tổng tiền, số món và hạn trả vẽ bằng số đều; thẻ co nhẹ khi nhấn (`.tubu-press-card`, tắt khi giảm chuyển động)', () => {
@@ -53,7 +76,7 @@ describe('OrderCard', () => {
     expect(link.textContent).toBe('TUBU1');
     expect(link.getAttribute('aria-label')).toBe('Đơn TUBU1');
     const desc = document.getElementById(link.getAttribute('aria-describedby')!)?.textContent ?? '';
-    expect(desc).toMatch(/Nước rửa chén \+1.*3 món.*149\.000đ/);
+    expect(desc).toMatch(/Nước rửa chén · Chanh ×2.*Xà phòng ×1.*3 món.*149\.000đ/);
   });
 
   it('"Mua lại" gọi onReorder (không điều hướng); chỉ ở đơn đã xong', () => {

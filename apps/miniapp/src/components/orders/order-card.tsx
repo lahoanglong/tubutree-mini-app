@@ -1,5 +1,6 @@
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { Star } from 'lucide-react';
+import { orderCardItems } from '@tubutree/app-core/order-card-items';
 import { orderReviewCta } from '@tubutree/app-core/order-review-cta';
 import { vi } from '../../i18n/vi';
 import { viOrders } from '../../i18n/vi-orders';
@@ -26,14 +27,14 @@ export interface OrderCardProps {
   onReview?: () => void;
 }
 
-/** Thẻ đơn trong tab Đơn hàng (spec 4a.2): ảnh SP đầu (join theo variationId), số món, tổng tiền,
+/** Thẻ đơn trong tab Đơn hàng (spec 4a.2): ảnh SP đầu (join theo variationId), từng món (`orderCardItems`), số món, tổng tiền,
  * trạng thái, nút Mua lại (A2-05), nút Thanh toán ngay + hạn ở đơn chờ chuyển khoản (D7 #2).
  *
  * Vỏ thẻ KHÔNG tương tác: nút mở đơn là nút mã đơn (`.tubu-tile-link`, `::after` phủ cả thẻ — cùng cách
  * ProductTile), "Mua lại" là anh em của nó nổi lên bằng z-index. Trước đây vỏ là `role="button"` chứa nút
  * "Mua lại" nên trình đọc màn hình không tới được nút con (axe nested-interactive). */
 export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: OrderCardProps) {
-  const first = o.items[0];
+  const { lines, more } = orderCardItems(o.items);
   const canReorder = onReorder !== undefined && isReorderable(o.status);
   const review = onReview !== undefined ? orderReviewCta(o) : null;
   const canPay = onPay !== undefined && canPayOrderNow(o);
@@ -71,20 +72,38 @@ export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: Orde
         </button>
         <Badge tone={STATUS_TONE[o.status] ?? 'neutral'}>{buyerStatusLabel(o)}</Badge>
       </div>
-      <div id={summaryId} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <ProductThumb src={first?.thumbnail} alt="" size={56} />
+      <div id={summaryId} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+        <ProductThumb src={o.items[0]?.thumbnail} alt="" size={56} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          {first && (
-            <Text variant="body-sm" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {first.productName}
-              {o.items.length > 1 ? ` +${o.items.length - 1}` : ''}
+          {lines.map((l, i) => (
+            <Fragment key={i}>
+              <div data-testid="order-card-item" style={{ display: 'flex', gap: 'var(--space-stack-xs)' }}>
+                <Text variant="body-sm" as="span" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {l.name}
+                </Text>{' '}
+                <Text variant="body-sm" as="span" numeric style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  {l.note && `${l.note} `}×{l.quantity}
+                </Text>
+              </div>
+              {l.detail && (
+                <Text variant="caption" tone="tertiary" as="div" data-testid="order-card-detail">
+                  {l.detail}
+                </Text>
+              )}
+            </Fragment>
+          ))}
+          {more && (
+            <Text variant="caption" tone="tertiary" as="div" numeric data-testid="order-card-more">
+              {more}
             </Text>
           )}
-          <Text variant="caption" tone="tertiary" as="div" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {viOrders.itemCount(orderUnitCount(o.items))} · {formatDate(o.createdAt)}
-          </Text>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 'var(--space-inline-sm)', fontVariantNumeric: 'tabular-nums' }}>
+            <Text variant="caption" tone="tertiary" as="span">
+              {viOrders.itemCount(orderUnitCount(o.items))} · {formatDate(o.createdAt)}
+            </Text>
+            <PriceTag value={o.total} size="sm" />
+          </div>
         </div>
-        <PriceTag value={o.total} size="sm" />
       </div>
       {canPay && (
         <div data-testid="order-card-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
