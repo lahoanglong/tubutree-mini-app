@@ -1,6 +1,6 @@
 import { resolvePancakeStatus } from './pancake-status.map';
 import { payloadNonNegInt } from './pancake-payload';
-import { ATTENTION_SEPARATOR, ATTENTION_TOTAL_MISMATCH, ATTENTION_UNDERPAID } from './pancake-attention';
+import { ATTENTION_DUE_LABEL, ATTENTION_SEPARATOR, ATTENTION_TOTAL_MISMATCH, ATTENTION_UNDERPAID } from './pancake-attention';
 import { pancakePaidAmount, pancakeShowsDelivered } from './pancake-payment.util';
 import type { SystemConfigService } from '../../system-config/system-config.service';
 import { formatVnd } from '../../orders/refund-destination';
@@ -108,7 +108,7 @@ export function pancakeMoneySettled(data: Record<string, unknown>, expected: Pan
   return m.pancakeTotal === null && m.pancakeCod !== null && m.pancakeCod < expected.cod! && m.pancakeCod + pancakePaidAmount(data) >= expected.cod!;
 }
 
-export const pancakeDueText = (cod: number): string => `SỐ PHẢI THU KHI GIAO: ${formatVnd(cod)}`;
+export const pancakeDueText = (cod: number): string => `${ATTENTION_DUE_LABEL}: ${formatVnd(cod)}`;
 
 /**
  * Câu mô tả lệch tiền cho nhân viên. Số phải thu (khi biết) và COD đang ghi đứng ĐẦU: tin trên điện thoại chỉ giữ khoảng 110 ký tự
@@ -155,8 +155,14 @@ export function pancakeWholeCodReason(cod: number, partDue: number, pancakeOrder
   );
 }
 
-/** Lời nhắc lệch tiền có nêu số COD sai trên Pancake (hai mẫu câu ở trên): chỉ gỡ được khi thấy số COD mới, tổng khớp không nói gì về COD. */
-export const mismatchCitesCod = (part: string): boolean => part.includes('COD trên Pancake ') || part.startsWith(`${ATTENTION_TOTAL_MISMATCH}: COD `);
+/**
+ * Lời nhắc lệch tiền có nêu số COD sai trên Pancake (hai mẫu câu ở trên), hoặc nêu số phải thu mà chưa kiểm được đơn: chỉ gỡ được khi thấy số COD
+ * mới, tổng khớp không nói gì về COD.
+ */
+export const mismatchCitesCod = (part: string): boolean =>
+  part.includes('COD trên Pancake ') ||
+  part.startsWith(`${ATTENTION_TOTAL_MISMATCH}: COD `) ||
+  part.startsWith(`${ATTENTION_TOTAL_MISMATCH} hoặc chưa kiểm được: ${ATTENTION_DUE_LABEL}`);
 
 /** Phần "COD phải sửa còn bao nhiêu" trong lời báo khách đã chuyển một phần: bước so tiền tìm đúng cụm này để không báo lại cùng số. */
 export const codSwitchDueText = (due: number): string => `sửa số thu COD còn ${formatVnd(due)}`;

@@ -303,6 +303,19 @@ export async function removeAttentionReasonsByPrefix(
   await rewriteAttentionReasons(db, orderId, (parts) => parts.filter((part) => !prefixes.some((prefix) => part.startsWith(prefix))));
 }
 
+/** Cụm mở đầu số shipper phải thu trong lời nhắc lệch tiền. */
+export const ATTENTION_DUE_LABEL = 'SỐ PHẢI THU KHI GIAO';
+
+/**
+ * Đơn vừa trả đủ tiền: gỡ lời nhắc lệch tiền nêu số phải thu lúc còn nợ (để lại thì shipper thu lần nữa). Lời chỉ nói tổng lệch vẫn ở lại;
+ * lần báo thanh toán sang Pancake ngay sau đó so lại tiền và ghi lời mới nếu còn lệch.
+ */
+export async function removeDueAfterPaid(db: Pick<Prisma.TransactionClient, 'order'>, orderId: string): Promise<void> {
+  await rewriteAttentionReasons(db, orderId, (parts) =>
+    parts.filter((part) => !(part.startsWith(ATTENTION_TOTAL_MISMATCH) && (part.includes(ATTENTION_DUE_LABEL) || part.startsWith(`${ATTENTION_TOTAL_MISMATCH}: COD `)))),
+  );
+}
+
 /** Việc sửa đơn bên Pancake cho khớp Tubu: hết nghĩa khi đơn đã huỷ ở cả hai bên. */
 const ATTENTION_MOOT_AFTER_CANCEL = [...ATTENTION_SETTLED_BY_CANCEL, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, PANCAKE_DELETED_REASON];
 

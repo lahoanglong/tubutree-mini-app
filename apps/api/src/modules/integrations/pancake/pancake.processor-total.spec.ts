@@ -185,8 +185,9 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
   it.each([
     ['COD thu dư', 'SỐ PHẢI THU KHI GIAO: 269.000đ, COD trên Pancake 319.000đ.'],
     ['COD cả đơn của đơn lẫn món đối tác', 'COD 319.000đ là cả đơn.'],
+    ['chưa đọc lại được đơn', ' hoặc chưa kiểm được: SỐ PHẢI THU KHI GIAO: 269.000đ, không đọc lại được đơn.'],
   ])('webhook không mang ô COD: tổng khớp chưa đủ để gỡ lời nhắc về COD (%s)', async (_n, text) => {
-    const cell = `${ATTENTION_TOTAL_MISMATCH}: ${text}`;
+    const cell = `${ATTENTION_TOTAL_MISMATCH}${text.startsWith(' ') ? '' : ': '}${text}`;
     const { proc, row } = live({ pancakeAttention: cell });
     await proc.onOrderEvent({ ...UNTOUCHED, cod: undefined });
     expect(row().pancakeAttention).toBe(cell);
