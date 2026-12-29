@@ -1,6 +1,8 @@
 'use client';
 
+import { Fragment } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { wasteRulesLines } from '@tubutree/app-core/waste-rules-lines';
 import { wasteRulesQuery } from '@tubutree/app-core/queries/waste';
 import { friendlyError as errText, isAuthError } from '@/lib/friendly-error';
 import { coreHttp } from '@/lib/core-http';
@@ -32,7 +34,14 @@ export function RecycleRulesView({ initialText }: { initialText?: string | null 
       ) : q.isError ? (
         <ErrorState message={errText(q.error)} onRetry={isAuthError(q.error) ? undefined : () => q.refetch()} />
       ) : (
-        <div className="whitespace-pre-line text-base text-stone-900 max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)]">{q.data.text ?? 'Thể lệ đang được cập nhật'}</div>
+        <div className="whitespace-pre-line text-base text-stone-900 max-md:text-[length:var(--type-body-md-size)] max-md:leading-[var(--type-body-md-lh)]">
+          {wasteRulesLines(q.data.text ?? 'Thể lệ đang được cập nhật').map((line, i) => (
+            <Fragment key={i}>
+              {i > 0 && '\n'}
+              {line.heading ? <strong className="font-semibold">{line.text}</strong> : line.text}
+            </Fragment>
+          ))}
+        </div>
       )}
     </main>
   );

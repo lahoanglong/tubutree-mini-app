@@ -72,7 +72,7 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, e
   );
   if (!quickSteps || quickSteps.length === 0) return row;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {row}
       <div className="flex gap-2">
         {quickSteps.map((n) => (

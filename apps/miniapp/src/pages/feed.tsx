@@ -217,12 +217,13 @@ export default function FeedPage() {
           </Chip>
         ))}
         {SORTS.map((s) => (
-          <Chip key={s.key} selected={sort === s.key} onPress={() => setSort(s.key)}>
+          <Chip key={s.key} tone="soft" selected={sort === s.key} onPress={() => setSort(s.key)}>
             {s.label}
           </Chip>
         ))}
         <Chip
           icon={HelpCircle}
+          tone="soft"
           selected={unanswered}
           onPress={() => {
             haptic('light');

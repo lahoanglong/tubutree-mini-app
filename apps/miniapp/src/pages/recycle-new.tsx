@@ -179,7 +179,7 @@ export function WasteItemStep({ items, lines, onChange, allowance, dayCap = true
   return (
     <div style={{ ...COLUMN, gap: 12 }}>
       {notes.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8, marginBottom: -4 }}>
           <Button variant="ghost" icon={Info} onPress={() => setRulesOpen(true)}>
             {wasteRulesSheetCopy.button}
           </Button>

@@ -99,7 +99,7 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, e
   );
   if (!quickSteps || quickSteps.length === 0) return row;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
       {row}
       <div style={{ display: 'flex', gap: 8 }}>
         {quickSteps.map((n) => (

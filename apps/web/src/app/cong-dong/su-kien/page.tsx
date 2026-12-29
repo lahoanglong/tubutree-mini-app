@@ -98,7 +98,7 @@ function EventsList({ eventsQ, onSelect }: { eventsQ: UseQueryResult<CommunityEv
   if (eventsQ.isError && !eventsQ.data) return <ErrorState message={errorText(eventsQ.error)} onRetry={() => eventsQ.refetch()} />;
   if (!eventsQ.data || eventsQ.data.length === 0) return <EmptyState title="Chưa có sự kiện nào" actionHref="/cong-dong" actionLabel="Về Cộng đồng" />;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className={`grid gap-3 ${eventsQ.data.length > 1 ? 'md:grid-cols-2' : ''}`}>
       {eventsQ.data.map((event) => (
         <button
           key={event.id}
