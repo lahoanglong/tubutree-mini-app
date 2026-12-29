@@ -52,10 +52,10 @@ Bản lùi là chuyến y `96193074393e679e71634705eb12b7143cf13249`, bản ch�
 
 API cũ coi đơn COD chưa xác nhận là đơn COD thường: đẩy sang kho, kho có thể giao đơn khách đã bỏ dở. Nó cũng không nhận báo từ Zalo và không tự huỷ loại đơn này. Làm đúng thứ tự:
 
-1. Bỏ trống khoá Checkout trong `.env` của API mới rồi TẠO LẠI container (`docker compose up -d --force-recreate --no-deps api`; `restart` không đọc lại `.env`): Mini App ngừng nhận đơn có tiền, web vẫn bán. Gọi thử POST `/api/webhooks/zalo-checkout/notify` với thân `{}` phải thấy "not configured".
+1. Bỏ trống khoá Checkout trong `.env` của API mới rồi TẠO LẠI container (`docker compose -f docker-compose.vietnix.yml up -d --force-recreate --no-deps api`; `restart` không đọc lại `.env`): Mini App ngừng nhận đơn có tiền, web vẫn bán. Gọi thử POST `/api/webhooks/zalo-checkout/notify` với thân `{}` phải thấy "not configured".
 2. Xử lý từng đơn còn chờ: tra trang quản lý Checkout của Zalo trước, khách đã chọn COD thì xác nhận tay, chưa chọn thì huỷ. Đơn cùng một giỏ phải xử lý cùng nhau. Làm tới khi câu này ra 0: `SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT' AND "paymentMethod" = 'COD';`
-3. Lùi web, rồi API, về đúng SHA của y. Dừng API và worker mới trước khi API y chạy. Giữ migration, kể cả `20261229180000_mss_staff_signins` của y.
-4. Giữ khoá Checkout trống suốt thời gian chạy y. Có khoá thì y vẫn báo Mini App là đặt được, và gói Mini mới sẽ tạo đơn COD đi thẳng sang kho khi khách chưa xác nhận. Khoá trống thì gói mới báo chưa đặt hàng được, gói cũ đặt như trước.
+3. Chạy khối lệnh mục 7.2 của [deploy-rollback-runbook.md](../launch/deploy-rollback-runbook.md): dừng cả web và API rồi bật lại image y. Không dùng mục 7.5 hay `doi-ban.sh api`, vì hai API sẽ chạy cùng lúc. Giữ migration, kể cả `20261229180000_mss_staff_signins` của y.
+4. Giữ khoá Checkout trống suốt thời gian chạy y. Có khoá thì y vẫn báo Mini App là đặt được, và gói Mini mới sẽ tạo đơn COD đi thẳng sang kho khi khách chưa xác nhận. Khoá trống thì gói mới báo chưa đặt hàng được, trừ khi nó không tải được cấu hình: gói mới đã phát hành thì gọi xác nhận từng đơn COD từ Mini App trước khi giao. Gói cũ đặt như trước.
 5. Lên lại chuyến này: không còn migration nào chờ (khai 0), nhập khoá trước khi API mới chạy.
 
 Lúc lên bản cũng vậy: dừng API và worker cũ trước khi bản mới nhận đơn, không để hai bản chạy cùng lúc. Cửa đang bật (`COMPOSE_PROFILES` có `cua`) thì `dep2-window.sh` mặc định cho hai bản chạy song song: chạy với `DUNG_API_TRUOC=1`.
