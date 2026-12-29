@@ -441,7 +441,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       {fillCopy('pdp.details')}
                     </h2>
                     <PdpQuickSpecs view={quickSpecs} map={originView?.map ?? null} foodSchedule={foodSchedule.daysOff?.food ? foodSchedule : undefined} />
-                    <PdpDescription source={product.description} lead={descriptionLead} />
+                    <PdpDescription source={product.description} lead={descriptionLead} shownUsage={quickSpecs.usage} />
                     <PdpIngredients ingredients={product.ingredients} />
                   </section>
                 </div>

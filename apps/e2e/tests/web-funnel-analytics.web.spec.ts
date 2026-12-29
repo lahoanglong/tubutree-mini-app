@@ -4,6 +4,7 @@ import { mockWorld, worldFor } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { ORDER_CODE_COD } from './support/checkout-mocks';
 import { singleVariationProduct, type PdpProduct } from './support/pdp-product';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Phễu mua của web ở khổ điện thoại 390px: khách chưa đăng nhập mở Trang chủ rồi trang sản phẩm, đăng nhập (giả lập: dấu phiên + /auth/refresh mock),
@@ -80,9 +81,25 @@ function mockGuestPages(api: MockApi, p: PdpProduct): void {
 
 const addButton = (page: Page) => page.getByTestId('sticky-bar').getByTestId('pdp-add-to-cart');
 
+test('trình duyệt tự động (navigator.webdriver): mở trang, ẩn trang, không một sự kiện nào đi', async ({ page, api, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Khổ 390 do spec tự đặt, một project là đủ');
+  const p = await singleVariationProduct(request);
+  test.skip(!p, 'DB e2e chưa có sản phẩm nào chỉ một phân loại');
+  mockGuestPages(api, p!);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/san-pham/${p!.slug}`);
+  expect(await page.evaluate(() => navigator.webdriver)).toBe(true);
+  await expect(addButton(page)).toBeVisible({ timeout: 30_000 });
+  await flushEvents(page);
+  await page.waitForTimeout(6_000);
+  expect(api.callsTo('POST', '/events/web')).toEqual([]);
+  expect(api.callsTo('POST', '/events/web/beacon')).toEqual([]);
+});
+
 test.describe('Web 390: phễu mua gửi đủ sự kiện', () => {
-  test.beforeEach(async ({}, testInfo) => {
+  test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Khổ 390 do spec tự đặt, một project là đủ');
+    await asRealBrowser(page);
   });
 
   for (const [name, referer, query, source] of [

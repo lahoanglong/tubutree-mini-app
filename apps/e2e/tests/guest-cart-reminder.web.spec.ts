@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { test, expect, publicConfig, type MockApi } from './support/mock-api';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Nhắc khách chưa đăng nhập về giỏ còn bỏ dở ở Trang chủ web (cờ `web.guest_cart_reminder_enabled`): dòng nhắc thế chỗ hàng 64px của Quà khách mới.
@@ -68,6 +69,8 @@ async function settledWithoutReminder(page: Page, api: MockApi): Promise<void> {
 }
 
 test.describe('Nhắc giỏ khách quay lại ở Trang chủ', () => {
+  test.beforeEach(async ({ page }) => asRealBrowser(page));
+
   for (const c of [
     { name: 'giỏ trống', cart: [], flagOn: true },
     { name: 'giỏ mới thêm 5 phút', cart: [{ id: 'a', ago: 5 * 60_000 }], flagOn: true },

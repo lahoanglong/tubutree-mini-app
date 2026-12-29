@@ -10,6 +10,7 @@ import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { LEGAL_PAGES } from '@tubutree/app-core/legal';
 import { parseRichText, type RichBlock, type RichInline } from '@tubutree/app-core/rich-text';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { withoutShownUsage } from '@tubutree/app-core/commerce/pdp-origin';
 import { ProductTrustStrip } from '@/components/mini/product-trust-strip';
 import { RefillLandingLink, type RefillEntryLink } from '@/components/refill/refill-landing-link';
 import type { ProductDetail } from '@/lib/api';
@@ -154,16 +155,20 @@ function RichBlockView({ block }: { block: RichBlock }) {
  * 5 mục (`parseDescriptionSections`) vẽ thành 5 tiểu mục có tiêu đề. Mô tả dài (`pdpDescriptionFolds`) gập bớt ở chừng 6–7 dòng kèm nút Xem thêm/Thu gọn;
  * toàn bộ chữ vẫn nằm trong HTML để công cụ tìm kiếm đọc được.
  */
-export function PdpDescription({ source, lead }: { source: string | null | undefined; lead?: string | null }) {
+export function PdpDescription({ source, lead, shownUsage }: { source: string | null | undefined; lead?: string | null; shownUsage?: readonly string[] | null }) {
   const titleId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
   const sections = useMemo(() => parseDescriptionSections(source), [source]);
   // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ. Mô tả 5 mục đã có Điểm nổi bật riêng.
-  const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...parseRichText(source)], [lead, source]);
-  const items = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0)) : [];
+  const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...withoutShownUsage(parseRichText(source), shownUsage)], [lead, source, shownUsage]);
+  // Mục "Hướng dẫn sử dụng" của mô tả 5 mục đã hiện trọn ở đầu khối Chi tiết thì không vẽ lại.
+  const usageShown = !!sections && withoutShownUsage([{ kind: 'h', inlines: [{ text: DESCRIPTION_SECTION_TITLES.usage }] }, ...parseRichText(sections.usage)], shownUsage).length === 0;
+  const items = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0 && !(k === 'usage' && usageShown))) : [];
   if (sections ? items.length === 0 : blocks.length === 0) return null;
-  const folds = pdpDescriptionFolds(sections ? [source ?? ''] : [lead ?? '', source ?? '']);
+  const folds = pdpDescriptionFolds(
+    sections ? [usageShown ? (source ?? '').replace(sections.usage, '') : (source ?? '')] : blocks.map((b) => ('items' in b ? b.items.flat() : b.inlines).map((x) => x.text).join('')),
+  );
   return (
     <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
       <h3 id={titleId} className="tubu-pdp-subtitle">

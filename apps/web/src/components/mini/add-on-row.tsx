@@ -38,7 +38,7 @@ export interface AddOnRowProps<T extends AddOnRowItem> {
 }
 
 /**
- * Một hàng tối đa `ADD_ON_ROW_MAX` ô món kèm nhỏ, không cuộn ngang: ảnh 64 có nút "+" ở góc (vùng chạm 44), tên hai dòng, giá.
+ * Một hàng tối đa `ADD_ON_ROW_MAX` ô món kèm nhỏ, không cuộn ngang: ảnh 64 có nút "+" ở góc (vùng chạm 44), tên tối đa ba dòng, giá.
  * Một chạm thêm đúng một đơn vị của phân loại trong ô. Trang chi tiết ("Mua kèm") và Giỏ (dải mua thêm cho đủ mốc) dùng chung để hai nơi nhìn như nhau.
  * Chọn món, giá và luật cùng kiện là việc của app-core; hàng chỉ vẽ.
  */

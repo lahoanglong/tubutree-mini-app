@@ -177,7 +177,7 @@ export default function LoyaltyPage() {
   return (
     <LedgerShell title={TITLE}>
       {/* Dòng Hộ chiếu Xanh là một hàng auto nữa ở cột trái: thêm hàng và cho cột phải trải thêm một hàng, để lịch sử vẫn nằm ở hàng 1fr cuối. */}
-      <div className={`grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${GRID_ROWS[extraRows]}`}>
+      <div className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start ${GRID_ROWS[extraRows]}`}>
           <section aria-label="Hạng thành viên" className={`p-5 text-center tabular-nums lg:col-span-2 ${miniSurface}`} style={{ background: tierStyle.bg }}>
             <div className="tubu-tier-hero-medal">
               <TierMedallion rank={rank} size="lg" />
@@ -323,14 +323,14 @@ export default function LoyaltyPage() {
                   <li
                     key={t.id}
                     aria-current={active ? 'true' : undefined}
-                    className={`flex items-center justify-between gap-2 rounded-control border p-3 ${active ? 'border-[color:var(--color-border-selected)]' : 'border-[color:var(--color-border-subtle)]'}`}
+                    className={`flex items-center justify-between gap-2 rounded-control border p-3 lg:flex-col lg:items-start lg:gap-1 ${active ? 'border-[color:var(--color-border-selected)]' : 'border-[color:var(--color-border-subtle)]'}`}
                     style={active ? { background: ts.bg } : undefined}
                   >
                     <div className="flex flex-none items-center gap-2">
                       <TierMedallion rank={rank} size="md" />
                       <span className={`whitespace-nowrap text-sm ${active ? 'font-bold' : ''}`}>{t.name}</span>
                     </div>
-                    <span className="min-w-0 text-right text-caption text-[color:var(--color-text-primary)]">
+                    <span className="min-w-0 text-right text-caption text-[color:var(--color-text-primary)] lg:text-left">
                       {tierThresholdLabel(t, rates)} · ×{formatMultiplier(t.multiplier)}
                     </span>
                   </li>

@@ -21,7 +21,7 @@ import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
 import { SectionHeader } from '../components/ui/section-header';
 import { Skeleton } from '../components/ui/skeleton';
-import { Text } from '../components/ui/text';
+import { Heading, Text } from '../components/ui/text';
 import { haptic } from '../utils/haptic';
 import { browserStorage } from '../utils/browser-storage';
 import { formatDate } from '../utils/format';
@@ -111,10 +111,12 @@ export default function GuideArticlePage() {
 
   return (
     <Page className="tubu-guide-page">
-      <PageHeader title={a.title} dense fullTitle />
+      <PageHeader title={fillCopy('guide.title')} titleAs="p" />
       <article className="tubu-guide-main">
+        <Heading variant="title-lg" as="h1">
+          {a.title}
+        </Heading>
         {cover && <img className="tubu-guide-cover" src={cover} alt={a.coverAlt ?? ''} decoding="async" onError={hideBrokenImage} />}
-        {/* Nút nằm trong thân bài như web: để trên thanh đầu thì tên bài chỉ còn nửa bề ngang, bị cắt mất phần sau. */}
         <div className="tubu-guide-meta">
           <div className="tubu-guide-byline">
             <Text variant="caption" tone="tertiary" as="span" numeric>

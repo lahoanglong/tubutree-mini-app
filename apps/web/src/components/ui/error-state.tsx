@@ -21,6 +21,7 @@ export function ErrorState({
   onHome,
   variant = 'page',
   showSupport,
+  children,
 }: {
   message?: string;
   /** Trả Promise (vd. `() => query.refetch()`) thì nút khoá bấm lại tới khi Promise xong; trả void thì không khoá được. */
@@ -32,6 +33,8 @@ export function ErrorState({
   onHome?: () => void;
   variant?: 'page' | 'inline';
   showSupport?: boolean;
+  /** Lối đi phụ nằm trong khối lỗi, dưới nút chính. */
+  children?: React.ReactNode;
 }) {
   const inline = variant === 'inline';
   // Màn lỗi nằm ở khắp nơi, kể cả chỗ dựng không có QueryClientProvider (test đơn lẻ): khi đó chỉ ẩn dòng hotline.
@@ -59,6 +62,7 @@ export function ErrorState({
           {onHome ? GO_HOME_LABEL : retryLabel}
         </button>
       )}
+      {children}
       {(showSupport ?? !inline) && hasQuery && <SupportHotline />}
     </div>
   );

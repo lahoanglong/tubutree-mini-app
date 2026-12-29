@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
 import { CATALOG, catalogHandler, foldE2E } from './support/discovery-mocks';
 import { refetchStale } from './support/refetch-stale';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Tìm kiếm web (wave tubu-w2-05-search-autocomplete-and-category-ux): hộp gợi ý ở thanh đầu 1440 (bàn phím, chuột, Esc, không dịch bố cục),
@@ -151,6 +152,7 @@ for (const width of [360, 390]) {
     });
 
     test('tìm không ra: tìm trơn không có Ý bạn là; có bộ lọc còn hàng thì Ý bạn là, danh mục gần (bỏ danh mục 0 món), Bán chạy còn hàng, Nhắn Tubu; ghi search_zero_result', async ({ page, api }) => {
+      await asRealBrowser(page);
       mockSearch(api, { chat: true });
       await page.goto(`/san-pham?q=${encodeURIComponent(ZERO_Q)}`);
       await refetchStale(page, api, 'GET', '/products');

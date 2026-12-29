@@ -69,11 +69,11 @@ describe('/cam-nang/chu-de/[slug] — trang chủ đề (server)', () => {
     expect(revalidate).toBe(300);
   });
 
-  it('breadcrumb Trang chủ › Cẩm nang › chủ đề (hai mục đầu là link) và JSON-LD CollectionPage + BreadcrumbList cùng vệt', async () => {
+  it('đầu trang cùng kiểu danh sách Cẩm nang (nút quay lại + h1), không vệt đường dẫn; JSON-LD CollectionPage + BreadcrumbList giữ nguyên', async () => {
     const box = await html();
-    const crumbs = box.querySelector('nav[aria-label="Breadcrumb"]')!;
-    expect([...crumbs.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/cam-nang']);
-    expect(crumbs.querySelector('[aria-current="page"]')!.textContent).toBe('Mẹ & bé');
+    const crumbs = box.querySelector('nav[aria-label="Breadcrumb"]');
+    expect(crumbs).toBeNull();
+    expect(box.querySelector('header a[aria-label="Về Cẩm nang"]')!.getAttribute('href')).toBe('/cam-nang');
     const ld = JSON.parse(box.querySelector('script[type="application/ld+json"]')!.textContent!);
     const [page, trail] = ld['@graph'];
     expect(page['@type']).toBe('CollectionPage');

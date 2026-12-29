@@ -2957,7 +2957,7 @@ describe('AdminService.getUserDetail — dấu thu hồi CTV', () => {
     const aggregate = { aggregate: jest.fn().mockResolvedValue({ _count: { _all: 2 }, _sum: { amount: 100_000 } }) };
     const prisma = makePrisma({
       user: { findUnique: userFindUnique, findMany: jest.fn().mockResolvedValue([]) },
-      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null) },
       walletTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       pointsTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       userAdminEvent: { findMany: jest.fn().mockResolvedValue([]) },
@@ -2969,6 +2969,35 @@ describe('AdminService.getUserDetail — dấu thu hồi CTV', () => {
     expect(out.user.affiliateRevokedAt).toEqual(mark);
     expect(out.forfeitableCommission).toEqual(mark ? { count: 2, amount: 100_000 } : null);
     expect(aggregate.aggregate).toHaveBeenCalledTimes(mark ? 1 : 0);
+  });
+});
+
+describe('AdminService.getUserDetail — SĐT khách vãng lai', () => {
+  function setup(phone: string | null, guestPhone: string | null) {
+    const findFirst = jest.fn().mockResolvedValue(guestPhone ? { guestPhone } : null);
+    const prisma = makePrisma({
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone, affiliateRevokedAt: null }), findMany: jest.fn().mockResolvedValue([]) },
+      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(1), findFirst },
+      walletTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      pointsTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      userAdminEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      roleGrant: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    return { svc: mkAdmin(prisma), findFirst };
+  }
+
+  it('hồ sơ trống số: lấy số của đơn mới nhất có số; người xem không được thấy đủ số thì chỉ còn 3 số cuối', async () => {
+    const { svc, findFirst } = setup(null, '0900000123');
+    expect((await svc.getUserDetail('u1', 'a1', { fullPhones: true })).user).toMatchObject({ phone: null, guestPhone: '0900000123' });
+    expect(findFirst).toHaveBeenCalledWith({ where: { userId: 'u1', guestPhone: { not: null } }, orderBy: { createdAt: 'desc' }, select: { guestPhone: true } });
+    expect((await svc.getUserDetail('u1', 'a1')).user.guestPhone).toBe('*******123');
+  });
+
+  it('hồ sơ đã có số: không đọc thêm đơn; không đơn nào có số thì null', async () => {
+    const own = setup('0911111111', '0900000123');
+    expect((await own.svc.getUserDetail('u1', 'a1', { fullPhones: true })).user.guestPhone).toBeNull();
+    expect(own.findFirst).not.toHaveBeenCalled();
+    expect((await setup(null, null).svc.getUserDetail('u1', 'a1', { fullPhones: true })).user.guestPhone).toBeNull();
   });
 });
 
@@ -2986,7 +3015,7 @@ describe('AdminService.getUserDetail — lịch sử vai trò và khoá', () => 
         findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: null, affiliateRevokedAt: null }),
         findMany: jest.fn().mockResolvedValue([{ id: 'a1', fullName: 'Admin', phone: null }]),
       },
-      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null) },
       walletTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       pointsTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       userAdminEvent: { findMany },
@@ -3041,7 +3070,7 @@ describe('AdminService.recordExport — nhật ký xuất CSV (L1-07)', () => {
     const mk = () =>
       makePrisma({
         user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: null, affiliateRevokedAt: null }), findMany: jest.fn().mockResolvedValue([]) },
-        order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+        order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null) },
         walletTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         pointsTransaction: { findMany: jest.fn().mockResolvedValue([]) },
         userAdminEvent: { findMany: jest.fn().mockResolvedValue([]) },
@@ -3062,7 +3091,7 @@ describe('AdminService.getUserDetail — hạn của lời mời quyền', () =>
     const grantFind = jest.fn().mockResolvedValue([]);
     const prisma = makePrisma({
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000001', affiliateRevokedAt: null }), findMany: jest.fn().mockResolvedValue([]) },
-      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+      order: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null) },
       walletTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       pointsTransaction: { findMany: jest.fn().mockResolvedValue([]) },
       userAdminEvent: { findMany: jest.fn().mockResolvedValue([]) },

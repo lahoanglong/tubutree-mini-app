@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { ApiError, NetworkError } from '@/lib/client-api';
 
@@ -46,6 +46,11 @@ vi.mock('@tubutree/app-core/api/checkout', async (importOriginal) => ({
 vi.mock('@/lib/recycle-funnel', () => ({ trackRecycleStep: (...a: unknown[]) => m.track(...a) }));
 
 import CheckoutPage from './page';
+
+// Tấm chọn món nạp bằng import() động; lần nạp đầu phải biên dịch, trên máy CI chậm lâu hơn vài nhịp flush().
+beforeAll(async () => {
+  await import('@/components/checkout/pickup-sheet');
+});
 
 /** Báo giá giả theo lựa chọn gửi lên: chọn đủ (phiếu có sẵn hoặc món tại chỗ) thì miễn phí giao 20.000đ. */
 function quoteFor(fields: Record<string, unknown> | undefined, gifts: unknown[] = [], pickup: unknown = GATE) {

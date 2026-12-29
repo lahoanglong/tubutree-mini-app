@@ -2,6 +2,9 @@ import { UnrecoverableError } from 'bullmq';
 import { PancakePushProcessor } from './pancake-push.processor';
 import type { PancakeOrderService } from './pancake-order.service';
 import { PancakeApiError, PancakeCancelRefusedError, PancakeOrderDataError } from './pancake-outbound';
+import { ATTENTION_TOTAL_MISMATCH } from './pancake-attention';
+import type { PrismaService } from '../../../prisma/prisma.service';
+import { baseOrder, fakeOrderDb } from '../../../../test/fakes/pancake-order.fake';
 
 function makeJob(orderId: string, attemptsMade: number, attempts: number, name = 'push') {
   return { name, data: { orderId }, attemptsMade, opts: { attempts } } as never;
@@ -99,6 +102,26 @@ describe('PancakePushProcessor', () => {
     expect(svc.cancelOnPancake).toHaveBeenCalledWith('o1', true);
     expect(svc.syncPayment).toHaveBeenCalledWith('o2', false);
     expect(svc.pushOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('PancakePushProcessor — job cancel xong thì đơn rời "Cần xử lý Pancake"', () => {
+  const run = async (row: Record<string, unknown>) => {
+    const t = fakeOrderDb([baseOrder({ pancakeOrderId: 'pk-1', pancakeAttention: ATTENTION_TOTAL_MISMATCH, ...row })]);
+    const { svc } = mk();
+    await new PancakePushProcessor(svc as unknown as PancakeOrderService, t.prisma as unknown as PrismaService).process(makeJob('o1', 0, 5, 'cancel'));
+    return t.row().pancakeAttention;
+  };
+  it('đã huỷ cả hai bên: gỡ; Pancake chưa huỷ, đã giao vận chuyển, hay đơn Tubu còn mở: giữ', async () => {
+    expect(await run({ status: 'CANCELLED', pancakeCancelStatus: 'CANCELLED' })).toBeNull();
+    expect(await run({ status: 'CANCELLED', pancakeCancelStatus: 'NOT_FOUND' })).toBeNull();
+    for (const row of [
+      { status: 'CANCELLED', pancakeCancelStatus: 'PENDING' },
+      { status: 'CANCELLED', pancakeCancelStatus: 'TOO_LATE' },
+      { status: 'CONFIRMED', pancakeCancelStatus: 'CANCELLED' },
+    ]) {
+      expect(await run(row)).toBe(ATTENTION_TOTAL_MISMATCH);
+    }
   });
 });
 

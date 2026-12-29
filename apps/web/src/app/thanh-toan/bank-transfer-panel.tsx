@@ -14,6 +14,7 @@ import { BANK_DEADLINE_EXPIRED, BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, BANK_QR_
 import type { SaveImageResult } from '@tubutree/app-core/bridge';
 import { platformBridge } from '@/lib/platform-bridge';
 import { StickyActionBar } from '@/components/sticky-action-bar';
+import { ErrorState } from '@/components/ui/error-state';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { useRemaining } from '@/lib/use-remaining';
 import { usePressLock } from '@/lib/use-press-lock';
@@ -142,7 +143,6 @@ export function BankTransferPanel({
     }
   });
   const checking = check.busy;
-  const retry = usePressLock(() => refetch());
 
   if (!isBankTransfer) return null;
 
@@ -207,31 +207,16 @@ export function BankTransferPanel({
   // khách vẫn quét/chuyển được. Chỉ báo lỗi cả khung khi chưa từng có dữ liệu.
   if (!data) {
     return (
-      <section role="alert" className="mt-4 flex flex-col items-center gap-2.5 px-6 py-10 text-center">
-        <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-warning-bg">
-          <TriangleAlert className="h-7 w-7 text-warning-fg" />
-        </span>
-        <p className="text-base font-semibold text-[color:var(--color-text-primary)]">Chưa tải được thông tin thanh toán</p>
-        <p className="max-w-xs text-sm text-[color:var(--color-text-secondary)]">{errorMessage(error)}</p>
-        {/* Nút đang giữ focus: bận thì aria-busy/aria-disabled, không `disabled` (Chromium thả focus về body). Khoá chạm đúp là ref trong usePressLock. */}
-        <button
-          type="button"
-          aria-busy={isFetching || undefined}
-          aria-disabled={isFetching || undefined}
-          onClick={() => {
-            if (!isFetching) retry.press();
-          }}
-          className={ui.btnSecondary}
-        >
-          Thử lại
-        </button>
-        {orderHref && (
-          <Link href={orderHref} className={ui.btnSecondary}>
-            Xem đơn hàng
-          </Link>
-        )}
-        <SupportHotline />
-      </section>
+      <div className="mt-4">
+        <ErrorState variant={orderHref ? 'page' : 'inline'} title="Chưa tải được thông tin thanh toán" message={errorMessage(error)} onRetry={() => refetch()} showSupport={false}>
+          {orderHref && (
+            <Link href={orderHref} className={ui.btnSecondary}>
+              Xem đơn hàng
+            </Link>
+          )}
+          <SupportHotline />
+        </ErrorState>
+      </div>
     );
   }
 
@@ -269,7 +254,8 @@ export function BankTransferPanel({
               className="h-56 w-56 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] object-contain max-md:h-60 max-md:w-60 max-md:max-w-[70%] max-md:rounded-none max-md:border-0"
             />
           )}
-          <div className="flex items-center justify-center gap-1.5 max-md:mt-2 max-md:py-1.5">
+          {/* Từ md số tiền đã nằm ở dòng "Số tiền" kèm nút chép: không in hai lần. */}
+          <div className="flex items-center justify-center gap-1.5 max-md:mt-2 max-md:py-1.5 md:hidden">
             <p className="text-xl font-bold text-[color:var(--color-text-primary)] max-md:text-lg max-md:font-semibold max-md:text-success-fg">{formatVnd(data.amount)}</p>
             <span className="md:hidden">
               <CopyControls text={String(data.amount)} name="số tiền" iconOnly onCopied={copyToast.show} />

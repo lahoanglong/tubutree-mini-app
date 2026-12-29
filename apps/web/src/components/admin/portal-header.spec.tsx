@@ -2,15 +2,17 @@
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, render, type Rendered } from '@/test-utils/dom';
+import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { headingLevels } from '@/test-utils/a11y';
 
 const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
   pathname: '/admin',
   auth: { user: { fullName: 'Nguyễn Văn An' } as { fullName: string; role?: string } | null, status: 'authenticated', logout: vi.fn(async () => {}) },
 }));
 vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: vi.fn(), delete: vi.fn() } }));
 
 import PortalHeader, { portalLabel } from './portal-header';
 
@@ -22,6 +24,7 @@ const mount = (pathname: string) => {
 };
 
 beforeEach(() => {
+  mocks.get.mockReset().mockResolvedValue({ orders: { pending_payment: 0, processing: 0, shipping: 0, delivered: 0, closed: 0, active: 0 }, unreadNotifications: 7, activeSubscriptions: 0 });
   mocks.auth = { user: { fullName: 'Nguyễn Văn An' }, status: 'authenticated', logout: vi.fn(async () => {}) };
 });
 afterEach(() => {
@@ -126,6 +129,35 @@ describe('PortalHeader', () => {
       mounted!.unmount();
       mounted = null;
     }
+  });
+
+  it('nhân viên và ADMIN ở khu quản trị có chuông: số tin chưa đọc, dẫn tới trang Thông báo, đếm cả ở khổ điện thoại', async () => {
+    window.matchMedia = ((media: string) => ({ matches: false, media, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    try {
+      for (const role of ['STAFF', 'ADMIN']) {
+        mocks.auth = { user: { fullName: 'Nguyễn Văn An', role }, status: 'authenticated', logout: vi.fn(async () => {}) };
+        const root = mount('/admin');
+        await flush(5);
+        expect(root.querySelector('a[href="/tai-khoan/thong-bao"]')?.getAttribute('aria-label'), role).toBe('Thông báo, 7 chưa đọc');
+        mounted!.unmount();
+        mounted = null;
+      }
+      expect(new Set(mocks.get.mock.calls.map(([p]) => p))).toEqual(new Set(['/me/summary']));
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
+  it('khách và cổng đối tác không có chuông, không gọi API đếm', async () => {
+    for (const [role, path] of [['CUSTOMER', '/admin'], ['ADMIN', '/merchant'], ['STAFF', '/merchant']] as const) {
+      mocks.auth = { user: { fullName: 'Nguyễn Văn An', role }, status: 'authenticated', logout: vi.fn(async () => {}) };
+      const root = mount(path);
+      await flush(5);
+      expect(root.querySelector('a[href="/tai-khoan/thong-bao"]'), `${role} ${path}`).toBeNull();
+      mounted!.unmount();
+      mounted = null;
+    }
+    expect(mocks.get).not.toHaveBeenCalled();
   });
 
   it('chưa đăng nhập: không có tên và không có nút Đăng xuất', () => {

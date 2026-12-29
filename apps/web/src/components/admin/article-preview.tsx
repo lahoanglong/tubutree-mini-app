@@ -2,9 +2,8 @@
 
 import type { MouseEvent } from 'react';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { ArticleShop, ArticleView, articleDateLine } from '@/components/articles/article-view';
+import { ArticleShop, ArticleTitle, ArticleView } from '@/components/articles/article-view';
 import type { ArticleDetail } from '@/lib/articles';
-import { ui } from '@/lib/guest-ui';
 import { PAGE_NARROW } from '@/lib/page-frame';
 
 /** Link và nút mua trong bản xem thử không được chạy: rời trang là mất chữ chưa lưu, thêm giỏ là đụng giỏ thật của người viết. Nút mở mục lục vẫn dùng được. */
@@ -37,8 +36,7 @@ export function ArticlePreview({ article, slotProducts, productsFailed }: { arti
           measured={false}
           header={
             <header>
-              <h1 className={`${ui.pageTitle} tubu-ph-dense`}>{article.title}</h1>
-              <p className="m-0 text-xs tabular-nums text-stone-600">{articleDateLine(article)}</p>
+              <ArticleTitle article={article} />
             </header>
           }
         />

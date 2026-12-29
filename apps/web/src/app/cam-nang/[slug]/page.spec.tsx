@@ -241,6 +241,16 @@ describe('/cam-nang/[slug] — người viết, chủ đề, FAQ, nguồn, thẻ
     expect(box.querySelector('[data-testid="article-byline"]')!.textContent).toBe('Biên tập Tubu Tree');
   });
 
+  it('thanh đầu chỉ ghi "Cẩm nang"; tên bài là h1 duy nhất nằm ngoài thanh đầu, không chen 3 dòng cạnh nút lùi', async () => {
+    serve(FULL);
+    const box = await html();
+    const bar = box.querySelector('header[data-page-bleed]')!;
+    expect(bar.textContent).toBe('Cẩm nang');
+    expect(bar.querySelector('h1')).toBeNull();
+    expect(box.querySelectorAll('h1')).toHaveLength(1);
+    expect(box.querySelector('h1')!.textContent).toBe(ARTICLE.title);
+  });
+
   it('breadcrumb hiện chủ đề giữa Cẩm nang và tên bài, link tới trang chủ đề; JSON-LD cùng vệt', async () => {
     serve(FULL);
     const box = await html();

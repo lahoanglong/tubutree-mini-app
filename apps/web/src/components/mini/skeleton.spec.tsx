@@ -15,7 +15,7 @@ describe('ProductTileSkeleton (web): dựng từ cùng số đo với thẻ th�
 
   it('dải tên của khung chờ Giờ vàng một dòng như thẻ thật, rail-sm hai dòng', () => {
     const nameBar = (variant: CardVariant) => (mount(<ProductTileSkeleton variant={variant} />).container.querySelector('[data-testid="catalog-tile-skeleton-body"] .tubu-skeleton') as HTMLElement).style.height;
-    expect(nameBar('flash')).toBe(`${TILE_METRICS.nameCaption}px`);
+    expect(nameBar('flash')).toBe(`${TILE_METRICS.nameFlash}px`);
     expect(nameBar('rail-sm')).toBe(`${TILE_METRICS.nameCaption}px`);
   });
 });

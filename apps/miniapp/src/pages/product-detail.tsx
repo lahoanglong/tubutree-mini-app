@@ -1812,7 +1812,7 @@ export default function ProductDetailPage() {
             onOpenMap={(id) => navigate(`/brand-story?brand=${encodeURIComponent(id)}`)}
           />
           {(hasDescription || descriptionLead) && (
-            <PdpDescription text={p.description} lead={descriptionLead} />
+            <PdpDescription text={p.description} lead={descriptionLead} shownUsage={quickSpecs.usage} />
           )}
           {p.ingredients && p.ingredients.length > 0 && <PdpIngredients items={p.ingredients} />}
         </section>

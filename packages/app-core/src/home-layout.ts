@@ -799,7 +799,7 @@ export function purchasedSkeletonHeight(hint: PurchasedHint): number {
 }
 
 /** Chiều cao khối Giờ vàng chưa có dòng suất kế (đo thật Mini 375px: tiêu đề + một hàng thẻ). Khoảng cách tới khối kế do vỏ khối lo nên khung chờ cao đúng bằng số này. */
-export const FLASH_SKELETON_HEIGHT = 296;
+export const FLASH_SKELETON_HEIGHT = 316;
 
 /** Lưới Danh mục ở Trang chủ: ô vuông 56 + cách 4 + nhãn hai dòng 32; MỘT hàng 5 cột, đệm trên 4 và dưới 8. Không xếp hai hàng, không cuộn ngang: danh mục còn lại ở tab Danh mục. */
 export const CATEGORY_TILE_SIZE = 56;

@@ -80,7 +80,7 @@ export function OrderActionBar({ plan, returnMore, note, busy, onAction, focusRe
         ref={ref}
         data-testid="order-action-bar"
         data-sticky-bar
-        className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 bg-[var(--color-bg-surface)] pt-4 [box-shadow:var(--elevation-3)] md:static md:z-auto md:bg-transparent md:p-0 md:[box-shadow:none]"
+        className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 bg-[var(--color-bg-surface)] pt-4 [box-shadow:var(--elevation-3)] md:static md:z-auto md:bg-transparent md:!p-0 md:[box-shadow:none]"
         style={{ ...safeAreaPadX('1rem'), paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
       >
         {note && (

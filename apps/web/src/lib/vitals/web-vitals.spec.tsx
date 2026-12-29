@@ -40,6 +40,7 @@ beforeEach(() => {
   fetchMock = vi.fn(async () => new Response(null));
   Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true });
   Object.defineProperty(navigator, 'doNotTrack', { value: null, configurable: true });
+  Object.defineProperty(navigator, 'webdriver', { value: false, configurable: true });
   vi.stubGlobal('fetch', fetchMock);
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
   window.history.replaceState(null, '', '/san-pham/nuoc-giat-cho-be-pineboo-2-1l-22a73c?utm_source=zalo');
@@ -155,6 +156,17 @@ describe('startWebVitals: lần khoá dài nhất và dấu đăng nhập', () =
 });
 
 describe('startWebVitals', () => {
+  it('trình duyệt tự động (navigator.webdriver): không theo dõi luồng chính, ẩn trang không gửi gì', async () => {
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true });
+    const watch = vi.fn(() => ({ longest: () => 9_000, stop: vi.fn() }));
+    startWebVitals(100, { load: async () => fakeLib().lib, rand: () => 0, watch });
+    await flush();
+    hide();
+    expect(watch).not.toHaveBeenCalled();
+    expect(sendBeacon).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('gửi đúng MỘT gói khi trang ẩn: mẫu route, nhóm khung nhìn, không mã khách, không URL thật', async () => {
     const { lib, emit } = fakeLib();
     startWebVitals(100, { load: async () => lib, rand: () => 0.5 });

@@ -238,6 +238,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.savedTitle': 'Đọc sau',
   'guide.topicEmpty': 'Chủ đề này chưa có bài nào',
   'guide.topicNotFound': 'Không tìm thấy chủ đề này',
+  'guide.topicNotFoundBody': 'Bài có thể đã được gỡ. Xem các bài khác trong Cẩm nang nhé.',
   'guide.topicEmptyBody': 'Bài mới sẽ lên sớm. Bạn xem các chủ đề khác nhé.',
 
   // Video mẹo (web /cam-nang/video, Mini /clips): video ngắn gắn sản phẩm, đăng ở admin /admin/cam-nang tab Video.

@@ -876,6 +876,7 @@ export default function CartPage() {
                       productIds: cartProductIds(pricingLines),
                       previewParams,
                       previewKey: previewSelection?.key ?? '',
+                      freeShipReached: freeship.reached,
                     }}
                   />
                 )}
@@ -905,6 +906,7 @@ export default function CartPage() {
               productIds={cartProductIds(pricingLines)}
               previewParams={previewParams}
               previewKey={previewSelection?.key ?? ''}
+              freeShipReached={freeship.reached}
             />
           )}
           {/* Chọn tất cả + số kiện trên cùng một dòng: thay câu giải thích tách đơn. */}
@@ -1168,6 +1170,7 @@ type VoucherHintOpts = {
   productIds?: string[];
   previewParams?: { storefrontSlug?: string; itemIds?: string[] };
   previewKey: string;
+  freeShipReached?: boolean;
 };
 
 /**

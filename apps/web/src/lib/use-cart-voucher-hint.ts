@@ -60,6 +60,8 @@ export function useCartVoucherHint(opts: {
   /** Món đang chọn (itemIds undefined = cả giỏ); undefined = chưa chọn món nào thì không hỏi. */
   preview?: CouponPreviewParams | undefined;
   previewKey: string;
+  /** Giỏ đã miễn phí giao hàng: không mời mua thêm để mở mã miễn phí giao hàng. */
+  freeShipReached?: boolean;
 }): CartVoucherHintState {
   const { currentCode } = opts;
   const qc = useQueryClient();
@@ -95,6 +97,7 @@ export function useCartVoucherHint(opts: {
           currentCode,
           subtotal: opts.subtotal,
           productIds: opts.productIds,
+          freeShipReached: opts.freeShipReached,
           previews: new Map((previewsQ.data ?? []).map((p) => [p.code.toUpperCase(), p])),
           now: serverNow(),
           displayCode: autoCouponName,

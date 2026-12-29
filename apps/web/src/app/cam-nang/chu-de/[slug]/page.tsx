@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
-import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
 import { fetchArticlePage, fetchArticleTopic, GUIDE_PAGE_SIZE, GUIDE_PATH, topicJsonLd, topicMetadata, type ArticlePage, type ArticleTopicSummary } from '@/lib/articles';
@@ -10,8 +9,6 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { ArticleList } from '../../article-list';
 import { loadOrEmpty } from '../../server-fetch';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
-
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
 export const revalidate = 300;
 
@@ -49,8 +46,7 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
   return (
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
       <JsonLd data={topicJsonLd(topic, first.data)} />
-      <ListingBreadcrumb trail={[{ label: fillWebCopy('browse.crumbHome'), href: '/' }, { label: fillCopy('guide.title'), href: GUIDE_PATH }, { label: topic.name }]} />
-      <PageHeader title={topic.name} parentHref={GUIDE_PATH} backLabel={fillCopy('guide.backList')} />
+      <PageHeader title={topic.name} backHref={GUIDE_PATH} backLabel={fillCopy('guide.backList')} />
       <div className="mt-4 flex flex-col gap-4">
         {topic.intro && (
           <p className="m-0" style={{ fontSize: 'var(--type-body-md-size)', lineHeight: 'var(--type-body-md-lh)', color: 'var(--color-text-secondary)' }}>

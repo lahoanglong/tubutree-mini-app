@@ -73,6 +73,21 @@ async function open(
   return document.body;
 }
 
+describe('UserDetailDrawer — SĐT khách vãng lai', () => {
+  const guest = (guestPhone?: string | null): AdminUserDetail => ({ ...DETAIL, user: { ...DETAIL.user, phone: null, guestPhone } });
+
+  it('hồ sơ trống số mà đơn có số: hiện số trên đơn và nói chưa xác minh', async () => {
+    const body = await open(guest('0900000123'));
+    expect(section(body, 'Hồ sơ').textContent).toContain('SĐT0900000123Số trên đơn, chưa xác minh');
+  });
+  it('hồ sơ có số thì không có dòng đó; không có số nào hay API cũ chưa trả thì vẫn là dấu gạch', async () => {
+    expect((await open()).textContent).not.toContain('Số trên đơn');
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    expect(section(await open(guest()), 'Hồ sơ').textContent).toContain('SĐT—');
+  });
+});
+
 describe('UserDetailDrawer — dấu thu hồi quyền CTV (A2)', () => {
   it('có dấu: hiện câu cố định, ngày theo giờ Việt Nam (17h UTC đã sang ngày hôm sau)', async () => {
     const body = await open({ ...DETAIL, user: { ...DETAIL.user, affiliateRevokedAt: '2026-10-20T18:00:00.000Z' } });

@@ -35,7 +35,7 @@ export default function GuideTopicPage() {
               <EmptyState
                 art="search"
                 heading={fillCopy('guide.topicNotFound')}
-                body={fillCopy('guide.notFoundBody')}
+                body={fillCopy('guide.topicNotFoundBody')}
                 ctaLabel={fillCopy('guide.backList')}
                 onCta={() => navigate('/guides', { replace: true })}
               />
