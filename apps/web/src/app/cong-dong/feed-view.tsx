@@ -36,7 +36,7 @@ const SORTS: { key: FeedSort; label: string }[] = [
 
 const errorText = loadErrorText;
 
-function Chip({ selected, onClick, icon: Icon, label, children, pressed = true }: { selected: boolean; onClick: () => void; icon?: LucideIcon; label?: string; children: ReactNode; pressed?: boolean }) {
+function Chip({ selected, onClick, icon: Icon, label, children, pressed = true, soft }: { selected: boolean; onClick: () => void; icon?: LucideIcon; label?: string; children: ReactNode; pressed?: boolean; soft?: boolean }) {
   return (
     <button
       type="button"
@@ -45,7 +45,9 @@ function Chip({ selected, onClick, icon: Icon, label, children, pressed = true }
       onClick={onClick}
       className={`tubu-hit-44 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium ${
         selected
-          ? 'border-forest-600 bg-forest-600 text-stone-0'
+          ? soft
+            ? 'border-[var(--color-border-selected)] bg-[var(--color-action-secondary-bg)] text-[var(--color-action-secondary-fg)]'
+            : 'border-forest-600 bg-forest-600 text-stone-0'
           : 'border-stone-450 bg-stone-0 text-stone-800 hover:bg-stone-50 max-md:border-transparent max-md:bg-stone-100 max-md:text-stone-600'
       }`}
     >
@@ -280,11 +282,11 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
 
           <div role="group" aria-label="Sắp xếp" className="flex gap-2 overflow-x-auto max-md:shrink-0 max-md:overflow-visible md:flex-wrap">
             {SORTS.map((s) => (
-              <Chip key={s.key} selected={sort === s.key} onClick={() => setSort(s.key)}>
+              <Chip key={s.key} soft selected={sort === s.key} onClick={() => setSort(s.key)}>
                 {s.label}
               </Chip>
             ))}
-            <Chip icon={HelpCircle} selected={unanswered} onClick={() => setUnanswered((v) => !v)}>
+            <Chip icon={HelpCircle} soft selected={unanswered} onClick={() => setUnanswered((v) => !v)}>
               Chưa trả lời
             </Chip>
           </div>

@@ -1,4 +1,6 @@
+import { Fragment } from 'react';
 import { Page } from 'zmp-ui';
+import { wasteRulesLines } from '@tubutree/app-core/waste-rules-lines';
 import { useQuery } from '@tanstack/react-query';
 import { getWasteRules, WASTE_QUERY_KEYS } from '../services/waste-api';
 import { getLoadErrorMessage } from '../services/api';
@@ -24,7 +26,12 @@ export default function RecycleRulesPage() {
           <ErrorState message={getLoadErrorMessage(rulesQ.error)} onRetry={() => rulesQ.refetch()} variant="inline" />
         ) : (
           <Text variant="body-md" as="div" style={{ whiteSpace: 'pre-line' }}>
-            {rulesQ.data.text ?? 'Thể lệ đang được cập nhật'}
+            {wasteRulesLines(rulesQ.data.text ?? 'Thể lệ đang được cập nhật').map((line, i) => (
+              <Fragment key={i}>
+                {i > 0 && '\n'}
+                {line.heading ? <strong style={{ fontWeight: 600 }}>{line.text}</strong> : line.text}
+              </Fragment>
+            ))}
           </Text>
         )}
       </div>

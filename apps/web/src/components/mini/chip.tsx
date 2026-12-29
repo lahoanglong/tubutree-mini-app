@@ -18,6 +18,8 @@ export interface ChipProps {
   count?: number;
   size?: 'sm' | 'md';
   variant?: 'filter' | 'choice' | 'info';
+  /** `soft`: nhóm chọn phụ đứng cùng hàng với nhóm chính; chip đang chọn tô nhạt để hai nhóm không trông như một. */
+  tone?: 'soft';
   /** Tên truy cập riêng khi nhãn nhìn thấy không đủ nghĩa (vd "Bỏ lọc Tubu"). */
   ariaLabel?: string;
   className?: string;
@@ -41,6 +43,7 @@ export function Chip({
   icon: IconCmp,
   count,
   size = 'md',
+  tone,
   ariaLabel,
   className,
   style,
@@ -56,9 +59,9 @@ export function Chip({
     display: 'inline-flex',
     alignItems: 'center',
     gap: 4,
-    background: selected ? 'var(--color-action-primary-bg)' : size === 'md' ? 'var(--color-bg-surface)' : 'var(--color-bg-chip)',
-    boxShadow: !selected && size === 'md' ? 'inset 0 0 0 1px var(--color-border-subtle)' : undefined,
-    color: selected ? 'var(--color-action-primary-fg)' : 'var(--color-text-secondary)',
+    background: selected ? (tone ? 'var(--color-action-secondary-bg)' : 'var(--color-action-primary-bg)') : size === 'md' ? 'var(--color-bg-surface)' : 'var(--color-bg-chip)',
+    boxShadow: selected && tone ? 'inset 0 0 0 1px var(--color-border-selected)' : !selected && size === 'md' ? 'inset 0 0 0 1px var(--color-border-subtle)' : undefined,
+    color: selected ? (tone ? 'var(--color-action-secondary-fg)' : 'var(--color-action-primary-fg)') : 'var(--color-text-secondary)',
     fontWeight: 600,
     fontSize: 'var(--type-body-sm-size)',
     padding: size === 'md' ? '7px 14px' : '6px 10px',
@@ -73,7 +76,7 @@ export function Chip({
   };
   const content = (
     <>
-      {IconCmp && <Icon icon={IconCmp} size="sm" tone={selected ? 'inverse' : 'muted'} />}
+      {IconCmp && <Icon icon={IconCmp} size="sm" tone={selected ? (tone ? 'brand' : 'inverse') : 'muted'} />}
       {children}
       {typeof count === 'number' && <span style={{ fontWeight: 500 }}>({count})</span>}
     </>
