@@ -48,6 +48,7 @@ export const GUARDED_ROUTES = [
   ['apps/api/src/modules/subscriptions/subscription-boxes.controller.ts', 'Post', ''],
   ['apps/api/src/modules/subscriptions/subscription-boxes.controller.ts', 'Post', ':id/run-now'],
   ['apps/api/src/modules/dealer/dealer.controller.ts', 'Post', 'orders'],
+  ['apps/api/src/modules/dealer/dealer.controller.ts', 'Post', 'reorder-last-month'],
   ['apps/api/src/modules/affiliate/affiliate.controller.ts', 'Post', 'orders'],
   ['apps/api/src/modules/orders/orders.controller.ts', 'Post', ':code/switch-to-cod'],
 ];
