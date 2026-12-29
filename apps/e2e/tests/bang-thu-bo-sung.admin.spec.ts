@@ -11,7 +11,7 @@ function mockAdmin(api: MockApi) {
     user: { id: 'admin-1', role: 'ADMIN', fullName: 'Test Admin', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' },
   });
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
-  api.allowUnmocked('GET /:a', 'GET /:a/:b', 'GET /:a/:b/:c', 'GET /admin/waste/users/:id/flags', 'POST /events', 'POST /events/:a', 'POST /affiliate/touch', 'POST /admin/screen-views');
+  api.allowUnmocked('GET /:a', 'GET /:a/:b', 'GET /:a/:b/:c', 'GET /admin/waste/users/:id/flags', 'GET /products/:slug/reviews/can-review','POST /events', 'POST /events/:a', 'POST /affiliate/touch', 'POST /admin/screen-views');
 }
 
 const pageOf = <T>(data: T[]): Page<T> => ({ data, meta: { page: 1, limit: 20, total: data.length } });

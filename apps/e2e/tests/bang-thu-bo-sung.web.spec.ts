@@ -353,8 +353,9 @@ for (const dangNhap of [false, true]) {
     }
     await page.goto('/gio-hang');
     const dong = line(page, itHang);
-    const so = dong.locator('[aria-live="polite"]').first();
     const tang = page.getByRole('button', { name: `Tăng số lượng ${itHang.name}` }).locator('visible=true');
+    // Giỏ khách dùng QuantitySelector: số nằm ở span trước nút cộng, không có aria-live như giỏ đã đăng nhập.
+    const so = dangNhap ? dong.locator('[aria-live="polite"]').first() : tang.locator('xpath=preceding-sibling::span[1]');
     await expect(so).toHaveText('1', { timeout: 20_000 });
     await tang.click();
     await expect(so).toHaveText('2');
