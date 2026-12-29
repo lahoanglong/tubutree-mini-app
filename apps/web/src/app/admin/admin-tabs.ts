@@ -406,8 +406,9 @@ const STAFF_TABS: Record<'BASE' | StaffPermission, Tab[]> = {
   KE_TOAN: ['inbox', 'orders', 'externalClaims', 'reports', 'merchantFulfilment', 'customerRefunds', 'cashback', 'dealerClaims', 'dealerAccounts', 'payouts'],
 };
 /** Câu báo khi nhân viên mở link của mục không đủ quyền: tên mục và nhóm việc cần có, để biết phải xin quản trị viên nhóm nào. */
-export function deniedTabText(tab: Tab, isAdmin = false): string {
-  // Quản trị viên đủ mọi quyền: tab duy nhất họ không mở được là tab mùa khi mùa đó đang tắt.
+export function deniedTabText(tab: Tab, isAdmin = false, seasonUnread = false): string {
+  // Quản trị viên đủ mọi quyền: tab duy nhất họ không mở được là tab mùa, khi mùa đó đang tắt hoặc chưa đọc được cấu hình.
+  if (isAdmin && seasonUnread) return 'Chưa đọc được cài đặt mùa nên chưa mở được Theo mùa. Bạn tải lại trang nhé.';
   if (isAdmin) return 'Mùa Noel đang tắt nên chưa mở được Theo mùa. Bật ở Cấu hình → Bật/tắt.';
   const groups = (Object.keys(STAFF_PERMISSION_SHORT) as StaffPermission[]).filter((p) => STAFF_TABS[p].includes(tab)).map((p) => STAFF_PERMISSION_SHORT[p]);
   const need = groups.length > 0 ? `Cần nhóm ${groups.join(' hoặc ')}.` : 'Chỉ quản trị viên mở được.';
@@ -448,11 +449,13 @@ const ALL_TABS_WITHOUT_NOEL: ReadonlySet<Tab> = new Set([...TAB_KEYS].filter((k)
  * Tab Noel chỉ có khi giao diện mùa đang là Noel (`theme.seasonal`, cùng khoá nhóm "Giao diện theo mùa" ở Cấu hình). Đọc
  * `seasonalTheme` của cấu hình công khai (vài trăm byte, Trang chủ đã tải sẵn) chứ không tải cả bảng cấu hình admin chỉ để biết một khoá.
  */
-type NoelTabState = 'on' | 'off' | 'loading';
-export function noelTabState(isAdmin: boolean, loading: boolean, seasonalTheme: string | undefined): NoelTabState {
+type NoelTabState = 'on' | 'off' | 'loading' | 'unread';
+/** `unread` = tải cấu hình lỗi: không mở tab nhưng cũng không được nói là mùa đang tắt. */
+export function noelTabState(isAdmin: boolean, cfg: { isPending: boolean; isLoaded: boolean; seasonalTheme?: string }): NoelTabState {
   if (!isAdmin) return 'off';
-  if (loading) return 'loading';
-  return seasonalTheme === 'christmas' ? 'on' : 'off';
+  if (cfg.isPending) return 'loading';
+  if (!cfg.isLoaded) return 'unread';
+  return cfg.seasonalTheme === 'christmas' ? 'on' : 'off';
 }
 /**
  * Tab ADMIN được mở. Đang tải cấu hình thì Noel vẫn được mở (link `?tab=noel` không bị đá về tab đầu và ghi đè URL) nhưng chưa vào menu (`forMenu`):

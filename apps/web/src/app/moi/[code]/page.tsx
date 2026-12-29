@@ -18,7 +18,7 @@ type Props = { params: Promise<{ code: string }> };
 export const dynamic = 'force-dynamic';
 const CONFIG_REVALIDATE_S = 300;
 
-/** Cấu hình công khai. Lỗi API được ném ra khung lỗi có nút Thử lại (app/error.tsx): trang 404 sẽ nói với bạn mới rằng link mời không tồn tại. */
+/** Cấu hình công khai. Lỗi API được ném ra khung lỗi có nút Thử lại (error.tsx cạnh trang): trang 404 sẽ nói với bạn mới rằng link mời không tồn tại. */
 const loadConfig = () => getPublicConfig(createServerHttp({ revalidate: CONFIG_REVALIDATE_S }));
 
 /**

@@ -415,7 +415,7 @@ describe('buildPartnerInboundOrderBody', () => {
       expect(body.recipient.address.endsWith('s, Phường Bến Thành, TP.HCM')).toBe(true);
     });
 
-    it('cắt theo giới hạn của ERP:tên 80, SĐT 20, địa chỉ 300, ghi chú 500', () => {
+    it('cắt theo giới hạn của ERP: tên 80, SĐT 20, địa chỉ 300, ghi chú 500', () => {
       const long = (c: string, n: number) => c.repeat(n);
       const body = buildPartnerInboundOrderBody(
         order(FOOD_LINES, {

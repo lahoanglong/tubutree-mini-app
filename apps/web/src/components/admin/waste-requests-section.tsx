@@ -91,7 +91,8 @@ const TH = 'px-2 py-2 text-left text-xs font-medium text-stone-600';
 // Dưới `lg` mỗi yêu cầu là một thẻ (bảng 960px giấu cột Thao tác ngoài màn hình): ô bảng thành khối trong thẻ, ô trống thì ẩn.
 const TD = 'min-w-0 break-words text-sm text-stone-800 empty:hidden lg:table-cell lg:px-2 lg:py-2 lg:align-top lg:empty:table-cell';
 const HALF = 'order-3 basis-[calc(50%-0.25rem)]';
-const WEIGHT_ERROR = 'Cân nặng là số nguyên từ 1 tới 100000 gram';
+const NO_REQUESTS_TEXT = 'Khách này chưa có yêu cầu đổi rác nào.';
+const WEIGHT_ERROR ='Cân nặng là số nguyên từ 1 tới 100000 gram';
 
 const initialPick = (isAdmin: boolean, seed?: WasteSeed | null): ListPick => {
   if (seed?.section !== 'requests') return 'toCount';
@@ -246,7 +247,7 @@ export function WasteRequestsSection({
         <div data-lookup-results className="space-y-2">
           <h4 className="text-sm font-semibold text-stone-900">Kết quả tra mã</h4>
           {lookupRows.length === 0 ? (
-            <p role="status" className="text-sm text-stone-600">Khách này chưa có yêu cầu đổi rác nào.</p>
+            <p role="status" className="text-sm text-stone-600">{NO_REQUESTS_TEXT}</p>
           ) : (
             <RequestTable label="Kết quả tra mã" rows={lookupRows} receivingId={receiving?.id ?? null} onReceive={setReceiving} openId={openId} onOpen={setOpenId} quick={quick} />
           )}
@@ -892,7 +893,8 @@ function MatchPanel({ busy, onSubmit }: { busy: boolean; onSubmit: (requestId: s
         <button type="button" className={BTN_SECONDARY} disabled={lookup.isPending || !code.trim()} onClick={submitLookup}>Tra</button>
       </div>
       {lookup.isError && <Notice tone="danger" role="alert">{errText(lookup.error)}</Notice>}
-      {lookup.isSuccess && (
+      {lookup.isSuccess && found.length === 0 && <p role="status" className="text-sm text-stone-600">{NO_REQUESTS_TEXT}</p>}
+      {found.length > 0 && (
         <fieldset data-match-results className="space-y-1">
           <legend className="text-xs font-medium text-stone-700">Chọn yêu cầu của kiện này</legend>
           {found.map((r) => (

@@ -6,9 +6,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, render } from '@/test-utils/dom';
 
-const mocks = vi.hoisted(() => ({ cfg: null as unknown, fail: false, track: vi.fn() }));
+const mocks = vi.hoisted(() => ({ cfg: null as unknown, fail: false, track: vi.fn(), refresh: vi.fn() }));
 
+vi.mock('@/lib/error-report', () => ({ reportError: vi.fn() }));
+vi.mock('@/components/support-hotline', () => ({ SupportHotline: () => null }));
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: mocks.refresh }),
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
   },
@@ -32,6 +35,8 @@ vi.mock('@/lib/core-http-server', () => ({
 vi.mock('@/lib/analytics', () => ({ trackWebEvent: mocks.track }));
 
 import InviteLandingPage, { generateMetadata } from './page';
+import InviteError from './error';
+import { ERROR_GENERIC } from '@tubutree/app-core/error-generic';
 import { InviteLandingCta } from './invite-landing-cta';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
@@ -54,6 +59,16 @@ describe('trang đích link mời /moi/[code]', () => {
   it('không đọc được cấu hình: ném lỗi ra khung lỗi có nút Thử lại, không nói link mời không tồn tại', async () => {
     mocks.fail = true;
     await expect(html('ABC123')).rejects.toThrow('API down');
+  });
+
+  it('khung lỗi của trang: Thử lại xin lại dữ liệu ở máy chủ, không chỉ dựng lại lỗi cũ ở trình duyệt', () => {
+    const reset = vi.fn();
+    const view = render(<InviteError error={new Error('API down')} reset={reset} />);
+    expect(view.container.textContent).toContain(ERROR_GENERIC);
+    click([...view.container.querySelectorAll('button')].find((b) => b.textContent === 'Thử lại')!);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalledTimes(1);
+    view.unmount();
   });
 
   it('cờ tắt hoặc thiếu cờ: 404 (không lộ trang khi tính năng chưa bật)', async () => {
