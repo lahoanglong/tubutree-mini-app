@@ -80,7 +80,7 @@ describe('pendingPaymentDeadline', () => {
   });
 
   it('COD còn PENDING_PAYMENT (chờ khách xác nhận trong Zalo) có hạn như đơn chờ thanh toán', async () => {
-    expect(await pendingPaymentDeadline(facts({ paymentMethod: 'COD' }), cfg({}))).toBe('2026-12-02T00:00:00.000Z');
+    expect(await pendingPaymentDeadline(facts({ paymentMethod: 'COD' }), cfg({}))).toBe('2026-12-02T02:00:00.000Z');
   });
 
   it('autoCancelBlockedAt = null vẫn có hạn', async () => {
