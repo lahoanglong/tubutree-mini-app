@@ -132,12 +132,31 @@ export async function expectCodeCopyable(page: Page): Promise<void> {
   const lines = await code.evaluate((el) => Array.from(el.getClientRects()).map((r) => ({ left: r.left, right: r.right, y: r.top + r.height / 2 })));
   const from = lines[0]!;
   const to = lines[lines.length - 1]!;
-  await page.mouse.move(from.left + 1, from.y);
-  await page.mouse.down();
-  await page.mouse.move((to.left + to.right) / 2, to.y, { steps: 4 });
-  await page.mouse.move(to.right - 1, to.y, { steps: 4 });
-  await page.mouse.up();
-  expect(await selected(), 'kéo chuột qua mã').toBe(REAL_CODE);
+  const start = { x: from.left, y: from.y };
+  const end = { x: to.right, y: to.y };
+  const drag = async (a: typeof start, b: typeof start) => {
+    await page.evaluate(() => getSelection()?.removeAllRanges());
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, b.y, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+    return selected();
+  };
+  const sloppy: [string, typeof start, typeof start][] = [
+    ['quá mép phải 2px', { ...start, x: start.x + 1 }, { ...end, x: end.x + 2 }],
+    ['quá mép phải 12px', { ...start, x: start.x + 1 }, { ...end, x: end.x + 12 }],
+    ['kéo ngược quá mép trái 8px', { ...end, x: end.x - 1 }, { ...start, x: start.x - 8 }],
+    ['từ trước mã 5px tới sau mã 12px', { ...start, x: start.x - 5 }, { ...end, x: end.x + 12 }],
+  ];
+  for (const [how, a, b] of sloppy) {
+    const got = await drag(a, b);
+    expect.soft(got, how).toContain(REAL_CODE);
+    expect.soft(got, how).not.toContain('Dùng ngay');
+    await page.waitForTimeout(300);
+    expect(page.url(), `${how}: không được chạy Dùng ngay`).toBe(url);
+  }
+  expect(await drag({ ...start, x: start.x + 1 }, { ...end, x: end.x - 1 }), 'kéo chuột qua mã').toBe(REAL_CODE);
   // iPhone giả lập không nhận phím chép (bản cũ cũng vậy): ở đó chỉ kiểm được chữ đang chọn, đúng thứ mà menu Sao chép của máy lấy.
   if (page.context().browser()?.browserType().name() === 'chromium') {
     await page.keyboard.press('ControlOrMeta+C');
@@ -160,7 +179,7 @@ export async function expectCodeCopyable(page: Page): Promise<void> {
   await expect.poll(() => page.url(), { message: 'bấm cuống phiếu là Dùng ngay' }).not.toBe(url);
 }
 
-/** Cuống, tên quà, các mép và mọi điểm trên chính nút đều phải trúng nút "Dùng ngay"; chữ mã không được chạm khung nút. */
+/** Bấm cuống, tên quà, các mép đều chạy "Dùng ngay"; mọi điểm trên nút đều trúng nút và chữ mã không được chạm khung nút. */
 export async function expectWholeTicketTappable(page: Page): Promise<void> {
   const tickets = page.locator('[data-redemption] [role="group"]');
   await expect(tickets).toHaveCount(2, { timeout: 60_000 });
@@ -168,15 +187,8 @@ export async function expectWholeTicketTappable(page: Page): Promise<void> {
   for (const ticket of await tickets.all()) {
     await ticket.scrollIntoViewIfNeeded();
     const result = await ticket.evaluate((el) => {
-      const r = el.getBoundingClientRect();
       const b = el.querySelector('button')!.getBoundingClientRect();
-      const spots: [string, number, number][] = [
-        ['cuống', r.left + r.width * 0.08, r.top + r.height * 0.5],
-        ['tên quà', r.left + r.width * 0.4, r.top + 18],
-        ['mép trên', r.left + r.width * 0.5, r.top + r.height * 0.06],
-        ['mép dưới', r.left + r.width * 0.6, r.top + r.height * 0.95],
-        ['cạnh phải', r.left + r.width * 0.99, r.top + r.height * 0.5],
-      ];
+      const spots: [string, number, number][] = [];
       for (let x = 0; x <= 8; x++) for (let y = 0; y <= 4; y++) spots.push([`nút ${x}/8 ${y}/4`, b.left + 2 + ((b.width - 4) * x) / 8, b.top + 2 + ((b.height - 4) * y) / 4]);
       const text = document.createRange();
       text.selectNodeContents(el.querySelector('[data-testid="voucher-code"]')!);
@@ -186,5 +198,17 @@ export async function expectWholeTicketTappable(page: Page): Promise<void> {
       };
     });
     expect(result).toEqual({ missed: [], codeOnButton: false });
+  }
+
+  const url = page.url();
+  const spots: [string, number, number][] = [['cuống', 0.08, 0.5], ['tên quà', 0.35, 0.2], ['mép trên', 0.5, 0.05], ['mép dưới', 0.6, 0.95], ['cạnh phải', 0.99, 0.5]];
+  for (const [spot, x, y] of spots) {
+    const ticket = tickets.filter({ hasText: REAL_CODE });
+    await ticket.scrollIntoViewIfNeeded();
+    const r = (await ticket.boundingBox())!;
+    await page.mouse.click(r.x + r.width * x, r.y + r.height * y);
+    await expect.poll(() => page.url(), { message: `bấm ${spot} phải là Dùng ngay` }).not.toBe(url);
+    await page.goto(url);
+    await expect(tickets).toHaveCount(2, { timeout: 60_000 });
   }
 }
