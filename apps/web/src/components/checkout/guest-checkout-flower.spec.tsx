@@ -93,6 +93,8 @@ const press = async () => {
 };
 
 beforeEach(() => {
+  // tomorrow() is read again when asserting the order body.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
   localStorage.clear();
   sessionStorage.clear();
   m.slug = 'lveb-bo-hong';
@@ -108,6 +110,7 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
   mounted = [];
+  vi.useRealTimers();
 });
 
 describe('/thanh-toan chưa đăng nhập: đơn hoa', () => {

@@ -89,6 +89,8 @@ async function playTo(values: [string, string, string]) {
 }
 
 beforeEach(() => {
+  // The run is recorded and counted at two separate clock readings, which must fall in one week.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
   mocks.phase = 'authenticated';
   mocks.me = { id: 'u1', phone: '0912345678', zaloId: null, email: null };
   mocks.guestOn = false;
@@ -103,6 +105,7 @@ afterEach(() => {
   mounted = null;
   window.sessionStorage.clear();
   window.localStorage.clear();
+  vi.useRealTimers();
 });
 
 describe('Chọn Chuẩn Xanh (web)', () => {

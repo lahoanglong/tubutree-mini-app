@@ -72,6 +72,8 @@ const strips = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[
 const html = (c: HTMLElement) => c.innerHTML.replace(/:r[0-9a-z]+:|_r_[0-9a-z]+_/g, 'id');
 
 beforeEach(() => {
+  // The expected ETA label and the rendered one come from separate clock readings.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-14T12:00:00+07:00'), shouldAdvanceTime: true });
   localStorage.clear();
   sessionStorage.clear();
   m.config = { ...CONFIG };
@@ -80,6 +82,7 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
   mounted = [];
+  vi.useRealTimers();
 });
 
 describe('GuestCheckout: ngày giao dự kiến', () => {
