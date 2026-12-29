@@ -1,4 +1,5 @@
 import { PancakeOrderService } from './pancake-order.service';
+import { PancakeProcessor } from './pancake.processor';
 import { PancakeApiError } from './pancake-outbound';
 import { ATTENTION_TOTAL_MISMATCH } from './pancake-attention';
 import { pancakeMoneyMismatch } from './pancake-total';
@@ -166,6 +167,56 @@ describe('sau khi sửa đơn đã lên Pancake', () => {
     await t.svc.syncCodSwitch('o1');
     expect(t.row().pancakeAttention).toBeNull();
   });
+});
+
+describe('đọc lại mà Pancake trả 404', () => {
+  const gone = () => jest.fn().mockResolvedValue(null);
+
+  it('đơn COD vừa tạo không thấy trên Pancake: báo nhân viên kèm số phải thu, kể cả khi phản hồi tạo đơn có tiền đúng', async () => {
+    const t = setup({}, { createOrder: jest.fn().mockResolvedValue({ success: true, data: RIGHT }), getOrder: gone() });
+    await expect(t.svc.pushOrder('o1')).resolves.toBe('pk-new');
+    expect(t.row().pancakeAttention).toContain('không tìm thấy đơn #pk-new');
+    expect(staffLine(t.alerts.alert)).toContain('SỐ PHẢI THU KHI GIAO: 188.750đ');
+  });
+
+  it('404 một lần rồi thấy: so bằng số vừa đọc được', async () => {
+    const t = setup({}, { getOrder: jest.fn().mockResolvedValueOnce(null).mockResolvedValue(LOST) });
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeAttention).toContain('Pancake ghi 200.000đ');
+  });
+
+  it('đơn chờ chuyển khoản: không ghi ô "Cần xử lý" (ô có chữ thì đơn Giờ vàng quá hạn không tự huỷ)', async () => {
+    const t = setup({ paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID' }, { getOrder: gone() });
+    await t.svc.pushOrder('o1');
+    expect(t.row().pancakeAttention).toBeNull();
+    expect(t.alerts.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('bước tạo đơn và webhook cùng thấy một chỗ lệch', () => {
+  it.each([
+    ['ô trống', null],
+    ['ô đang giữ việc khác', 'Khách chuyển thiếu: việc khác'],
+  ])('nhân viên chỉ nhận một tin: %s', async (_n, pancakeAttention) => {
+    const t = setup({ pancakeAttention }, { getOrder: jest.fn().mockResolvedValue(LOST) });
+    await t.svc.pushOrder('o1');
+    const cell = t.row().pancakeAttention;
+    const proc = new PancakeProcessor(
+      { ...t.prisma, orderItem: { findMany: jest.fn().mockResolvedValue(t.row().items) } } as never,
+      {} as never,
+      {} as never,
+      t.alerts as never,
+    );
+    await (proc as unknown as { reconcileTotal(d: Record<string, unknown>): Promise<void> }).reconcileTotal(LOST);
+    expect(t.row().pancakeAttention).toBe(cell);
+    expect(t.alerts.alert).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('khách đã chuyển một phần rồi đổi sang COD: tin báo sau khi sửa đơn ghi phần còn lại', async () => {
+  const t = setup({ pancakeOrderId: 'pk-new' }, { getOrder: jest.fn().mockResolvedValue({ ...LOST, prepaid: 50_000 }) });
+  await t.svc.syncCodSwitch('o1');
+  expect(t.row().pancakeAttention).toContain('SỐ PHẢI THU KHI GIAO: 138.750đ');
 });
 
 describe('pancakeMoneyMismatch', () => {

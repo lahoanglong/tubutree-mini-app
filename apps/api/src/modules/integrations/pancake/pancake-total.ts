@@ -1,6 +1,7 @@
 import { resolvePancakeStatus } from './pancake-status.map';
 import { payloadNonNegInt } from './pancake-payload';
-import { pancakePaidAmount } from './pancake-payment.util';
+import { ATTENTION_TOTAL_MISMATCH } from './pancake-attention';
+import { pancakePaidAmount, pancakeShowsDelivered } from './pancake-payment.util';
 import type { SystemConfigService } from '../../system-config/system-config.service';
 import { formatVnd } from '../../orders/refund-destination';
 
@@ -119,6 +120,42 @@ export function pancakeMoneyMismatchText(m: PancakeMoneyMismatch, expected: Panc
       ? ''
       : `Pancake ghi ${formatVnd(m.pancakeTotal)}, Tubu ghi ${formatVnd(expected.total)}, lệch ${m.diff > 0 ? '+' : '-'}${formatVnd(Math.abs(m.diff))}`;
   return `${[lead.join(', '), total].filter(Boolean).join('; ')}.`;
+}
+
+/**
+ * Số shipper còn phải thu của đơn COD: trừ phần Pancake ghi khách đã chuyển. Hàng đã giao thì không trừ, vì Pancake có thể ghi chính tiền thu hộ COD
+ * vào `prepaid`.
+ */
+export function pancakeCodLeft(data: Record<string, unknown>, cod: number): number {
+  return pancakeShowsDelivered(data) ? cod : Math.max(0, cod - pancakePaidAmount(data));
+}
+
+/**
+ * Lời nhắc lệch tiền, chung cho bước đọc lại sau lệnh tạo/sửa và cho webhook: ô "Cần xử lý" và phần chống báo lặp so nguyên câu, hai nơi viết khác nhau
+ * thì một chỗ lệch thành hai tin.
+ */
+export function pancakeMoneyMismatchReason(m: PancakeMoneyMismatch, expected: PancakeMoneyExpected, pancakeOrderId: string | null): string {
+  return (
+    `${ATTENTION_TOTAL_MISMATCH}: ${pancakeMoneyMismatchText(m, expected)} Sửa tay đơn Pancake${pancakeOrderId ? ` #${pancakeOrderId}` : ''} (món, giảm giá, ` +
+    'phí ship, COD) cho đúng số của Tubu trước khi giao, hoặc huỷ đơn rồi đặt lại. Tubu KHÔNG tự sửa đơn, hoàn tiền/hoa hồng/đối soát vẫn tính theo số của Tubu.'
+  );
+}
+
+const MONEY_ALERT_MEMORY = 500;
+const moneyAlerted = new WeakMap<object, Set<string>>();
+
+/**
+ * Ghi nhớ tin lệch tiền đã gửi; false khi đúng tin đó đã gửi rồi. Dùng khi ô "Cần xử lý" đang giữ việc khác nên không giữ được dấu đã báo. Gắn với
+ * dịch vụ báo động vì hai nơi báo dùng chung nó. API khởi động lại thì có thể báo lại một lần.
+ */
+export function firstMoneyAlert(alerts: object, orderId: string, reason: string): boolean {
+  const sent = moneyAlerted.get(alerts) ?? new Set<string>();
+  moneyAlerted.set(alerts, sent);
+  const key = `${orderId}|${reason}`;
+  if (sent.has(key)) return false;
+  if (sent.size >= MONEY_ALERT_MEMORY) sent.clear();
+  sent.add(key);
+  return true;
 }
 
 /** Công tắc so tiền Pancake với đơn Tubu (mặc định bật); tắt nếu hợp đồng field thật làm báo nhầm hàng loạt. */
