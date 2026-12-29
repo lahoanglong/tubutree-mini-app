@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { parseStoryConfig, type ProductStoryConfig } from '@tubutree/shared-types';
 import { getAdminProduct, patchAdminProduct, type CategoryOption, type ProductDetail, type ProductPatch } from '@/lib/product-categories';
 import { formatVnd } from '@/lib/format-vnd';
+import { variationLabel } from '@/lib/variation-label';
 import { ImageUrlField } from './image-url-field';
 import { ProductStoryStudio } from './product-story-studio';
 import { SideDrawer, useSideDrawerClose } from './side-drawer';
@@ -202,6 +203,30 @@ function Form({
           <span className="text-stone-500">Giá: </span>
           {formatVnd(product.salePrice ?? product.basePrice)}
         </div>
+        {/* Lấy từ `live`, không từ bản chốt của form: tồn đổi theo đơn và đồng bộ, không phải thứ đang sửa. */}
+        {live.webStock && (
+          <div className="mt-2" data-testid="product-web-stock">
+            <div className="text-stone-500">Tồn kho trên web (chỉ xem):</div>
+            {live.webStock.length === 0 ? (
+              <p>Món này chưa có phân loại.</p>
+            ) : (
+              <ul>
+                {live.webStock.map((v, _i, all) => {
+                  const label = variationLabel(v.name, all.length, live.name);
+                  return (
+                    <li key={v.id} className="flex justify-between gap-3">
+                      <span className="min-w-0 break-words">
+                        {label ? `${label} · SKU ${v.sku}` : 'Số lượng'}
+                        {!v.isActive && ' (đang tắt)'}
+                      </span>
+                      <span className="shrink-0 font-medium tabular-nums text-stone-900">{v.stock.toLocaleString('vi-VN')}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
         <p className="mt-1 text-xs text-stone-600">
           {product.partnerOwned
             ? 'Hàng của đối tác: đối tác tự sửa tên, giá, ảnh và mô tả. Ở đây chỉ ẩn/hiện, nổi bật và danh mục.'

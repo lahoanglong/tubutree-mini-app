@@ -101,7 +101,13 @@ export class ProductAdminService {
   async get(id: string) {
     const p = await this.prisma.product.findUnique({ where: { id }, select: SELECT });
     if (!p) throw new NotFoundException('Không tìm thấy sản phẩm.');
-    return this.view(p);
+    // Truy vấn riêng vì `variations` trong SELECT chỉ lấy phân loại đang bán (Story Studio), còn tồn thì quản trị cần thấy cả phân loại đang tắt.
+    const webStock = await this.prisma.variation.findMany({
+      where: { productId: id },
+      select: { id: true, name: true, sku: true, stock: true, isActive: true },
+      orderBy: VARIATION_ORDER_BY,
+    });
+    return { ...this.view(p), webStock };
   }
 
   async update(adminId: string, id: string, patch: ProductPatch) {
