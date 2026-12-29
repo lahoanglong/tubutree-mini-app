@@ -54,7 +54,9 @@ API cũ coi đơn COD chưa xác nhận là đơn COD thường: đẩy sang kho
 
 1. Bỏ trống khoá Checkout trong `.env` của API mới rồi TẠO LẠI container (`docker compose up -d --force-recreate --no-deps api`; `restart` không đọc lại `.env`): Mini App ngừng nhận đơn có tiền, web vẫn bán. Gọi thử POST `/api/webhooks/zalo-checkout/notify` với thân `{}` phải thấy "not configured".
 2. Xử lý từng đơn còn chờ: tra trang quản lý Checkout của Zalo trước, khách đã chọn COD thì xác nhận tay, chưa chọn thì huỷ. Đơn cùng một giỏ phải xử lý cùng nhau. Làm tới khi câu này ra 0: `SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT' AND "paymentMethod" = 'COD';`
-3. Lùi web, rồi API. Giữ migration.
+3. Lùi web, rồi API, về đúng SHA của y. Dừng API và worker mới trước khi API y chạy. Giữ migration, kể cả `20261229180000_mss_staff_signins` của y.
+4. Giữ khoá Checkout trống suốt thời gian chạy y. Có khoá thì y vẫn báo Mini App là đặt được, và gói Mini mới sẽ tạo đơn COD đi thẳng sang kho khi khách chưa xác nhận. Khoá trống thì gói mới báo chưa đặt hàng được, gói cũ đặt như trước.
+5. Lên lại chuyến này: không còn migration nào chờ (khai 0), nhập khoá trước khi API mới chạy.
 
 Lúc lên bản cũng vậy: dừng API và worker cũ trước khi bản mới nhận đơn, không để hai bản chạy cùng lúc. Cửa đang bật (`COMPOSE_PROFILES` có `cua`) thì `dep2-window.sh` mặc định cho hai bản chạy song song: chạy với `DUNG_API_TRUOC=1`.
 
