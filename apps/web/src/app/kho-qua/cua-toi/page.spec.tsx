@@ -161,6 +161,49 @@ describe('/kho-qua/cua-toi — quà trúng ở vòng quay', () => {
     expect(c.textContent).toContain('Bình nước Tubu');
     expect(c.textContent).not.toContain('Thử lại');
   });
+  it('bấm Thử lại: khối lỗi giữ chỗ trong lúc chờ; quà về thì chèn dưới danh sách', async () => {
+    state.failGifts = true;
+    state.mine = [makeGiftRedemption()];
+    const c = await mount();
+    let open = () => {};
+    state.giftsGate = new Promise<void>((r) => (open = r));
+    state.failGifts = false;
+    state.gifts = [GIFT];
+    click(byText(c, 'button', 'Thử lại'));
+    await flush(8);
+    expect(byText(c, 'button', 'Thử lại')).not.toBeNull();
+    expect(c.textContent).toContain('mất mạng');
+    open();
+    await flush(8);
+    expect(c.textContent).not.toContain('Thử lại');
+    expect(c.textContent!.indexOf('Bình nước Tubu')).toBeGreaterThan(c.textContent!.indexOf('Gói hạt giống Tubu'));
+  });
+  it('túi quà treo quá 3 giây: hiện mã đổi quà trước, quà về sau nằm dưới danh sách', async () => {
+    let open = () => {};
+    state.giftsGate = new Promise<void>((r) => (open = r));
+    state.mine = [makeGiftRedemption()];
+    state.gifts = [GIFT];
+    const c = await mount();
+    expect(c.textContent).not.toContain('Gói hạt giống Tubu');
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 3100));
+    });
+    expect(c.textContent).toContain('QG-8K2M9P4T');
+    open();
+    await flush(8);
+    expect(c.textContent!.indexOf('Bình nước Tubu')).toBeGreaterThan(c.textContent!.indexOf('Gói hạt giống Tubu'));
+  }, 10_000);
+  it('túi trống còn trong bộ nhớ đệm, không có quà đổi, hỏi lại quá 3 giây: vẫn không báo chưa có quà', async () => {
+    state.giftsGate = new Promise<void>(() => {});
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['event-wheel', 'gifts'], { gifts: [] });
+    const r = render(<RewardsMinePage />, qc);
+    mounted.push(r);
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 3100));
+    });
+    expect(r.container.textContent).not.toContain('Bạn chưa đổi quà nào');
+  }, 10_000);
   it('túi trống còn trong bộ nhớ đệm: hỏi lại khi vào trang, chưa có trả lời thì không báo chưa có quà', async () => {
     let open = () => {};
     state.giftsGate = new Promise<void>((r) => (open = r));

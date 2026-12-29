@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchWheelGifts, setWheelGiftInCart, type WheelGift } from '@tubutree/app-core/api/event-wheel';
@@ -142,6 +142,9 @@ function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
   );
 }
 
+/** Chờ túi quà tối đa chừng này rồi hiện mã đổi quà trước. */
+const BAG_WAIT_MS = 3000;
+
 function RewardsMineBody() {
   const q = useQuery(myRedemptionsQuery(coreHttp));
   // Vòng quay không báo cho bộ nhớ đệm này khi khách trúng quà, nên lần nào vào trang cũng hỏi lại.
@@ -156,28 +159,28 @@ function RewardsMineBody() {
   const gifts = bag.data?.gifts ?? [];
   // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
   if (q.data.length === 0 && gifts.length === 0) {
-    if (bag.isError) return <ErrorState message={errText(bag.error)} onRetry={() => bag.refetch()} />;
-    if (!bag.data) return <Skeleton height={120} />;
+    if (bagError) return <ErrorState message={errText(bagError)} onRetry={() => bag.refetch()} />;
+    if (!bag.data || asking) return <Skeleton height={120} />;
     return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => smartPush(router, REDEEM_HREF)} />;
   }
 
+  bagOnTop.current ??= bag.isFetchedAfterMount && gifts.length > 0;
+  const bagBlock =
+    gifts.length > 0 ? (
+      <WheelGifts gifts={gifts} />
+    ) : bagError ? (
+      <ErrorState variant="inline" message={errText(bagError)} onRetry={() => bag.refetch()} />
+    ) : null;
+
   return (
     <div className="pb-12">
-      {gifts.length > 0 && (
-        <div className="mb-3">
-          <WheelGifts gifts={gifts} />
-        </div>
-      )}
-      {bag.isError && gifts.length === 0 && (
-        <div className="mb-3">
-          <ErrorState variant="inline" message={errText(bag.error)} onRetry={() => bag.refetch()} />
-        </div>
-      )}
+      {bagOnTop.current && bagBlock && <div className="mb-3">{bagBlock}</div>}
       <div className="grid gap-3 md:grid-cols-2">
         {sortRedemptions(q.data, newCode).map((r) => (
           <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} couponUse={couponUse} />
         ))}
       </div>
+      {!bagOnTop.current && bagBlock && <div className="mt-3">{bagBlock}</div>}
     </div>
   );
 }

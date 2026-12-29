@@ -5,7 +5,7 @@ import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, openingHoursText,
 import { redemptionVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchWheelGifts, setWheelGiftInCart, type WheelGift } from '@tubutree/app-core/api/event-wheel';
 import { GiftBag } from '../components/event-wheel/gift-bag';
@@ -121,6 +121,9 @@ function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
   return <GiftBag gifts={gifts} onTake={(g) => void take(g)} />;
 }
 
+/** Chờ túi quà tối đa chừng này rồi hiện mã đổi quà trước. */
+const BAG_WAIT_MS = 3000;
+
 function RewardsMineBody() {
   const goSmart = useSmartNavigate();
   const q = useQuery({ queryKey: WASTE_QUERY_KEYS.rewardsMine, queryFn: getMyRedemptions });
@@ -136,20 +139,28 @@ function RewardsMineBody() {
   const gifts = bag.data?.gifts ?? [];
   // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
   if (q.data.length === 0 && gifts.length === 0) {
-    if (bag.isError) return <ErrorState message={getLoadErrorMessage(bag.error)} onRetry={() => bag.refetch()} />;
-    if (!bag.data) return loading;
+    if (bagError) return <ErrorState message={getLoadErrorMessage(bagError)} onRetry={() => bag.refetch()} />;
+    if (!bag.data || asking) return loading;
     return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => goSmart(offersTabHref('/offers', 'rewards'))} />;
   }
 
+  bagOnTop.current ??= bag.isFetchedAfterMount && gifts.length > 0;
+  const bagBlock =
+    gifts.length > 0 ? (
+      <WheelGifts gifts={gifts} />
+    ) : bagError ? (
+      <ErrorState variant="inline" message={getLoadErrorMessage(bagError)} onRetry={() => bag.refetch()} />
+    ) : null;
+
   return (
     <div style={{ paddingBottom: 48 }}>
-      {gifts.length > 0 && <WheelGifts gifts={gifts} />}
-      {bag.isError && gifts.length === 0 && <ErrorState variant="inline" message={getLoadErrorMessage(bag.error)} onRetry={() => bag.refetch()} />}
+      {bagOnTop.current && bagBlock}
       <div style={{ ...COLUMN, padding: 16, gap: 12 }}>
         {sortRedemptions(q.data, newCode).map((r) => (
           <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} />
         ))}
       </div>
+      {!bagOnTop.current && bagBlock}
     </div>
   );
 }

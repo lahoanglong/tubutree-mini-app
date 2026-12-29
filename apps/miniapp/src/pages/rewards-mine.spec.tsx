@@ -125,6 +125,46 @@ describe('/rewards/mine — quà trúng ở vòng quay', () => {
     expect(await screen.findByText('Bình nước Tubu')).toBeInTheDocument();
     expect(screen.queryByText('Thử lại')).toBeNull();
   });
+  it('bấm Thử lại: khối lỗi giữ chỗ trong lúc chờ; quà về thì chèn dưới danh sách', async () => {
+    let open = (_: unknown) => {};
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockRejectedValueOnce(new Error('mất mạng')).mockReturnValue(new Promise((r) => (open = r)));
+    renderPage();
+    fireEvent.click(await screen.findByText('Thử lại'));
+    await vi.waitFor(() => expect(mocks.gifts).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Thử lại')).toBeInTheDocument();
+    expect(screen.getByText('mất mạng')).toBeInTheDocument();
+    open({ gifts: [GIFT] });
+    const gift = await screen.findByText('Bình nước Tubu');
+    expect(screen.queryByText('Thử lại')).toBeNull();
+    expect(screen.getByText('Gói hạt giống Tubu').compareDocumentPosition(gift) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it('túi quà treo quá 3 giây: hiện mã đổi quà trước, quà về sau nằm dưới danh sách', async () => {
+    let open = (_: unknown) => {};
+    mocks.getMyRedemptions.mockResolvedValue([makeGiftRedemption()]);
+    mocks.gifts.mockReturnValue(new Promise((r) => (open = r)));
+    renderPage();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.queryByText('Gói hạt giống Tubu')).toBeNull();
+    const first = await screen.findByText('Gói hạt giống Tubu', undefined, { timeout: 4000 });
+    open({ gifts: [GIFT] });
+    const gift = await screen.findByText('Bình nước Tubu');
+    expect(first.compareDocumentPosition(gift) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }, 10_000);
+  it('túi trống còn trong bộ nhớ đệm, không có quà đổi, hỏi lại quá 3 giây: vẫn không báo chưa có quà', async () => {
+    mocks.getMyRedemptions.mockResolvedValue([]);
+    mocks.gifts.mockReturnValue(new Promise(() => {}));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(['event-wheel', 'gifts'], { gifts: [] });
+    render(
+      <QueryClientProvider client={qc}>
+        <RewardsMinePage />
+      </QueryClientProvider>,
+    );
+    await new Promise((r) => setTimeout(r, 3100));
+    expect(screen.queryByText('Bạn chưa đổi quà nào')).toBeNull();
+  }, 10_000);
   it('túi trống còn trong bộ nhớ đệm: hỏi lại khi vào trang, chưa có trả lời thì không báo chưa có quà', async () => {
     let open = (_: unknown) => {};
     mocks.getMyRedemptions.mockResolvedValue([]);
