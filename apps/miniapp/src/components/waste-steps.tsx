@@ -86,7 +86,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
                   <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
                     {m.label}
                   </Text>
-                  <Text variant="caption" tone="secondary" as="div">
+                  <Text variant="body-sm" tone="secondary" as="div">
                     {m.line}
                   </Text>
                 </li>
@@ -106,7 +106,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
                     {it.name}
                   </Text>
                   {it.notes.map((n) => (
-                    <Text key={n} variant="caption" tone="secondary" as="div">
+                    <Text key={n} variant="body-sm" tone="secondary" as="div">
                       {n}
                     </Text>
                   ))}

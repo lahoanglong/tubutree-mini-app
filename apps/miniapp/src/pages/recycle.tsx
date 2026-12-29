@@ -97,10 +97,18 @@ function HowTo({ methods = [], items, onRules, children }: { methods?: readonly 
 
 function NoticeCard({ text }: { text: string }) {
   return (
-    <Card variant="outline">
+    <Card>
       <Text variant="body-md" as="div" style={{ fontWeight: 600 }}>
         {text}
       </Text>
+    </Card>
+  );
+}
+
+function RowsCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Card padding={0}>
+      <div style={{ padding: '0 var(--space-inset-page)' }}>{children}</div>
     </Card>
   );
 }
@@ -112,28 +120,32 @@ function ItemList({ items }: { items: readonly WasteItemDTO[] }) {
       <Heading variant="title-md" as="h2">
         {wasteGuestCopy.itemsTitle}
       </Heading>
-      {items.map((item) => (
-        <div
-          key={item.id}
-          data-item
-          data-status={item.status}
-          aria-disabled={item.status === 'COMING_SOON' || undefined}
-          style={{ display: 'flex', alignItems: 'center', gap: 12 }}
-        >
-          <WasteItemThumb item={item} size={40} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Text variant="body-sm" as="span" tone={item.status === 'COMING_SOON' ? 'tertiary' : 'primary'} style={{ fontWeight: 600 }}>
-                {item.name}
-              </Text>
-              {item.status === 'COMING_SOON' && <Badge>Sắp nhận</Badge>}
+      <Card>
+        <div style={SECTION_STYLE}>
+          {items.map((item) => (
+            <div
+              key={item.id}
+              data-item
+              data-status={item.status}
+              aria-disabled={item.status === 'COMING_SOON' || undefined}
+              style={{ display: 'flex', alignItems: 'center', gap: 12 }}
+            >
+              <WasteItemThumb item={item} size={40} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <Text variant="body-sm" as="span" tone={item.status === 'COMING_SOON' ? 'tertiary' : 'primary'} style={{ fontWeight: 600 }}>
+                    {item.name}
+                  </Text>
+                  {item.status === 'COMING_SOON' && <Badge>Sắp nhận</Badge>}
+                </div>
+                <Text variant="caption" tone={item.status === 'COMING_SOON' ? 'tertiary' : 'secondary'} as="div">
+                  {ruleText(item)}
+                </Text>
+              </div>
             </div>
-            <Text variant="caption" tone={item.status === 'COMING_SOON' ? 'tertiary' : 'secondary'} as="div">
-              {ruleText(item)}
-            </Text>
-          </div>
+          ))}
         </div>
-      ))}
+      </Card>
     </section>
   );
 }
@@ -173,7 +185,7 @@ function RequestsBlock({ me, onOpen }: { me: WasteMeDTO; onOpen: (id: string) =>
         const paused = isRequestPaused(r, { programmeEnabled: me.programmeEnabled, blocked: me.blocked, shipLockedAt: me.shipLockedAt, cfg: pauseCfg });
         const status = requestStatusText(r, { blocked: me.blocked, paused });
         return (
-          <Card key={r.id} variant="outline">
+          <Card key={r.id}>
             <ListRow title={`${r.code} · ${METHOD_LABELS[r.method]}`} subtitle={subtitle} trailing="chevron" onPress={() => onOpen(r.id)} />
             {tl ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -279,11 +291,11 @@ export default function RecyclePage() {
 
   // Lối sang quà, kể cả khi chương trình tạm dừng hay phần Đổi rác lỗi (quà nằm ở API khác); `mine` tắt khi chưa đăng nhập vì màn "Quà của tôi" cần tài khoản.
   const giftLinks = ({ giftNames, mine = true, extra }: { giftNames?: string; mine?: boolean; extra?: React.ReactNode } = {}) => (
-    <div>
+    <RowsCard>
       <ListRow title={wasteGiftLinks.redeem} subtitle={giftNames || undefined} trailing="chevron" onPress={() => goSmart(offersTabHref('/offers', 'rewards'))} />
       {mine && <ListRow title={wasteGiftLinks.mine} trailing="chevron" onPress={() => navigate('/rewards/mine')} />}
       {extra}
-    </div>
+    </RowsCard>
   );
 
   if (phase === 'loading' || (phase === 'authenticated' && meQ.isPending)) return <RecyclePageSkeleton />;
@@ -319,29 +331,31 @@ export default function RecyclePage() {
   const recent = me.recentCompleted;
   const recentBlock =
     recent && recent.pointsAwarded != null && recent.pointsAwarded > 0 ? (
-      <Card variant="outline">
+      <RowsCard>
         <ListRow
           title={`Vừa cộng ${formatPoints(recent.pointsAwarded)}`}
           subtitle={`${recent.code} · ${METHOD_LABELS[recent.method]}`}
           trailing="chevron"
           onPress={() => navigate(`/recycle/done/${recent.id}`)}
         />
-      </Card>
+      </RowsCard>
     ) : null;
   // Kho vẫn mở quầy khi chương trình tạm dừng hoặc khách bị khoá (15.1), nên lối vào không phụ thuộc hai nhánh đó.
   const deskRow =
     me.deskPoints.length > 0 ? (
-      <ListRow
-        title="Nhận hàng tại điểm"
-        subtitle={me.deskPoints.map((p) => p.name).join(', ')}
-        trailing="chevron"
-        onPress={() => navigate('/recycle/desk')}
-      />
+      <RowsCard>
+        <ListRow
+          title="Nhận hàng tại điểm"
+          subtitle={me.deskPoints.map((p) => p.name).join(', ')}
+          trailing="chevron"
+          onPress={() => navigate('/recycle/desk')}
+        />
+      </RowsCard>
     ) : null;
   if (!me.programmeEnabled) {
     return shell(
       <>
-        {deskRow && <div>{deskRow}</div>}
+        {deskRow}
         <NoticeCard text={PAUSED_TEXT} />
         {requestsBlock}
         {giftLinks()}
@@ -351,7 +365,7 @@ export default function RecyclePage() {
   if (me.eligibility !== 'OK') {
     return shell(
       <>
-        {deskRow && <div>{deskRow}</div>}
+        {deskRow}
         <GuestOverview items={me.items.filter((i) => i.status !== 'HIDDEN')} onRules={() => navigate('/recycle/rules')} />
         {giftLinks()}
       </>,
@@ -361,7 +375,7 @@ export default function RecyclePage() {
   if (me.blocked) {
     return shell(
       <>
-        {deskRow && <div>{deskRow}</div>}
+        {deskRow}
         <NoticeCard text={BLOCKED_TEXT} />
         {requestsBlock}
         {giftLinks()}
@@ -383,7 +397,7 @@ export default function RecyclePage() {
 
   return shell(
     <>
-      {deskRow && <div>{deskRow}</div>}
+      {deskRow}
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Text variant="caption" tone="tertiary" as="div">

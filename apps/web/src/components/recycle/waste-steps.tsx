@@ -75,7 +75,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
               {methods.map((m) => (
                 <li key={m.label}>
                   <p className="text-sm font-semibold text-stone-900">{m.label}</p>
-                  <p className="text-xs text-stone-600">{m.line}</p>
+                  <p className="text-sm text-stone-600">{m.line}</p>
                 </li>
               ))}
             </ul>
@@ -89,7 +89,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
                 <li key={it.id} data-testid="waste-collect-item">
                   <p className="text-sm font-semibold text-stone-900">{it.name}</p>
                   {it.notes.map((n) => (
-                    <p key={n} className="text-xs text-stone-600">
+                    <p key={n} className="text-sm text-stone-600">
                       {n}
                     </p>
                   ))}
@@ -117,7 +117,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
                 <li key={it.name}>
                   <p className="text-sm font-semibold text-stone-900">{it.name}</p>
                   {it.notes.map((n) => (
-                    <p key={n} className="text-xs text-stone-600">
+                    <p key={n} className="text-sm text-stone-600">
                       {n}
                     </p>
                   ))}
