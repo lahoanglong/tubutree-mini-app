@@ -2,7 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { addToCart, getCart, getProductStock } from '../shop-client';
-import { clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
+import { clearGuestSelection, recallGuestPick, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
 import { cartKey } from '../cart-key';
 import { rememberReturnTo, takeReturnTo } from '../return-to';
 import { settleWithin } from '../settle-within';
@@ -60,19 +60,26 @@ export function takeGuestMergeNote(now: number = Date.now()): GuestMergeNote | n
 /**
  * Khách đang Mua ngay hay thanh toán một phần giỏ rồi mới đăng nhập: thanh toán của tài khoản cũng chỉ tính phần đó, không tính cả món cũ. Món đã chọn
  * chưa sang giỏ tài khoản hay không đọc được giỏ thì để nguyên lựa chọn: trang thanh toán tự đối chiếu nó với giỏ. Đọc được mà không còn món nào đã
- * chọn thì ghi mảng rỗng: trang thanh toán mời về giỏ, không tính tiền món khác.
+ * chọn thì ghi mảng rỗng: trang thanh toán mời về giỏ, không tính tiền món khác. Khách chọn cả giỏ thì phần đó là các món đã thấy ở giỏ khách; giỏ tài
+ * khoản không có món nào khác thì vẫn ghi là cả giỏ, vì trang thanh toán chỉ tự áp mã giảm giá cho cả giỏ.
  */
 async function carrySelection(qc: QueryClient): Promise<void> {
-  const picked = recallGuestSelection();
+  const picked = recallGuestPick();
   if (!picked) return clearGuestSelection();
   if (picked.length === 0) return rememberCheckoutSelection([]);
   if (waitingToMerge(picked)) return;
-  const cart = await getCart().catch(() => null);
   // Trong lúc chờ, khách có thể đã chọn lại ở giỏ tài khoản (lựa chọn cũ bị xoá): không ghi đè.
-  if (!cart || JSON.stringify(recallGuestSelection()) !== JSON.stringify(picked)) return;
-  // Giỏ trong bộ đệm có thể được nạp trước khi gộp: trang thanh toán phải mở ra với đúng giỏ vừa đối chiếu.
-  qc.setQueryData(cartKey(), cart);
-  rememberCheckoutSelection(cart.items.filter((it) => picked.includes(it.variationId)).map((it) => it.id));
+  const changed = () => JSON.stringify(recallGuestPick()) !== JSON.stringify(picked);
+  const cart = await getCart().catch(() => null);
+  if (!cart || changed()) return;
+  // Giỏ trong bộ đệm có thể được hỏi trước khi gộp: trang thanh toán phải mở ra với đúng giỏ vừa đối chiếu, và câu trả lời cũ còn đang bay không được đè lên.
+  const key = cartKey();
+  await qc.cancelQueries({ queryKey: key, exact: true });
+  qc.setQueryData(key, cart);
+  if (changed()) return;
+  const ids = cart.items.filter((it) => picked.includes(it.variationId)).map((it) => it.id);
+  const wholeCart = recallGuestSelection() === null && ids.length > 0 && ids.length === cart.items.length;
+  rememberCheckoutSelection(wholeCart ? null : ids);
 }
 
 const waitingToMerge = (picked: readonly string[]) => readGuestCart().some((l) => picked.includes(l.variationId));
@@ -96,7 +103,7 @@ function pickedLinesMerged(picked: readonly string[]): Promise<void> {
  * kia gộp xong các món đã chọn. Quá hạn thì đi tiếp, lựa chọn còn nguyên cho trang thanh toán.
  */
 export async function carrySelectionFromOtherTab(qc: QueryClient): Promise<void> {
-  const picked = recallGuestSelection();
+  const picked = recallGuestPick();
   if (!picked || (guestMergeRanHere() && waitingToMerge(picked))) return;
   await settleWithin(pickedLinesMerged(picked).then(() => carrySelection(qc)),GUEST_MERGE_WAIT_MS);
 }
@@ -106,6 +113,8 @@ export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null>
   return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then(async (r) => {
     if (r) {
       saveNote(r, Date.now());
+      // `invalidateQueries` không huỷ lệnh hỏi giỏ mà không còn trang nào đọc: giỏ hỏi từ trước khi gộp về sau sẽ được coi là giỏ hiện tại.
+      await qc.cancelQueries({ queryKey: ['cart'] });
       // Tải lại giỏ trước: trang thanh toán có thể đã mở (gộp quá hạn) và đang chờ món đã chọn hiện ra.
       void qc.invalidateQueries({ queryKey: ['cart'] });
       await carrySelection(qc);

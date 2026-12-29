@@ -203,6 +203,14 @@ describe('/thanh-toan: khách chọn vài món rồi đăng nhập, lựa chọn
     expect(r.container.textContent).not.toContain('Mật ong');
   });
 
+  it('khách chọn cả giỏ, giỏ tài khoản có món cũ: chỉ tính món khách đã thấy', async () => {
+    rememberGuestSelection(null, ['v-A']);
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    const r = await mount();
+    expectOnlyA();
+    expect(r.container.textContent).not.toContain('Mật ong');
+  });
+
   it('món đã chọn chưa vào giỏ tài khoản: mời về giỏ, không báo giá; gộp xong thì tự tính đúng món đó', async () => {
     rememberGuestSelection(['v-A']);
     m.items = [line('B', 'Mật ong')];

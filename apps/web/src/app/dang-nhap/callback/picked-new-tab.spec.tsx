@@ -57,8 +57,8 @@ function Grab() {
   return null;
 }
 /** Bấm Đăng nhập với Zalo ở tab đang có giỏ; trang nhận mã sau đó mở ở tab mới. */
-const leaveForZalo = async (picked: string[] | null) => {
-  rememberGuestSelection(picked);
+const leaveForZalo = async (picked: string[] | null, seen?: string[]) => {
+  rememberGuestSelection(picked, seen);
   rememberReturnTo(TO);
   mount(<Grab />);
   await flush(4);
@@ -94,6 +94,16 @@ describe('Đăng nhập Zalo quay về ở tab mới', () => {
     comeBack({ code: 'abc' });
     await vi.waitFor(() => expect(m.replace).toHaveBeenCalledWith(TO));
     expect(recallCheckoutSelection()).toEqual(['ci-2']);
+  });
+
+  it('khách chọn cả giỏ, giỏ tài khoản có món cũ: không tính món cũ', async () => {
+    const old = { id: 'ci-cu', variationId: 'v-cu', quantity: 1 };
+    const items = [old, { id: 'ci-1', variationId: 'v1', quantity: 1 }, { id: 'ci-2', variationId: 'v2', quantity: 1 }];
+    m.getCart.mockReset().mockResolvedValueOnce({ items: [old] }).mockResolvedValue({ items });
+    await leaveForZalo(null, ['v1', 'v2']);
+    comeBack({ code: 'abc' });
+    await vi.waitFor(() => expect(m.replace).toHaveBeenCalledWith(TO));
+    expect(recallCheckoutSelection()).toEqual(['ci-1', 'ci-2']);
   });
 
   it('khách chọn cả giỏ: thanh toán cả giỏ', async () => {

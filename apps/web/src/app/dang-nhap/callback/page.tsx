@@ -53,13 +53,13 @@ function CallbackInner() {
     const fresh = attempt && !attempt.used ? attempt : null;
     if (fresh) {
       rememberReturnTo(fresh.to);
-      if (fresh.picked !== undefined) rememberGuestSelection(fresh.picked);
+      if (fresh.picked !== undefined) rememberGuestSelection(fresh.picked, fresh.seen);
       if (fresh.link) markZaloLinkIntent(fresh.link);
       else clearZaloLinkIntent();
     } else if (!code && !peekReturnTo()) {
       const pending = pendingZaloLogin();
       rememberReturnTo(pending?.to);
-      if (pending?.picked !== undefined) rememberGuestSelection(pending.picked);
+      if (pending?.picked !== undefined) rememberGuestSelection(pending.picked, pending.seen);
     }
     // State lạ là một địa chỉ cũ được mở lại: không dọn lượt đang chờ ở tab khác.
     const ownsPending = fresh !== null || !state;
