@@ -1,0 +1,41 @@
+name: Diễn tập đổi bản
+
+# Chạy tools/deploy/dien-tap/dien-tap.sh trên Linux: đúng compose, nginx.conf và doi-ban.sh của repo, Apache thật, api và web giả, có tải.
+# Chỉ chạy khi đụng tới cách thay container; không có khoá bí mật nào, không chạm máy chủ.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    branches: [main]
+    paths:
+      - docker-compose.vietnix.yml
+      - ops/cua/**
+      - tools/deploy/doi-ban.sh
+      - tools/deploy/dien-tap/**
+      - .github/workflows/dien-tap-doi-ban.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dien-tap-doi-ban-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  dien-tap:
+    name: Đổi bản không ngắt trang
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Có Apache
+        run: |
+          command -v apache2 || { sudo apt-get update -qq && sudo apt-get install -y -qq apache2; }
+          sudo systemctl stop apache2 || true
+      - name: Diễn tập
+        env:
+          APACHE: apache2
+          MODULES: /usr/lib/apache2/modules
+        run: bash tools/deploy/dien-tap/dien-tap.sh

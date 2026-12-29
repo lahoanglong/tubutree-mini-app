@@ -40,7 +40,8 @@ dung_anh() {
 {
   printf 'ServerRoot "%s"\nServerName localhost\nPidFile %s/pid\nErrorLog %s/loi\nLogLevel warn\nMutex file:%s\n' "$T/ap" "$T/ap" "$T/ap" "$T/ap"
   printf 'Listen 127.0.0.1:18000\nListen 127.0.0.1:18001\n'
-  for m in mpm_event authz_core unixd proxy proxy_http; do printf 'LoadModule %s_module %s/mod_%s.so\n' "$m" "$MODULES" "$m"; done
+  # Bản Apache của Debian và Ubuntu dựng sẵn vài module (unixd) vào trong, không có tệp .so.
+  for m in mpm_event authz_core unixd proxy proxy_http; do [ ! -e "$MODULES/mod_$m.so" ] || printf 'LoadModule %s_module %s/mod_%s.so\n' "$m" "$MODULES" "$m"; done
   # Cùng tham số với ops/vietnix-vhost-*.conf.
   for c in 0:14000 1:14001; do
     printf '<VirtualHost 127.0.0.1:1800%s>\nAllowEncodedSlashes NoDecode\nProxyPreserveHost On\nProxyPass / http://127.0.0.1:%s/ ttl=30\n</VirtualHost>\n' "${c%%:*}" "${c#*:}"
