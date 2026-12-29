@@ -80,22 +80,13 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
     </span>
   );
   const showPrimary = primary && !inactive;
-  const cover = Boolean(wholeTap && showPrimary && ticket && !onDetail);
-  // Lớp phủ của `wholeTap` che hết chữ: mã phải nổi lên trên thì khách mới bôi đen, nhấn giữ để chép được. Đệm dọc chỉ nới chỗ đặt ngón tay, không đẩy dòng.
-  // Mã đổi quà dài tới 23 ký tự, phải xuống dòng trong cột chữ: tràn ngang thì nó nằm đè lên nút và chặn cú bấm.
-  const copyable: CSSProperties | null = cover ? { position: 'relative', zIndex: 1, padding: 'var(--p-space-2) 0', whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'text', userSelect: 'text', WebkitUserSelect: 'text' } : null;
+  const tapCard = Boolean(wholeTap && showPrimary && ticket && !onDetail);
+  // Mã đổi quà dài tới 23 ký tự, phải xuống dòng trong cột chữ: tràn ngang thì nó chui xuống dưới nút, khách đọc và chép thiếu.
+  const copyable: CSSProperties | null = tapCard ? { whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'text' } : null;
   const selecting = useRef(false);
-  // Đang bôi đen mã mà bấm ra phần khác của phiếu là để bỏ chọn, không phải để dùng mã. Bấm đúng khung nút, hoặc bàn phím (detail 0), thì vẫn chạy.
-  const onlyDeselects = (e: MouseEvent<HTMLButtonElement>) => {
-    const b = e.currentTarget.getBoundingClientRect();
-    const onButton = e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
-    if (!cover || !selecting.current || e.detail === 0 || onButton) return false;
-    window.getSelection()?.removeAllRanges();
-    return true;
-  };
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
-    <span data-testid="voucher-code" className={cover ? 'tubu-copy-text' : undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
+    <span data-testid="voucher-code" className={tapCard ? 'tubu-copy-text' : undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
       {v.code}
     </span>
   );
@@ -145,7 +136,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {footItems.length > 0 && (
         <span data-testid="voucher-foot" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--p-space-1)', ...captionStyle }}>
           {footItems.map((item, i) => (
-            <span key={item.key} style={cover && item.key === 'code' ? { minWidth: 0 } : { whiteSpace: 'nowrap' }}>
+            <span key={item.key} style={tapCard && item.key === 'code' ? { minWidth: 0 } : { whiteSpace: 'nowrap' }}>
               {item.node}
               {i < footItems.length - 1 && <span aria-hidden="true" style={{ ...captionStyle, color: 'var(--color-text-tertiary)' }}> ·</span>}
             </span>
@@ -193,18 +184,23 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
     </div>
   );
 
+  const hasSelection = () => window.getSelection()?.isCollapsed === false;
+  // Khung phiếu tự nghe cú bấm thay vì phủ nút lên chữ: chữ quanh mã vẫn là chữ thường nên kéo chọn quá tay không dính chữ của nút. Đang chọn chữ lúc nhấn (bấm để bỏ chọn)
+  // hoặc lúc thả (vừa kéo chọn xong) thì không phải bấm phiếu. Bàn phím và trình đọc màn hình dùng nút thật.
+  const onCardClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (blocked || selecting.current || hasSelection() || (e.target as Element).closest('button, .tubu-copy-text')) return;
+    primary?.onClick();
+  };
   const primaryNode = showPrimary && (
     <button
       type="button"
-      // Phủ cả phiếu thì cả phiếu co khi nhấn: nút tự co (transform) sẽ thành khung của lớp phủ, lớp phủ thu về bằng nút giữa lúc nhấn và mất cú bấm.
-      className={cover ? 'tubu-hit-44' : 'tubu-press tubu-hit-44'}
+      className="tubu-press tubu-hit-44"
       aria-disabled={blocked || undefined}
       aria-busy={primary.busy || undefined}
       aria-label={primary.ariaLabel}
       aria-describedby={describedBy}
-      onPointerDown={cover ? () => { selecting.current = window.getSelection()?.isCollapsed === false; } : undefined}
-      onClick={(e) => {
-        if (onlyDeselects(e) || blocked) return;
+      onClick={() => {
+        if (blocked) return;
         primary.onClick();
       }}
       style={{
@@ -224,10 +220,9 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
         background: blocked ? 'var(--color-action-primary-bg-disabled)' : 'var(--color-action-primary-bg)',
         color: blocked ? 'var(--color-text-secondary)' : 'var(--color-action-primary-fg)',
         marginRight: variant === 'ticket' ? 10 : 0,
-        ...(cover ? { position: 'static' } : null),
+        ...(tapCard ? { userSelect: 'none', WebkitUserSelect: 'none' } : null),
       }}
     >
-      {cover && <span data-testid="voucher-cover" aria-hidden="true" style={{ position: 'absolute', inset: 0 }} />}
       {primary.label}
     </button>
   );
@@ -240,8 +235,10 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       <div
         role="group"
         aria-label={label}
-        className={cover && !blocked ? 'tubu-press-card' : undefined}
-        style={{ position: 'relative', display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
+        className={tapCard && !blocked ? 'tubu-press-card' : undefined}
+        onPointerDown={tapCard ? () => { selecting.current = hasSelection(); } : undefined}
+        onClick={tapCard ? onCardClick : undefined}
+        style={{ display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
       >
         <div
           data-testid="voucher-stub"
