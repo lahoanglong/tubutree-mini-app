@@ -35,10 +35,12 @@
 @media (min-width: 1024px) {
   /* Chỉ web: hai cột ở máy tính làm mỗi thẻ rộng hơn 500px. Mini App giữ khung 480px nên không có luật này. */
   .tubu-hub-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .tubu-hub-grid[data-wide] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .tubu-hub-grid:not([data-wide]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .tubu-hub-grid > li {

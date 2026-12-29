@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Sprout } from 'lucide-react';
 import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { WEEKLY_RUN_REFRESH_KEY, countsMatcherForWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
