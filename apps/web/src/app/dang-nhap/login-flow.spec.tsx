@@ -9,6 +9,7 @@ import { ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/lo
 import { rememberZaloUnavailable, zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
 import { ui } from '@/lib/guest-ui';
 import { pendingZaloLogin, saveZaloAttempt, takeZaloAttempt } from '@/lib/zalo-oauth-attempt';
+import { recallCheckoutSelection, recallGuestSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 
 // BUYERWEB-15 (quay lại đúng trang sau đăng nhập), BUYERWEB-19 (lỗi thân thiện), BUYERWEB-4 (thiếu App ID).
 
@@ -1305,6 +1306,28 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     Object.defineProperty(back, 'persisted', { value: true });
     act(() => void window.dispatchEvent(back));
     expect((byText(container, 'button', 'Thử lại') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('mở trang đăng nhập ở tab mới khi lượt Zalo còn dở: món đã chọn về cùng nơi quay lại; tab đã có lựa chọn riêng thì giữ', async () => {
+    attempt({ to: '/thanh-toan?can-dang-nhap=1', picked: ['v2'] });
+    mount(<LoginPage />);
+    await flush();
+    expect(recallGuestSelection()).toEqual(['v2']);
+    rememberGuestSelection(['v1']);
+    mount(<LoginPage />);
+    await flush();
+    expect(recallGuestSelection()).toEqual(['v1']);
+  });
+
+  it('đã đăng nhập xong ở tab khác, tab này tự sang thanh toán: chỉ tính món đã chọn ở tab này', async () => {
+    rememberGuestSelection(['v2']);
+    mocks.apiFetch.mockResolvedValue({ items: [{ id: 'ci-1', variationId: 'v1', quantity: 1 }, { id: 'ci-2', variationId: 'v2', quantity: 1 }] });
+    mocks.auth.status = 'authenticated';
+    mocks.search = new URLSearchParams({ returnTo: '/thanh-toan?can-dang-nhap=1' });
+    mount(<LoginPage />);
+    await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/thanh-toan?can-dang-nhap=1'));
+    expect(recallCheckoutSelection()).toEqual(['ci-2']);
+    expect(mocks.replace).toHaveBeenCalledTimes(1);
   });
 
   it('không có lượt dở: không báo gì', async () => {

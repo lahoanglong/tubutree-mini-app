@@ -250,6 +250,16 @@ describe('runGuestMerge', () => {
     expect(sessionStorage.getItem('tubu_guest_checkout_selection')).toBeNull();
   });
 
+  it('món đã chọn không vào được giỏ tài khoản (vừa hết hàng): không chuyển sang tính tiền các món khác', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: ['v2'] }));
+    m.getProductStock.mockResolvedValue({ v1: 5, v2: 0 });
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: [{ id: 'ci-1', variationId: 'v1', quantity: 1 }] });
+    await runGuestMerge(clientWith(null));
+    expect(JSON.parse(sessionStorage.getItem('tubu_checkout_selection') ?? 'null')).toEqual({ itemIds: [] });
+  });
+
   it('đã bỏ chọn hết rồi mới đăng nhập: thanh toán của tài khoản không tự tính cả giỏ', async () => {
     addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
     sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: [] }));
