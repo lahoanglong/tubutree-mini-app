@@ -19,6 +19,7 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 90_000 });
       if (p.cho) await expect(page.getByRole('button', { name: p.cho })).toBeVisible({ timeout: 90_000 });
       await page.addStyleTag({ content: 'nextjs-portal{display:none}' });
+      await page.waitForTimeout(1500);
       await page.screenshot({ path: `${dir}/web-${p.ten}@${width}.jpg`, type: 'jpeg', quality: 70, scale: 'css' });
     });
   }

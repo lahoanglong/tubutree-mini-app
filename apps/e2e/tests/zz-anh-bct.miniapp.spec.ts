@@ -32,9 +32,9 @@ for (const width of [390, 1280]) {
       api.get('/articles/:slug', DETAIL);
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto(p.url);
-      await expect(page.getByRole('heading', { level: 1 }).or(page.getByText('Không tìm thấy chủ đề này')).first()).toBeVisible({ timeout: 90_000 });
-      if (p.cho) await expect(page.getByRole('button', { name: p.cho })).toBeVisible({ timeout: 30_000 });
-      await page.waitForTimeout(1000);
+      const xong = p.cho ? page.getByRole('button', { name: p.cho }) : page.getByText(p.ten === 'chu-de' ? TOPIC.intro : 'Không tìm thấy chủ đề này');
+      await expect(xong).toBeVisible({ timeout: 90_000 });
+      await page.waitForTimeout(1500);
       await page.screenshot({ path: `${dir}/miniapp-${p.ten}@${width}.jpg`, type: 'jpeg', quality: 70, scale: 'css' });
     });
   }
