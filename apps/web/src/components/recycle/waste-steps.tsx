@@ -75,7 +75,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
               {methods.map((m) => (
                 <li key={m.label}>
                   <p className="text-sm font-semibold text-stone-900">{m.label}</p>
-                  <p className="text-xs text-stone-600">{m.line}</p>
+                  <p className="text-sm text-stone-600">{m.line}</p>
                 </li>
               ))}
             </ul>
@@ -89,7 +89,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
                 <li key={it.id} data-testid="waste-collect-item">
                   <p className="text-sm font-semibold text-stone-900">{it.name}</p>
                   {it.notes.map((n) => (
-                    <p key={n} className="text-xs text-stone-600">
+                    <p key={n} className="text-sm text-stone-600">
                       {n}
                     </p>
                   ))}
@@ -97,13 +97,13 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
               ))}
             </ul>
             {guide.comingSoon.length > 0 && (
-              <p className="mt-2 text-xs text-stone-600" data-testid="waste-collect-soon">
+              <p className="mt-2 text-sm text-stone-600" data-testid="waste-collect-soon">
                 <span className="font-semibold text-stone-900">{wasteCollectCopy.comingSoon}</span>
                 {`: ${guide.comingSoon.join(', ')}`}
               </p>
             )}
             {guide.pickupWeightText && (
-              <p className="mt-2 text-xs text-stone-600" data-testid="waste-collect-pickup">
+              <p className="mt-2 text-sm text-stone-600" data-testid="waste-collect-pickup">
                 {guide.pickupWeightText}
               </p>
             )}
@@ -117,7 +117,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
                 <li key={it.name}>
                   <p className="text-sm font-semibold text-stone-900">{it.name}</p>
                   {it.notes.map((n) => (
-                    <p key={n} className="text-xs text-stone-600">
+                    <p key={n} className="text-sm text-stone-600">
                       {n}
                     </p>
                   ))}

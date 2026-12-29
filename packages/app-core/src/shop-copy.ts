@@ -310,6 +310,9 @@ export const SHOP_COPY: Record<string, string> = {
   'garden.guestBody': 'Đăng nhập để giữ cây của bạn, nhận Giọt nước mỗi ngày và đổi quà.',
   'groupBuy.guestTitle': 'Mở và tham gia nhóm',
   'groupBuy.guestBody': 'Đăng nhập để mở nhóm mới hoặc tham gia nhóm của bạn bè.',
+  'groupBuy.subtitle': 'Đủ nhóm, ai cũng có mã giảm giá',
+  'groupBuy.starterTitle': 'Mở nhóm mới',
+  'groupBuy.starterBody': 'Chọn món, mở nhóm rồi gửi bạn bè.',
   // Trung tâm Ưu đãi: ba phân mục đổi tại chỗ (commerce/offers-hub.ts).
   'offers.tabsLabel': 'Các mục Ưu đãi',
   // Dải điểm danh mỏng ở Săn mã: điểm danh làm ở Vườn Xanh, đây chỉ báo trạng thái hôm nay.

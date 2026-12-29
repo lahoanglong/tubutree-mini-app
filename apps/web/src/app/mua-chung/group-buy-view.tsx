@@ -4,7 +4,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'r
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Share2, Users } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { createGroupBuy, joinGroupBuy, type GroupBuy } from '@tubutree/app-core/api/groupbuy';
 import {
@@ -269,7 +269,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
     <main className={`${PAGE_WIDE} py-6`}>
       <PageHeader
         title="Mua chung giá tốt"
-        subtitle="Rủ thêm bạn cho đủ nhóm — đủ người, ai cũng nhận mã giảm giá!"
+        subtitle={fillCopy('groupBuy.subtitle')}
         backHref={invitedId ? '/mua-chung' : '/uu-dai'}
         actions={<PhoneCartButton />}
       />
@@ -363,17 +363,9 @@ const STARTER_ITEM = 'flex flex-col justify-between gap-3 rounded-control border
 
 function StarterShelfHead() {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <div className="inline-flex items-center gap-1.5 rounded-pill bg-[var(--color-bg-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-text-brand)]">
-          <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          MỞ NHÓM TRỰC TIẾP 1 CHẠM
-        </div>
-        <h2 className={`${ui.sectionTitle} mt-1.5`}>Mở nhóm Mua chung mới — Chọn món giá kho</h2>
-        <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
-          Chọn sản phẩm sinh học bán chạy do Tubu giao để mở nhóm ngay và rủ bạn bè cùng nhận Mã giảm giá.
-        </p>
-      </div>
+    <div>
+      <h2 className={ui.sectionTitle}>{fillCopy('groupBuy.starterTitle')}</h2>
+      <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{fillCopy('groupBuy.starterBody')}</p>
     </div>
   );
 }
@@ -381,7 +373,7 @@ function StarterShelfHead() {
 /** Kệ mở nhóm đang tải (danh sách nhóm đã về rỗng, món bán chạy về sau): cùng khung, cùng đầu kệ và đủ ô như kệ thật. */
 function StarterShelfSkeleton() {
   return (
-    <section aria-label="Mở nhóm Mua chung mới — Chọn món giá kho" aria-busy="true" data-testid="group-buy-starter-shelf-loading" className={STARTER_SHELF}>
+    <section aria-label={fillCopy('groupBuy.starterTitle')} aria-busy="true" data-testid="group-buy-starter-shelf-loading" className={STARTER_SHELF}>
       <StarterShelfHead />
       <div className={STARTER_GRID}>
         {Array.from({ length: STARTER_MAX }, (_, i) => (
@@ -411,7 +403,7 @@ function StarterShelf({
   onStart: (productId: string) => void;
 }) {
   return (
-    <section aria-label="Mở nhóm Mua chung mới — Chọn món giá kho" data-testid="group-buy-starter-shelf" className={STARTER_SHELF}>
+    <section aria-label={fillCopy('groupBuy.starterTitle')} data-testid="group-buy-starter-shelf" className={STARTER_SHELF}>
       <StarterShelfHead />
 
       <div className={STARTER_GRID}>

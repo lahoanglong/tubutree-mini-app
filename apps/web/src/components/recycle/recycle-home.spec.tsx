@@ -584,7 +584,7 @@ describe('/doi-rac thẻ trạng thái và thứ tự ưu tiên (§4.1)', () => 
 });
 
 describe('/doi-rac — diện mạo Mini App ở điện thoại', () => {
-  it('nút lịch sử là chữ gọn không xuống dòng; thẻ điểm không viền; hàng Kho quà trơn trên nền trang', async () => {
+  it('nút lịch sử là chữ gọn không xuống dòng; thẻ điểm không viền; hàng Kho quà nằm trong thẻ', async () => {
     const c = await mount();
     const history = link(c, '/doi-rac/yeu-cau') as HTMLAnchorElement;
     expect(history.textContent).toContain('Yêu cầu của tôi');
@@ -595,10 +595,9 @@ describe('/doi-rac — diện mạo Mini App ở điện thoại', () => {
     const sideCol = c.querySelector<HTMLElement>('[data-recycle-col="side"]')!;
     const khoRow = link(sideCol, '/uu-dai?tab=rewards')!;
     const rows = khoRow.parentElement!;
-    expect(rows.className).toContain('max-md:bg-transparent');
-    expect(rows.className).toContain('max-md:shadow-none');
-    expect(rows.className).not.toContain('box-shadow:var(--elevation');
-    expect(khoRow.className).toContain('max-md:px-0');
+    expect(rows.className).toContain('box-shadow:var(--elevation');
+    expect(rows.className).not.toContain('max-md:bg-transparent');
+    expect(khoRow.className).not.toContain('max-md:px-0');
   });
 
   it('tiêu đề chừa 48px cho nút lùi nổi vì thân trang được kéo lên ngang nút', async () => {
@@ -726,5 +725,18 @@ describe('/doi-rac: khối dựng ở máy chủ (Câu hỏi thường gặp) n�
     state.phase = 'guest';
     const c = await mount();
     expect(c.querySelector('#faq-slot')).toBeNull();
+  });
+});
+
+describe('/doi-rac một kiểu thẻ', () => {
+  it('"Quà của tôi" và danh sách món là thẻ cả ở điện thoại; điều kiện trong sheet không dùng chữ 12px', async () => {
+    const c = await mount();
+    for (const el of [link(c, '/kho-qua/cua-toi')!, c.querySelector<HTMLElement>('[data-item]')!]) {
+      const card = el.closest<HTMLElement>('.shadow-card');
+      expect(card).not.toBeNull();
+      expect(card!.className).not.toContain('max-md:bg-transparent');
+    }
+    const rules = await openRules(c);
+    expect(rules.querySelectorAll('[data-testid="waste-rules-items"] li .text-xs')).toHaveLength(0);
   });
 });

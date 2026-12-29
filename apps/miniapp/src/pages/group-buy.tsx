@@ -270,7 +270,7 @@ export default function GroupBuyPage() {
     <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 80 }}>
       <PageHeader
         title="Mua chung giá tốt"
-        subtitle="Rủ thêm bạn cho đủ nhóm — đủ người, ai cũng nhận mã giảm giá!"
+        subtitle={fillCopy('groupBuy.subtitle')}
         actions={
           <div style={{ flex: '0 0 auto', marginRight: capsuleExtra(16) }}>
             <CartButton />
@@ -346,16 +346,13 @@ function MiniStarterShelf({
   onStart: (productId: string) => void;
 }) {
   return (
-    <section aria-label="Mở nhóm Mua chung mới — Chọn món giá kho" data-testid="group-buy-starter-shelf">
-      <Card variant="outline">
-        <Text variant="label" tone="brand" as="div">
-          MỞ NHÓM TRỰC TIẾP 1 CHẠM
-        </Text>
-        <Heading variant="title-sm" as="h2" font="ui" style={{ marginTop: 'var(--space-stack-xs)' }}>
-          Mở nhóm Mua chung mới — Chọn món giá kho
+    <section aria-label={fillCopy('groupBuy.starterTitle')} data-testid="group-buy-starter-shelf">
+      <Card>
+        <Heading variant="title-sm" as="h2" font="ui">
+          {fillCopy('groupBuy.starterTitle')}
         </Heading>
-        <Text variant="caption" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-xs)' }}>
-          Chọn sản phẩm sinh học bán chạy do Tubu giao để mở nhóm ngay và rủ bạn bè cùng nhận Mã giảm giá.
+        <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-xs)' }}>
+          {fillCopy('groupBuy.starterBody')}
         </Text>
         <div style={{ marginTop: 'var(--space-stack-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-sm)' }}>
           {items.map((p) => {
