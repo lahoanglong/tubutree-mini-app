@@ -160,27 +160,25 @@ export default function GroupBuyPage() {
       mounted.current = false;
     };
   }, []);
-  // Đọc user mới nhất từ store: lần chạy tiếp sau khi chờ phiên không được dùng user của lần render cũ.
-  const joinSignedIn = async (id: string) => {
+  /** Tài khoản khách phải có số Zalo trước. false = dừng: đang liên kết dở, liên kết lỗi (đã nói lý do), hoặc khách không cho phép (đã nói `declinedText`). */
+  const phoneReady = async (declinedText: string): Promise<boolean> => {
+    // Đọc user mới nhất từ store: lần chạy tiếp sau khi chờ phiên không được dùng user của lần render cũ.
     const current = useAuthStore.getState().user;
-    if (current && isGuestUser(current)) {
-      if (linking.current) return;
-      linking.current = true;
-      let phone: string | null = null;
-      try {
-        phone = await ensurePhoneOrThrow();
-      } catch (e) {
-        openSnackbar({ text: getErrorMessage(e), type: 'error' });
-        return;
-      } finally {
-        linking.current = false;
-      }
-      if (!phone) {
-        openSnackbar({ text: 'Chưa liên kết được số điện thoại Zalo nên chưa tham gia được. Bạn bấm Tham gia và cho phép lại nhé.', type: 'warning' });
-        return;
-      }
+    if (!current || !isGuestUser(current)) return true;
+    if (linking.current) return false;
+    linking.current = true;
+    try {
+      if (await ensurePhoneOrThrow()) return true;
+      openSnackbar({ text: declinedText, type: 'warning' });
+    } catch (e) {
+      openSnackbar({ text: getErrorMessage(e), type: 'error' });
+    } finally {
+      linking.current = false;
     }
-    joinM.mutate(id);
+    return false;
+  };
+  const joinSignedIn = async (id: string) => {
+    if (await phoneReady('Chưa liên kết được số điện thoại Zalo nên chưa tham gia được. Bạn bấm Tham gia và cho phép lại nhé.')) joinM.mutate(id);
   };
   const join = async (id: string) => {
     if (!authed) {
@@ -213,25 +211,7 @@ export default function GroupBuyPage() {
   };
 
   const startSignedIn = async (productId: string) => {
-    const current = useAuthStore.getState().user;
-    if (current && isGuestUser(current)) {
-      if (linking.current) return;
-      linking.current = true;
-      let phone: string | null = null;
-      try {
-        phone = await ensurePhoneOrThrow();
-      } catch (e) {
-        openSnackbar({ text: getErrorMessage(e), type: 'error' });
-        return;
-      } finally {
-        linking.current = false;
-      }
-      if (!phone) {
-        openSnackbar({ text: 'Chưa liên kết được số điện thoại Zalo nên chưa mở nhóm được. Bạn thử lại nhé.', type: 'warning' });
-        return;
-      }
-    }
-    createM.mutate(productId);
+    if (await phoneReady('Chưa liên kết được số điện thoại Zalo nên chưa mở nhóm được. Bạn thử lại nhé.')) createM.mutate(productId);
   };
 
   // Trả Promise để Button giữ khoá tới khi hộp chia sẻ đóng: chạm đúp không mở hai hộp chia sẻ của Zalo. Có hạn: hộp chia sẻ treo thì nút không chết tới lúc rời trang.
