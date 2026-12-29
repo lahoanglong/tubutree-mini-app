@@ -29,7 +29,10 @@ Chỉ khi tắt Woo làm vỡ giao diện hoặc bài. Plugin WooCommerce vẫn 
 | B.2 | Thêm `define('TUBU_PURE_BLOG', true);` vào `wp-config.php`, TRÊN dòng `That's all, stop editing`. | `curl -sI https://blog.tubutree.com/cart/` ra 302 tới `https://tubutree.com/gio-hang`; sản phẩm không còn nút thêm giỏ; trang đăng ký khách đóng. | Xoá dòng `define` (hoặc đặt `false`): hết mọi hiệu lực ngay. | chủ/WP |
 | B.3 | Kiểm `xmlrpc.php` đã bị tắt. | `curl -s -o /dev/null -w '%{http_code}' -d '' https://blog.tubutree.com/xmlrpc.php` không ra `200` kèm XML-RPC. | Như B.2. | chủ/WP |
 
-Đã kiểm trên máy dựng: `php -l` sạch (PHP 7.4); với hằng chưa đặt hoặc `false` thì 0 hook được đăng ký, đặt `true` thì 8 hook (kiểm bằng PHP thật, hàm WordPress thay bằng bộ đếm). Chưa chạy trên WordPress thật.
+| B.4 | WP admin → LiteSpeed Cache → **Purge All**. Không xoá bộ nhớ đệm thì khách vẫn thấy trang cũ còn giỏ. | `curl -s https://blog.tubutree.com/blog/ \| grep -c '/cart/'` ra 0; `curl -sI https://blog.tubutree.com/` ra 302 tới `/blog/`. | Tắt ở B.2 rồi Purge All lần nữa. | chủ/WP |
+| B.5 | Mở `/blog/`, một bài và `/qua-trinh-san-xuat-fuwa3e/` trên điện thoại và máy tính: đầu trang không còn "Giỏ hàng" và "Đăng nhập / Đăng ký", menu không còn "Sản phẩm". Còn sót thì gỡ tay: Appearance → Customize → Header (bỏ Cart, Account) và Appearance → Menus. | Mắt, ảnh "sau". | Thêm lại trong Customize, Menus. | chủ/WP |
+
+Cách B gỡ giỏ, tài khoản, giá, nút mua, kệ hàng, widget WooCommerce, mục menu mua hàng và chuyển trang chủ (kệ hàng) về `/blog/`. Đã kiểm bằng PHP thật với hàm WordPress giả: `node --test scripts/ops/tubu-pure-blog.test.mjs`. CHƯA chạy trên WordPress và giao diện Flatsome thật: tên phần tử đầu trang của Flatsome chưa đối chiếu với máy chủ, B.5 là bước xác nhận.
 
 ## B. Rank Math
 | Bước | Việc | Lệnh kiểm | Quay lại | Ai làm |

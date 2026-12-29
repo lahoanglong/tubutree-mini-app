@@ -23,6 +23,11 @@ const TUBU_PURE_BLOG_APEX = 'https://tubutree.com';
 /** Trang mua hàng cũ của WooCommerce -> đích cố định trên web mới (không chép đường dẫn hay query của request vào địa chỉ đích). */
 function tubu_pure_blog_target()
 {
+    // Trang chủ WordPress (và bản trùng /home/) là kệ hàng. Trang chủ đang là danh sách bài thì giữ, chuyển sẽ vòng.
+    if ((function_exists('is_front_page') && is_front_page() || function_exists('is_page') && is_page('home'))
+        && !(function_exists('is_home') && is_home())) {
+        return home_url('/blog/');
+    }
     if (function_exists('is_cart') && is_cart()) {
         return TUBU_PURE_BLOG_APEX . '/gio-hang';
     }
@@ -51,6 +56,43 @@ add_action('template_redirect', function () {
 // 2) Không mua được gì nữa, không có giỏ (dữ liệu sản phẩm, đơn, tài khoản vẫn nằm nguyên trong cơ sở dữ liệu).
 add_filter('woocommerce_is_purchasable', '__return_false', 99);
 add_filter('woocommerce_add_to_cart_validation', '__return_false', 99);
+
+// 2b) Bỏ giỏ và "Đăng nhập / Đăng ký" khỏi đầu trang Flatsome: gỡ phần tử chứ không chỉ che, để HTML không còn đường dẫn /cart/.
+foreach (['header_elements_left', 'header_elements_right', 'header_elements_top_left', 'header_elements_top_right', 'header_elements_bottom_left',
+    'header_elements_bottom_center', 'header_elements_bottom_right', 'header_mobile_elements_left', 'header_mobile_elements_right',
+    'header_mobile_elements_top', 'header_mobile_elements_bottom', 'mobile_sidebar'] as $tubu_mod) {
+    add_filter('theme_mod_' . $tubu_mod, function ($elements) {
+        return is_array($elements) ? array_values(array_diff($elements, ['cart', 'account', 'wishlist'])) : $elements;
+    });
+}
+
+// 2c) Không in giá, nút mua, kệ hàng (kể cả shortcode nằm trong bài và trang), widget WooCommerce.
+add_filter('woocommerce_get_price_html', '__return_empty_string', 99);
+add_filter('woocommerce_loop_add_to_cart_link', '__return_empty_string', 99);
+add_filter('pre_do_shortcode_tag', function ($output, $tag) {
+    $shop = '/^(ux_(\w+_)?products|ux_product_categories|products|product_page|product_category|(featured|sale|best_selling|recent|top_rated)_products|add_to_cart(_url)?)$/';
+    return preg_match($shop, $tag) ? '' : $output;
+}, 10, 2);
+add_filter('widget_display_callback', function ($instance, $widget) {
+    return strpos((string) $widget->id_base, 'woocommerce_') === 0 ? false : $instance;
+}, 10, 2);
+
+// 2d) Mục menu "Sản phẩm" và các đường mua hàng khác trên chính blog. Link sàn ngoài (tên miền khác) giữ nguyên.
+add_filter('wp_nav_menu_objects', function ($items) {
+    $host = wp_parse_url(home_url(), PHP_URL_HOST);
+    return array_values(array_filter($items, function ($item) use ($host) {
+        $to = wp_parse_url($item->url);
+        if (isset($to['host']) && $to['host'] !== $host) {
+            return true;
+        }
+        return !preg_match('#^/(shop|cua-hang|cart|gio-hang|checkout|thanh-toan|my-account|tai-khoan|product|product-category|product-tag)(/|$)#', $to['path'] ?? '');
+    }));
+}, 99);
+
+// 2e) Lưới đỡ cho chỗ giao diện tự in mà không qua các bộ lọc trên.
+add_action('wp_head', function () {
+    echo '<style>.cart-item,.account-item,.header-cart-link,.widget_shopping_cart,.add_to_cart_button,.single_add_to_cart_button,.woocommerce-Price-amount{display:none!important}</style>';
+}, 99);
 
 // 3) Tắt đăng ký tài khoản khách (My Account, thanh toán) và đăng ký WordPress mặc định.
 add_filter('option_users_can_register', '__return_zero');
