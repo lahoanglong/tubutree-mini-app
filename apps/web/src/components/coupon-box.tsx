@@ -567,11 +567,14 @@ export function CouponBox({
         sheetRow
       ) : currentCode ? (
         <>
-          <div className="flex items-center justify-between rounded-control border border-dashed border-voucher-edge bg-voucher-bg pl-3 max-md:hidden">
-            <span className="flex items-center gap-2 text-sm font-semibold text-promo-fg">
-              <Ticket className="h-4 w-4" aria-hidden="true" /> {currentCode}
+          <div className="flex items-center justify-between gap-2 rounded-control border border-dashed border-voucher-edge bg-voucher-bg pl-3 max-md:hidden">
+            <span className="flex min-w-0 items-center gap-2 py-2 text-sm font-semibold text-promo-fg">
+              <Ticket className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span data-testid="coupon-code-desktop" className="min-w-0 [overflow-wrap:anywhere]">
+                {currentCode}
+              </span>
             </span>
-            <span className="flex items-center">
+            <span className="flex shrink-0 items-center">
               <button
                 type="button"
                 onClick={togglePanel}

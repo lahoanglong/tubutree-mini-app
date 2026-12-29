@@ -648,6 +648,20 @@ describe('CouponBox — gọn một dòng, mở khi bấm', () => {
     expect(r.container.querySelector('#coupon-panel')).toBeNull();
   });
 
+  it('máy tính, mã dài: chữ mã được xuống dòng, cụm nút Đổi mã và X không co, không bị đẩy ra ngoài khung', async () => {
+    const long = 'WELCOME-ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const r = render(<CouponBox currentCode={long} subtotal={100000} />);
+    mounted.push(r);
+    await flush(4);
+    const card = byText(r.container, 'button', 'Đổi mã')!.closest('div')!;
+    const text = card.querySelector<HTMLElement>('[data-testid="coupon-code-desktop"]')!;
+    expect(text.textContent).toBe(long);
+    expect(text.className).toMatch(/\bmin-w-0\b/);
+    expect(text.className).toContain('[overflow-wrap:anywhere]');
+    expect(text.parentElement!.className).toMatch(/\bmin-w-0\b/);
+    expect(byText(card, 'button', 'Đổi mã')!.parentElement!.className).toMatch(/\bshrink-0\b/);
+  });
+
   it('chưa áp mã: không có nút "Đổi mã" (đã có dòng "Chọn mã")', async () => {
     const box = await mount();
     expect(byText(box, 'button', 'Đổi mã')).toBeNull();
