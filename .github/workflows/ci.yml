@@ -1,9 +1,9 @@
 name: CI
 
 # Một cửa cho mọi kiểm thử: job `plan` quyết định lượt này chạy gì (luật và test ở scripts/ci/ke-hoach-kiem-thu.mjs), job `summary` đối chiếu lại.
-#   - PR có chữ `release` trong tên nhánh, hoặc mang nhãn `full`: chạy đủ, kể cả khi còn nháp.
-#   - PR nháp khác: chỉ `quick` (kiểm kiểu, lint, an toàn migration).
-#   - PR hết nháp: chỉ đổi apps/web thì bỏ Mini, chỉ đổi apps/miniapp thì bỏ web, còn lại chạy đủ.
+#   - PR mang nhãn `full`: chạy đủ, kể cả khi còn nháp. Đây là cách duy nhất để một PR chạy đủ.
+#   - PR nháp hoặc nhánh có chữ `release`, chưa gắn nhãn: chỉ `quick` (kiểm kiểu, lint, an toàn migration).
+#   - PR hết nháp: chỉ đổi apps/web thì bỏ Mini, chỉ đổi apps/miniapp thì bỏ web, còn lại chỉ `quick`.
 #   - Push main: bỏ qua khi đúng SHA đó đã có dấu xanh đủ, không xác nhận được thì chạy đủ.
 #   - Hằng đêm 02:00 giờ VN và chạy tay: đủ.
 # Đọc kết quả ở "Tổng kết kiểm thử": job này đỏ cả khi một job cần thiết bị bỏ qua.
@@ -25,13 +25,13 @@ permissions:
 # Biểu thức dài (lặp ở `plan` và `summary`) là sự kiện không đổi mức kiểm: gắn nhãn khác, hoặc hết nháp khi nhánh vốn đã chạy đủ.
 # Sự kiện đó không được huỷ lượt đang chạy, cũng không được chạy lại.
 concurrency:
-  group: ci-${{ (github.event_name != 'pull_request' || ((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))))) && github.run_id || github.event.pull_request.number }}
+  group: ci-${{ (github.event_name != 'pull_request' || ((github.event.action == 'labeled' && github.event.label.name != 'full') || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))))) && github.run_id || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   plan:
     name: Chọn mức kiểm
-    if: ${{ !((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) }}
+    if: ${{ !((github.event.action == 'labeled' && github.event.label.name != 'full') || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -213,9 +213,9 @@ jobs:
 
   race:
     name: Race suite
-    # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 14 e2e, 4 mảnh Test, build và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
-    # !cancelled(): Test đỏ thì race vẫn chạy.
-    needs: [plan, unit]
+    # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 16 e2e, 2 mảnh Test, build và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
+    # Chờ build (vài phút) để e2e nhận máy trước; chờ Test thì race xong quá trễ. !cancelled(): build đỏ thì race vẫn chạy.
+    needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.race }}
     uses: ./.github/workflows/race.yml
 
@@ -230,7 +230,7 @@ jobs:
 
   summary:
     # Sự kiện không đổi mức kiểm mang tên khác, để nó không đè kết quả thật của cùng SHA.
-    name: ${{ ((github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) && 'Không kiểm (sự kiện không đổi mức)' || 'Tổng kết kiểm thử' }}
+    name: ${{ ((github.event.action == 'labeled' && github.event.label.name != 'full') || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full')))) && 'Không kiểm (sự kiện không đổi mức)' || 'Tổng kết kiểm thử' }}
     needs: [plan, quick, unit, build, e2e, race, docker]
     if: always()
     runs-on: ubuntu-latest
@@ -239,7 +239,7 @@ jobs:
       contents: read
       actions: read
     env:
-      NO_CHANGE: ${{ (github.event.action == 'labeled' && (github.event.label.name != 'full' || contains(github.head_ref, 'release'))) || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))) }}
+      NO_CHANGE: ${{ (github.event.action == 'labeled' && github.event.label.name != 'full') || (github.event.action == 'ready_for_review' && (contains(github.head_ref, 'release') || contains(github.event.pull_request.labels.*.name, 'full'))) }}
     steps:
       - uses: actions/checkout@v4
         if: env.NO_CHANGE == 'false'
