@@ -64,6 +64,8 @@ mocked.describe('thanh đáy 5 tab ở 360–430px', () => {
           expect(spacer.height).toBeGreaterThanOrEqual(NAV_H);
           expect(Math.round(spacer.y + spacer.height)).toBeLessThanOrEqual(HEIGHT);
         }).toPass({ timeout: 10_000 });
+        const boxAtBottom = (await nav.boundingBox())!;
+        expect(Math.round(boxAtBottom.y + boxAtBottom.height)).toBe(HEIGHT);
         expect(await overflow(page)).toEqual({ doc: 0, body: 0 });
       });
     }
