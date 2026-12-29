@@ -43,6 +43,14 @@ describe('OrderCard', () => {
     expect(note!.style.flexShrink).toBe('0');
   });
 
+  it('phân loại dài hiện đủ ở dòng riêng dưới tên, không cắt', () => {
+    const items = [{ id: 'i1', variationId: 'v1', productName: 'Dầu Xả Visante', variationName: 'SUÔN MƯỢT BỒNG BỀNH - 100ml', unitPrice: 1, quantity: 1, total: 1 }];
+    render(<OrderCard order={{ ...ORDER, items } as unknown as OrderView} onOpen={() => {}} />);
+    const detail = screen.getByTestId('order-card-detail');
+    expect(detail).toHaveTextContent('SUÔN MƯỢT BỒNG BỀNH - 100ml');
+    expect(detail.style.whiteSpace).not.toBe('nowrap');
+  });
+
   it('ngày tạo đơn hiện dd/MM/yyyy có đệm số 0 (qua formatDate, không phụ thuộc ICU của webview)', () => {
     render(<OrderCard order={ORDER} onOpen={() => {}} onReorder={() => {}} />);
     expect(shell()).toHaveTextContent('3 món · 20/09/2026');

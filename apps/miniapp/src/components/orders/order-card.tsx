@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { Star } from 'lucide-react';
 import { orderCardItems } from '@tubutree/app-core/order-card-items';
 import { orderReviewCta } from '@tubutree/app-core/order-review-cta';
@@ -76,14 +76,21 @@ export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: Orde
         <ProductThumb src={o.items[0]?.thumbnail} alt="" size={56} />
         <div style={{ flex: 1, minWidth: 0 }}>
           {lines.map((l, i) => (
-            <div key={i} data-testid="order-card-item" style={{ display: 'flex', gap: 'var(--space-stack-xs)' }}>
-              <Text variant="body-sm" as="span" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {l.name}
-              </Text>{' '}
-              <Text variant="body-sm" as="span" numeric style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-                {l.note && `${l.note} `}×{l.quantity}
-              </Text>
-            </div>
+            <Fragment key={i}>
+              <div data-testid="order-card-item" style={{ display: 'flex', gap: 'var(--space-stack-xs)' }}>
+                <Text variant="body-sm" as="span" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {l.name}
+                </Text>{' '}
+                <Text variant="body-sm" as="span" numeric style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  {l.note && `${l.note} `}×{l.quantity}
+                </Text>
+              </div>
+              {l.detail && (
+                <Text variant="caption" tone="tertiary" as="div" data-testid="order-card-detail">
+                  {l.detail}
+                </Text>
+              )}
+            </Fragment>
           ))}
           {more && (
             <Text variant="caption" tone="tertiary" as="div" numeric data-testid="order-card-more">

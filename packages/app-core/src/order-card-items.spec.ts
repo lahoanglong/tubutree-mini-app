@@ -35,17 +35,21 @@ describe('orderCardItems', () => {
     expect(orderCardItems([item(full, '')]).lines[0]).toEqual({ name: full, note: '', quantity: 1 });
   });
 
-  it('phân loại dài: phần chữ nhập vào tên, dung tích ở cuối vẫn tách riêng', () => {
-    expect(orderCardItems([item('Dầu Xả Visante', 'SUÔN MƯỢT BỒNG BỀNH - 100ml')]).lines[0]).toEqual({
-      name: 'Dầu Xả Visante · SUÔN MƯỢT BỒNG BỀNH',
-      note: '100ml',
-      quantity: 1,
-    });
-    expect(orderCardItems([item('Hộp quà', 'Gói giấy hoa văn màu xanh lá')]).lines[0]).toEqual({
-      name: 'Hộp quà · Gói giấy hoa văn màu xanh lá',
-      note: '',
-      quantity: 1,
-    });
+  it('phân loại dài xuống dòng riêng: hai loại của cùng một món không hiện giống nhau', () => {
+    const name = 'Sữa Rửa Mặt Tạo Bọt VISANTE';
+    expect(orderCardItems([item(name, 'DA KHÔ,CHỐNG LÃO HÓA - 30ml'), item(name, 'SUÔN MƯỢT BỒNG BỀNH - 30ml')]).lines).toEqual([
+      { name, note: '', detail: 'DA KHÔ,CHỐNG LÃO HÓA - 30ml', quantity: 1 },
+      { name, note: '', detail: 'SUÔN MƯỢT BỒNG BỀNH - 30ml', quantity: 1 },
+    ]);
+  });
+
+  it.each([
+    ['Nước mùi già PƠ LANG 160ml', '1 chai', 'Nước mùi già PƠ LANG', '160ml · 1 chai'],
+    ['Dầu gội thảo dược PƠ LANG 300g', 'BẠC HÀ', 'Dầu gội thảo dược PƠ LANG', '300g · BẠC HÀ'],
+    ['Bột hạt củ quả BH.NONG - Lon 400g', 'Vị đường hoa dừa', 'Bột hạt củ quả BH.NONG - Lon', '400g · Vị đường hoa dừa'],
+    ['Nước rửa chén 500ml', 'Chai 1L', 'Nước rửa chén 500ml', '· Chai 1L'],
+  ])('dung tích ở tên "%s" vẫn hiện khi có phân loại "%s"; phân loại đã ghi dung tích thì chỉ theo phân loại', (full, label, name, note) => {
+    expect(orderCardItems([item(full, label)]).lines[0]).toEqual({ name, note, quantity: 1 });
   });
 
   it('không nhắc dung tích hai lần, không lặp phân loại trùng tên món, không in "[object Object]"', () => {

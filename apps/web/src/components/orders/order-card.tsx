@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import Link from 'next/link';
 import { Star } from 'lucide-react';
 import type { OrderView } from '@tubutree/app-core/api/orders';
@@ -61,12 +61,19 @@ export function OrderCard({ order: o, onReorder }: OrderCardProps) {
         </div>
         <div className="min-w-0 flex-1">
           {lines.map((l, i) => (
-            <div key={i} data-testid="order-card-item" className="flex gap-1 text-sm text-stone-900">
-              <span className="min-w-0 truncate">{l.name}</span>{' '}
-              <span className="flex-none tabular-nums">
-                {l.note && `${l.note} `}×{l.quantity}
-              </span>
-            </div>
+            <Fragment key={i}>
+              <div data-testid="order-card-item" className="flex gap-1 text-sm text-stone-900">
+                <span className="min-w-0 truncate">{l.name}</span>{' '}
+                <span className="flex-none tabular-nums">
+                  {l.note && `${l.note} `}×{l.quantity}
+                </span>
+              </div>
+              {l.detail && (
+                <div data-testid="order-card-detail" className="text-xs text-stone-600">
+                  {l.detail}
+                </div>
+              )}
+            </Fragment>
           ))}
           {more && (
             <div data-testid="order-card-more" className="text-xs tabular-nums text-stone-600">

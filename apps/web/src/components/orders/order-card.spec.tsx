@@ -53,6 +53,14 @@ describe('OrderCard', () => {
     expect(note!.className).toContain('flex-none');
   });
 
+  it('phân loại dài hiện đủ ở dòng riêng dưới tên, không cắt', () => {
+    const items = [{ id: 'i1', variationId: 'v1', productName: 'Dầu Xả Visante', variationName: 'SUÔN MƯỢT BỒNG BỀNH - 100ml', unitPrice: 1, quantity: 1, total: 1, thumbnail: null }];
+    const c = mount(<OrderCard order={{ ...(ORDER as object), items } as never} />);
+    const detail = c.querySelector('[data-testid="order-card-detail"]')!;
+    expect(detail.textContent).toBe('SUÔN MƯỢT BỒNG BỀNH - 100ml');
+    expect(detail.className).not.toContain('truncate');
+  });
+
   it('tổng tiền, số món và hạn trả vẽ bằng số đều; thẻ co nhẹ khi nhấn (`.tubu-press-card`, tắt khi giảm chuyển động)', () => {
     const c = mount(<OrderCard order={ORDER} />);
     const total = Array.from(c.querySelectorAll('span')).find((s) => s.textContent === '149.000đ')!;

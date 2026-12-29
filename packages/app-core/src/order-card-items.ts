@@ -7,8 +7,10 @@ import { variationLabel } from './variation-label';
  * Phần lớn sản phẩm có một phân loại không tên và ghi dung tích ở cuối tên ("Bọt tắm gội cho bé Pineboo 500ml"): cắt đuôi tên là mất dung tích.
  */
 const MAX_LINES = 2;
-/** Phân loại dài hơn chỗ này thì nhập vào tên để không đẩy tên ra khỏi dòng ở khổ 360px. */
+/** Phân loại dài hơn chỗ này thì xuống dòng riêng để không đẩy tên ra khỏi dòng ở khổ 360px. */
 const NOTE_MAX = 18;
+
+const HAS_SIZE = /\d\s*(?:ml|lít|lit|l|kg|gram|gr|g)(?!\p{L})/iu;
 
 const SIZE_AT_END =
   /\s((?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:ml|lít|lit|l|kg|gram|gr|g)(?:\s*x\s*\d+(?:\s*(?:gói|chai|lọ|hộp|túi|lon))?)?)$/iu;
@@ -18,6 +20,8 @@ export interface OrderCardLine {
   name: string;
   /** Phần không bao giờ cắt, đứng ngay sau tên; rỗng khi không có. */
   note: string;
+  /** Phân loại dài, vẽ ở dòng riêng ngay dưới tên. */
+  detail?: string;
   quantity: number;
 }
 
@@ -35,12 +39,10 @@ function toLine(item: { productName: string; variationName?: string | null; quan
     const [name, note] = splitSize(product);
     return { name, note, quantity };
   }
-  if (label.length <= NOTE_MAX) {
-    const [head, size] = splitSize(product);
-    return { name: size.toLowerCase() === label.toLowerCase() ? head : product, note: `· ${label}`, quantity };
-  }
-  const [name, note] = splitSize(`${product} · ${label}`);
-  return { name, note, quantity };
+  if (label.length > NOTE_MAX) return { name: product, note: '', detail: label, quantity };
+  const [head, size] = splitSize(product);
+  if (size && !HAS_SIZE.test(label)) return { name: head, note: `${size} · ${label}`, quantity };
+  return { name: size.toLowerCase() === label.toLowerCase() ? head : product, note: `· ${label}`, quantity };
 }
 
 export function orderCardItems(items: readonly { productName: string; variationName?: string | null; quantity: number }[]): {
