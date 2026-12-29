@@ -1,4 +1,5 @@
-import { Controller, ForbiddenException, Get, Header, HttpException, HttpStatus, Injectable, Logger, Post, ServiceUnavailableException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Controller,ForbiddenException, Get, Header, HttpException, HttpStatus, Injectable, Logger, Post, ServiceUnavailableException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Throttle } from '@nestjs/throttler';
 import { runExclusive } from '../../../common/cron-leader/run-exclusive';
@@ -15,7 +16,9 @@ import { MssClient, MssRequestError } from './mss.client';
 
 export const MSS_STAFF_SIGNIN_PATH = '/staff-signin';
 const LOCK_KEY = 'cron:mss.staff_signin_revoke';
-const DEFAULT_NAME = 'Quản trị viên';
+/** Phiên MSS dài 12 giờ: nhịp lùi tới 2 giờ của tin khách là quá thưa cho việc thu hồi quyền. */
+const MAX_REVOKE_DELAY_MS = 5 * 60_000;
+const DEFAULT_NAME ='Quản trị viên';
 const NOT_ADMIN = 'Chỉ quản trị viên mở được MSS.';
 const UNAVAILABLE = 'Chưa mở được MSS. Thử lại sau, hoặc đăng nhập MSS bằng mật khẩu.';
 
@@ -50,6 +53,8 @@ export class MssStaffSigninService {
       const res = await this.client.request<{ url?: unknown }>('POST', MSS_STAFF_SIGNIN_PATH, {
         body: { actor: { id: userId, displayName: actor.fullName?.trim() || DEFAULT_NAME, role: 'ADMIN' } },
         op: 'POST staff-signin',
+        // MSS bắt buộc có khoá và từ chối khoá đã dùng: mỗi lần bấm là một vé mới.
+        idempotencyKey: randomUUID(),
         bound: true,
         // MSS chưa mở cổng này thì không được ngắt cầu dao của tin đơn gửi khách.
         noCircuit: true,
@@ -57,7 +62,10 @@ export class MssStaffSigninService {
       url = res.data?.url;
     } catch (err) {
       if (!(err instanceof MssRequestError)) throw err;
-      if (err.kind === 'rate_limited') throw new HttpException('Bạn mở MSS nhiều lần quá, đợi một phút rồi thử lại.', HttpStatus.TOO_MANY_REQUESTS);
+      if (err.kind === 'rate_limited') {
+        throw new HttpException({ statusCode: HttpStatus.TOO_MANY_REQUESTS, code: 'MSS_SIGNIN_TOO_FAST', message: 'Bạn mở MSS nhiều lần quá, đợi một phút rồi thử lại.' }, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      if (err.details.code === 'account_locked') throw new ForbiddenException('Tài khoản của bạn đang bị khoá trong MSS. Nhờ người quản lý MSS mở khoá.');
       throw new ServiceUnavailableException(UNAVAILABLE);
     }
     if (!(await this.activeAdmin(userId))) {
@@ -100,6 +108,8 @@ export class MssStaffSigninService {
     const keep = new Set(admins.map((a) => a.id));
     for (const row of open) {
       if (keep.has(row.userId) || (row.nextAttemptAt && row.nextAttemptAt > now)) continue;
+      // Các dòng trước có thể đã chờ MSS vài giây: người vừa được cấp lại quyền thì không thu hồi.
+      if (await this.activeAdmin(row.userId)) continue;
       // Vé cấp sau lúc đọc thì mốc đã đổi: không được đánh dấu dòng đó là đã thu hồi.
       const same = { userId: row.userId, lastIssuedAt: row.lastIssuedAt, revokedAt: null };
       try {
@@ -112,9 +122,10 @@ export class MssStaffSigninService {
         const attempts = row.revokeAttempts + 1;
         const reason = err.details.code ?? err.kind;
         this.logger.error(`Thu hồi quyền mở MSS của ${row.userId} lỗi (${reason}), lần ${attempts}, sẽ thử lại.`);
+        const retryAt = nextRetryAt(Math.min(attempts, MSS_MAX_ATTEMPTS - 1), now.getTime(), err.details.retryAfterSec)!;
         await this.prisma.mssStaffSignin.updateMany({
           where: same,
-          data: { revokeAttempts: attempts, lastError: reason, nextAttemptAt: nextRetryAt(Math.min(attempts, MSS_MAX_ATTEMPTS - 1), now.getTime(), err.details.retryAfterSec)! },
+          data: { revokeAttempts: attempts, lastError: reason, nextAttemptAt: new Date(Math.min(retryAt.getTime(), now.getTime() + MAX_REVOKE_DELAY_MS)) },
         });
         stats.failed++;
       }

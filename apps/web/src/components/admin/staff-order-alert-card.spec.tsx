@@ -99,6 +99,13 @@ describe('thẻ Báo đơn mới qua Zalo', () => {
     expect(setConfig.mock.calls).toEqual([[ON, false], [TO, '']]);
   });
 
+  it('bật mà không đổi nơi nhận: vẫn ghi nơi nhận đã xác nhận, phòng người khác vừa đổi', async () => {
+    const c = mount(rows(false, GROUP));
+    click(toggle(c));
+    await save();
+    expect(setConfig.mock.calls).toEqual([[TO, GROUP], [ON, true]]);
+  });
+
   it.each([
     ['', 'Nhập nơi nhận'],
     ['nhóm kho', 'Nơi nhận chưa đúng'],

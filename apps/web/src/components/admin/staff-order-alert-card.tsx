@@ -39,7 +39,8 @@ export function StaffOrderAlertCard({ rows }: { rows: ConfigRow[] | undefined })
     mutationFn: async (next: { on: boolean; to: string }) => {
       // Bật thì ghi nơi nhận trước, tắt thì ghi cờ trước: không lúc nào cờ bật mà gửi nhầm chỗ cũ.
       const writes: { key: string; value: unknown; label: string }[] = [];
-      if (next.to !== savedTo) writes.push({ key: RECIPIENT_KEY, value: next.to, label: 'nơi nhận' });
+      // Lúc bật luôn ghi lại nơi nhận đã xác nhận: người khác có thể vừa đổi nó sau khi trang này tải.
+      if (next.to !== savedTo || (next.on && !savedOn)) writes.push({ key: RECIPIENT_KEY, value: next.to, label: 'nơi nhận' });
       if (next.on !== savedOn) writes.push({ key: ENABLED_KEY, value: next.on, label: 'bật/tắt' });
       if (!next.on) writes.reverse();
       let saved = '';

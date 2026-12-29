@@ -57,26 +57,26 @@ export default function PortalHeader() {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-stone-200 bg-stone-0/90 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1 sm:gap-3 sm:py-2">
+      {/* Có nút Mở MSS thì dưới 768px không đủ chỗ: ẩn nút Về cửa hàng (logo cũng về đó), tên người dùng, và ở điện thoại cả chữ Tubu Tree. */}
+      <div className="group/bar mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1 sm:gap-3 sm:py-2">
         <Link href="/" className="flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap sm:gap-2.5" aria-label={`Tubu Tree, cổng ${label}`}>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-forest-600 text-stone-0 shadow-card">
             <Leaf className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="font-display text-base font-semibold leading-tight tracking-tight text-stone-900 max-[399px]:sr-only sm:text-lg">Tubu Tree</span>
+          <span className="font-display text-base font-semibold leading-tight tracking-tight text-stone-900 max-[399px]:sr-only max-sm:group-has-[[data-open-mss]]/bar:sr-only sm:text-lg">Tubu Tree</span>
           <span data-portal-label className="shrink-0 rounded-control max-[359px]:sr-only bg-forest-50 px-2 py-0.5 text-xs font-semibold text-forest-700">
             {label}
           </span>
         </Link>
 
-        <nav aria-label="Điều hướng cổng" className="group/nav flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* Điện thoại không đủ chỗ cho năm nút: có nút Mở MSS thì ẩn nút này, logo bên trái cũng về cửa hàng. */}
-          <Link href="/" className={`${BTN_SECONDARY} max-sm:group-has-[[data-open-mss]]/nav:hidden inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
+        <nav aria-label="Điều hướng cổng" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Link href="/" className={`${BTN_SECONDARY} max-md:group-has-[[data-open-mss]]/bar:hidden inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
             <Store className="h-4 w-4" aria-hidden="true" />
             <span className="max-sm:sr-only">Về cửa hàng</span>
           </Link>
           {user && (
             <>
-              <span data-portal-user className="hidden max-w-[120px] truncate text-xs font-semibold text-stone-800 sm:block">
+              <span data-portal-user className="hidden max-w-[120px] truncate text-xs font-semibold text-stone-800 sm:block max-md:group-has-[[data-open-mss]]/bar:hidden">
                 {user.fullName ? user.fullName.split(' ').slice(-1)[0] : 'Tài khoản'}
               </span>
               {(user.role === 'ADMIN' || user.role === 'STAFF') && label === 'Quản trị' && <HeaderBell authed staff />}

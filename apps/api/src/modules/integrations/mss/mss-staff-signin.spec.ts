@@ -37,7 +37,9 @@ function setup(opts: { flag?: unknown; configured?: boolean } = {}) {
     status: { POST: 201, DELETE: 200 } as Record<string, number>,
     url: `${BASE}/staff-signin#ticket=abc`,
     onCall: undefined as undefined | (() => void),
+    code: undefined as string | undefined,
   };
+  const usedKeys = new Set<string>();
   const prisma = {
     user: {
       findUnique: async ({ where }: { where: { id: string } }) => users.get(where.id) ?? null,
@@ -50,7 +52,7 @@ function setup(opts: { flag?: unknown; configured?: boolean } = {}) {
         const base = { revokedAt: null, revokeAttempts: 0, nextAttemptAt: null, lastError: null };
         rows.set(where.userId, (old ? { ...old, ...update } : { ...base, ...create }) as SigninRow);
       },
-      findMany: async () => [...rows.values()].filter((r) => r.revokedAt === null).map((r) => ({ ...r })),
+      findMany: async (q?: { where?: { revokedAt?: null } }) => [...rows.values()].filter((r) => q?.where?.revokedAt !== null || r.revokedAt === null).map((r) => ({ ...r })),
       updateMany: async ({ where, data }: { where: { userId: string; lastIssuedAt: Date }; data: Partial<SigninRow> }) => {
         const row = rows.get(where.userId);
         if (!row || row.revokedAt || row.lastIssuedAt.getTime() !== where.lastIssuedAt.getTime()) return { count: 0 };
@@ -74,8 +76,15 @@ function setup(opts: { flag?: unknown; configured?: boolean } = {}) {
     const expected = computeMssSignatureV2(SECRET, Number(header('x-tubu-timestamp')), { method, path: pathname, idempotencyKey: h['Idempotency-Key'] }, body);
     calls.push({ method, path: pathname, body });
     if (header('x-tubu-signature') !== expected) return new Response('{"error":"bad_signature"}', { status: 401 });
+    if (method === 'POST') {
+      const key = header('idempotency-key');
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(key)) return new Response('{"error":"invalid_idempotency_key"}', { status: 400 });
+      if (usedKeys.has(key)) return new Response('{"error":"duplicate_request"}', { status: 409 });
+      usedKeys.add(key);
+    }
     net.onCall?.();
     const status = net.status[method]!;
+    if (status >= 400 && net.code) return new Response(JSON.stringify({ error: net.code }), { status });
     if (method === 'POST' && status === 201) return new Response(JSON.stringify({ url: net.url, expiresAt: later(1).toISOString() }), { status });
     return new Response(status < 300 ? '{"ok":true}' : '{"error":"refused"}', { status });
   };
@@ -170,10 +179,29 @@ describe('lấy vé mở MSS', () => {
   it('MSS báo quá nhanh thì 429, lỗi khác thì 503; vẫn giữ dòng vì MSS có thể đã tạo tài khoản', async () => {
     const t = setup();
     t.net.status.POST = 429;
-    expect(await status(t.service.issue('admin1', NOW))).toBe(429);
+    // Web chỉ giữ lời của máy chủ ở mã 429 khi có `code`.
+    const fast = await t.service.issue('admin1', NOW).catch((e: HttpException) => e);
+    expect(fast).toBeInstanceOf(HttpException);
+    expect((fast as HttpException).getStatus()).toBe(429);
+    expect((fast as HttpException).getResponse()).toMatchObject({ code: 'MSS_SIGNIN_TOO_FAST', message: expect.stringContaining('một phút') });
     t.net.status.POST = 500;
     expect(await status(t.service.issue('admin1', NOW))).toBe(503);
     expect(t.rows.get('admin1')!.revokedAt).toBeNull();
+  });
+
+  it('mỗi lần bấm một khoá mới: bấm lại không bị MSS coi là trùng', async () => {
+    const t = setup();
+    await t.service.issue('admin1', NOW);
+    await expect(t.service.issue('admin1', later(1))).resolves.toEqual({ url: `${BASE}/staff-signin#ticket=abc` });
+  });
+
+  it('tài khoản bị khoá ngay trong MSS: nói đúng chỗ cần mở, không mời đăng nhập bằng mật khẩu', async () => {
+    const t = setup();
+    t.net.status.POST = 403;
+    t.net.code = 'account_locked';
+    const err = await t.service.issue('admin1', NOW).catch((e: HttpException) => e);
+    expect((err as HttpException).getStatus()).toBe(403);
+    expect((err as HttpException).message).toContain('đang bị khoá trong MSS');
   });
 });
 
@@ -204,6 +232,8 @@ describe('thu hồi khi gỡ quyền', () => {
       const row = t.rows.get('admin1')!;
       expect(row).toMatchObject({ revokedAt: null, revokeAttempts: i });
       expect(row.nextAttemptAt!.getTime()).toBeGreaterThan(at.getTime());
+      // MSS chạy lại thì người đã bị gỡ quyền không được giữ phiên thêm quá năm phút.
+      expect(row.nextAttemptAt!.getTime() - at.getTime()).toBeLessThanOrEqual(5 * 60_000);
       const sent = t.calls.length;
       await t.service.revokeDue(new Date(row.nextAttemptAt!.getTime() - 1));
       expect(t.calls).toHaveLength(sent);
@@ -228,6 +258,18 @@ describe('thu hồi khi gỡ quyền', () => {
     opts.flag = false;
     t.demote();
     await expect(t.service.revokeDue(later(1))).resolves.toEqual({ revoked: 1, failed: 0 });
+  });
+
+  it('được cấp lại quyền trong lúc đang thu hồi người khác: không bị thu hồi', async () => {
+    const t = setup();
+    t.users.set('admin2', { id: 'admin2', fullName: null, role: 'ADMIN', isBlocked: false, mergedIntoId: null });
+    await t.service.issue('admin1', NOW);
+    await t.service.issue('admin2', NOW);
+    t.demote();
+    t.users.get('admin2')!.role = 'CUSTOMER';
+    t.net.onCall = () => (t.users.get('admin2')!.role = 'ADMIN');
+    await expect(t.service.revokeDue(later(1))).resolves.toEqual({ revoked: 1, failed: 0 });
+    expect(t.rows.get('admin2')!.revokedAt).toBeNull();
   });
 
   it('được cấp lại quyền rồi mở MSS: dòng sống lại, gỡ lần nữa thì thu hồi lần nữa', async () => {
