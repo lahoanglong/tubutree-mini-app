@@ -153,9 +153,22 @@ function RewardsMineBody() {
   const newCode = useSearchParams().get(NEW_COUPON_PARAM);
   const couponUse = useCouponUse();
 
+  const [overdue, setOverdue] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setOverdue(true), BAG_WAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
+  // Hỏi lại khi chưa có dữ liệu thì React Query xoá lỗi cũ: giữ lại để khối lỗi không biến mất rồi hiện lại.
+  const lastBagError = useRef<unknown>(null);
+  if (bag.error) lastBagError.current = bag.error;
+  else if (bag.data) lastBagError.current = null;
+  const bagError = bag.error ?? lastBagError.current;
+  const asking = bag.isFetching && !bag.isFetchedAfterMount;
+  // Chốt ở lần vẽ danh sách đầu tiên: quà về sau nằm dưới danh sách, không đẩy nút khách đang định bấm.
+  const bagOnTop = useRef<boolean | null>(null);
+
   if (q.isError && !q.data) return <ErrorState message={errText(q.error)} onRetry={() => q.refetch()} />;
-  // Túi quà đứng trên danh sách: chờ nó trả lời (hoặc lỗi) để không đẩy nút khách đang định bấm. Mất mạng (lượt hỏi tạm dừng) thì không chờ.
-  if (!q.data || (bag.isFetching && !bag.isFetchedAfterMount)) return <Skeleton height={120} />;
+  if (!q.data || (asking && !overdue)) return <Skeleton height={120} />;
   const gifts = bag.data?.gifts ?? [];
   // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
   if (q.data.length === 0 && gifts.length === 0) {
