@@ -6,7 +6,7 @@ import { MssClient } from '../../src/modules/integrations/mss/mss.client';
 import type { MssHealthService } from '../../src/modules/integrations/mss/mss-health.service';
 import { MssCartEventRecorder } from '../../src/modules/integrations/mss/mss-cart-event.recorder';
 import { MssCartEventSender } from '../../src/modules/integrations/mss/mss-cart-event.sender';
-import { MSS_CART_SEND_BATCH } from '../../src/modules/integrations/mss/mss-cart-event-types';
+import { MSS_CART_SEND_BATCH, MSS_CART_SINCE_KEY } from '../../src/modules/integrations/mss/mss-cart-event-types';
 import { AccountDeletionService } from '../../src/modules/users/account-deletion.service';
 import { UsersService } from '../../src/modules/users/users.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
@@ -97,8 +97,10 @@ describe('MSS cart events (real Postgres)', () => {
     sender = new MssCartEventSender(prisma, client, health);
   });
 
-  beforeEach(() => {
-    reply = { status: 202, body: { status: 'queued' } };
+  beforeEach(async () => {
+    const value = new Date(Date.now() - 60 * DAY).toISOString();
+    await prisma.systemConfig.upsert({ where: { key: MSS_CART_SINCE_KEY }, create: { key: MSS_CART_SINCE_KEY, value, category: 'mss' }, update: { value } });
+    reply ={ status: 202, body: { status: 'queued' } };
     calls.length = 0;
     fetchFake.mockClear();
   });
@@ -241,6 +243,35 @@ describe('MSS cart events (real Postgres)', () => {
     expect(calls.find((x) => x.body.includes(row!.cartRef))!.url).toBe('https://mss.example.test/api/ext/tubu/v1/cart-events');
     const after = await prisma.mssCartEvent.findUniqueOrThrow({ where: { id: row!.id } });
     expect(after).toMatchObject({ status: 'ACCEPTED', resultStatus: 'queued', attempts: 1 });
+  });
+
+  it('lượt gửi đầu sau khi lên bản tự đặt mốc: giỏ bỏ trước đó (PENDING, SENDING bỏ dở, hay nhắc sau mốc) không bao giờ được gửi; giỏ mới thì gửi', async () => {
+    await prisma.systemConfig.deleteMany({ where: { key: MSS_CART_SINCE_KEY } });
+    const [pending, stuck, late, fresh] = [await abandonedCart(), await abandonedCart(), await abandonedCart(), await abandonedCart()];
+    expect(await remind(pending)).toBe('recorded');
+    expect(await remind(stuck)).toBe('recorded');
+    await prisma.mssCartEvent.updateMany({ where: { userId: stuck.user.id }, data: { status: 'SENDING', claimedAt: new Date(Date.now() - 10 * 60_000), attempts: 1 } });
+
+    const start = new Date();
+    await Promise.all([sender.runOnce(start), sender.runOnce(start)]);
+    const saved = await prisma.systemConfig.findUniqueOrThrow({ where: { key: MSS_CART_SINCE_KEY } });
+    expect(saved.value).toBe(start.toISOString());
+
+    // Job nhắc chạy sau khi lên bản cho giỏ đã bỏ từ trước.
+    expect(await remind(late)).toBe('recorded');
+    const later = new Date(start.getTime() + 4 * HOUR);
+    expect(await remind({ ...fresh, abandonedAt: new Date(start.getTime() + 60_000) }, later)).toBe('recorded');
+    await sender.runOnce(later);
+    expect((await prisma.systemConfig.findUniqueOrThrow({ where: { key: MSS_CART_SINCE_KEY } })).value).toBe(start.toISOString());
+
+    for (const c of [pending, stuck, late]) {
+      const [row] = await rowsOf(c.user.id);
+      expect(row).toMatchObject({ status: 'SKIPPED', resultReason: 'before_start' });
+      expect(postsFor(row!.cartRef)).toHaveLength(0);
+    }
+    const [sent] = await rowsOf(fresh.user.id);
+    expect(sent).toMatchObject({ status: 'ACCEPTED', lastHttpStatus: 202 });
+    expect(postsFor(sent!.cartRef)).toHaveLength(1);
   });
 
   it('dòng đã bị MSS từ chối 401 không được gửi bù, kể cả còn hạn; lần bỏ giỏ mới của khách vẫn gửi', async () => {

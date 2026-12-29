@@ -86,11 +86,12 @@ function mssCalls(files: ts.SourceFile[]): MssCall[] {
         const [method, path, options] = node.arguments;
         const literalMethod = method && ts.isStringLiteralLike(method) ? method.text : null;
         const name = node.expression.name.text;
-        if (inClient ? name === 'send' && literalMethod !== null : name === 'request') {
+        if (inClient ? ['send', 'request'].includes(name) && literalMethod !== null : name === 'request') {
           const target = path ? pathOf(path, constants) : null;
           const bound =
             !!options &&
             ts.isObjectLiteralExpression(options) &&
+            !options.properties.some(ts.isSpreadAssignment) &&
             options.properties.some((p) => ts.isPropertyAssignment(p) && p.name.getText(sf) === 'bound' && p.initializer.kind === ts.SyntaxKind.TrueKeyword);
           calls.push({
             at: `${relative(SRC, sf.fileName)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`,
