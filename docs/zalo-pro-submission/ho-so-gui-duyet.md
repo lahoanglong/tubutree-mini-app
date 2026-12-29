@@ -26,7 +26,7 @@ Thư từ chối bản 46 chỉ nêu hai ý trên, không nhắc trò chơi, C�
 | Danh mục | Giữ danh mục đã dùng cho bản 46 | Xem lại trên trang |
 | Mô tả | Mục 3 | Dán |
 | Logo | `assets/icon-512-nen-trang.png` (512×512, nền trắng) | Có sẵn |
-| Ảnh màn hình | 8 ảnh 1080×1920, mục 5 | Có sẵn |
+| Ảnh màn hình | 7 ảnh 1080×1920, mục 5 | Có sẵn |
 | Chính sách bảo mật | `https://tubutree.com/chinh-sach/bao-mat` | Có sẵn |
 | Điều khoản | `https://tubutree.com/chinh-sach/dieu-khoan` | Có sẵn |
 | Quyền | Mục 4 và hai ảnh `quyen-*.png` | Dán |
@@ -80,7 +80,7 @@ gh run download <mã lượt> -n anh-gui-duyet -D <thư mục>
 
 Ô tải lên đòi khổ khác thì đặt `STORE_SHOTS_SIZE=<rộng>x<cao>x<tỉ lệ>`, ví dụ `390x844x3` ra 1170×2532.
 
-Ảnh dùng sản phẩm mẫu, không có dữ liệu khách. Muốn ảnh hàng thật thì chụp trên điện thoại khi chạy bản Testing. Màn chọn COD của Zalo chỉ hiện trong Zalo, nên cũng phải chụp trên điện thoại.
+Món, giá, ảnh và phí giao trong ảnh lấy từ cửa hàng đang chạy. Tài khoản, địa chỉ, đơn hàng, điểm và điểm nhận rác là dữ liệu mẫu, không có dữ liệu khách. Màn chọn COD của Zalo chỉ hiện trong Zalo, nên cũng phải chụp trên điện thoại.
 
 ## 6. Ghi chú cho người duyệt
 
