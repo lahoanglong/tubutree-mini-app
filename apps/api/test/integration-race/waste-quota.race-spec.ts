@@ -99,6 +99,6 @@ describe('waste point quota counter (real Postgres)', () => {
     await make('REVERSED', 7_000, now);
     await make('REJECTED', 100_000, null);
     await make('COMPLETED', 50_000, yesterday);
-    await expect(staffConfirmedToday(prisma, staff.id, new Date())).resolves.toBe(22_000);
+    await expect(staffConfirmedToday(prisma, staff.id, now)).resolves.toBe(22_000);
   });
 });

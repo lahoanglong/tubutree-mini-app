@@ -17,7 +17,7 @@ import { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { AFFILIATE_AUTO_WALLET_TRANSFER_KEY } from '../../src/modules/affiliate/affiliate-auto-transfer-config';
 import { applyPointsDelta } from '../../src/modules/loyalty/points-ledger';
 import { vnMonthBounds } from '../../src/modules/affiliate/ctv-milestones';
-import { createOrder, createUser, pinConfig, randCode, setConfig, warmPool } from './helpers';
+import { createOrder, createUser, pinConfig, pinVnNoon, randCode, setConfig, warmPool } from './helpers';
 
 /**
  * CTV-01: đảo hoa hồng đã chốt làm doanh số đã chốt của tháng rơi dưới ngưỡng mốc ĐÃ NHẬN thì thu hồi điểm của mốc đó
@@ -65,7 +65,11 @@ describe('Thu hồi thưởng mốc doanh số CTV khi đảo hoa hồng (real P
     await moduleRef?.close();
   });
 
-  beforeEach(() => notify.mockClear());
+  beforeEach(() => {
+    notify.mockClear();
+    pinVnNoon();
+  });
+  afterEach(() => jest.useRealTimers());
 
   /** Hoa hồng đã chốt (APPROVED, duyệt tháng này) của một đơn đã giao; nền doanh số = tiền đơn. */
   async function approved(ctvId: string, base: number, approvedAt: Date = new Date()) {

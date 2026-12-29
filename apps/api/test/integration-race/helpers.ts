@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Prisma, type UserRole } from '@prisma/client';
 import type { PrismaService } from '../../src/prisma/prisma.service';
 import { applyWalletDelta } from '../../src/modules/wallet/wallet-ledger.service';
+import { startOfVnDay } from '../../src/common/vn-time';
 
 // Giữ log lỗi/cảnh báo của service (hữu ích khi điều tra), bỏ log/debug ồn ào.
 Logger.overrideLogger(['error', 'warn']);
@@ -187,6 +188,31 @@ export function orderNotices(calls: unknown[][], code: string): { customer: stri
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Đóng băng riêng `Date` (timer vẫn thật) ở 12:00 hôm nay giờ VN, để dữ liệu của spec và service tự đọc đồng hồ cùng rơi vào một
+ * ngày. Lấy hôm nay chứ không một ngày cố định: now() của DB và createdAt do Prisma sinh vẫn là giờ thật. Trả lại bằng `jest.useRealTimers()`.
+ */
+export const pinVnNoon = () =>
+  jest.useFakeTimers({
+    now: startOfVnDay().getTime() + 12 * 3_600_000,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
 
 /**
  * Rào chắn tất định cho pre-check "đọc ngoài tx": N lần gọi ĐẦU TIÊN của `obj[method]` chạy query

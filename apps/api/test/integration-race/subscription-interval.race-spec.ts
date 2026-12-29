@@ -10,7 +10,7 @@ import { PancakeOrderService } from '../../src/modules/integrations/pancake/panc
 import { WalletLedgerService } from '../../src/modules/wallet/wallet-ledger.service';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { startOfVnDay } from '../../src/common/vn-time';
-import { createOrder, createUser, randCode, warmPool } from './helpers';
+import { createOrder, createUser, pinVnNoon, randCode, warmPool } from './helpers';
 
 /** Q22: đổi chu kỳ gói định kỳ đang chạy, tính lại ngày giao kế từ đơn kỳ gần nhất (real Postgres). */
 const WEEK = 7 * 864e5;
@@ -44,6 +44,8 @@ describe('Đổi chu kỳ gói định kỳ (real Postgres)', () => {
   afterAll(async () => {
     await moduleRef?.close();
   });
+
+  afterEach(() => jest.useRealTimers());
 
   async function setup() {
     const u = await createUser(prisma);
@@ -83,6 +85,7 @@ describe('Đổi chu kỳ gói định kỳ (real Postgres)', () => {
   });
 
   it('chu kỳ ngắn lại làm mốc mới đã qua → 0h ngày mai giờ VN', async () => {
+    pinVnNoon();
     const { u, sub } = await setup();
     await prisma.subscription.update({ where: { id: sub.id }, data: { intervalWeeks: 10 } });
     await withLastOrder(u.id, sub.id, new Date(Date.now() - 6 * WEEK));

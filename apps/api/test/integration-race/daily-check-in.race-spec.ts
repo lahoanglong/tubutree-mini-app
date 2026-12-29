@@ -8,7 +8,7 @@ import { GameEconomyService } from '../../src/modules/game/game-economy.service'
 import type { SeasonPassService } from '../../src/modules/game/season-pass.service';
 import { DailyCheckInService } from '../../src/modules/daily-check-in/daily-check-in.service';
 import { CHECKIN_DAY7_GIFT } from '../../src/modules/event-wheel/checkin-day7';
-import { createRealUser, createUser, randCode, setConfig, warmPool } from './helpers';
+import { createRealUser, createUser, pinVnNoon, randCode, setConfig, warmPool } from './helpers';
 
 /**
  * Điểm danh gộp trên Postgres thật: nhiều lời gọi đồng thời cùng ngày chỉ cộng Điểm Xanh một lần và giọt nước một lần;
@@ -47,6 +47,9 @@ describe('DailyCheckInService race (real Postgres)', () => {
   afterAll(async () => {
     await moduleRef?.close();
   });
+
+  beforeEach(() => pinVnNoon());
+  afterEach(() => jest.useRealTimers());
 
   async function tally(userId: string) {
     const [pointsRows, user, profile] = await Promise.all([

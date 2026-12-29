@@ -17,7 +17,7 @@ import { WasteShipLockService } from '../../src/modules/waste-exchange/core/wast
 import { WasteConfirmService, type WasteStaffCall } from '../../src/modules/waste-exchange/receiving/waste-confirm.service';
 import { pointUsage } from '../../src/modules/waste-exchange/receiving/waste-quota';
 import { lockWasteCustomer } from '../../src/modules/waste-exchange/waste-locks';
-import { createUser, setConfig, summarize, warmPool, deleteItData } from './helpers';
+import { createUser, setConfig, summarize, warmPool, deleteItData, pinVnNoon } from './helpers';
 import {
   blockedBackends,
   cleanupWaste,
@@ -170,6 +170,8 @@ afterAll(async () => {
 });
 
 describe('WasteConfirmService races (real Postgres)', () => {
+  afterEach(() => jest.useRealTimers());
+
   it('confirm(A) then confirm(B) on one request grants once', async () => {
     const customer = await newUser();
     const r = await mailInReceived(customer.id, 10);
@@ -243,6 +245,7 @@ describe('WasteConfirmService races (real Postgres)', () => {
   });
 
   it('five confirms at the PARTNER quota edge never exceed the quota', async () => {
+    pinVnNoon();
     const owner = await newUser();
     const point = await newPartnerPoint(owner.id);
     const colleagues = [await newUser(), await newUser()];

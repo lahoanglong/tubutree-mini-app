@@ -89,7 +89,7 @@ describe('Dọn dữ liệu demo của migration demo_catalog (real Postgres)', 
       `UPDATE "variations" SET "sku" = substr("sku", 6) WHERE "pancakeId" = ANY($1::text[]) AND "sku" LIKE 'DEMO-%'`,
       [...DEMO_VARIATION_PANCAKE_IDS],
     );
-    const endAt = MIGRATION_END_AT > new Date() ? MIGRATION_END_AT : new Date(Date.now() + 30 * 86_400_000);
+    const endAt = MIGRATION_END_AT.getTime() > Date.now() + 86_400_000 ? MIGRATION_END_AT : new Date(Date.now() + 30 * 86_400_000);
     for (const c of DEMO_COUPONS) await prisma.coupon.update({ where: { id: c.id }, data: { isActive: true, endAt } });
   }
 
@@ -406,7 +406,7 @@ describe('Dọn dữ liệu demo của migration demo_catalog (real Postgres)', 
   });
 
   it('mã do seed tạo (id khác migration, điều kiện như seed.ts) vẫn là mã demo: go-live WARN (ba mã chủ dự án giữ), --coupons=expire tắt, --keep-coupon giữ; mã chỉ trùng tên thì không đụng, WARN', async () => {
-    const seedTerms = { startAt: new Date('2026-01-01'), endAt: new Date('2027-01-01'), scope: 'PUBLIC' as const };
+    const seedTerms = { startAt: new Date('2026-01-01'), endAt: new Date(Date.now() + 30 * 86_400_000), scope: 'PUBLIC' as const };
     const ids = { WELCOME30: `${SEED_LIKE_PREFIX}${tag}-welcome30`, FREESHIP: `${SEED_LIKE_PREFIX}${tag}-freeship`, XANH10: `${SEED_LIKE_PREFIX}${tag}-xanh10` };
     await hideMigrationCoupons();
     try {
@@ -453,7 +453,7 @@ describe('Dọn dữ liệu demo của migration demo_catalog (real Postgres)', 
       await expect(coupons().validateAndCompute('WELCOME30', userId, 250_000)).rejects.toThrow(/ngừng áp dụng/);
       const realXanh = await row(ids.XANH10);
       expect(realXanh.isActive).toBe(true);
-      expect(realXanh.endAt.toISOString()).toBe('2027-01-01T00:00:00.000Z');
+      expect(realXanh.endAt.toISOString()).toBe(seedTerms.endAt.toISOString());
       const snap = await collectDbSnapshot(prisma, []);
       const c = evaluateDemoData(snap.demoData, {}).find((r) => r.id === 'db.demo_coupons')!;
       expect(c.status).toBe('WARN');

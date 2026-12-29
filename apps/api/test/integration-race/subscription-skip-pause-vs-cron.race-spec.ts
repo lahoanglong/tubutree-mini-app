@@ -11,7 +11,7 @@ import { NotificationsService } from '../../src/modules/notifications/notificati
 import { PancakeOrderService } from '../../src/modules/integrations/pancake/pancake-order.service';
 import { WalletLedgerService } from '../../src/modules/wallet/wallet-ledger.service';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
-import { createUser, deleteItData, randCode, summarize, warmPool } from './helpers';
+import { createUser, deleteItData, pinVnNoon, randCode, summarize, warmPool } from './helpers';
 
 const SCHEDULE_CHANGED = 'Lịch giao vừa thay đổi, hãy tải lại rồi thử lại.';
 const INTERVAL_WEEKS = 4;
@@ -58,7 +58,11 @@ describe('Gói định kỳ: bỏ qua kỳ / tạm dừng ‖ cron processDue (r
     subs = moduleRef.get(SubscriptionsService);
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => pinVnNoon());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
 
   afterAll(async () => {
     if (prisma) {

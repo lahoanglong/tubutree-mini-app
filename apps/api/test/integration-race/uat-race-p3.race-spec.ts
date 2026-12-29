@@ -12,7 +12,7 @@ import { AdminAttendanceController } from '../../src/modules/staff/attendance/ad
 import type { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import type { SeasonPassService } from '../../src/modules/game/season-pass.service';
 import type { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
-import { createOrder, createUser, randCode, sleep, warmPool } from './helpers';
+import { createOrder, createUser, pinVnNoon, randCode, sleep, warmPool } from './helpers';
 
 /**
  * UAT D4-01/02/03 trên Postgres thật: ba chỗ "đọc rồi ghi đè theo lần đọc cũ".
@@ -123,6 +123,9 @@ describe('UAT race p3 (real Postgres)', () => {
     const analytics = { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
     const plainConfig = { get: async (_k: string, d: unknown) => d } as unknown as SystemConfigService;
     const dayMs = 86_400_000;
+
+    beforeEach(() => pinVnNoon());
+    afterEach(() => jest.useRealTimers());
 
     /** checkIn dừng ngay sau lần đọc hồ sơ (lần config.get đầu tiên) cho tới khi `until` xong. */
     function pausedCheckIn(until: Promise<unknown>) {

@@ -10,7 +10,7 @@ import type { Env } from '../../src/config/env.validation';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { findPointsLotDrift } from '../../src/modules/loyalty/points-reconcile';
-import { barrierOnFirstCalls, createOrder, createUser, randCode, summarize, warmPool } from './helpers';
+import { barrierOnFirstCalls, createOrder, createUser, pinVnNoon, randCode, summarize, warmPool } from './helpers';
 import { cleanupWaste, createGiftRedemption, createWarehouse, createWasteItem, createWastePoint, createWasteRequest } from './fixtures/waste-fixtures';
 
 type Balances = Partial<
@@ -59,6 +59,8 @@ describe('AuthService mergeGuestInto (real Postgres)', () => {
   afterAll(async () => {
     await moduleRef?.close();
   });
+
+  afterEach(() => jest.useRealTimers());
 
   async function guestAndTarget(guestBal: Balances, targetBal: Balances) {
     const guest = await createUser(prisma, { zaloId: `guest_dev_${randCode(8)}`, fullName: 'Khách', ...guestBal });
@@ -357,6 +359,7 @@ describe('AuthService mergeGuestInto (real Postgres)', () => {
     prisma.gameProfile.create({ data: { userId, lastCheckInAt: new Date(Date.now() - 86_400_000), streakDays: 1 } });
 
   it('merge: guest checked in today, target last checked in yesterday -> target can check in today and keeps its streak', async () => {
+    pinVnNoon();
     const { guest, target } = await guestAndTarget({ pointsBalance: 10 }, { pointsBalance: 10 });
     const today = vnDay(0);
     const yesterday = vnDay(-1);
@@ -383,6 +386,7 @@ describe('AuthService mergeGuestInto (real Postgres)', () => {
   });
 
   it('merge: both checked in on the same day -> target keeps its own row, both points kept, next day check-in continues the target streak', async () => {
+    pinVnNoon();
     const { guest, target } = await guestAndTarget({ pointsBalance: 10 }, { pointsBalance: 10 });
     const yesterday = vnDay(-1);
     await checkIn(guest.id, yesterday, 10);
@@ -399,6 +403,7 @@ describe('AuthService mergeGuestInto (real Postgres)', () => {
   });
 
   it('merge: guest check-in older than the target latest moves to target with its ledger row, target streak unaffected', async () => {
+    pinVnNoon();
     const { guest, target } = await guestAndTarget({ pointsBalance: 10 }, { pointsBalance: 10 });
     const older = vnDay(-3);
     const yesterday = vnDay(-1);
