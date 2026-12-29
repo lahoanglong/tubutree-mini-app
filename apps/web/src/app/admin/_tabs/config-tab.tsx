@@ -14,6 +14,7 @@ import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { LegalPagesCard } from '@/components/admin/legal-pages-card';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
+import { StaffOrderAlertCard } from '@/components/admin/staff-order-alert-card';
 import { BridgeCard } from '@/components/admin/support-chat/bridge-card';
 import { CONFIG_SECTIONS, ConfigSectionTabs, useConfigSection, type ConfigSectionId } from '@/components/admin/config-section-tabs';
 import { LoadError, INPUT_CLASS, TOUCH_H } from '@/components/admin/ui';
@@ -125,7 +126,12 @@ export function ConfigTab() {
         </div>
       </>
     ),
-    'noi-zalo': () => <BridgeCard />,
+    'noi-zalo': () => (
+      <>
+        <StaffOrderAlertCard rows={q.data} />
+        <BridgeCard />
+      </>
+    ),
     'cai-dat-ky-thuat': () => (
       <>
         <GomdonConfigCard rows={q.data} />

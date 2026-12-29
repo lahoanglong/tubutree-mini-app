@@ -141,7 +141,8 @@ test.describe('Chốt chặn đường doanh thu (API thật, DB tạm)', () => 
     const b = await placeAndReplay(mini, w.users.mini.id, w, { addressId: w.users.mini.addressId, paymentMethod: 'COD' }, { addressId: w.users.mini.addressId });
     expect(b.quote).toMatchObject({ subtotal: RG_PRICE.tubuA, shippingFee: RG_SHIP.flatFee, total: RG_PRICE.tubuA + RG_SHIP.flatFee });
     expect(b.orders).toHaveLength(1);
-    expect(b.orders[0]).toMatchObject({ total: b.quote.total, shippingFee: RG_SHIP.flatFee, status: 'CONFIRMED' });
+    // Đơn có tiền của Mini App chờ khách xác nhận trong Checkout SDK của Zalo; đơn web cùng cách trả thì vào xử lý ngay.
+    expect(b.orders[0]).toMatchObject({ total: b.quote.total, shippingFee: RG_SHIP.flatFee, status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID' });
     expectMoneyInvariant(b.orders[0]);
 
     const after = await rgStock([V.tubuA, V.tubuB]);

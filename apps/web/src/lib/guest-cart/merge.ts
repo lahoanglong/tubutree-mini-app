@@ -78,6 +78,10 @@ function carryBuyNow(cart: { items: Lines }, line: GuestCartLine, wanted: number
 }
 
 let inflight: Promise<GuestMergeResult | null> | null = null;
+let ranHere = false;
+
+/** Tab này đã tự gộp giỏ từ lúc tải trang: giỏ khách còn món là vì chính lần gộp đó chưa xong, không phải vì tab khác đang gộp. */
+export const guestMergeRanHere = (): boolean => ranHere;
 
 /**
  * Gộp giỏ khách vào giỏ máy chủ bằng API thêm giỏ hiện có, tuần tự từng dòng. Số lượng sau gộp = min(tồn, khách + máy chủ lúc bắt đầu gộp
@@ -89,6 +93,7 @@ export function mergeGuestCart(deps: GuestMergeDeps, now: number = Date.now()): 
   if (inflight) return inflight;
   const lines = readGuestCart();
   if (lines.length === 0 || !claim(now)) return Promise.resolve(null);
+  ranHere = true;
   inflight = run(lines, deps, now).finally(() => {
     inflight = null;
     release();
@@ -166,4 +171,5 @@ async function run(lines: readonly GuestCartLine[], deps: GuestMergeDeps, now: n
 /** Chỉ cho test: bỏ lần chạy đang giữ trong bộ nhớ. */
 export function resetGuestMergeForTest(): void {
   inflight = null;
+  ranHere = false;
 }

@@ -76,7 +76,8 @@ const apiServer: WebServer = {
   url: `${API_URL}/api/health`,
   cwd: '../..',
   // PORT truyền thẳng: main.ts đọc process.env.PORT → server Playwright spawn nghe đúng cổng đang chờ.
-  env: { PORT: API_PORT },
+  // Khoá Checkout SDK giả: thiếu khoá thì API từ chối mọi đơn có tiền của Mini App. Không khớp Mini App thật nào nên Zalo không nhận được gì.
+  env: { PORT: API_PORT, ZALO_CHECKOUT_PRIVATE_KEY: 'e2e-fake-checkout-key', ZALO_MINIAPP_ID: '2222222222' },
   timeout: 180_000,
   // scripts/web-gate.sh tự bật API và chờ nó trả dữ liệu trước (E2E_API_PREBOOTED=1) để `next build` của webServer dưới không dựng trang ISR
   // khi API chưa lên; dùng lại API đó thay vì báo cổng đã bận.
@@ -145,7 +146,7 @@ const TET_LANDING_ON = process.env.E2E_TET_ON === '1' ? [] : [TET_LANDING_SPEC];
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
 // Spec tự đặt khổ màn nên một project web là đủ: chạy thêm ở project kia chỉ sinh ca bỏ qua, vượt mốc của cổng pw-skips.
 const WEBKIT_WEB_SPEC = /(home-tap-prefetch|sticky-bar-grow)\.web\.spec\.ts/;
-const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/, /login-guest-buy\.web\.spec\.ts/, WEBKIT_WEB_SPEC];
+const MOBILE_ONLY_WEB = [/mobile-flow-audit-360-393\.web\.spec\.ts/, /wheel-entry\.web\.spec\.ts/, /login-guest-buy\.web\.spec\.ts/, /gio-khach-zalo-tab-moi\.web\.spec\.ts/, WEBKIT_WEB_SPEC];
 const DESKTOP_ONLY_WEB = [/mobile-nav-safe-area\.web\.spec\.ts/, /pdp-variation-link\.web\.spec\.ts/, /luot-hoi-truoc-api\.web\.spec\.ts/];
 
 const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [

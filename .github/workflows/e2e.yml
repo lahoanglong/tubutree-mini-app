@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       matrix:
-        description: Mảng JSON các phần { name, split, zones, args }
+        description: Mảng JSON các phần { name, split, zones, chia, args }
         type: string
         required: true
 
@@ -54,13 +54,16 @@ jobs:
     #    --wait: chờ container đạt trạng thái healthy (postgres có healthcheck pg_isready
     #    trong docker-compose.dev.yml) trước khi bước tiếp — tránh `prisma migrate deploy`
     #    chạy khi Postgres còn đang khởi động (CI flaky ngẫu nhiên).
+    #    Mảnh Mini mock toàn bộ API (E2E_SCOPE=miniapp ở bước chạy test) nên bỏ qua DB, API và bản build web: đỡ khoảng 4 phút mỗi mảnh.
     - name: Start Database
+      if: matrix.split != 'mini'
       run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
 
     # 6. Tạo apps/api/.env cho CI (.env bị gitignore). Chỉ DATABASE_URL + JWT bắt buộc lúc boot
     #    (env.validation.ts: webhook fail-closed CHỈ khi NODE_ENV=production → dùng test).
     #    global-setup.ts đọc file này để ký JWT test khớp secret API dùng.
     - name: Prepare API env (CI)
+      if: matrix.split != 'mini'
       run: |
         cat > apps/api/.env <<EOF
         NODE_ENV=test
@@ -73,6 +76,7 @@ jobs:
 
     # 7. Prisma: generate client + áp migration lên DB CI (API dev cần schema sẵn để boot).
     - name: Prisma migrate + generate
+      if: matrix.split != 'mini'
       run: |
         pnpm --filter @tubutree/api exec prisma generate
         pnpm --filter @tubutree/api exec prisma migrate deploy
@@ -81,6 +85,7 @@ jobs:
     #     ghi đúng chữ spec dùng vào DB CI trước khi build. Hàm chỉ ghi khi GITHUB_ACTIONS=true và đúng DB CI, không ghi được thì bước này đỏ.
     #     Cùng lý do: mùa giao diện về "none" như mock trình duyệt (migration w57-01 đặt "christmas"), Trang chủ web không vẽ rồi gỡ khối mùa lễ.
     - name: Seed waste rules text for e2e
+      if: matrix.split != 'mini'
       working-directory: apps/api
       env:
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
@@ -93,12 +98,13 @@ jobs:
     # 7b. Partial unique index (khoá chống cộng tiền/điểm/xu trùng) chỉ có trong migration SQL,
     #     Prisma schema không biểu diễn được — kiểm DB vừa migrate có đủ, thiếu thì fail CI.
     - name: Check partial unique indexes
+      if: matrix.split != 'mini'
       run: pnpm --filter @tubutree/api exec tsx prisma/check-partial-indexes.ts
 
     # 8. Build mọi dự án trừ web (shared-types cần build trước khi API/web import được). Web không build ở đây: địa chỉ API nhúng vào bản build
     #    (NEXT_PUBLIC_API_BASE_URL) và dữ liệu ISR lấy lúc build đều cần API e2e đang chạy, nên webServer của Playwright build web sau khi API đã lên.
     - name: Build Monorepo
-      run: pnpm build --filter='!@tubutree/web'
+      run: pnpm build ${{ matrix.split == 'mini' && '--filter=@tubutree/miniapp^...' || '--filter=!@tubutree/web' }}
       env:
         VITE_API_BASE_URL: https://api.tubutree.com/api
 
@@ -117,8 +123,15 @@ jobs:
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
     #    khi `toHaveURL` hết 5 giây nên 10–15 ca web chập chờn mỗi lượt CI.
     - name: Run Playwright tests
-      run: pnpm --filter @tubutree/e2e exec playwright test ${{ matrix.args }}
+      # Gán riêng một dòng: chia-e2e.mjs lỗi thì bước đỏ ngay, không rơi về chạy cả bộ.
+      run: |
+        files=""
+        if [ -n "${{ matrix.chia }}" ]; then files="$(node scripts/ci/chia-e2e.mjs ${{ matrix.split }} ${{ matrix.chia }})"; fi
+        pnpm --filter @tubutree/e2e exec playwright test $ARGS $files
       env:
+        # Qua env để shell không nuốt dấu `\` trong regex tên tệp.
+        ARGS: ${{ matrix.args }}
+        E2E_SCOPE: ${{ matrix.split == 'mini' && 'miniapp' || '' }}
         E2E_SPLIT: ${{ matrix.split }}
         E2E_ZONES_ON: ${{ matrix.zones }}
         # Spec axe web (a11y-shop.web.spec.ts) seed gian hàng và thương hiệu mẫu vào DB CI: cần DATABASE_URL trong env của Playwright (apps/api/.env chỉ là dự phòng).

@@ -21,6 +21,7 @@ import { PREPAID_METHODS } from '../../orders/order-transition';
 import { GOMDON_STATE, isGomdonPayable } from '../gomdon/gomdon-status';
 import { GOMDON_ALERT_KIND, GOMDON_ALERT_TEMPLATE, GomdonAlertService } from '../gomdon/gomdon-alert.service';
 import { CRON_TZ } from '../../../common/cron-tz';
+import { AWAITING_ZALO_COD_WHERE } from '../../orders/zalo-cod-hold';
 import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
 
 /**
@@ -111,6 +112,7 @@ export class PancakePushReconcileService {
             { NOT: DEALER_AWAITING_STOCK_WHERE },
             // Trả trước qua cổng chưa có tiền: chờ thanh toán (lật PAID tự xếp đẩy), không chiếm lô.
             { NOT: { paymentStatus: { not: 'PAID' }, paymentMethod: { in: GATEWAY_METHODS } } },
+            { NOT: AWAITING_ZALO_COD_WHERE },
             // Khoá API sai (CONFIG): thử đơn nào cũng cùng lỗi, nên cả nhóm nghỉ; probeConfigBlocked dò bằng đúng một đơn mỗi giờ.
             { OR: [{ pancakeErrorKind: null }, { pancakeErrorKind: { notIn: [PUSH_ERROR_KIND.CONFIG] } }] },
             // 15 phút một lần cho lỗi tạm; lỗi Pancake từ chối dứt khoát (DATA/REJECTED) hay đã quá SLOW_RETRY_AFTER_ATTEMPTS lượt thì mỗi giờ.
@@ -224,7 +226,11 @@ export class PancakePushReconcileService {
           createdAt: { gte: maxAge },
           pancakeErrorKind: PUSH_ERROR_KIND.CONFIG,
           OR: [{ pancakeLastAttemptAt: null }, { pancakeLastAttemptAt: { lt: slowCutoff } }],
-          AND: [{ NOT: DEALER_AWAITING_STOCK_WHERE }, { NOT: { paymentStatus: { not: 'PAID' }, paymentMethod: { in: GATEWAY_METHODS } } }],
+          AND: [
+            { NOT: DEALER_AWAITING_STOCK_WHERE },
+            { NOT: { paymentStatus: { not: 'PAID' }, paymentMethod: { in: GATEWAY_METHODS } } },
+            { NOT: AWAITING_ZALO_COD_WHERE },
+          ],
         },
         select: { id: true, code: true },
         orderBy: { pancakeLastAttemptAt: { sort: 'asc', nulls: 'first' } },
@@ -268,6 +274,7 @@ export class PancakePushReconcileService {
           AND: [
             { NOT: DEALER_AWAITING_STOCK_WHERE },
             { NOT: { paymentStatus: { not: 'PAID' }, paymentMethod: { in: GATEWAY_METHODS } } },
+            { NOT: AWAITING_ZALO_COD_WHERE },
             // Lượt đẩy còn trong hạn thuê sắp ghi kết cục của nó: không đánh STALE chen ngang (nếu lượt đó lỗi, đơn phải còn đúng trạng thái
             // của nó). Lần quét sau mới đánh; tiến trình đẩy đã chết (quá hạn thuê) thì đánh ngay.
             pushLeaseFreeWhere(),

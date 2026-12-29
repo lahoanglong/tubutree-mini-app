@@ -80,6 +80,15 @@ beforeEach(() => {
   mocks.copyText.mockResolvedValue(true);
 });
 
+describe('OrderDetailPage Mini — phân loại trùng tên sản phẩm', () => {
+  it('dòng sản phẩm chỉ ghi tên một lần', async () => {
+    mocks.fetchOrder.mockResolvedValue(orderWith(['Xà bông 1']));
+    renderPage();
+    await screen.findByText(/Xà bông 1/);
+    expect(productLine('Xà bông 1').textContent).toBe('Xà bông 1 ×2');
+  });
+});
+
 describe('OrderDetailPage Mini — phân loại không có tên', () => {
   it('có tên: "tên · phân loại ×SL" như trước', async () => {
     mocks.fetchOrder.mockResolvedValue(orderWith(['Sả']));

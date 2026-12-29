@@ -11,7 +11,18 @@ const mocks = vi.hoisted(() => ({
   getAddresses: vi.fn(),
   getWallet: vi.fn(),
   getSuggestions: vi.fn(),
+  /** null = giá trị thật của cờ. */
+  subsInMini: null as boolean | null,
 }));
+vi.mock('../utils/features', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../utils/features')>();
+  return {
+    ...real,
+    get SUBSCRIPTIONS_IN_MINIAPP() {
+      return mocks.subsInMini ?? real.SUBSCRIPTIONS_IN_MINIAPP;
+    },
+  };
+});
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useNavigate: () => vi.fn(),
@@ -100,6 +111,29 @@ function renderPanel() {
     </QueryClientProvider>,
   );
 }
+
+beforeEach(() => {
+  mocks.subsInMini = true;
+});
+
+describe('SubscriptionsPanel: cờ thật của Mini App (tắt đặt định kỳ)', () => {
+  it('không có "Đặt kỳ này ngay", không hỏi hay hiện gợi ý định kỳ', async () => {
+    mocks.subsInMini = null;
+    vi.clearAllMocks();
+    mocks.getAddresses.mockResolvedValue([]);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getSuggestions.mockResolvedValue({
+      enabled: true,
+      items: [{ variationId: 'v-giat', productName: 'Nước giặt Tubu', variationName: 'Can 3,8L', slug: 'nuoc-giat', thumbnail: null, unitPrice: 189000, intervalWeeks: 8, lastDeliveredAt: '2026-11-01T00:00:00.000Z' }],
+    });
+    mocks.getSubscriptions.mockResolvedValue([FOOD]);
+    renderPanel();
+    const row = await screen.findByTestId('subscription-cycle-actions');
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Bỏ qua kỳ này', 'Đổi ngày']);
+    expect(mocks.getSuggestions).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('subscription-suggestion')).toBeNull();
+  });
+});
 
 describe('SubscriptionsPanel: gói đối tác', () => {
   beforeEach(() => {

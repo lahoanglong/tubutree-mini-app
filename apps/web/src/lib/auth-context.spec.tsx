@@ -248,6 +248,7 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     sessionStorage.setItem('tubu-admin-search:orders', '0912345678');
     sessionStorage.setItem('tubu-admin-search:returns', 'Nguyễn Thị Hoa');
     sessionStorage.setItem('tubu-admin-search-owner', 'u1');
+    sessionStorage.setItem('tubu_checkout_selection', JSON.stringify({ itemIds: ['ci-1'] }));
     function LogoutProbe() {
       const { logout } = useAuth();
       return (
@@ -287,6 +288,7 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     expect(sessionStorage.getItem('tubu-admin-search:orders')).toBeNull();
     expect(sessionStorage.getItem('tubu-admin-search:returns')).toBeNull();
     expect(sessionStorage.getItem('tubu-admin-search-owner')).toBeNull();
+    expect(sessionStorage.getItem('tubu_checkout_selection')).toBeNull();
     vi.unstubAllGlobals();
   });
 });

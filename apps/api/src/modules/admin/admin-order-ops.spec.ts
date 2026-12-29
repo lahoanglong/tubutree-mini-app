@@ -125,6 +125,14 @@ describe('latestCancellations — lý do huỷ và lúc nhả kho', () => {
     expect(m.get('o2')).toMatchObject({ overdue: false, reasonCode: 'CHANGED_MIND' });
   });
 
+  it('đơn COD khách không xác nhận trong Zalo: hệ thống huỷ nhưng không phải quá hạn chuyển khoản', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { orderId: 'o1', createdAt: new Date('2026-11-19T03:00:00Z'), note: null, actorType: 'SYSTEM', fromStatus: 'PENDING_PAYMENT', reasonCode: 'ZALO_COD_UNCONFIRMED' },
+    ]);
+    const m = await latestCancellations({ orderStatusHistory: { findMany } } as never, ['o1']);
+    expect(m.get('o1')).toMatchObject({ overdue: false, reasonCode: 'ZALO_COD_UNCONFIRMED' });
+  });
+
   const t1 = new Date('2026-11-19T03:00:00Z');
   const t2 = new Date('2026-11-20T09:00:00Z');
   const sysNote = 'Tự huỷ: quá 24 giờ chưa thanh toán';

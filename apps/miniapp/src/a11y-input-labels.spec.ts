@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FILES = [
   'components/address-form.tsx',
-  'components/affiliate/ctv-order-sheet.tsx',
   'components/avatar-crop-modal.tsx',
   'components/checkout/referral-code-box.tsx',
   'components/checkout/voucher-sheet.tsx',

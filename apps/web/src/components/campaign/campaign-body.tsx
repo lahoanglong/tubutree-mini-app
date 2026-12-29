@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
+import { CategoryRow } from '@/components/home/category-row';
+import { categoryEntries, entryHref } from '@/lib/browse-categories';
+import { smartPush } from '@/lib/root-link-guard';
+import { browseHref, EMPTY_SEARCH_STATE } from '@/lib/search-state';
 import type { CampaignDetail } from '@tubutree/app-core/api/campaign';
 import type { PageResponse, ProductCard } from '@tubutree/app-core/api/catalog';
 import { campaignDateRange, campaignProductPages } from '@tubutree/app-core/commerce/campaign';
@@ -18,7 +24,6 @@ import { loadErrorText } from '@/lib/error-text';
 import { useCouponUse } from '@/lib/use-coupon-use';
 import { Button, ProductGrid, SectionHeader, Text, VoucherTicket } from '@/components/mini';
 import { ScrollRow } from '@/components/mini/scroll-row';
-import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -52,6 +57,20 @@ function Products({ slug, initial }: { slug: string; initial?: PageResponse<Prod
         </div>
       )}
     </>
+  );
+}
+
+/** Chiến dịch chưa có món: dẫn khách sang nhóm hàng đang bán (cùng hàng danh mục của Trang chủ). */
+function SellingCategories() {
+  const router = useRouter();
+  const q = useQuery({ ...categoriesQuery(coreHttp), staleTime: STALE_MS, retry: false });
+  return (
+    <CategoryRow
+      entries={categoryEntries(q.data)}
+      isLoading={q.isLoading}
+      onSelect={(e) => smartPush(router, entryHref(e))}
+      onSeeAll={() => smartPush(router, browseHref(EMPTY_SEARCH_STATE))}
+    />
   );
 }
 
@@ -140,7 +159,7 @@ export function CampaignBody({ campaign: c, initialProducts }: { campaign: Campa
             <Products slug={c.slug} initial={initialProducts} />
           </section>
         ) : (
-          vouchers.length === 0 && <EmptyState title={fillCopy('campaign.productsEmpty')} actionHref="/san-pham" actionLabel="Xem sản phẩm" />
+          <SellingCategories />
         )}
       </div>
     </>

@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { QueryClient } from '@tanstack/react-query';
-import { recallCheckoutSelection, rememberCheckoutSelection } from '@/lib/checkout-selection';
+import { recallCheckoutSelection, recallGuestSelection, rememberCheckoutSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 import { NetworkError } from '@/lib/client-api';
 
 const ADDR = {
@@ -179,5 +179,71 @@ describe('/thanh-toan — thanh toán một phần giỏ: dòng chọn cuối c�
     const r = await mount();
     expect(r.container.textContent).not.toContain('Món bạn chọn không còn trong giỏ');
     expect(m.quote).not.toHaveBeenCalled();
+  });
+});
+
+describe('/thanh-toan: khách chọn vài món rồi đăng nhập, lựa chọn chưa kịp chuyển sang tài khoản (mạng chậm, tab khác đang gộp)', () => {
+  const mountWith = async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const r = render(<CheckoutPage />, client);
+    mounted.push(r);
+    await flush(8);
+    return { r, client };
+  };
+  const expectOnlyA = () => {
+    expect(quoteItemIds().length).toBeGreaterThan(0);
+    expect(quoteItemIds().every((ids) => JSON.stringify(ids) === JSON.stringify(['A']))).toBe(true);
+  };
+
+  it('món đã chọn có trong giỏ tài khoản: chỉ tính món đó, không tính cả giỏ', async () => {
+    rememberGuestSelection(['v-A']);
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    const r = await mount();
+    expectOnlyA();
+    expect(r.container.textContent).not.toContain('Mật ong');
+  });
+
+  it('món đã chọn chưa vào giỏ tài khoản: mời về giỏ, không báo giá; gộp xong thì tự tính đúng món đó', async () => {
+    rememberGuestSelection(['v-A']);
+    m.items = [line('B', 'Mật ong')];
+    const { r, client } = await mountWith();
+    expect(r.container.textContent).toContain('Món bạn chọn không còn trong giỏ');
+    expect(m.quote).not.toHaveBeenCalled();
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    await client.invalidateQueries({ queryKey: ['cart'] });
+    await flush(8);
+    expectOnlyA();
+  });
+
+  it('giỏ tài khoản còn trống vì chưa gộp xong: mời về giỏ, không báo giỏ trống; bấm về giỏ thì bỏ lựa chọn cũ', async () => {
+    rememberGuestSelection(['v-A']);
+    const r = await mount();
+    expect(r.container.textContent).toContain('Món bạn chọn không còn trong giỏ');
+    click(byText(r.container, 'button', 'Về giỏ hàng')!);
+    await flush(2);
+    expect(m.replace).toHaveBeenCalledWith('/gio-hang');
+    expect(recallGuestSelection()).toBeUndefined();
+  });
+
+  it('không tải được giỏ: báo lỗi, không báo giá; tải lại được thì vẫn chỉ tính món đã chọn', async () => {
+    rememberGuestSelection(['v-A']);
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    m.cart.mockRejectedValueOnce(new NetworkError(false));
+    const { r, client } = await mountWith();
+    expect(r.container.textContent).toContain('Không tải được giỏ hàng.');
+    expect(m.quote).not.toHaveBeenCalled();
+    await client.refetchQueries({ queryKey: ['cart'] });
+    await flush(8);
+    expectOnlyA();
+  });
+
+  it('chọn lại ở giỏ tài khoản sau đó: theo lựa chọn mới, lựa chọn cũ của giỏ khách hết hiệu lực', async () => {
+    rememberGuestSelection(['v-A']);
+    rememberCheckoutSelection(['B']);
+    m.items = [line('A', 'Dầu gội'), line('B', 'Mật ong')];
+    await mount();
+    expect(quoteItemIds().length).toBeGreaterThan(0);
+    expect(quoteItemIds().every((ids) => JSON.stringify(ids) === JSON.stringify(['B']))).toBe(true);
+    expect(recallGuestSelection()).toBeUndefined();
   });
 });

@@ -1,8 +1,8 @@
 /**
  * Quyết định một lượt CI chạy gì (ke-hoach), rồi đối chiếu kết quả với kế hoạch đó (tong-ket). Gọi từ .github/workflows/ci.yml.
  *
- * Nguyên tắc: thiếu thông tin thì chạy đủ. Chỉ bớt khi biết chắc: PR nháp của nhánh lẻ, PR chỉ đụng apps/web hoặc apps/miniapp,
- * hoặc push main trên SHA đã có dấu xanh đủ.
+ * Nguyên tắc: PR chạy đủ khi và chỉ khi có nhãn `full`; chưa gắn thì kiểm nhanh, hoặc một phần nếu chỉ đụng apps/web hay apps/miniapp.
+ * Ngoài PR thì chạy đủ, trừ push main trên SHA đã có dấu xanh đủ.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,18 +12,23 @@ import { pathToFileURL } from 'node:url';
 export const SUMMARY_JOB = 'Tổng kết kiểm thử';
 export const FULL_MARK_STEP = 'Dấu xanh đủ trên đúng SHA';
 export const unitJobName = (name) => `Test (${name})`;
+export const e2eJobName = (name) => `Playwright E2E Tests / test (${name})`;
 
-const shards = (split) => Array.from({ length: 6 }, (_, i) => ({ name: `${split} ${i + 1}/6`, split, zones: '', args: `--shard=${i + 1}/6` }));
+// Số mảnh tính theo trần 20 job cùng lúc: 16 e2e + 2 Test + kiểm nhanh + build mở ngay. Tệp nào vào mảnh nào do chia-e2e.mjs quyết theo thời gian đo.
+const shards = (split, n) => Array.from({ length: n }, (_, i) => ({ name: `${split} ${i + 1}/${n}`, split, zones: '', chia: `${i + 1}/${n}`, args: '' }));
+const dbJob = (name, specs) => ({ name, split: 'db', zones: '', chia: '', args: specs.map((s) => `/${s}\\.web\\.spec\\.ts$`).join(' ') });
 const E2E_WEB = [
-  ...shards('web'),
-  // Chuỗi ghi DB chạy giao diện web trên API thật nên đi cùng nhóm web.
-  { name: 'db', split: 'db', zones: '', args: '' },
+  ...shards('web', 7),
+  // Chuỗi ghi DB chạy giao diện web trên API thật nên đi cùng nhóm web. Hai job, mỗi job một DB; trong job vẫn chạy nối tiếp theo thứ tự project.
+  // Spec thêm vào DB_SPECS phải vào một trong hai danh sách (test canh).
+  dbJob('db 1/2', ['pdp-flash-cls', 'lcp-priority-db', 'home-brand-rails-db']),
+  dbJob('db 2/2', ['w181-pdp-media-db', 'event-wheel-real-api', 'eco-swap-pdp-db', 'revenue-guard-real-api', 'pdp-served-fields-db']),
   // Khu Thực phẩm + Hoa BẬT, trên runner và DB riêng: các việc trên vẫn kiểm lúc khu tắt.
-  { name: 'khu hoa', split: 'web', zones: '1', args: 'tests/guest-flower-checkout.web.spec.ts' },
+  { name: 'khu hoa', split: 'web', zones: '1', chia: '', args: 'tests/guest-flower-checkout.web.spec.ts' },
 ];
-const E2E_MINI = shards('mini');
+const E2E_MINI = shards('mini', 6);
 
-const UNIT_SHARDS = 4;
+const UNIT_SHARDS = 2;
 // Mỗi mảnh chạy --shard trên cả bốn gói lớn; các gói chỉ có vài tệp chạy trọn ở mảnh đầu.
 const UNIT = Array.from({ length: UNIT_SHARDS }, (_, i) => ({ name: `${i + 1}/${UNIT_SHARDS}`, small: i === 0 }));
 
@@ -53,15 +58,17 @@ const full = (reason) => plan('full', reason, { web: true, mini: true, api: true
 export function makePlan({ event, branch = '', labels = [], draft = false, files = null, provenRun = null }) {
   if (event === 'push' && provenRun) return plan('reuse', `SHA này đã xanh đủ ở ${provenRun}`, { web: false, mini: false, api: false });
   if (event !== 'pull_request') return full(`sự kiện ${event}`);
-  if (/release/i.test(branch)) return full('nhánh release');
+  // PR chỉ chạy đủ khi có nhãn `full`: gắn một lần sau khi reviewer GO. Cổng lên bản đòi dấu xanh đủ trên đúng SHA nên lượt kiểm nhanh không lọt.
   if (labels.some((l) => l.toLowerCase() === 'full')) return full('nhãn full');
-  if (draft === true) return plan('quick', 'PR nháp của nhánh lẻ', { web: false, mini: false, api: false });
-  if (!files?.length) return full('không đọc được danh sách tệp đổi');
+  const quick = (reason) => plan('quick', reason, { web: false, mini: false, api: false });
+  if (/release/i.test(branch)) return quick('nhánh release chưa gắn nhãn full');
+  if (draft === true) return quick('PR nháp của nhánh lẻ');
+  if (!files?.length) return quick('không đọc được danh sách tệp đổi, chưa gắn nhãn full');
 
   const web = files.some((f) => f.startsWith('apps/web/'));
   const mini = files.some((f) => f.startsWith('apps/miniapp/'));
   const other = files.find((f) => !f.startsWith('apps/web/') && !f.startsWith('apps/miniapp/'));
-  if (other) return full(`có đổi ngoài apps/web và apps/miniapp: ${other}`);
+  if (other) return quick(`có đổi ngoài apps/web và apps/miniapp, chưa gắn nhãn full: ${other}`);
   return plan('partial', `chỉ đổi ${[web && 'apps/web', mini && 'apps/miniapp'].filter(Boolean).join(' và ')}`, { web, mini, api: false });
 }
 
@@ -83,12 +90,12 @@ export function findFailures(p, needs) {
 }
 
 /**
- * Lỗi theo từng mảnh Test. `needs.unit` chỉ có một kết quả gộp cho cả ma trận, nên ma trận thiếu mảnh vẫn báo success.
+ * Lỗi theo từng mảnh Test và e2e. `needs.unit`, `needs.e2e` chỉ có một kết quả gộp cho cả ma trận, nên ma trận thiếu mảnh vẫn báo success.
  * @param {ReturnType<typeof makePlan>} p
  * @param {{ name: string, conclusion: string | null }[]} jobs các job của lượt này, đọc từ API
  */
 export function findShardFailures(p, jobs) {
-  const expected = p.unit.map((s) => unitJobName(s.name));
+  const expected = [...p.unit.map((s) => unitJobName(s.name)), ...p.e2e.map((s) => e2eJobName(s.name))];
   if (!expected.length) return [];
   const failures = [];
   for (const name of expected) {
@@ -96,7 +103,8 @@ export function findShardFailures(p, jobs) {
     if (found.length !== 1) failures.push(`${name}: có ${found.length} job, phải đúng 1`);
     else if (found[0].conclusion !== 'success') failures.push(`${name}: ${found[0].conclusion ?? 'chưa có kết quả'}, phải là success`);
   }
-  for (const j of jobs) if (j.name.startsWith('Test (') && !expected.includes(j.name)) failures.push(`${j.name}: mảnh không có trong kế hoạch`);
+  const isShard = (name) => name.startsWith('Test (') || name.startsWith(e2eJobName('').slice(0, -1));
+  for (const j of jobs) if (isShard(j.name) && !expected.includes(j.name)) failures.push(`${j.name}: mảnh không có trong kế hoạch`);
   return failures;
 }
 
@@ -190,7 +198,7 @@ async function main(command) {
         const { jobs } = await getJson(`/repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}/jobs?per_page=100`);
         failures.push(...findShardFailures(p, jobs));
       } catch (e) {
-        failures.push(`không đọc được kết quả từng mảnh Test (chỉ job này đỏ thì bấm "Re-run failed jobs"): ${e.message}`);
+        failures.push(`không đọc được kết quả từng mảnh (chỉ job này đỏ thì bấm "Re-run failed jobs"): ${e.message}`);
       }
     }
     if (p) report(describe(p));

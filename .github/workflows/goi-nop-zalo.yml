@@ -1,0 +1,168 @@
+name: Gói nộp Zalo
+
+# Dựng gói Mini App đúng cấu hình phát hành, đo so với trần, chạy hai bộ kiểm hồ sơ, chụp ảnh gửi duyệt trên chính bản build đó.
+# Không đăng nhập zmp, không tải gì lên Zalo, không dùng khoá nào. Hướng dẫn nộp: docs/zalo-pro-submission/RUNBOOK.md.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - docs/zalo-pro-submission/**
+      - .github/workflows/goi-nop-zalo.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goi-nop-zalo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  goi:
+    name: Dựng, đo và chụp ảnh
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VITE_API_BASE_URL: https://api.tubutree.com/api
+      VITE_WEB_BASE_URL: https://tubutree.com
+    steps:
+      # Đo đúng commit đầu nhánh, không phải commit gộp thử của GitHub: hồ sơ ghi số theo SHA này.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Dựng gói production
+        run: |
+          pnpm --filter @tubutree/shared-types build
+          pnpm --filter @tubutree/miniapp build
+
+      - name: Trần cỡ gói (không nâng)
+        env:
+          BUNDLE_BUDGET_STRICT: '1'
+          MINIAPP_TOTAL_WARN_KB: '2385'
+          MINIAPP_ENTRY_WARN_KB: '312'
+        run: |
+          node scripts/ci/bundle-budget.cjs apps/miniapp/www
+          node scripts/ci/mini-lazy-chunks.cjs apps/miniapp/www
+
+      - name: Bộ kiểm hồ sơ Zalo
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/zalo-review/check-submission.mjs
+          node scripts/zalo-review/check-pro-readiness.mjs
+
+      - name: Không lẫn địa chỉ máy phát triển hay tên miền cũ
+        if: ${{ !cancelled() }}
+        run: |
+          if grep -rlE 'localhost:3001|app\.tubutree\.com' apps/miniapp/www; then exit 1; fi
+
+      - name: Mốc cỡ gói ghi trong mã khớp bản này
+        if: ${{ !cancelled() }}
+        run: node scripts/release/pre-submit-lib.mjs entry apps/miniapp/www scripts/release/mini-entry-baseline.json
+
+      - name: Playwright
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @tubutree/e2e exec playwright install --with-deps webkit
+
+      - name: Đặt đơn trên bản build và chụp ảnh gửi duyệt
+        if: ${{ !cancelled() }}
+        env:
+          STORE_SHOTS_OUT: ${{ runner.temp }}/anh
+        run: >-
+          pnpm --filter @tubutree/e2e exec playwright test -c playwright.mini-www.config.ts
+          pre-submit-store-shots pre-submit-checkout pre-submit-mini-www
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: anh-gui-duyet
+          path: ${{ runner.temp }}/anh
+          if-no-files-found: error
+
+  test:
+    name: Test của tệp đã đổi
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tubu
+          POSTGRES_PASSWORD: tubu
+          POSTGRES_DB: tubutree_it
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tubu -d tubutree_it"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tubu:tubu@localhost:5432/tubutree_it?schema=public&connection_limit=20&pool_timeout=30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @tubutree/shared-types build
+          pnpm db:generate
+
+      - name: Spec đã đổi so với main
+        run: |
+          base=$(git merge-base HEAD origin/main)
+          git diff --name-only --diff-filter=d "$base" HEAD | grep -E '\.(spec|race-spec|test)\.(ts|tsx|mjs)$' | grep -v '^apps/e2e/' | tee "$RUNNER_TEMP/spec.txt" || true
+
+      - name: API (jest)
+        if: ${{ !cancelled() }}
+        run: |
+          sed -n 's#^apps/api/\(src/.*\)#\1#p' "$RUNNER_TEMP/spec.txt" > "$RUNNER_TEMP/api.txt"
+          [ ! -s "$RUNNER_TEMP/api.txt" ] || (cd apps/api && xargs npx jest --runTestsByPath < "$RUNNER_TEMP/api.txt")
+
+      - name: Mini App, web, app-core (vitest)
+        if: ${{ !cancelled() }}
+        run: |
+          rc=0
+          for p in apps/miniapp apps/web packages/app-core; do
+            sed -n "s#^$p/##p" "$RUNNER_TEMP/spec.txt" > "$RUNNER_TEMP/p.txt"
+            [ ! -s "$RUNNER_TEMP/p.txt" ] || (cd "$p" && xargs npx vitest run < "$RUNNER_TEMP/p.txt") || rc=1
+          done
+          exit $rc
+
+      - name: Test script (node --test)
+        if: ${{ !cancelled() }}
+        run: |
+          grep -E '^scripts/.*\.test\.mjs$' "$RUNNER_TEMP/spec.txt" > "$RUNNER_TEMP/s.txt" || true
+          [ ! -s "$RUNNER_TEMP/s.txt" ] || xargs node --test < "$RUNNER_TEMP/s.txt"
+
+      - name: Test đua trên Postgres thật
+        if: ${{ !cancelled() }}
+        run: |
+          sed -n 's#^apps/api/\(test/integration-race/.*\)#\1#p' "$RUNNER_TEMP/spec.txt" > "$RUNNER_TEMP/r.txt"
+          [ -s "$RUNNER_TEMP/r.txt" ] || exit 0
+          cd apps/api
+          npx prisma migrate deploy
+          xargs npx jest -c test/integration-race/jest.config.js --runInBand --runTestsByPath < "$RUNNER_TEMP/r.txt"

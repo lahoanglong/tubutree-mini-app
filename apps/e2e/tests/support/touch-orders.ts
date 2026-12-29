@@ -6,7 +6,7 @@ export const SHIPPING_CODE = 'TUBU-W39A-S';
 
 const DELIVERED = makeOrder({ code: 'TUBU-W39A-D', status: 'DELIVERED', paymentStatus: 'PAID', total: 1_249_000 });
 const PENDING_PAY = {
-  ...makeOrder({ code: 'TUBU-W39A-P', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', total: 349_000 }),
+  ...makeOrder({ code: 'TUBU-W39A-P', status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID', total: 349_000 }),
   paymentDeadline: new Date(Date.now() + 3 * 3600_000).toISOString(),
 };
 const SHIPPING = makeOrder({ code: SHIPPING_CODE, status: 'SHIPPING', total: 89_000 });

@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { liveWhere } from '../campaigns/campaign-public';
+import { hasProductWhere, liveWhere } from '../campaigns/campaign-public';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 
 /**
@@ -41,7 +41,7 @@ export async function resolveLinkTargetForCreate(
     if (!product) throw new NotFoundException(LINK_PRODUCT_GONE);
     if (product.affiliateBlocked) throw new BadRequestException(LINK_PRODUCT_NO_COMMISSION);
   } else if (targetType === 'CAMPAIGN') {
-    const campaign = await db.campaign.findFirst({ where: { id, linkType: 'CAMPAIGN_PAGE', ...liveWhere(now) }, select: { id: true } });
+    const campaign = await db.campaign.findFirst({ where: { id, linkType: 'CAMPAIGN_PAGE', ...liveWhere(now), ...hasProductWhere(PUBLIC_PRODUCT_WHERE) }, select: { id: true } });
     if (!campaign) throw new NotFoundException(LINK_CAMPAIGN_GONE);
   } else {
     const category = await db.category.findUnique({ where: { id }, select: { id: true } });
@@ -73,7 +73,12 @@ export async function attachLinkTargets<T extends { targetType: string; targetId
       : Promise.resolve([]),
     categoryIds.length > 0 ? db.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true, slug: true, name: true } }) : Promise.resolve([]),
     // Không lọc "đang chạy" ở truy vấn: chiến dịch hết hạn vẫn trả slug/tên để dòng link còn đọc được, `targetAvailable` mới báo hết hạn.
-    campaignIds.length > 0 ? db.campaign.findMany({ where: { id: { in: campaignIds } }, select: { id: true, slug: true, title: true, isActive: true, startAt: true, endAt: true } }) : Promise.resolve([]),
+    campaignIds.length > 0
+      ? db.campaign.findMany({
+          where: { id: { in: campaignIds } },
+          select: { id: true, slug: true, title: true, isActive: true, startAt: true, endAt: true, _count: { select: { products: { where: { product: PUBLIC_PRODUCT_WHERE } } } } },
+        })
+      : Promise.resolve([]),
   ]);
   const productById = new Map(products.map((p) => [p.id, p]));
   const categoryById = new Map(categories.map((c) => [c.id, c]));
@@ -95,7 +100,7 @@ export async function attachLinkTargets<T extends { targetType: string; targetId
     }
     if (l.targetType === 'CAMPAIGN') {
       const c = l.targetId ? campaignById.get(l.targetId) : undefined;
-      const live = !!c && c.isActive && c.startAt <= now && c.endAt > now;
+      const live = !!c && c.isActive && c.startAt <= now && c.endAt > now && c._count.products > 0;
       return { ...l, targetSlug: c?.slug ?? null, targetLabel: c?.title ?? null, targetAvailable: live, targetCommissionBlocked: false };
     }
     return { ...l, targetSlug: null, targetLabel: null, targetAvailable: true, targetCommissionBlocked: false };

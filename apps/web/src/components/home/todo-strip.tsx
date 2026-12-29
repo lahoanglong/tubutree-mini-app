@@ -33,17 +33,19 @@ const ONE_LINE: CSSProperties = { display: 'block', overflow: 'hidden', textOver
 
 type TodoOrder = HomeTodoPart['order'];
 
-/** Đơn chuyển khoản chờ tiền: giờ còn lại (kèm "+N việc khác" khi còn việc) và nút "Thanh toán" mở thẳng trang chuyển khoản. */
+/** Đơn chuyển khoản chờ tiền: giờ còn lại (kèm "+N việc khác" khi còn việc) và nút "Thanh toán" mở thẳng trang chuyển khoản. Đơn COD chờ xác nhận chỉ mở chi tiết. */
 function PendingPaymentRow({ order, moreText, arrow }: { order: TodoOrder; moreText?: string; arrow: boolean }) {
   const router = useRouter();
   const remaining = useRemaining(showsPaymentDeadline(order) ? order.paymentDeadline : null);
   const payable = canPayNow(order);
-  // Hạn chuyển khoản là lý do dòng này đứng đầu nên không nhường chỗ cho "+N việc khác".
-  const detail = [remaining.expired ? homeCopy.todo.payOverdue : remaining.text, moreText].filter(Boolean).join(' · ');
+  // COD còn chờ là đơn đặt trong Mini App mà khách chưa xác nhận trong Zalo: không được nhắc chuyển khoản.
+  const cod = order.paymentMethod === 'COD';
+  // Hạn của đơn là lý do dòng này đứng đầu nên không nhường chỗ cho "+N việc khác".
+  const detail = [remaining.expired ? (cod ? homeCopy.todo.codOverdue : homeCopy.todo.payOverdue) : remaining.text, moreText].filter(Boolean).join(' · ');
   return (
     <ListRow
       icon={<Icon icon={AlertTriangle} tone="current" style={{ color: 'var(--color-text-warning)' }} />}
-      title={<span style={ONE_LINE}>{homeCopy.todo.payTitle(formatVnd(order.total))}</span>}
+      title={<span style={ONE_LINE}>{cod ? homeCopy.todo.codTitle(formatVnd(order.total)) : homeCopy.todo.payTitle(formatVnd(order.total))}</span>}
       subtitle={detail ? <span style={ONE_LINE}>{detail}</span> : undefined}
       trailing={
         payable ? (

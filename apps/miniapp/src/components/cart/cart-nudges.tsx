@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
+import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
 import { refillCartEducation, refillLandingQuery } from '@tubutree/app-core/refill/refill-landing';
 import type { SubscriptionSuggestion } from '@tubutree/app-core/commerce/green-box';
 import { usePublicConfig } from '../../hooks/use-public-config';
@@ -23,9 +23,10 @@ export interface CartNudgesProps {
  * Không có gì để nói thì không vẽ. Cùng web `apps/web/src/app/gio-hang/cart-nudges.tsx` (cùng chữ, cùng test-id, cùng luật hiện).
  */
 export function CartNudges({ lines, swapSlugs }: CartNudgesProps) {
-  const on = refillFirstOn(usePublicConfig());
+  const config = usePublicConfig();
+  const on = refillFirstOn(config);
   const landingQ = useQuery({ ...refillLandingQuery(coreHttp), enabled: on && lines.length > 0 });
-  const edu = on ? refillCartEducation(landingQ.data, lines.map((l) => l.slug), swapSlugs) : null;
+  const edu = on ? refillCartEducation(landingQ.data, lines.map((l) => l.slug), swapSlugs, refillVariantUiOn(config)) : null;
   const { suggestion, discountFraction } = useSubscriptionSuggestion(true, lines.map((l) => l.variationId));
   const [subscribeTo, setSubscribeTo] = useState<SubscriptionSuggestion | null>(null);
   if (!edu && !suggestion && !subscribeTo) return null;

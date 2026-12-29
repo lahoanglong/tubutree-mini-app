@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_VARIATION_LABEL, joinDetailParts, joinVariationLine, variationLabel } from './variation-label';
 
+describe('variationLabel: tên phân loại trùng tên sản phẩm', () => {
+  it('ẩn, kể cả lệch hoa thường và khoảng trắng (hàng đối tác đặt tên phân loại bằng tên món)', () => {
+    expect(variationLabel('Cà chua đỏ 1kg', 1, 'Cà chua đỏ 1kg')).toBeNull();
+    expect(variationLabel('  cà chua  đỏ 1kg ', 1, 'Cà chua đỏ 1kg')).toBeNull();
+  });
+
+  it('tên khác tên sản phẩm thì giữ', () => {
+    expect(variationLabel('1kg', 1, 'Cà chua đỏ 1kg')).toBe('1kg');
+  });
+});
+
 describe('variationLabel: nhãn phân loại để hiện cho khách', () => {
   it('có tên thì trả tên đã cắt khoảng trắng đầu cuối, dù có bao nhiêu phân loại', () => {
     expect(variationLabel('Chai 500ml')).toBe('Chai 500ml');

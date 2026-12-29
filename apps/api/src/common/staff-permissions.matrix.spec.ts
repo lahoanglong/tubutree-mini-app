@@ -262,6 +262,8 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/mss/catalog/pull': ADMIN_ONLY,
   'GET /admin/mss/order-events': ADMIN_ONLY,
   'POST /admin/mss/order-events/cancel-pending': ADMIN_ONLY,
+  'GET /admin/mss/staff-signin': ADMIN_ONLY,
+  'POST /admin/mss/staff-signin': ADMIN_ONLY,
   'GET /admin/notification-templates': [MARKETING],
   'GET /admin/notification-templates/preview': [MARKETING],
   'PATCH /admin/notification-templates/:code': [MARKETING],
@@ -773,6 +775,7 @@ const NO_ROLES_ALLOWLIST: Record<string, string> = {
   'POST /webhooks/gomdon/:token': WEBHOOK_SECRET,
   'POST /webhooks/zalopay': WEBHOOK_SECRET,
   'POST /webhooks/zalo-checkout': WEBHOOK_SECRET,
+  'POST /webhooks/zalo-checkout/notify': WEBHOOK_SECRET,
   'POST /webhooks/accesstrade': WEBHOOK_SECRET,
   'POST /webhooks/cashback/:provider': WEBHOOK_SECRET,
 };

@@ -30,6 +30,7 @@ import {
   type ZaloLinkResult,
 } from '@/lib/zalo-link';
 import { LoginCompletionScreen, loginFailure, type LoginFailure } from '../login-completion';
+import { useLeftLogin } from '../use-left-login';
 
 const oauthFailReason = (error: string): ZaloLoginFailReason => (error.toLowerCase() === 'access_denied' ? 'denied' : 'zalo');
 
@@ -41,6 +42,7 @@ function CallbackInner() {
   // Khác null: đang gắn Zalo cho tài khoản Email; giá trị là trang có ô xác minh, nơi khách quay về để thử lại.
   const [linkBack, setLinkBack] = useState<string | null>(null);
   const ran = useRef(false);
+  const leftLogin = useLeftLogin();
 
   useEffect(() => {
     if (ran.current) return;
@@ -140,10 +142,10 @@ function CallbackInner() {
         trackEnd('ok');
         const to = takeReturnTo() ?? '/';
         trackPurchase('login_completed', { from: routeTemplate(to) });
-        router.replace(to);
+        if (!leftLogin()) router.replace(to);
       })
       .catch((e) => (isZaloNotApproved(e) ? toEmailLogin(e) : fail(!fresh ? 'state' : e instanceof NetworkError ? 'network' : 'exchange', attempt?.used ? 'Đăng nhập Zalo chưa xong. Đăng nhập lại để tiếp tục.' : loginFailureMessage(e), e, isTransientLoginFailure(e))));
-  }, [params, handleCallback, completeZaloLink, router, initialized, status, user]);
+  }, [params, handleCallback, completeZaloLink, router, initialized, status, user, leftLogin]);
 
   return <LoginCompletionScreen failure={failure} pendingTitle={linkBack ? zaloVerifyCopy.working : undefined} slowHref={linkBack ?? undefined} />;
 }

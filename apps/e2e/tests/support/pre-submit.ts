@@ -32,7 +32,7 @@ export function placeWithShortCodes(api: MockApi, zaloOn = true): void {
     const body = (call.body ?? {}) as Record<string, unknown>;
     const bank = body.paymentMethod === 'BANK_TRANSFER';
     const code = bank ? SHORT_BANK : SHORT_COD;
-    return { ...placedOrderFor(body), id: `id-${code}`, code, orderZaloConsent: zaloOn && body.orderZaloConsent === true };
+    return { ...placedOrderFor(body, call.headers['x-client-platform'] === 'miniapp'), id: `id-${code}`, code, orderZaloConsent: zaloOn && body.orderZaloConsent === true };
   });
 }
 

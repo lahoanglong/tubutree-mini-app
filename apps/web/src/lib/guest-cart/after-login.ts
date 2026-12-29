@@ -2,12 +2,13 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { addToCart, getCart, getProductStock } from '../shop-client';
-import { clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
+import { clearAccountSelection, clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
+import { cartKey } from '../cart-key';
 import { rememberReturnTo, takeReturnTo } from '../return-to';
 import { settleWithin } from '../settle-within';
 import { guestCartFlagNow } from './flag';
-import { mergeGuestCart, type GuestMergeResult } from './merge';
-import { readGuestCart } from './store';
+import { guestMergeRanHere, mergeGuestCart, type GuestMergeResult } from './merge';
+import { readGuestCart, subscribeGuestCart } from './store';
 
 /** Lời báo cho trang giỏ sau khi gộp: món nào không thêm được hay bị giảm số lượng. Sống trong tab, đọc một lần. */
 export const GUEST_MERGE_NOTE_KEY = 'tubu.guestCart.mergeNote';
@@ -57,29 +58,59 @@ export function takeGuestMergeNote(now: number = Date.now()): GuestMergeNote | n
 }
 
 /**
- * Khách đang Mua ngay hay thanh toán một phần giỏ rồi mới đăng nhập: thanh toán của tài khoản cũng chỉ tính phần đó, không tính cả món cũ. Không đọc
- * được giỏ thì thôi: khách thấy cả giỏ. Đọc được mà không còn món nào đã chọn thì ghi mảng rỗng: trang thanh toán mời về giỏ, không tính tiền món khác.
+ * Khách đang Mua ngay hay thanh toán một phần giỏ rồi mới đăng nhập: thanh toán của tài khoản cũng chỉ tính phần đó, không tính cả món cũ. Món đã chọn
+ * chưa sang giỏ tài khoản hay không đọc được giỏ thì để nguyên lựa chọn: trang thanh toán tự đối chiếu nó với giỏ. Đọc được mà không còn món nào đã
+ * chọn thì ghi mảng rỗng: trang thanh toán mời về giỏ, không tính tiền món khác.
  */
-async function carrySelection(): Promise<void> {
+async function carrySelection(qc: QueryClient): Promise<void> {
   const picked = recallGuestSelection();
-  clearGuestSelection();
-  if (!picked) return;
+  if (!picked) return clearGuestSelection();
+  if (picked.length === 0) return rememberCheckoutSelection([]);
+  if (waitingToMerge(picked)) return;
   const cart = await getCart().catch(() => null);
-  if (cart || picked.length === 0) rememberCheckoutSelection((cart?.items ?? []).filter((it) => picked.includes(it.variationId)).map((it) => it.id));
+  // Trong lúc chờ, khách có thể đã chọn lại ở giỏ tài khoản (lựa chọn cũ bị xoá): không ghi đè.
+  if (!cart || JSON.stringify(recallGuestSelection()) !== JSON.stringify(picked)) return;
+  // Giỏ trong bộ đệm có thể được nạp trước khi gộp: trang thanh toán phải mở ra với đúng giỏ vừa đối chiếu.
+  qc.setQueryData(cartKey(), cart);
+  rememberCheckoutSelection(cart.items.filter((it) => picked.includes(it.variationId)).map((it) => it.id));
 }
 
-/** Tab còn giữ lựa chọn của khách mà việc đăng nhập và gộp giỏ đã xong ở tab khác: `runGuestMerge` không chạy ở tab này nên tự chuyển lựa chọn. */
-export async function carrySelectionFromOtherTab(): Promise<void> {
-  if (readGuestCart().length === 0) await settleWithin(carrySelection(), GUEST_MERGE_WAIT_MS);
+const waitingToMerge = (picked: readonly string[]) => readGuestCart().some((l) => picked.includes(l.variationId));
+
+/** Xong khi mọi món đã chọn rời giỏ khách, tức đã sang giỏ tài khoản hoặc bị từ chối hẳn. */
+function pickedLinesMerged(picked: readonly string[]): Promise<void> {
+  return new Promise((resolve) => {
+    let stop: () => void = () => undefined;
+    const check = () => {
+      if (waitingToMerge(picked)) return;
+      stop();
+      resolve();
+    };
+    stop = subscribeGuestCart(check);
+    check();
+  });
+}
+
+/**
+ * Tab còn giữ lựa chọn của khách mà việc đăng nhập và gộp giỏ chạy ở tab khác: `runGuestMerge` không chạy ở tab này nên tự chuyển lựa chọn, sau khi tab
+ * kia gộp xong các món đã chọn. Quá hạn thì đi tiếp, lựa chọn còn nguyên cho trang thanh toán.
+ */
+export async function carrySelectionFromOtherTab(qc: QueryClient): Promise<void> {
+  const picked = recallGuestSelection();
+  if (!picked || (guestMergeRanHere() && waitingToMerge(picked))) return;
+  await settleWithin(pickedLinesMerged(picked).then(() => carrySelection(qc)),GUEST_MERGE_WAIT_MS);
 }
 
 /** Gộp giỏ khách vào giỏ tài khoản (phiên đã đăng nhập), ghi lời báo cho trang giỏ và tải lại giỏ. Dùng chung cho callback và trang giỏ. */
 export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null> {
+  // Khách đã chọn lại lúc chưa đăng nhập thì lựa chọn cũ của tài khoản hết nghĩa. Xoá trước khi gộp: xoá sau thì mất món khách vừa chọn ở trang giỏ trong lúc chờ.
+  if (recallGuestSelection() !== undefined) clearAccountSelection();
   return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then(async (r) => {
     if (r) {
       saveNote(r, Date.now());
-      await carrySelection();
+      // Tải lại giỏ trước: trang thanh toán có thể đã mở (gộp quá hạn) và đang chờ món đã chọn hiện ra.
       void qc.invalidateQueries({ queryKey: ['cart'] });
+      await carrySelection(qc);
     }
     return r;
   });

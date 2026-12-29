@@ -56,6 +56,7 @@ import { LoginSkeleton } from './login-skeleton';
 import { ServerLoginConfigProvider, type LoginConfig } from './server-login-config';
 import CallbackPage from './callback/page';
 import GooglePage from './google/page';
+import { LEFT_CLICK_TTL_MS } from './use-left-login';
 
 let mounted: Rendered[] = [];
 const mount = (ui: Parameters<typeof render>[0]) => {
@@ -1328,6 +1329,68 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/thanh-toan?can-dang-nhap=1'));
     expect(recallCheckoutSelection()).toEqual(['ci-2']);
     expect(mocks.replace).toHaveBeenCalledTimes(1);
+  });
+
+  const clickLink = (href: string) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.addEventListener('click', (e) => e.preventDefault());
+    document.body.append(a);
+    a.click();
+    a.remove();
+  };
+  it.each([
+    ['trang đã đổi', () => window.history.pushState(null, '', '/san-pham')],
+    ['trang mới còn đang tải', () => clickLink('/san-pham')],
+  ])('khách bấm sang trang khác trong lúc chờ chuyển lựa chọn (%s): không kéo về thanh toán', async (_name, goAway) => {
+    rememberGuestSelection(['v2']);
+    let answer: (v: unknown) => void = () => {};
+    mocks.apiFetch.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mocks.auth.status = 'authenticated';
+    mocks.search = new URLSearchParams({ returnTo: '/thanh-toan?can-dang-nhap=1' });
+    mount(<LoginPage />);
+    await vi.waitFor(() => expect(mocks.apiFetch).toHaveBeenCalled());
+    goAway();
+    answer({ items: [{ id: 'ci-2', variationId: 'v2', quantity: 1 }] });
+    await vi.waitFor(() => expect(recallCheckoutSelection()).toEqual(['ci-2']));
+    await flush(4);
+    window.history.replaceState(null, '', '/');
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sang trang khác: ở lại trang đó', '/san-pham', 0],
+    ['Thử lại (trang đăng nhập): vẫn đưa về thanh toán', '/dang-nhap', 1],
+  ])('trang nhận mã, khách bấm trong lúc đang gộp giỏ, %s', async (_name, href, times) => {
+    attempt({ to: '/thanh-toan?can-dang-nhap=1' });
+    let finish: () => void = () => {};
+    mocks.auth.handleCallback.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    mocks.search = new URLSearchParams({ code: 'abc', state: 's1' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(mocks.auth.handleCallback).toHaveBeenCalled();
+    clickLink(href);
+    finish();
+    await flush(4);
+    expect(mocks.replace).toHaveBeenCalledTimes(times);
+    expect(sessionStorage.getItem('tubu_return_to')).toBeNull();
+  });
+
+  it.each([
+    ['vừa bấm: ở lại trang đó', 0, 0],
+    ['bấm đã lâu mà trang kia không mở được: đăng nhập xong vẫn đi tiếp', LEFT_CLICK_TTL_MS + 1, 1],
+  ])('trang nhận mã Google, khách bấm sang trang khác, %s', async (_name, waited, times) => {
+    let finish: () => void = () => {};
+    mocks.auth.completeGoogleLogin.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    mocks.search = new URLSearchParams({ code: 'gcode', state: 'gstate' });
+    mount(<GooglePage />);
+    await flush();
+    clickLink('/san-pham');
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + waited);
+    finish();
+    await flush(4);
+    expect(mocks.replace).toHaveBeenCalledTimes(times);
   });
 
   it('không có lượt dở: không báo gì', async () => {
