@@ -123,7 +123,7 @@ describe('CartNudges (web): lời mời trang Refill + gợi ý giao định k�
     expect(link.getAttribute('href')).toBe(REFILL_LANDING_PATH.web);
     expect(link.textContent).toContain('Đã có chai sẵn? Xem gói Refill tiết kiệm tới 34%');
     expect(link.tagName).toBe('A');
-    expect(state.edu).toHaveBeenLastCalledWith({ enabled: true, pairs: [] }, ['nuoc-rua-chen-500ml'], swap);
+    expect(state.edu).toHaveBeenLastCalledWith({ enabled: true, pairs: [] }, ['nuoc-rua-chen-500ml'], swap, false);
   });
 
   it('giỏ khách (không account): không hỏi gợi ý định kỳ; cờ Refill tắt thì không hỏi trang Refill và không vẽ gì', async () => {

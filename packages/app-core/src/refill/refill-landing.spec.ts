@@ -162,14 +162,15 @@ describe('refillCartEducation (liên kết ở Giỏ cho khách mua chai lần �
   const soapPct = refillLandingRows(dto)[1]!.view.comparison!.savedPct;
   const smallPct = refillLandingRows(dto)[0]!.view.comparison!.savedPct;
 
-  it('giỏ có chai đã ghép cặp: câu nêu mức rẻ hơn cao nhất của các chai khớp', () => {
-    expect(refillCartEducation(dto, [SOAP.slug])).toEqual({ pct: soapPct, text: `Đã có chai sẵn? Xem gói Refill tiết kiệm tới ${soapPct}%` });
-    expect(refillCartEducation(dto, [SOAP.slug, SMALL.slug, 'khac'])?.pct).toBe(Math.max(soapPct, smallPct));
+  it('giỏ có chai đã ghép cặp: câu nêu mức cao nhất của cả trang, không riêng chai khớp', () => {
+    const top = Math.max(soapPct, smallPct);
+    expect(refillCartEducation(dto, [SOAP.slug])).toEqual({ pct: top, text: `Đã có chai sẵn? Xem gói Refill tiết kiệm tới ${top}%` });
+    expect(refillCartEducation(dto, [SOAP.slug, SMALL.slug, 'khac'])?.pct).toBe(top);
   });
 
   it('chai đang có lối đổi một chạm (khách mua lại) không tính; gói đã trong giỏ cũng không mời', () => {
     expect(refillCartEducation(dto, [SMALL.slug], new Set([SMALL.slug]))).toBeNull();
-    expect(refillCartEducation(dto, [SMALL.slug, SOAP.slug], new Set([SMALL.slug]))?.pct).toBe(soapPct);
+    expect(refillCartEducation(dto, [SMALL.slug, SOAP.slug], new Set([SMALL.slug]))?.pct).toBe(Math.max(soapPct, smallPct));
     expect(refillCartEducation(dto, [SOAP.slug, SOAP_REFILL.slug])).toBeNull();
   });
 
