@@ -282,7 +282,7 @@ describe('runGuestMerge', () => {
     addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
     oldAccountPick();
     sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: ['v1'] }));
-    m.getCart.mockResolvedValueOnce({ items: [] }).mockRejectedValue(new NetworkError());
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockRejectedValue(new Error('mất mạng'));
     await runGuestMerge(clientWith(null));
     expect(accountPick()).toBeNull();
   });

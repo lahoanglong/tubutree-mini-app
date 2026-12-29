@@ -215,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Máy đang mất mạng. Bạn kiểm tra kết nối rồi bấm lại nhé.');
     }
     offlineWarned.current = false;
-    if (!saveZaloAttempt({ state: req.state, verifier: req.verifier, to: peekReturnTo(), link, ...(link === null ? { picked: recallGuestSelection() ?? null } : {}) })) {
+    if (!saveZaloAttempt({ state: req.state, verifier: req.verifier, to: peekReturnTo(), link, ...(link === null ? { picked: recallGuestSelection() } : {}) })) {
       throw new Error('Trình duyệt đang chặn lưu dữ liệu nên chưa đăng nhập bằng Zalo được. Bạn chọn cách đăng nhập khác nhé.');
     }
     zaloOpenedAt.current = Date.now();
