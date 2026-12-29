@@ -161,6 +161,19 @@ const SIZES = [
 ];
 
 test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
+  test('thanh đáy 320px: HTML mới tới hai mục đầu thì chúng đã đứng đúng chỗ', async ({ page, api }, info) => {
+    test.skip(info.project.name !== 'Web Customer', 'tự đặt khổ, chỉ chạy ở một project');
+    await page.setViewportSize({ width: 320, height: 640 });
+    setup(api, [], false);
+    await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Thanh điều hướng dưới' });
+    await expect(nav).toBeVisible({ timeout: 20_000 });
+    const firstTwo = () => nav.locator(':scope > a').evaluateAll((els) => els.slice(0, 2).map((e) => [e.getBoundingClientRect().x, e.getBoundingClientRect().width]));
+    const full = await firstTwo();
+    await nav.evaluate((el) => [...el.children].slice(2).forEach((c) => c.remove()));
+    expect(await firstTwo()).toEqual(full);
+  });
+
   for (const size of SIZES) {
     test(`CLS cờ tắt và cờ bật, ${size.width}px`, async ({ page, api }, info) => {
       test.skip(info.project.name !== 'Web Customer', 'tự đặt khổ từng ca, chỉ chạy ở một project');
@@ -169,9 +182,16 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
       await page.addInitScript(() => {
         type Rect = { x: number; y: number; width: number; height: number };
         type Shift = { hadRecentInput: boolean; value: number; startTime: number; sources: { node: Node | null; previousRect: Rect; currentRect: Rect }[] };
-        const w = window as unknown as { __cls: number; __shifts: string[] };
-        w.__cls = 0;
-        w.__shifts = [];
+        // Chrome vẽ cả khi HTML mới tới một phần, mục tới sau đẩy mục đã vẽ: ngẫu nhiên theo mạng, cờ không đổi được vì dòng nhắc do JS vẽ sau đó.
+        // Chỉ đếm từ khi HTML đã đọc xong và vẽ hai khung; ca dưới kiểm dòng nhắc hiện sau mốc này.
+        const w = window as unknown as { __entries: { at: number; value: number; lines: string[] }[]; __parsedAt?: number; __rowAt?: number };
+        w.__entries = [];
+        document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => requestAnimationFrame(() => (w.__parsedAt = performance.now()))));
+        new MutationObserver((_, self) => {
+          if (!document.querySelector('[data-testid="guest-cart-reminder"]')) return;
+          w.__rowAt = performance.now();
+          self.disconnect();
+        }).observe(document, { childList: true, subtree: true });
         const rect = (r: Rect) => `${r.x},${r.y} ${r.width}x${r.height}`;
         const name = (n: Node | null) => {
           const el = n instanceof Element ? n : n?.parentElement;
@@ -180,8 +200,11 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
         new PerformanceObserver((list) => {
           for (const e of list.getEntries() as unknown as Shift[]) {
             if (e.hadRecentInput) continue;
-            w.__cls += e.value;
-            for (const s of e.sources) w.__shifts.push(`${Math.round(e.startTime)}ms ${e.value.toFixed(4)} ${name(s.node)}: ${rect(s.previousRect)} -> ${rect(s.currentRect)}`);
+            w.__entries.push({
+              at: e.startTime,
+              value: e.value,
+              lines: e.sources.map((s) => `${Math.round(e.startTime)}ms ${e.value.toFixed(4)} ${name(s.node)}: ${rect(s.previousRect)} -> ${rect(s.currentRect)}`),
+            });
           }
         }).observe({ type: 'layout-shift', buffered: true });
       });
@@ -195,8 +218,14 @@ test.describe('Dòng nhắc giỏ không xê dịch bố cục', () => {
         const strip = page.locator('[data-home-block="welcome"]');
         const box = (await strip.boundingBox())!;
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        const shifts = await page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts.join('\n'));
-        return { cls: await page.evaluate(() => (window as unknown as { __cls: number }).__cls), height: box.height, overflow, shifts };
+        const seen = await page.evaluate(() => {
+          const w = window as unknown as { __entries: { at: number; value: number; lines: string[] }[]; __parsedAt?: number; __rowAt?: number };
+          const from = w.__parsedAt!;
+          const counted = w.__entries.filter((e) => e.at >= from);
+          return { parsedAt: from, rowAt: w.__rowAt, cls: counted.reduce((s, e) => s + e.value, 0), shifts: `HTML xong ${Math.round(from)}ms\n${w.__entries.flatMap((e) => e.lines).join('\n')}` };
+        });
+        if (flagOn) expect(seen.rowAt).toBeGreaterThan(seen.parsedAt);
+        return { cls: seen.cls, height: box.height, overflow, shifts: seen.shifts };
       };
       const off = await measure(false);
       const on = await measure(true);
