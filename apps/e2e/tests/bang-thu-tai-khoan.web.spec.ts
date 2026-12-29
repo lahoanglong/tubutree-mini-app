@@ -111,6 +111,8 @@ test('bảng thử dòng 31: mã quá ngắn thì báo rõ lý do, mã đúng d�
 test('bảng thử dòng 35: hộp nhiều món đang tắt thì khách đã đăng nhập vẫn có lối sang món đặt định kỳ', async ({ page, api }) => {
   await signedIn(page, api);
   api.get('/config/public', { ...publicConfig(), subscriptionBoxEnabled: false });
+  // callsTo chỉ đếm đường đã khai: thiếu dòng này thì câu đếm bằng 0 ở cuối ca luôn đúng.
+  api.get('/me/subscriptions/boxes', []);
 
   await page.goto('/hop-dinh-ky');
   await expect(page.getByText('Hộp nhiều món chưa mở. Bạn vẫn đặt định kỳ được từng món.')).toBeVisible({ timeout: 15_000 });

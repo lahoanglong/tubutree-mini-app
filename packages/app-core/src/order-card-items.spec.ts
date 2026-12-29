@@ -58,6 +58,13 @@ describe('orderCardItems', () => {
     expect(orderCardItems([item('Khăn tre', '[object Object]')]).lines[0]).toEqual({ name: 'Khăn tre', note: '', quantity: 1 });
   });
 
+  it.each([
+    ['Tinh dầu sả', 'tinh dầu SẢ'],
+    ['Quà tặng sự kiện: Hoa ly trắng', 'Hoa ly trắng'],
+  ])('phân loại trùng tên món "%s" khi khác chữ hoa hoặc ở dòng quà: tên hiện một lần', (full, label) => {
+    expect(orderCardItems([item(full, label)]).lines[0]).toEqual({ name: full, note: '', quantity: 1 });
+  });
+
   it('đơn không có dòng nào', () => {
     expect(orderCardItems([])).toEqual({ lines: [], more: null });
   });

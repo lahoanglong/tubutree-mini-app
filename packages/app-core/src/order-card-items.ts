@@ -33,9 +33,9 @@ function splitSize(text: string): [string, string] {
 
 function toLine(item: { productName: string; variationName?: string | null; quantity: number }): OrderCardLine {
   const product = item.productName.trim();
-  const label = variationLabel(item.variationName);
+  const label = variationLabel(item.variationName, 1, product);
   const { quantity } = item;
-  if (!label || label === product) {
+  if (!label) {
     const [name, note] = splitSize(product);
     return { name, note, quantity };
   }
