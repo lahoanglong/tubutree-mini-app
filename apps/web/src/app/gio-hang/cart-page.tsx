@@ -1124,6 +1124,7 @@ export default function CartPage() {
     currentCode: cart?.couponCode,
     subtotal: selectedSubtotal,
     productIds: couponProductIds(pricingLines),
+    freeShipReached: !!freeship?.reached,
     preview:
       pricingLines.length === 0
         ? undefined
@@ -1769,6 +1770,7 @@ type VoucherHintOpts = {
   productIds?: string[] | undefined;
   preview?: CouponPreviewParams | undefined;
   previewKey: string;
+  freeShipReached?: boolean;
 };
 
 /**

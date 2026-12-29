@@ -448,7 +448,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     const phone = page.getByTestId('guest-lookup-phone');
     await phone.fill('0987654321');
     await page.getByTestId('guest-lookup-submit').click();
-    await expect(page.getByTestId('guest-lookup-error')).toHaveText('Không tìm thấy đơn khớp mã và số điện thoại này. Bạn kiểm tra lại nhé.', { timeout: 15_000 });
+    await expect(page.getByTestId('guest-lookup-error')).toHaveText('Không tra được bằng mã và số này. Bạn kiểm tra lại nhé.', { timeout: 15_000 });
     expect(page.url()).toContain('/don?ma=');
 
     await phone.fill('+84 912 345 678');
