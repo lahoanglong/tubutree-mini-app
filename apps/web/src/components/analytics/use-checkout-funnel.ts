@@ -30,6 +30,8 @@ const rank = (s: CheckoutLastStep) => (s === 'started' ? -1 : CHECKOUT_STEPS.ind
 /**
  * Phễu của màn thanh toán web: `checkout_started` một lần cho báo giá thành công đầu tiên (như Mini App), `checkout_step` cho từng bước,
  * `checkout_abandoned` tối đa một lần khi rời màn (đổi trang hoặc đóng tab) mà chưa đặt được đơn. Chưa có `checkout_started` thì không có gì để bỏ dở.
+ * `guest`: khách vãng lai phải điền xong địa chỉ mới có báo giá, phần lớn rời trước đó, nên bước và bỏ dở tính từ lúc màn có hàng. `checkout_started`
+ * vẫn chờ báo giá vì phễu theo khu đọc nó là "địa chỉ giao hợp lệ". Màn khách tự gửi Meta Pixel.
  */
 export function useCheckoutFunnel({
   quoteReady,
@@ -38,7 +40,9 @@ export function useCheckoutFunnel({
   lines = [],
   value,
   zones,
+  guest = false,
 }: {
+  guest?: boolean;
   quoteReady: boolean;
   itemCount: number;
   addressId: string | null;
@@ -62,18 +66,22 @@ export function useCheckoutFunnel({
     (s: CheckoutStep, paymentMethod?: string) => {
       const st = f.current;
       if (st.ordered) return;
-      if (!st.started) st.pending.push({ step: s, ...(paymentMethod ? { paymentMethod } : {}) });
+      if (!st.started && !guest) st.pending.push({ step: s, ...(paymentMethod ? { paymentMethod } : {}) });
       else emit(s, paymentMethod);
     },
-    [emit],
+    [emit, guest],
   );
+
+  // Ref giữ nguyên khi giỏ khách vơi đi sau đó: đã mở màn có hàng thì rời đi vẫn là bỏ dở.
+  const openedAsGuest = useRef(false);
+  if (guest && itemCount > 0) openedAsGuest.current = true;
 
   useEffect(() => {
     const st = f.current;
     if (!quoteReady || st.started) return;
     st.started = true;
     trackPurchase('checkout_started', { entry: takeCheckoutEntry(), itemCount: Math.min(500, Math.max(0, itemCount)), ...(zones ? { zones } : {}) });
-    trackMeta('InitiateCheckout', meta.current.lines, meta.current.value);
+    if (!guest) trackMeta('InitiateCheckout', meta.current.lines, meta.current.value);
     // Địa chỉ mặc định được chọn sẵn trước khi có báo giá: đó là lần "có địa chỉ cho đơn" đầu tiên, trừ khi khách đã tự lưu địa chỉ mới (nằm trong `pending`).
     if (addressId && !st.pending.some((p) => p.step === 'address_saved')) emit('address_saved');
     for (const p of st.pending.splice(0)) emit(p.step, p.paymentMethod);
@@ -86,7 +94,7 @@ export function useCheckoutFunnel({
     const st = f.current;
     st.mounted = true;
     const abandon = () => {
-      if (!st.started || st.ordered || st.abandoned) return;
+      if (!(st.started || openedAsGuest.current) || st.ordered || st.abandoned) return;
       st.abandoned = true;
       trackPurchase('checkout_abandoned', { lastStep: st.lastStep });
     };
@@ -103,8 +111,8 @@ export function useCheckoutFunnel({
 
   const ordered = useCallback((paid?: number) => {
     f.current.ordered = true;
-    trackMeta('Purchase', meta.current.lines, paid ?? meta.current.value);
-  }, []);
+    if (!guest) trackMeta('Purchase', meta.current.lines, paid ?? meta.current.value);
+  }, [guest]);
 
   return { step, ordered };
 }

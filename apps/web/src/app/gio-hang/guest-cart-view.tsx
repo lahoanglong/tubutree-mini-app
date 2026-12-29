@@ -188,8 +188,16 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
     if (!hydrated || viewed.current || !all.settled) return;
     viewed.current = true;
     trackPurchase('cart_viewed', { itemCount: Math.min(500, lines.length), subtotalBucket: subtotalBucket(all.subtotal) });
-    if (lines.length > 0) trackPurchase('login_wall_shown', { from: '/gio-hang' });
   }, [hydrated, all.settled, all.subtotal, lines.length]);
+
+  // Giỏ chỉ là tường đăng nhập khi nút chính bắt đăng nhập. Đặt hàng không đăng nhập bật thì phải chờ báo giá nói `loginRequired`.
+  const loginWall = lines.length > 0 && !cfg.isPending && !canOrderAsGuest;
+  const walled = useRef(false);
+  useEffect(() => {
+    if (!hydrated || walled.current || !loginWall || !all.settled) return;
+    walled.current = true;
+    trackPurchase('login_wall_shown', { from: '/gio-hang' });
+  }, [hydrated, loginWall, all.settled]);
 
   const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
   const shapeNow: FreeshipShape = view.hasMerchant && freeshipBase <= 0 ? 'none' : freeshipBase >= cfg.freeshipThreshold ? 'reached' : 'short';
