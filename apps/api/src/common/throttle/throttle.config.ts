@@ -192,8 +192,11 @@ export function throttlerRootModule(): DynamicModule {
  * Đổi JWT_ACCESS_SECRET thì bộ đếm chung về 0 một lần, chấp nhận được.
  */
 export const sharedThrottleKey: ThrottlerGenerateKeyFunction = (context, tracker, name) =>
+  sharedKeyOf(`${context.getClass().name}-${context.getHandler().name}`, tracker, name);
+
+const sharedKeyOf = (scope: string, tracker: string, name: string) =>
   `${SHARED_THROTTLE_KEY_PREFIX}${createHmac('sha256', `tubu-throttle:${process.env.JWT_ACCESS_SECRET ?? ''}`)
-    .update(`${context.getClass().name}-${context.getHandler().name}-${name}-${tracker}`)
+    .update(`${scope}-${name}-${tracker}`)
     .digest('hex')}`;
 
 /**
@@ -235,14 +238,16 @@ export interface LookupSecondaryThrottle {
  * Route công khai tra theo hai thứ khách gõ (mã đơn + SĐT): trần theo mã để nhiều IP không chia nhau dò một mã, trần theo SĐT để người biết SĐT
  * không dò cạn mã (mã đơn chỉ có 10^5 giá trị mỗi ngày) dù đổi IP, cộng trần theo IP để một máy không quét nhiều mã.
  * Cả ba trần đếm chung mọi tiến trình API (`sharedThrottleKey`) và không được miễn bằng `x-throttle-bypass` (D4).
+ * `scope`: các route cùng nhận đúng hai thứ đó phải ghi cùng một tên để đếm chung một bộ, không thì mỗi route thêm một lượt dò mới.
  */
-export function LookupThrottle(identify: AuthIdentity, identityLimit: number, ipLimit: number, secondary: LookupSecondaryThrottle) {
+export function LookupThrottle(identify: AuthIdentity, identityLimit: number, ipLimit: number, secondary: LookupSecondaryThrottle, scope?: string) {
+  const generateKey: ThrottlerGenerateKeyFunction = scope ? (_context, tracker, name) => sharedKeyOf(scope, tracker, name) : sharedThrottleKey;
   return applyDecorators(
     SetMetadata(NO_BYPASS, true),
-    identityThrottle('lookup', identify, identityLimit, ipLimit, sharedThrottleKey),
+    identityThrottle('lookup', identify, identityLimit, ipLimit, generateKey),
     SetMetadata(LOOKUP_PHONE_THROTTLE, true),
     Throttle({
-      lookupPhone: { ttl: secondary.ttlMs, limit: secondary.limit, getTracker: hashedTracker('lookup-phone', secondary.identify), generateKey: sharedThrottleKey },
+      lookupPhone: { ttl: secondary.ttlMs, limit: secondary.limit, getTracker: hashedTracker('lookup-phone', secondary.identify), generateKey },
     }),
   );
 }

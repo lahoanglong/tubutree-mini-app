@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { MEAL_KIT_FREESHIP_FALLBACK, type MealKit, type MealKitPeople } from '@tubutree/shared-types';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { freeShipThreshold } from '../../pricing/pricing.service';
@@ -23,10 +23,10 @@ export class MealKitService {
     @Optional() private readonly config?: SystemConfigService,
   ) {}
 
-  /** Thực đơn cho `people` người. Cờ thực đơn hoặc khu Thực phẩm tắt thì 404: app coi mọi lỗi là "không có khối". */
+  /** Thực đơn cho `people` người. Cờ thực đơn hoặc khu Thực phẩm tắt thì danh sách rỗng, như lúc không ghép được bữa nào: app không hiện khối. */
   async kits(people: MealKitPeople): Promise<MealKit[]> {
     if (!this.config || (await this.config.get<unknown>(MEAL_KIT_ENABLED_KEY, false)) !== true || (await this.config.get<unknown>(ZONE_FOOD_ENABLED_KEY, false)) !== true) {
-      throw new NotFoundException('Chưa có thực đơn gợi ý lúc này.');
+      return [];
     }
     const threshold = await freeShipThreshold(this.config, null).catch(() => MEAL_KIT_FREESHIP_FALLBACK);
     return planMealKits(people, await this.candidates(), threshold);

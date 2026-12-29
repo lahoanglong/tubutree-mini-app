@@ -5,7 +5,9 @@ import { formatVndText } from '../../../common/format-vnd';
 export const WEB_GUEST_CHECKOUT_ENABLED_KEY = 'web.guest_checkout_enabled';
 /** "Đặt lại đơn này" ở /don: giá đã mua để giỏ báo đổi giá, địa chỉ cho đúng máy đã đặt. Mặc định tắt, chưa có dòng seed. */
 export const WEB_GUEST_REORDER_ENABLED_KEY = 'web.guest_reorder_enabled';
-export const GUEST_COD_MAX_KEY = 'checkout.guest_cod_max';
+/** Khách tự huỷ đơn ở /don bằng mã đơn và SĐT. Mặc định tắt, chưa có dòng seed. */
+export const WEB_GUEST_ORDER_CANCEL_ENABLED_KEY = 'web.guest_order_cancel_enabled';
+export const GUEST_COD_MAX_KEY ='checkout.guest_cod_max';
 export const GUEST_DAILY_IP_CAP_KEY = 'checkout.guest_daily_ip_cap';
 export const GUEST_BLOCKED_PHONES_KEY = 'checkout.guest_blocked_phones';
 

@@ -4,16 +4,15 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { GUEST_LOOKUP_LIMIT, GUEST_ORDER_CLAIMED } from '@tubutree/shared-types';
 import { parseVnContactPhone, parseVnPhoneInput } from '@tubutree/app-core/phone-input';
 import { GuestField } from '@/components/checkout/guest-field';
 import { PageHeader } from '@/components/ui/page-header';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { ApiError } from '@/lib/client-api';
-import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { guestLookupOrder } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
+import { isClaimed, lookupErrorText } from '@/lib/guest-checkout/lookup-error';
 import { GUEST_ORDER_CODE_RE } from '@/lib/guest-checkout/support';
 import { orderDetailHref } from '@/lib/order-view';
 import { loginHref } from '@/lib/return-to';
@@ -25,18 +24,6 @@ const CODE_MAX = 40;
 export function normalizeOrderCode(raw: string): string {
   return raw.replace(/\s+/g, '').replace(/^#+/, '').toUpperCase();
 }
-
-function lookupErrorText(error: unknown): string {
-  if (error instanceof ApiError && error.status === 404) return guestCopy('lookupNotFound');
-  if (error instanceof ApiError && error.status === 429) {
-    // Câu của máy chủ ghi đúng số phút còn phải chờ (trần mã/IP 1 phút, trần SĐT 15 phút); không có mã thì câu cố định.
-    return error.code === GUEST_LOOKUP_LIMIT && error.message ? error.message : guestCopy('lookupTooMany');
-  }
-  return actionErrorText(error);
-}
-
-/** Mã + SĐT khớp nhưng đơn đã về một tài khoản Zalo: máy chủ không trả bản xem, khách đăng nhập để xem trong Đơn của tôi. */
-const isClaimed = (error: unknown): boolean => error instanceof ApiError && error.status === 403 && error.code === GUEST_ORDER_CLAIMED;
 
 /** Không tìm thấy hay chạm trần tra cứu: khách kẹt lại ở đây, nên có lối nhắn Zalo cho Tubu kèm mã vừa gõ (không kèm SĐT). */
 const needsSupport = (error: unknown): boolean => error instanceof ApiError && (error.status === 404 || error.status === 429);

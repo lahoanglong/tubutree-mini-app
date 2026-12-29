@@ -9,6 +9,7 @@ import { GuestCheckoutService } from './guest-checkout.service';
 import {
   GUEST_DEVICE_RE,
   GUEST_MOBILE_RE,
+  GuestCancelDto,
   GuestLookupDto,
   GuestPlaceOrderDto,
   GuestQuoteDto,
@@ -38,6 +39,9 @@ export function lookupPhoneThrottleId(req: Request): string | undefined {
   const phone = normalizeLookupPhone((req.body as { phone?: unknown } | undefined)?.phone);
   return typeof phone === 'string' && GUEST_MOBILE_RE.test(phone) ? phone : undefined;
 }
+
+const LOOKUP_PHONE = { identify: lookupPhoneThrottleId, limit: GUEST_LOOKUP_PHONE_LIMIT, ttlMs: GUEST_LOOKUP_PHONE_TTL_MS };
+const LOOKUP_SCOPE = 'guest-order-lookup';
 
 /**
  * Lượt bấm Đặt hàng mỗi IP mỗi phút, tính cả lượt hết hàng hay đổi giá. Nhiều khách chung một IP nên để ở mức cao nhất rate-limit-scan cho phép.
@@ -131,17 +135,24 @@ export class GuestCheckoutController {
 
   /** Khách mất đường dẫn theo dõi (đổi máy, xoá dữ liệu trình duyệt): tra bằng mã đơn + SĐT đặt hàng, sai thì cùng một 404. */
   @Public()
-  @LookupThrottle(lookupThrottleId, GUEST_LOOKUP_CODE_LIMIT, GUEST_LOOKUP_IP_LIMIT, {
-    identify: lookupPhoneThrottleId,
-    limit: GUEST_LOOKUP_PHONE_LIMIT,
-    ttlMs: GUEST_LOOKUP_PHONE_TTL_MS,
-  })
+  @LookupThrottle(lookupThrottleId, GUEST_LOOKUP_CODE_LIMIT, GUEST_LOOKUP_IP_LIMIT, LOOKUP_PHONE, LOOKUP_SCOPE)
   @ThrottleRefusalMessage({ code: GUEST_LOOKUP_LIMIT, message: guestLookupLimitMessage })
   @Header('Cache-Control', 'no-store')
   @Post('lookup')
   @HttpCode(HttpStatus.OK)
   lookup(@Body() dto: GuestLookupDto) {
     return this.guest.lookup(dto);
+  }
+
+  /** Khách tự huỷ đơn chưa đóng gói, chưa trả tiền bằng mã đơn + SĐT (cờ web.guest_order_cancel_enabled): sai thì cùng một 404 và cùng bộ đếm với tra cứu. */
+  @Public()
+  @LookupThrottle(lookupThrottleId, GUEST_LOOKUP_CODE_LIMIT, GUEST_LOOKUP_IP_LIMIT, LOOKUP_PHONE, LOOKUP_SCOPE)
+  @ThrottleRefusalMessage({ code: GUEST_LOOKUP_LIMIT, message: guestLookupLimitMessage })
+  @Header('Cache-Control', 'no-store')
+  @Post('cancel')
+  @HttpCode(HttpStatus.OK)
+  cancel(@Body() dto: GuestCancelDto) {
+    return this.guest.cancel(dto);
   }
 
   /** Cần phiên Zalo: đưa đơn vãng lai của trình duyệt (deviceId) về tài khoản đang đăng nhập. */

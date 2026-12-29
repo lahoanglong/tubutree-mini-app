@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { UsersService, normalizeVnContactPhone } from './users.service';
+import { CONTACT_PHONE_TAKEN_MESSAGE, UsersService, normalizeVnContactPhone } from './users.service';
 import { eligibilityOf } from '../waste-exchange/core/waste-access.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
@@ -892,6 +892,23 @@ describe('UsersService.setContactPhone (W171 native web recycle)', () => {
     const { svc, updateMany } = buildContactPrisma({ grant: { id: 'grant-1' } });
     await expect(svc.setContactPhone('u1', '0912345678')).rejects.toBeInstanceOf(ConflictException);
     expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('vướng lời mời quyền hay vướng tài khoản khác: cùng một câu trả lời, nói đủ hai khả năng và lối nhắn Tubu Tree, không lộ lời mời', async () => {
+    const refusal = async (blocker: Parameters<typeof buildContactPrisma>[0]) =>
+      ((await buildContactPrisma(blocker).svc.setContactPhone('u1', '0912345678').catch((e: unknown) => e)) as ConflictException).getResponse() as { message: string };
+    const byGrant = await refusal({ grant: { id: 'grant-1' } });
+    expect(byGrant).toEqual(await refusal({ owner: { id: 'u-other' } }));
+    expect(byGrant.message).toBe(CONTACT_PHONE_TAKEN_MESSAGE);
+    expect(byGrant.message).toContain('hoặc cần Tubu Tree xác nhận');
+    expect(byGrant.message).toContain('nhắn Zalo Tubu Tree');
+    expect(byGrant.message).not.toMatch(/quyền|lời mời|nhân viên|nhân sự|quản trị|0912/i);
+  });
+
+  it('vướng lời mời quyền vẫn tính vào lượt dò số: sau 3 lần thì 429', async () => {
+    const { svc } = buildContactPrisma({ grant: { id: 'grant-1' } });
+    for (let i = 0; i < 3; i++) await expect(svc.setContactPhone('u1', `091234567${i}`)).rejects.toBeInstanceOf(ConflictException);
+    await expect(svc.setContactPhone('u1', '0912345679')).rejects.toMatchObject({ status: 429 });
   });
 
   it('đua song song vấp P2002 unique → chuyển sạch sang 409 ConflictException', async () => {

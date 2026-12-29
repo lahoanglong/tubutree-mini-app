@@ -292,6 +292,7 @@ const EXPECTED: Record<string, Access> = {
   'PUT /admin/orders/:id/staff-note': [CSKH],
   'PUT /admin/orders/:id/status': [CSKH, KHO],
   'GET /admin/orders/:id/status-history': [CSKH, KHO, KE_TOAN],
+  'GET /admin/orders/:id/zalo-messages': [CSKH, KHO, KE_TOAN],
   'GET /admin/orders/export': [KE_TOAN],
   'POST /admin/orders/bulk-status': [CSKH, KHO],
   'GET /admin/orders/pick-list': [KHO],

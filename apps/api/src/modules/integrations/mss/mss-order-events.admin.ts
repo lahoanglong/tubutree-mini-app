@@ -45,7 +45,7 @@ export interface MssOrderEventsOpsCard {
 }
 
 /** SĐT trong thân đã lưu, chỉ để che hiển thị; thân hỏng thì không hiện gì. */
-function maskedRecipient(body: string): string | null {
+export function maskedRecipient(body: string): string | null {
   try {
     const phone = (JSON.parse(body) as { recipient?: { phone?: unknown } }).recipient?.phone;
     return typeof phone === 'string' ? maskPhoneOrNull(phone) : null;

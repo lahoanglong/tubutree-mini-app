@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { flush, render, type Rendered } from '@/test-utils/dom';
+import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { ApiError } from '@/lib/client-api';
 
 const KEY = 'A'.repeat(43);
@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   track: vi.fn(),
   claim: vi.fn(),
   switchCod: vi.fn(),
+  cancel: vi.fn(),
   reorder: vi.fn(),
   push: vi.fn(),
   cartOn: true,
@@ -24,6 +25,7 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   claimGuestOrdersRequest: (...a: unknown[]) => m.claim(...a),
   guestSwitchToCod: (...a: unknown[]) => m.switchCod(...a),
   guestReorder: (...a: unknown[]) => m.reorder(...a),
+  guestCancelOrder: (...a: unknown[]) => m.cancel(...a),
   guestReviewOrderItem: vi.fn(),
 }));
 vi.mock('@/lib/guest-cart/flag', () => ({ useGuestCartFlag: () => ({ enabled: m.cartOn, pending: false }) }));
@@ -70,6 +72,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   m.switchCod.mockReset().mockResolvedValue({ code: 'TB777', status: 'CONFIRMED', paymentMethod: 'COD' });
+  m.cancel.mockReset();
   m.reorder.mockReset();
   m.push.mockReset();
   m.cartOn = true;
@@ -313,6 +316,96 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect(m.claim).toHaveBeenCalledWith('w_abcdefghijklmnopqrstuvwxyz012345');
     expect(r.container.querySelector('[data-testid="guest-order-claimed"]')?.textContent).toContain('Đơn đã về tài khoản của bạn.');
     expect(localStorage.getItem('tubu.guestCheckout.claimPending')).toBeNull();
+  });
+});
+
+describe('/don/[code] khách chưa đăng nhập tự huỷ đơn', () => {
+  const CANCELLABLE = { ...ORDER, cancellable: true };
+  const cta = (r: Rendered) => r.container.querySelector<HTMLButtonElement>('[data-testid="guest-cancel"]');
+  const sheet = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+  const submit = () => sheet()!.querySelector<HTMLButtonElement>('[data-testid="guest-cancel-submit"]')!;
+  const fill = (phone: string, reason: string) => {
+    typeInto(sheet()!.querySelector('[data-testid="guest-cancel-phone"]'), phone);
+    click(sheet()!.querySelector(`input[value="${reason}"]`));
+  };
+
+  it('máy chủ không cho huỷ (cờ tắt, đã đóng gói, đã trả tiền): không có nút, vẫn còn lối nhắn Tubu', async () => {
+    const r = await mount();
+    expect(cta(r)).toBeNull();
+    expect(r.container.querySelector('[data-testid="guest-return-cancel"]')).not.toBeNull();
+  });
+
+  it('nhập đúng SĐT và chọn lý do: gửi mã, SĐT đã chuẩn hoá và lý do; đơn thành Đã huỷ, nút biến mất, báo đã huỷ', async () => {
+    m.track.mockResolvedValue(CANCELLABLE);
+    m.cancel.mockResolvedValue({ ...ORDER, status: 'CANCELLED' });
+    const r = await mount();
+    click(cta(r));
+    fill('091 234 5678', 'WRONG_ORDER');
+    await act(async () => {
+      submit().click();
+      submit().click();
+    });
+    await flush(8);
+    expect(m.cancel).toHaveBeenCalledTimes(1);
+    expect(m.cancel).toHaveBeenCalledWith({ orderCode: 'TB777', phone: '0912345678', cancelReasonCode: 'WRONG_ORDER' });
+    expect(sheet()).toBeNull();
+    expect(cta(r)).toBeNull();
+    expect(r.container.querySelector('#guest-order-status')!.textContent).toBe('Đã huỷ');
+    expect(r.container.querySelector('[data-testid="guest-cancel-done"]')!.textContent).toContain('Đã huỷ đơn');
+  });
+
+  it('đơn tách: hộp huỷ nói rõ chỉ huỷ đơn này khi còn đơn khác cùng lần đặt; các đơn kia đã huỷ thì không nói', async () => {
+    const noteWith = async (status: string) => {
+      m.track.mockResolvedValue({ ...CANCELLABLE, siblings: [{ code: 'TB778', status, total: 90_000 }] });
+      const r = await mount();
+      click(cta(r));
+      const note = sheet()!.textContent;
+      r.unmount();
+      return note;
+    };
+    expect(await noteWith('CONFIRMED')).toContain('Chỉ huỷ đơn TB777. Các đơn khác cùng lần đặt vẫn giao.');
+    expect(await noteWith('CANCELLED')).not.toContain('Chỉ huỷ đơn');
+  });
+
+  it('thiếu SĐT hay thiếu lý do: báo tại ô, không gọi máy chủ', async () => {
+    m.track.mockResolvedValue(CANCELLABLE);
+    const r = await mount();
+    click(cta(r));
+    await act(async () => submit().click());
+    expect(m.cancel).not.toHaveBeenCalled();
+    expect(sheet()!.textContent).toContain('Số di động gồm 10 số');
+    expect(sheet()!.textContent).toContain('Bạn chọn lý do huỷ');
+  });
+
+  it('SĐT không khớp (404): hộp còn mở, báo bằng đúng câu của trang tra cứu', async () => {
+    m.track.mockResolvedValue(CANCELLABLE);
+    m.cancel.mockRejectedValue(new ApiError('Not Found', 404));
+    const r = await mount();
+    click(cta(r));
+    fill('0912345679', 'CHANGED_MIND');
+    await act(async () => submit().click());
+    await flush(8);
+    expect(sheet()!.querySelector('[role="alert"]')!.textContent).toContain('Không tìm thấy đơn khớp mã và số điện thoại này');
+  });
+
+  it('kho vừa đóng gói (400): tải lại đơn, nút mất mà lời của máy chủ vẫn còn', async () => {
+    m.track.mockResolvedValueOnce(CANCELLABLE).mockResolvedValue({ ...ORDER, status: 'PACKED' });
+    m.cancel.mockRejectedValue(new ApiError('Đơn đã đóng gói hoặc đang giao nên bạn chưa tự huỷ được.', 400));
+    const r = await mount();
+    click(cta(r));
+    fill('0912345678', 'CHANGED_MIND');
+    await act(async () => submit().click());
+    await flush(8);
+    expect(sheet()).toBeNull();
+    expect(cta(r)).toBeNull();
+    expect(r.container.querySelector('[data-testid="guest-cancel-error"]')!.textContent).toContain('Đơn đã đóng gói');
+  });
+
+  it('đơn chờ chuyển khoản: nhắc đừng huỷ nếu vừa chuyển tiền', async () => {
+    m.track.mockResolvedValue({ ...CANCELLABLE, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' });
+    const r = await mount();
+    click(cta(r));
+    expect(sheet()!.textContent).toContain('vừa chuyển khoản');
   });
 });
 

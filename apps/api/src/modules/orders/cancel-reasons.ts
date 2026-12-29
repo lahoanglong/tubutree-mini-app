@@ -46,6 +46,12 @@ export const CUSTOMER_CANCEL_NOTE_PREFIX = 'Khách huỷ: ';
 export const customerReasonCode = (code: string | undefined): CancelReasonCode | null =>
   code && Object.hasOwn(CANCEL_REASONS, code) ? (code as CancelReasonCode) : null;
 
+/** Câu lý do đứng đầu phần sau của tin "đã huỷ" khách nhận; chỉ nhãn có sẵn, không lấy chữ khách tự gõ. "Lý do khác" không nói thêm gì nên bỏ. */
+export function cancelReasonSentence(code: string | undefined): string {
+  const known = customerReasonCode(code);
+  return known && known !== 'OTHER' ? ` Lý do: ${CANCEL_REASONS[known]}.` : '';
+}
+
 /** Ghi chú gắn vào dòng lịch sử huỷ đơn; không có mã thì null (app bản cũ không gửi lý do). */
 export function cancelReasonNote(code: string | undefined, text: string | undefined): string | null {
   const known = customerReasonCode(code);

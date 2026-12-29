@@ -1,7 +1,7 @@
 import { MEAL_KIT_LIMIT, MEAL_KIT_MAX_TOTAL, MEAL_KIT_MIN_TOTAL, type MealKit, type MealKitLine, type MealKitPeople } from '@tubutree/shared-types';
 
 /**
- * Cờ riêng của thực đơn 1 chạm: tắt (mặc định) thì `GET /meal-kits` trả 404 và hai app không hiện khối. Khoá nằm ở file không import service
+ * Cờ riêng của thực đơn 1 chạm: tắt (mặc định) thì `GET /meal-kits` trả danh sách rỗng và hai app không hiện khối. Khoá nằm ở file không import service
  * để `public-config.ts` đọc được mà không kéo theo CatalogService.
  */
 export const MEAL_KIT_ENABLED_KEY = 'commerce.meal_kit_enabled';

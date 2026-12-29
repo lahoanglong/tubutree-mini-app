@@ -12,7 +12,7 @@ import type { Tone } from '@/lib/recycling';
 const QUERY_KEY = ['admin-mss-order-events'];
 const SHOWN_ROWS = 10;
 
-const EVENT_LABEL: Record<string, string> = {
+export const MSS_EVENT_LABEL: Record<string, string> = {
   'order.created': 'Đặt đơn',
   'order.payment_confirmed': 'Đã thanh toán',
   'order.shipping': 'Đang giao',
@@ -165,7 +165,7 @@ function EventRow({ row }: { row: MssOrderEventRow }) {
     <li className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <div className="min-w-0">
         <div className="break-all font-medium text-stone-800">
-          {row.orderCode} <span className="font-normal text-stone-600">· {EVENT_LABEL[row.eventType] ?? row.eventType}</span>
+          {row.orderCode} <span className="font-normal text-stone-600">· {MSS_EVENT_LABEL[row.eventType] ?? row.eventType}</span>
           {row.recipientRole === 'recipient' && (
             <>
               {' '}
