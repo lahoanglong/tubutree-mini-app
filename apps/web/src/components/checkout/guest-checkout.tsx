@@ -44,7 +44,10 @@ import { loginHref } from '@/lib/return-to';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { useGuestCartProducts } from '@/lib/guest-cart/products';
 import { trackReminderOrder } from '@/lib/guest-cart/reminder';
-import { clearGuestCart } from '@/lib/guest-cart/store';
+import { clearGuestCart, removeGuestLine } from '@/lib/guest-cart/store';
+import { clearGuestSelection, recallGuestSelection, reconcileSelection } from '@/lib/checkout-selection';
+import { groupByFulfiller } from '@/lib/shipments';
+import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { guestCartView } from '@/lib/guest-cart/view';
 import { useOnFlashEnd } from '@/lib/use-flash-expiry';
@@ -120,7 +123,13 @@ function estimateOf(q: GuestCartQuote): { fee: number; total: number } | null {
  */
 export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null }) {
   const router = useRouter();
-  const lines = useGuestCartLines();
+  const cartLines = useGuestCartLines();
+  // Đọc một lần lúc mở trang: đặt xong thì lựa chọn bị xoá, đọc lại mỗi lượt vẽ sẽ biến đơn đang chờ chuyển trang thành cả giỏ.
+  const [picked] = useState(() => recallGuestSelection());
+  const lines = useMemo(() => {
+    const ids = reconcileSelection(picked, cartLines.map((l) => l.variationId));
+    return ids ? cartLines.filter((l) => ids.includes(l.variationId)) : cartLines;
+  }, [picked, cartLines]);
   const slugs = useMemo(() => [...new Set(lines.map((l) => l.slug))], [lines]);
   const products = useGuestCartProducts(slugs);
   const { flash } = useRunningFlash();
@@ -397,7 +406,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       }
       keyRing.current.reset();
       trackingKeys.current.clear();
-      clearGuestCart();
+      if (lines.length < cartLines.length) for (const l of vars.body.lines) removeGuestLine(l.variationId);
+      else clearGuestCart();
+      clearGuestSelection();
       trackReminderOrder();
       const bank = res.paymentMethod === 'BANK_TRANSFER';
       const href = bank ? guestBankHref(res.code, key) : guestTrackHref(res.code, key);
@@ -590,20 +601,31 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }
 
   // Giỏ khách trống (đặt xong rồi Back, hoặc vào thẳng link): như khách đã đăng nhập (page.tsx cartEmpty), báo giỏ trống thay vì dựng biểu mẫu 0đ có nút Đặt hàng.
-  if (lines.length === 0) {
+  if (cartLines.length === 0) {
     return <EmptyState art="basket" heading={CART_EMPTY.heading} body={CART_EMPTY.body} ctaLabel={CART_EMPTY.cta} onCta={() => router.replace('/san-pham')} />;
   }
 
-  if (lines.length > 0 && view.settled && buyable.length === 0) {
+  if (view.settled && buyable.length === 0) {
     return (
       <div className="py-16 text-center">
         <p className="text-[color:var(--color-text-secondary)]">{fillCopy('checkout.selectionLostBody')}</p>
-        <Link href="/gio-hang" className={`mt-4 inline-block ${ui.btnPrimary}`}>
+        <Link href="/gio-hang" onClick={clearGuestSelection} className={`mt-4 inline-block ${ui.btnPrimary}`}>
           {fillCopy('checkout.lineToCart')}
         </Link>
       </div>
     );
   }
+
+  // Mỗi nơi giao thành một đơn riêng: nói trước khi khách bấm Đặt hàng, cả khi báo giá chưa về.
+  const splitNote = parcelSummary(groupByFulfiller(items).length);
+  const partNote = lines.length < cartLines.length && (
+    <p className="mt-2 text-caption text-[color:var(--color-text-secondary)]">
+      Đang thanh toán {lines.length}/{cartLines.length} sản phẩm trong giỏ.{' '}
+      <Link href="/gio-hang" className="font-semibold text-[color:var(--color-text-brand)] underline">
+        Đổi lựa chọn
+      </Link>
+    </p>
+  );
 
   const placeButton = (className: string) => loginRequired ? (
     <Link href={LOGIN_REQUIRED_RETURN} data-testid="guest-login-to-order" className={className}>
@@ -629,7 +651,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           <div data-testid="guest-top-items" className={`${BAND} lg:hidden`}>
             {quote || view.settled ? (
               <>
-                <MobileItems lead items={items} shipments={null} splitNote={null} fix={NO_LINE_FIX} />
+                <MobileItems lead items={items} shipments={null} splitNote={splitNote} fix={NO_LINE_FIX} />
+                {partNote}
                 <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-2">
                   <Row label="Tạm tính" value={formatVnd(subtotal)} />
                 </div>
@@ -815,6 +838,12 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           <h2 className={`hidden md:block ${ui.sectionTitle}`}>Đơn hàng</h2>
           <div className="max-lg:hidden">
             <DesktopLines items={items} shipments={null} fix={NO_LINE_FIX} />
+            {partNote}
+            {splitNote && (
+              <p data-testid="guest-parcel-summary" className="mt-2 text-caption text-[color:var(--color-text-secondary)]">
+                {splitNote}
+              </p>
+            )}
           </div>
           <div className="border-[var(--color-border-subtle)] lg:mt-3 lg:border-t lg:pt-2">
             <Row ds="checkout-summary-row" label="Tạm tính" value={formatVnd(subtotal)} />

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { rememberGuestSelection } from '@/lib/checkout-selection';
 import { guestCartOn } from '@/lib/guest-cart/flag';
 import { addGuestLine, buyNowGuestLine, GUEST_CART_MAX_LINES, readGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
@@ -55,7 +56,8 @@ export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; 
         return;
       }
       clearPendingAdd();
-    }
+      rememberGuestSelection(pending.buyNow ? [pending.variationId] : null);
+    } else if (returnTo === '/gio-hang') rememberGuestSelection(null);
     // Món chờ quá hạn trong lúc trang mở: về trang món thay vì mở thanh toán thiếu món.
     const ready = readGuestCart().some((l) => slug === null || l.slug === slug);
     router.replace(ready ? '/thanh-toan' : (returnTo ?? '/gio-hang'));

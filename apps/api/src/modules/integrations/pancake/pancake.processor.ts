@@ -58,7 +58,17 @@ import {
 } from '../../external-points/external-order.config';
 import { ingestAndApply } from '../../external-points/external-order.sync';
 import { LoyaltyService } from '../../loyalty/loyalty.service';
-import { pancakeMoneyMismatch, pancakeMoneyMismatchText, pancakeMoneySettled, pancakeStatusSkipsTotalCheck, pancakeTotalCheckEnabled, unreadableTotalFields } from './pancake-total';
+import {
+  firstMoneyAlert,
+  pancakeCodLeft,
+  pancakeMoneyMismatch,
+  pancakeMoneyMismatchReason,
+  pancakeMoneySettled,
+  pancakeStatusSkipsTotalCheck,
+  pancakeTotalCheckEnabled,
+  unreadableTotalFields,
+} from './pancake-total';
+import { pancakePartDue } from './pancake-order-body';
 import { OrderStatusService, InvalidOrderTransitionError, type SetStatusOutcome } from '../../orders/order-status.service';
 import { CancelAfterHandoverError, isPrepaidMethod, UnpaidPrepaidTransitionError } from '../../orders/order-transition';
 import { recordCumulativeLatePayment, recordCumulativeOverpayment } from '../../orders/refund-queue';
@@ -164,8 +174,6 @@ export class PancakeProcessor extends WorkerHost {
   private readonly alerts: GomdonAlertService;
   /** Chống spam best-effort trong 1 process (khởi động lại / nhiều instance có thể báo lại 1 lần). */
   private readonly waybillConflictAlerted = new Set<string>();
-  /** Lệch tiền đã báo mà không ghi được vào ô "Cần xử lý" (ô giữ việc khác): webhook gửi lại cùng số thì không báo lặp. */
-  private readonly moneyAlerted = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -364,35 +372,35 @@ export class PancakeProcessor extends WorkerHost {
     if (!(await pancakeTotalCheckEnabled(this.systemConfig))) return;
 
     this.warnUnreadableMoney(order, unreadableTotalFields(data), data);
-    const expected = { total: order.total, shippingFee: order.shippingFee, cod: order.pancakePaymentSynced ? 0 : order.total };
-    const mismatch = pancakeMoneyMismatch(data, expected, 'over');
+    // Đơn trả trước chưa báo được sang Pancake thì số phải thu chưa chốt: job thanh toán đang lo, không trừ phần đã chuyển và không ghi số vào lời nhắc.
+    const dueKnown = order.pancakePaymentSynced || !isPrepaidMethod(order.paymentMethod);
+    const compare = (total: number) => {
+      const expected = { total, shippingFee: order.shippingFee, cod: order.pancakePaymentSynced ? 0 : total };
+      const left = dueKnown ? { ...expected, cod: pancakeCodLeft(data, expected.cod) } : expected;
+      return { expected, left, mismatch: pancakeMoneyMismatch(data, left, 'over') };
+    };
     // Phần kiểm tiền sau khi khách sửa địa chỉ luôn đứng sau và không phải việc của job khác: xét lý do đầu ngoài phần đó.
     const head = attentionHeadIgnoringMoneyCheck(order.pancakeAttention);
     const own = head?.startsWith(ATTENTION_TOTAL_MISMATCH) ?? false;
+    // Khớp cả đơn thì khỏi đọc dòng hàng.
+    if (!own && !compare(order.total).mismatch) return;
+    // Đơn có dòng do đối tác tự giao chỉ gửi phần dòng kho Tubu lên Pancake: so với đúng phần đó.
+    const part = await this.pancakePart(order);
+    if (part === null) return;
+    const { expected, left, mismatch } = compare(part);
     if (!mismatch) {
       if (own && pancakeMoneySettled(data, expected)) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
       return;
     }
-    // Đơn có dòng do đối tác tự giao chỉ gửi phần dòng kho Tubu lên Pancake nên tổng Pancake thấp hơn là đúng thiết kế.
-    if (await this.hasNonPancakeLines(order.id)) return;
 
-    // Đơn trả trước chưa báo được sang Pancake thì số phải thu chưa chốt (job thanh toán đang lo): không ghi số vào lời nhắc.
-    const due = { ...expected, cod: order.pancakePaymentSynced || !isPrepaidMethod(order.paymentMethod) ? expected.cod : null };
-    const reason =
-      `${ATTENTION_TOTAL_MISMATCH}: ${pancakeMoneyMismatchText(mismatch, due)} Có thể đơn đã bị sửa trên Pancake (món, giảm giá hoặc phí ship). ` +
-      'Tubu KHÔNG tự sửa đơn, hoàn tiền/hoa hồng/đối soát vẫn tính theo số của Tubu. Cách xử lý: huỷ đơn rồi đặt lại, hoặc ' +
-      'trả đơn Pancake về đúng nội dung đơn Tubu.';
+    const reason = pancakeMoneyMismatchReason(mismatch, { ...left, cod: dueKnown ? left.cod : null }, order.pancakeOrderId);
     // Hàng đợi chỉ có một ô lý do: đang chờ việc khác (khách chuyển thiếu, huỷ chưa tới Pancake…) thì không ghi đè, nhưng thu sai tiền vẫn phải
     // tới tay nhân viên qua báo động. Việc chặn ghi đè thật nằm trong điều kiện updateMany vì job khác có thể ghi chen sau lúc đọc đơn.
     if (head && !own) {
-      const key = `${order.id}|${reason}`;
-      if (this.moneyAlerted.has(key)) return;
-      if (this.moneyAlerted.size >= WAYBILL_CONFLICT_MEMORY) this.moneyAlerted.clear();
-      this.moneyAlerted.add(key);
-      await this.alerts.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
+      if (firstMoneyAlert(this.alerts, order.id, reason)) await this.alerts.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
       return;
     }
-    await this.flagAttention(order, reason, ATTENTION_TOTAL_MISMATCH);
+    if (await this.flagAttention(order, reason, ATTENTION_TOTAL_MISMATCH)) firstMoneyAlert(this.alerts, order.id, reason);
   }
 
   private async dropUnknownExternal(pancakeOrderId: string): Promise<void> {
@@ -428,19 +436,23 @@ export class PancakeProcessor extends WorkerHost {
     }
   }
 
-  private async hasNonPancakeLines(orderId: string): Promise<boolean> {
-    const items = await this.prisma.orderItem.findMany({ where: { orderId }, select: { variationId: true } });
+  /** Tiền phần đơn kho Tubu giao qua Pancake (cả đơn khi mọi dòng đều qua Pancake); null khi không dựng lại được. */
+  private async pancakePart(order: Pick<Order, 'id' | 'discount' | 'shippingFee' | 'total'>): Promise<number | null> {
+    const items = await this.prisma.orderItem.findMany({ where: { orderId: order.id }, select: { variationId: true, unitPrice: true, quantity: true } });
     const ids = items.map((i) => i.variationId);
-    if (ids.length === 0) return false;
+    if (ids.length === 0) return order.total;
     const variations = await this.prisma.variation.findMany({
       where: { id: { in: ids } },
       select: { id: true, pancakeId: true, product: { select: { fulfilment: true } } },
     });
     const byId = new Map(variations.map((v) => [v.id, v]));
-    return ids.some((id) => {
-      const v = byId.get(id);
-      return !v || !isPancakeFulfilledLine({ pancakeId: v.pancakeId, fulfilment: v.product?.fulfilment ?? null });
+    if (ids.some((id) => !byId.has(id))) return null;
+    const lines = items.filter((i) => {
+      const v = byId.get(i.variationId)!;
+      return isPancakeFulfilledLine({ pancakeId: v.pancakeId, fulfilment: v.product?.fulfilment ?? null });
     });
+    // Không dòng nào qua Pancake mà vẫn có đơn trên đó: mã hàng đã đổi sau khi đẩy, không dựng lại được phần đã gửi.
+    return lines.length === 0 ? null : pancakePartDue({ ...order, items }, lines).amountDue;
   }
 
   /**

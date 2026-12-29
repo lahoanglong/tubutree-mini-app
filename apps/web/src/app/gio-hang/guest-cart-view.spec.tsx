@@ -382,7 +382,10 @@ describe('GuestCartView — dòng giỏ khách (khuôn Mini)', () => {
       expect(held(c)).not.toBeNull();
       expect(held(c)!.getAttribute('aria-hidden')).toBe('true');
       expect(held(c)!.textContent).toBe('');
-      expect(held(c)!.nextElementSibling).toBe(list(c));
+      // Hàng "Chọn tất cả" đã có từ lúc chờ cấu hình nên không chen vào sau; danh sách món nằm ngay dưới hàng đó.
+      const pickAll = held(c)!.nextElementSibling!;
+      expect(pickAll.querySelector('input[aria-label="Chọn tất cả sản phẩm"]')).not.toBeNull();
+      expect(pickAll.nextElementSibling!.firstElementChild).toBe(list(c));
       expect(held(c)!.querySelector('.tubu-freeship-track')).not.toBeNull();
       expect(held(c)!.querySelector('[data-testid="freeship-addons-pending"]')).not.toBeNull();
     });

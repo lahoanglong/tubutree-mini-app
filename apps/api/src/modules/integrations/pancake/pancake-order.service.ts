@@ -81,10 +81,12 @@ import {
   writePancakeAttention,
 } from './pancake-attention';
 import {
+  firstMoneyAlert,
   hasPancakeMoney,
+  pancakeCodLeft,
   pancakeDueText,
   pancakeMoneyMismatch,
-  pancakeMoneyMismatchText,
+  pancakeMoneyMismatchReason,
   pancakeMoneySettled,
   pancakeTotalCheckEnabled,
   type PancakeMoneyExpected,
@@ -607,42 +609,50 @@ export class PancakeOrderService {
   ): Promise<void> {
     try {
       if (!(await pancakeTotalCheckEnabled(this.systemConfig))) return;
+      // null = Pancake trả 404. Đơn vừa tạo có thể chưa tra được ngay nên cũng đọc lại như khi lỗi.
       let found: PancakeOrderDTO | null | undefined = opts.read;
       let readError: unknown = null;
-      for (let attempt = 1; found === undefined && attempt <= MONEY_READ_ATTEMPTS; attempt += 1) {
+      for (let attempt = 1; !found && attempt <= MONEY_READ_ATTEMPTS; attempt += 1) {
         try {
           found = (await this.client.getOrder(pancakeOrderId)) ?? null;
         } catch (err) {
           readError = err;
-          if (attempt < MONEY_READ_ATTEMPTS) await new Promise((r) => setTimeout(r, MONEY_READ_RETRY_MS));
         }
+        if (!found && attempt < MONEY_READ_ATTEMPTS) await new Promise((r) => setTimeout(r, MONEY_READ_RETRY_MS));
       }
-      const readable = [found, opts.fallback].map((o) => (o ?? {}) as Record<string, unknown>).find(hasPancakeMoney);
+      const missing = found === null;
+      // Đơn không còn trên Pancake thì số tiền trong phản hồi lệnh tạo không nói lên gì.
+      const readable = missing ? undefined : [found, opts.fallback].map((o) => (o ?? {}) as Record<string, unknown>).find(hasPancakeMoney);
       // Đơn trả trước chưa nhận tiền: khách trả xong thì phải thu 0đ, nên lúc này chưa có số phải thu để ghi.
       const awaitingPayment = isPrepaidMethod(order.paymentMethod) && expected.cod !== 0;
-      const dueCod = opts.dueKnown === false || awaitingPayment ? null : expected.cod;
+      const dueUnknown = opts.dueKnown === false || awaitingPayment;
+      const dueCod = dueUnknown || expected.cod === null ? null : pancakeCodLeft(readable ?? {}, expected.cod);
       let reason: string;
       if (readable) {
-        const mismatch = pancakeMoneyMismatch(readable, expected, opts.codRule ?? 'exact');
+        const mismatch = pancakeMoneyMismatch(readable, dueUnknown ? expected : { ...expected, cod: dueCod }, opts.codRule ?? 'exact');
         if (!mismatch) {
           if (pancakeMoneySettled(readable, expected)) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
           return;
         }
-        reason = `${ATTENTION_TOTAL_MISMATCH}: ${pancakeMoneyMismatchText(mismatch, { ...expected, cod: dueCod })} Sửa tay giảm giá và COD trên đơn Pancake #${pancakeOrderId} cho đúng số của Tubu trước khi giao.`;
-      } else if (found === undefined && !awaitingPayment) {
+        reason = pancakeMoneyMismatchReason(mismatch, { ...expected, cod: dueCod }, pancakeOrderId);
+      } else if (!found && !awaitingPayment) {
         const lead = dueCod === null ? '' : `${pancakeDueText(dueCod)}, `;
-        reason = `${ATTENTION_TOTAL_MISMATCH} hoặc chưa kiểm được: ${lead}không đọc lại được đơn. Mở đơn Pancake #${pancakeOrderId} so số tiền trước khi giao (${pancakeErrorText(readError)}).`;
+        reason = missing
+          ? `${ATTENTION_TOTAL_MISMATCH} hoặc chưa kiểm được: ${lead}không tìm thấy đơn #${pancakeOrderId} trên Pancake. Tìm đơn theo mã ${order.code} trên Pancake, so số tiền trước khi giao.`
+          : `${ATTENTION_TOTAL_MISMATCH} hoặc chưa kiểm được: ${lead}không đọc lại được đơn. Mở đơn Pancake #${pancakeOrderId} so số tiền trước khi giao (${pancakeErrorText(readError)}).`;
       } else {
         // Đơn chờ chuyển khoản không ghi vào ô "Cần xử lý" chỉ vì đọc hỏng: ô có chữ thì đơn Giờ vàng quá hạn không tự huỷ, giữ suất và tồn.
         // Khách trả tiền hoặc đổi sang COD thì lần báo sang Pancake đó so lại.
-        this.logger.warn(`Đơn ${order.code}: chưa so được số phải thu với đơn Pancake #${pancakeOrderId}: ${readError ? pancakeErrorText(readError) : 'không có ô tiền nào'}`);
+        this.logger.warn(`Đơn ${order.code}: chưa so được số phải thu với đơn Pancake #${pancakeOrderId}: ${missing ? 'không tìm thấy đơn (404)' : readError ? pancakeErrorText(readError) : 'không có ô tiền nào'}`);
         return;
       }
       const now = await this.prisma.order.findUnique({ where: { id: order.id }, select: { status: true, pancakeOrderId: true, pancakeAttention: true } });
       if (!now || now.pancakeOrderId !== pancakeOrderId || now.status === 'CANCELLED' || now.status === 'RETURNED') return;
       if (now.pancakeAttention?.includes(reason)) return;
       // Ô chỉ giữ một lý do: đang chờ việc khác thì không đè, nhưng thu sai tiền vẫn phải tới tay nhân viên qua báo động.
-      await writePancakeAttention(this.prisma, order.id, reason, ATTENTION_TOTAL_MISMATCH, true);
+      const written = await writePancakeAttention(this.prisma, order.id, reason, ATTENTION_TOTAL_MISMATCH, true);
+      const first = this.alerts ? firstMoneyAlert(this.alerts, order.id, reason) : true;
+      if (!written && !first) return;
       this.logger.warn(`Đơn ${order.code} cần xử lý (Pancake): ${reason}`);
       await this.alerts?.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
     } catch (err) {

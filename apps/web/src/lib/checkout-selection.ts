@@ -8,20 +8,31 @@
  * `null` = cố ý thanh toán toàn giỏ (khác với `undefined` = chưa từng chọn).
  */
 const KEY = 'tubu_checkout_selection';
+/** Giỏ khách chưa đăng nhập: id là phân loại, không phải dòng giỏ của tài khoản, nên khoá riêng để hai giỏ không đọc nhầm lựa chọn của nhau. */
+const GUEST_KEY = 'tubu_guest_checkout_selection';
 
 export type RememberedSelection = string[] | null;
 
-export function rememberCheckoutSelection(itemIds: RememberedSelection): void {
+export const rememberCheckoutSelection = (itemIds: RememberedSelection): void => remember(KEY, itemIds);
+export const recallCheckoutSelection = (): RememberedSelection | undefined => recall(KEY);
+export const clearCheckoutSelection = (): void => clear(KEY);
+
+/** Các phân loại khách chưa đăng nhập chọn thanh toán (Mua ngay: đúng món vừa bấm); null = cả giỏ. */
+export const rememberGuestSelection = (variationIds: RememberedSelection): void => remember(GUEST_KEY, variationIds);
+export const recallGuestSelection = (): RememberedSelection | undefined => recall(GUEST_KEY);
+export const clearGuestSelection = (): void => clear(GUEST_KEY);
+
+function remember(key: string, itemIds: RememberedSelection): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ itemIds }));
+    sessionStorage.setItem(key, JSON.stringify({ itemIds }));
   } catch {
     /* chế độ riêng tư/hết dung lượng: mất trí nhớ chấp nhận được, không được làm hỏng thanh toán */
   }
 }
 
-export function recallCheckoutSelection(): RememberedSelection | undefined {
+function recall(key: string): RememberedSelection | undefined {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(key);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as { itemIds?: unknown };
     if (parsed.itemIds === null) return null;
@@ -34,9 +45,9 @@ export function recallCheckoutSelection(): RememberedSelection | undefined {
   }
 }
 
-export function clearCheckoutSelection(): void {
+function clear(key: string): void {
   try {
-    sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(key);
   } catch {
     /* bỏ qua */
   }

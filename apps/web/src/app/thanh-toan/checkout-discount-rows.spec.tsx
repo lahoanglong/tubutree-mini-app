@@ -30,6 +30,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 }));
 
 import CheckoutPage from './page';
+import { Row } from '@/components/checkout/checkout-lines';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -67,5 +68,13 @@ describe('/thanh-toan — dòng ưu đãi combo và hạng thành viên', () => 
     calls.extra = { pointsUsed: 25000, pointsDiscount: 25000, total: SUBTOTAL - 25000 + 30000 };
     const r = await mount();
     expect(r.container.textContent).toContain('Điểm Xanh (25.000)');
+  });
+
+  it('mã giảm giá dài không có chỗ ngắt: tên dòng được xuống dòng, số tiền không bị đẩy ra ngoài khung', () => {
+    const r = render(<Row label="Giảm giá (WELCOME-ABCDEFGHJKLMNPQRSTUVWXYZ23456789)" value="-30.000đ" green />);
+    mounted.push(r);
+    const label = r.container.querySelector('span')!;
+    expect(label.className).toMatch(/\bmin-w-0\b/);
+    expect(label.className).toContain('[overflow-wrap:anywhere]');
   });
 });

@@ -76,6 +76,26 @@ describe('/dang-nhap: lối mua không cần đăng nhập', () => {
     expect(mocks.replace.mock.calls).toEqual([['/thanh-toan']]);
   });
 
+  it('giỏ có món khác: món đang Mua ngay dở thì chỉ món đó đi thanh toán; món chỉ thêm giỏ thì thanh toán cả giỏ', async () => {
+    const picked = () => JSON.parse(sessionStorage.getItem('tubu_guest_checkout_selection') ?? 'null');
+    addGuestLine({ variationId: 'v1', slug: 'mon-cu', quantity: 1 });
+    rememberPendingAdd({ variationId: 'v2', quantity: 1, buyNow: true, slug: 'dau-goi', maxQty: 9 });
+    click(button(await open('/san-pham/dau-goi'))!);
+    expect(picked()).toEqual({ itemIds: ['v2'] });
+
+    rememberPendingAdd({ variationId: 'v3', quantity: 1, slug: 'dau-goi', maxQty: 9 });
+    click(button(await open('/san-pham/dau-goi'))!);
+    expect(picked()).toEqual({ itemIds: null });
+  });
+
+  it('tới từ thanh toán khi đang mua một phần giỏ: giữ nguyên phần đó', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'mon-cu', quantity: 1 });
+    addGuestLine({ variationId: 'v2', slug: 'dau-goi', quantity: 1 });
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: ['v2'] }));
+    click(button(await open('/thanh-toan'))!);
+    expect(JSON.parse(sessionStorage.getItem('tubu_guest_checkout_selection')!)).toEqual({ itemIds: ['v2'] });
+  });
+
   it('Mua ngay lần nữa món vừa mua ngay: thay số lượng của lần trước, không cộng đôi', async () => {
     addGuestLine({ variationId: 'v2', slug: 'dau-goi', quantity: 1 });
     buyNowGuestLine({ variationId: 'v2', slug: 'dau-goi', quantity: 2, maxQty: 9 });

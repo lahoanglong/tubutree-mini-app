@@ -170,6 +170,16 @@ describe('Mini App — chip Refill chung hàng chọn phân loại (W353, cờ c
     expect(screen.queryByTestId('pdp-refill-save-line')).toBeNull();
   });
 
+  it('chai một phân loại không đặt tên: chip ghi dung tích lấy từ tên món, không ghi "Mặc định"', async () => {
+    mocks.fetchProduct.mockResolvedValue(
+      product({ name: 'Xà phòng sả chanh 3,8L', variations: [{ id: 'v1', sku: 'S1', name: '', attributes: {}, retailPrice: 440_000, salePrice: null, stock: 5 }] }),
+    );
+    renderPdp();
+    await waitFor(() => refillChip());
+    expect(within(chipGroup()).getByRole('button', { name: /^3,8L/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(chipGroup()).queryByText('Mặc định')).toBeNull();
+  });
+
   it('chọn chip: giá là giá gói, dòng tiết kiệm theo cỡ ĐANG CHỌN (1L: 200.000đ), bỏ Số lượng, tồn chai và Mua ngay; nút thêm nói giá gói; bấm thêm đúng phân loại gói, số lượng 1', async () => {
     renderPdp();
     await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
