@@ -16,7 +16,7 @@ jobs:
       matrix:
         # Bản chỉ có test (5f10d2e2d1) và bản đang chạy (065f3b9315) đã đỏ đúng chỗ ở lượt 52406269315.
         ban:
-          - { id: sua, sha: c892573d3588e0b322baca81da580cce41ba99d2 }
+          - { id: do, sha: 201896b3c948fba18eb347569da568d3f5c50537 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,11 +42,11 @@ jobs:
       fail-fast: false
       matrix:
         ban:
-          - { id: sua, sha: c892573d3588e0b322baca81da580cce41ba99d2 }
+          - { id: do, sha: 201896b3c948fba18eb347569da568d3f5c50537 }
+          - { id: chay, sha: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
         app:
-          # Ảnh và các ca còn lại của đúng mã giao diện này đã chạy ở lượt 52411355134 và 52412787040.
-          - { id: webkit, scope: web, project: 'Web Customer', specs: 'signed-in-layout-webkit' }
-          - { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'w130-storefront-narrow' }
+          - { id: web, scope: web, project: 'Web Customer', specs: 'signed-in-layout.web -g "bôi đen"' }
+          - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'signed-in-layout -g "bôi đen"' }
     steps:
       - uses: actions/checkout@v4
         with:

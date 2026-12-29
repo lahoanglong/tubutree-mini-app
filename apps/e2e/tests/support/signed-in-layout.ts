@@ -97,6 +97,49 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
   return rows.filter((r) => r.cut).map((r) => r.text);
 }
 
+/** Kéo chuột và bấm đúp trên chữ mã phải chọn, chép được mã mà không kích "Dùng ngay"; bấm cuống phiếu ngay sau đó vẫn kích. */
+export async function expectCodeCopyable(page: Page): Promise<void> {
+  const ticket = page.locator('[data-redemption] [role="group"]').first();
+  const code = ticket.getByTestId('voucher-code');
+  await code.waitFor({ timeout: 60_000 });
+  await code.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const text = (await code.textContent())!.trim();
+  let used = 0;
+  let copied = '';
+  await page.exposeFunction('noteUse', () => { used += 1; });
+  await page.exposeFunction('noteCopy', (value: string) => { copied = value; });
+  await page.evaluate(() => {
+    const w = window as unknown as { noteUse: () => void; noteCopy: (value: string) => void };
+    document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-redemption] button')) w.noteUse(); }, true);
+    document.addEventListener('copy', () => w.noteCopy(String(getSelection())));
+  });
+  const selected = () => page.evaluate(() => String(getSelection()).trim());
+
+  const box = (await code.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 1, y, { steps: 4 });
+  await page.mouse.up();
+  expect(await selected(), 'kéo chuột qua mã').toBe(text);
+  await page.keyboard.press('ControlOrMeta+C');
+  await expect.poll(() => copied.trim(), { message: 'chữ đã chép' }).toBe(text);
+
+  await page.evaluate(() => getSelection()?.removeAllRanges());
+  await page.mouse.dblclick(box.x + box.width / 2, y);
+  // Bấm đúp chọn một từ, mã có dấu gạch ("FS-AN123") thì chỉ được một phần.
+  const word = await selected();
+  expect(word, 'bấm đúp trên mã').not.toBe('');
+  expect(text, 'bấm đúp trên mã').toContain(word);
+  expect(used, 'chọn mã không được kích Dùng ngay').toBe(0);
+
+  const card = (await ticket.boundingBox())!;
+  await page.mouse.click(card.x + card.width * 0.08, card.y + card.height / 2);
+  await expect.poll(() => used, { message: 'bấm cuống phiếu vẫn là Dùng ngay' }).toBe(1);
+}
+
 /** Bấm vào cuống, giữa thân và các mép của phiếu đều phải trúng nút "Dùng ngay". */
 export async function expectWholeTicketTappable(page: Page): Promise<void> {
   const ticket = page.locator('[data-redemption] [role="group"]').first();
