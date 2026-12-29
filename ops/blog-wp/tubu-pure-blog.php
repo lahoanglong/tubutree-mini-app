@@ -20,12 +20,22 @@ if (!defined('TUBU_PURE_BLOG') || !TUBU_PURE_BLOG) {
 
 const TUBU_PURE_BLOG_APEX = 'https://tubutree.com';
 
+/** Quản trị và màn Tuỳ biến phải thấy cấu hình thật: nếu lọc ở đó, bấm Đăng sẽ ghi bản đã lọc vào cơ sở dữ liệu. */
+function tubu_pure_blog_in_admin()
+{
+    return (function_exists('is_admin') && is_admin()) || (function_exists('is_customize_preview') && is_customize_preview());
+}
+
 /** Trang mua hàng cũ của WooCommerce -> đích cố định trên web mới (không chép đường dẫn hay query của request vào địa chỉ đích). */
 function tubu_pure_blog_target()
 {
     // Trang chủ WordPress (và bản trùng /home/) là kệ hàng. Trang chủ đang là danh sách bài thì giữ, chuyển sẽ vòng.
+    // Trang kết quả tìm kiếm có post_type=product cũng là is_shop(): phải ở lại blog.
+    if (function_exists('is_search') && is_search()) {
+        return null;
+    }
     if ((function_exists('is_front_page') && is_front_page() || function_exists('is_page') && is_page('home'))
-        && !(function_exists('is_home') && is_home())) {
+        && !(function_exists('is_home') && is_home()) && !(function_exists('current_user_can') && current_user_can('edit_pages'))) {
         return home_url('/blog/');
     }
     if (function_exists('is_cart') && is_cart()) {
@@ -60,14 +70,33 @@ add_filter('woocommerce_add_to_cart_validation', '__return_false', 99);
 // 2b) Bỏ giỏ và "Đăng nhập / Đăng ký" khỏi đầu trang Flatsome: gỡ phần tử chứ không chỉ che, để HTML không còn đường dẫn /cart/.
 foreach (['header_elements_left', 'header_elements_right', 'header_elements_top_left', 'header_elements_top_right', 'header_elements_bottom_left',
     'header_elements_bottom_center', 'header_elements_bottom_right', 'header_mobile_elements_left', 'header_mobile_elements_right',
-    'header_mobile_elements_top', 'header_mobile_elements_bottom', 'mobile_sidebar'] as $tubu_mod) {
+    'header_mobile_elements_top', 'header_mobile_elements_bottom', 'topbar_elements_left', 'topbar_elements_center', 'topbar_elements_right',
+    'mobile_sidebar'] as $tubu_mod) {
     add_filter('theme_mod_' . $tubu_mod, function ($elements) {
-        return is_array($elements) ? array_values(array_diff($elements, ['cart', 'account', 'wishlist'])) : $elements;
+        return is_array($elements) && !tubu_pure_blog_in_admin() ? array_values(array_diff($elements, ['cart', 'account', 'wishlist'])) : $elements;
     });
 }
+// Kiểu "lightbox" in cả khung đăng nhập ẩn (có link /my-account/) ở mọi trang.
+add_filter('theme_mod_account_login_style', function ($style) {
+    return tubu_pure_blog_in_admin() ? $style : 'link';
+});
+
+// Ô tìm kiếm của giao diện tìm sản phẩm: đổi sang tìm bài viết.
+add_filter('get_product_search_form', function () {
+    return get_search_form(false);
+}, 99);
+add_filter('request', function ($vars) {
+    if (isset($vars['s']) && !tubu_pure_blog_in_admin()) {
+        $vars['post_type'] = 'post';
+        unset($vars['product_cat']);
+    }
+    return $vars;
+});
 
 // 2c) Không in giá, nút mua, kệ hàng (kể cả shortcode nằm trong bài và trang), widget WooCommerce.
-add_filter('woocommerce_get_price_html', '__return_empty_string', 99);
+add_filter('woocommerce_get_price_html', function ($html) {
+    return tubu_pure_blog_in_admin() ? $html : '';
+}, 99);
 add_filter('woocommerce_loop_add_to_cart_link', '__return_empty_string', 99);
 add_filter('pre_do_shortcode_tag', function ($output, $tag) {
     $shop = '/^(ux_(\w+_)?products|ux_product_categories|products|product_page|product_category|(featured|sale|best_selling|recent|top_rated)_products|add_to_cart(_url)?)$/';

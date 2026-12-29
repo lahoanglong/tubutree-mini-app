@@ -31,11 +31,15 @@ function f($h, $v, ...$a) { global $HOOKS; foreach ($HOOKS[$h] ?? [] as $cb) { $
 
 /** `flags` là các conditional tag của WordPress trả true; `expr` là biểu thức PHP, kết quả in ra JSON. */
 function run(expr, { on = true, flags = [] } = {}) {
-  const tags = ['is_cart', 'is_checkout', 'is_account_page', 'is_shop', 'is_product', 'is_product_category', 'is_product_tag', 'is_front_page', 'is_home', 'is_page_home'];
+  const tags = ['is_cart', 'is_checkout', 'is_account_page', 'is_shop', 'is_product', 'is_product_category', 'is_product_tag', 'is_front_page', 'is_home',
+    'is_search', 'is_admin', 'is_customize_preview'];
   const stubs = tags
-    .filter((t) => t !== 'is_page_home')
     .map((t) => `function ${t}() { return ${flags.includes(t) ? 'true' : 'false'}; }`)
     .concat(`function is_page($s = '') { return $s === 'home' && ${flags.includes('is_page_home') ? 'true' : 'false'}; }`)
+    .concat(
+      `function current_user_can($c) { return ${flags.includes('can_edit_pages')}; }`,
+      `function get_search_form($echo = true) { return '<form>bài viết</form>'; }`,
+    )
     .join('\n');
   const code = `${STUBS}${stubs}\ndefine('TUBU_PURE_BLOG', ${on});\nrequire 'ops/blog-wp/tubu-pure-blog.php';\necho json_encode(${expr});`;
   const r = RUNNER(code);
@@ -77,6 +81,32 @@ test('mục menu trỏ tới trang mua hàng bị bỏ; bài viết, trang thư�
     'https://blog.tubutree.com/product-tag/b/', 'https://blog.tubutree.com/blog/', 'https://blog.tubutree.com/cau-chuyen-fuwa-3e/', 'https://www.lazada.vn/shop/tubu-tree', '#'];
   const items = urls.map((u) => `(object) ['url' => '${u}']`).join(',');
   assert.deepEqual(run(`array_map(function ($i) { return $i->url; }, f('wp_nav_menu_objects', [${items}]))`), urls.slice(5));
+});
+
+test('tìm kiếm ở lại blog và chỉ ra bài viết', { skip }, () => {
+  assert.equal(run('tubu_pure_blog_target()', { flags: ['is_search', 'is_shop'] }), null);
+  assert.deepEqual(run("f('request', ['s' => 'fuwa', 'post_type' => 'product', 'product_cat' => 'fuwa3e'])"), { s: 'fuwa', post_type: 'post' });
+  assert.deepEqual(run("f('request', ['name' => 'bai-viet'])"), { name: 'bai-viet' });
+  assert.deepEqual(run("f('request', ['s' => 'x', 'post_type' => 'product'])", { flags: ['is_admin'] }), { s: 'x', post_type: 'product' });
+  assert.equal(run("f('get_product_search_form', '<form>sản phẩm</form>')"), '<form>bài viết</form>');
+});
+
+test('khung đăng nhập bật lên không còn in ra', { skip }, () => {
+  assert.equal(run("f('theme_mod_account_login_style', 'lightbox')"), 'link');
+});
+
+test('thanh trên cùng cũng bỏ giỏ và tài khoản', { skip }, () => {
+  for (const mod of ['topbar_elements_left', 'topbar_elements_center', 'topbar_elements_right']) {
+    assert.deepEqual(run(`f('theme_mod_${mod}', ['html', 'cart'])`), ['html'], mod);
+  }
+});
+
+test('quản trị không bị đổi: tuỳ biến giao diện, giá, xem trang chủ', { skip }, () => {
+  for (const flag of ['is_admin', 'is_customize_preview']) {
+    assert.deepEqual(run("f('theme_mod_header_elements_right', ['cart'])", { flags: [flag] }), ['cart'], flag);
+  }
+  assert.equal(run("f('woocommerce_get_price_html', 'x')", { flags: ['is_admin'] }), 'x');
+  assert.equal(run('tubu_pure_blog_target()', { flags: ['is_front_page', 'can_edit_pages'] }), null);
 });
 
 test('trang chủ kệ hàng (và /home/) về /blog/; trang chủ là trang bài viết thì không chuyển vòng', { skip }, () => {
