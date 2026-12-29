@@ -846,6 +846,34 @@ Khi cần gỡ sản phẩm cuối của trang đang chạy: gắn mã dùng đ�
 - Chỉ quay lại web mà giữ API mới: rơi vào mục "web cũ + API mới" ở trên, dùng cách lách.
 - Chỉ quay lại API mà giữ web mới: rơi vào mục "web mới + API cũ": lưu có danh sách bị 400, khối kiểm báo "Chưa kiểm được". Quay lại web luôn cho cùng cặp.
 
+### 1.26 Cửa vào (service `cua`): lên bản không ngắt trang
+
+Trước đây mỗi lần thay container, cổng 14000 hoặc 14001 không có ai nghe trong vài giây và Apache trả 502, 503 (29/12: 32 lượt trong phút 10:22, 8 lượt trong phút 08:19). `cua` là một nginx nhỏ (trần 64 MB, đo được khoảng 10 MB) giữ hai cổng đó thay cho web và api. Apache không phải đổi gì.
+
+**Tắt mặc định.** `.env` chưa có bốn biến dưới thì compose dựng ra y hệt trước đây.
+
+| Biến trong `.env` | Khi bật | Ý nghĩa |
+|---|---|---|
+| `COMPOSE_PROFILES` | `cua` | cho phép chạy service `cua` |
+| `API_HOST_PORT`, `WEB_HOST_PORT` | rỗng | Docker tự chọn cổng, nên hai bản chạy cạnh nhau được |
+| `API_INTERNAL_URL` | `http://cua:3001` | web gọi API qua cửa, không trúng container mới chưa mở cổng |
+
+Lệnh, chạy ở `/opt/tubutree`:
+
+| Việc | Lệnh | Khách bị ngắt |
+|---|---|---|
+| Xem đích, container, RAM | `bash tools/deploy/doi-ban.sh xem` | không |
+| Bật cửa, một lần, giờ vắng | `bash tools/deploy/doi-ban.sh bat` | vài giây, script in số giây; hỏng thì tự quay về |
+| Thay API hoặc web | `bash tools/deploy/doi-ban.sh api`, `... web` | không |
+| Bỏ cửa, về cách cũ | `bash tools/deploy/doi-ban.sh tat` | tới khi API và web mở cổng lại, khoảng 15 giây |
+
+- **RAM:** lúc thay một service cần thêm một container nữa. Script đòi 600 MB trống cho API, 450 MB cho web, 1.100 MB khi bật cửa; thiếu thì dừng với mã 3 trước khi làm gì. Mức xấu nhất theo `mem_limit` là 768 MB và 512 MB.
+- **Thời gian:** mỗi lần thay lâu thêm khoảng 40 giây, để kết nối cũ của Apache đóng hết rồi mới tắt bản cũ.
+- **Hai API cùng sống khoảng một phút:** cron chỉ chạy ở bản giữ lease (`CronLeaderService`), hàng đợi BullMQ chia đều. Kết nối Postgres tối đa 40, trần 100.
+- **Tên container đổi số** (`tubutree-web-2`...) sau mỗi lần thay. Dùng `$DC ps -q web`, đừng gõ tên.
+- **`$DC up -d web` vẫn chạy được** nhưng ngắt vài giây như trước. Đừng `$DC rm` hay `$DC down` rồi `up`: container mới mang tên khác tên mà cửa đang trỏ.
+- **Diễn tập trên máy không phải PROD:** `bash tools/deploy/dien-tap/dien-tap.sh` (Docker và Apache thật, api và web giả, có tải).
+
 ## 2. Trỏ lại GitHub Actions (máy ảo GCP đã đóng)
 
 Việc của người giữ quyền admin repo GitHub (Settings, Secrets and variables, Actions). Không cần làm trước deploy tay, nhưng phải làm trước khi dùng lại `ops.yml`.
@@ -957,6 +985,8 @@ Ghi giờ bắt đầu từng bước vào cột bên phải của bản in ho�
 
 - **Chuyến không có migration** (`.pending-migrations` rỗng): không dừng API ở bước 5. Script hỏi lại `prisma migrate status` bằng image mới, sao lưu và chạy seed khi API cũ còn phục vụ khách, rồi mới thay API. Lỗi trước lúc thay thì API cũ và web cũ vẫn chạy, không phải làm gì. Chuyến có migration vẫn dừng API trước khi sao lưu.
 - **Mọi chuyến: API mới khoẻ rồi mới thay web** (đổi chỗ bước 8 và 9). Container web mới chưa có trang nào trong bộ nhớ; thay web lúc API còn tắt thì mỗi trang món khách mở đều hỏng. Web cũ chạy vài giây cạnh API mới là được (ràng buộc 3 ở mục 0.2, câu cuối). API mới không lên thì web đang chạy vẫn là bản cũ: chạy nguyên khối 7.2 (quay cả hai image), đừng quay riêng API, vì lúc đó nhãn image web đã trỏ bản mới.
+
+**Khi cửa đã bật (mục 1.26):** bước 8 và 9 của `dep2-window.sh` gọi `tools/deploy/doi-ban.sh`, bản mới chạy cạnh bản cũ, khoẻ rồi mới nhận khách. Chuyến có migration cũng không dừng API, miễn mọi migration đều nằm trong `IMAGE_COMPATIBLE_MIGRATIONS` và không nằm trong `HEAVY_MIGRATIONS` (`tools/deploy/giu-api-khi-migrate.sh` quyết định và in lý do). Migration khác vẫn dừng API như cũ, khách vẫn bị ngắt.
 
 ### Bước 1. Lấy mã mới về máy chủ
 
@@ -1523,6 +1553,19 @@ Việc sau khôi phục:
 ### 7.4 Chỉ web có vấn đề
 
 Web không có schema riêng: quay web một mình bằng `docker tag "${WEB_NAME%%:*}:rollback" "$WEB_NAME" && $DC up -d --no-build --no-deps web`. Lưu ý cặp web cũ với API mới: tab admin cũ sẽ gửi `null` cho mã Pancake rỗng (xem bước 12), nên chỉ làm tạm. Riêng việc duyệt/chi lệnh rút thì cặp web cũ với API mới không lỗi, vì `expectedAmount` là tuỳ chọn; chỉ cặp web mới với API cũ là hỏng (xem mục 0.2, ràng buộc 3). Từ bản hard/1105 đợt 2 (mục 1.21), web cũ với API mới làm vỡ ảnh trong tab "Duyệt SP đối tác" và ảnh của đánh giá đã ẩn: quay web thì quay luôn API.
+
+### 7.5 Lùi image khi cửa đã bật (mục 1.26), khách không bị ngắt
+
+Điều kiện như 7.2 (schema sau migrate phải tương thích với image cũ; đọc cả các cảnh báo ở 7.2). Web lùi trước, API sau, vì web mới không chạy được với API cũ:
+
+```bash
+. ./.rollback-images
+docker tag "${WEB_NAME%%:*}:rollback" "$WEB_NAME" && bash tools/deploy/doi-ban.sh web
+docker tag "${API_NAME%%:*}:rollback" "$API_NAME" && bash tools/deploy/doi-ban.sh api
+docker inspect -f '{{.Image}}' "$($DC ps -q api)"; echo "mong đợi: $API_ID"
+```
+
+`doi-ban.sh` hỏng giữa chừng thì bản đang phục vụ vẫn giữ nguyên. Khối 7.2 (dừng cả hai rồi bật lại) vẫn dùng được khi cửa đã bật, chỉ khác là khách bị ngắt.
 
 ## 8. Tham chiếu
 
