@@ -137,7 +137,7 @@ function ChooseDestinationSheet({ refund, onClose }: { refund: MyRefund; onClose
       // Chỉ Ví Tubu đổi số dư; chuyển khoản chỉ ghi tài khoản để Tubu chuyển trong 7 ngày làm việc.
       if (choice === 'WALLET') void queryClient.invalidateQueries({ queryKey: ['wallet'] });
       openSnackbar({
-        text: choice === 'WALLET' ? `Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.` : 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.',
+        text: choice === 'WALLET' ? `Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.` : `Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc${refund.kind === 'RETURN' ? ' kể từ khi nhận lại và kiểm tra hàng' : ''}.`,
         type: 'success',
       });
       onClose();
@@ -199,6 +199,7 @@ function ChooseDestinationSheet({ refund, onClose }: { refund: MyRefund; onClose
         onBank={setBank}
         showBankErrors={touched}
         amountLabel={formatVnd(refund.amount)}
+        isReturn={refund.kind === 'RETURN'}
       />
     </BottomSheet>
   );

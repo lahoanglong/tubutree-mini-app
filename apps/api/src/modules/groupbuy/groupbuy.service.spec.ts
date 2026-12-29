@@ -113,7 +113,7 @@ describe('GroupBuyService.create', () => {
       id: 'prod1', isActive: true, approvalStatus: 'APPROVED', fulfilment: 'MERCHANT', basePrice: 75000, salePrice: null,
     });
     await expect(new GroupBuyService(prisma, makeConfig()).create('u1', 'prod1')).rejects.toThrow(
-      'Sản phẩm do gian hàng đối tác tự giao, chưa hỗ trợ mua chung.',
+      'Sản phẩm do nhà cung cấp tự giao, chưa hỗ trợ mua chung.',
     );
     expect(prisma.groupBuy.create).not.toHaveBeenCalled();
   });

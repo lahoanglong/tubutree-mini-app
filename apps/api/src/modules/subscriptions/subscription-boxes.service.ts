@@ -153,7 +153,7 @@ export class SubscriptionBoxesService {
     if (!isSellableVariation(variation)) throw productDiscontinuedError(variation.product.name);
     if (isPartnerOwnedVariation(variation)) throw partnerGoodsError('SUBSCRIPTION', variation.product.name);
     if (!isPancakeFulfilledLine({ pancakeId: variation.pancakeId, fulfilment: variation.product.fulfilment })) {
-      throw new BadRequestException('Sản phẩm do gian hàng đối tác tự giao, chưa hỗ trợ giao định kỳ.');
+      throw new BadRequestException('Sản phẩm do nhà cung cấp tự giao, chưa hỗ trợ giao định kỳ.');
     }
     if (variation.stock > 0 && quantity > variation.stock) throw new BadRequestException(overStockText(variation.stock, variation.product.name));
     const open = await this.prisma.subscription.findFirst({ where: { userId, variationId, addressId, status: { in: OPEN_STATUSES } } });

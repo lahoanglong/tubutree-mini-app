@@ -305,6 +305,7 @@ export function ReturnRequestSheet({ open, onClose, order, returns, returnDays }
         {showsMoney &&
           (bankAllowed ? (
             <RefundDestinationPicker
+              isReturn
               method={method}
               onMethod={setMethod}
               bank={bank}

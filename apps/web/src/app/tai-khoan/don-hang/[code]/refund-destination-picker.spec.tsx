@@ -113,6 +113,13 @@ describe('RefundDestinationPicker — chỉ ô sai mới báo aria-invalid và v
   };
   const flagged = (r: Rendered) => LABELS.filter((l) => field(r, l).getAttribute('aria-invalid') === 'true');
 
+  it('luồng trả hàng: hạn chuyển khoản tính từ khi nhận lại hàng; luồng huỷ thì không', () => {
+    const picker = (isReturn: boolean) =>
+      mount(<RefundDestinationPicker method="WALLET" onMethod={() => {}} bank={OK} onBank={() => {}} bankError={null} isReturn={isReturn} />).container.textContent;
+    expect(picker(true)).toContain('trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng, miễn phí');
+    expect(picker(false)).toContain('trong 7 ngày làm việc, miễn phí');
+  });
+
   it('để trống cả ba ô: cả ba bị đánh dấu, viền lỗi, câu lỗi hiện một lần', async () => {
     const r = await mountBank({ bankName: '', accountNumber: '', accountName: '' }, 'Nhập tên ngân hàng nhận tiền hoàn.');
     expect(flagged(r)).toEqual([...LABELS]);

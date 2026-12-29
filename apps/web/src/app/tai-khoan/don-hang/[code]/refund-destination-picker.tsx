@@ -16,6 +16,8 @@ interface Props {
   onBank: (b: RefundBankInput) => void;
   bankError: string | null;
   amountLabel?: string;
+  /** Tiền hoàn của hàng trả: hạn chuyển khoản tính từ khi nhận lại hàng. */
+  isReturn?: boolean;
 }
 
 const OPTIONS = [
@@ -41,6 +43,7 @@ export function RefundDestinationPicker({
   onBank,
   bankError,
   amountLabel,
+  isReturn,
 }: Props) {
   const name = useId();
 
@@ -116,7 +119,9 @@ export function RefundDestinationPicker({
               <span className={`block text-sm text-[color:var(--color-text-primary)] ${checked ? 'font-semibold' : ''}`}>
                 {opt.title}
               </span>
-              <span className="block text-xs text-[color:var(--color-text-secondary)]">{opt.hint}</span>
+              <span className="block text-xs text-[color:var(--color-text-secondary)]">
+                {isReturn && opt.value === 'BANK' ? opt.hint.replace('ngày làm việc', 'ngày làm việc kể từ khi nhận lại và kiểm tra hàng') : opt.hint}
+              </span>
             </span>
           </label>
         );

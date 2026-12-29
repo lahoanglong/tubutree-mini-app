@@ -18,10 +18,12 @@ interface Props {
   showBankErrors?: boolean;
   /** Số tiền dự kiến hoàn, để câu chọn nói rõ "nhận 114.000đ". */
   amountLabel?: string;
+  /** Tiền hoàn của hàng trả: hạn chuyển khoản tính từ khi nhận lại hàng. */
+  isReturn?: boolean;
 }
 
 /** Khách chọn nơi nhận tiền hoàn (D2): Ví Tubu cộng ngay, hoặc tài khoản ngân hàng (admin chuyển trong 7 ngày làm việc, miễn phí). */
-export function RefundDestinationPicker({ method, onMethod, bank, onBank, showBankErrors, amountLabel }: Props) {
+export function RefundDestinationPicker({ method, onMethod, bank, onBank, showBankErrors, amountLabel, isReturn }: Props) {
   const errors = showBankErrors ? bankFieldErrors(bank) : {};
   return (
     <div role="radiogroup" aria-label="Nơi nhận tiền hoàn" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -40,7 +42,7 @@ export function RefundDestinationPicker({ method, onMethod, bank, onBank, showBa
         onSelect={() => onMethod('BANK')}
         icon={<Icon icon={Landmark} size="sm" tone="brand" />}
         title="Tài khoản ngân hàng"
-        hint="Tubu chuyển khoản trong 7 ngày làm việc, miễn phí, không giới hạn số tiền."
+        hint={`Tubu chuyển khoản trong 7 ngày làm việc${isReturn ? ' kể từ khi nhận lại và kiểm tra hàng' : ''}, miễn phí, không giới hạn số tiền.`}
       />
       {method === 'BANK' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>

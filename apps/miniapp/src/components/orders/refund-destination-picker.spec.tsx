@@ -15,6 +15,13 @@ describe('RefundDestinationPicker: lỗi tài khoản nằm dưới đúng ô (R
     expect(screen.getAllByText(msg)).toHaveLength(1);
   });
 
+  it('luồng trả hàng: hạn chuyển khoản tính từ khi nhận lại hàng; luồng huỷ thì không', () => {
+    const { rerender } = render(<RefundDestinationPicker method="WALLET" onMethod={vi.fn()} bank={bank} onBank={vi.fn()} isReturn />);
+    expect(screen.getByText('Tubu chuyển khoản trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng, miễn phí, không giới hạn số tiền.')).toBeInTheDocument();
+    rerender(<RefundDestinationPicker method="WALLET" onMethod={vi.fn()} bank={bank} onBank={vi.fn()} />);
+    expect(screen.getByText('Tubu chuyển khoản trong 7 ngày làm việc, miễn phí, không giới hạn số tiền.')).toBeInTheDocument();
+  });
+
   it('chưa bấm gửi thì chưa hiện lỗi', () => {
     render(<RefundDestinationPicker method="BANK" onMethod={vi.fn()} bank={bank} onBank={vi.fn()} />);
     expect(screen.queryByText('Số tài khoản nhận tiền hoàn chỉ gồm chữ số, từ 6 đến 24 số.')).toBeNull();

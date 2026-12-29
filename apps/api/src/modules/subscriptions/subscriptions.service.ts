@@ -468,7 +468,7 @@ export class SubscriptionsService {
       !isPancakeFulfilledLine({ pancakeId: variation.pancakeId, fulfilment: variation.product.fulfilment,
       })
     ) {
-      throw new BadRequestException('Sản phẩm do gian hàng đối tác tự giao, chưa hỗ trợ giao định kỳ.');
+      throw new BadRequestException('Sản phẩm do nhà cung cấp tự giao, chưa hỗ trợ giao định kỳ.');
     }
     // Bộ chọn số lượng không kẹp theo tồn trên 20 (không lộ tồn), nên chặn ở đây: gói đòi nhiều hơn tồn hiện có thì kỳ nào cũng hụt hàng.
     // Hết hàng hẳn vẫn cho hẹn như trước.

@@ -190,6 +190,18 @@ describe('ChooseDestination (web): khoá lưu đồng bộ', () => {
     await flush(3);
     expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.');
   });
+
+  it('khoản hoàn trả hàng: ô chọn và lời xác nhận tính hạn từ khi nhận lại hàng', async () => {
+    m.fetchMyRefunds.mockResolvedValue([{ ...LATE, kind: 'RETURN' }]);
+    const r = await mount();
+    const confirm = await openSheet(r);
+    await pickBank(r);
+    expect(r.container.textContent).toContain('trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng, miễn phí');
+    fillBank(r);
+    await act(async () => click(confirm));
+    await flush(3);
+    expect(r.container.querySelector('[role="status"]')?.textContent).toBe('Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng.');
+  });
 });
 
 describe('ChooseDestination (web): chỉ Ví Tubu mới làm mới số dư', () => {

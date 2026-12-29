@@ -439,6 +439,21 @@ describe('ChooseDestinationSheet: chỉ Ví Tubu mới làm mới số dư ví',
     expect(keys()).not.toContain('["wallet"]');
   });
 
+  it('khoản hoàn trả hàng: lời xác nhận tính hạn từ khi nhận lại hàng', async () => {
+    mocks.fetchMyRefunds.mockResolvedValue([{ ...LATE, kind: 'RETURN' }]);
+    renderPanel();
+    await openSheet();
+    fireEvent.click(screen.getByRole('radio', { name: /Tài khoản ngân hàng/ }));
+    typeField('Tên ngân hàng', 'Techcombank');
+    typeField('Số tài khoản', '0123456789');
+    typeField('Chủ tài khoản', 'NGUYEN AN');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    });
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalled());
+    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc kể từ khi nhận lại và kiểm tra hàng.', type: 'success' });
+  });
+
   it('đổi radio sang Ngân hàng lúc đang lưu Ví Tubu: vẫn làm mới ví và báo đúng điều đã gửi', async () => {
     const d = deferred<typeof LATE>();
     mocks.chooseRefundDestination.mockReturnValue(d.promise);

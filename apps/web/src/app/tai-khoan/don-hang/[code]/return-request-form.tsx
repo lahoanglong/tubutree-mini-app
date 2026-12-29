@@ -288,6 +288,7 @@ export function ReturnRequestForm({
       {showsMoney &&
         (bankAllowed ? (
           <RefundDestinationPicker
+            isReturn
             method={method}
             onMethod={setMethod}
             bank={bank}
