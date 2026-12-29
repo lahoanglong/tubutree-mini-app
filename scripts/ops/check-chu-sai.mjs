@@ -39,7 +39,6 @@ export const ALLOW = [
 
 /** Chỗ còn sai, bản sửa nằm ở nơi khác. Sửa xong thì cổng đỏ tới khi gỡ dòng tương ứng. `texts`: chữ của từng dòng đang được tha. */
 export const CHO_SUA = [
-  { file: 'packages/app-core/src/brand-origins.ts', rule: 'tinh-cu', texts: ["'Quảng Nam'", "'Bến Tre'", "'Trà Vinh'"], branch: 'fix/tubu-chu-tu-nguoi-thu-29-12' },
   {
     file: 'apps/api/prisma/reference-data/game-mini/products-snapshot.json',
     rule: 'hu-thuy-tinh',
