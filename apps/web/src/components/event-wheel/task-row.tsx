@@ -29,28 +29,31 @@ export function TaskLogo({ channel, named }: { channel: WheelTask['channel']; na
 
 type TaskRowProps = Pick<WheelTask, 'channel' | 'name' | 'hint' | 'reward'> & { note?: ReactNode; children?: ReactNode };
 
-/** Một nhiệm vụ trên đúng một dòng: 4 cột cố định (logo, tên, số lượt, nút) nên mọi dòng thẳng nhau. `done`: chữ thay nút trong lúc dòng rời đi. `note`: lời báo ngay dưới dòng vừa bấm. */
+/**
+ * Một nhiệm vụ: 3 cột cố định (logo, chữ, nút), phần chữ cao tối đa hai dòng ở mọi cỡ máy. Có dòng phụ thì chữ xếp kiểu flex-wrap: số lượt đứng cạnh tên,
+ * tên dài quá thì số lượt xuống đứng đầu dòng phụ (dòng phụ chừa 3.25rem, vừa cho "+100") chứ không chiếm thêm một dòng. Tên dài hơn cả cột thì cắt "…", tên đủ vẫn nằm ở nhãn nút.
+ * `done`: chữ thay nút trong lúc dòng rời đi. `note`: lời báo ngay dưới dòng vừa bấm.
+ */
 function TaskRow({ channel, name, hint, reward, done, note, children }: TaskRowProps & { done?: string }) {
+  const pill = reward && (
+    <span title={`${reward} lượt`} className="shrink-0 whitespace-nowrap rounded-full bg-[var(--color-promo-bg)] px-1.5 text-caption font-semibold tabular-nums text-[color:var(--color-promo-fg)]">
+      {reward}
+    </span>
+  );
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (done && ref.current && !prefersReducedMotion()) collapseRow(ref.current);
   }, [done]);
   return (
     <li ref={ref} data-done={done ? '' : undefined}>
-      <div className="grid min-h-12 grid-cols-[1.75rem_minmax(0,1fr)_2.5rem_6rem] items-center gap-2">
+      <div className="grid min-h-12 grid-cols-[1.75rem_minmax(0,1fr)_6rem] items-center gap-2">
         <span>
           <TaskLogo channel={channel} named={!!done} />
         </span>
-        <span className="min-w-0 py-1">
-          <span className="block text-sm font-medium text-[color:var(--color-text-primary)]">{name}</span>
-          {hint && <span className="block text-caption text-[color:var(--color-text-secondary)]">{hint}</span>}
-        </span>
-        <span className="justify-self-center">
-          {reward && (
-            <span title={`${reward} lượt`} className="rounded-full bg-[var(--color-promo-bg)] px-1.5 text-caption font-semibold tabular-nums text-[color:var(--color-promo-fg)]">
-              {reward}
-            </span>
-          )}
+        <span className={`flex min-w-0 gap-x-1 py-1 ${hint ? 'flex-wrap items-center' : 'items-start'}`}>
+          <span className={`text-sm font-medium text-[color:var(--color-text-primary)] ${hint ? 'max-w-full truncate' : 'line-clamp-2 min-w-0'}`}>{name}</span>
+          {pill}
+          {hint && <span className="min-w-0 grow basis-[calc(100%-3.25rem)] truncate text-caption text-[color:var(--color-text-secondary)]">{hint}</span>}
         </span>
         <span className="grid">
           {done ? (

@@ -70,6 +70,7 @@ function RedemptionEntry({ r, isNew }: { r: GiftRedemption; isNew?: boolean }) {
         <VoucherTicket
           voucher={isNew ? { ...view, name: NEW_COUPON_BADGE } : view}
           variant="ticket"
+          wholeTap
           primary={code ? { label: couponUseCopy.use, onClick: () => void apply(code) } : undefined}
         />
       </div>

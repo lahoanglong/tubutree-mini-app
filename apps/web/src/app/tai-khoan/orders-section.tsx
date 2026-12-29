@@ -18,7 +18,6 @@ import { useShallowTab } from '@/lib/use-shallow-tab';
 import { orderReorderTarget, type ReorderTarget } from '@/components/reorder/reorder-types';
 import { ui } from '@/lib/guest-ui';
 import { usePressLock } from '@/lib/use-press-lock';
-import { useScrollHints } from '@/components/mini/use-scroll-hints';
 
 const ORDER_TAB_KEYS: readonly OrderTabKey[] = ORDER_TABS.map((t) => t.key);
 
@@ -29,7 +28,6 @@ const ORDER_TAB_KEYS: readonly OrderTabKey[] = ORDER_TABS.map((t) => t.key);
 export function OrdersSection() {
   // `orders`, không phải `tab`: mục này nằm trong trang Cá nhân. Ghi vào URL để mở một đơn rồi lùi về vẫn đúng tab.
   const [tab, setTab] = useShallowTab<OrderTabKey>(ORDER_TAB_KEYS, 'all', 'orders');
-  const tabHints = useScrollHints<HTMLDivElement>();
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   // State ổn định (không dựng target trong JSX): ReorderSheet khởi tạo lại lựa chọn theo danh tính của target, như trang Đơn hàng và chi tiết đơn.
@@ -96,7 +94,7 @@ export function OrdersSection() {
         </div>
       )}
 
-      <div {...tabHints} role="group" aria-label="Lọc đơn hàng theo trạng thái" className="tubu-scroll-fade -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div role="group" aria-label="Lọc đơn hàng theo trạng thái" className="mt-2 flex flex-wrap gap-2 pb-1">
         {ORDER_TABS.map((t) => (
           <button
             key={t.key}

@@ -173,10 +173,11 @@ describe('/thanh-toan — mất mạng lúc đặt đơn (BUYERWEB-12)', () => {
 });
 
 describe('/thanh-toan — sửa địa chỉ ngay tại chỗ (BUYERWEB-14)', () => {
-  it('nút Sửa một chạm ở dòng riêng, không cạnh "Đổi"; tấm Đổi có lối vào Sổ địa chỉ', async () => {
+  it('nút Sửa một chạm nằm cùng hàng tiêu đề, không cạnh "Đổi" và không thêm dòng; tấm Đổi có lối vào Sổ địa chỉ', async () => {
     const c = await mount();
     const edit = btn(c, 'Sửa địa chỉ của Nguyễn An')!;
-    expect(edit.parentElement!.querySelector(':scope > button[aria-haspopup="dialog"]')).toBeNull();
+    expect(edit.parentElement!.querySelector(':scope > h2')?.textContent).toBe('Địa chỉ giao hàng');
+    expect(c.querySelector('[data-testid="checkout-address-row"]')!.contains(edit)).toBe(false);
     const change = c.querySelector<HTMLButtonElement>('[data-testid="checkout-address-row"] button[aria-haspopup="dialog"]')!;
     click(change);
     await flush(2);

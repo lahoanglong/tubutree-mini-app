@@ -317,7 +317,7 @@ describe('Trang quay quà (Mini App)', () => {
     expect(m.shareWeb).not.toHaveBeenCalled();
   });
 
-  it('một thẻ Nhiệm vụ như web: việc xong không hiện, tối đa 5 việc, Xem thêm, tiến độ, 4 cột cố định', async () => {
+  it('một thẻ Nhiệm vụ như web: việc xong không hiện, tối đa 5 việc, Xem thêm, tiến độ, 3 cột cố định', async () => {
     const codes = ['SHOPEE_TUBUTREE', 'TIKTOK_TUBUTREE', 'X_TUBUTREE', 'YOUTUBE_TUBUTREE', 'INSTAGRAM_TUBUTREE', 'LAZADA_FUWA3E', 'FACEBOOK_TUBUTREE'];
     const items = codes.map((c, i) => mission(`FOLLOW_${c}`, c, i === 0 ? { kind: 'done', label: 'Đã nhận' } : {}));
     m.post.mockResolvedValue({ ...state({ groups: groups(items.slice(0, 2), items.slice(2)) }), welcome: 0 });
@@ -325,7 +325,7 @@ describe('Trang quay quà (Mini App)', () => {
     const box = await screen.findByRole('region', { name: 'Nhiệm vụ' });
     expect(box.textContent).toContain('Đã làm 1/7');
     expect(box.querySelectorAll('li')).toHaveLength(5);
-    expect([...box.querySelectorAll('li > div')].every((x) => (x as HTMLElement).style.gridTemplateColumns === '1.75rem minmax(0,1fr) 2.5rem 6rem')).toBe(true);
+    expect([...box.querySelectorAll('li > div')].every((x) => (x as HTMLElement).style.gridTemplateColumns === '1.75rem minmax(0,1fr) 6rem')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 1 nhiệm vụ' }));
     expect(box.querySelectorAll('li')).toHaveLength(6);
   });
