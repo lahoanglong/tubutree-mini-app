@@ -143,6 +143,17 @@ describe('R52: ExternalClaimsAdminService.transfer (chuyển điểm sang ngư�
     expect(reverseCreditedClaimTx).not.toHaveBeenCalled();
     expect(applyPointsDelta).not.toHaveBeenCalled();
   });
+  it('lượt vãng lai của SĐT đã có tài khoản: đếm trần theo tài khoản đó, chỉ cộng phần còn lại', async () => {
+    const b = build(claim({ state: 'CREDITED' }), contest({ userId: 'guest:0900000011' }));
+    b.db.user.findFirst.mockResolvedValue({ id: 'u-g' });
+    b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 199_500 } });
+    reverseCreditedClaimTx.mockResolvedValue({ claimId: 'c1', reversedPoints: 2_000 });
+    applyPointsDelta.mockResolvedValue({ applied: true, entryId: 'pt9' });
+    await b.svc.transfer('c1', 'a1', ADMIN, NOW);
+    expect(JSON.stringify(b.db.externalPointsClaim.aggregate.mock.calls)).toContain('"userId":"u-g"');
+    expect(applyPointsDelta).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: 'u-g', delta: 500 }));
+    expect(b.claimUpdate).toHaveBeenCalledWith({ where: { id: 'c1' }, data: expect.objectContaining({ userId: 'u-g', points: 500 }) });
+  });
   it('người giữ và người nhận đã gộp thành một tài khoản: điểm đã cộng không bị cắt', async () => {
     const b = build(claim({ state: 'CREDITED', userId: 'u-new' }), contest());
     b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 200_000 } });
