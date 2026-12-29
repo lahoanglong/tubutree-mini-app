@@ -475,3 +475,44 @@ describe('ProductEditDrawer: video YouTube', () => {
     expect(document.body.textContent).toContain('còn 2 video từ Pancake');
   });
 });
+
+describe('ProductEditDrawer: tồn web theo phân loại', () => {
+  const stockBox = () => document.querySelector('[data-testid="product-web-stock"]');
+  const rows = () => [...stockBox()!.querySelectorAll('li')].map((li) => li.textContent);
+
+  it('hiện số tồn của mọi phân loại, nói rõ phân loại đang tắt, không có ô sửa', async () => {
+    mount({
+      server: product({
+        webStock: [
+          { id: 'v1', name: '300ml', stock: 1250, isActive: true },
+          { id: 'v2', name: '500ml', stock: 0, isActive: true },
+          { id: 'v3', name: '5L', stock: 3, isActive: false },
+        ],
+      }),
+    });
+    await flush(6);
+    expect(rows()).toEqual(['300ml1.250', '500ml0', '5L (đang tắt)3']);
+    expect(stockBox()!.querySelector('input, select, textarea, button')).toBeNull();
+  });
+
+  it('bản cache cũ không được hiện: số tồn lấy theo bản vừa tải', async () => {
+    mount({
+      cached: product({ webStock: [{ id: 'v1', name: '300ml', stock: 9, isActive: true }] }),
+      server: product({ webStock: [{ id: 'v1', name: '300ml', stock: 2, isActive: true }] }),
+    });
+    await flush(6);
+    expect(rows()).toEqual(['300ml2']);
+  });
+
+  it('món không có phân loại thì nói rõ', async () => {
+    mount({ server: product({ webStock: [] }) });
+    await flush(6);
+    expect(stockBox()!.textContent).toContain('Món này chưa có phân loại');
+  });
+
+  it('API cũ chưa trả số thì không hiện khối', async () => {
+    mount({ server: product() });
+    await flush(6);
+    expect(stockBox()).toBeNull();
+  });
+});
