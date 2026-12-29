@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test';
-import { choBanSua } from '../../web/src/test-utils/cho-ban-sua';
 import { expect, test, type MockApi } from './support/mock-api';
 import { baMon, moCuaHang, PHI_GIAO, PHUONG, TINH, type CuaHang, type Mon } from './support/cua-hang-gia';
 import { money } from './support/w148-world';
@@ -9,8 +8,6 @@ import { money } from './support/w148-world';
  * 390px (project Mobile) / 1280px × giỏ có sẵn món khác / giỏ hai gian hàng. Luật chung: đơn chỉ gồm đúng món khách chọn, tổng khách thấy bằng tổng của
  * đúng các món đó, món không mua vẫn nằm trong giỏ, và đơn tách kiện được báo trước khi đặt.
  */
-const GUEST_FIX = 'fix/tubu-mua-ngay-tach-don-29-12';
-
 const mobile = () => test.info().project.name === 'Web Customer Mobile';
 const placeButton = (page: Page) => page.getByRole('button', { name: /^Đặt hàng/ }).locator('visible=true').first();
 
@@ -44,14 +41,6 @@ async function place(page: Page, shop: CuaHang) {
 const totalOf = (mon: Mon[], parcels: number) => mon.reduce((s, m) => s + m.price, 0) + parcels * PHI_GIAO;
 
 for (const dangNhap of [false, true]) {
-  // Ba lỗi của khách chưa đăng nhập đang chờ một nhánh sửa; khách đã đăng nhập thì khẳng định chặn ngay. Trả `false` khi còn chờ: các bước dựa trên
-  // bản sửa chưa chạy được.
-  const gate = async (known: RegExp, check: () => void | Promise<void>): Promise<boolean> => {
-    if (!dangNhap) return choBanSua(GUEST_FIX, known, check);
-    await check();
-    return true;
-  };
-
   test.describe(dangNhap ? 'Đường mua hàng, đã đăng nhập' : 'Đường mua hàng, chưa đăng nhập', () => {
     test('giỏ có sẵn món khác, bấm Mua ngay: đơn chỉ có món vừa bấm, món cũ còn trong giỏ', async ({ page, api, request }) => {
       const m = await baMon(request);
@@ -69,7 +58,7 @@ for (const dangNhap of [false, true]) {
       const don = await place(page, shop);
       expect(don.tongKhachThay, 'tổng khách thấy bằng tổng máy chủ tính cho đúng các dòng đã gửi').toBe(don.tong);
       expect(seen, 'số trên nút là số của đơn đã gửi').toContain(money(don.tong));
-      if (!(await gate(new RegExp(`\\+ +"${cu.name}"`), () => expect(don.mon).toEqual([mua.name])))) return;
+      expect(don.mon).toEqual([mua.name]);
       expect(don.tong).toBe(totalOf([mua], 1));
       await expect.poll(shop.gio).toEqual([cu.name]);
     });
@@ -82,7 +71,7 @@ for (const dangNhap of [false, true]) {
       await page.goto('/gio-hang');
       await expect(page.locator('[data-testid="cart-line"]:visible')).toHaveCount(2, { timeout: 20_000 });
       const box = page.getByRole('checkbox', { name: `Chọn ${cu.name} để thanh toán` });
-      if (!(await gate(/getByRole\('checkbox'[\s\S]*element\(s\) not found/, () => expect(box).toBeChecked({ timeout: 5_000 })))) return;
+      await expect(box).toBeChecked({ timeout: 20_000 });
       await box.uncheck();
       await (dangNhap ? page.getByRole('link', { name: /^Thanh toán \(1\)/ }) : page.getByTestId('guest-cart-login')).locator('visible=true').first().click();
       await page.waitForURL('**/thanh-toan', { timeout: 20_000 });
@@ -99,9 +88,8 @@ for (const dangNhap of [false, true]) {
       const shop = await start(page, api, [cu, choDeli], [cu, choDeli], dangNhap);
       await page.goto('/thanh-toan');
       await fillAddress(page, dangNhap);
-      const split = page.getByText('2 kiện giao riêng').locator('visible=true').first();
-      const told = await gate(/2 kiện giao riêng[\s\S]*element\(s\) not found/, () => expect(split).toBeVisible({ timeout: 5_000 }));
-      if (told) for (const it of [cu, choDeli]) await expect(page.getByText(it.name).locator('visible=true').first(), it.name).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByText('2 kiện giao riêng').locator('visible=true').first()).toBeVisible({ timeout: 5_000 });
+      for (const it of [cu, choDeli]) await expect(page.getByText(it.name).locator('visible=true').first(), it.name).toBeVisible({ timeout: 5_000 });
       const don = await place(page, shop);
       expect(don).toEqual({ mon: [cu.name, choDeli.name], tong: totalOf([cu, choDeli], 2), tongKhachThay: totalOf([cu, choDeli], 2) });
       await expect.poll(shop.gio).toEqual([]);

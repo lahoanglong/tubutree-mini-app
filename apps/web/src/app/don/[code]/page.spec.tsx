@@ -385,7 +385,7 @@ describe('/don/[code] khách chưa đăng nhập tự huỷ đơn', () => {
     fill('0912345679', 'CHANGED_MIND');
     await act(async () => submit().click());
     await flush(8);
-    expect(sheet()!.querySelector('[role="alert"]')!.textContent).toContain('Không tìm thấy đơn khớp mã và số điện thoại này');
+    expect(sheet()!.querySelector('[role="alert"]')!.textContent).toContain('Không tra được bằng mã và số này');
   });
 
   it('kho vừa đóng gói (400): tải lại đơn, nút mất mà lời của máy chủ vẫn còn', async () => {
