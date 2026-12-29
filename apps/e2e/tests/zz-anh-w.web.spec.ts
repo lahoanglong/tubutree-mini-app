@@ -27,6 +27,8 @@ const MAN: { name: string; path: string; login: boolean; setup?: (api: MockApi) 
   { name: 'dinh-ky-hop', path: '/hop-dinh-ky', login: false },
   { name: 'dinh-ky-mon', path: '/san-pham?filter=subscription', login: false },
   { name: 'doi-rac', path: '/doi-rac', login: true, setup: (api) => SETUPS['/recycle']?.(api) },
+  { name: 'mua-chung', path: '/mua-chung', login: true, setup: (api) => SETUPS['/group-buy']?.(api) },
+  { name: 'cam-nang-khong-co', path: '/cam-nang/chu-de/khong-co-chu-de-nay', login: false },
 ];
 
 for (const size of SIZES) {
