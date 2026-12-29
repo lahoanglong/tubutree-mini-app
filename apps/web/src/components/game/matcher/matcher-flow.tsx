@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Sprout } from 'lucide-react';
 import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { WEEKLY_RUN_REFRESH_KEY, countsMatcherForWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
@@ -34,7 +34,7 @@ import {
 } from '@tubutree/app-core/game-mini/matcher';
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
-import { Button, EmptyState, Heading, Text } from '@/components/mini';
+import { Button, EmptyState, Heading, Icon, Text } from '@/components/mini';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { trackWebEvent } from '@/lib/analytics';
@@ -342,7 +342,10 @@ export default function MatcherFlow() {
     );
   } else {
     body = (
-      <div className="tubu-mg-panel" data-testid="matcher-intro">
+      <div className="tubu-mg-panel tubu-mg-intro" data-testid="matcher-intro">
+        <span className="tubu-mg-intro-art" aria-hidden>
+          <Icon icon={Sprout} size="lg" tone="brand" />
+        </span>
         <Text variant="body-md" tone="secondary" as="p">
           {matcherCopy('intro.sub')}
         </Text>

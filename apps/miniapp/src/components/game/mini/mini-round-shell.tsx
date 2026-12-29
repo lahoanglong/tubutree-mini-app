@@ -7,11 +7,13 @@ import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { miniClock, miniFailureView, miniGameRules, miniGameTitle, miniIntroReward, miniProgressLabel, type PlayableMiniGame } from '@tubutree/app-core/game-mini/format';
 import { initialRoundState, roundReducer, submitDelayMs } from '@tubutree/app-core/game-mini/round-machine';
 import { countsForWeeklyRun, recordWeeklyRun } from '@tubutree/app-core/game-weekly-eco';
+import { Sprout } from 'lucide-react';
 import { useLoginWithNotice } from '../../ui/auth-gate';
+import { Icon } from '../../ui/icon';
 import { Button } from '../../ui/button';
 import { EmptyState, ErrorState } from '../../ui/empty-state';
 import { PageHeader } from '../../ui/page-header';
-import { Heading, Text } from '../../ui/text';
+import { Text } from '../../ui/text';
 import { useAuthPhase } from '../../../hooks/use-auth-phase';
 import { usePublicConfig } from '../../../hooks/use-public-config';
 import { useSmartNavigate } from '../../../lib/smart-nav';
@@ -164,7 +166,10 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
         <EmptyState art="sprout" heading={gameCopy('error.disabled')} ctaLabel={gameCopy('result.done')} onCta={back} />
       </div>
     ) : (
-      <div className="tubu-mg-panel" data-testid="mini-intro">
+      <div className="tubu-mg-panel tubu-mg-intro" data-testid="mini-intro">
+        <span className="tubu-mg-intro-art" aria-hidden>
+          <Icon icon={Sprout} size="lg" tone="brand" />
+        </span>
         <Text variant="body-md" as="p">
           {miniGameRules(game)}
         </Text>
@@ -212,16 +217,8 @@ export default function MiniRoundShell({ game }: { game: PlayableMiniGame }) {
     );
   } else if (state.phase === 'expired') {
     body = (
-      <div className="tubu-mg-panel" role="alert" data-testid="mini-expired">
-        <Heading as="h2" variant="title-sm" font="ui">
-          {gameCopy('expired.title')}
-        </Heading>
-        <Text variant="body-md" as="p">
-          {gameCopy('expired.body')}
-        </Text>
-        <Button fullWidth size="lg" onPress={start}>
-          {gameCopy('error.newRound')}
-        </Button>
+      <div role="alert" data-testid="mini-expired">
+        <EmptyState art="leaf" heading={gameCopy('expired.title')} body={gameCopy('expired.body')} ctaLabel={gameCopy('error.newRound')} onCta={start} />
       </div>
     );
   } else {

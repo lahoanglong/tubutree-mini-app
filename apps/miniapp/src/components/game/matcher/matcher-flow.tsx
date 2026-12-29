@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Sprout } from 'lucide-react';
 import { useLocation } from 'zmp-ui';
 import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
 import { addCartItemsBatch } from '@tubutree/app-core/api/cart';
@@ -36,6 +36,7 @@ import {
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { Button } from '../../ui/button';
 import { EmptyState, ErrorState } from '../../ui/empty-state';
+import { Icon } from '../../ui/icon';
 import { PageHeader } from '../../ui/page-header';
 import { Money } from '../../ui/price-tag';
 import { ProductTile } from '../../ui/product-tile';
@@ -67,9 +68,14 @@ const FAILURE_TEXT: Record<MatcherFailure, Parameters<typeof matcherCopy>[0]> = 
 };
 
 /** Khối một dòng chữ kèm hành động (mở đầu, đang gửi, tạm nghỉ, lỗi, bộ rỗng); `live` cho trình đọc màn hình đọc dòng đang gửi. */
-function Panel({ id, text, muted, live, children }: { id: string; text: string; muted?: boolean; live?: boolean; children?: ReactNode }) {
+function Panel({ id, text, muted, live, intro, children }: { id: string; text: string; muted?: boolean; live?: boolean; intro?: boolean; children?: ReactNode }) {
   return (
-    <div className="tubu-mg-panel" role={live ? 'status' : undefined} data-testid={id}>
+    <div className={intro ? 'tubu-mg-panel tubu-mg-intro' : 'tubu-mg-panel'} role={live ? 'status' : undefined} data-testid={id}>
+      {intro && (
+        <span className="tubu-mg-intro-art" aria-hidden>
+          <Icon icon={Sprout} size="lg" tone="brand" />
+        </span>
+      )}
       <Text variant="body-md" tone={muted ? 'secondary' : undefined} as="p">
         {text}
       </Text>
@@ -428,7 +434,7 @@ export default function MatcherFlow() {
     );
   } else {
     body = (
-      <Panel id="matcher-intro" text={matcherCopy('intro.sub')} muted>
+      <Panel id="matcher-intro" text={matcherCopy('intro.sub')} muted intro>
         <Button fullWidth size="lg" loading={contentQ.isPending} onPress={start}>
           {matcherCopy('intro.start')}
         </Button>

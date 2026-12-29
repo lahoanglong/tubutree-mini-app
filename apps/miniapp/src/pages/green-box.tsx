@@ -160,10 +160,10 @@ function GreenBoxBody({ page, title, onViewCart, onBrowse }: { page: GreenBoxPag
       <Page style={PAGE_STYLE}>
         <PageHeader title={title} />
         <div style={BODY}>
+          {stepper && <GreenBoxStepper view={stepper} />}
           <Text variant="caption" tone="secondary" as="p" style={{ paddingTop: 'var(--space-stack-xs)' }}>
             {greenBoxWebCopy('pageRule')}
           </Text>
-          {stepper && <GreenBoxStepper view={stepper} />}
         </div>
         {groups.length > 1 && (
           <div ref={jumpRef} className="sticky-below-back" style={JUMP_BAR}>
@@ -206,7 +206,7 @@ function GreenBoxBody({ page, title, onViewCart, onBrowse }: { page: GreenBoxPag
             </div>
           }
           primary={
-            <Button onPress={onViewCart} data-testid="green-box-view-cart">
+            <Button fullWidth onPress={onViewCart} data-testid="green-box-view-cart">
               {greenBoxWebCopy('viewCart')}
             </Button>
           }

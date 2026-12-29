@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useIsMutating, useMutation } from '@tanstack/react-query';
@@ -40,6 +40,14 @@ export default function AiAdvisorPage() {
   const endRef = useRef<HTMLDivElement>(null);
   const cfg = usePublicConfig();
   const aiOff = cfg.isLoaded && cfg.aiAdvisorEnabled !== true;
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  // Một dòng, giãn theo chữ tới trần 160px; gửi xong co lại. `scrollHeight` không tính viền nên phải cộng lại.
+  useLayoutEffect(() => {
+    const el = fieldRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(Math.max(el.scrollHeight + el.offsetHeight - el.clientHeight, 48), 160)}px`;
+  }, [draft, aiOff]);
 
   const toHistory = (list: AdvisorMessage[]): AiChatTurn[] =>
     list.slice(-MAX_HISTORY_TURNS).map((m) => ({ role: m.role, content: m.content }));
@@ -222,6 +230,8 @@ export default function AiAdvisorPage() {
       >
         <div style={{ flex: 1, minWidth: 0 }}>
           <Input.TextArea
+            ref={fieldRef}
+            className="tubu-input--line"
             placeholder="Nhập câu hỏi…"
             aria-label="Nhập câu hỏi"
             value={draft}

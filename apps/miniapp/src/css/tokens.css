@@ -992,6 +992,12 @@ html[data-sticky-bar] .tubu-toast[data-position='bottom'] {
   padding: 12px;
   resize: none;
 }
+/* Ô soạn một dòng của Trợ lý: cao như `.tubu-input`, giãn theo chữ, cùng kiểu ô soạn web. */
+.tubu-input--area.tubu-input--line {
+  min-height: 48px;
+  max-height: 160px;
+  margin: 0;
+}
 .tubu-input-label {
   display: block;
   color: var(--color-text-secondary);
