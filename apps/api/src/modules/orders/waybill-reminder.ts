@@ -62,6 +62,12 @@ export function warehouseWorkingMs(from: Date, to: Date, calendar: WorkCalendar)
   return total;
 }
 
+/** Đơn vãng lai (bí danh `o`) gõ SĐT của một tài khoản ADMIN hoặc STAFF, so 9 số cuối. Đơn không có `guestPhone` thì false. */
+export const STAFF_GUEST_PHONE_SQL = Prisma.sql`(o."guestPhone" IS NOT NULL AND EXISTS (
+         SELECT 1 FROM users s
+          WHERE s.role IN ('ADMIN', 'STAFF')
+            AND right(regexp_replace(s.phone, '[^0-9]', '', 'g'), 9) = right(regexp_replace(o."guestPhone", '[^0-9]', '', 'g'), 9)))`;
+
 /**
  * Đơn khách đã xác nhận (kể cả đã đóng gói) mà quá `hours` giờ làm việc vẫn chưa có mã vận đơn, xác nhận lâu nhất đứng trước. Không có mốc "chỉ từ
  * lúc lên bản": đơn đặt trước đó cũng phải được nhắc. Mốc là lần cuối đơn được xác nhận; mở gói quay về CONFIRMED không tính là xác nhận lại,
@@ -97,10 +103,7 @@ export async function findOrdersWithoutWaybill(
        AND COALESCE(o."shippingAddress" #>> '{flower,delivery,date}', o."shippingAddress" #>> '{food,date}', '') < ${vnDateKey(now)}
        AND ${NOT_PILOT_CLEANED_SQL}
        AND (o."placedForCustomer" OR (${NOT_INTERNAL_ACCOUNT_SQL} AND position(${PILOT_NOTE_MARKER} IN upper(COALESCE(o.note, ''))) = 0))
-       AND (o."guestPhone" IS NULL OR NOT EXISTS (
-         SELECT 1 FROM users s
-          WHERE s.role IN ('ADMIN', 'STAFF')
-            AND right(regexp_replace(s.phone, '[^0-9]', '', 'g'), 9) = right(regexp_replace(o."guestPhone", '[^0-9]', '', 'g'), 9)))
+       AND NOT ${STAFF_GUEST_PHONE_SQL}
      ORDER BY since ASC, o.id ASC
      LIMIT ${MAX_ORDERS}`);
   return rows.filter((r) => warehouseWorkingMs(r.since, now, calendar) >= hours * HOUR_MS);

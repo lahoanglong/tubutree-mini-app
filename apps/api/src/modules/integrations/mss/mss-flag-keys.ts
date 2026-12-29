@@ -83,6 +83,15 @@ export const MSS_EXTERNAL_POINTS_ZALO_KEY = 'mss.external_points_zalo_enabled';
  */
 export const MSS_REFILL_ZALO_KEY = 'mss.refill_zalo_enabled';
 
+/**
+ * Báo đơn mới và đơn khách tự huỷ cho người phụ trách qua Zalo (`POST /staff-events`, đề xuất hợp đồng staff-events v1). Không nằm trong
+ * MSS_FLAG_KEYS: MSS chưa công bố năng lực ở `GET /health`. Mặc định TẮT; bật mà chưa khai người nhận thì cũng không gửi.
+ */
+export const MSS_STAFF_ORDER_ZALO_KEY = 'mss.staff_order_zalo_enabled';
+export const MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY = 'mss.staff_order_zalo_recipient';
+export const STAFF_ZALO_GROUP_RE = /^\d{15,25}$/;
+export const STAFF_ZALO_PHONE_RE = /^0[35789]\d{8}$/;
+
 /** Luật ghi của khoá số MSS, trải vào SystemConfigService.RANGES (cùng cách WASTE_RANGES): admin không lưu được giá trị ngoài khoảng. */
 export const MSS_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
   [MSS_ORDER_EVENTS_ROLLOUT_PCT_KEY]: { min: 0, max: 100, note: 'phần trăm đơn được phát sự kiện tin Zalo (0 = không đơn nào)', integer: true },
@@ -106,6 +115,11 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
   [MSS_EXTERNAL_POINTS_ZALO_KEY]: booleanOnly,
   [MSS_REFILL_ZALO_KEY]: booleanOnly,
+  [MSS_STAFF_ORDER_ZALO_KEY]: booleanOnly,
+  [MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY]: (value) =>
+    typeof value === 'string' && (value === '' || STAFF_ZALO_GROUP_RE.test(value) || STAFF_ZALO_PHONE_RE.test(value))
+      ? null
+      : 'phải là mã nhóm Zalo (15 đến 25 chữ số), số di động dạng 0xxxxxxxxx, hoặc để trống',
   [MSS_ADMIN_PAYMENT_COMMANDS_KEY]: booleanOnly,
   [MSS_ADMIN_COMMAND_ACTORS_KEY]: (value) =>
     Array.isArray(value) && value.length <= MSS_ADMIN_COMMAND_ACTORS_MAX && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 64)

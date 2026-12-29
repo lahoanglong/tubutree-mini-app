@@ -1599,6 +1599,29 @@ model MssOrderEventOutbox {
   @@map("mss_order_event_outbox")
 }
 
+/// Outbox tin Zalo báo đơn cho người phụ trách (hợp đồng staff-events v1). Chỉ có dòng khi `mss.staff_order_zalo_enabled` bật và đã khai người nhận.
+/// Không khoá ngoại tới orders (khỏi khoá bảng đơn lúc migration); không chứa tên, SĐT hay địa chỉ: nội dung tin dựng lại từ đơn lúc gửi.
+model StaffOrderZaloNotice {
+  id             String    @id @default(cuid())
+  orderId        String
+  /// staff.order_new | staff.order_cancelled
+  kind           String
+  /// ULID, giữ nguyên qua mọi lần thử lại.
+  eventId        String
+  /// PENDING | SENT | SKIPPED (đơn đã huỷ trước khi gửi) | DEAD (quá 24 giờ)
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime
+  sentAt         DateTime?
+  lastHttpStatus Int?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([orderId, kind])
+  @@index([status, nextAttemptAt])
+  @@map("staff_order_zalo_notices")
+}
+
 /// Sự kiện giỏ bỏ quên gửi MSS (hợp đồng cart-events v1, w36-01): MSS nhắc khách một lần qua Zalo. Chỉ có dòng khi cờ
 /// `mss.cart_abandoned_zalo_enabled` bật và MSS công bố năng lực `cart.abandoned_zalo`. Thân chứa SĐT nên dòng bị xoá sau 30 ngày.
 model MssCartEvent {

@@ -21,7 +21,7 @@ export const STAFF_ORDER_KEY_PREFIX = `${STAFF_ORDER_TEMPLATE}:`;
 export type StaffOrderNoticeOutcome = 'SENT' | 'SKIPPED' | 'FAILED';
 
 /** Record đầy đủ theo enum: thêm phương thức mới thì tsc buộc điền. */
-const PAYMENT_TEXT: Record<PaymentMethod, string> = {
+export const PAYMENT_TEXT: Record<PaymentMethod, string> = {
   COD: 'trả khi nhận hàng (COD)',
   BANK_TRANSFER: 'chuyển khoản',
   ZALOPAY: 'ZaloPay',
