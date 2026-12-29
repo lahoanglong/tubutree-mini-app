@@ -473,6 +473,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       });
       // Ô KPI đầu tab Đơn hàng (admin) đọc số đếm vận hành ở mọi lần mở tab; spec kiểm ô KPI tự mock số khác 0.
       api.fallback('GET', '/admin/orders/ops-counts', { guestWeb: 0, guestWebUnmerged: 0, bankTransferPending: 0, bankTransferOverdue: 0, overdueCancelled: 0, ttlHours: 24 });
+      // Khối "Tin Zalo gửi khách" ở chi tiết đơn (admin) chỉ đọc khi mở; mặc định đơn chưa có tin nào.
+      api.fallback('GET', '/admin/orders/:param/zalo-messages', { orderCode: 'TBE2E', messages: [] });
       // Tab Đơn ngoài app (admin) đọc khối gian im và đơn đứng yên ở mọi lần mở; mặc định không có gì cần xem (khối tự ẩn).
       api.fallback('GET', '/admin/external-orders/stalls', { openDays: 3, returningDays: 10, open: 0, returning: 0, shops: [] });
       // Trang Hôm nay của ADMIN đọc thẻ "Điều phối hôm nay" ở mọi lần mở /admin; mặc định chưa có đơn, hàng sắp hết hay hoa hồng chờ chi.

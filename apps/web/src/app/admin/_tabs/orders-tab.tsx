@@ -31,6 +31,7 @@ import { INVOICE_FILTER_LABELS, InvoiceFilterSelect } from '@/components/admin/i
 import { VnDateInput, datePresets } from '@/components/admin/vn-date-input';
 import { FilterSelect, OrderExtraFilters, orderFilterTags, withoutExtra } from '@/components/admin/order-extra-filters';
 import { searchEmptyHint } from '@/components/admin/search-empty-hint';
+import { OrderZaloMessages } from '@/components/admin/order-zalo-messages';
 import { OrderInvoiceBreakdown, OrderInvoicePanel, OrderReferralPanel, OrderShippingAddress, OrderStatusHistory } from '@/components/admin/order-detail-extras';
 import {
   BTN_PRIMARY,
@@ -1021,6 +1022,7 @@ function OrderDetailBody({
       <OrderStatusActions order={o} canConfirmPayment={canFinance} canResync={isAdmin} canRecordLate={isAdmin} onPaid={onPaid} />
 
       <OrderStatusHistory order={o} />
+      <OrderZaloMessages order={o} />
     </div>
   );
 }
