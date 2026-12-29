@@ -1,6 +1,7 @@
 'use client';
 
 import type { GuestReorderDTO } from '@tubutree/shared-types';
+import { variationLabel } from '../variation-label';
 import { addGuestLine, readGuestCart } from './store';
 
 /** Lời báo cho trang giỏ sau "Mua lại đơn này" ở /don/<mã>: món nào không thêm được và vì sao. Sống trong tab, đọc một lần. */
@@ -25,7 +26,10 @@ export type GuestReorderOutcome =
   | { kind: 'none'; note: GuestReorderNote }
   | { kind: 'storage' };
 
-const lineName = (productName: string, variationName: string | null) => (variationName ? `${productName} (${variationName})` : productName);
+const lineName = (productName: string, variationName: string | null) => {
+  const label = variationLabel(variationName, 1, productName);
+  return label ? `${productName} (${label})` : productName;
+};
 
 /**
  * Thêm các món máy chủ cho mua lại vào giỏ khách, kẹp theo tồn kho máy chủ vừa báo. Món đã có đủ số hàng còn trong giỏ vẫn tính là đã có.

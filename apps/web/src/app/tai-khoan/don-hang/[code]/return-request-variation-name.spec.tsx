@@ -38,6 +38,12 @@ const mount = async (names: (string | null)[]) => {
 const captions = (c: HTMLElement) =>
   Array.from(c.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).map((box) => box.closest('label')!.querySelector<HTMLElement>('span.block.text-xs')!.textContent);
 
+describe('form đổi/trả: phân loại đặt bằng tên món', () => {
+  it('dòng phụ không ghi lại tên', async () => {
+    expect(captions(await mount(['Dầu gội 1']))).toEqual(['còn trả được 3']);
+  });
+});
+
 describe('form đổi/trả — phân loại không có tên', () => {
   it('có tên: "phân loại · còn trả được n" như trước', async () => {
     expect(captions(await mount(['500ml']))).toEqual(['500ml · còn trả được 3']);

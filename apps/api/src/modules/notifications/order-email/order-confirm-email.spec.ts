@@ -15,6 +15,15 @@ const BASE: OrderConfirmEmailInput = {
   zaloPhone: '0899149229',
 };
 
+describe('phân loại đặt bằng tên món', () => {
+  it('email chỉ ghi tên món một lần (chữ thường và HTML)', () => {
+    const m = buildOrderConfirmEmail({ ...BASE, items: [{ name: 'Hoa ly trắng', variant: 'Hoa ly trắng', quantity: 1, gift: false }] });
+    expect(m.text).toContain('- Hoa ly trắng × 1');
+    expect(m.text).not.toContain('(Hoa ly trắng)');
+    expect(m.html).not.toContain('(Hoa ly trắng)');
+  });
+});
+
 describe('E6 buildOrderConfirmEmail', () => {
   it('tài khoản: tiêu đề, mã, món, tổng, cách trả, link, lời mời kết bạn Zalo; chân thư tự động', () => {
     const m = buildOrderConfirmEmail(BASE);

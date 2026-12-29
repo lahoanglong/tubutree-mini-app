@@ -220,7 +220,7 @@ function ReorderLineRow({ line, value, inCart, onChange }: { line: ReorderLine; 
   const checked = line.available && (value?.checked ?? false);
   const qty = value?.quantity ?? line.defaultQuantity;
   const { unitPrice, notices } = lineAt(line, qty, inCart);
-  const variation = variationLabel(line.variationName);
+  const variation = variationLabel(line.variationName, 1, line.productName);
   return (
     <div data-testid="reorder-line" className="flex items-start gap-2.5">
       <label className="flex h-11 w-11 flex-none items-center justify-center">

@@ -199,7 +199,7 @@ function ReorderLineRow({
   const checked = line.available && (value?.checked ?? false);
   const qty = value?.quantity ?? line.defaultQuantity;
   const { unitPrice, notices } = lineAt(line, qty, inCart);
-  const variation = variationLabel(line.variationName);
+  const variation = variationLabel(line.variationName, 1, line.productName);
   return (
     <div
       data-testid="reorder-line"

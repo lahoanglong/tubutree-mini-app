@@ -207,7 +207,7 @@ export function ReturnRequestForm({
                 <span className="min-w-0">
                   <span className="block break-words text-sm text-[color:var(--color-text-primary)]">{l.productName}</span>
                   <span className="block text-xs text-[color:var(--color-text-secondary)]">
-                    {joinDetailParts([variationLabel(l.variationName), `còn trả được ${l.remaining}`])}
+                    {joinDetailParts([variationLabel(l.variationName, 1, l.productName), `còn trả được ${l.remaining}`])}
                   </span>
                 </span>
               </label>

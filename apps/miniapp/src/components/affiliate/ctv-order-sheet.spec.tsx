@@ -84,6 +84,26 @@ async function addProduct(opts: { settle?: boolean } = {}) {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo đơn hộ khách' })).not.toBeDisabled());
 }
 
+describe('đơn CTV Mini: phân loại đặt bằng tên món', () => {
+  it('dòng đã chọn không ghi lại tên', async () => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mocks.suggestProducts.mockResolvedValue([{ id: 'p1', slug: 'nuoc-rua-chen', name: 'Nước rửa chén', thumbnail: null, price: 65_000 }]);
+    mocks.fetchProduct.mockResolvedValue({ name: 'Nước rửa chén', variations: [{ id: 'var1', name: 'Nước rửa chén', retailPrice: 65_000, salePrice: null, stock: 10 }] });
+    mocks.quoteCtvOrder.mockResolvedValue({ items: [], goods: 65_000, shippingFee: 19_000, total: 84_000, blockedPaymentMethods: {} });
+    renderSheet();
+    fireEvent.change(screen.getByPlaceholderText('Tìm sản phẩm để thêm…'), { target: { value: 'nước' } });
+    fireEvent.click(await screen.findByText('Nước rửa chén'));
+    await screen.findByText('65.000đ');
+    const titles = screen.getAllByText('Nước rửa chén');
+    fireEvent.click(titles[titles.length - 1]!);
+    const minus = await screen.findByRole('button', { name: 'Giảm số lượng' });
+    let row: HTMLElement = minus;
+    while (!row.textContent!.includes('Nước rửa chén')) row = row.parentElement!;
+    expect(row.textContent!.split('Nước rửa chén')).toHaveLength(2);
+  });
+});
+
 describe('CtvOrderSheet — khách gần đây, giảm chạm (C-064)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

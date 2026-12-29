@@ -133,7 +133,7 @@ function fromPurchased(p: PurchasedItem, flash: readonly FlashPriceItem[], now: 
     productId: p.productId,
     slug: p.slug,
     variationId: p.variationId,
-    name: joinVariationLine(p.productName, variationLabel(p.variationName)),
+    name: joinVariationLine(p.productName, variationLabel(p.variationName, 1, p.productName)),
     thumbnail: p.thumbnail,
     price: pricing.price,
     compareAt: pricing.compareAt,

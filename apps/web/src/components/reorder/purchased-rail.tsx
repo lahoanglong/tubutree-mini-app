@@ -71,7 +71,7 @@ export function toCardProduct(p: PurchasedItem): ProductCardData {
   return {
     id: p.productId,
     slug: p.slug,
-    name: joinVariationLine(p.productName, variationLabel(p.variationName)),
+    name: joinVariationLine(p.productName, variationLabel(p.variationName, 1, p.productName)),
     brand: p.brand,
     thumbnail: p.thumbnail,
     basePrice: p.price,
@@ -104,7 +104,7 @@ function CompactRebuyCard({
   const available = item.inStock !== false && item.stock > 0;
   // Chỉ mời "Định kỳ" khi API xác nhận hàng không chỉ bán lẻ; API cũ chưa trả `retailOnly` thì không mời (máy chủ có thể từ chối).
   const subscribable = item.retailOnly === false;
-  const variation = variationLabel(item.variationName);
+  const variation = variationLabel(item.variationName, 1, item.productName);
   return (
     <Card variant="raised" padding={12}>
       <button
@@ -176,7 +176,7 @@ function RebuyLine({
   const notifiable = !available && onNotify !== undefined;
   const waiting = item.restockWaiting === true;
   const caption = joinDetailParts([
-    variationLabel(item.variationName),
+    variationLabel(item.variationName, 1, item.productName),
     notifiable ? fillCopy('stock.out') : item.timesBought > 1 ? reorderText.timesBought(item.timesBought) : null,
   ]);
   return (

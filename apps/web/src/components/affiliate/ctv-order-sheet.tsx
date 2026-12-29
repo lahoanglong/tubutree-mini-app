@@ -363,7 +363,7 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm text-stone-900">{l.productName}</div>
                 <div className="text-xs text-stone-600">
-                  {joinDetailParts([variationLabel(l.variationName), formatVnd(q?.unitPrice ?? l.unitPrice)])}
+                  {joinDetailParts([variationLabel(l.variationName, 1, l.productName), formatVnd(q?.unitPrice ?? l.unitPrice)])}
                 </div>
                 {q?.isFlash && <div className="text-xs text-promo-fg">{t.flashPrice}</div>}
                 {q?.flashLimitNotice && <div className="text-xs text-warning-fg">{q.flashLimitNotice}</div>}

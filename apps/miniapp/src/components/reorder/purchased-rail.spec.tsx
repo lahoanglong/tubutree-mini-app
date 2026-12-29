@@ -58,6 +58,20 @@ async function pressAddToCart() {
   fireEvent.click(screen.getByRole('button', { name: 'Thêm vào giỏ (1)' }));
 }
 
+describe('PurchasedRail: phân loại đặt bằng tên món', () => {
+  it('thẻ chỉ ghi tên món một lần', async () => {
+    vi.clearAllMocks();
+    mocks.status = 'authenticated';
+    mocks.fetchActiveFlashSales.mockResolvedValue([]);
+    mocks.fetchProducts.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
+    mocks.fetchCombos.mockResolvedValue([]);
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [{ ...ITEM, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' }], nextCursor: null });
+    renderRail();
+    const region = await screen.findByRole('region', { name: 'Mua lại' });
+    expect(Array.from(region.querySelectorAll('*')).filter((e) => e.children.length === 0 && e.textContent?.includes('Hoa ly trắng'))).toHaveLength(1);
+  });
+});
+
 describe('PurchasedRail', () => {
   beforeEach(() => {
     vi.clearAllMocks();

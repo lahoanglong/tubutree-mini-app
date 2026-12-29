@@ -1,3 +1,4 @@
+import { variationLabel } from '@tubutree/shared-types';
 import { formatVndDigits } from '../../../common/format-vnd';
 
 /**
@@ -78,7 +79,8 @@ export function zaloFriendCta(zaloPhone: string): { label: string; url: string }
 }
 
 function itemLine(it: OrderConfirmEmailItem): string {
-  const name = oneLine(it.variant ? `${it.name} (${it.variant})` : it.name, NAME_MAX);
+  const variant = variationLabel(it.variant, 1, it.name);
+  const name = oneLine(variant ? `${it.name} (${variant})` : it.name, NAME_MAX);
   return `${name} × ${it.quantity}${it.gift ? ' (quà tặng)' : ''}`;
 }
 
