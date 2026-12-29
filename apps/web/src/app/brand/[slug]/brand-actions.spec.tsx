@@ -125,6 +125,8 @@ describe('/brand/[slug] — theo dõi thương hiệu', () => {
     mocks.follow = { following: true, followerCount: 12 };
     const c = await mount(actions());
     expect(btn(c, 'Đang theo dõi')!.getAttribute('aria-pressed')).toBe('true');
+    // Điện thoại chỉ còn dấu tích: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
+    expect(btn(c, 'Đang theo dõi')!.querySelector('.sr-only')?.className).toContain('md:not-sr-only');
     click(btn(c, 'Đang theo dõi')!);
     await flush(5);
     expect(mocks.del).toHaveBeenCalledWith('/brand/sachi/follow');

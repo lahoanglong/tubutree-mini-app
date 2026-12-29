@@ -172,7 +172,10 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
   it('đang theo dõi thì bấm lại gọi unfollowBrand', async () => {
     mocks.getBrandFollowState.mockResolvedValue({ following: true, followerCount: 12 });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Đang theo dõi/ }));
+    const following = await screen.findByRole('button', { name: /Đang theo dõi/ });
+    // Chỉ còn dấu tích trên màn: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
+    expect(screen.getByText('Đang theo dõi').style.position).toBe('absolute');
+    fireEvent.click(following);
     await waitFor(() => expect(mocks.unfollowBrand).toHaveBeenCalledWith('sachi'));
   });
 

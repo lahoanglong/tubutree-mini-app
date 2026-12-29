@@ -87,8 +87,17 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
 
   const buttons = (
     <div className="flex items-center gap-1">
-      <Button variant="secondary" icon={following ? Check : Plus} loading={followMut.isPending} aria-pressed={authed ? following : undefined} onPress={onFollow}>
-        {following ? fillCopy('shop.following') : fillCopy('shop.follow')}
+      {/* Điện thoại: nút đứng cạnh tên thương hiệu, nên đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ. */}
+      <Button
+        variant="secondary"
+        icon={following ? Check : Plus}
+        loading={followMut.isPending}
+        aria-label={following ? fillCopy('shop.following') : undefined}
+        aria-pressed={authed ? following : undefined}
+        onPress={onFollow}
+        className="!px-3 md:!px-6"
+      >
+        {following ? <span className="sr-only md:not-sr-only">{fillCopy('shop.following')}</span> : fillCopy('shop.follow')}
       </Button>
       <IconButton icon={Share2} label={fillCopy('shop.share')} onPress={() => setShareOpen(true)} />
     </div>

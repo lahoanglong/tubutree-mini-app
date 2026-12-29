@@ -30,6 +30,7 @@ import { Button } from '../components/ui/button';
 import { Icon } from '../components/ui/icon';
 import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
+import { SR_ONLY } from '../components/ui/sr-only';
 import { ProductRail } from '../components/ui/product-rail';
 import { ScrollRow } from '../components/ui/scroll-row';
 import { SectionHeader } from '../components/ui/section-header';
@@ -242,8 +243,11 @@ export default function BrandViewPage() {
                   if (r.isError) notify({ text: getLoadErrorMessage(r.error), type: 'error' });
                 });
               }}
+              // Nút đứng cạnh tên thương hiệu: đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ.
+              aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
+              style={{ paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
             >
-              {followQ.data?.following ? fillCopy('shop.following') : fillCopy('shop.follow')}
+              {followQ.data?.following ? <span style={SR_ONLY}>{fillCopy('shop.following')}</span> : fillCopy('shop.follow')}
             </Button>
             <IconButton icon={Share2} label="Chia sẻ" onPress={() => setShareOpen(true)} />
           </div>
