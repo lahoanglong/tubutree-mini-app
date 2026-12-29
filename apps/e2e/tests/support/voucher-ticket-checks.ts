@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test';
+import { MA_DAI } from './du-lieu-dai';
 
 /**
  * Bộ phiếu giả và các phép đo chiều cao phiếu mã giảm giá ở 375px, dùng chung cho voucher-ticket-height.miniapp.spec.ts và voucher-ticket-height.web.spec.ts (cùng bộ mock: 88/98/138px).
@@ -106,6 +107,30 @@ export async function expectNameVisibleWhole(groups: Locator) {
 }
 
 export const LONG_NAME = 'Quà tri ân khách hàng thân thiết mùa thu'; // 40 ký tự
+
+/** Ví có một mã dài như thật cạnh một mã ngắn cùng nhãn nút, để so bề rộng nút. */
+export const LONG_CODE_TICKETS = [
+  { code: MA_DAI, title: 'Giảm 20.000đ đơn từ 150.000đ', type: 'AMOUNT', value: 20_000, minOrder: 150_000, maxDiscount: null, endAt: inDays(6) },
+  { code: 'NHAN10', title: 'Giảm 10% tối đa 50.000đ', type: 'PERCENT', value: 10, minOrder: 300_000, maxDiscount: 50_000, endAt: inDays(12) },
+];
+
+/** Phiếu cắt phần tràn (`overflow: hidden`) nên `tranKhung` không thấy lỗi ở đây: đo thẳng từng dòng của mã so với cột chữ. Mã ngắn vẫn phải nằm trên một dòng. */
+export async function expectLongCodeWhole(panel: Locator) {
+  await expect(panel.getByRole('group')).toHaveCount(LONG_CODE_TICKETS.length, { timeout: 15_000 });
+  const measured = await panel.getByTestId('voucher-code').evaluateAll((codes) =>
+    codes.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = Array.from(range.getClientRects());
+      const body = el.closest('[data-testid="voucher-body"]')!.getBoundingClientRect();
+      return { code: el.textContent, lines: new Set(lines.map((r) => Math.round(r.top))).size, over: Math.max(...lines.map((r) => Math.round(r.right - body.right))) };
+    }),
+  );
+  expect(measured.map((c) => c.code).sort()).toEqual(LONG_CODE_TICKETS.map((t) => t.code).sort());
+  for (const c of measured) expect(c.over, `${c.code} thò khỏi cột chữ`).toBeLessThanOrEqual(0);
+  expect(measured.find((c) => c.code === 'NHAN10')!.lines).toBe(1);
+  await expectButtonsStable(panel.getByRole('group'));
+}
 
 /** 320px (máy nhỏ nhất của Zalo): mã dài không bị cắt, tên không quá hai dòng và không đẩy nút ra ngoài phiếu. `panel` là khung "Nhận mã". */
 export async function expectNarrowTickets(panel: Locator) {

@@ -3,11 +3,13 @@ import { checkInStatus } from './support/discovery-mocks';
 import { mockCollectable, mockCollectableMine, mockCouponHistory, mockWallet } from './support/voucher-mocks';
 import {
   COLLECT_TICKETS,
+  LONG_CODE_TICKETS,
   LONG_NAME,
   WALLET_TICKETS,
   YEAR_END_NOW,
   expectButtonsStable,
   expectCompactTickets,
+  expectLongCodeWhole,
   expectNameVisibleWhole,
   expectNarrowTickets,
   ticketsAt,
@@ -101,6 +103,15 @@ test.describe('Web khổ 320px: phiếu mã giảm giá như Mini App', () => {
   test('Nhận mã: mã dài 15 ký tự không bị cắt, tên 40 ký tự không quá hai dòng và không đẩy nút ra ngoài phiếu', async ({ page }) => {
     await page.goto('/uu-dai?codes=all');
     await expectNarrowTickets(page.getByRole('region', { name: 'Nhận mã', exact: true }));
+  });
+
+  test('Mã của tôi: mã 33 ký tự hiện trọn trong cột chữ ở 320px và 390px, mã ngắn vẫn một dòng', async ({ page, api }) => {
+    mockWallet(api, LONG_CODE_TICKETS as never);
+    await page.goto('/uu-dai?tab=wallet');
+    const panel = page.getByRole('tabpanel', { name: 'Mã của tôi' });
+    await expectLongCodeWhole(panel);
+    await page.setViewportSize({ width: 390, height: 812 });
+    await expectLongCodeWhole(panel);
   });
 });
 
