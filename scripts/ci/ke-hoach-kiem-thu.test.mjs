@@ -303,10 +303,10 @@ test('hai lệnh test của CI bù nhau: gói nhỏ loại đúng các gói mà 
 test('lượt đủ không mở quá 20 job cùng lúc', () => {
   const p = makePlan({ event: 'schedule' });
   const ci = workflow('ci.yml');
-  // e2e, Test và kiểm nhanh mở ngay; build chờ kiểm nhanh, race chờ build, docker chờ kiểm nhanh và build.
+  // e2e, Test và kiểm nhanh mở ngay; build và race chờ kiểm nhanh (race chờ cả build thì thành chuỗi dài nhất lượt), docker chờ kiểm nhanh và build.
   assert.ok(p.e2e.length + p.unit.length + 1 <= 20);
   assert.match(ci, /\n {2}build:\n(?: {4}.*\n)*? {4}needs: \[plan, quick\]\n(?: {4}.*\n)*? {4}if: \$\{\{ !cancelled\(\) && needs\.plan\.result == 'success' && fromJSON\(needs\.plan\.outputs\.plan\)\.jobs\.build \}\}\n/);
-  assert.match(ci, /\n {2}race:\n(?: {4}.*\n)*? {4}needs: \[plan, build\]\n/);
+  assert.match(ci, /\n {2}race:\n(?: {4}.*\n)*? {4}needs: \[plan, quick\]\n/);
   assert.match(ci, /\n {2}docker:\n(?: {4}.*\n)*? {4}needs: \[plan, quick, build\]\n/);
   assert.match(workflow('docker-build.yml'), /\n {6}max-parallel: 2\n/);
   const raceShards = JSON.parse(workflow('race.yml').match(/shard: (\[.*\])/)[1]);

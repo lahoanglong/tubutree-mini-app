@@ -215,8 +215,8 @@ jobs:
   race:
     name: Race suite
     # Tài khoản có 20 máy cùng lúc. Lượt đủ mở ngay 16 e2e, 3 mảnh Test và kiểm nhanh; race và docker ngắn hơn e2e nên nhận máy vừa trống.
-    # Chờ build (vài phút) để e2e nhận máy trước; chờ Test thì race xong quá trễ. !cancelled(): build đỏ thì race vẫn chạy.
-    needs: [plan, build]
+    # Chờ kiểm nhanh (vài phút) để e2e và Test nhận máy trước; chờ cả build hay Test thì race xong quá trễ. !cancelled(): kiểm nhanh đỏ thì race vẫn chạy.
+    needs: [plan, quick]
     if: ${{ !cancelled() && needs.plan.result == 'success' && fromJSON(needs.plan.outputs.plan).jobs.race }}
     uses: ./.github/workflows/race.yml
 
