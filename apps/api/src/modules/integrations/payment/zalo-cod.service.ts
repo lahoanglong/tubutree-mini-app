@@ -15,6 +15,7 @@ import { orderConfirmedData } from '../../notifications/order-confirmed-data';
 import { notifyMerchantOwner } from '../../orders/merchant-order-notify';
 import { isDeliveryConfirmOver } from '../../orders/delivery-confirm-deadline';
 import { isFlashHoldOver } from '../../orders/pending-payment-ttl';
+import { notifyStaffNewOrder } from '../../orders/staff-order-notify';
 import { AWAITING_ZALO_COD_WHERE, ZALO_COD_SESSION_OVER_MESSAGE, ZALO_COD_UNAVAILABLE_MESSAGE } from '../../orders/zalo-cod-hold';
 import { enqueueGomdonPush } from '../gomdon/gomdon-queue';
 import { GOMDON_STATE } from '../gomdon/gomdon-status';
@@ -369,6 +370,7 @@ export class ZaloCodService implements OnModuleDestroy {
       { dedupeKey: `ORDER_CONFIRMED:${o.id}`, orderId: o.id },
       `order=${o.code}`,
     );
+    await notifyStaffNewOrder({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, o.id);
     if (o.referrerUserId) await this.affiliate?.notifyCommissionCreated(o.id);
   }
 
