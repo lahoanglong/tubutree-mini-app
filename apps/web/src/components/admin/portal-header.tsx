@@ -57,7 +57,7 @@ export default function PortalHeader() {
 
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-stone-200 bg-stone-0/90 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
-      {/* Có nút Mở MSS thì dưới 768px không đủ chỗ: ẩn nút Về cửa hàng (logo cũng về đó), tên người dùng, và ở điện thoại cả chữ Tubu Tree. */}
+      {/* Có nút Mở MSS thì màn hẹp không đủ chỗ: dưới 1024px ẩn tên người dùng, dưới 768px ẩn nút Về cửa hàng (logo cũng về đó), ở điện thoại ẩn cả chữ Tubu Tree. */}
       <div className="group/bar mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1 sm:gap-3 sm:py-2">
         <Link href="/" className="flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap sm:gap-2.5" aria-label={`Tubu Tree, cổng ${label}`}>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-forest-600 text-stone-0 shadow-card">
@@ -76,7 +76,7 @@ export default function PortalHeader() {
           </Link>
           {user && (
             <>
-              <span data-portal-user className="hidden max-w-[120px] truncate text-xs font-semibold text-stone-800 sm:block max-md:group-has-[[data-open-mss]]/bar:hidden">
+              <span data-portal-user className="hidden max-w-[120px] truncate text-xs font-semibold text-stone-800 sm:block max-lg:group-has-[[data-open-mss]]/bar:hidden">
                 {user.fullName ? user.fullName.split(' ').slice(-1)[0] : 'Tài khoản'}
               </span>
               {(user.role === 'ADMIN' || user.role === 'STAFF') && label === 'Quản trị' && <HeaderBell authed staff />}
