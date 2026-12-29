@@ -193,22 +193,80 @@ describe('đọc lại mà Pancake trả 404', () => {
   });
 });
 
+type ProcView = { reconcileTotal(d: Record<string, unknown>): Promise<void>; onOrderEvent(d: Record<string, unknown>): Promise<void>; onStatusUpdated: jest.Mock };
+
+/** Webhook chạy trên cùng dòng đơn và cùng dịch vụ báo động với bước tạo/sửa đơn. */
+function webhook(t: ReturnType<typeof setup>, prisma: Record<string, unknown> = {}): ProcView {
+  const proc = new PancakeProcessor(
+    { ...t.prisma, orderItem: { findMany: jest.fn().mockResolvedValue(t.row().items) }, ...prisma } as never,
+    {} as never,
+    {} as never,
+    t.alerts as never,
+  ) as unknown as ProcView;
+  proc.onStatusUpdated = jest.fn().mockResolvedValue(undefined);
+  return proc;
+}
+
+/** Pancake ghi thiếu một món: cả tổng lẫn COD thấp hơn số khách phải trả. */
+const LOW = { ...LOST, total_price: 100_000, total_price_after_sub_discount: 100_000, cod: 100_000 };
+
 describe('bước tạo đơn và webhook cùng thấy một chỗ lệch', () => {
   it.each([
-    ['ô trống', null],
-    ['ô đang giữ việc khác', 'Khách chuyển thiếu: việc khác'],
-  ])('nhân viên chỉ nhận một tin: %s', async (_n, pancakeAttention) => {
-    const t = setup({ pancakeAttention }, { getOrder: jest.fn().mockResolvedValue(LOST) });
+    ['Pancake cao hơn, ô trống', null, LOST],
+    ['Pancake cao hơn, ô đang giữ việc khác', 'Khách chuyển thiếu: việc khác', LOST],
+    ['Pancake thấp hơn, ô trống', null, LOW],
+    ['Pancake thấp hơn, ô đang giữ việc khác', 'Khách chuyển thiếu: việc khác', LOW],
+    ['Pancake thấp hơn, khách đã chuyển một phần', null, { ...LOW, prepaid: 50_000, cod: 50_000 }],
+  ])('nhân viên chỉ nhận một tin: %s', async (_n, pancakeAttention, seen) => {
+    const t = setup({ pancakeAttention }, { getOrder: jest.fn().mockResolvedValue(seen) });
     await t.svc.pushOrder('o1');
     const cell = t.row().pancakeAttention;
-    const proc = new PancakeProcessor(
-      { ...t.prisma, orderItem: { findMany: jest.fn().mockResolvedValue(t.row().items) } } as never,
-      {} as never,
-      {} as never,
-      t.alerts as never,
-    );
-    await (proc as unknown as { reconcileTotal(d: Record<string, unknown>): Promise<void> }).reconcileTotal(LOST);
+    await webhook(t).reconcileTotal(seen);
     expect(t.row().pancakeAttention).toBe(cell);
+    expect(t.alerts.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('chỉ có webhook thấy Pancake ghi thấp hơn: tin vẫn có số COD đang ghi', async () => {
+    const t = setup({ pancakeOrderId: 'pk-new' });
+    await webhook(t).reconcileTotal(LOW);
+    expect(staffLine(t.alerts.alert)).toContain('SỐ PHẢI THU KHI GIAO: 188.750đ, COD trên Pancake 100.000đ');
+  });
+});
+
+describe('đơn đổi từ chuyển khoản sang COD, khách đã chuyển một phần', () => {
+  const PARTIAL = { ...RIGHT, bank_payment: 50_000 };
+  const switched = () => {
+    const t = setup({ pancakeOrderId: 'pk-new', shippedAt: null });
+    return { t, proc: webhook(t, { orderStatusHistory: { findFirst: jest.fn().mockResolvedValue({ id: 'h1' }) } }) };
+  };
+
+  it('một webhook chỉ ra một tin, gửi lại cũng không báo thêm; tin trên điện thoại còn số phải thu', async () => {
+    const { t, proc } = switched();
+    await proc.onOrderEvent(PARTIAL);
+    await proc.onOrderEvent(PARTIAL);
+    expect(t.alerts.alert).toHaveBeenCalledTimes(1);
+    expect(staffLine(t.alerts.alert)).toContain('138.750đ');
+    expect(t.row()).toMatchObject({ pancakePaidReported: 50_000, pancakeAttention: expect.stringMatching(/^Khách chuyển thiếu: .*138\.750đ/) });
+  });
+
+  it('nhân viên sửa COD mà vẫn cao hơn số phải thu: báo tiếp', async () => {
+    const { t, proc } = switched();
+    await proc.onOrderEvent(PARTIAL);
+    await proc.onOrderEvent({ ...PARTIAL, cod: 150_000 });
+    expect(t.alerts.alert).toHaveBeenCalledTimes(2);
+    expect(staffLine(t.alerts.alert)).toContain('SỐ PHẢI THU KHI GIAO: 138.750đ, COD trên Pancake 150.000đ');
+  });
+
+  it('tổng đơn cũng lệch: vẫn báo riêng phần lệch', async () => {
+    const { t, proc } = switched();
+    await proc.onOrderEvent({ ...LOST, bank_payment: 50_000 });
+    expect(t.alerts.alert).toHaveBeenCalledTimes(2);
+    expect(staffLine(t.alerts.alert)).toContain('SỐ PHẢI THU KHI GIAO: 138.750đ, COD trên Pancake 200.000đ');
+  });
+
+  it('COD đã trừ phần đã chuyển: chỉ có tin khách chuyển một phần', async () => {
+    const { t, proc } = switched();
+    await proc.onOrderEvent({ ...PARTIAL, cod: 138_750 });
     expect(t.alerts.alert).toHaveBeenCalledTimes(1);
   });
 });

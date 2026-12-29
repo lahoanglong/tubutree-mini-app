@@ -59,13 +59,18 @@ import {
 import { ingestAndApply } from '../../external-points/external-order.sync';
 import { LoyaltyService } from '../../loyalty/loyalty.service';
 import {
+  codSwitchDueText,
   firstMoneyAlert,
+  moneyAlertSent,
+  pancakeCodAmount,
   pancakeCodLeft,
+  pancakeDueText,
   pancakeMoneyMismatch,
   pancakeMoneyMismatchReason,
   pancakeMoneySettled,
   pancakeStatusSkipsTotalCheck,
   pancakeTotalCheckEnabled,
+  pancakeWholeCodReason,
   unreadableTotalFields,
 } from './pancake-total';
 import { pancakePartDue } from './pancake-order-body';
@@ -382,8 +387,10 @@ export class PancakeProcessor extends WorkerHost {
     // Phần kiểm tiền sau khi khách sửa địa chỉ luôn đứng sau và không phải việc của job khác: xét lý do đầu ngoài phần đó.
     const head = attentionHeadIgnoringMoneyCheck(order.pancakeAttention);
     const own = head?.startsWith(ATTENTION_TOTAL_MISMATCH) ?? false;
-    // Khớp cả đơn thì khỏi đọc dòng hàng.
-    if (!own && !compare(order.total).mismatch) return;
+    const wholeOk = !compare(order.total).mismatch;
+    const cod = pancakeCodAmount(data);
+    // Khớp cả đơn mà không thu tiền khi giao (hoặc chưa chốt số phải thu) thì không thể thu dư: khỏi đọc dòng hàng.
+    if (!own && wholeOk && !(dueKnown && cod)) return;
     // Đơn có dòng do đối tác tự giao chỉ gửi phần dòng kho Tubu lên Pancake: so với đúng phần đó.
     const part = await this.pancakePart(order);
     if (part === null) return;
@@ -393,7 +400,23 @@ export class PancakeProcessor extends WorkerHost {
       return;
     }
 
-    const reason = pancakeMoneyMismatchReason(mismatch, { ...left, cod: dueKnown ? left.cod : null }, order.pancakeOrderId);
+    let reason: string;
+    if (wholeOk) {
+      // Tổng trùng cả đơn, chỉ còn COD nói lên có thu dư phần món đối tác không.
+      if (!dueKnown || cod === null || cod < left.cod) return;
+      if (cod === left.cod) {
+        if (own) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
+        return;
+      }
+      if (own && head!.includes(pancakeDueText(left.cod))) return;
+      reason = pancakeWholeCodReason(cod, left.cod, order.pancakeOrderId);
+      // Lời này có thể kết thúc bằng "giữ nguyên": nhân viên bấm "Đã xử lý" thì webhook sau không gắn lại.
+      if (!head && moneyAlertSent(this.alerts, order.id, reason)) return;
+    } else {
+      reason = pancakeMoneyMismatchReason(mismatch, { ...left, cod: dueKnown ? left.cod : null }, order.pancakeOrderId);
+    }
+    // Lời "khách chuyển thiếu" của chính webhook này đã bảo sửa COD còn đúng số đó. COD đã bị sửa thành số khác, hay tổng cũng lệch, thì vẫn báo.
+    if (mismatch.pancakeTotal === null && cod === expected.cod && head?.startsWith(ATTENTION_UNDERPAID) && head.includes(codSwitchDueText(left.cod))) return;
     // Hàng đợi chỉ có một ô lý do: đang chờ việc khác (khách chuyển thiếu, huỷ chưa tới Pancake…) thì không ghi đè, nhưng thu sai tiền vẫn phải
     // tới tay nhân viên qua báo động. Việc chặn ghi đè thật nằm trong điều kiện updateMany vì job khác có thể ghi chen sau lúc đọc đơn.
     if (head && !own) {
@@ -919,7 +942,8 @@ export class PancakeProcessor extends WorkerHost {
     await this.prisma.order.updateMany({ where: { id: order.id, paymentStatus: 'UNPAID' }, data: { pancakePaidReported: paid } });
     await this.flagAttention(
       order,
-      `${ATTENTION_UNDERPAID}: đơn đã đổi sang COD nhưng Pancake ghi nhận chuyển khoản ${formatVnd(paid)}/${formatVnd(order.total)} — sửa số thu COD còn ${formatVnd(order.total - paid)}, hoặc hoàn số đã nhận.`,
+      // Số phải thu đứng đầu: tin trên điện thoại bị cắt còn khoảng 100 ký tự (opsAlertSlot).
+      `${ATTENTION_UNDERPAID}: ${codSwitchDueText(order.total - paid)}, hoặc hoàn số đã nhận. Đơn đã đổi sang COD nhưng Pancake ghi nhận chuyển khoản ${formatVnd(paid)}/${formatVnd(order.total)}.`,
     );
   }
 
