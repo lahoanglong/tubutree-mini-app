@@ -90,7 +90,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {v.code}
     </span>
   );
-  // Hàng đáy của ticket: hạn dùng · số lượt · mã. Mã (dài nhất, ví dụ 15 ký tự) đứng cuối để hàng hẹp chỉ gãy ở mã: hạn và số lượt đi cùng nhau trên một dòng, phiếu có cả ba cao nhiều nhất hai dòng đáy. Mỗi mục nguyên khối (nowrap) và dấu "·" dính đuôi mục trước, nên gãy dòng không cắt giữa mã hay dấu.
+  // Hàng đáy của ticket: hạn dùng · số lượt · mã. Mã (dài nhất, ví dụ 15 ký tự) đứng cuối để hàng hẹp chỉ gãy ở mã: hạn và số lượt đi cùng nhau trên một dòng, phiếu có cả ba cao nhiều nhất hai dòng đáy. Mỗi mục nguyên khối và dấu "·" dính đuôi mục trước, nên gãy dòng không tách dấu; chỉ mã dài hơn cả hàng mới ngắt bên trong.
   const footItems: { key: string; node: ReactNode }[] = [];
   if (ticket) {
     if (expiryNode) footItems.push({ key: 'expiry', node: expiryNode });
