@@ -47,8 +47,21 @@ jobs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    # `--with-deps` còn tải khoảng 140 MB gói hệ thống từ máy chủ Ubuntu; lúc máy chủ đó chậm, bước này từng mất 2650 giây.
+    # Nhớ tệp .deb thì apt chỉ tải gói còn thiếu và vẫn tự kiểm từng gói.
+    - uses: actions/cache@v4
+      with:
+        path: ~/apt-cache
+        key: apt-playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: apt-playwright-${{ runner.os }}-
+    - name: Cho apt dùng thư mục được cache
+      run: |
+        mkdir -p "$HOME/apt-cache/partial"
+        echo "Dir::Cache::archives \"$HOME/apt-cache\";" | sudo tee /etc/apt/apt.conf.d/99ci-cache
     - name: Install Playwright Browsers
       run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - name: Dọn khoá apt trước khi lưu cache
+      run: sudo rm -rf "$HOME/apt-cache/lock" "$HOME/apt-cache/partial"
 
     # 5. Khởi chạy Database (Postgres :5434) + Redis (:6381) qua Docker Compose.
     #    --wait: chờ container đạt trạng thái healthy (postgres có healthcheck pg_isready
@@ -118,6 +131,18 @@ jobs:
       run: |
         pnpm exec tsx prisma/seed.ts
         pnpm exec tsx -e "require('../e2e/tests/support/zones-db').seedZonesOn().then((ok) => { if (!ok) { console.error('khu Thực phẩm + Hoa chưa gieo được vào DB CI'); process.exit(1); } })"
+
+    # 8b. Web được dựng trong bước chạy test bên dưới. Chỉ nhớ bản dịch của webpack và swc (khoá theo nội dung mã và biến build);
+    #     fetch-cache và images là dữ liệu của lượt trước nên không được mang sang.
+    - name: Cache bản dịch web
+      if: matrix.split != 'mini'
+      uses: actions/cache@v4
+      with:
+        path: |
+          apps/web/.next/cache/webpack
+          apps/web/.next/cache/swc
+        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/next.config.mjs', 'packages/*/src/**') }}
+        restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
     # 9. Chạy Playwright — webServer trong playwright.config.ts TỰ start API/web/miniapp rồi chờ health.
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
