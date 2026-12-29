@@ -8,7 +8,7 @@ const own = (code: string, title: string, sub: string, label: string) => mission
 const LONG_SHOP = 'Sokfarm Mật Hoa Dừa Trà Vinh';
 const LONG_TASK = 'Chia sẻ vòng quay Giáng Sinh cho ba người bạn thân';
 const SUBSCRIBE = 'Đăng ký kênh YouTube Tubu Tree';
-/** Tên admin tự đặt, dài hơn cả cột chữ: được cắt "…", các tên còn lại phải hiện đủ. */
+/** Dài hơn cả cột chữ nên được cắt "…": hai tên admin có thể đặt, và một nhiệm vụ có sẵn của mùa mới (SUBSCRIBE). Các tên còn lại phải hiện đủ. */
 const MAY_CUT = [LONG_SHOP, LONG_TASK, SUBSCRIBE];
 
 const MISSIONS = [
@@ -18,7 +18,7 @@ const MISSIONS = [
   mission('FOLLOW_INSTAGRAM_TUBUTREE', 'Follow Instagram Tubu Tree', { sub: '+10 lượt' }),
   mission('FOLLOW_TIKTOK_FUWA3E_HCM', 'Follow TikTok Fuwa3e HCM'),
   mission('FOLLOW_GOOGLEMAPS_TUBUTREE', 'Ghé Tubu Tree trên Google Maps'),
-  mission('FOLLOW_SHOPEE_SOKFARM_TV', `Follow Shopee ${LONG_SHOP}`, { sub: '+10 lượt' }),
+  mission('FOLLOW_SHOPEE_SOKFARM_TV', `Follow Shopee ${LONG_SHOP}`, { sub: '+100 lượt' }),
   own('VIEW_PRODUCTS_3', 'Xem 3 sản phẩm hoặc đọc 1 bài Cẩm nang', '+1 lượt · 1/3', 'Xem sản phẩm'),
   own('DAILY_CHECKIN', 'Điểm danh mỗi ngày', '+1 lượt', 'Điểm danh'),
   own('FRIEND_FIRST_ORDER', 'Bạn bè đặt đơn đầu', '+2 lượt', 'Mời bạn'),
@@ -57,7 +57,7 @@ export function mockMissions(api: MockApi): void {
 
 export async function expectMissionsWithinTwoLines(page: Page): Promise<void> {
   const cut = await expectRowsWithinTwoLines(page, 'Nhiệm vụ', MISSIONS.length);
-  expect(cut.some((text) => text.includes(LONG_SHOP)), 'phép đo phải nhận ra tên bị cắt thật').toBe(true);
+  expect(cut, 'phép đo phải nhận ra tên bị cắt thật').toContain(LONG_SHOP);
   await expectRowsWithinTwoLines(page, 'Thêm lượt quay', QUESTS.length);
 }
 
@@ -71,7 +71,7 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
     items.map((li) => {
       const row = li.firstElementChild!;
       const rects: DOMRect[] = [];
-      let cut = false;
+      const cut: string[] = [];
       const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const own = n.parentElement!;
@@ -81,7 +81,7 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
         const clips = getComputedStyle(own).overflow !== 'visible';
         const bottom = clips ? own.getBoundingClientRect().bottom : Infinity;
         // So bề rộng lẻ: scrollWidth và clientWidth làm tròn khác chiều nhau nên WebKit báo tràn 1px cả khi chữ vừa khít.
-        if (clips && (range.getBoundingClientRect().width > own.getBoundingClientRect().width + 0.1 || own.scrollHeight > own.clientHeight + 1)) cut = true;
+        if (clips && (range.getBoundingClientRect().width > own.getBoundingClientRect().width + 0.1 || own.scrollHeight > own.clientHeight + 1)) cut.push(n.textContent ?? '');
         rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.top + r.height / 2 < bottom));
       }
       const lines: number[] = [];
@@ -93,68 +93,98 @@ async function expectRowsWithinTwoLines(page: Page, region: string, count: numbe
     }),
   );
   expect(rows.filter((r) => r.lines > 2), `${region}: dòng cao quá hai dòng chữ`).toEqual([]);
-  expect(rows.filter((r) => r.cut && !MAY_CUT.some((name) => r.text.includes(name))), `${region}: tên hoặc dòng phụ bị cắt`).toEqual([]);
-  return rows.filter((r) => r.cut).map((r) => r.text);
+  // Dòng LONG_SHOP: tên chiếm hết dòng đầu, "+100" xuống đứng cạnh dòng phụ nên dòng phụ cũng hết chỗ.
+  const unexpected = rows.filter((r) => !r.text.includes(LONG_SHOP)).flatMap((r) => r.cut).filter((text) => !MAY_CUT.includes(text));
+  expect(unexpected, `${region}: tên hoặc dòng phụ bị cắt`).toEqual([]);
+  return rows.flatMap((r) => r.cut);
 }
 
-/** Kéo chuột và bấm đúp trên chữ mã phải chọn, chép được mã mà không kích "Dùng ngay"; bấm cuống phiếu ngay sau đó vẫn kích. */
+/** Dạng mã máy chủ sinh cho quà miễn phí giao (rewardCouponCode ở apps/api): dài nhất trong các loại quà. */
+const REAL_CODE = 'REWARD-FRESHIP-ABCDEFGH';
+const NOW = new Date().toISOString();
+const gift = (id: string, giftName: string, couponCode: string, couponEndAt: string | null) => ({
+  id, giftId: id, giftKind: 'VOUCHER', giftName, pointsCost: 20_000, status: 'FULFILLED', code: null, claimExpiresAt: null, claimPoint: null, fulfilledAt: NOW,
+  cancelledAt: null, cancelReason: null, refundedPoints: null, couponCode, couponEndAt, createdAt: NOW,
+});
+
+/** Giỏ trống để "Dùng ngay" chuyển thẳng sang danh sách món, không cần máy chủ duyệt mã. */
+export function mockGifts(api: MockApi): void {
+  api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 200_000, itemCount: 0 });
+  api.get('/me/loyalty/rewards/mine', [
+    gift('g1', 'Miễn phí vận chuyển', REAL_CODE, new Date(Date.now() + 30 * 86_400_000).toISOString()),
+    gift('g2', 'Giảm 50.000đ cho đơn từ 300.000đ', 'FS-AN123', null),
+  ]);
+}
+
+/** Kéo chuột và bấm đúp trên chữ mã phải chọn, chép được mã mà không chạy "Dùng ngay". Đang bôi đen thì cú bấm kế tiếp vào phiếu chỉ bỏ chọn, cú sau mới dùng mã. */
 export async function expectCodeCopyable(page: Page): Promise<void> {
-  const ticket = page.locator('[data-redemption] [role="group"]').first();
+  const ticket = page.locator('[data-redemption] [role="group"]').filter({ hasText: REAL_CODE });
   const code = ticket.getByTestId('voucher-code');
   await code.waitFor({ timeout: 60_000 });
   await code.scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const text = (await code.textContent())!.trim();
-  let used = 0;
+  const url = page.url();
   let copied = '';
-  await page.exposeFunction('noteUse', () => { used += 1; });
   await page.exposeFunction('noteCopy', (value: string) => { copied = value; });
-  await page.evaluate(() => {
-    const w = window as unknown as { noteUse: () => void; noteCopy: (value: string) => void };
-    document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-redemption] button')) w.noteUse(); }, true);
-    document.addEventListener('copy', () => w.noteCopy(String(getSelection())));
-  });
+  await page.evaluate(() => document.addEventListener('copy', () => (window as unknown as { noteCopy: (value: string) => void }).noteCopy(String(getSelection()))));
   const selected = () => page.evaluate(() => String(getSelection()).trim());
 
-  const box = (await code.boundingBox())!;
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + 1, y);
+  const lines = await code.evaluate((el) => Array.from(el.getClientRects()).map((r) => ({ left: r.left, right: r.right, y: r.top + r.height / 2 })));
+  const from = lines[0]!;
+  const to = lines[lines.length - 1]!;
+  await page.mouse.move(from.left + 1, from.y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, y, { steps: 4 });
-  await page.mouse.move(box.x + box.width - 1, y, { steps: 4 });
+  await page.mouse.move((to.left + to.right) / 2, to.y, { steps: 4 });
+  await page.mouse.move(to.right - 1, to.y, { steps: 4 });
   await page.mouse.up();
-  expect(await selected(), 'kéo chuột qua mã').toBe(text);
-  await page.keyboard.press('ControlOrMeta+C');
-  await expect.poll(() => copied.trim(), { message: 'chữ đã chép' }).toBe(text);
+  expect(await selected(), 'kéo chuột qua mã').toBe(REAL_CODE);
+  // iPhone giả lập không nhận phím chép (bản cũ cũng vậy): ở đó chỉ kiểm được chữ đang chọn, đúng thứ mà menu Sao chép của máy lấy.
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    await page.keyboard.press('ControlOrMeta+C');
+    await expect.poll(() => copied.trim(), { message: 'chữ đã chép' }).toBe(REAL_CODE);
+  }
 
   await page.evaluate(() => getSelection()?.removeAllRanges());
-  await page.mouse.dblclick(box.x + box.width / 2, y);
-  // Bấm đúp chọn một từ, mã có dấu gạch ("FS-AN123") thì chỉ được một phần.
+  await page.mouse.dblclick(from.left + 20, from.y);
   const word = await selected();
   expect(word, 'bấm đúp trên mã').not.toBe('');
-  expect(text, 'bấm đúp trên mã').toContain(word);
-  expect(used, 'chọn mã không được kích Dùng ngay').toBe(0);
+  expect(REAL_CODE, 'bấm đúp trên mã').toContain(word);
 
   const card = (await ticket.boundingBox())!;
-  await page.mouse.click(card.x + card.width * 0.08, card.y + card.height / 2);
-  await expect.poll(() => used, { message: 'bấm cuống phiếu vẫn là Dùng ngay' }).toBe(1);
+  const tapStub = () => page.mouse.click(card.x + card.width * 0.08, card.y + card.height / 2);
+  await tapStub();
+  await page.waitForTimeout(600);
+  expect(page.url(), 'chọn mã rồi bấm ra ngoài không được chạy Dùng ngay').toBe(url);
+  expect(await selected(), 'bấm ra ngoài thì bỏ chọn').toBe('');
+  await tapStub();
+  await expect.poll(() => page.url(), { message: 'bấm cuống phiếu là Dùng ngay' }).not.toBe(url);
 }
 
-/** Bấm vào cuống, giữa thân và các mép của phiếu đều phải trúng nút "Dùng ngay". */
+/** Cuống, tên quà, các mép và mọi điểm trên chính nút đều phải trúng nút "Dùng ngay"; chữ mã không được chạm khung nút. */
 export async function expectWholeTicketTappable(page: Page): Promise<void> {
-  const ticket = page.locator('[data-redemption] [role="group"]').first();
-  await ticket.waitFor({ timeout: 60_000 });
-  await ticket.scrollIntoViewIfNeeded();
-  const hits = await ticket.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const spots: [string, number, number][] = [
-      ['cuống', 0.08, 0.5],
-      ['giữa thân', 0.45, 0.5],
-      ['mép trên', 0.5, 0.06],
-      ['mép dưới', 0.5, 0.94],
-      ['cạnh phải', 0.99, 0.5],
-    ];
-    return spots.map(([spot, x, y]) => ({ spot, hit: document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.closest('button')?.textContent ?? null }));
-  });
-  expect(hits.filter((h) => h.hit !== 'Dùng ngay')).toEqual([]);
+  const tickets = page.locator('[data-redemption] [role="group"]');
+  await expect(tickets).toHaveCount(2, { timeout: 60_000 });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  for (const ticket of await tickets.all()) {
+    await ticket.scrollIntoViewIfNeeded();
+    const result = await ticket.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const b = el.querySelector('button')!.getBoundingClientRect();
+      const spots: [string, number, number][] = [
+        ['cuống', r.left + r.width * 0.08, r.top + r.height * 0.5],
+        ['tên quà', r.left + r.width * 0.4, r.top + 18],
+        ['mép trên', r.left + r.width * 0.5, r.top + r.height * 0.06],
+        ['mép dưới', r.left + r.width * 0.6, r.top + r.height * 0.95],
+        ['cạnh phải', r.left + r.width * 0.99, r.top + r.height * 0.5],
+      ];
+      for (let x = 0; x <= 8; x++) for (let y = 0; y <= 4; y++) spots.push([`nút ${x}/8 ${y}/4`, b.left + 2 + ((b.width - 4) * x) / 8, b.top + 2 + ((b.height - 4) * y) / 4]);
+      const text = document.createRange();
+      text.selectNodeContents(el.querySelector('[data-testid="voucher-code"]')!);
+      return {
+        missed: spots.filter(([, x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent !== 'Dùng ngay').map(([spot]) => spot),
+        codeOnButton: Array.from(text.getClientRects()).some((c) => c.right > b.left && c.left < b.right && c.bottom > b.top && c.top < b.bottom),
+      };
+    });
+    expect(result).toEqual({ missed: [], codeOnButton: false });
+  }
 }

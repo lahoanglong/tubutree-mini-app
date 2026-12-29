@@ -28,7 +28,7 @@ const REWARDS: RewardItemDTO[] = [
 ] as RewardItemDTO[];
 const REDEMPTION = {
   id: 'gr-1', giftId: 'reward-freeship', giftKind: 'VOUCHER', giftName: 'Miễn phí vận chuyển', pointsCost: 20_000, status: 'FULFILLED', code: null,
-  claimExpiresAt: null, claimPoint: null, fulfilledAt: NOW, cancelledAt: null, cancelReason: null, refundedPoints: null, couponCode: 'FS-AN123', createdAt: NOW,
+  claimExpiresAt: null, claimPoint: null, fulfilledAt: NOW, cancelledAt: null, cancelReason: null, refundedPoints: null, couponCode: 'REWARD-FRESHIP-ABCDEFGH', couponEndAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), createdAt: NOW,
 };
 function rewardCatalog(): RewardCatalogDTO {
   const points = PERSONA.pointsBalance + PERSONA.pointsConvertedBalance;

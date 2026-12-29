@@ -1,6 +1,6 @@
 import { test } from './support/mock-api';
 import { seedSession } from './support/a11y-buyer';
-import { expectCodeCopyable, expectMissionsWithinTwoLines, expectWholeTicketTappable, mockMissions } from './support/signed-in-layout';
+import { expectCodeCopyable, expectMissionsWithinTwoLines, expectWholeTicketTappable, mockGifts, mockMissions } from './support/signed-in-layout';
 import { SETUPS } from './support/tour-setups';
 import { mockTourWorld, tourUser } from './support/tour-world';
 
@@ -27,6 +27,7 @@ for (const width of [360, 390]) {
   test(`Quà của tôi ${width} (WebKit): cả phiếu bấm được, mã bôi đen chép được`, async ({ page, api }) => {
     await page.setViewportSize({ width, height: 844 });
     SETUPS['/rewards/mine']?.(api);
+    mockGifts(api);
     await page.goto('/kho-qua/cua-toi');
     await expectWholeTicketTappable(page);
     await expectCodeCopyable(page);
