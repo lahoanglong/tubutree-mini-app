@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { FULL_MARK_STEP, SUMMARY_JOB, currentPr, findFailures, findProvenRun, findShardFailures, makePlan, unitJobName } from './ke-hoach-kiem-thu.mjs';
+import { FULL_MARK_STEP, SUMMARY_JOB, currentPr, findFailures, e2eJobName, findProvenRun, findShardFailures, makePlan, unitJobName } from './ke-hoach-kiem-thu.mjs';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
 const SCRIPT = path.join(root, 'scripts/ci/ke-hoach-kiem-thu.mjs');
@@ -20,8 +20,8 @@ const ALL_JOBS = { quick: true, unit: true, build: true, e2e: true, race: true, 
 function assertFull(p, why) {
   assert.equal(p.mode, 'full', why);
   assert.deepEqual(p.jobs, ALL_JOBS);
-  assert.equal(p.e2e.length, 14);
-  assert.equal(p.unit.length, 4);
+  assert.equal(p.e2e.length, 16);
+  assert.equal(p.unit.length, 2);
   assert.deepEqual(p.docker, ['api', 'web', 'zalo-bridge']);
   assert.ok(p.web && p.mini);
 }
@@ -46,7 +46,7 @@ test('nhánh release và nhãn full chạy đủ, kể cả còn nháp và chỉ
 test('hết nháp, chỉ web: bỏ e2e Mini, race và image zalo-bridge', () => {
   const p = makePlan(pr({ files: [WEB, 'apps/web/package.json'] }));
   assert.equal(p.mode, 'partial');
-  assert.deepEqual(e2eNames(p), ['web 1/6', 'web 2/6', 'web 3/6', 'web 4/6', 'web 5/6', 'web 6/6', 'db', 'khu hoa']);
+  assert.deepEqual(e2eNames(p), ['web 1/7', 'web 2/7', 'web 3/7', 'web 4/7', 'web 5/7', 'web 6/7', 'web 7/7', 'db 1/2', 'db 2/2', 'khu hoa']);
   assert.deepEqual(p.docker, ['api', 'web']);
   assert.deepEqual(p.jobs, { quick: true, unit: true, build: true, e2e: true, race: false, docker: true });
   assert.deepEqual([p.web, p.mini], [true, false]);
@@ -64,7 +64,7 @@ test('hết nháp, chỉ Mini: bỏ e2e web, race và docker', () => {
 test('hết nháp, cả web và Mini: đủ e2e, không race', () => {
   const p = makePlan(pr({ files: [WEB, MINI] }));
   assert.equal(p.mode, 'partial');
-  assert.equal(p.e2e.length, 14);
+  assert.equal(p.e2e.length, 16);
   assert.equal(p.jobs.race, false);
 });
 
@@ -189,7 +189,10 @@ test('lệnh ke-hoach đọc commit gộp thật: tệp dời từ API sang web 
   }
 });
 
-const shardJobs = (p, over = {}) => p.unit.map((s) => ({ name: unitJobName(s.name), conclusion: 'success', ...over[s.name] }));
+const shardJobs = (p, over = {}) => [
+  ...p.unit.map((s) => ({ name: unitJobName(s.name), conclusion: 'success', ...over[s.name] })),
+  ...p.e2e.map((s) => ({ name: e2eJobName(s.name), conclusion: 'success', ...over[s.name] })),
+];
 
 test('các mảnh Test phủ đủ 1..N của cùng một N, gói nhỏ chạy đúng một lần', () => {
   for (const p of [makePlan({ event: 'schedule' }), makePlan(pr()), makePlan(pr({ files: [MINI] }))]) {
@@ -199,16 +202,18 @@ test('các mảnh Test phủ đủ 1..N của cùng một N, gói nhỏ chạy �
   assert.deepEqual(makePlan(pr({ draft: true })).unit, []);
 });
 
-test('từng mảnh Test: thiếu, đỏ, bị huỷ, bị bỏ qua, chưa xong, trùng hoặc lạ đều là lỗi', () => {
+test('từng mảnh Test và e2e: thiếu, đỏ, bị huỷ, bị bỏ qua, chưa xong, trùng hoặc lạ đều là lỗi', () => {
   const p = makePlan({ event: 'schedule' });
-  const other = { name: 'Playwright E2E Tests / test (web 1/6)', conclusion: 'failure' };
+  const other = { name: 'Race suite / race (1)', conclusion: 'failure' };
   assert.deepEqual(findShardFailures(p, [...shardJobs(p), other]), []);
-  for (const { name } of p.unit) {
-    assert.equal(findShardFailures(p, shardJobs(p).filter((j) => j.name !== unitJobName(name))).length, 1, `bỏ mảnh ${name}`);
+  const all = [...p.unit.map((s) => [s.name, unitJobName(s.name)]), ...p.e2e.map((s) => [s.name, e2eJobName(s.name)])];
+  for (const [name, job] of all) {
+    assert.equal(findShardFailures(p, shardJobs(p).filter((j) => j.name !== job)).length, 1, `bỏ mảnh ${name}`);
     for (const conclusion of ['failure', 'cancelled', 'skipped', 'timed_out', null])
       assert.equal(findShardFailures(p, shardJobs(p, { [name]: { conclusion } })).length, 1, `${name} ${conclusion}`);
   }
-  assert.equal(findShardFailures(p, []).length, 4);
+  assert.equal(findShardFailures(p, []).length, p.unit.length + p.e2e.length);
+  assert.equal(findShardFailures(p, [...shardJobs(p), { name: e2eJobName('web 9/9'), conclusion: 'success' }]).length, 1);
   assert.equal(findShardFailures(p, [...shardJobs(p), shardJobs(p)[0]]).length, 1);
   assert.equal(findShardFailures(p, [...shardJobs(p), { name: unitJobName('5/5'), conclusion: 'success' }]).length, 1);
   assert.deepEqual(findShardFailures(makePlan(pr({ draft: true })), []), []);
@@ -241,11 +246,11 @@ test('lệnh tong-ket: xanh khi đủ mảnh; đỏ khi bỏ, đỏ, huỷ một
     // Kết quả gộp của ma trận vẫn success: chỉ phép đối chiếu từng mảnh bắt được.
     const missing = await run(p, needsFor(p), shardJobs(p).slice(1));
     assert.equal(missing.code, 1);
-    assert.match(missing.stdout, /Test \(1\/4\): có 0 job/);
+    assert.match(missing.stdout, /Test \(1\/2\): có 0 job/);
     for (const conclusion of ['failure', 'cancelled']) {
-      const res = await run(p, needsFor(p, { unit: { result: conclusion } }), shardJobs(p, { '3/4': { conclusion } }));
+      const res = await run(p, needsFor(p, { unit: { result: conclusion } }), shardJobs(p, { '2/2': { conclusion } }));
       assert.equal(res.code, 1);
-      assert.ok(res.stdout.includes(`Test (3/4): ${conclusion}`));
+      assert.ok(res.stdout.includes(`Test (2/2): ${conclusion}`));
     }
     assert.equal((await run(p, needsFor(p), null)).code, 1, 'API lỗi');
     assert.equal((await run(p, needsFor(p, { e2e: { result: 'skipped' } }), shardJobs(p))).code, 1);
@@ -294,13 +299,32 @@ test('hai lệnh test của CI bù nhau: gói nhỏ loại đúng các gói mà 
 test('lượt đủ không mở quá 20 job cùng lúc', () => {
   const p = makePlan({ event: 'schedule' });
   const ci = workflow('ci.yml');
-  // e2e, Test, kiểm nhanh và build mở ngay; race chờ Test, docker chờ kiểm nhanh và build.
+  // e2e, Test, kiểm nhanh và build mở ngay; race chờ build, docker chờ kiểm nhanh và build.
   assert.ok(p.e2e.length + p.unit.length + 2 <= 20);
-  assert.match(ci, /\n {2}race:\n(?: {4}.*\n)*? {4}needs: \[plan, unit\]\n/);
+  assert.match(ci, /\n {2}race:\n(?: {4}.*\n)*? {4}needs: \[plan, build\]\n/);
   assert.match(ci, /\n {2}docker:\n(?: {4}.*\n)*? {4}needs: \[plan, quick, build\]\n/);
   assert.match(workflow('docker-build.yml'), /\n {6}max-parallel: 2\n/);
   const raceShards = JSON.parse(workflow('race.yml').match(/shard: (\[.*\])/)[1]);
-  assert.ok(raceShards.length <= p.unit.length);
+  assert.equal(raceShards.length, 3);
+});
+
+test('tên job e2e khớp với ci.yml và e2e.yml', () => {
+  assert.ok(workflow('ci.yml').includes('  e2e:\n    name: Playwright E2E Tests\n'));
+  assert.ok(workflow('e2e.yml').includes('    name: test (${{ matrix.name }})\n'));
+  assert.equal(e2eJobName('web 1/7'), 'Playwright E2E Tests / test (web 1/7)');
+});
+
+test('mỗi spec ghi DB nằm trong đúng một job db', () => {
+  const config = fs.readFileSync(path.join(root, 'apps/e2e/playwright.config.ts'), 'utf8');
+  const names = config.match(/const DB_SPECS = \[(.*)\];/)[1].split(', ');
+  const jobs = makePlan({ event: 'schedule' }).e2e.filter((j) => j.split === 'db');
+  const patterns = names.map((n) => new RegExp(config.match(new RegExp(`const ${n} = /(.*)/;`))[1]));
+  const files = fs.readdirSync(path.join(root, 'apps/e2e/tests')).filter((f) => patterns.some((re) => re.test(f)));
+  assert.equal(files.length, names.length);
+  for (const f of files) {
+    const hits = jobs.filter((j) => j.args.split(' ').some((a) => new RegExp(a).test(`/x/apps/e2e/tests/${f}`)));
+    assert.equal(hits.length, 1, f);
+  }
 });
 
 test('biểu thức "sự kiện không đổi mức kiểm" giống hệt nhau ở cả bốn chỗ trong ci.yml', () => {
