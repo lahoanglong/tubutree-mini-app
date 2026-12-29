@@ -204,6 +204,8 @@ test('bảng thử dòng 52: đăng xuất rồi bấm quay lại không còn th
   await page.goto(`/tai-khoan/don-hang/${code}`);
   await expect(main.getByTestId('order-address')).toContainText(address.phone);
   await push('/tai-khoan/dia-chi');
+  // Trang đơn cũng ghi "tên · số": không chờ địa chỉ trang đổi thì câu dưới đạt ngay ở trang đơn, và trang địa chỉ không vào lịch sử.
+  await expect(page).toHaveURL(/\/tai-khoan\/dia-chi$/);
   await expect(main.getByText(`${address.recipient} · ${address.phone}`)).toBeVisible();
   await push('/tai-khoan/cai-dat');
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
