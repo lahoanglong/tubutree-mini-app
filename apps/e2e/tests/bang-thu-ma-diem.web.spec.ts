@@ -18,7 +18,8 @@ interface Money {
 }
 
 function coupon(code: string, value: number): CouponDTO {
-  return { code, title: `Giảm ${value / 1000}K`, type: 'AMOUNT', value, minOrder: 99_000, maxDiscount: null, endAt: '2027-01-31T16:59:59.000Z' };
+  const endAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  return { code, title: `Giảm ${value / 1000}K`, type: 'AMOUNT', value, minOrder: 99_000, maxDiscount: null, endAt };
 }
 
 /** Giỏ, ví mã và báo giá cùng đọc một trạng thái, để số trên màn đổi đúng theo mã đang áp và điểm đang dùng. */

@@ -9,17 +9,18 @@ const ADMIN_LOGIN = {
   user: { id: 'admin-1', role: 'ADMIN', fullName: 'Test Admin', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' },
 };
 
-// Ảnh nhúng: ảnh https ở host ngoài bị mock chặn nên thẻ img tự ẩn, không kiểm được là ảnh hiện thật.
-const IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+// API thật đổi ảnh khách gửi thành đường dẫn /returns/<id>/images/<n>?v=<md5>, không trả data URL.
+const IMAGES = [0, 1].map((n) => `/returns/ret-1/images/${n}?v=0123456789abcdef0123456789abcdef`);
+const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
 
 const REQUEST: AdminReturnRequest = {
   id: 'ret-1',
   orderId: 'order-1',
   userId: 'user-1',
   reasonCode: 'DEFECTIVE',
-  reasonLabel: 'Sản phẩm lỗi',
+  reasonLabel: 'Sản phẩm lỗi, hỏng',
   reason: 'Chai bị nứt, nước chảy ra ngoài hộp',
-  images: [IMAGE, IMAGE],
+  images: IMAGES,
   status: 'REQUESTED',
   refundMethod: 'WALLET',
   items: [
@@ -39,6 +40,7 @@ test('bảng thử dòng 20: quản trị thấy món, lý do, hình khách gử
   api.get('/admin/customer-refunds', { data: [], meta: { page: 1, limit: 1, total: 0 } });
   api.get('/admin/config', {});
   api.get('/admin/return-requests', { data: [REQUEST], meta: { page: 1, limit: 20, total: 1 } });
+  await page.route('**/api/returns/ret-1/images/*', (route) => route.fulfill({ contentType: 'image/gif', body: GIF }));
   await page.addInitScript(() => {
     window.localStorage.setItem('tubu_web_session', '1');
   });
@@ -51,7 +53,7 @@ test('bảng thử dòng 20: quản trị thấy món, lý do, hình khách gử
 
   const items = row.getByRole('list', { name: 'Sản phẩm khách trả' }).getByRole('listitem');
   await expect(items).toHaveText([/Nước rửa chén Tubu · 500ml\s*Trả 1\/2/, /Xà phòng thảo mộc · 100g\s*Trả 1\/1/]);
-  await expect(row.getByText('Lý do: Sản phẩm lỗi. Chai bị nứt, nước chảy ra ngoài hộp')).toBeVisible();
+  await expect(row.getByText('Lý do: Sản phẩm lỗi, hỏng. Chai bị nứt, nước chảy ra ngoài hộp')).toBeVisible();
 
   await row.getByRole('button', { name: 'Xem 2 ảnh minh chứng' }).click();
   for (const n of [1, 2]) {
