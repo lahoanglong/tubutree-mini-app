@@ -1421,6 +1421,20 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     expect(zaloEvents()[0]).toMatchObject({ step: 'error', reason: 'denied' });
   });
 
+  it('API đang thay bản: báo chờ, không mời "Thử lại" vì bấm vào là bỏ mất lần đăng nhập đang chờ', () => {
+    attempt();
+    mocks.auth.handleCallback.mockReturnValue(new Promise(() => undefined));
+    mocks.search = new URLSearchParams({ code: 'c', state: 's1' });
+    vi.useFakeTimers();
+    const { container } = mount(<CallbackPage />);
+    act(() => void window.dispatchEvent(new Event('tubu:api-away')));
+    act(() => void vi.advanceTimersByTime(20_000));
+    expect(container.textContent).toContain('Tubu Tree đang cập nhật. Bạn chờ thêm chút nhé.');
+    expect(container.textContent).not.toContain('Mạng đang chậm');
+    expect(byText(container, 'a', 'Thử lại')).toBeNull();
+    expect(byText(container, 'a', 'Về trang chủ')).toBeNull();
+  });
+
   it('đổi mã quá 5 giây: có lời, có Thử lại giữ nơi quay lại và Về trang chủ', async () => {
     attempt();
     mocks.auth.handleCallback.mockReturnValue(new Promise(() => undefined));

@@ -103,5 +103,11 @@ sed 's/ErrorDocument 502/ErrorDocument KHONG_HOP_LE/' "$OPS/vietnix-vhost-apex.c
 SRC_OVERRIDE="$W/mau-hong" run --apply >/dev/null 2>&1; check "khối hỏng: mã thoát 1" "$?" 1
 check "khối hỏng: vhost về đúng bản cũ" "$(cmp -s "$W/vhost.conf" "$W/vhost.goc"; echo $?)" 0
 
+mkdir "$W/bin"
+printf '#!/bin/sh\nexit 0\n' > "$W/bin/awk"
+chmod +x "$W/bin/awk"
+PATH="$W/bin:$PATH" run --apply >/dev/null 2>&1; check "vhost mới bị cụt: mã thoát 2" "$?" 2
+check "vhost mới bị cụt: không đổi vhost" "$(cmp -s "$W/vhost.conf" "$W/vhost.goc"; echo $?)" 0
+
 [ "$FAILED" = 0 ] && echo "TẤT CẢ ĐẠT"
 exit "$FAILED"

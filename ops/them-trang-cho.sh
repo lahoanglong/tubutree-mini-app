@@ -34,7 +34,10 @@ awk -v block="$BLOCK" '
   !skip && /^[[:space:]]*ProxyPass \/ / { while ((getline line < block) > 0) print line }
   !skip { print }
   /# <<< TRANG CHỜ/ { skip = 0 }
-' "$VHOST" > "$NEW"
+' "$VHOST" > "$NEW" || stop "không dựng được vhost mới"
+# Ngoài khối TRANG CHỜ, vhost mới phải giống hệt vhost đang chạy (đĩa đầy giữa chừng thì tệp bị cụt mà configtest vẫn qua).
+outside() { sed '/# >>> TRANG CHỜ/,/# <<< TRANG CHỜ/d' "$1"; }
+[ "$(outside "$NEW")" = "$(outside "$VHOST")" ] && [ "$(grep -c '^ *ErrorDocument' "$NEW")" -ge 3 ] || stop "vhost mới bị thiếu nội dung"
 
 if cmp -s "$VHOST" "$NEW"; then echo "[PASS] vhost đã có trang chờ, không cần đổi"; exit 0; fi
 diff "$VHOST" "$NEW" | cut -c1-140
@@ -46,9 +49,11 @@ SAVED="$BACKUP_DIR/$(basename "$VHOST").$(date +%Y%m%d-%H%M%S)"
 cp -p "$VHOST" "$SAVED" || stop "không sao lưu được vhost"
 
 undo() {
-  cat "$SAVED" > "$VHOST"
-  "$APACHECTL" -t >/dev/null 2>&1 && "$APACHECTL" -k graceful >/dev/null 2>&1
-  echo "[FAIL] $1. Đã đặt lại tệp cũ từ $SAVED"
+  if cat "$SAVED" > "$VHOST" && "$APACHECTL" -t >/dev/null 2>&1 && "$APACHECTL" -k graceful >/dev/null 2>&1; then
+    echo "[FAIL] $1. Đã đặt lại tệp cũ từ $SAVED"
+  else
+    echo "[FAIL] $1. KHÔNG tự đặt lại được, phải làm tay: cat $SAVED > $VHOST && $APACHECTL -t && $APACHECTL -k graceful"
+  fi
   exit 1
 }
 cat "$NEW" > "$VHOST" || undo "không ghi được vhost"

@@ -99,7 +99,8 @@ test.describe('Đăng nhập Zalo bị đứt giữa chừng', () => {
       const headers = { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,authorization' };
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       codes.push((route.request().postDataJSON() as { code: string }).code);
-      if (codes.length < 3) return route.abort('connectionrefused');
+      // Lần gọi thứ 5 rơi vào giây thứ 10: quá mốc 5 giây hiện "Thử lại" của màn chờ thường.
+      if (codes.length < 5) return route.abort('connectionrefused');
       await route.fulfill({ status: 200, headers, json: { accessToken: 'e2e-token', refreshToken: '', user: USER } });
     });
 
@@ -109,7 +110,11 @@ test.describe('Đăng nhập Zalo bị đứt giữa chừng', () => {
     await expect(page.getByText('Trang tự tải lại sau vài giây, bạn không cần bấm gì.')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang-cho-375.png` });
+    await expect(page.getByText('Tubu Tree đang cập nhật. Bạn chờ thêm chút nhé.')).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => codes.length, { timeout: 15_000 }).toBe(4);
+    await expect(page.getByRole('link', { name: 'Thử lại' })).toHaveCount(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/dang-cho-api-375.png` });
     await page.waitForURL('**/chinh-sach/bao-mat', { timeout: 30_000 });
-    expect(codes).toEqual(['zalo-code-ok', 'zalo-code-ok', 'zalo-code-ok']);
+    expect(codes).toEqual(Array(5).fill('zalo-code-ok'));
   });
 });

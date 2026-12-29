@@ -99,6 +99,18 @@ describe('đổi mã Zalo lúc API đang thay bản', () => {
     expect(r.bodies).toHaveLength(1);
   });
 
+  it('khách tải lại trang trong lúc chờ: lượt còn nguyên để đổi mã; lúc đang gửi và sau khi xong thì không', async () => {
+    const seen: string[] = [];
+    const stored = () => (JSON.parse(localStorage.getItem('tubu_zalo_attempts') ?? '[]') as { used?: boolean; verifier: string }[])[0];
+    const note = () => seen.push(stored()?.used ? 'đã dùng' : `còn ${stored()?.verifier}`);
+    window.addEventListener('tubu:api-away', note);
+    const r = await exchange([() => (note(), down()), () => (note(), json(200, OK))]);
+    window.removeEventListener('tubu:api-away', note);
+    expect(r.result).toBe('xong');
+    expect(seen).toEqual(['đã dùng', 'còn v1', 'đã dùng']);
+    expect(stored()?.used).toBe(true);
+  });
+
   it('API tắt hẳn: dừng sau khoảng nửa phút và báo lỗi, không quay mãi', async () => {
     const r = await exchange([down]);
     expect(r.result).toMatchObject({ name: 'NetworkError' });

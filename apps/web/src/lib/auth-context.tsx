@@ -28,7 +28,7 @@ import { readGuestCart } from './guest-cart/store';
 import { clearGuestDraft } from './guest-checkout/draft';
 import { forgetRecipient, readSavedRecipient } from './guest-checkout/saved-recipient';
 import { peekReturnTo, rememberReturnTo } from './return-to';
-import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt } from './zalo-oauth-attempt';
+import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt, type ZaloAttempt } from './zalo-oauth-attempt';
 import { createZaloOAuthRequest, ZALO_APP_ID, type ZaloOAuthRequest } from './zalo-oauth-request';
 import { exchangeWhenApiIsBack } from './zalo-exchange-retry';
 import { flushWithBeacon } from './analytics';
@@ -252,7 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Mọi cách đăng nhập (Zalo, Email, Google) kết thúc giống nhau: API trả cùng cặp token, refresh đi bằng cookie HttpOnly.
-  const exchangeForSession = useCallback(async (path: string, body: Record<string, unknown>, waitForApi = false) => {
+  const exchangeForSession = useCallback(async (path: string, body: Record<string, unknown>, zaloAttempt?: ZaloAttempt) => {
     setStatus('loading');
     try {
       const send = () =>
@@ -262,7 +262,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           body: { ...body, firstTouch: readFirstTouchCookie() },
           auth: false,
         });
-      const res = await (waitForApi ? exchangeWhenApiIsBack(send) : send());
+      const res = await (zaloAttempt ? exchangeWhenApiIsBack(zaloAttempt, send) : send());
       setAccessToken(res.accessToken);
       setSessionMarker();
       settleZaloAttempts();
@@ -292,7 +292,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStatus((s) => (s === 'loading' ? 'idle' : s));
       throw new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Đăng nhập lại để tiếp tục.');
     }
-    await exchangeForSession('/auth/zalo-oauth', { code, codeVerifier: attempt.verifier }, true);
+    await exchangeForSession('/auth/zalo-oauth', { code, codeVerifier: attempt.verifier }, attempt);
   }, [exchangeForSession]);
 
   // Giữ nguyên phiên đang có (không qua 'loading'): khách vẫn là chính tài khoản Email đó, chỉ nhận cặp token mới mang Zalo ID.
@@ -301,7 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!attempt || attempt.link === null) {
       throw new Error('Phiên xác minh không hợp lệ hoặc đã hết hạn. Bạn bấm "Xác minh bằng Zalo" lại nhé.');
     }
-    const res = await exchangeWhenApiIsBack(() =>
+    const res = await exchangeWhenApiIsBack(attempt, () =>
       apiFetch<LoginResponse & { zaloLink: ZaloLinkOutcome }>('/auth/link-zalo', {
         method: 'POST',
         body: { code, codeVerifier: attempt.verifier },

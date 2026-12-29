@@ -84,6 +84,11 @@ export function takeZaloAttempt(state: string | null): ZaloAttempt | null {
   return hit;
 }
 
+/** Trả lại lượt vừa lấy bằng `takeZaloAttempt` khi yêu cầu đổi mã không có ai nhận. */
+export function returnZaloAttempt(attempt: ZaloAttempt): void {
+  write(read().map((a) => (a.state === attempt.state ? attempt : a)));
+}
+
 /** Lượt đăng nhập mới nhất đã sang Zalo mà chưa quay về trang nhận mã. */
 export function pendingZaloLogin(): ZaloAttempt | null {
   return read().filter((a) => !a.used && !a.answered && a.link === null).pop() ?? null;
