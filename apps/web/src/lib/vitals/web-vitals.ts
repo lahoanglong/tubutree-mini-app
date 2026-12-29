@@ -6,7 +6,10 @@ import { hasSessionMarker } from '@/lib/client-api';
 import { watchMainThread, type MainThreadWatch } from './main-thread-block';
 import { watchNavWait } from './nav-wait';
 
-/** Dấu trong `localStorage` của máy đo của mình (`scripts/perf/lab-mark.mjs`): vẫn đo như khách nhưng không gửi, để số của khách không lẫn lượt đo. */
+/**
+ * Dấu trong `localStorage` của máy đo của mình (`scripts/perf/lab-mark.mjs`): trình duyệt thường mang dấu này vẫn đo như khách nhưng không gửi web vitals.
+ * Trình duyệt tự động (Playwright) bị `trackingDisabled` chặn từ đầu nên không tải cả bộ đo: số lab của nó thiếu phần tốn của bộ đo.
+ */
 export const LAB_KEY = 'tubu_lab';
 /** Bằng `MAX_VITALS_PER_BATCH` của máy chủ: lô dài hơn bị cắt bớt. */
 const NAV_BATCH = 8;
