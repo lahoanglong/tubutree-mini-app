@@ -24,6 +24,7 @@ import {
   trackPurchase,
   trackScreenView,
   trackWebEvent,
+  flushWithBeacon,
 } from './analytics';
 
 type Sent = Array<Record<string, unknown> & { props: Record<string, unknown> }>;
@@ -43,11 +44,24 @@ describe('web analytics', () => {
     apiFetch.mockReset().mockResolvedValue({ accepted: 1 });
     document.cookie = 'tubu_ft=; Max-Age=0; Path=/';
     setDnt(null);
+    Object.defineProperty(navigator, 'webdriver', { value: false, configurable: true });
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('trình duyệt tự động (navigator.webdriver): không gửi sự kiện nào, kể cả lúc rời trang', async () => {
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true });
+    const beacon = vi.fn(() => true);
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true });
+    trackScreenView('/');
+    trackWebEvent('pdp_action', { action: 'add_to_cart', productSlug: 'a' });
+    flushWithBeacon();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(apiFetch).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
   });
 
   it('khách chưa đăng nhập vẫn gửi: gom 5 giây rồi POST /events/web một lô, có platform web, eventId, anonymousId, sessionId', async () => {

@@ -1,5 +1,6 @@
 import { devices, type BrowserContextOptions, type Page } from '@playwright/test';
 import { expect, test, type MockApi } from './support/mock-api';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * Trang đăng nhập của Zalo không tự mở app: khách phải bấm thêm nút "Đăng nhập qua ứng dụng Zalo", và nút đó chỉ có ở một số trình duyệt (đo 28/12).
@@ -125,6 +126,7 @@ test.describe('đường quay về và mạng', () => {
   });
 
   test('lượt bấm được gửi đi ngay lúc chạm, kèm loại trình duyệt', async ({ page, api }) => {
+    await asRealBrowser(page);
     await page.addInitScript(() => {
       navigator.sendBeacon = (_url, body) => {
         const all = JSON.parse(sessionStorage.getItem('beacons') ?? '[]') as string[];

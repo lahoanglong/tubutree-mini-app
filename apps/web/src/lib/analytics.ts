@@ -156,10 +156,12 @@ export function getSessionId(now: number = Date.now()): string {
 /**
  * Khách bật Do Not Track: web không gửi sự kiện hành vi nào, chỉ còn sự kiện máy chủ (đơn, thanh toán). Trang xem trước MSS cũng không gửi:
  * người xem là người soạn nội dung, không phải khách, và mọi thành phần trên trang (kể cả ScreenTracker ở layout gốc) đi qua hàm này.
+ * Trình duyệt tự động (`navigator.webdriver`) cũng không gửi: kịch bản chụp màn chạy vào PROD bị đếm thành khách và lượt đứng hình.
  */
 export function trackingDisabled(): boolean {
   if (typeof window !== 'undefined' && isPreviewPath(window.location?.pathname)) return true;
   if (typeof navigator === 'undefined') return false;
+  if (navigator.webdriver === true) return true;
   const nav = navigator as Navigator & { msDoNotTrack?: string };
   const w = typeof window !== 'undefined' ? (window as Window & { doNotTrack?: string }) : undefined;
   const dnt = nav.doNotTrack ?? w?.doNotTrack ?? nav.msDoNotTrack;
