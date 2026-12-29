@@ -1252,7 +1252,7 @@ function DiscontinuedNotice({
             as="div"
             style={{ lineHeight: 18 / 14, flex: 1, minWidth: 0, textDecoration: 'line-through' }}
           >
-            {joinVariationLine(l.productName, variationLabel(l.variationName))} × {l.quantity}
+            {joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName))} × {l.quantity}
           </Text>
           <Button variant="ghost" onPress={() => onRemove(l.id)}>
             {vi.cart.discontinuedRemove}
@@ -1328,7 +1328,7 @@ function CartLineRow({
     // onQty/line.quantity ổn định trong scope mutate; chỉ trigger khi debouncedQty đổi.
   }, [debouncedQty]);
   const compareAt = lineCompareAt(line);
-  const lineVariation = variationLabel(legacyVariationName(line.variationName));
+  const lineVariation = variationLabel(legacyVariationName(line.variationName), 1, line.productName);
   return (
     <Box
       data-testid="cart-line"

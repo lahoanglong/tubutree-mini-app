@@ -75,3 +75,15 @@ describe('/gio-hang — phân loại không có tên', () => {
     expect(texts).toEqual(['Dầu gội bồ kết × 2', 'Dầu xả × 1', 'Sữa tắm · 250ml × 3']);
   });
 });
+
+describe('/gio-hang — phân loại trùng tên sản phẩm', () => {
+  it('không in tên món hai lần, ở dòng giỏ và danh sách "đã ngừng bán"', async () => {
+    state.cart = cartOf(
+      [line({ productName: 'Cà chua đỏ 1kg', variationName: 'Cà chua đỏ 1kg' })],
+      [{ id: 'u1', productName: 'Hành tây 1kg', variationName: 'Hành tây 1kg', quantity: 2 }],
+    );
+    const c = await mount();
+    expect(textRows(cartLine(c)).map((r) => r.textContent)).toEqual(['Cà chua đỏ 1kg']);
+    expect(c.querySelector('[role="status"] li span.line-through')!.textContent).toBe('Hành tây 1kg × 2');
+  });
+});

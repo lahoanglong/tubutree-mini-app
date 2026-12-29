@@ -416,7 +416,7 @@ function GuestLine({
   const name = row.productName ?? fillWebCopy(row.state === 'gone' ? 'guestCart.gone' : 'guestCart.itemFallback');
   const buyable = row.state === 'ok';
   const stockNote = buyable ? cartStockNote(row.quantity, row.stock) : null;
-  const lineVariation = row.variationName ? variationLabel(row.variationName) : null;
+  const lineVariation = variationLabel(row.variationName, 1, name);
   const href = `/san-pham/${encodeURIComponent(row.slug)}`;
   const status =
     row.state === 'soldOut'

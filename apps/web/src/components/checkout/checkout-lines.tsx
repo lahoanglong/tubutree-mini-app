@@ -96,13 +96,13 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
   );
 }
 
-function lineMeta(name: string, qty: string): string {
-  const label = variationLabel(name);
+function lineMeta(item: CheckoutLineView, qty: string): string {
+  const label = variationLabel(item.variationName, 1, item.productName);
   return label ? `${label} · ${qty}` : qty;
 }
 
 function LineRow({ item, lines, fix }: { item: CheckoutLineView; lines: readonly CheckoutLineView[]; fix: LineFixView }) {
-  const lineVariation = variationLabel(item.variationName);
+  const lineVariation = variationLabel(item.variationName, 1, item.productName);
   return (
     <>
       <div data-testid="checkout-line" className="flex justify-between gap-2">
@@ -202,7 +202,7 @@ export function MobileItems({
                     <div className="line-clamp-2 text-sm">{it.productName}</div>
                     {/* Phân loại và đơn giá × số lượng chung một dòng chú thích (cùng Mini App). */}
                     <div className="text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
-                      {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
+                      {lineMeta(it, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                     </div>
                     <ParcelLineNote line={it} lines={g.lines} />
                     <LineProblemNote id={it.id} fix={fix} />

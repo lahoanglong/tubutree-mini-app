@@ -382,7 +382,7 @@ export default function OrderDetailPage() {
           {o.items.map((it, i) => {
             // Sản phẩm đã gỡ thì trang sản phẩm trả 404: dòng vẫn hiện, chỉ không dẫn đi đâu.
             const slug = openProductSlug(it);
-            const lineVariation = variationLabel(it.variationName);
+            const lineVariation = variationLabel(it.variationName, 1, it.productName);
             const reviewSlot = orderLineReviewSlot(o.status, it);
             const focusTarget = i === reviewTarget;
             const rowBody = (
