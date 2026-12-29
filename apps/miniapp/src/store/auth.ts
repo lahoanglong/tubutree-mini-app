@@ -108,8 +108,8 @@ interface AuthState {
   restore: () => Promise<void>;
   /** Xin + đính SĐT vào tài khoản (gọi đúng lúc cần: checkout). Trả phone hoặc null, lỗi nào cũng thành null. */
   ensurePhone: () => Promise<string | null>;
-  /** Như ensurePhone nhưng lỗi API (409 SĐT đã gắn tài khoản khác, mất mạng, 5xx) được ném để nút liên kết nói đúng lý do. Khách từ chối sheet thì vẫn trả null. */
-  ensurePhoneOrThrow: () => Promise<string | null>;
+  /** Như ensurePhone nhưng lỗi API (409 SĐT đã gắn tài khoản khác, mất mạng, 5xx) được ném để nút liên kết nói đúng lý do. Khách từ chối sheet thì vẫn trả null. `reverify`: tài khoản đã có số mà chưa xác minh, xin lại số Zalo để máy chủ đánh dấu xác minh. */
+  ensurePhoneOrThrow: (opts?: { reverify?: boolean }) => Promise<string | null>;
   /**
    * Nối Zalo vào phiên khách (`guest_`) khi khách bấm nút, không xin SĐT: vòng quay chỉ cần Zalo, đòi số ở đây thì khách từ chối số là
    * không vào được. false = Zalo không khả dụng trên máy; máy chủ từ chối (409 với tài khoản Email hay chỉ có SĐT) thì ném lỗi.
@@ -482,16 +482,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  ensurePhoneOrThrow: () => {
+  ensurePhoneOrThrow: (opts) => {
     // Đã có SĐT (kể cả do lần liên kết khác vừa đính vào) thì không phải chờ lần đang chạy.
-    const known = get().user?.phone;
+    const known = opts?.reverify ? undefined : get().user?.phone;
     if (known) return Promise.resolve(known);
     // Gộp các lần gọi chồng nhau: hai nút bấm gần nhau chỉ mở hộp xin SĐT và gọi liên kết một lần, cùng nhận một kết quả.
     if (phoneLinkInFlight) return phoneLinkInFlight;
     const run = (async (): Promise<string | null> => {
       const epoch = sessionEpoch;
       const current = get().user;
-      if (current?.phone) return current.phone;
+      if (current?.phone && !opts?.reverify) return current.phone;
       // Chưa có phiên (đăng nhập lỗi/đang khoá): không mở sheet xin SĐT cho một lời gọi chắc chắn bị từ chối.
       if (!current) return null;
       const phoneToken = await requestZaloPhoneToken();

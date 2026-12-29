@@ -820,6 +820,31 @@ describe('useAuthStore.ensurePhoneOrThrow — lỗi liên kết Zalo không bị
   });
 });
 
+describe('useAuthStore.ensurePhoneOrThrow({ reverify }) — tài khoản đã có số nhưng chưa xác minh', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'u1', zaloId: 'z1', phone: '0900000000' } as AuthUser, status: 'authenticated' });
+    mockedRequestZaloPhoneToken.mockResolvedValue('phone-token');
+    mockedGetZaloAccessToken.mockResolvedValue({ code: 'c1', accessToken: 'zalo-at' });
+  });
+
+  it('xin lại số Zalo và gửi máy chủ, không trả ngay số đang lưu', async () => {
+    const res = loginResponse('u1', 'z1');
+    res.user.phone = '0900000000';
+    mockedEnsurePhoneApi.mockResolvedValue(res);
+
+    await expect(useAuthStore.getState().ensurePhoneOrThrow({ reverify: true })).resolves.toBe('0900000000');
+    expect(mockedEnsurePhoneApi).toHaveBeenCalledWith('c1', 'zalo-at', 'phone-token');
+  });
+
+  it('khách từ chối sheet → null, số đang lưu giữ nguyên', async () => {
+    mockedRequestZaloPhoneToken.mockResolvedValue(null);
+
+    await expect(useAuthStore.getState().ensurePhoneOrThrow({ reverify: true })).resolves.toBeNull();
+    expect(mockedEnsurePhoneApi).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().user?.phone).toBe('0900000000');
+  });
+});
+
 describe('useAuthStore.ensurePhoneOrThrow — gộp các lần gọi chồng nhau (một hộp xin SĐT, một lần liên kết)', () => {
   const store = () => useAuthStore.getState();
   const guest = (id = 'guest-1') => ({ id, zaloId: `guest_h_${id}` }) as AuthUser;

@@ -2102,11 +2102,15 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
       await waitFor(() => expect(pickupArg()).toEqual({ excludeGiftRedemptionIds: ['g3'] }));
     });
 
-    it('tài khoản đã có số (chưa xác minh) → không hiện "Xác minh ngay": nút đó chỉ trả lại số cũ, quà vẫn bị chặn', async () => {
+    it('tài khoản đã có số (chưa xác minh) → vẫn có "Xác minh ngay": xin lại số Zalo để xác minh rồi báo giá lại', async () => {
       withGifts([gift('g1', { included: false, blockedReason: 'PHONE_NOT_VERIFIED' }), gift('g2')]);
+      mocks.ensurePhoneOrThrow.mockResolvedValue('0900000000');
       renderPage();
-      await screen.findAllByTestId('checkout-gift-row');
-      expect(screen.queryByTestId('checkout-gift-verify-phone')).toBeNull();
+      const verify = await screen.findByTestId('checkout-gift-verify-phone');
+      const before = mocks.checkoutQuote.mock.calls.length;
+      fireEvent.click(verify);
+      await waitFor(() => expect(mocks.ensurePhoneOrThrow).toHaveBeenCalledWith({ reverify: true }));
+      await waitFor(() => expect(mocks.checkoutQuote.mock.calls.length).toBeGreaterThan(before));
     });
 
     it('quà chờ số đã xác minh: "Xác minh ngay" ngay ở dòng quà xin số Zalo rồi báo giá lại; dòng khác không có nút này', async () => {

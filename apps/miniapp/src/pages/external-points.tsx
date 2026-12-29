@@ -479,7 +479,7 @@ interface PhoneConfirm {
 function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { fromCard: boolean; channel: string | null; initialCode: string; codeParamRejected: boolean }) {
   const qc = useQueryClient();
   const hasPhone = useAuthStore((s) => !!s.user?.phone);
-  const ensurePhone = useAuthStore((s) => s.ensurePhone);
+  const ensurePhoneOrThrow = useAuthStore((s) => s.ensurePhoneOrThrow);
   const giftNote = useCardGiftNote();
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState<string | null>(codeParamRejected ? t.codeLinkInvalid : null);
@@ -586,15 +586,17 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
   // Đăng nhập ngầm không xin SĐT, nên khách vào từ thẻ trong hộp hay từ sàn thường chưa có SĐT; máy chủ chỉ cộng điểm theo SĐT.
   const requestPhone = async (): Promise<boolean> => {
     let granted = false;
+    let failure: string | null = null;
     try {
-      granted = !!(await ensurePhone());
-    } catch {
-      /* người dùng huỷ hoặc Zalo lỗi: coi như chưa có SĐT, nút chia sẻ vẫn ở đó để thử lại */
+      granted = !!(await ensurePhoneOrThrow());
+    } catch (e) {
+      // Khách từ chối thì trả null, không ném: lỗi ở đây là của máy chủ hay mạng, phải nói đúng lý do.
+      failure = getErrorMessage(e);
     }
     trackEvent('ext_claim_phone', 'miniapp', { result: granted ? 'granted' : 'denied' });
     if (granted) return true;
-    setError(null);
-    setPhoneDeclined(true);
+    setError(failure);
+    setPhoneDeclined(failure === null);
     setNeedPhone(true);
     return false;
   };
