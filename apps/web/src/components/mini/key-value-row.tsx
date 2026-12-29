@@ -20,7 +20,8 @@ export interface KeyValueRowProps {
 export function KeyValueRow({ label, value, emphasis, tone = 'primary', className, style, dataDs }: KeyValueRowProps) {
   return (
     <div className={className} data-ds={dataDs} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '6px 0', ...style }}>
-      <Text variant="body-sm" tone="secondary">
+      {/* Nhãn có thể mang mã giảm giá tới 40 ký tự không có chỗ ngắt. */}
+      <Text variant="body-sm" tone="secondary" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         {label}
       </Text>
       <Text
