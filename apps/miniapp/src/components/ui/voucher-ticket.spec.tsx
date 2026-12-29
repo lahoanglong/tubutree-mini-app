@@ -312,6 +312,20 @@ describe('VoucherTicket', () => {
     expect(q('voucher-cover')).toBeNull();
   });
 
+  it('wholeTap: chữ mã nổi trên lớp phủ để bôi đen chép được, bấm vào mã không gọi Dùng ngay; phiếu thường không đổi', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    const code = q('voucher-code')!;
+    expect(code.closest('button')).toBeNull();
+    expect(code.style.position).toBe('relative');
+    expect(code.style.zIndex).toBe('1');
+    expect(code.style.userSelect).toBe('text');
+    fireEvent.click(code);
+    expect(onClick).not.toHaveBeenCalled();
+    rerender(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-code')!.style.position).toBe('');
+  });
+
   it('cuống ba loại dùng đúng biến màu', () => {
     const { rerender } = render(<VoucherTicket voucher={view({ kind: 'discount' })} variant="ticket" />);
     expect(q('voucher-stub')!.style.background).toBe('var(--color-voucher-stub-bg)');

@@ -288,6 +288,21 @@ describe('VoucherTicket (web)', () => {
     expect(q('voucher-cover')).toBeNull();
   });
 
+  it('wholeTap: chữ mã nổi trên lớp phủ để bôi đen chép được, bấm vào mã không gọi Dùng ngay; phiếu thường không đổi', () => {
+    const onClick = vi.fn();
+    const a = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    const code = q('voucher-code')!;
+    expect(code.closest('button')).toBeNull();
+    expect(code.style.position).toBe('relative');
+    expect(code.style.zIndex).toBe('1');
+    expect(code.style.userSelect).toBe('text');
+    click(code);
+    expect(onClick).not.toHaveBeenCalled();
+    a.unmount();
+    mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(q('voucher-code')!.style.position).toBe('');
+  });
+
   it('cuống ba loại đúng biến màu, đã dùng cuống xám, icon aria-hidden', () => {
     const want: Record<string, string> = { discount: 'var(--color-voucher-stub-bg)', freeship: 'var(--color-voucher-ship-bg)', shop: 'var(--color-voucher-shop-stub-bg)' };
     for (const kind of ['discount', 'freeship', 'shop'] as const) {

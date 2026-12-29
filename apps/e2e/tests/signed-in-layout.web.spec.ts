@@ -1,6 +1,6 @@
 import { expect, test } from './support/mock-api';
 import { seedSession } from './support/a11y-buyer';
-import { expectMissionsWithinTwoLines, expectWholeTicketTappable, mockMissions } from './support/signed-in-layout';
+import { expectCodeCopyable, expectMissionsWithinTwoLines, expectWholeTicketTappable, mockMissions } from './support/signed-in-layout';
 import { SETUPS } from './support/tour-setups';
 import { mockTourWorld, tourUser } from './support/tour-world';
 
@@ -23,6 +23,13 @@ for (const width of [360, 390]) {
     SETUPS['/rewards/mine']?.(api);
     await page.goto('/kho-qua/cua-toi');
     await expectWholeTicketTappable(page);
+  });
+
+  test(`Quà của tôi ${width}: bôi đen chép được mã, không kích Dùng ngay`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 844 });
+    SETUPS['/rewards/mine']?.(api);
+    await page.goto('/kho-qua/cua-toi');
+    await expectCodeCopyable(page);
   });
 }
 
