@@ -256,3 +256,105 @@ describe('MssHealthService: nhịp báo cờ bật mà chưa dùng được', ()
     expect(card.flags.find((f) => f.flag === FLAG)).toMatchObject({ enabled: true, capabilityPublished: false, effective: false });
   });
 });
+
+describe('MssHealthService: một lần MSS lỗi chỉ một tin', () => {
+  const FOUR = ['orderEvents', 'orderRecipient', 'orderBill', 'cartAbandonedZalo'] as const;
+  const NAMES = ['order_events', 'order_recipient', 'order_bill', 'cart_abandoned_zalo'];
+  const ALL_READY = JSON.stringify({ ok: true, capabilities: Object.values(MSS_FLAG_CAPABILITY) });
+  beforeEach(() => {
+    now = Date.parse('2026-12-30T01:00:00Z');
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    for (const level of ['log', 'warn', 'error', 'debug'] as const) jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const fourOn = (body: string, store: MssSharedStore) => {
+    const t = setup(body, store);
+    t.configs[KEY] = false;
+    for (const f of FOUR) t.configs[MSS_FLAG_KEYS[f]] = true;
+    return t;
+  };
+  /** Như đường đặt đơn (ba cờ hỏi cùng lúc) rồi đường giỏ bỏ quên. */
+  const traffic = async (t: ReturnType<typeof setup>) => {
+    await Promise.all(FOUR.slice(0, 3).map((f) => t.svc.assertCapability(f)));
+    await expect(t.svc.assertCapability('cartAbandonedZalo')).resolves.toBe(false);
+  };
+  const expectAll = (text: string) => {
+    expect(text).toContain('4 cờ');
+    for (const n of NAMES) expect(text).toContain(n);
+    expect(`Kết nối MSS: ${text}`.length).toBeLessThanOrEqual(200);
+    expect(text).toMatch(/ · Admin › Sức khoẻ hệ thống › MSS$/);
+  };
+
+  it('bốn cờ cùng gặp server_error: một tin kê đủ tên, gọi thêm không sinh tin; hết lỗi một tin Ổn', async () => {
+    const t = fourOn(ALL_READY, new TtlStore());
+    t.answer('{}', 500);
+    await traffic(t);
+    await traffic(t);
+    expect(t.sent()).toHaveLength(1);
+    expectAll(t.sent()[0]!);
+    expect(t.sent()[0]).toContain('server_error');
+    t.answer(ALL_READY);
+    await t.run(HOUR, false);
+    expect(t.sent()).toHaveLength(2);
+    expect(t.sent()[1]).toMatch(/^\[Ổn\]/);
+    expectAll(t.sent()[1]!);
+  });
+
+  it('chỉ một đường có khách gọi: tin vẫn kê mọi cờ đang bật cùng lỗi', async () => {
+    const t = fourOn('{}', new TtlStore());
+    await t.svc.assertCapability('cartAbandonedZalo');
+    await traffic(t);
+    expect(t.sent()).toHaveLength(1);
+    expectAll(t.sent()[0]!);
+  });
+
+  it('hai bản chạy cùng gặp lỗi: cả hai cộng lại một tin', async () => {
+    const store = new TtlStore();
+    const a = fourOn('{}', store);
+    const b = fourOn('{}', store);
+    await Promise.all([traffic(a), traffic(b)]);
+    expect([...a.sent(), ...b.sent()]).toHaveLength(1);
+    expectAll([...a.sent(), ...b.sent()][0]!);
+  });
+
+  it('MSS thiếu nhiều năng lực khác nhau: vẫn một tin', async () => {
+    const t = fourOn(LACKING, new TtlStore());
+    await traffic(t);
+    expect(t.sent()).toHaveLength(1);
+    expectAll(t.sent()[0]!);
+    expect(t.sent()[0]).toContain('MSS chưa có năng lực');
+  });
+
+  it('mọi cờ cùng lỗi: một tin trong 200 ký tự, giữ số cờ và lý do', async () => {
+    const t = fourOn('{}', new TtlStore());
+    for (const key of Object.values(MSS_FLAG_KEYS)) t.configs[key] = true;
+    t.answer('{}', 500);
+    await t.svc.assertCapability('orderEvents');
+    expect(t.sent()).toHaveLength(1);
+    expect(t.sent()[0]).toContain(`${Object.keys(MSS_FLAG_KEYS).length} cờ, MSS trả lời lỗi (server_error)`);
+    expect(`Kết nối MSS: ${t.sent()[0]}`.length).toBeLessThanOrEqual(200);
+    process.stdout.write(`TIN ${t.sent()[0]}\n`);
+  });
+
+  it('tin gộp chưa tới ai: vài phút sau báo lại đủ bốn cờ', async () => {
+    const t = fourOn('{}', new TtlStore());
+    t.notify.mockRejectedValueOnce(new Error('db read-only'));
+    await traffic(t);
+    now += 5 * MIN;
+    await traffic(t);
+    expect(t.sent()).toHaveLength(2);
+    expectAll(t.sent()[1]!);
+    process.stdout.write(`TIN ${t.sent()[1]}\n`);
+  });
+
+  it('cờ bật thêm giữa đợt lỗi: tin mới chỉ kê cờ đó', async () => {
+    const t = fourOn('{}', new TtlStore());
+    await traffic(t);
+    t.configs[KEY] = true;
+    await t.svc.assertCapability(FLAG);
+    expect(t.sent()).toHaveLength(2);
+    expect(t.sent()[1]).toContain(KEY);
+    expect(t.sent()[1]).not.toContain('order_bill');
+  });
+});

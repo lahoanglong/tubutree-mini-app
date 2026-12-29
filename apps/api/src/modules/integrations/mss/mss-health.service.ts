@@ -5,10 +5,10 @@ import { markCronSkipped, noteCronError, TrackCron } from '../../../common/cron-
 import { notifyAdmins } from '../../../common/notify-admins';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { OPS_NOTICE_MAX, OPS_WHERE, opsAlertLine } from '../../ops/ops-alert-line';
+import { OPS_NOTICE_MAX, OPS_WHERE, opsAlertLine, type OpsAlertTone } from '../../ops/ops-alert-line';
 import { isMssConfigured, MSS_REQUIRED_ENV_KEYS, type MssEnvStatus } from './mss-config';
 import { MSS_SHARED_STORE, type MssCircuitSnapshot, type MssSharedStore } from './mss-circuit';
-import { MssFaultLedger } from './mss-fault-ledger';
+import { MssFaultLedger, type MssNoticeDelivered } from './mss-fault-ledger';
 import { MSS_FLAG_CAPABILITY, MSS_FLAG_KEYS, MSS_FLAGS, MssFlagsService, type MssCatalogSource, type MssFlag } from './mss-flags';
 import { MssClient, MssRequestError } from './mss.client';
 import { safeErrorText } from '../../../common/prisma-log-safe';
@@ -57,6 +57,11 @@ export interface MssOpsCard {
   circuit: MssCircuitSnapshot;
 }
 
+/** `mss.order_bill_enabled` → `order_bill`: tin giới hạn 200 ký tự, khoá đầy đủ không kê nổi vài cờ. */
+function shortNames(keys: string[]): string {
+  return keys.map((k) => k.replace(/^mss\.|_enabled$/g, '')).join(', ');
+}
+
 function parseState(raw: string | null): MssHealthState | null {
   if (!raw) return null;
   try {
@@ -82,6 +87,7 @@ export class MssHealthService {
   private last: MssHealthState | null = null;
   private lastAttemptAt = 0;
   private inflight: Promise<MssHealthState> | null = null;
+  private reporting: Promise<void> | null = null;
   private readonly faults: MssFaultLedger;
 
   constructor(
@@ -155,89 +161,122 @@ export class MssHealthService {
    */
   async assertCapability(flag: MssFlag): Promise<boolean> {
     if (!(await this.flags.isEnabled(flag))) {
-      await this.warnIfEnvMissing(flag);
+      if (await this.envBroken(flag)) await this.reportFaults(null);
       return false;
     }
     let health = await this.current();
     // Đang có lượt dò (cờ khác vừa hỏi) thì chờ chung kết quả, không kết luận "chưa dò được" rồi báo nhầm.
     if (!health && (this.inflight || Date.now() - this.lastAttemptAt >= ON_DEMAND_REFRESH_MS)) health = await this.refresh();
-    const capability = MSS_FLAG_CAPABILITY[flag];
-    if (health?.ok && health.capabilities.includes(capability)) return true;
-    const why = !health ? 'chưa dò được trạng thái MSS' : !health.ok ? `MSS trả lời lỗi (${health.error ?? 'không rõ'})` : `MSS chưa có năng lực "${capability}"`;
-    await this.warnMissingCapability(flag, 'capability', why);
+    if (health?.ok && health.capabilities.includes(MSS_FLAG_CAPABILITY[flag])) return true;
+    await this.reportFaults(health);
     return false;
   }
 
-  /**
-   * Admin bật cờ mà thiếu hoặc sai biến `MSS_*` bắt buộc: `isEnabled` trả false nên cờ lặng lẽ coi như tắt. Báo Ops tên biến hỏng (không bao
-   * giờ in giá trị), cùng nhịp với thiếu năng lực. Cờ tắt hoặc đủ biến thì không làm gì. Không ném.
-   */
-  private async warnIfEnvMissing(flag: MssFlag): Promise<void> {
-    const env = this.flags.env();
-    if (isMssConfigured(env)) return;
+  /** Cờ bật mà thiếu hoặc sai biến `MSS_*`: `isEnabled` trả false nên cờ lặng lẽ coi như tắt, phải báo. Không ném. */
+  private async envBroken(flag: MssFlag): Promise<boolean> {
+    if (isMssConfigured(this.flags.env())) return false;
     try {
-      if (!(await this.flags.requested(flag))) return;
+      return await this.flags.requested(flag);
     } catch {
-      return;
+      return false;
     }
-    const missing = MSS_REQUIRED_ENV_KEYS.filter((k) => env.status[k] === 'missing');
-    const invalid = MSS_REQUIRED_ENV_KEYS.filter((k) => env.status[k] === 'invalid');
-    const why = [missing.length ? `thiếu biến ${missing.join(', ')}` : '', invalid.length ? `biến sai định dạng ${invalid.join(', ')}` : ''].filter(Boolean).join('; ');
-    await this.warnMissingCapability(flag, 'env', why);
   }
 
-  private async warnMissingCapability(flag: MssFlag, kind: 'capability' | 'env', why: string): Promise<void> {
-    try {
-      const delivered = await this.faults.claim(flag, why);
-      if (!delivered) return;
-      this.logger.warn(`Cờ ${MSS_FLAG_KEYS[flag]} đang bật nhưng ${why}. Tubu coi cờ này như tắt và đi đường cũ.`);
-      const summary = opsAlertLine({
-        name: 'Cờ MSS bật mà chưa dùng được',
-        detail: `${MSS_FLAG_KEYS[flag]}: ${why}, Tubu tạm đi đường cũ`,
-        where: OPS_WHERE.mss,
-        max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2,
-      });
-      const reached = await notifyAdmins(
-        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        {
-          template: 'OPS_HEALTH_ALERT',
-          subject: `cờ MSS ${MSS_FLAG_KEYS[flag]} ${kind === 'env' ? 'thiếu biến môi trường' : 'thiếu năng lực'}`,
-          data: () => ({ title: MSS_ALERT_TITLE, summary }),
-        },
-      );
-      if (reached > 0) await delivered();
-    } catch (err) {
-      this.logger.warn(`Không báo được Ops về cờ MSS ${MSS_FLAG_KEYS[flag]}: ${safeErrorText(err)}`);
+  /** Lý do cờ đang bật chưa dùng được; null khi dùng được. Biến hỏng: nêu tên biến, không bao giờ in giá trị. */
+  private faultReason(flag: MssFlag, health: MssHealthState | null): string | null {
+    const env = this.flags.env();
+    if (!isMssConfigured(env)) {
+      const missing = MSS_REQUIRED_ENV_KEYS.filter((k) => env.status[k] === 'missing');
+      const invalid = MSS_REQUIRED_ENV_KEYS.filter((k) => env.status[k] === 'invalid');
+      return [missing.length ? `thiếu biến ${missing.join(', ')}` : '', invalid.length ? `biến sai định dạng ${invalid.join(', ')}` : ''].filter(Boolean).join('; ');
     }
+    if (!health) return 'chưa dò được trạng thái MSS';
+    if (!health.ok) return `MSS trả lời lỗi (${health.error ?? 'không rõ'})`;
+    const capability = MSS_FLAG_CAPABILITY[flag];
+    return health.capabilities.includes(capability) ? null : `MSS chưa có năng lực "${capability}"`;
+  }
+
+  /**
+   * Một lần MSS lỗi một tin: xét mọi cờ đang bật theo cùng một kết quả dò, không riêng cờ vừa hỏi, rồi kê các cờ chưa được báo vào
+   * chung một tin. Nhịp báo vẫn tính theo từng cờ (MssFaultLedger). Không ném.
+   */
+  private reportFaults(health: MssHealthState | null): Promise<void> {
+    this.reporting ??= this.doReportFaults(health)
+      .catch((err: unknown) => this.logger.warn(`Không báo được Ops về cờ MSS: ${safeErrorText(err)}`))
+      .finally(() => {
+        this.reporting = null;
+      });
+    return this.reporting;
+  }
+
+  private async doReportFaults(health: MssHealthState | null): Promise<void> {
+    const lock = await this.faults.lockReport();
+    if (!lock) return;
+    try {
+      const claimed: { key: string; why: string; delivered: MssNoticeDelivered }[] = [];
+      // Lần lượt: Redis khựng mà giành song song thì đủ số lần quá hạn để mở cầu dao chung.
+      for (const flag of MSS_FLAGS) {
+        if (!(await this.flags.requested(flag))) continue;
+        const why = this.faultReason(flag, health);
+        if (!why) continue;
+        const delivered = await this.faults.claim(flag, why, lock.shared);
+        if (delivered) claimed.push({ key: MSS_FLAG_KEYS[flag], why, delivered });
+      }
+      const [first] = claimed;
+      if (!first) return;
+      // Chỉ lý do thiếu năng lực mới khác nhau giữa các cờ trong cùng một lượt.
+      const why = claimed.every((c) => c.why === first.why) ? first.why : 'MSS chưa có năng lực';
+      const keys = claimed.map((c) => c.key);
+      this.logger.warn(`Cờ ${keys.join(', ')} đang bật nhưng ${why}. Tubu coi như tắt và đi đường cũ.`);
+      await this.tellAdmins(
+        keys.length === 1
+          ? { name: 'Cờ MSS bật mà chưa dùng được', detail: `${first.key}: ${why}, Tubu tạm đi đường cũ` }
+          : { name: 'Cờ MSS chưa dùng được', detail: `${keys.length} cờ, ${why}, đi đường cũ: ${shortNames(keys)}` },
+        `cờ MSS ${keys.join(', ')} chưa dùng được`,
+        claimed.map((c) => c.delivered),
+      );
+    } finally {
+      await lock.release();
+    }
+  }
+
+  private async tellAdmins(line: { tone?: OpsAlertTone; name: string; detail: string }, subject: string, delivered: MssNoticeDelivered[]): Promise<void> {
+    const summary = opsAlertLine({ ...line, where: OPS_WHERE.mss, max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2 });
+    const reached = await notifyAdmins(
+      { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+      { template: 'OPS_HEALTH_ALERT', subject, data: () => ({ title: MSS_ALERT_TITLE, summary }) },
+    );
+    if (reached > 0) await Promise.all(delivered.map((done) => done()));
   }
 
   /** Sau mỗi lượt dò: cờ đã báo lỗi mà nay dùng được ổn định thì báo "đã ổn" một lần; cờ đã tắt thì quên đợt lỗi. `health` null: không dò. Không ném. */
   private async settleFaults(health: MssHealthState | null): Promise<void> {
     // Song song: Redis treo thì mỗi lệnh chờ hết hạn 1 giây, xét lần lượt từng cờ sẽ cộng dồn.
-    await Promise.all(MSS_FLAGS.map((flag) => this.settleFault(flag, health)));
+    const recovered = (await Promise.all(MSS_FLAGS.map((flag) => this.settleFault(flag, health)))).filter((r) => r !== null);
+    const [first] = recovered;
+    if (!first) return;
+    const keys = recovered.map((r) => r.key);
+    try {
+      await this.tellAdmins(
+        { tone: 'OK', name: 'Cờ MSS đã dùng được', detail: keys.length === 1 ? first.key : `${keys.length} cờ: ${shortNames(keys)}` },
+        `cờ MSS ${keys.join(', ')} đã dùng được`,
+        recovered.map((r) => r.delivered),
+      );
+    } catch (err) {
+      this.logger.warn(`Không báo được Ops cờ MSS ${keys.join(', ')} đã ổn: ${safeErrorText(err)}`);
+    }
   }
 
-  private async settleFault(flag: MssFlag, health: MssHealthState | null): Promise<void> {
+  private async settleFault(flag: MssFlag, health: MssHealthState | null): Promise<{ key: string; delivered: MssNoticeDelivered } | null> {
     try {
       const requested = await this.flags.requested(flag);
-      if (requested && !health) return;
+      if (requested && !health) return null;
       const usable = health?.ok === true && health.capabilities.includes(MSS_FLAG_CAPABILITY[flag]);
       const delivered = await this.faults.observe(flag, !requested ? 'off' : usable ? 'usable' : 'faulty');
-      if (!delivered) return;
-      const summary = opsAlertLine({
-        tone: 'OK',
-        name: 'Cờ MSS đã dùng được',
-        detail: MSS_FLAG_KEYS[flag],
-        where: OPS_WHERE.mss,
-        max: OPS_NOTICE_MAX - MSS_ALERT_TITLE.length - 2,
-      });
-      const reached = await notifyAdmins(
-        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { template: 'OPS_HEALTH_ALERT', subject: `cờ MSS ${MSS_FLAG_KEYS[flag]} đã dùng được`, data: () => ({ title: MSS_ALERT_TITLE, summary }) },
-      );
-      if (reached > 0) await delivered();
+      return delivered ? { key: MSS_FLAG_KEYS[flag], delivered } : null;
     } catch (err) {
-      this.logger.warn(`Không báo được Ops cờ MSS ${MSS_FLAG_KEYS[flag]} đã ổn: ${safeErrorText(err)}`);
+      this.logger.warn(`Không xét được cờ MSS ${MSS_FLAG_KEYS[flag]} đã ổn chưa: ${safeErrorText(err)}`);
+      return null;
     }
   }
 

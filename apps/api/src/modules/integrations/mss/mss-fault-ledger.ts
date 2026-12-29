@@ -14,7 +14,8 @@ const LEASE_MS = 4 * 60_000;
 /** Hạn dọn khoá, tính từ lúc bắt đầu đợt lỗi. Lỗi kéo dài hơn thì thành đợt mới và có thể thừa một tin. */
 const EPISODE_TTL_MS = 90 * 24 * 60 * 60_000;
 
-const episodeKey = (flag: MssFlag) => `tubu:mss:fault:${flag}`;
+const REPORT_KEY = 'tubu:mss:fault_report';
+const episodeKey =(flag: MssFlag) => `tubu:mss:fault:${flag}`;
 const okSinceKey = (flag: MssFlag) => `tubu:mss:fault_ok_since:${flag}`;
 const recoveredKey = (flag: MssFlag) => `tubu:mss:fault_recovered:${flag}`;
 const saidKey = (flag: MssFlag, episode: string, why: string) =>
@@ -80,9 +81,28 @@ export class MssFaultLedger {
     this.polled = shared?.background?.() ?? shared;
   }
 
-  /** Giành quyền báo lý do này. null: đã báo trong 24 giờ, hoặc bên khác đang gửi. */
-  async claim(flag: MssFlag, why: string): Promise<MssNoticeDelivered | null> {
+  /**
+   * Một lúc chỉ một bên gom tin lỗi: hai bên cùng gom sẽ chia nhau các cờ thành nhiều tin. null: bên khác đang gom.
+   * `shared: false`: Redis vừa lỗi, lượt này chỉ dùng bộ nhớ để không dồn thêm lệnh quá hạn vào cầu dao chung.
+   */
+  async lockReport(): Promise<{ shared: boolean; release: () => Promise<void> } | null> {
+    const lockIn = async (store: MssSharedStore, shared: boolean) =>
+      (await store.setIfAbsent(REPORT_KEY, '1', LEASE_MS))
+        ? { shared, release: () => store.del(REPORT_KEY).catch((err: unknown) => this.onSharedError(err)) }
+        : null;
     if (this.shared) {
+      try {
+        return await lockIn(this.shared, true);
+      } catch (err) {
+        this.onSharedError(err);
+      }
+    }
+    return lockIn(this.local, false);
+  }
+
+  /** Giành quyền báo lý do này. null: đã báo trong 24 giờ, hoặc bên khác đang gửi. */
+  async claim(flag: MssFlag, why: string, useShared = true): Promise<MssNoticeDelivered | null> {
+    if (this.shared && useShared) {
       try {
         return await this.claimIn(this.shared, flag, why);
       } catch (err) {
