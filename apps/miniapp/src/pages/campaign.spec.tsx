@@ -188,6 +188,7 @@ describe('Trang chiến dịch (Mini)', () => {
     route({ detail: { ...DETAIL, productCount: 0 }, products: (p) => productsPage([], p, 0) });
     renderPage();
     await screen.findByRole('region', { name: 'Mã giảm giá của chương trình' });
+    expect(await screen.findByRole('button', { name: 'Tẩy rửa sinh học' })).toBeInTheDocument();
     expect(screen.queryByText('Chương trình chưa có sản phẩm')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Sản phẩm trong chương trình' })).toBeNull();
   });
