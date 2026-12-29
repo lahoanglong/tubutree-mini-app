@@ -39,7 +39,7 @@ beforeAll(async () => {
 });
 
 let mounted: Rendered[] = [];
-const mount = async (items: Item[], gone: string[] = []) => {
+const mount = async (items: Item[], gone: string[] = [], loading: string[] = []) => {
   localStorage.setItem(CART_KEY, JSON.stringify(items.map((r) => ({ variationId: r.id, slug: r.id, quantity: r.qty, addedAt: 1 }))));
   m.products = new Map(
     items.map((r) => [
@@ -54,6 +54,7 @@ const mount = async (items: Item[], gone: string[] = []) => {
     ]),
   );
   for (const id of gone) m.products.set(id, { status: 'missing' });
+  for (const id of loading) m.products.set(id, { status: 'loading' });
   const r = render(<GuestCheckout welcomeAmount={null} />);
   mounted.push(r);
   await flush(4);
@@ -127,6 +128,19 @@ describe('GuestCheckout: chỉ thanh toán món đã chọn', () => {
     await order(c);
     expect((m.place.mock.calls[0]![0] as { lines: { variationId: string }[] }).lines.map((l) => l.variationId)).toEqual(['nrc', 'ls']);
     expect(inCart()).toEqual(['ng']);
+  });
+
+  it.each(['hết hàng', 'đã gỡ'])('chọn hai món mà một món %s: chỉ đếm món mua được, cả ở điện thoại và khung Đơn hàng', async (why) => {
+    pick(['nrc', 'ng']);
+    const c = await mount(THREE.map((r) => (why === 'hết hàng' && r.id === 'ng' ? { ...r, stock: 0 } : r)), why === 'đã gỡ' ? ['ng'] : []);
+    expect(c.textContent!.match(/Đang thanh toán \d+\/\d+ sản phẩm/g)).toEqual(['Đang thanh toán 1/3 sản phẩm', 'Đang thanh toán 1/3 sản phẩm']);
+  });
+
+  it('món đã chọn chưa tải xong: chưa nói số món, để số không nhảy', async () => {
+    pick(['nrc', 'ng']);
+    const c = await mount(THREE, [], ['ng']);
+    expect(c.querySelector('[data-testid="guest-checkout"]')).not.toBeNull();
+    expect(c.textContent).not.toContain('Đang thanh toán');
   });
 
   it('chưa chọn món nào: nói cần chọn món và mời về giỏ, không tính tiền cả giỏ', async () => {
