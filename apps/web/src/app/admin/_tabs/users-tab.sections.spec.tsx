@@ -106,14 +106,21 @@ describe('Người dùng: một hàng tab con', () => {
     expect(tab(c, 'Gộp tài khoản').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('nhân viên CSKH không có tab Yêu cầu xoá, không gọi API đó, kể cả mở bằng link; vẫn thấy ca gộp nhưng không có nút gộp', async () => {
+  it('không báo thiếu quyền khi link không trỏ tới mục đó, hoặc quản trị viên mở link', async () => {
+    expect((await open(false)).querySelector('[data-denied-section]')).toBeNull();
+    expect((await open(true, '#account-deletions')).querySelector('[data-denied-section]')).toBeNull();
+  });
+
+  it('nhân viên CSKH không có tab Yêu cầu xoá, không gọi API đó, mở bằng link thì được báo thiếu quyền; vẫn thấy ca gộp nhưng không có nút gộp', async () => {
     const c = await open(false, '#account-deletions');
     expect(tabs(c).map((t) => t.textContent)).toEqual(['Danh sách', 'Gộp tài khoản1']);
     expect(tab(c, 'Danh sách').getAttribute('aria-selected')).toBe('true');
     expect(calls.some((x) => x.url.includes('account-deletion-requests'))).toBe(false);
+    expect(c.querySelector('[data-denied-section]')?.textContent).toBe('Bạn chưa có quyền mở Yêu cầu xoá. Chỉ quản trị viên mở được.');
     expect(byText(c, 'button[aria-haspopup="menu"]', 'Thêm')).toBeNull();
     click(tab(c, 'Gộp tài khoản'));
     await flush();
+    expect(c.querySelector('[data-denied-section]')).toBeNull();
     expect(c.textContent).toContain('Báo admin để gộp.');
     expect(byText(c, 'button', 'Xem trước gộp')).toBeNull();
   });

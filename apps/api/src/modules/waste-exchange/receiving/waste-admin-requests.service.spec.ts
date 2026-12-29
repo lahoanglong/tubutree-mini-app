@@ -487,10 +487,10 @@ describe('WasteAdminRequestsService.lookup', () => {
     expect(JSON.stringify(arg.where.OR)).not.toContain('"phone"');
   });
 
-  it('a full phone with no requests 404s without a LOOKUP_MISS event (customer lookup, not a lost parcel)', async () => {
+  it('a full phone with no requests returns an empty list, not a 404, and writes no LOOKUP_MISS event (customer lookup, not a lost parcel)', async () => {
     const { service } = adminSetup({ rows: [] });
     (writeWasteEvent as jest.Mock).mockClear();
-    await expect(service.lookup('s1', '0901234567')).rejects.toThrow(NotFoundException);
+    await expect(service.lookup('s1', '0901234567')).resolves.toEqual([]);
     expect(writeWasteEvent).not.toHaveBeenCalled();
   });
 

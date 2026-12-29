@@ -227,13 +227,13 @@ describe('ProductCategoriesTab (gán danh mục hàng loạt)', () => {
     expect(byText(container, 'button', 'Chỉ hàng Pancake')).not.toBeNull();
   });
 
-  it('không tải được bảng cặp Refill: không có chip "Chưa ghép Refill", phần còn lại của thẻ không đổi', async () => {
+  it('không tải được bảng cặp Refill: chip ghi "!" thay vì biến mất, phần còn lại của thẻ không đổi', async () => {
     const { m, container } = setup({ canPairRefill: true });
     await flush();
     openFilters(container);
     await flush();
     expect(m.calls.some((c) => c.url.includes('/admin/refill-pairs'))).toBe(true);
-    expect(byText(container, 'button', 'Chưa ghép Refill')).toBeNull();
+    expect(byText(container, 'button', 'Chưa ghép Refill')?.textContent).toBe('Chưa ghép Refill (!)');
     expect(byText(container, 'button', 'Chỉ hàng Pancake')).not.toBeNull();
   });
 

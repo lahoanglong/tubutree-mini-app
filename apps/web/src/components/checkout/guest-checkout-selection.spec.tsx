@@ -120,6 +120,7 @@ describe('GuestCheckout: chỉ thanh toán món đã chọn', () => {
     if (chosen === null) pick(null);
     const c = await mount(THREE);
     expect(c.textContent).not.toContain('Đang thanh toán');
+    expect(c.querySelector('[data-testid="guest-left-out"]')).toBeNull();
     await order(c);
     expect((m.place.mock.calls[0]![0] as { lines: unknown[] }).lines).toHaveLength(3);
     expect(inCart()).toEqual([]);
@@ -135,9 +136,10 @@ describe('GuestCheckout: chỉ thanh toán món đã chọn', () => {
     expect(recallGuestPick()).toEqual(['nrc', 'ng', 'ls']);
   });
 
-  it('cả giỏ có một món hết hàng: chỉ đặt món còn hàng, món hết hàng vẫn ở lại giỏ', async () => {
+  it('cả giỏ có một món hết hàng: nói rõ món đó ở lại giỏ, chỉ đặt món còn hàng', async () => {
     pick(null);
     const c = await mount(THREE.map((r) => (r.id === 'ng' ? { ...r, stock: 0 } : r)));
+    expect(top(c).querySelector('[data-testid="guest-left-out"]')?.textContent).toBe('1 sản phẩm đã hết hàng, được giữ lại trong giỏ.');
     await order(c);
     expect((m.place.mock.calls[0]![0] as { lines: { variationId: string }[] }).lines.map((l) => l.variationId)).toEqual(['nrc', 'ls']);
     expect(inCart()).toEqual(['ng']);

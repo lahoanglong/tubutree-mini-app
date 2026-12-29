@@ -125,7 +125,7 @@ describe('ReviewsTab: trả lời hàng loạt (W225)', () => {
     click(byText(c, 'button', 'Đăng'));
     await answerConfirm(true);
     await flush(5);
-    expect(c.textContent).toContain('Trả lời hàng loạt đang tắt');
+    expect(c.textContent).toContain('Trả lời hàng loạt đang tắt. Bật ở Cấu hình → Bật/tắt');
     expect(c.textContent).not.toContain('Đã trả lời');
   });
 });

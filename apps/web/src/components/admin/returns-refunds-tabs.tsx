@@ -1,7 +1,7 @@
 'use client';
 
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { useRefundsPending } from './customer-refunds-badge';
+import { CustomerRefundsPendingBadge, useRefundsPending } from './customer-refunds-badge';
 import { PendingCount, inboxCount } from './ops-inbox-tab';
 import { useOpsInbox } from './use-ops-inbox';
 
@@ -22,14 +22,15 @@ export function ReturnsRefundsTabs({ value, onChange }: { value: ReturnsRefundsT
       onChange={(k) => onChange(k as ReturnsRefundsTab)}
       items={[
         { key: 'returns', label: 'Đổi / Trả', count: n.returns || undefined },
-        { key: 'customerRefunds', label: 'Hoàn tiền khách', count: n.refunds || undefined },
+        { key: 'customerRefunds', label: 'Hoàn tiền khách', count: n.refunds === null ? '!' : n.refunds || undefined },
       ]}
     />
   );
 }
 
-/** Huy hiệu của mục gộp: việc chờ của cả hai tab. */
+/** Huy hiệu của mục gộp: việc chờ của cả hai tab. Chưa đếm được khoản hoàn mà cũng không có đổi trả thì hiện "!" thay vì để trống. */
 export function ReturnsRefundsBadge() {
   const n = usePending();
+  if (n.refunds === null) return n.returns > 0 ? <PendingCount tab="returns" n={n.returns} /> : <CustomerRefundsPendingBadge />;
   return <PendingCount tab="returns" n={n.returns + n.refunds} />;
 }

@@ -10,7 +10,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, Notice } from './ui';
 import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText } from '@/lib/admin-error-text';
 
-const OFF_TEXT = 'Trả lời đánh giá đang tắt. Bật ở Cấu hình > Cờ tính năng ("Trả lời của shop dưới đánh giá").';
+const OFF_TEXT = 'Trả lời đánh giá đang tắt. Bật ở Cấu hình → Bật/tắt ("Trả lời của shop dưới đánh giá").';
 
 /**
  * Trả lời của shop dưới một đánh giá (W208, tab Đánh giá của quản trị). Chỉ đánh giá trong app đang hiện; đánh giá sàn và đánh giá đang ẩn không có nút Trả lời.

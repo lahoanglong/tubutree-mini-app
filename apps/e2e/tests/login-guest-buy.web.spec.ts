@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { onlyLineQuantity } from './support/guest-lines';
 import { expect, publicConfig, test, type MockApi } from './support/mock-api';
 
 /**
@@ -42,7 +43,7 @@ function mockShop(api: MockApi, over: Record<string, unknown> = {}): void {
   api.get('/geo/provinces', []);
   api.get('/geo/communes', []);
   api.post('/checkout/guest/quote', ({ call }) => {
-    const quantity = (call.body as { lines: { quantity: number }[] }).lines[0]!.quantity;
+    const quantity = onlyLineQuantity(call.body, VARIATION);
     const subtotal = PRICE * quantity;
     return {
       flashNotice: false,

@@ -27,3 +27,5 @@ function adminOverride(error: unknown): string | null {
 
 export const actionErrorText = (error: unknown): string => adminOverride(error) ?? baseActionErrorText(error);
 export const loadErrorText = (error: unknown): string => adminOverride(error) ?? baseLoadErrorText(error);
+/** Vai trò không được xem khối phụ này: ẩn khối. Lỗi khác phải nói ra. */
+export const isForbidden = (error: unknown): boolean => error instanceof ApiError && error.status === 403;

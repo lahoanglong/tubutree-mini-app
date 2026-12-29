@@ -81,11 +81,18 @@ function customerText(v: unknown, max: number): string | null {
   return t ? t.slice(0, max).trim() : null;
 }
 
+const ADDRESS_MAX = 300;
+const ADDRESS_PART_MAX = 120;
+
+/** Trần 300 là của ERP. Số nhà, đường được phần chỗ còn lại sau phường/tỉnh: tài xế cần cả hẻm, toà nhà lẫn tên phường. */
 function addressText(addr: Record<string, unknown>): string | null {
-  const parts = [addr.street ?? addr.address, addr.ward, addr.district, addr.province ?? addr.city]
-    .map((p) => str(p, 120))
+  const area = [addr.ward, addr.district, addr.province ?? addr.city]
+    .map((p) => str(p, ADDRESS_PART_MAX))
     .filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(', ').slice(0, 300) : null;
+  const areaLength = area.reduce((n, p) => n + p.length + 2, 0);
+  const street = str(addr.street ?? addr.address, Math.max(ADDRESS_PART_MAX, ADDRESS_MAX - areaLength));
+  const text = [street, ...area].filter((p): p is string => p !== null).join(', ');
+  return text ? text.slice(0, ADDRESS_MAX) : null;
 }
 
 /** 205000 → "205.000đ"; không phụ thuộc ICU của máy chạy để thân lệnh (và dấu vân tay ERP lưu) giữ nguyên qua các lần thử. */

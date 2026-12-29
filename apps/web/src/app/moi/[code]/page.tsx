@@ -18,8 +18,8 @@ type Props = { params: Promise<{ code: string }> };
 export const dynamic = 'force-dynamic';
 const CONFIG_REVALIDATE_S = 300;
 
-/** Cấu hình công khai; lỗi API coi như cờ tắt (trang 404), không dựng trang mời khi chưa biết chắc tính năng đang bật. */
-const loadConfig = () => getPublicConfig(createServerHttp({ revalidate: CONFIG_REVALIDATE_S })).catch(() => null);
+/** Cấu hình công khai. Lỗi API được ném ra khung lỗi có nút Thử lại (error.tsx cạnh trang): trang 404 sẽ nói với bạn mới rằng link mời không tồn tại. */
+const loadConfig = () => getPublicConfig(createServerHttp({ revalidate: CONFIG_REVALIDATE_S }));
 
 /**
  * Trang đích của link mời (cờ `referral.share_card_enabled`): lời chào chung, quà cho bạn mới và một nút vào Trang chủ kèm `?ref=` để

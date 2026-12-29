@@ -97,6 +97,7 @@ const mocks = vi.hoisted(() => ({
   config: [] as unknown[],
   configFails: false,
   getConfigCalls: 0,
+  publicConfigFails: false,
   accessFails: false,
   brands: [] as unknown[],
   brandProducts: [] as unknown[],
@@ -159,7 +160,11 @@ vi.mock('@/lib/use-public-config', async (importOriginal) => {
   return {
     ...actual,
     usePublicConfig: (_initial?: unknown, opts?: { enabled?: boolean }) => {
-      const q = useQuery({ queryKey: ['public-config'], queryFn: async () => ({ ...actual.PUBLIC_CONFIG_FALLBACK, seasonalTheme: seasonOf() }), enabled: opts?.enabled !== false });
+      const queryFn = async () => {
+        if (mocks.publicConfigFails) throw new Error('API down');
+        return { ...actual.PUBLIC_CONFIG_FALLBACK, seasonalTheme: seasonOf() };
+      };
+      const q = useQuery({ queryKey: ['public-config'], queryFn, enabled: opts?.enabled !== false });
       return { ...actual.resolvePublicConfig(q.data as never), isLoaded: q.data != null, isPending: q.isPending };
     },
   };
@@ -453,6 +458,7 @@ beforeEach(() => {
   mocks.reviewDealerApp.mockReset();
   mocks.createCoupon.mockReset();
   mocks.config = [];
+  mocks.publicConfigFails = false;
   mocks.configFails = false;
   mocks.getConfigCalls = 0;
   mocks.accessFails = false;
@@ -3896,7 +3902,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
       expect(mocks.getConfigCalls).toBe(0);
     });
 
-    it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): không có tab Theo mùa và ?tab=noel về Báo cáo', async () => {
+    it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): không có tab Theo mùa, ?tab=noel về Báo cáo kèm câu nói vì sao', async () => {
       for (const rows of [[], [SEASON_ROW('')], [SEASON_ROW('tet')]]) {
         mocks.config = rows;
         window.history.replaceState(null, '', '/admin?tab=noel');
@@ -3908,9 +3914,25 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
         expect(r.container.textContent).not.toContain('Noel Xanh');
         expect(noelCalls(api.calls)).toHaveLength(0);
         expect(window.location.search).toBe('?tab=reports');
+        expect(r.container.querySelector('[data-denied-tab]')?.textContent).toContain('Mùa Noel đang tắt nên chưa mở được Theo mùa.');
         r.unmount();
         mounted = [];
       }
+    });
+
+    it('không đọc được cấu hình: nói là chưa đọc được, không khẳng định mùa đang tắt, giữ link để tải lại', async () => {
+      mocks.publicConfigFails = true;
+      mocks.config = [SEASON_ROW('christmas')];
+      window.history.replaceState(null, '', '/admin?tab=noel');
+      const api = noelApi();
+      vi.stubGlobal('fetch', vi.fn(api.fn));
+      const { container } = await mount();
+      await waitFor(() => container.querySelector('[data-denied-tab]') !== null);
+      const notice = container.querySelector('[data-denied-tab]')!.textContent;
+      expect(notice).toContain('Chưa đọc được cài đặt mùa');
+      expect(notice).not.toContain('đang tắt');
+      expect(noelCalls(api.calls)).toHaveLength(0);
+      expect(window.location.search).toBe('?tab=noel');
     });
 
     it('đang tải cấu hình: tab Theo mùa chưa hiện, chưa gọi API Noel', async () => {
@@ -5184,7 +5206,7 @@ describe('admin/page — UAT ui-admin-2', () => {
       const { container: config } = await mount();
       await flush();
       expect(note(config)!.textContent).toContain('Bạn chưa có quyền mở Cấu hình. Chỉ quản trị viên mở được.');
-      click(note(config)!.querySelector('button[aria-label="Đóng thông báo thiếu quyền"]')!);
+      click(note(config)!.querySelector('button[aria-label="Đóng thông báo"]')!);
       expect(note(config)).toBeNull();
 
       for (const [perms, url] of [[[], '/admin'], [['CSKH'], '/admin?tab=users']] as [string[], string][]) {

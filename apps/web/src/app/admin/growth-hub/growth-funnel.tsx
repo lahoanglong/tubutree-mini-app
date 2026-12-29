@@ -177,7 +177,15 @@ const GUEST_BLOCK_LABELS: Record<Exclude<GuestOrderBlockReason, 'NETWORK'>, stri
 };
 
 /** Đặt hàng không đăng nhập: lượt chặn vì chung mạng đứng riêng, vì đó là số cho biết trần theo mạng có chặn nhầm khách thật không. */
-function GuestOrders({ stats }: { stats: GuestOrderStatsDTO }) {
+function GuestOrders({ stats }: { stats: GuestOrderStatsDTO | null }) {
+  if (!stats) {
+    return (
+      <section aria-labelledby="growth-guest-orders" data-guest-orders className="rounded-card border border-stone-200 p-3">
+        <h3 id="growth-guest-orders" className="text-sm font-semibold text-stone-900">Đặt hàng không đăng nhập</h3>
+        <p className="mt-2 text-sm text-stone-600">Chưa đọc được số đơn đặt không đăng nhập lần này. Các số khác trên trang vẫn đúng; tải lại sau ít phút.</p>
+      </section>
+    );
+  }
   const others = (Object.keys(GUEST_BLOCK_LABELS) as (keyof typeof GUEST_BLOCK_LABELS)[]).filter((r) => stats.blocked[r] > 0);
   const cells = [
     { key: 'guest-placed', label: 'Đơn đặt được', value: stats.placed },
@@ -270,7 +278,7 @@ function Overview({ data }: { data: AdminGrowthOverviewDTO }) {
       </div>
 
       {data.referralFirstOrder && <ReferralGuard stats={data.referralFirstOrder} shares={data.referralShares} />}
-      {data.guestOrders && <GuestOrders stats={data.guestOrders} />}
+      {data.guestOrders !== undefined && <GuestOrders stats={data.guestOrders} />}
       {data.remarketing !== undefined && <RemarketingAttribution data={data.remarketing} />}
 
       <div className="grid gap-4 md:grid-cols-2">

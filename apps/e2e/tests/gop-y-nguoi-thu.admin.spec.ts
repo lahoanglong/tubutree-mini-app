@@ -145,7 +145,7 @@ for (const vp of VIEWPORTS) {
       await expect(note).toContainText('Bạn chưa có quyền mở Người dùng. Cần nhóm Chăm sóc khách.');
       expect(new URL(p.url()).search).toBe('');
       await noOverflow(p);
-      await note.getByRole('button', { name: 'Đóng thông báo thiếu quyền' }).click();
+      await note.getByRole('button', { name: 'Đóng thông báo' }).click();
       await expect(note).toHaveCount(0);
     });
 

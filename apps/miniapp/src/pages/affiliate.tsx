@@ -195,13 +195,13 @@ function RegisterGate() {
   const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
-  const ensurePhone = useAuthStore((s) => s.ensurePhone);
+  const ensurePhoneOrThrow = useAuthStore((s) => s.ensurePhoneOrThrow);
   const [agreed, setAgreed] = useState(false);
   const reg = useLockedMutation({
     mutationFn: async () => {
       // Khách chưa có Zalo thật không đăng ký CTV được (máy chủ từ chối): xin SĐT trước, không được thì dừng, không gọi API.
       if (user && isGuestUser(user)) {
-        const phone = await ensurePhone().catch(() => null);
+        const phone = await ensurePhoneOrThrow();
         if (!phone) throw new GuestLinkRequired();
       }
       return registerAffiliate(viCtvTerms.version);

@@ -64,7 +64,7 @@ export function posErrorView(err: unknown): PosErrorView {
   if (status === 403 && /đang tắt/i.test(message)) {
     return {
       kind: 'disabled',
-      message: 'Tích điểm tại quầy đang TẮT (loyalty.pos_credit_enabled). Quản trị viên bật trong Quản trị → Cấu hình → Tích điểm.',
+      message: 'Tích điểm tại quầy đang TẮT. Quản trị viên bật trong Quản trị → Cấu hình → Điểm Xanh.',
     };
   }
   if (status === 403) return { kind: 'forbidden', message };

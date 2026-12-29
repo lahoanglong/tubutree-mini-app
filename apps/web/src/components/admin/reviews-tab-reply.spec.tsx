@@ -114,7 +114,7 @@ describe('ReviewsTab: trả lời của shop (W208)', () => {
     typeInto(c.querySelector('textarea[id^="reply-"]'), 'Chữ dài đã soạn');
     click(byText(c, 'button', 'Đăng'));
     await flush(4);
-    expect(c.querySelector('[role="alert"]')!.textContent).toContain('Trả lời đánh giá đang tắt');
+    expect(c.querySelector('[role="alert"]')!.textContent).toContain('Trả lời đánh giá đang tắt. Bật ở Cấu hình → Bật/tắt');
     expect(c.querySelector<HTMLTextAreaElement>('textarea[id^="reply-"]')!.value).toBe('Chữ dài đã soạn');
   });
 

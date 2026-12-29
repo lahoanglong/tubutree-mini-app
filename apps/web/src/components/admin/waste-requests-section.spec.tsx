@@ -291,6 +291,15 @@ describe('WasteRequestsSection', () => {
     expect(c.querySelector('[data-request-detail]')).toBeNull();
   });
 
+  it('tra SĐT khách chưa có yêu cầu nào: nói rõ là chưa có, không báo lỗi và không vẽ bảng rỗng', async () => {
+    const { c } = await mount({ lookup: { body: [] } });
+    await lookup(c, '0901234567');
+    const box = c.querySelector('[data-lookup-results]')!;
+    expect(box.querySelector('[role="status"]')?.textContent).toBe('Khách này chưa có yêu cầu đổi rác nào.');
+    expect(box.querySelector('table')).toBeNull();
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('tra mã không ra kết quả', async () => {
     const { c } = await mount({ lookup: { status: 404, body: { message: 'Không tìm thấy mã' } } });
     await lookup(c, 'XXX');
@@ -830,6 +839,17 @@ describe('hàng không rõ chủ', () => {
     expect(sent).toHaveLength(1);
     expect(JSON.parse(String(sent[0]!.init!.body))).toEqual({ action: 'MATCH', requestId: 'r1', note: 'Mã TR trên kiện khớp' });
     expect(c.querySelector('[data-match-panel]')).toBeNull();
+  });
+
+  it('bảng khớp, tra SĐT khách chưa có yêu cầu nào: nói rõ là chưa có, không hiện danh sách chọn rỗng', async () => {
+    const { c } = await openView({ lookup: { body: [] } });
+    click(btn(unRow(c, 'un1'), 'Khớp yêu cầu'));
+    const panel = c.querySelector<HTMLElement>('[data-match-panel]')!;
+    typeInto(panel.querySelector('input[name="matchCode"]'), '0900000123');
+    click(btn(panel, 'Tra'));
+    await flush();
+    expect(panel.querySelector('[role="status"]')?.textContent).toBe('Khách này chưa có yêu cầu đổi rác nào.');
+    expect(panel.querySelector('[data-match-results]')).toBeNull();
   });
 
   it('tra mã không thấy: lỗi hiện nguyên văn trong bảng khớp', async () => {

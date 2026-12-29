@@ -165,14 +165,13 @@ describe('ghi chú giao hàng của khách (R2-PANCAKE-2, R2-BUYERWEB-1)', () =>
       expect(forged).toBe(` - Ghi chú: pin cũ) (${HIDDEN} - ${HIDDEN}) / Mã đơn: TUBU9`);
     });
 
-    it('giữ nguyên ghi chú dài hơn lời dặn giao hàng nhưng trong trần 500 ký tự của checkout', () => {
+    it('giữ nguyên ghi chú dài trong trần 500 ký tự của checkout', () => {
       const note = `${'pin cũ '.repeat(60)}`.trim();
-      expect(note.length).toBeGreaterThan(CUSTOMER_NOTE_MAX);
       expect(note.length).toBeLessThanOrEqual(500);
       expect(recyclingNoteDetail(note)).toBe(` - Ghi chú: ${note}`);
     });
 
-    it('cắt ở 500 ký tự, còn lời dặn giao hàng vẫn cắt ở CUSTOMER_NOTE_MAX', () => {
+    it('cắt ở 500 ký tự như lời dặn giao hàng', () => {
       const out = recyclingNoteDetail('a '.repeat(400));
       expect(out.length).toBe(' - Ghi chú: '.length + 500);
       expect(out.endsWith('…')).toBe(true);
@@ -219,9 +218,15 @@ describe('ghi chú giao hàng của khách (R2-PANCAKE-2, R2-BUYERWEB-1)', () =>
     });
   });
 
-  it('cắt độ dài (200 ký tự) kèm dấu …', () => {
-    const n = customerDeliveryNote('a'.repeat(500))!;
-    expect(n.length).toBe('Khách dặn: '.length + 200);
+  it('lời dặn dài đúng trần 500 ký tự của ô nhập tới kho trọn vẹn', () => {
+    const note = `${'a'.repeat(490)} gọi cổng2`;
+    expect(note).toHaveLength(500);
+    expect(customerDeliveryNote(note)).toBe(`Khách dặn: ${note}`);
+  });
+
+  it('dài hơn 500 ký tự (đơn cũ) thì cắt kèm dấu …', () => {
+    const n = customerDeliveryNote('a'.repeat(600))!;
+    expect(n.length).toBe('Khách dặn: '.length + 500);
     expect(n.endsWith('…')).toBe(true);
   });
 });

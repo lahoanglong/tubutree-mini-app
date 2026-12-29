@@ -56,6 +56,11 @@ export function UsersTab({ isAdmin = true, ...list }: UsersTabProps) {
   return (
     <div className="space-y-2">
       <SegmentedTabs label="Mục Người dùng" items={items} value={section} onChange={(key) => setSection(key as SectionId)} scroll />
+      {!isAdmin && picked === 'account-deletions' && (
+        <div data-denied-section>
+          <Notice tone="warning" role="status">Bạn chưa có quyền mở Yêu cầu xoá. Chỉ quản trị viên mở được.</Notice>
+        </div>
+      )}
       {items
         .filter((i) => opened.has(i.key))
         .map((i) => (

@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, publicConfig, type MockApi } from './support/mock-api';
 import { serverGuestCheckoutReady, setServerGuestCheckout } from './support/guest-checkout-flag';
+import { onlyLineQuantity } from './support/guest-lines';
 import { assertProductOnCi, singleVariationProduct } from './support/pdp-product';
 import { asRealBrowser } from './support/real-browser';
 
@@ -96,10 +97,10 @@ function mockShop(api: MockApi, d: Detail, pixelId: string): void {
 }
 
 function mockGuestOrders(api: MockApi, d: Detail): void {
-  api.post('/checkout/guest/quote', ({ call }) => quoteFor(d, (call.body as { lines: { quantity: number }[] }).lines[0]!.quantity));
+  api.post('/checkout/guest/quote', ({ call }) => quoteFor(d, onlyLineQuantity(call.body, d.variations[0]!.id)));
   api.post('/checkout/guest/orders', ({ call }) => {
-    const body = call.body as { paymentMethod: 'COD' | 'BANK_TRANSFER'; lines: { quantity: number }[] };
-    return { code: CODE, status: 'CONFIRMED', paymentMethod: body.paymentMethod, total: quoteFor(d, body.lines[0]!.quantity).total, codes: [CODE], keyAccepted: true };
+    const body = call.body as { paymentMethod: 'COD' | 'BANK_TRANSFER' };
+    return { code: CODE, status: 'CONFIRMED', paymentMethod: body.paymentMethod, total: quoteFor(d, onlyLineQuantity(body, d.variations[0]!.id)).total, codes: [CODE], keyAccepted: true };
   });
 }
 

@@ -44,9 +44,10 @@ describe('CouponAbuseCard (tubu-w125)', () => {
     const r = await mount({ body: report({ total: 0, blocked: 0, byCoupon: [], recent: [] }) });
     expect(r.container.querySelector('[data-testid="coupon-abuse-card"]')).toBeNull();
   });
-  it('lỗi tải: im lặng, không vẽ gì', async () => {
+  it('lỗi tải: nói chưa tải được và cho thử lại, không trông như không có ca nghi', async () => {
     const r = await mount({ status: 500, body: { message: 'x' } });
-    expect(r.container.textContent).toBe('');
+    expect(r.container.querySelector('[role="alert"]')?.textContent).toContain('Không tải được cảnh báo dùng mã bằng nhiều tài khoản');
+    expect(r.container.querySelector('button')?.textContent).toContain('Thử lại');
   });
   it('chạm trần đọc: nói số liệu thấp hơn thực tế', async () => {
     const r = await mount({ body: report({ truncated: true, total: 1000 }) });

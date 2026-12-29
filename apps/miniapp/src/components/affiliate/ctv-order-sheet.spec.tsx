@@ -315,6 +315,27 @@ describe('CtvOrderSheet — giá như khách tự đặt, kể cả giờ vàng 
     expect(mocks.quoteCtvOrder).toHaveBeenLastCalledWith([{ variationId: 'var1', quantity: 1 }]);
   });
 
+  it('đơn hai món: báo giá gửi đủ cả hai, màn hiện đủ hai dòng và tổng của cả hai', async () => {
+    const PRICE: Record<string, number> = { var1: 65_000, var2: 40_000 };
+    mocks.quoteCtvOrder.mockImplementation(async (items: { variationId: string; quantity: number }[]) => {
+      const lines = items.map((i) => ({ ...i, unitPrice: PRICE[i.variationId]!, total: PRICE[i.variationId]! * i.quantity, isFlash: false, flashLimitNotice: null }));
+      const goods = lines.reduce((s, l) => s + l.total, 0);
+      return { items: lines, goods, shippingFee: 19_000, total: goods + 19_000 };
+    });
+    renderSheet();
+    await addProduct();
+    mocks.suggestProducts.mockResolvedValue([{ slug: 'nls', name: 'Nước lau sàn', thumbnail: null, basePrice: 40_000 }]);
+    mocks.fetchProduct.mockResolvedValue({ name: 'Nước lau sàn', variations: [{ id: 'var2', name: 'Sả', retailPrice: 40_000, salePrice: null, stock: 10 }] });
+    fireEvent.change(screen.getByPlaceholderText('Tìm sản phẩm để thêm…'), { target: { value: 'lau sàn' } });
+    fireEvent.click(await screen.findByText('Nước lau sàn'));
+    fireEvent.click(await screen.findByText('Sả'));
+    await waitFor(() => expect(screen.getByTestId('ctv-order-total')).toHaveTextContent('124.000đ'));
+    expect(screen.getByTestId('ctv-order-goods')).toHaveTextContent('105.000đ');
+    expect(screen.getByText('Chanh · 65.000đ')).toBeInTheDocument();
+    expect(screen.getByText('Sả · 40.000đ')).toBeInTheDocument();
+    expect(mocks.quoteCtvOrder).toHaveBeenLastCalledWith([{ variationId: 'var1', quantity: 1 }, { variationId: 'var2', quantity: 1 }]);
+  });
+
   it('vượt số suất giờ vàng: báo lý do ngay dưới dòng hàng, giá thường', async () => {
     const notice = 'Giá giờ vàng chỉ áp dụng tối đa 1 sản phẩm cho bạn. Giảm số lượng còn 1 để được giá giờ vàng, hoặc mua 2 sản phẩm với giá thường.';
     mocks.quoteCtvOrder.mockImplementation(async (items: { variationId: string; quantity: number }[]) => {
