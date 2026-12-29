@@ -248,8 +248,7 @@ test('dòng 46: tìm tài khoản ở Người dùng, mở hồ sơ thấy đơn
   await expect(drawer).toContainText('+120');
 });
 
-// Chưa kiểm tồn kho: màn Sản phẩm quản trị không hiện số tồn.
-test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đang bán và ảnh', async ({ page: p, api }) => {
+test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đang bán, ảnh và tồn từng phân loại', async ({ page: p, api }) => {
   const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const name = 'Nước rửa chén Tubu';
   const hit = { id: 'p1', name, thumbnail: null, brand: 'Tubu', pancakeId: 'pk1', isActive: true, categoryIds: [] };
@@ -261,6 +260,10 @@ test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đan
   api.get('/admin/catalog-products/:id', {
     id: 'p1', name, brand: 'Tubu', description: 'Mô tả', shortDesc: null, images: [image], isActive: true, isFeatured: false, categoryIds: [],
     basePrice: 120_000, salePrice: 99_000, managedByPancake: true, partnerOwned: false, cannotShowReason: null,
+    webStock: [
+      { id: 'v1', name: 'Chai 500ml', sku: 'NRC500', stock: 1250, isActive: true },
+      { id: 'v2', name: 'Can 10L', sku: 'NRC10L', stock: 0, isActive: false },
+    ],
   });
 
   await p.goto('/admin?tab=productCategories');
@@ -270,5 +273,6 @@ test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đan
   await expect(drawer).toContainText('99.000đ');
   await expect(drawer).toContainText('Tên và giá lấy từ Pancake');
   await expect(drawer.getByRole('img', { name: 'Ảnh 1' })).toHaveAttribute('src', image);
+  await expect(drawer.getByTestId('product-web-stock').getByRole('listitem')).toHaveText(['Chai 500ml · SKU NRC5001.250', 'Can 10L · SKU NRC10L (đang tắt)0']);
   expect(api.callsTo('PATCH', '/admin/catalog-products/:id')).toHaveLength(0);
 });
