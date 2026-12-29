@@ -33,8 +33,9 @@ vi.mock('@/lib/guest-cart/view', () => ({
 }));
 vi.mock('@/lib/guest-cart/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/guest-cart/store')>()),
-  clearGuestCart: () => {
-    m.lines = [];
+  removeGuestLine: (id: string) => {
+    m.lines = m.lines.filter((l) => (l as { variationId: string }).variationId !== id);
+    return true;
   },
 }));
 vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));

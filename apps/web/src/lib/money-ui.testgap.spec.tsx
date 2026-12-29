@@ -17,7 +17,7 @@ const m = vi.hoisted(() => ({
   quote: vi.fn(),
   place: vi.fn(),
   replace: vi.fn(),
-  clear: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: m.replace, push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/thanh-toan' }));
@@ -50,7 +50,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
 }));
 vi.mock('@/lib/guest-cart/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/guest-cart/store')>()),
-  clearGuestCart: () => m.clear(),
+  removeGuestLine: (id: string) => m.remove(id),
 }));
 vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
 vi.mock('@/lib/guest-checkout/api', () => ({
@@ -134,7 +134,7 @@ beforeEach(() => {
   m.quote.mockReset().mockResolvedValue(QUOTE);
   m.place.mockReset();
   m.replace.mockReset();
-  m.clear.mockReset();
+  m.remove.mockReset();
 });
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
@@ -316,7 +316,7 @@ describe('B. thanh toán không đăng nhập: nút Đặt hàng không gửi ha
     await flush(6);
     expect(m.place).toHaveBeenCalledTimes(1);
     expect(m.replace).toHaveBeenCalledTimes(1);
-    expect(m.clear).toHaveBeenCalledTimes(1);
+    expect(m.remove.mock.calls).toEqual([['v1']]);
   });
 
   it('lệnh đặt đơn lỗi: nhả khoá (nút ghi lại số tiền và bấm được, ô nhập mở lại), báo lỗi role=alert, không chuyển trang, giỏ còn nguyên', async () => {
@@ -332,7 +332,7 @@ describe('B. thanh toán không đăng nhập: nút Đặt hàng không gửi ha
     }
     expect(field(r, 'Số nhà, tên đường').disabled).toBe(false);
     expect(m.replace).not.toHaveBeenCalled();
-    expect(m.clear).not.toHaveBeenCalled();
+    expect(m.remove).not.toHaveBeenCalled();
   });
 });
 

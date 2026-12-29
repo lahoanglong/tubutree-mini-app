@@ -19,12 +19,13 @@ import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
 import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
 
 const PICK_KEY = 'tubu_guest_checkout_selection';
-const product = (id: string, name: string, price: number, fulfiller: { kind: string; name: string }) => ({
+const product = (id: string, name: string, price: number, fulfiller: { kind: string; name: string }, stock = 5) => ({
   id: `p-${id}`, slug: id, brand: 'Tubu', name, shortDesc: null, description: '', images: [], thumbnail: null, basePrice: price, salePrice: null, certifications: [], fulfiller,
-  variations: [{ id: `v-${id}`, sku: id, name: '', retailPrice: price, salePrice: null, stock: 5 }],
+  variations: [{ id: `v-${id}`, sku: id, name: '', retailPrice: price, salePrice: null, stock }],
 });
 const TUBU = { kind: 'TUBU', name: 'Tubu Tree' };
 const PRODUCTS = [
+  product('het-hang', 'Món hết hàng', 40_000, TUBU, 0),
   product('dau-goi', 'Dầu gội', 150_000, TUBU),
   product('xa-bong', 'Xà bông', 60_000, TUBU),
   product('ga-ta', 'Gà ta', 180_000, { kind: 'MERCHANT', name: 'Chợ Deli' }),
@@ -118,6 +119,16 @@ describe('Giỏ khách: chọn món', () => {
     expect(c.textContent).toContain('Chọn ít nhất một sản phẩm để thanh toán.');
     click(box(c, 'Chọn tất cả sản phẩm'));
     expect(cta(c)).not.toBeNull();
+  });
+
+  it.each([
+    ['mọi món', 'xa-bong', 'Chọn tất cả sản phẩm'],
+    ['món còn hàng duy nhất', 'het-hang', 'Chọn Dầu gội để thanh toán'],
+  ])('bỏ chọn %s rồi bấm "Giao tới": trang thanh toán nhận lựa chọn rỗng, không phải cả giỏ', async (_n, other, name) => {
+    const c = await open(['dau-goi', other]);
+    click(box(c, name));
+    click(c.querySelector('a[data-testid="cart-ship-to"]'));
+    expect(picked()).toEqual({ itemIds: [] });
   });
 
   it('đơn phải đăng nhập: chọn một phần thì đăng nhập xong vào thẳng thanh toán đúng phần đó; chọn đủ thì về giỏ', async () => {

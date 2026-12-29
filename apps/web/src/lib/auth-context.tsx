@@ -27,6 +27,7 @@ import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
 import { clearGuestDraft } from './guest-checkout/draft';
 import { forgetRecipient, readSavedRecipient } from './guest-checkout/saved-recipient';
+import { recallGuestSelection } from './checkout-selection';
 import { peekReturnTo, rememberReturnTo } from './return-to';
 import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt, type ZaloAttempt } from './zalo-oauth-attempt';
 import { createZaloOAuthRequest, ZALO_APP_ID, type ZaloOAuthRequest } from './zalo-oauth-request';
@@ -214,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Máy đang mất mạng. Bạn kiểm tra kết nối rồi bấm lại nhé.');
     }
     offlineWarned.current = false;
-    if (!saveZaloAttempt({ state: req.state, verifier: req.verifier, to: peekReturnTo(), link })) {
+    if (!saveZaloAttempt({ state: req.state, verifier: req.verifier, to: peekReturnTo(), link, ...(link === null ? { picked: recallGuestSelection() ?? null } : {}) })) {
       throw new Error('Trình duyệt đang chặn lưu dữ liệu nên chưa đăng nhập bằng Zalo được. Bạn chọn cách đăng nhập khác nhé.');
     }
     zaloOpenedAt.current = Date.now();

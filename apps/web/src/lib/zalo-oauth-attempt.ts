@@ -14,6 +14,8 @@ export interface ZaloAttempt {
   to: string | null;
   /** Id tài khoản Email bấm "Xác minh bằng Zalo"; null là đăng nhập. */
   link: string | null;
+  /** Món khách chưa đăng nhập đã chọn ở giỏ (`rememberGuestSelection`): null là cả giỏ, thiếu là lượt không mang lựa chọn. */
+  picked?: string[] | null;
   /** Đã đem đi đổi mã: không đổi lại, chỉ còn cho biết nơi quay lại khi trang nhận mã bị tải lại. */
   used?: boolean;
   /** Đã ghi sự kiện "quay về mà chưa xong". */
@@ -68,7 +70,7 @@ function write(list: ZaloAttempt[]): boolean {
   return false;
 }
 
-export function saveZaloAttempt(a: Pick<ZaloAttempt, 'state' | 'verifier' | 'to' | 'link'>): boolean {
+export function saveZaloAttempt(a: Pick<ZaloAttempt, 'state' | 'verifier' | 'to' | 'link' | 'picked'>): boolean {
   return write([...read().filter((x) => x.state !== a.state), { ...a, at: Date.now() }]);
 }
 
