@@ -113,7 +113,7 @@ describe('sau khi tạo đơn: đọc lại tổng và COD trên Pancake', () =>
     ['ô trống', null],
     ['ô đang giữ việc khác', 'Khách chuyển thiếu: việc khác'],
   ])('tin nhân viên nhận trên điện thoại (đã cắt ngắn) vẫn còn số phải thu và COD đang ghi: %s', async (_n, pancakeAttention) => {
-    const big = { discount: 1_125_000, total: 21_375_000, items: [{ ...baseOrder({}).items[0], unitPrice: 11_250_000, quantity: 2, total: 22_500_000 }] };
+    const big = { discount: 1_125_000, total: 21_375_000, items: [{ ...(baseOrder({}).items as Record<string, unknown>[])[0], unitPrice: 11_250_000, quantity: 2, total: 22_500_000 }] };
     const wrong = { ...LOST, total_price: 22_500_000, total_price_after_sub_discount: 22_500_000, cod: 22_500_000 };
     const t = setup({ ...big, pancakeAttention }, { getOrder: jest.fn().mockResolvedValue(wrong) });
     await t.svc.pushOrder('o1');
