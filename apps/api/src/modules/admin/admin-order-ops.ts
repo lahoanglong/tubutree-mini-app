@@ -74,7 +74,7 @@ export async function latestCancellations(
       at: r.createdAt.toISOString(),
       note: r.note,
       actorType: r.actorType,
-      overdue: r.actorType === 'SYSTEM' && r.fromStatus === 'PENDING_PAYMENT',
+      overdue: r.actorType === 'SYSTEM' && r.fromStatus === 'PENDING_PAYMENT' && r.reasonCode !== 'ZALO_COD_UNCONFIRMED',
       reasonCode: r.reasonCode ?? null,
     });
   }

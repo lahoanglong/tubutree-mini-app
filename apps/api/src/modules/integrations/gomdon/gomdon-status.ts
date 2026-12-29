@@ -1,3 +1,5 @@
+import { isAwaitingZaloCod } from '../../orders/zalo-cod-hold';
+
 /**
  * Trạng thái vận đơn Gomdon trên Order.gomdonStatus.
  *
@@ -154,9 +156,9 @@ export function isGomdonGoodsNotWithCarrier(status: string | null | undefined): 
   return status === '8' || status === '9';
 }
 
-/** Đơn "thanh toán được" để giao: COD (thu khi giao) hoặc đã thanh toán. */
-export function isGomdonPayable(order: { paymentMethod: string; paymentStatus: string }): boolean {
-  return order.paymentMethod === 'COD' || order.paymentStatus === 'PAID';
+/** Đơn "thanh toán được" để giao: COD (thu khi giao) hoặc đã thanh toán. COD còn chờ khách xác nhận trong Zalo thì chưa. */
+export function isGomdonPayable(order: { status?: string | null; paymentMethod: string; paymentStatus: string }): boolean {
+  return order.paymentStatus === 'PAID' || (order.paymentMethod === 'COD' && !isAwaitingZaloCod(order));
 }
 
 export function gomdonStatusText(status: number): string {

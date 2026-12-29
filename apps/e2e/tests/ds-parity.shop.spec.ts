@@ -257,10 +257,12 @@ test.describe('ds-parity: thanh toán 375px, ghi chú, VAT, câu đồng ý, Đi
       return sw ? Math.round(sw.getBoundingClientRect().right) : -1;
     });
 
+    // Cột chữ của các cách trả đo ở dòng COD (nền nào cũng có). Ví Tubu chỉ web còn bày.
+    const codText = page.getByText(/^Thanh toán khi nhận hàng/).first();
+    await codText.scrollIntoViewIfNeeded();
     const walletText = page.getByText(/^Ví Tubu \(/).first();
-    await walletText.scrollIntoViewIfNeeded();
     const payTextLeft = Math.round(
-      await walletText.evaluate((el) => {
+      await codText.evaluate((el) => {
         const r = document.createRange();
         const text = Array.from(el.childNodes).reverse().find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim());
         r.selectNodeContents(text ?? el);
@@ -288,14 +290,14 @@ test.describe('ds-parity: thanh toán 375px, ghi chú, VAT, câu đồng ý, Đi
       consentText,
       consentAboveButton: gap >= 0,
       consentGapToButton: gap <= 120 ? 'gần' : `xa ${Math.round(gap)}px`,
-      walletLabel: (await walletText.innerText()).trim(),
+      walletLabel: (await walletText.count()) > 0 ? (await walletText.innerText()).trim() : '',
     };
     const positions = { vatCheckboxRight, pointsSwitchRight, payTextLeft };
     const file = testInfo.outputPath(`checkout-form-${side}.json`);
     writeFileSync(file, `${JSON.stringify(got, null, 2)}\n`);
     writeFileSync(testInfo.outputPath(`checkout-pos-${side}.json`), `${JSON.stringify(positions)}\n`);
     await testInfo.attach(`checkout-form-${side}`, { path: file, contentType: 'application/json' });
-    expect(got).toEqual(CHECKOUT_FORM_EXPECTED);
+    expect(got).toEqual(side === 'web' ? CHECKOUT_FORM_EXPECTED : { ...CHECKOUT_FORM_EXPECTED, walletLabel: '' });
     for (const k of Object.keys(MINI_POS) as (keyof typeof MINI_POS)[]) {
       expect(Math.abs(positions[k] - MINI_POS[k]), `${k}: ${positions[k]} so với Mini ${MINI_POS[k]}`).toBeLessThanOrEqual(POS_TOLERANCE);
     }
@@ -372,8 +374,14 @@ test.describe('ds-parity: thanh toán 375px, câu lý do ví không đủ tiền
     await page.evaluate(() => document.fonts.ready);
 
     const walletText = page.getByText(/^Ví Tubu \(/).first();
+    // Mini App chỉ có COD: không có dòng ví để so, chỉ web còn câu lý do.
+    if (side === 'miniapp') {
+      await expect(page.getByRole('radio', { name: 'Thanh toán khi nhận hàng' })).toBeVisible();
+      await expect(walletText).toHaveCount(0);
+      return;
+    }
     await walletText.scrollIntoViewIfNeeded();
-    const hint = page.locator(side === 'web' ? '#pay-blocked-WALLET' : '#pay-hint-WALLET');
+    const hint =page.locator(side === 'web' ? '#pay-blocked-WALLET' : '#pay-hint-WALLET');
     await expect(hint).toBeVisible();
     const textLeft = (el: Element) => {
       const r = document.createRange();

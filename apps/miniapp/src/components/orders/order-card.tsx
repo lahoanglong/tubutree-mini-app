@@ -5,6 +5,8 @@ import { vi } from '../../i18n/vi';
 import { viOrders } from '../../i18n/vi-orders';
 import type { OrderView } from '../../services/shop-api';
 import { formatDate, formatDateTime } from '../../utils/format';
+import { homeCopy } from '@tubutree/app-core/home-copy';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { canPayOrderNow, showsPaymentDeadline } from '../../utils/refund-rules';
 import { STATUS_TONE, buyerStatusLabel, isReorderable, orderUnitCount } from '../../utils/order-status';
 import { Badge } from '../ui/badge';
@@ -20,14 +22,14 @@ export interface OrderCardProps {
   onOpen: () => void;
   /** Có = hiện nút "Mua lại" cho đơn đã xong. */
   onReorder?: () => void;
-  /** Có = hiện nút "Thanh toán ngay" (+ hạn) cho đơn chuyển khoản đang chờ tiền; dẫn tới màn chuyển khoản của đơn. */
+  /** Có = hiện nút "Xác nhận" (+ hạn) cho đơn COD đang chờ khách xác nhận; mở lại Checkout SDK của Zalo. */
   onPay?: () => void;
   /** Có = hiện nút "Đánh giá (n SP)" ở đơn đã nhận còn sản phẩm chờ đánh giá (`orderReviewCta`). */
   onReview?: () => void;
 }
 
 /** Thẻ đơn trong tab Đơn hàng (spec 4a.2): ảnh SP đầu (join theo variationId), số món, tổng tiền,
- * trạng thái, nút Mua lại (A2-05), nút Thanh toán ngay + hạn ở đơn chờ chuyển khoản (D7 #2).
+ * trạng thái, nút Mua lại (A2-05), nút Xác nhận + hạn ở đơn COD chờ xác nhận trong Zalo.
  *
  * Vỏ thẻ KHÔNG tương tác: nút mở đơn là nút mã đơn (`.tubu-tile-link`, `::after` phủ cả thẻ — cùng cách
  * ProductTile), "Mua lại" là anh em của nó nổi lên bằng z-index. Trước đây vỏ là `role="button"` chứa nút
@@ -37,6 +39,7 @@ export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: Orde
   const canReorder = onReorder !== undefined && isReorderable(o.status);
   const review = onReview !== undefined ? orderReviewCta(o) : null;
   const canPay = onPay !== undefined && canPayOrderNow(o);
+  const codWait = o.paymentMethod === 'COD';
   // Tên truy cập = "Đơn <mã>"; món, ngày và tổng tiền là mô tả truy cập của nút.
   const summaryId = useId();
   return (
@@ -90,7 +93,7 @@ export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: Orde
         <div data-testid="order-card-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           {showsPaymentDeadline(o) ? (
             <Text variant="caption" tone="tertiary" as="span" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {viOrders.payBy(formatDateTime(o.paymentDeadline))}
+              {codWait ? fillCopy('order.confirmBy', { at: formatDateTime(o.paymentDeadline) }) : viOrders.payBy(formatDateTime(o.paymentDeadline))}
             </Text>
           ) : (
             <span />
@@ -98,7 +101,7 @@ export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: Orde
           {/* Như "Mua lại": nổi trên lớp phủ của nút mở đơn, vùng trống cạnh nút vẫn mở chi tiết đơn. */}
           <div style={{ position: 'relative', zIndex: 1 }}>
             <Button size="md" onPress={onPay} style={{ minWidth: 0 }}>
-              {viOrders.payNow}
+              {codWait ? homeCopy.todo.codNow : viOrders.payNow}
             </Button>
           </div>
         </div>

@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
  */
 const FILES_PC10B = [
   'src/pages/affiliate.tsx',
-  'src/components/affiliate/ctv-order-sheet.tsx',
   'src/components/affiliate/choice-card.tsx',
   'src/components/storefront-context-bar.tsx',
   'src/components/share-sheet.tsx',

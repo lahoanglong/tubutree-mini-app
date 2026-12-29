@@ -12,6 +12,7 @@ import {
   type SubscriptionPaymentMethod,
 } from './subscriptions.service';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
+import { assertWebOrderPath } from '../orders/zalo-cod-hold';
 
 export class CreateSubDto {
   @IsString() @MaxLength(64) variationId!: string;
@@ -74,6 +75,7 @@ export class SubscriptionsController {
 
   @Post()
   create(@CurrentUser('sub') userId: string, @Body() dto: CreateSubDto) {
+    assertWebOrderPath();
     return this.subs.create(userId, dto);
   }
 
@@ -95,6 +97,7 @@ export class SubscriptionsController {
   /** "Đặt kỳ này ngay": ra đơn kỳ tới ngay hôm nay, kỳ sau tính lại từ hôm nay. */
   @Post(':id/run-now')
   runNow(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    assertWebOrderPath();
     return this.subs.runNow(userId, id);
   }
 }

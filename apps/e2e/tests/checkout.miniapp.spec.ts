@@ -1,11 +1,10 @@
 import { test, expect, makeUser, mockSession } from './support/mock-api';
+import { makeOrder } from './support/mock-api';
 import {
-  BANK_QR,
   CHECKOUT_ADDRESS,
   CHECKOUT_LOYALTY,
   CHECKOUT_QUOTE,
   mockCheckout,
-  ORDER_CODE_BANK,
   ORDER_CODE_COD,
 } from './support/checkout-mocks';
 
@@ -15,12 +14,11 @@ import {
  * Kiểm tra:
  * 1. Màn hình Thanh toán:
  *    - Tải địa chỉ giao hàng, danh sách sản phẩm, báo giá (POST /checkout/quote)
- *    - Số dư Ví đọc từ GET /me/wallet (không phải từ user đăng nhập); chỉ còn 3 phương thức (COD, chuyển
- *      khoản, Ví Tubu), không còn TubuXu (PD-3: xu đã gộp vào Điểm Xanh)
+ *    - Mini App chỉ có COD: không chuyển khoản, không Ví Tubu, không TubuXu
  *    - Điểm Xanh = lô thường + lô quy đổi (không hết hạn) đọc từ GET /me/loyalty, gửi một số pointsToUse
  * 2. Đặt hàng:
- *    - COD → màn OrderSuccess với mã đơn; body gửi đúng addressId/paymentMethod + Idempotency-Key
- *    - BANK_TRANSFER → chuyển sang /bank-payment/:code (VietQR)
+ *    - COD → xác nhận trong Zalo (/zalo-payment/:code) → màn OrderSuccess; body gửi đúng addressId/paymentMethod + Idempotency-Key
+ *      (các kết quả khác của Zalo ở zalo-checkout-cod.miniapp.spec.ts)
  *
  * Toàn bộ API được mock (tests/support/mock-api.ts) — không cần API/DB.
  */
@@ -38,11 +36,10 @@ test.describe('Zalo Mini App E2E - Luồng Thanh toán & Đặt hàng (Checkout 
     await expect(page.getByRole('button', { name: /Đặt hàng · 149\.000đ/ })).toBeEnabled();
     await expect(page.getByText('149.000đ').first()).toBeVisible();
 
-    // Số dư lấy từ GET /me/wallet (350.000đ), KHÔNG phải số trong user (200.000đ).
-    await expect(page.getByRole('radio', { name: 'Ví Tubu (350.000đ)' })).toBeVisible();
-    // PD-3: không còn phương thức TubuXu; còn COD, chuyển khoản, Ví Tubu (radio địa chỉ không tính).
+    // Chỉ còn COD (radio địa chỉ không tính): không chuyển khoản, không Ví Tubu dù ví còn tiền, không TubuXu (PD-3).
+    await expect(page.getByRole('radio', { name: 'Thanh toán khi nhận hàng' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('radio', { name: /Chuyển khoản|Ví Tubu/ })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: /(?<![\p{L}])xu(?![\p{L}])/iu })).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: /Thanh toán khi nhận hàng|Chuyển khoản ngân hàng|Ví Tubu/ })).toHaveCount(3);
 
     // waste.pickup tắt (publicConfig mặc định) → không có mục Thu kèm rác, cũng không còn khối thu gom cũ.
     await expect(page.locator('#checkout-recycling')).toHaveCount(0);
@@ -134,6 +131,7 @@ test.describe('Zalo Mini App E2E - Luồng Thanh toán & Đặt hàng (Checkout 
       if (wanted <= 0) return CHECKOUT_QUOTE;
       return { ...CHECKOUT_QUOTE, pointsUsed: 130, pointsUsedConverted: 104, pointsDiscount: 130000, shippingFee: 0, total: 0 };
     });
+    api.post('/checkout/place-order', makeOrder({ code: ORDER_CODE_COD, status: 'CONFIRMED', total: 0, paymentMethod: 'COD', fulfiller: 'TUBU' }));
     await page.goto('/checkout');
     await expect(page.getByRole('button', { name: /Đặt hàng · 149\.000đ/ })).toBeEnabled({ timeout: 15_000 });
 
@@ -145,7 +143,8 @@ test.describe('Zalo Mini App E2E - Luồng Thanh toán & Đặt hàng (Checkout 
     await page.getByRole('button', { name: /Đặt hàng · 0đ/ }).click();
     const call = await placed;
     expect(call.body).toMatchObject({ paymentMethod: 'COD', pointsToUse: 250 });
-    expect(api.callsTo('GET', '/payments/bank-qr/:code')).toHaveLength(0);
+    await expect(page.getByText('Cảm ơn bạn đã chọn Tubu')).toBeVisible({ timeout: 10_000 });
+    expect(api.callsTo('POST', '/payments/zalo-checkout/session')).toHaveLength(0);
   });
 
   test('Đặt hàng thành công với COD: Chuyển sang màn hình xác nhận đơn', async ({ page, api }) => {
@@ -169,27 +168,6 @@ test.describe('Zalo Mini App E2E - Luồng Thanh toán & Đặt hàng (Checkout 
     await expect(page.getByText(ORDER_CODE_COD)).toBeVisible();
     await expect(page.getByText('Chuẩn bị tiền mặt khi nhận hàng')).toBeVisible();
     expect(api.callsTo('POST', '/checkout/place-order')).toHaveLength(1);
-  });
-
-  test('Đặt hàng với Chuyển khoản (BANK_TRANSFER): Điều hướng sang màn hình QR thanh toán', async ({ page, api }) => {
-    await page.goto('/checkout');
-    const placeBtn = page.getByRole('button', { name: /Đặt hàng · 149\.000đ/ });
-    await expect(placeBtn).toBeEnabled({ timeout: 15_000 });
-
-    const bankRadio = page.getByRole('radio', { name: 'Chuyển khoản ngân hàng' });
-    await bankRadio.click();
-    await expect(bankRadio).toHaveAttribute('aria-checked', 'true');
-
-    const placed = api.waitForCall('POST', '/checkout/place-order');
-    await placeBtn.click();
-    const call = await placed;
-    expect(call.body).toMatchObject({ addressId: CHECKOUT_ADDRESS.id, paymentMethod: 'BANK_TRANSFER' });
-    expect(call.headers['idempotency-key'] ?? '').not.toBe('');
-
-    await expect(page).toHaveURL(new RegExp(`/bank-payment/${ORDER_CODE_BANK}`), { timeout: 10_000 });
-    await expect(page.getByText('Quét QR để chuyển khoản')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(BANK_QR.bank.accountNo).first()).toBeVisible();
-    await expect(page.getByText(ORDER_CODE_BANK).first()).toBeVisible();
   });
 
   test('W179-C quà hiện vật 0đ: dưới 99.000đ hiện lý do thiếu ngưỡng; từ 99.000đ trở lên gắn tối đa 1 quà và đổi quà theo hành vi radio', async ({ page, api }) => {

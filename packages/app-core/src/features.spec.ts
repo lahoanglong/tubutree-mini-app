@@ -7,7 +7,7 @@ describe('features', () => {
     expect(CASHBACK_ENABLED).toBe(false);
   });
 
-  it('giao định kỳ ở Mini App bật ngang web: lệch cố ý đã gỡ khỏi route-map.json', () => {
-    expect(SUBSCRIPTIONS_IN_MINIAPP).toBe(true);
+  it('giao định kỳ tắt ở Mini App: đơn của gói không qua Checkout SDK của Zalo', () => {
+    expect(SUBSCRIPTIONS_IN_MINIAPP).toBe(false);
   });
 });

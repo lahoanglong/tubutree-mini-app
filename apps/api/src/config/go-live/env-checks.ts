@@ -396,12 +396,12 @@ const MIN_CHECKOUT_KEY_LENGTH = 16;
 
 /**
  * Checkout SDK Zalo (Mini App Pro): cổng chỉ bật khi có cả ZALO_CHECKOUT_PRIVATE_KEY và ZALO_MINIAPP_ID (ZaloCheckoutService.configured).
- * Thiếu khoá thì Mini App ẩn "Thanh toán qua Zalo" và Zalo không duyệt bản gửi. Chữ ký callback chỉ kiểm được khi Zalo gọi thật, nên ở đây chỉ nhắc URL cần điền.
+ * Thiếu khoá thì Mini App không nhận đơn có tiền (báo khách thử lại sau) và Zalo không duyệt bản gửi. Chữ ký callback chỉ kiểm được khi Zalo gọi thật, nên ở đây chỉ nhắc URL cần điền.
  */
 function zaloCheckoutChecks(env: Env): CheckResult[] {
   const title = 'Checkout SDK Zalo (Private Key)';
   const id = 'env.zalo.checkout';
-  const callback = 'Callback URL ở Mini App Portal > Thanh toán: https://<api-host>/api/webhooks/zalo-checkout (xem docs/runbooks/zalo-checkout-pro-activation.md).';
+  const callback = 'Callback URL ở Mini App Portal > Thanh toán: https://<api-host>/api/webhooks/zalo-checkout; Notify URL (COD): https://<api-host>/api/webhooks/zalo-checkout/notify (xem docs/runbooks/zalo-checkout-pro-activation.md).';
   const key = envValue(env, 'ZALO_CHECKOUT_PRIVATE_KEY');
   if (!key) {
     return [
@@ -409,7 +409,7 @@ function zaloCheckoutChecks(env: Env): CheckResult[] {
         G_ZALO,
         id,
         title,
-        'ZALO_CHECKOUT_PRIVATE_KEY chưa đặt: cổng Checkout SDK tắt, callback trả "not configured", Mini App ẩn thanh toán qua Zalo',
+        'ZALO_CHECKOUT_PRIVATE_KEY chưa đặt: cổng Checkout SDK tắt, callback trả "not configured", khách KHÔNG đặt được đơn có tiền trong Mini App (web vẫn bán)',
         `Zalo chặn duyệt Mini App Pro khi chưa tích hợp thanh toán. Lấy Private Key ở Mini App Portal > Checkout SDK, đặt vào .env rồi tạo lại container api. ${callback}`,
       ),
     ];

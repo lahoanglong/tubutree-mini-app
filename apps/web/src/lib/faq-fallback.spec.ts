@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fallbackFaq } from './faq-fallback';
 
-// Chép phần fallbackFaq của about-data.spec.ts (Mini App): cùng câu chữ và cùng luật "thiếu số thì bỏ số, không đoán".
+// Chép phần fallbackFaq của about-data.spec.ts (Mini App): cùng câu chữ (trừ câu thanh toán, Mini App chỉ nhận COD) và cùng luật "thiếu số thì bỏ số, không đoán".
 
 describe('fallbackFaq sau khi gộp TubuXu vào Điểm Xanh (PD-3)', () => {
   const answer = (q: RegExp, cfg?: Parameters<typeof fallbackFaq>[0]) => fallbackFaq(cfg).find((f) => q.test(f.q))?.a ?? '';
