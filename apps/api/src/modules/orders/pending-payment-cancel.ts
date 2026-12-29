@@ -8,6 +8,7 @@ export function unconfirmedCodCancelOpts(late: boolean) {
   return {
     actorType: 'SYSTEM' as const,
     note: late ? ZALO_COD_LATE_NOTE : ZALO_COD_EXPIRED_NOTE,
+    cancelReasonCode: 'ZALO_COD_UNCONFIRMED' as const,
     onlyIfUnpaid: true,
     expectedStatus: 'PENDING_PAYMENT' as const,
     notifyData: { refund_note: late ? ZALO_COD_LATE_CUSTOMER_NOTE : ZALO_COD_EXPIRED_CUSTOMER_NOTE },
