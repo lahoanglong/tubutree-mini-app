@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { joinVariationLine, variationLabel } from '@tubutree/shared-types';
 import { buyerPhoneOf } from './mss-order-event-types';
 
 /**
@@ -106,7 +107,7 @@ export function buildMirrorBody(order: MirrorOrderInput, sequence: number): Mirr
     // Tên đi cùng đúng người của SĐT: SĐT lấy từ địa chỉ giao (tài khoản không có số) là của người nhận, không ghép với tên chủ tài khoản.
     customer: { phone: buyer.phone, name: clip(order.placedForCustomer || buyer.via === 'shipping' ? addr.recipient : order.user.fullName, 100) },
     shipping: shipping.full_name || shipping.phone || shipping.address ? shipping : null,
-    items: order.items.map((i) => ({ name: `${i.productName} ${i.variationName}`.trim().slice(0, 200), quantity: i.quantity, unit_price: i.unitPrice })),
+    items: order.items.map((i) => ({ name: joinVariationLine(i.productName, variationLabel(i.variationName, 1, i.productName), ' ').trim().slice(0, 200), quantity: i.quantity, unit_price: i.unitPrice })),
   };
   assertMirrorKeysAllowed(body);
   const json = JSON.stringify(body);

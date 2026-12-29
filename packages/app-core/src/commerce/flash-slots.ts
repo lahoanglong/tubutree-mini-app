@@ -100,18 +100,18 @@ export function slotListView(items: readonly FlashSlotItem[], categoryId: string
  * Dòng ghi chú dưới giá của một món: giới hạn mua mỗi khách rồi tên phân loại (chỉ khi sản phẩm nhiều phân loại). Con số giới hạn đứng ĐẦU vì ghi chú
  * một dòng nowrap bị cắt ở đuôi trên thẻ 375px: tên phân loại bị cắt thì khách vẫn thấy mình mua được mấy, còn mất con số thì dòng vô nghĩa. Rỗng khi không có gì để nói.
  */
-export function slotItemNote(item: Pick<FlashSlotItem, 'variationName' | 'perUserLimit'>, saidOnPage: number | null = null): string {
+export function slotItemNote(item: Pick<FlashSlotItem, 'productName' | 'variationName' | 'perUserLimit'>, saidOnPage: number | null = null): string {
   const limit = hasLimit(item) && saidOnPage === null ? fillCopy('flash.limitShort', { n: item.perUserLimit }) : null;
-  return joinDetailParts([limit, variationLabel(item.variationName)]);
+  return joinDetailParts([limit, variationLabel(item.variationName, 1, item.productName)]);
 }
 
 /**
  * Bản đọc của `slotItemNote` cho trình đọc màn hình: "Tối đa 2 sản phẩm mỗi khách, 500g". Dòng nhìn thấy dùng "/" để vừa thẻ 375px nhưng
  * trình đọc nói "gạch chéo"; thẻ ẩn dòng ghi chú khỏi cây trợ năng và đưa câu này vào mô tả của thẻ.
  */
-export function slotItemNoteSpoken(item: Pick<FlashSlotItem, 'variationName' | 'perUserLimit'>, saidOnPage: number | null = null): string {
+export function slotItemNoteSpoken(item: Pick<FlashSlotItem, 'productName' | 'variationName' | 'perUserLimit'>, saidOnPage: number | null = null): string {
   const limit = hasLimit(item) && saidOnPage === null ? fillCopy('flash.limitSpoken', { n: item.perUserLimit }) : null;
-  return joinDetailParts([limit, variationLabel(item.variationName)], ', ');
+  return joinDetailParts([limit, variationLabel(item.variationName, 1, item.productName)], ', ');
 }
 
 /** Giới hạn mua chung của mọi món trong khung: có thì trang nói một lần ở đầu, không lặp ở từng dòng. */

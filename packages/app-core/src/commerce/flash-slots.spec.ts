@@ -189,6 +189,12 @@ describe('nhãn trên dòng món', () => {
     expect(slotItemNoteSpoken({ ...item('a', []), variationName: '[object Object]', perUserLimit: 0 })).toBe('');
   });
 
+  it('slotItemNote / slotItemNoteSpoken: phân loại trùng tên món thì không ghi lại', () => {
+    const same = { ...item('a', []), productName: 'Mật ong', variationName: 'mật  ong', perUserLimit: 2 };
+    expect(slotItemNote(same)).toBe('Tối đa 2/khách');
+    expect(slotItemNoteSpoken(same)).toBe('Tối đa 2 sản phẩm mỗi khách');
+  });
+
   it('slotItemNote: giới hạn ba chữ số vẫn nói đủ con số, trong trần chữ của khoá', () => {
     expect(slotItemNote({ ...item('a', []), perUserLimit: 100 })).toBe('Tối đa 100/khách');
   });

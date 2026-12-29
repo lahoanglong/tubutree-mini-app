@@ -90,7 +90,7 @@ export function SettlementTable<L extends SettlementLine>({
                       {l.item && (
                         <span>
                           {l.item.productName}
-                          {variationParen(l.item.variationName)}
+                          {variationParen(l.item.variationName, false, l.item.productName)}
                           {itemQuantityText(l, l.item.quantity)}
                         </span>
                       )}
@@ -196,7 +196,7 @@ export function ConsignmentExcludedList({
                 <td className="px-3 py-2 text-stone-600">{formatDate(l.createdAt)}</td>
                 <td className="px-3 py-2 text-stone-700">
                   {l.productName}
-                  {variationParen(l.variationName)} × {l.quantity}
+                  {variationParen(l.variationName, false, l.productName)} × {l.quantity}
                 </td>
                 <td className="px-3 py-2 text-right">{formatVnd(l.goodsAmount)}</td>
                 <td className="px-3 py-2 text-stone-600">{excludedReason(l, data.settleFrom, viewer)}</td>

@@ -135,7 +135,7 @@ export const FlashSale = memo(function FlashSale({ items, loading, error, onRetr
       <RailShell label={`${title}, vuốt ngang để xem thêm`}>
         {live.map((item) => (
           <RailCell key={item.itemId} variant="flash">
-            <ActiveFlashCard item={item} reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName)))} greenHour={look.quickAdd} />
+            <ActiveFlashCard item={item} reserveVariation={live.some((it) => Boolean(variationLabel(it.variationName, 1, it.productName)))} greenHour={look.quickAdd} />
           </RailCell>
         ))}
       </RailShell>
@@ -207,7 +207,7 @@ export function ActiveFlashCard({ item, reserveVariation, greenHour = false }: {
       // variationId: sản phẩm nhiều phân loại thì flash chỉ gắn vào MỘT phân loại, mà PDP mặc định chọn phân loại đầu còn hàng,
       // mở ra là giá thường, không nhãn, không đếm ngược. Khách tưởng bị treo giá (P1-3 audit mạch lạc).
       navState={{ variationId: item.variationId }}
-      note={reserveVariation ? (variationLabel(item.variationName) ?? '') : undefined}
+      note={reserveVariation ? (variationLabel(item.variationName, 1, item.productName) ?? '') : undefined}
       imageOverlay={overlay}
       footerHeight={SOLD_FOOTER_HEIGHT}
       footer={

@@ -1396,6 +1396,27 @@ describe('admin/page — hàng đơn hàng', () => {
   });
 });
 
+describe('admin/page — món trong đơn có phân loại trùng tên', () => {
+  it('chi tiết đơn ghi tên món một lần, phân loại thật vẫn hiện', async () => {
+    mocks.orders = [
+      {
+        id: 'o1', code: 'TT101', status: 'CONFIRMED', total: 100000, paymentMethod: 'COD', paymentStatus: 'UNPAID',
+        createdAt: '2026-10-02T03:00:00.000Z', user: { fullName: 'Khách B', phone: '0900000002' },
+        items: [
+          { id: 'i1', productName: 'Hạt chia', variationName: 'hạt  chia', unitPrice: 50000, quantity: 1, total: 50000 },
+          { id: 'i2', productName: 'Mật ong', variationName: '500ml', unitPrice: 50000, quantity: 1, total: 50000 },
+        ],
+      },
+    ];
+    window.history.replaceState(null, '', '/admin?tab=orders');
+    const { container } = await mount();
+    act(() => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Xem & Sửa')!.click());
+    await flush();
+    const names = [...container.querySelectorAll('span.font-medium.text-stone-800')].map((s) => s.parentElement!.textContent);
+    expect(names).toEqual(['Hạt chia', 'Mật ong (500ml)']);
+  });
+});
+
 describe('admin/page — bảng Đơn hàng: tiêu đề dính, cả hàng bấm được', () => {
   const dealerOrder = {
     id: 'o1',

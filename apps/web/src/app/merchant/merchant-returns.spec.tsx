@@ -82,6 +82,12 @@ describe('MerchantReturnsSection — gian hàng tự giao nhận hàng khách tr
     expect(c.textContent).not.toContain('[object Object]');
   });
 
+  it('phân loại trùng tên món: dòng trả ghi tên một lần', async () => {
+    mocks.list.mockResolvedValue([ret({ lines: [{ productName: 'Mật ong', variationName: 'mật  ong', quantity: 1 }] })]);
+    const c = await mount();
+    expect(Array.from(c.querySelectorAll('li li')).map((li) => li.textContent)).toEqual(['Mật ong ×1']);
+  });
+
   it('đã nhận rồi: không còn nút; không có yêu cầu nào thì ẩn cả mục', async () => {
     mocks.list.mockResolvedValue([ret({ receivedAt: '2026-10-14T01:00:00Z' })]);
     const c = await mount();

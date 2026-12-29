@@ -291,8 +291,8 @@ export default function OrderDetailPage() {
   const shareText = formatOrderShareSummary({
     code: o.code,
     items: o.items.map((it) => {
-      const lineVariation = variationLabel(it.variationName);
-      return { name: lineVariation && lineVariation !== it.productName ? `${it.productName} (${lineVariation})` : it.productName, quantity: it.quantity };
+      const lineVariation = variationLabel(it.variationName, 1, it.productName);
+      return { name: lineVariation ? `${it.productName} (${lineVariation})` : it.productName, quantity: it.quantity };
     }),
     totalAmount: o.total,
   });

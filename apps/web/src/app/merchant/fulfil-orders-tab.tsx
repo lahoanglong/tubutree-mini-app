@@ -241,7 +241,7 @@ export function FulfilOrderCard({ order: o, onNotice, flowerProof = false }: { o
             {o.items.map((it) => (
               <li key={it.id} className="text-xs text-stone-700">
                 {it.productName}
-                {variationParen(it.variationName, true)}{' '}
+                {variationParen(it.variationName, true, it.productName)}{' '}
                 <span className="font-semibold">x{it.quantity}</span>
               </li>
             ))}

@@ -55,6 +55,11 @@ describe('RepurchaseCallList', () => {
     expect(container.querySelector('a[href="tel:0912345678"]')!.textContent).toContain('0912345678');
   });
 
+  it('phân loại trùng tên món: ghi tên một lần', async () => {
+    const { container } = await mount(list([{ ...ROW, items: [{ name: 'Nước rửa chén quế', variationName: 'nước rửa chén  quế', quantity: 2 }] }]));
+    expect(container.querySelector('li ul li')!.textContent).toBe('2 × Nước rửa chén quế');
+  });
+
   it('khách vừa mua lại (409): hiện lời báo của máy chủ, không có số', async () => {
     const { container } = await mount(list([ROW]), { status: 409, body: { message: 'Khách này không còn trong danh sách cần gọi. Tải lại danh sách nhé.' } });
     click(byText(container, 'button', 'Xem số'));

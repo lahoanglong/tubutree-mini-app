@@ -22,6 +22,11 @@ afterEach(() => {
 });
 
 describe('FulfilOrderCard: dòng "Hàng cần gửi"', () => {
+  it('phân loại trùng tên món: ghi tên một lần', () => {
+    mounted = render(<FulfilOrderCard order={order([item('a', 'Mật ong', 'mật ong')])} />);
+    expect((mounted.container.querySelector('li')!.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe('Mật ong x2');
+  });
+
   it('phân loại thật hiện trong ngoặc; "Mặc định", trống, null, "[object Object]" thì ẩn; chuỗi lẫn sau tên thật được gỡ', () => {
     mounted = render(
       <FulfilOrderCard

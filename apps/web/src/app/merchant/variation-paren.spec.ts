@@ -17,6 +17,12 @@ describe('variationParen: " (nhãn)" sau tên sản phẩm trên màn Thương n
     expect(variationParen('Can 5L [object Object]')).toBe(' (Can 5L)');
   });
 
+  it('trùng tên món (kể cả khác hoa thường): không ghi lại', () => {
+    expect(variationParen('dầu  dừa', false, 'Dầu dừa')).toBe('');
+    expect(variationParen('Dầu dừa', true, 'Dầu dừa')).toBe('');
+    expect(variationParen('500ml', false, 'Dầu dừa')).toBe(' (500ml)');
+  });
+
   it('"Mặc định" vẫn hiện, trừ khi hideDefault (hàng cần gửi)', () => {
     expect(variationParen('Mặc định')).toBe(' (Mặc định)');
     expect(variationParen('Mặc định', true)).toBe('');

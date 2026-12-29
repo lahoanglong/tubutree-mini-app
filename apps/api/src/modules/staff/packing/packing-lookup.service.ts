@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { variationLabel } from '@tubutree/shared-types';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { normalizeTrackingCode } from '../../external-points/external-order.mapper';
@@ -121,7 +122,7 @@ export class PackingLookupService {
       itemCount: o.items.length,
       pancakeOrderId: o.pancakeOrderId,
       items: [
-        ...o.items.map((i) => ({ name: i.productName, variant: i.variationName && i.variationName !== i.productName ? i.variationName : null, quantity: i.quantity, gift: isGiftLine(i) })),
+        ...o.items.map((i) => ({ name: i.productName, variant: variationLabel(i.variationName, 1, i.productName), quantity: i.quantity, gift: isGiftLine(i) })),
         ...redeemed.map((g) => ({ name: sanitizeCustomerText(g.giftName, GIFT_NAME_MAX) ?? 'Quà đổi điểm', variant: null, quantity: 1, gift: true })),
       ],
       canPack: o.status === 'CONFIRMED' && blockReason === null,

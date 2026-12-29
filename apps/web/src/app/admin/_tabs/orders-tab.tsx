@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { rememberSearch } from '@/lib/admin-url-filters';
 import { formatVnd } from '@/lib/shop-client';
+import { variationLabel } from '@/lib/variation-label';
 import {
   listOrders,
   getOrderStatusCounts,
@@ -969,7 +970,7 @@ function OrderDetailBody({
               <div key={it.id} className="flex items-center justify-between px-3 py-2 text-xs">
                 <div>
                   <span className="font-medium text-stone-800">{it.productName}</span>
-                  {it.variationName && <span className="text-stone-500"> ({it.variationName})</span>}
+                  {variationLabel(it.variationName, 1, it.productName) && <span className="text-stone-500"> ({variationLabel(it.variationName, 1, it.productName)})</span>}
                   {!!it.backorderedQty && (
                     <span className="ml-2 rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-semibold text-warning-fg">
                       Đặt trước {it.backorderedQty}

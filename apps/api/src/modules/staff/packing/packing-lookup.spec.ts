@@ -140,6 +140,11 @@ describe('tra mã đóng gói: món, số lượng và nút «Đã đóng gói»
     return r;
   };
 
+  it('tên phân loại chỉ khác tên món về hoa thường thì cũng bỏ', async () => {
+    const r = await lookup({ items: [{ productName: 'Xà phòng', variationName: 'xà  phòng', unitPrice: 50_000, quantity: 1, isGift: false, backorderedQty: 0 }] });
+    expect(r.items).toEqual([{ name: 'Xà phòng', variant: null, quantity: 1, gift: false }]);
+  });
+
   it('trả từng món kèm số lượng, đánh dấu quà, gồm cả quà đổi điểm gắn vào đơn; tên phân loại trùng tên món thì bỏ', async () => {
     const r = await lookup({}, [{ giftName: 'Ống hút tre' }]);
     expect(r.items).toEqual([

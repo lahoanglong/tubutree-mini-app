@@ -392,3 +392,17 @@ describe('approvedRefundText — theo khoản hoàn thật', () => {
     expect(approvedRefundText(base, 42_000)).toContain('Chờ chuyển khoản');
   });
 });
+
+describe('ReturnRow: phân loại trùng tên món', () => {
+  const same = { orderItemId: 'i1', quantity: 1, productName: 'Nước giặt', variationName: 'nước giặt', orderedQuantity: 3 };
+
+  it('dòng khách xin trả và dòng tiền hoàn ghi tên món một lần', async () => {
+    mocks.preview.mockResolvedValue(PREVIEW({ lines: [{ ...same, refundAmount: 89_000 }] }));
+    const c = await mount(REQ({ items: [{ ...same, refundAmount: 0 }] }));
+    expect(c.querySelector('[aria-label="Sản phẩm khách trả"] li span')!.textContent).toBe('Nước giặt');
+    click(btn(c, 'Duyệt hoàn tiền'));
+    await flush(8);
+    expect([...c.querySelectorAll('li > span:first-child')].map((s) => s.textContent)).toContain('Nước giặt ×1');
+    expect(c.textContent).not.toContain('nước giặt');
+  });
+});

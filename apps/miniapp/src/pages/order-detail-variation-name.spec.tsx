@@ -89,6 +89,17 @@ describe('OrderDetailPage Mini — phân loại trùng tên sản phẩm', () =>
   });
 });
 
+describe('OrderDetailPage Mini — chữ chia sẻ khi phân loại chỉ khác tên món về hoa thường', () => {
+  it('"Sao chép thông tin đơn" ghi tên món một lần', async () => {
+    mocks.fetchOrder.mockResolvedValue(orderWith(['xà bông  1']));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sao chép thông tin đơn' }));
+    await waitFor(() => expect(mocks.copyText).toHaveBeenCalledTimes(1));
+    const text = mocks.copyText.mock.calls[0]![0] as string;
+    expect(text.split('\n').find((l) => l.includes('Xà bông 1'))).toBe('Xà bông 1 × 2');
+  });
+});
+
 describe('OrderDetailPage Mini — phân loại không có tên', () => {
   it('có tên: "tên · phân loại ×SL" như trước', async () => {
     mocks.fetchOrder.mockResolvedValue(orderWith(['Sả']));
