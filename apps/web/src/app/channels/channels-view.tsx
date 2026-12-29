@@ -58,8 +58,6 @@ const MARK: Record<CompareCell['mark'], { icon: LucideIcon; color: string; label
 const WEB_COL_BG = 'var(--color-action-secondary-bg)';
 const CELL = 'px-2 py-2.5 text-left align-top';
 const ROW_LINE = '1px solid var(--color-border-subtle)';
-/** Điện thoại: tên quyền lợi chiếm cả hàng, hai ô Sàn và tubutree.com chia đôi bên dưới (ba cột ở 390px làm tên gãy 2 dòng). */
-const ROW = 'grid grid-cols-2 md:table-row';
 
 function MarkCell({ cell, highlight }: { cell: CompareCell; highlight?: boolean }) {
   const m = MARK[cell.mark];
@@ -80,14 +78,14 @@ function CompareTable({ config }: { config?: PublicConfig }) {
   const rows = channelCompareRows(config);
   return (
     <Card variant="outline" padding={0} style={{ overflow: 'hidden' }}>
-      <table className="block md:table" style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} data-testid="channels-compare">
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} data-testid="channels-compare">
         <caption className="sr-only">{channelsCopy('compareCaption')}</caption>
-        <thead className="block md:table-header-group">
-          <tr className={ROW} style={{ borderBottom: ROW_LINE }}>
-            <th scope="col" className={`sr-only md:not-sr-only ${CELL} md:w-[26%]`}>
+        <thead>
+          <tr style={{ borderBottom: ROW_LINE }}>
+            <th scope="col" className={`${CELL} w-[26%]`}>
               <Text variant="label" tone="secondary">{channelsCopy('colBenefit')}</Text>
             </th>
-            <th scope="col" className={`${CELL} md:w-[26%]`}>
+            <th scope="col" className={`${CELL} w-[26%]`}>
               <Text variant="label" tone="secondary">{channelsCopy('colMarketplace')}</Text>
             </th>
             <th scope="col" className={CELL} style={{ background: WEB_COL_BG }}>
@@ -95,10 +93,10 @@ function CompareTable({ config }: { config?: PublicConfig }) {
             </th>
           </tr>
         </thead>
-        <tbody className="block md:table-row-group">
+        <tbody>
           {rows.map((r, i) => (
-            <tr key={r.key} data-row={r.key} className={ROW} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
-              <th scope="row" className={`${CELL} col-span-2`}>
+            <tr key={r.key} data-row={r.key} style={i < rows.length - 1 ? { borderBottom: ROW_LINE } : undefined}>
+              <th scope="row" className={CELL}>
                 <Text variant="caption" style={{ fontWeight: 600 }}>{r.label}</Text>
               </th>
               <MarkCell cell={r.marketplace} />

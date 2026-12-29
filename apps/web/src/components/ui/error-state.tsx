@@ -21,6 +21,7 @@ export function ErrorState({
   onHome,
   variant = 'page',
   showSupport,
+  children,
 }: {
   message?: string;
   /** Trả Promise (vd. `() => query.refetch()`) thì nút khoá bấm lại tới khi Promise xong; trả void thì không khoá được. */
