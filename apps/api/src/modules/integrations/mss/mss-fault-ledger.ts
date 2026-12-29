@@ -15,7 +15,7 @@ const LEASE_MS = 4 * 60_000;
 const EPISODE_TTL_MS = 90 * 24 * 60 * 60_000;
 
 const REPORT_KEY = 'tubu:mss:fault_report';
-const episodeKey =(flag: MssFlag) => `tubu:mss:fault:${flag}`;
+const episodeKey = (flag: MssFlag) => `tubu:mss:fault:${flag}`;
 const okSinceKey = (flag: MssFlag) => `tubu:mss:fault_ok_since:${flag}`;
 const recoveredKey = (flag: MssFlag) => `tubu:mss:fault_recovered:${flag}`;
 const saidKey = (flag: MssFlag, episode: string, why: string) =>
@@ -101,11 +101,12 @@ export class MssFaultLedger {
   }
 
   /** Giành quyền báo lý do này. null: đã báo trong 24 giờ, hoặc bên khác đang gửi. */
-  async claim(flag: MssFlag, why: string, useShared = true): Promise<MssNoticeDelivered | null> {
-    if (this.shared && useShared) {
+  async claim(flag: MssFlag, why: string, lock?: { shared: boolean }): Promise<MssNoticeDelivered | null> {
+    if (this.shared && lock?.shared !== false) {
       try {
         return await this.claimIn(this.shared, flag, why);
       } catch (err) {
+        if (lock) lock.shared = false;
         this.onSharedError(err);
       }
     }
@@ -113,13 +114,13 @@ export class MssFaultLedger {
   }
 
   /** Ghi nhận tình trạng của một lần dò. Khác null: đợt lỗi đã hết và lần gọi này là bên duy nhất được báo "đã ổn". */
-  async observe(flag: MssFlag, condition: MssFlagCondition): Promise<MssNoticeDelivered | null> {
+  async observe(flag: MssFlag, condition: MssFlagCondition, now: number): Promise<MssNoticeDelivered | null> {
     // Đợt lỗi bắt đầu lúc Redis hỏng chỉ có trong tiến trình, nên luôn xét cả hai nơi.
-    const local = await this.observeIn(this.local, flag, condition);
+    const local = await this.observeIn(this.local, flag, condition, now);
     let shared: MssNoticeDelivered | null = null;
     if (this.polled) {
       try {
-        shared = await this.observeIn(this.polled, flag, condition);
+        shared = await this.observeIn(this.polled, flag, condition, now);
       } catch (err) {
         this.onSharedError(err);
       }
@@ -142,7 +143,7 @@ export class MssFaultLedger {
     return this.settled(() => store.set(key, '1', MSS_CAPABILITY_WARN_MS));
   }
 
-  private async observeIn(store: MssSharedStore, flag: MssFlag, condition: MssFlagCondition): Promise<MssNoticeDelivered | null> {
+  private async observeIn(store: MssSharedStore, flag: MssFlag, condition: MssFlagCondition, now: number): Promise<MssNoticeDelivered | null> {
     if ((await store.get(episodeKey(flag))) === null) return null;
     if (condition === 'faulty') {
       await store.del(okSinceKey(flag));
@@ -157,7 +158,6 @@ export class MssFaultLedger {
       await close();
       return null;
     }
-    const now = Date.now();
     if (await store.setIfAbsent(okSinceKey(flag), String(now), EPISODE_TTL_MS)) return null;
     const since = Number(await store.get(okSinceKey(flag)));
     if (!(now - since >= MSS_RECOVERY_STABLE_MS)) return null;

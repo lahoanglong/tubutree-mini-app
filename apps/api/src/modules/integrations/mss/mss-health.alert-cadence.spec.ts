@@ -334,7 +334,38 @@ describe('MssHealthService: một lần MSS lỗi chỉ một tin', () => {
     expect(t.sent()).toHaveLength(1);
     expect(t.sent()[0]).toContain(`${Object.keys(MSS_FLAG_KEYS).length} cờ, MSS trả lời lỗi (server_error)`);
     expect(`Kết nối MSS: ${t.sent()[0]}`.length).toBeLessThanOrEqual(200);
-    process.stdout.write(`TIN ${t.sent()[0]}\n`);
+  });
+
+  it('Redis hỏng giữa lượt gom: chỉ một lệnh giành quyền chạm Redis, không dồn đủ số quá hạn để mở cầu dao chung', async () => {
+    const store = new TtlStore();
+    let claims = 0;
+    const setIfAbsent = store.setIfAbsent.bind(store);
+    store.setIfAbsent = async (key, value, ttlMs) => {
+      if (!key.startsWith('tubu:mss:fault:') && !key.startsWith('tubu:mss:fault_said:')) return setIfAbsent(key, value, ttlMs);
+      claims++;
+      throw new Error('redis timeout');
+    };
+    const t = fourOn('{}', store);
+    await t.svc.assertCapability('cartAbandonedZalo');
+    expect(claims).toBe(1);
+    expectAll(t.sent()[0]!);
+  });
+
+  it('bốn cờ cùng hết lỗi tính giờ ổn định từ một mốc, không lệch vài mili giây thành hai tin Ổn', async () => {
+    const store = new TtlStore();
+    const since: string[] = [];
+    const setIfAbsent = store.setIfAbsent.bind(store);
+    store.setIfAbsent = async (key, value, ttlMs) => {
+      if (key.startsWith('tubu:mss:fault_ok_since:')) since.push(value);
+      return setIfAbsent(key, value, ttlMs);
+    };
+    const t = fourOn('{}', store);
+    await traffic(t);
+    t.answer(ALL_READY);
+    jest.spyOn(Date, 'now').mockImplementation(() => now++);
+    await t.run(5 * MIN, false);
+    expect(since).toHaveLength(4);
+    expect(new Set(since).size).toBe(1);
   });
 
   it('tin gộp chưa tới ai: vài phút sau báo lại đủ bốn cờ', async () => {
@@ -345,7 +376,6 @@ describe('MssHealthService: một lần MSS lỗi chỉ một tin', () => {
     await traffic(t);
     expect(t.sent()).toHaveLength(2);
     expectAll(t.sent()[1]!);
-    process.stdout.write(`TIN ${t.sent()[1]}\n`);
   });
 
   it('cờ bật thêm giữa đợt lỗi: tin mới chỉ kê cờ đó', async () => {

@@ -219,7 +219,7 @@ export class MssHealthService {
         if (!(await this.flags.requested(flag))) continue;
         const why = this.faultReason(flag, health);
         if (!why) continue;
-        const delivered = await this.faults.claim(flag, why, lock.shared);
+        const delivered = await this.faults.claim(flag, why, lock);
         if (delivered) claimed.push({ key: MSS_FLAG_KEYS[flag], why, delivered });
       }
       const [first] = claimed;
@@ -246,13 +246,16 @@ export class MssHealthService {
       { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
       { template: 'OPS_HEALTH_ALERT', subject, data: () => ({ title: MSS_ALERT_TITLE, summary }) },
     );
-    if (reached > 0) await Promise.all(delivered.map((done) => done()));
+    // Lần lượt, cùng lý do với vòng giành quyền: một nhịp Redis khựng chỉ được tính một lần quá hạn.
+    if (reached > 0) for (const done of delivered) await done();
   }
 
   /** Sau mỗi lượt dò: cờ đã báo lỗi mà nay dùng được ổn định thì báo "đã ổn" một lần; cờ đã tắt thì quên đợt lỗi. `health` null: không dò. Không ném. */
   private async settleFaults(health: MssHealthState | null): Promise<void> {
     // Song song: Redis treo thì mỗi lệnh chờ hết hạn 1 giây, xét lần lượt từng cờ sẽ cộng dồn.
-    const recovered = (await Promise.all(MSS_FLAGS.map((flag) => this.settleFault(flag, health)))).filter((r) => r !== null);
+    // Một mốc giờ cho cả lượt: các cờ cùng hết lỗi phải cùng đủ thời gian ổn định, không tách thành hai tin.
+    const now = Date.now();
+    const recovered = (await Promise.all(MSS_FLAGS.map((flag) => this.settleFault(flag, health, now)))).filter((r) => r !== null);
     const [first] = recovered;
     if (!first) return;
     const keys = recovered.map((r) => r.key);
@@ -267,12 +270,12 @@ export class MssHealthService {
     }
   }
 
-  private async settleFault(flag: MssFlag, health: MssHealthState | null): Promise<{ key: string; delivered: MssNoticeDelivered } | null> {
+  private async settleFault(flag: MssFlag, health: MssHealthState | null, now: number): Promise<{ key: string; delivered: MssNoticeDelivered } | null> {
     try {
       const requested = await this.flags.requested(flag);
       if (requested && !health) return null;
       const usable = health?.ok === true && health.capabilities.includes(MSS_FLAG_CAPABILITY[flag]);
-      const delivered = await this.faults.observe(flag, !requested ? 'off' : usable ? 'usable' : 'faulty');
+      const delivered = await this.faults.observe(flag, !requested ? 'off' : usable ? 'usable' : 'faulty', now);
       return delivered ? { key: MSS_FLAG_KEYS[flag], delivered } : null;
     } catch (err) {
       this.logger.warn(`Không xét được cờ MSS ${MSS_FLAG_KEYS[flag]} đã ổn chưa: ${safeErrorText(err)}`);
