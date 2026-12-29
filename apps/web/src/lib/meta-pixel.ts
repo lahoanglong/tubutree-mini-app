@@ -1,3 +1,4 @@
+import { trackingDisabled } from './analytics';
 import { pixelAllowedHere, referrerAllowed } from './meta-pixel-policy';
 
 const FBEVENTS_SRC = 'https://connect.facebook.net/en_US/fbevents.js';
@@ -5,11 +6,12 @@ const FBEVENTS_SRC = 'https://connect.facebook.net/en_US/fbevents.js';
 /**
  * Dựng hàng đợi `fbq`, khai `autoConfig` TẮT (fbevents.js không tự gửi nút bấm, trường biểu mẫu hay dữ liệu ghép khách), `init` không kèm dữ liệu khách,
  * rồi nạp fbevents.js sau sự kiện `load` của trang. Gọi lại khi `fbq` đã có thì không làm gì. Trả false khi trang mở đầu không được phép
- * (địa chỉ mang tham số lạ, trang giới thiệu là trang riêng tư): khi đó không nạp gì cả.
+ * (địa chỉ mang tham số lạ, trang giới thiệu là trang riêng tư) hoặc lượt này không được đo (`trackingDisabled`): khi đó không nạp gì cả.
  */
 export function startMetaPixel(id: string): boolean {
   if (typeof window === 'undefined') return false;
   if (typeof window.fbq === 'function') return true;
+  if (trackingDisabled()) return false;
   if (!referrerAllowed(document.referrer, window.location.origin)) return false;
   const w = window as Window & { _fbq?: unknown };
   const q: unknown[] = [];
