@@ -156,6 +156,8 @@ test('tìm món', async ({ page, api, request }) => {
 
   // Lần tải lại nền hỏng: khách vẫn thấy danh sách đang xem, không bị trắng trang.
   await page.goto(man.url);
+  // Danh sách tìm theo từ khoá tải ở trình duyệt: chờ nó hiện rồi mới cho máy chủ hỏng, không thì lần tải đầu trúng 500.
+  await expect(hien(man.dau(page))).toBeVisible({ timeout: 30_000 });
   api.get('/products', HONG);
   const rot = page.waitForResponse((r) => r.url().includes('/api/products?') && r.status() === 500);
   await refetchStale(page, api, 'GET', '/products', api.callsTo('GET', '/products').length + 1);
