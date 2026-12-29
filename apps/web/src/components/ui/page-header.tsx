@@ -26,7 +26,7 @@ export interface PageHeaderProps {
 }
 
 /**
- * Tiêu đề trang con, cùng nội dung với `PageHeader` của Mini App. Luôn có đúng một h1.
+ * Tiêu đề trang con, cùng nội dung với `PageHeader` của Mini App. Mặc định mang h1 của trang; `titleAs="p"` khi h1 nằm trong thân bài.
  * Dưới md vẽ như Mini App: dải nền surface tràn ngang mọi cha, đệm 12/16 cộng safe-top, tiêu đề serif title-lg, dòng phụ caption tertiary,
  * chừa 48px bên trái cho nút lùi nổi (BackButton ở layout) trừ ở trang gốc của thanh đáy nơi nút ẩn.
  * `data-page-bleed` bỏ đệm 48px của body vì dải đã nằm ngang hàng nút. Từ md giữ link quay lại và tiêu đề của giao diện máy tính.

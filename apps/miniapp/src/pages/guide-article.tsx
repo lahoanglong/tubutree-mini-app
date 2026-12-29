@@ -117,7 +117,6 @@ export default function GuideArticlePage() {
           {a.title}
         </Heading>
         {cover && <img className="tubu-guide-cover" src={cover} alt={a.coverAlt ?? ''} decoding="async" onError={hideBrokenImage} />}
-        {/* Nút nằm trong thân bài như web: để trên thanh đầu thì tên bài chỉ còn nửa bề ngang, bị cắt mất phần sau. */}
         <div className="tubu-guide-meta">
           <div className="tubu-guide-byline">
             <Text variant="caption" tone="tertiary" as="span" numeric>

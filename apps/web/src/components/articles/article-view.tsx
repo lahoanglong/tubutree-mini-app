@@ -27,6 +27,16 @@ export const articleDateLine = (a: Pick<ArticleDetail, 'publishedAt' | 'updatedA
   return parts.join(' · ');
 };
 
+/** Tên bài và dòng ngày trong thân bài: trang khách và bản xem trước cùng cỡ chữ, để người viết thấy đúng số dòng khách thấy. */
+export function ArticleTitle({ article: a }: { article: ArticleDetail }) {
+  return (
+    <>
+      <h1 className="mb-0 mt-3 font-display text-[length:var(--type-title-lg-size)] font-semibold leading-[var(--type-title-lg-lh)] text-stone-900 md:mt-0 md:text-2xl">{a.title}</h1>
+      <p className="m-0 text-xs tabular-nums text-stone-600">{articleDateLine(a)}</p>
+    </>
+  );
+}
+
 /** Người viết, ngày duyệt và (nếu có) chuyên gia: hai dòng chữ nhỏ dưới tiêu đề, như Mini App. */
 function Byline({ a }: { a: ArticleDetail }) {
   const reviewed = a.reviewedAt ? fillWebCopy('guide.reviewed', { date: formatDate(a.reviewedAt) }) : null;

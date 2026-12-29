@@ -9,7 +9,7 @@ import { ReadLaterButton } from '@/components/articles/read-later-button';
 import { ArticleCommentCount } from '@/components/articles/article-comment-count';
 import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
-import { ArticleShop, ArticleView, articleDateLine } from '@/components/articles/article-view';
+import { ArticleShop, ArticleTitle, ArticleView } from '@/components/articles/article-view';
 import { ArticleViewTracker } from '@/components/articles/article-view-tracker';
 import { ArticleTetCombos } from '@/components/articles/article-tet-combos';
 import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
@@ -85,8 +85,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         header={
           <>
             <PageHeader title={fillCopy('guide.title')} titleAs="p" parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} className="md:hidden" />
-            <h1 className="mb-0 mt-3 font-display text-[length:var(--type-title-lg-size)] font-semibold leading-[var(--type-title-lg-lh)] text-stone-900 md:mt-0 md:text-2xl">{a.title}</h1>
-            <p className="m-0 text-xs tabular-nums text-stone-600">{articleDateLine(a)}</p>
+            <ArticleTitle article={a} />
           </>
         }
         tools={
