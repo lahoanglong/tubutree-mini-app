@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         ban:
-          - { id: do, sha: 418e30b04429bdb24afb934d6b4c6c1a7e792355 }
+          - { id: sua, sha: 34fcef3984cb09a846257f5a21ca33f53ef03ad1 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,11 +41,12 @@ jobs:
       fail-fast: false
       matrix:
         ban:
-          - { id: do, sha: 418e30b04429bdb24afb934d6b4c6c1a7e792355 }
-          - { id: chay, sha: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
+          - { id: sua, sha: 34fcef3984cb09a846257f5a21ca33f53ef03ad1 }
         app:
-          - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap signed-in-layout -g "kho-qua|Quà của tôi"' }
-          - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'chup-dang-nhap signed-in-layout -g "kho-qua|Quà của tôi"' }
+          - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan|Tài khoản"' }
+          - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan"' }
+          - { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow event-wheel.web loyalty.web voucher-ticket-height.web signed-in-layout' }
+          - { id: cham-mini, scope: miniapp, project: 'Zalo Mini App', specs: 'pre-submit-event-wheel touch-ergonomics.miniapp voucher-ticket-height.miniapp' }
     steps:
       - uses: actions/checkout@v4
         with:
