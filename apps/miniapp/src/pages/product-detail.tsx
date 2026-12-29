@@ -105,7 +105,7 @@ import {
   pickFbtPartners,
 } from '@tubutree/app-core/commerce/frequently-bought';
 import { pdpEtaParts, pdpFreeshipGap,pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
-import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
+import { chipVariationName, variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
 import { UnitPriceLine } from '../components/pdp-decision/unit-price-line';
 import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-strip';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
@@ -1623,7 +1623,7 @@ export default function ProductDetailPage() {
             {variations.map((v) => (
               <VariationChip
                 key={v.id}
-                variation={v}
+                variation={{ name: chipVariationName(v.name, p.name, variations.length), stock: v.stock }}
                 pricing={variationPricing(v, flashList)}
                 active={!refillActive && selected?.id === v.id}
                 outSelectable={restockOn}
