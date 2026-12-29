@@ -17,6 +17,10 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 S="$FAKE_STATE"
 cuoi="\${@: -1}"
 echo "$*" >> "$S/calls.log"
+if [ -n "$FAKE_LOI_O" ]; then
+  case "$*" in *"$FAKE_LOI_O"*) echo x >> "$S/lan-loi"; [ "$(grep -c x "$S/lan-loi")" != "\${FAKE_LOI_LAN:-1}" ] || exit 1;; esac
+fi
+if [ -n "$FAKE_KET" ] && grep -q web-9 "$S/web.nap"; then case "$*" in *"/cua-dich/.web.moi"*) exit 1;; esac; fi
 case "$*" in
   *"ps "*" cua") [ -n "$FAKE_CUA_TAM" ] && echo cua-run-tam; [ -n "$FAKE_NO_CUA$FAKE_CUA_TAM" ] || echo cua-1;;
   *"ps -q --status running"*) ;;
@@ -82,6 +86,7 @@ function doiBan(args: string[], opts: DoiBanOpts = {}) {
       calls: existsSync(join(dir, 'calls.log')) ? readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n') : [],
       web: readFileSync(join(dir, 'web'), 'utf8').trim().split('\n').filter(Boolean),
       dich: readFileSync(join(dir, 'web.conf'), 'utf8').trim(),
+      nap: readFileSync(join(dir, 'web.nap'), 'utf8').trim(),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -170,7 +175,7 @@ describe('tools/deploy/doi-ban.sh', () => {
 
   it('`up -d` gõ tay đã xoá container mà cửa trỏ tới: `web` và `sua` tự trỏ về container đang chạy', () => {
     expect(doiBan(['web'], { web: ['web-1'], dich: 'web-4' })).toMatchObject({ status: 0, web: ['web-9'], dich: 'set $dich_web web-9:3000;' });
-  });
+  }, 30_000);
 
   it('container chạy tay (backfill, đối soát) không bị dọn và không bị đếm vào số bản', () => {
     const r = doiBan(['web'], { web: ['web-1', 'web-run-5'] });
@@ -206,6 +211,35 @@ describe('tools/deploy/doi-ban.sh', () => {
     expect(r.web).toContain('web-1');
     expect(r.dich).toBe('set $dich_web web-1:3000;');
   }, 60_000);
+
+  it.each(['cat /cua-dich/web.conf', '{{.State.Running}} web-1'])('còn bản thừa hỏng, docker lỗi đúng một lần ở `%s`: không trỏ khách sang bản thừa, không xoá bản lành', (lenh) => {
+    const r = doiBan(['web'], { web: ['web-1', 'web-2'], env: { FAKE_LOI_O: lenh, FAKE_HEALTH: 'starting' } });
+    expect(r).toMatchObject({ status: 1, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
+  }, 30_000);
+
+  it.each([1, 2, 3])('docker lỗi đúng một lần khi hỏi nhãn container chạy tay, lần %i: không xoá lượt backfill', (lan) => {
+    const r = doiBan(['web'], { web: ['web-1', 'web-run-5'], env: { FAKE_LOI_O: 'oneoff"}} web-run-5', FAKE_LOI_LAN: String(lan) } });
+    expect(r).toMatchObject({ status: 0, web: ['web-run-5', 'web-9'] });
+  }, 30_000);
+
+  it.each<[string, string, number]>([
+    ['ghi lại đích', "echo 'set $dich_web web-1:3000;'", 1],
+    ['nạp lại', '-s reload', 3],
+  ])('bản mới không trả trang và docker lỗi đúng một lần lúc %s: vẫn trỏ được về bản cũ', (_name, lenh, lan) => {
+    const r = doiBan(['web'], { env: { FAKE_NO_PAGE: '1', FAKE_LOI_O: lenh, FAKE_LOI_LAN: String(lan) } });
+    expect(r).toMatchObject({ status: 1, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
+  }, 60_000);
+
+  it('bản mới không trả trang và cửa không trỏ lại được: giữ cả hai container, thoát 5, in lệnh cứu', () => {
+    const r = doiBan(['web'], { env: { FAKE_NO_PAGE: '1', FAKE_KET: '1' } });
+    expect(r).toMatchObject({ status: 5, web: ['web-1', 'web-9'] });
+    expect(r.out).toContain('docker stop web-9 && bash tools/deploy/doi-ban.sh sua web');
+  }, 60_000);
+
+  it('`sua web` chỉ sửa web, không vướng api đang hỏng; tên lạ thì từ chối', () => {
+    expect(doiBan(['sua', 'web'], { dich: 'web-4' })).toMatchObject({ status: 0, web: ['web-1'], nap: 'set $dich_web web-1:3000;' });
+    expect(doiBan(['sua', 'la'])).toMatchObject({ status: 2, calls: [] });
+  }, 30_000);
 
   it('phía nhận đầu ra mất giữa chừng (SSH rớt): vẫn chạy tới cùng', () => {
     expect(doiBan(['web'], { matNguoiNghe: true })).toMatchObject({ status: 0, web: ['web-9'], dich: 'set $dich_web web-9:3000;' });
@@ -322,6 +356,11 @@ describe('dep2-window.sh: bước thay container', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('đường dừng API: chỉ trỏ lại api, web đang hỏng không chặn chuyến vá web', () => {
+    expect(dep2).toContain('doi-ban.sh sua api </dev/null');
+    expect(dep2).not.toMatch(/doi-ban\.sh sua </);
   });
 
   it('đổi api trước, web sau', () => {
