@@ -339,7 +339,7 @@ export function legalSummary(slug: LegalSlug, vars: LegalVars, support: LegalSup
   const days = vars.returnWindowDays;
   const fee = vars.shippingFlatFee ?? LEGAL_DEFAULT_SHIPPING_FLAT_FEE;
   const address = legalWebAddress(slug, webBaseUrl);
-  const refund = `Tiền hoàn về Ví Tubu hoặc tài khoản ngân hàng bạn chọn, trong ${LEGAL_REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng.`;
+  const refund = `Tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng bạn chọn trong ${LEGAL_REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng. Đơn đã trả bằng Ví Tubu hoàn về Ví Tubu.`;
   const contact = `## Liên hệ\n\n${legalOperatorBlock(support, vars)}`;
   const full = `Bản đầy đủ đăng tại ${address}.`;
   const deadline = live ? legalInspectionDeadline(days) : `Thời hạn báo hàng lỗi, thiếu hoặc sai đang áp dụng ghi trong bản đầy đủ tại ${address}.`;
@@ -414,7 +414,7 @@ Tubu Tree giao tới các khu vực đơn vị vận chuyển phục vụ; đị
 ## 2. Phí vận chuyển
 
 ${shippingFee}
-- Hàng của gian hàng đối tác giao riêng theo phí của gian hàng đó, hiện ở bước thanh toán.
+- Hàng giao từ kho nhà cung cấp: kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree. Phí của kiện này theo mức của từng kho${live ? ' (mặc định hiện là 30.000đ)' : ''}, hiện ở giỏ hàng trước khi bạn đặt. Một số kho miễn phí khi giá trị hàng đạt mức.
 
 ## 3. Thời gian giao hàng dự kiến
 

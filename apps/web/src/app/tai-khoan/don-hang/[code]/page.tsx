@@ -517,7 +517,7 @@ export default function OrderDetailPage() {
           Giao bởi <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.name}</span> (nhà cung cấp đóng gói và giao thay Tubu Tree)
           {o.fulfilment.phone && (
             <>
-              {' '}· Liên hệ gian hàng: <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.phone}</span>
+              {' '}· Liên hệ nhà cung cấp: <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.phone}</span>
             </>
           )}
         </p>

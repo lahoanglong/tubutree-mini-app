@@ -1,3 +1,4 @@
+GHI CHÚ (không dán dòng này): bản đang chạy trên web mới hơn tệp nháp này, đừng dán đè.
 Hiệu lực từ ngày 31/10/2026.
 
 ## 1. Tóm tắt nhanh

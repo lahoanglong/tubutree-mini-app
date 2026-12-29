@@ -598,7 +598,7 @@ describe('/tai-khoan/don-hang/[code] — đơn tách theo nơi giao (D4)', () =>
     };
     const { container } = await mount();
     expect(container.textContent).toContain('Giao bởi Mật ong Linh (nhà cung cấp đóng gói và giao thay Tubu Tree)');
-    expect(container.textContent).toContain('Liên hệ gian hàng: 0900000009');
+    expect(container.textContent).toContain('Liên hệ nhà cung cấp: 0900000009');
     const siblings = container.querySelector('[data-testid="order-parcels"]')!;
     expect(siblings.textContent).toContain('TB-8Đang giao');
     expect(siblings.querySelector('a[href*="TB-8"]')).not.toBeNull();

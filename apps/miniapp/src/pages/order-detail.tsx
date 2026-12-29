@@ -638,8 +638,8 @@ export default function OrderDetailPage() {
               </Text>
               {o.fulfilment.kind === 'MERCHANT' && (
                 <Text variant="caption" tone="secondary" as="div" style={{ marginTop: 2 }}>
-                  Gian hàng tự đóng gói và giao đơn này.
-                  {o.fulfilment.phone ? ` Liên hệ gian hàng: ${o.fulfilment.phone}` : ''}
+                  Nhà cung cấp đóng gói và giao đơn này thay Tubu Tree.
+                  {o.fulfilment.phone ? ` Liên hệ nhà cung cấp: ${o.fulfilment.phone}` : ''}
                 </Text>
               )}
             </>

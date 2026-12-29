@@ -19,7 +19,10 @@ const BEFORE: Record<string, string> = {
   ),
   'legal.khieu-nai': doc('- Yêu cầu đổi trả được phản hồi trong 1 ngày làm việc.', '- Xác nhận: trong 1 ngày làm việc, Tubu Tree báo bạn đã nhận được.'),
   'legal.dieu-khoan': doc('Tubu Tree vẫn là người bán, chịu trách nhiệm về sản phẩm.', '## 9. Cộng tác viên, đại lý và gian hàng', '- Gian hàng của bạn sẽ bị ẩn.'),
-  'legal.van-chuyen': doc('- Hàng giao từ kho nhà cung cấp: nhà cung cấp tự đóng gói và bàn giao cho đơn vị vận chuyển.'),
+  'legal.van-chuyen': doc(
+    '- Hàng giao từ kho nhà cung cấp: nhà cung cấp tự đóng gói và bàn giao cho đơn vị vận chuyển.',
+    '- Hoàn tiền: khi yêu cầu được chấp nhận, tiền được hoàn vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn, xem [Chính sách đổi trả](/chinh-sach/doi-tra).',
+  ),
   'legal.bao-mat': doc('**Nếu bạn là cộng tác viên (CTV), đại lý hoặc chủ gian hàng**', 'Với CTV, đại lý và gian hàng đối tác, chúng tôi chỉ cho xem.'),
 };
 const KEYS = Object.keys(BEFORE);
@@ -52,6 +55,7 @@ describe('migration bct_policy_wording (real Postgres)', () => {
     expect(after['legal.doi-tra']).toContain('trong 7 ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm)');
     expect(after['legal.doi-tra']).toContain('Đơn trả bằng Ví Tubu hoàn về Ví Tubu');
     expect(after['legal.thanh-toan']).toContain('về Ví Tubu ngay khi yêu cầu được duyệt');
+    expect(after['legal.van-chuyen']).toContain('Hoàn tiền: tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng bạn chọn trong 7 ngày làm việc kể từ khi Tubu Tree nhận lại và kiểm tra sản phẩm; đơn đã trả bằng Ví Tubu hoàn về Ví Tubu, xem [Chính sách đổi trả](/chinh-sach/doi-tra).');
     expect(after['legal.khieu-nai']).toContain('phản hồi trong 24 giờ');
     expect(after['legal.khieu-nai']).toContain('Xác nhận: trong 1 ngày làm việc');
     expect(after['legal.dieu-khoan']).toContain('người bán, xuất hoá đơn');
