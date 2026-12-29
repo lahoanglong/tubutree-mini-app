@@ -48,20 +48,23 @@ test('bảng thử dòng 51: hai món trong giỏ, đóng trang mở lại còn 
 
   const user = makeUser({ id: 'u-gio-thu' });
   mockSession(api, user);
+  // mockSession đăng ký lại /config/public không có cờ giỏ khách: thiếu dòng này đăng nhập xong không gộp giỏ.
+  api.get('/config/public', { ...publicConfig(), webGuestCartEnabled: true });
   api.post('/auth/zalo-oauth', { accessToken: 'e2e-token', refreshToken: '', user });
   const inCart = new Map<string, number>();
-  api.get('/cart', () => {
+  const serverCart = () => {
     const items = PRODUCTS.filter((p) => inCart.has(p.variationId)).map((p) => ({
       id: `line-${p.variationId}`, variationId: p.variationId, productName: p.name, variationName: '500ml', slug: p.slug, thumbnail: null,
       unitPrice: p.price, quantity: inCart.get(p.variationId)!, stock: 20, total: p.price * inCart.get(p.variationId)!,
     }));
     const subtotal = items.reduce((s, i) => s + i.total, 0);
     return { ...EMPTY_CART, items, subtotal, itemCount: items.reduce((s, i) => s + i.quantity, 0) };
-  });
+  };
+  api.get('/cart', serverCart);
   api.post('/cart/items', ({ call }) => {
     const body = call.body as { variationId: string; quantity: number };
     inCart.set(body.variationId, (inCart.get(body.variationId) ?? 0) + body.quantity);
-    return EMPTY_CART;
+    return serverCart();
   });
   await reopened.evaluate(() => {
     localStorage.setItem('tubu_zalo_attempts', JSON.stringify([{ state: 'e2e-state', verifier: 'e2e-verifier', at: Date.now(), to: '/', link: null }]));

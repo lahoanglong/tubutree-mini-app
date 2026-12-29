@@ -110,7 +110,7 @@ test('bảng thử dòng 31: mã quá ngắn thì báo rõ lý do, mã đúng d�
 
 test('bảng thử dòng 35: hộp nhiều món đang tắt thì khách đã đăng nhập vẫn có lối sang món đặt định kỳ', async ({ page, api }) => {
   await signedIn(page, api);
-  api.get('/config/public', publicConfig({ subscriptionBoxEnabled: false }));
+  api.get('/config/public', { ...publicConfig(), subscriptionBoxEnabled: false });
 
   await page.goto('/hop-dinh-ky');
   await expect(page.getByText('Hộp nhiều món chưa mở. Bạn vẫn đặt định kỳ được từng món.')).toBeVisible({ timeout: 15_000 });
@@ -123,9 +123,9 @@ test('bảng thử dòng 35: hộp đang mở thì thấy cách chọn món, chu
   const box: SubscriptionBoxDTO = {
     id: 'box-1', status: 'ACTIVE', intervalWeeks: 8, addressId: ADDRESS.id, paymentMethod: 'COD', nextRunAt: new Date(Date.now() + 30 * 864e5).toISOString(),
     effectiveDiscountPct: 0.12, cycleSubtotal: 250000, cycleDiscount: 30000, cycleGoods: 220000, estimatedShippingFee: 30000,
-    items: [{ subscriptionId: 's1', variationId: 'var-dau', productName: 'Dầu gội bồ kết Tubu', variationName: '500ml', quantity: 1, unitPrice: 150000 }],
+    items: [{ subscriptionId: 's1', variationId: 'var-dau', productName: 'Dầu gội bồ kết Tubu', variationName: '500ml', quantity: 1, unitPrice: 150000, status: 'ACTIVE', pausedReason: null, slug: 'sp-dau', thumbnail: null }],
   };
-  api.get('/config/public', publicConfig({ subscriptionBoxEnabled: true, subscribeDiscountPct: 0.12 }));
+  api.get('/config/public', { ...publicConfig(), subscriptionBoxEnabled: true, subscribeDiscountPct: 0.12 });
   api.get('/me/subscriptions/boxes', [box]);
   api.get('/me/addresses', [ADDRESS]);
   api.get('/me/wallet', { walletBalance: 0 });
