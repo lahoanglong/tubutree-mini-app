@@ -434,7 +434,7 @@ describe('ChooseDestinationSheet: chỉ Ví Tubu mới làm mới số dư ví',
       accountNumber: '0123456789',
       accountName: 'NGUYEN AN',
     });
-    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 1-3 ngày làm việc.', type: 'success' });
+    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.', type: 'success' });
     expect(keys()).toContain('["my-refunds","o1"]');
     expect(keys()).not.toContain('["wallet"]');
   });
@@ -472,7 +472,7 @@ describe('ChooseDestinationSheet: chỉ Ví Tubu mới làm mới số dư ví',
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalled());
     expect(mocks.chooseRefundDestination).toHaveBeenCalledWith('r1', expect.objectContaining({ refundMethod: 'BANK' }));
     expect(keys()).not.toContain('["wallet"]');
-    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 1-3 ngày làm việc.', type: 'success' });
+    expect(mocks.openSnackbar).toHaveBeenCalledWith({ text: 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.', type: 'success' });
   });
 
   it('API lỗi: không làm mới gì', async () => {

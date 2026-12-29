@@ -65,11 +65,11 @@ Với nhân viên Tubu Tree:
 - Lúc chấm công vào ca, vị trí và địa chỉ IP mạng được lưu cùng bản ghi chấm công để xác nhận có mặt ở nơi làm việc. Trong ca, khi bạn mở màn chấm công, ứng dụng kiểm tra lại vị trí và mạng khoảng 3 phút một lần; các lần này không lưu toạ độ, chỉ lưu thời điểm kiểm tra và việc bạn có ở ngoài nơi làm việc hay không. Ở ngoài nơi làm việc quá lâu thì ca tự kết thúc.
 - Nhân viên ở điểm nhận dùng camera để quét mã yêu cầu Đổi rác của khách; chỉ nội dung chữ của mã được gửi về hệ thống.
 
-**Nếu bạn là cộng tác viên (CTV), đại lý hoặc chủ gian hàng**
+**Nếu bạn là cộng tác viên (CTV), đại lý hoặc nhà cung cấp**
 - Mã số thuế cá nhân hoặc số căn cước công dân để kê khai và khấu trừ thuế.
 - Lịch sử hoa hồng, các lần chuyển hoa hồng vào Ví, thuế đã khấu trừ và các khoản thu hồi hoa hồng.
 - Hồ sơ đăng ký đại lý: tên chủ cơ sở, số điện thoại, địa chỉ, ảnh căn cước hai mặt, ảnh cửa hàng.
-- Thông tin gian hàng và kho gửi hàng. Với chủ gian hàng đối tác: tài khoản ngân hàng nhận tiền đối soát.
+- Thông tin trang giới thiệu và kho gửi hàng. Với nhà cung cấp: tài khoản ngân hàng nhận tiền hàng.
 
 ## 3. Chúng tôi dùng thông tin để làm gì
 
@@ -91,7 +91,7 @@ Chúng tôi không bán thông tin cá nhân của bạn. Chúng tôi chỉ chia
 - **Pancake (phần mềm quản lý bán hàng và kho)**: họ tên, số điện thoại, địa chỉ nhận hàng, sản phẩm trong đơn, ghi chú giao hàng và thông tin xuất hoá đơn (nếu bạn yêu cầu), để xử lý đơn, xuất hoá đơn, đối soát chuyển khoản và đồng bộ đơn sàn.
 - **Đơn vị vận chuyển**: họ tên, số điện thoại, địa chỉ nhận hàng, tiền thu hộ (nếu có). Đơn vị vận chuyển do Tubu Tree chọn cho từng đơn. Nếu bạn chọn shipper lấy tận nhà hoặc thu gom vỏ, bao bì kèm đơn hàng (Đổi rác lấy quà), thông tin này còn đến đơn vị trung gian vận chuyển và thu gom (hiện là Gomdon) thực hiện chuyến giao và lấy hàng đó.
 - **Điểm nhận Đổi rác lấy quà** (đại lý hoặc cửa hàng nhận vỏ, bao bì): khi bạn mang tới, nhân viên ở đó thấy mã yêu cầu, tên và số điện thoại đã che bớt của bạn để xác nhận.
-- **Gian hàng đối tác**: khi bạn mua hàng do gian hàng đối tác giao, gian hàng nhận họ tên, số điện thoại, địa chỉ và nội dung đơn để giao hàng và xử lý đổi trả. Gian hàng không thấy tài khoản ngân hàng nhận hoàn tiền của bạn.
+- **Nhà cung cấp giao hàng thay Tubu Tree**: khi món bạn mua được giao thẳng từ kho nhà cung cấp, nhà cung cấp nhận họ tên, số điện thoại, địa chỉ và nội dung đơn để giao hàng và nhận hàng trả. Nhà cung cấp không thấy tài khoản ngân hàng nhận hoàn tiền của bạn.
 - **Ngân hàng**: khi bạn chuyển khoản cho Tubu Tree hoặc khi Tubu Tree chuyển tiền hoàn cho bạn, ngân hàng ghi nhận giao dịch theo quy định của ngân hàng.
 - **Cổng thanh toán ZaloPay**, chỉ khi bạn chọn thanh toán qua ZaloPay: mã đơn, số tiền và mã người dùng nội bộ của Tubu Tree.
 - **Dịch vụ lưu trữ ảnh (Cloudinary)**: ảnh bạn tải lên, ví dụ ảnh minh chứng đổi trả, ảnh đánh giá và bài cộng đồng, ảnh đại diện, ảnh gửi trong chat, ảnh căn cước và cửa hàng trong hồ sơ đại lý.
@@ -100,7 +100,7 @@ Chúng tôi không bán thông tin cá nhân của bạn. Chúng tôi chỉ chia
 - **Nhà cung cấp hạ tầng máy chủ và sao lưu dữ liệu** làm việc theo cam kết bảo mật với chúng tôi.
 - **Cơ quan nhà nước có thẩm quyền**, khi có yêu cầu theo đúng quy định pháp luật.
 
-Với CTV, đại lý và gian hàng đối tác, chúng tôi chỉ cho xem thông tin đơn ở mức cần thiết để làm việc của họ.
+Với CTV, đại lý và nhà cung cấp, chúng tôi chỉ cho xem thông tin đơn ở mức cần thiết để làm việc của họ.
 
 ## 5. Chuyển thông tin ra nước ngoài
 
@@ -111,7 +111,7 @@ Một số bên ở mục 4 (nhà cung cấp mô hình AI, dịch vụ lưu tr�
 - Cookie đăng nhập (HttpOnly): giữ phiên đăng nhập của bạn trên trình duyệt. Trang web không đọc được cookie này.
 - Cookie đánh dấu phiên (tubu_web_session và tubu_home_hint, giữ 30 ngày): cho trang biết bạn đang có phiên đăng nhập để hiển thị đúng ngay khi mở lại. Hai cookie này không chứa thông tin đăng nhập.
 - Cookie nguồn truy cập (tên tubu_ft, giữ 30 ngày): ghi lại bạn vào Tubu Tree từ link nào lần đầu, để tính ưu đãi và hoa hồng giới thiệu.
-- Bộ nhớ trình duyệt (localStorage, sessionStorage): nhớ bạn đang đăng nhập, gian hàng hoặc link giới thiệu bạn vào từ đó, các sản phẩm bạn chọn để thanh toán, các sản phẩm bạn xem gần đây, thông tin xuất hoá đơn bạn đã nhập (để khỏi nhập lại), và hỗ trợ bước đăng nhập qua Zalo. Dữ liệu này nằm trên thiết bị của bạn.
+- Bộ nhớ trình duyệt (localStorage, sessionStorage): nhớ bạn đang đăng nhập, trang hoặc link giới thiệu bạn vào từ đó, các sản phẩm bạn chọn để thanh toán, các sản phẩm bạn xem gần đây, thông tin xuất hoá đơn bạn đã nhập (để khỏi nhập lại), và hỗ trợ bước đăng nhập qua Zalo. Dữ liệu này nằm trên thiết bị của bạn.
 - Hiện website không dùng cookie quảng cáo hay công cụ phân tích của bên thứ ba. Nhật ký sử dụng do chính Tubu Tree ghi và lưu trên hệ thống của Tubu Tree. Dịch vụ ghi nhận lỗi ở mục 4 không đặt cookie quảng cáo.
 
 Bạn có thể xoá hoặc chặn cookie trong cài đặt trình duyệt, nhưng một số tính năng như đăng nhập có thể không hoạt động. Mini App chạy trong Zalo nên còn chịu chính sách của Zalo về bộ nhớ và quyền truy cập trên điện thoại.
@@ -146,7 +146,7 @@ Chúng tôi chỉ xử lý xoá khi tài khoản không còn việc dở dang, �
 - Không còn đơn hàng đang chờ thanh toán, đang xử lý hoặc đang giao, và không còn đơn đã giao còn trong hạn đổi trả (chúng tôi báo ngày bạn xoá được).
 - Không còn yêu cầu đổi trả, hoàn tiền hoặc lệnh rút tiền cũ chờ xử lý.
 - Không còn yêu cầu Đổi rác lấy quà chưa xong.
-- Không còn gói giao định kỳ đang chạy, hoa hồng chưa chuyển vào Ví, công nợ đại lý hay gian hàng đối tác chưa tất toán.
+- Không còn gói giao định kỳ đang chạy, hoa hồng chưa chuyển vào Ví, công nợ đại lý hay tiền hàng với nhà cung cấp chưa tất toán.
 
 Nếu còn việc dở dang, chúng tôi sẽ báo bạn cần làm gì trước. Khi xử lý xong:
 

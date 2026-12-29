@@ -280,8 +280,8 @@ Cách thanh toán khả dụng có thể khác nhau theo từng đơn. Số ti�
 ## 4. Hoàn tiền
 
 - Trường hợp được hoàn: đơn bị huỷ sau khi bạn đã thanh toán trước, đơn bị từ chối do hết hàng hoặc sai giá, hoặc yêu cầu đổi trả đã được duyệt theo [Chính sách đổi trả](/chinh-sach/doi-tra).
-- Hoàn về đâu: vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn. Đơn COD chưa giao chưa phát sinh khoản thu nên không có tiền cần hoàn.
-- Thời gian: ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng.
+- Hoàn về đâu: vào Ví Tubu hoặc tài khoản ngân hàng bạn chọn; đơn đã trả bằng Ví Tubu hoàn về Ví Tubu. Đơn COD chưa giao chưa phát sinh khoản thu nên không có tiền cần hoàn.
+- Thời gian: về Ví Tubu ngay khi yêu cầu được duyệt; về tài khoản ngân hàng trong ${REFUND_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm). Thời gian ghi có còn phụ thuộc ngân hàng.
 - Điểm Xanh hoặc mã giảm giá đã dùng cho đơn được xử lý theo điều kiện của từng chương trình.
 
 ## 5. Bảo mật giao dịch
@@ -346,7 +346,7 @@ Hotline ${support.hotline} hoặc email ${support.email}.`;
 function khieuNai(vars: LegalVars, support: LegalSupport): string {
   const returnReply =
     vars.returnWindowDays > 0
-      ? 'Yêu cầu đổi trả được phản hồi trong 1 ngày làm việc.'
+      ? 'Yêu cầu đổi trả được phản hồi trong 24 giờ.'
       : 'Phản ánh về hàng lỗi, thiếu hoặc sai khi nhận được phản hồi trong 1 ngày làm việc.';
   return `## 1. Phạm vi
 

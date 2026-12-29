@@ -194,20 +194,20 @@ export function refundStatusText(r: MyRefund): {
   if (!r.bankAccountNo) {
     return {
       title: `${lead}: chờ bạn chọn nơi nhận`,
-      detail: 'Nhận về Ví Tubu ngay, hoặc tài khoản ngân hàng trong 1-3 ngày làm việc (miễn phí).',
+      detail: 'Nhận về Ví Tubu ngay, hoặc tài khoản ngân hàng trong 7 ngày làm việc (miễn phí).',
       tone: 'warning',
     };
   }
   if (r.status === 'PROCESSING') {
     return {
       title: `${lead}: Tubu đang chuyển khoản`,
-      detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 1-3 ngày làm việc, miễn phí. Nơi nhận đã chốt, không đổi được nữa.`,
+      detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 7 ngày làm việc, miễn phí. Nơi nhận đã chốt, không đổi được nữa.`,
       tone: 'muted',
     };
   }
   return {
     title: `${lead}: chờ Tubu chuyển khoản`,
-    detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 1-3 ngày làm việc, miễn phí. Bạn vẫn đổi sang Ví Tubu được tới khi Tubu bắt đầu chuyển.`,
+    detail: `Về ${maskedBank(r.bankName, r.bankAccountNo)} trong 7 ngày làm việc, miễn phí. Bạn vẫn đổi sang Ví Tubu được tới khi Tubu bắt đầu chuyển.`,
     tone: 'muted',
   };
 }
@@ -282,10 +282,10 @@ export function returnStatusLabel(
     const bank = maskedBank(refund.bankName, refund.bankAccountNo);
     return refund.status === 'COMPLETED'
       ? `Đổi/trả đã duyệt — Tubu đã chuyển khoản ${money} về ${bank}`
-      : `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${bank} (1-3 ngày làm việc)`;
+      : `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${bank} (7 ngày làm việc)`;
   }
   return r.refundMethod === 'BANK' && r.bankAccountNo
-    ? `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${maskedBank(r.bankName, r.bankAccountNo)} (1-3 ngày làm việc)`
+    ? `Đổi/trả đã duyệt — Tubu chuyển khoản ${money} về ${maskedBank(r.bankName, r.bankAccountNo)} (7 ngày làm việc)`
     : `Đổi/trả đã duyệt — đã hoàn ${money} vào Ví Tubu`;
 }
 

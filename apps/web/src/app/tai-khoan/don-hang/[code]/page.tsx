@@ -514,7 +514,7 @@ export default function OrderDetailPage() {
 
       {o.fulfilment?.kind === 'MERCHANT' && (
         <p className="mt-2 text-sm text-[color:var(--color-text-primary)] order-6 max-md:px-4">
-          Giao bởi <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.name}</span> (gian hàng đối tác tự đóng gói và giao)
+          Giao bởi <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.name}</span> (nhà cung cấp đóng gói và giao thay Tubu Tree)
           {o.fulfilment.phone && (
             <>
               {' '}· Liên hệ gian hàng: <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.phone}</span>

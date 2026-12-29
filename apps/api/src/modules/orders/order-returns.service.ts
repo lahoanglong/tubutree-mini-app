@@ -185,7 +185,7 @@ export function refundNote(refund: RefundOutcome | null, bank: { bankName?: stri
     else if (refund.awaitingDestination) {
       parts.push(`Tubu Tree sẽ hoàn ${formatVnd(refund.amount)}. Bạn vào chi tiết đơn để chọn nhận về Ví Tubu (ngay) hoặc tài khoản ngân hàng.`);
     } else if (refund.to === 'BANK') {
-      parts.push(`Tubu Tree sẽ chuyển khoản ${formatVnd(refund.amount)} về ${bank ? maskedBank(bank) : 'tài khoản của bạn'} trong 1-3 ngày làm việc, không mất phí.`);
+      parts.push(`Tubu Tree sẽ chuyển khoản ${formatVnd(refund.amount)} về ${bank ? maskedBank(bank) : 'tài khoản của bạn'} trong 7 ngày làm việc, không mất phí.`);
     } else if (refund.to === 'END_CUSTOMER') parts.push(`Khoản hoàn ${formatVnd(refund.amount)} được trả cho người nhận hàng.`);
   }
   if (pointsBack > 0) parts.push(`Đã hoàn ${formatPoints(pointsBack)} Điểm Xanh.`);

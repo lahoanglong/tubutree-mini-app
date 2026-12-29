@@ -134,10 +134,10 @@ function ChooseDestinationSheet({ refund, onClose }: { refund: MyRefund; onClose
     onSuccess: (_data, choice) => {
       haptic('medium');
       void queryClient.invalidateQueries({ queryKey: ['my-refunds', refund.orderId] });
-      // Chỉ Ví Tubu đổi số dư; chuyển khoản chỉ ghi tài khoản để Tubu chuyển trong 1-3 ngày làm việc.
+      // Chỉ Ví Tubu đổi số dư; chuyển khoản chỉ ghi tài khoản để Tubu chuyển trong 7 ngày làm việc.
       if (choice === 'WALLET') void queryClient.invalidateQueries({ queryKey: ['wallet'] });
       openSnackbar({
-        text: choice === 'WALLET' ? `Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.` : 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 1-3 ngày làm việc.',
+        text: choice === 'WALLET' ? `Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.` : 'Đã lưu tài khoản. Tubu sẽ chuyển khoản trong 7 ngày làm việc.',
         type: 'success',
       });
       onClose();

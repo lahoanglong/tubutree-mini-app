@@ -5,7 +5,7 @@ Hiệu lực từ ngày 31/10/2026.
 - Bạn có 7 ngày kể từ khi nhận hàng để yêu cầu đổi trả.
 - Chúng tôi nhận đổi trả khi sản phẩm lỗi, hỏng, giao sai, bể vỡ, hết hạn hoặc không đúng mô tả.
 - Bạn gửi yêu cầu ngay trong ứng dụng, kèm ảnh. Tubu Tree phản hồi trong 24 giờ.
-- Tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng của bạn trong 1 đến 3 ngày làm việc, miễn phí.
+- Tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng của bạn trong 7 ngày làm việc, miễn phí.
 
 Chính sách này do CÔNG TY TNHH TUBU TREE (MST 0319585995) áp dụng cho hàng mua trên website app.tubutree.com và Mini App Zalo Tubu Tree, kể cả hàng do gian hàng đối tác giao.
 
@@ -60,7 +60,7 @@ Tubu Tree phản hồi trong 24 giờ. Nếu cần thêm thông tin, chúng tôi
 
 **Nơi nhận tiền**
 - Ví Tubu: tiền vào ví ngay khi yêu cầu được duyệt. Số dư Ví chỉ dùng để mua hàng, không rút về ngân hàng (xem [Điều khoản sử dụng](/chinh-sach/dieu-khoan)).
-- Tài khoản ngân hàng (chỉ với đơn bạn đã trả bằng chuyển khoản, ZaloPay, VNPAY hoặc tiền mặt khi nhận hàng): Tubu Tree chuyển khoản trong 1 đến 3 ngày làm việc kể từ khi duyệt, miễn phí, không giới hạn số tiền. Bạn nhập tên ngân hàng, số tài khoản và tên chủ tài khoản khi gửi yêu cầu.
+- Tài khoản ngân hàng (chỉ với đơn bạn đã trả bằng chuyển khoản hoặc tiền mặt khi nhận hàng): Tubu Tree chuyển khoản trong 7 ngày làm việc kể từ khi Tubu Tree duyệt yêu cầu (với đổi trả là kể từ khi nhận lại và kiểm tra sản phẩm), miễn phí, không giới hạn số tiền. Bạn nhập tên ngân hàng, số tài khoản và tên chủ tài khoản khi gửi yêu cầu.
 - Đơn đã thanh toán bằng Ví Tubu luôn được hoàn về Ví Tubu.
 - Với đơn được chọn nơi nhận, bạn đổi được giữa Ví Tubu và ngân hàng cho đến khi Tubu Tree bắt đầu chuyển khoản. Sau đó nơi nhận đã chốt.
 - Đơn do CTV hoặc đại lý đặt hộ bạn: tiền hoàn trả cho người nhận hàng, không trả cho CTV. Nếu số điện thoại nhận hàng đã có tài khoản Tubu Tree, tiền vào Ví Tubu của tài khoản đó. Nếu chưa, Tubu Tree liên hệ theo số điện thoại nhận hàng để chuyển khoản.
@@ -79,7 +79,7 @@ Tubu Tree phản hồi trong 24 giờ. Nếu cần thêm thông tin, chúng tôi
 ## 9. Huỷ đơn trước khi giao và hoàn tiền
 
 - Bạn bấm "Hủy đơn" trong chi tiết đơn khi đơn chưa bàn giao cho đơn vị vận chuyển.
-- Đơn đã trả tiền trước (chuyển khoản hoặc Ví Tubu) khi huỷ được hoàn đủ số tiền đã trả. Bạn chọn nhận về Ví Tubu hoặc ngân hàng, cách xử lý như mục 7.
+- Đơn đã trả tiền trước (chuyển khoản hoặc Ví Tubu) khi huỷ được hoàn đủ số tiền đã trả. Đơn chuyển khoản, bạn chọn nhận về Ví Tubu hoặc ngân hàng. Đơn trả bằng Ví Tubu hoàn về Ví Tubu. Cách xử lý như mục 7.
 - Đơn chuyển khoản chưa thanh toán sau 24 giờ tự huỷ, không mất phí.
 - Đơn đã bàn giao cho đơn vị vận chuyển thì bạn không tự huỷ được. Vui lòng gọi hotline hoặc nhắn Zalo OA của Tubu Tree. Nếu hàng bị hoàn về kho, đơn tự huỷ và chúng tôi hoàn tiền. Nếu bạn đã nhận hàng, hãy gửi yêu cầu đổi trả như mục 5.
 - Nếu bạn chuyển khoản sau khi đơn đã huỷ, hoặc chuyển dư, chúng tôi hoàn lại phần đó.

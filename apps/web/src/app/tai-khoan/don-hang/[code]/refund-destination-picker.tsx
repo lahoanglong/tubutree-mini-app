@@ -29,7 +29,7 @@ const OPTIONS = [
     value: 'BANK',
     Icon: Landmark,
     title: 'Tài khoản ngân hàng',
-    hint: 'Tubu chuyển khoản trong 1-3 ngày làm việc, miễn phí, không giới hạn số tiền.',
+    hint: 'Tubu chuyển khoản trong 7 ngày làm việc, miễn phí, không giới hạn số tiền.',
   },
 ] as const;
 
