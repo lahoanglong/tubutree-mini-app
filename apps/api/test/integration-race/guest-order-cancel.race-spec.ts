@@ -97,7 +97,7 @@ describe('guest order cancel (real Postgres)', () => {
   const statusOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id } })).status;
 
   /** Giữ khoá dòng đơn, ghi `data` rồi mới commit: lần huỷ gửi trong lúc đó đã đọc ảnh cũ và phải kiểm lại sau khi có khoá. */
-  async function whileLocked(orderId: string, data: { status?: 'PACKING'; userId?: string }, run: () => Promise<unknown>) {
+  async function whileLocked(orderId: string, data: { status?: 'PACKED'; userId?: string }, run: () => Promise<unknown>) {
     let started!: () => void;
     const locked = new Promise<void>((r) => (started = r));
     const writer = prisma.$transaction(async (tx) => {
@@ -126,9 +126,9 @@ describe('guest order cancel (real Postgres)', () => {
   it('kho đóng gói chen giữa: không huỷ', async () => {
     await flag(true);
     const { order } = await guestOrder();
-    const r = await whileLocked(order.id, { status: 'PACKING' }, () => cancel(order.code));
+    const r = await whileLocked(order.id, { status: 'PACKED' }, () => cancel(order.code));
     expect(r).toMatchObject({ status: 'rejected', reason: expect.any(BadRequestException) });
-    expect(await statusOf(order.id)).toBe('PACKING');
+    expect(await statusOf(order.id)).toBe('PACKED');
   });
 
   it('đơn về tài khoản Zalo chen giữa: người cầm mã và SĐT không huỷ được nữa', async () => {

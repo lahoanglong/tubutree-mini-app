@@ -1,4 +1,4 @@
-import { notifyStaffNewOrder } from './staff-order-notify';
+import { notifyStaffNewOrder, notifyStaffOrderCancelled } from './staff-order-notify';
 
 const ORDER = { code: 'TB1', total: 180_000, status: 'CONFIRMED', fulfiller: 'MERCHANT', paymentMethod: 'COD', paymentStatus: 'UNPAID', paymentHoldUntil: null, paidAt: null };
 const CHO_DELI = { title: 'Chợ Deli', slug: 'cho-deli' };

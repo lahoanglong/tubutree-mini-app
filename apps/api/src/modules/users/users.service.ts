@@ -25,10 +25,7 @@ export const GUEST_CONTACT_PHONE_MESSAGE = 'Bạn cần đăng nhập tài kho�
 export const CONTACT_PHONE_ALREADY_SET_MESSAGE =
   'Tài khoản này đã gắn số điện thoại liên hệ. Bạn liên hệ CSKH Tubu Tree nếu cần cập nhật số mới nhé.';
 export const CONTACT_PHONE_TAKEN_MESSAGE =
-  'Số điện thoại này đã liên kết với một tài khoản khác. Bạn đăng nhập đúng tài khoản đó hoặc dùng số điện thoại nhận hàng khác nhé.';
-/** Số có lời mời quyền còn mở: câu nói đúng việc cần làm mà không nhắc tới lời mời, để người gõ thử số không biết số nào là của nhân sự. */
-export const CONTACT_PHONE_NEEDS_SUPPORT_MESSAGE =
-  'Số này cần Tubu Tree xác nhận nên bạn chưa tự lưu được. Nếu là số của bạn, bạn nhắn Zalo Tubu Tree để được mở nhé, hoặc dùng số khác.';
+  'Số này đang gắn với tài khoản khác hoặc cần Tubu Tree xác nhận, nên bạn chưa tự lưu được. Nếu là số của bạn, bạn đăng nhập tài khoản đang dùng số đó hoặc nhắn Zalo Tubu Tree nhé.';
 
 export function normalizeVnContactPhone(raw: string): string | null {
   const compact = trimInvisible(raw).normalize('NFKC').replace(PHONE_SEPARATORS, '');
@@ -197,10 +194,10 @@ export class UsersService {
           tx.user.findUnique({ where: { phone: normalized }, select: { id: true } }),
           tx.roleGrant.findFirst({ where: { phone: normalized, revokedAt: null }, select: { id: true } }),
         ]);
-        const taken = !!owner && owner.id !== userId;
-        if (taken || grant) {
+        if ((owner && owner.id !== userId) || grant) {
           this.contactPhoneProbe.recordConflict(userId);
-          throw new ConflictException(taken ? CONTACT_PHONE_TAKEN_MESSAGE : CONTACT_PHONE_NEEDS_SUPPORT_MESSAGE);
+          // Một câu chung cho cả hai: câu riêng cho lời mời quyền sẽ chỉ ra số nào là của nhân sự.
+          throw new ConflictException(CONTACT_PHONE_TAKEN_MESSAGE);
         }
 
         const guarded = await tx.user.updateMany({

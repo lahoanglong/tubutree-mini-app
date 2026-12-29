@@ -24,12 +24,15 @@ export function GuestCancelAction({
   code,
   available,
   awaitingTransfer,
+  othersRemain,
   onCancelled,
   onStale,
 }: {
   code: string;
   available: boolean;
   awaitingTransfer: boolean;
+  /** Lần đặt đã tách nhiều đơn và còn đơn khác chưa huỷ: lần huỷ này không đụng tới chúng. */
+  othersRemain: boolean;
   onCancelled: (order: GuestTrackedOrder) => void;
   onStale: () => void;
 }) {
@@ -145,6 +148,7 @@ export function GuestCancelAction({
       >
         <div id={ids.note} className="space-y-2 text-sm text-[color:var(--color-text-secondary)]">
           <p>{guestCopy('cancelNote')}</p>
+          {othersRemain && <p>{guestCopy('cancelOnlyThis', { code })}</p>}
           {awaitingTransfer && (
             <p role="note" className="rounded-control border border-warning-fg bg-warning-bg p-3 text-warning-fg">
               {guestCopy('cancelTransferNote')}

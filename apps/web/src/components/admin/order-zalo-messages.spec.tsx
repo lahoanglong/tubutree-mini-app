@@ -64,7 +64,7 @@ describe('OrderZaloMessages: tin Zalo của đơn', () => {
 
   it('đơn chưa có tin nào: nói rõ', async () => {
     const { c } = await open(ok([]));
-    expect(c.textContent).toContain('Đơn này chưa có tin Zalo nào.');
+    expect(c.textContent).toContain('Đơn này chưa có tin Zalo thường nào. Tin ZNS không hiện ở đây.');
   });
 
   it('tải lỗi: có nút Thử lại', async () => {

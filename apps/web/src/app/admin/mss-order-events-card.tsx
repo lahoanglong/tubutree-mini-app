@@ -12,7 +12,7 @@ import type { Tone } from '@/lib/recycling';
 const QUERY_KEY = ['admin-mss-order-events'];
 const SHOWN_ROWS = 10;
 
-export const MSS_EVENT_LABEL:Record<string, string> = {
+export const MSS_EVENT_LABEL: Record<string, string> = {
   'order.created': 'Đặt đơn',
   'order.payment_confirmed': 'Đã thanh toán',
   'order.shipping': 'Đang giao',

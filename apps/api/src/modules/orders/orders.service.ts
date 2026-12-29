@@ -774,7 +774,7 @@ export class OrdersService {
     });
     await notifyStaffOrderCancelled(
       { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-      { code, total: order.total, paymentMethod: order.paymentMethod, moneyReceived: refund !== null, reasonCode: refundInput.cancelReasonCode },
+      { code, total: order.total, paymentMethod: order.paymentMethod, moneyReceived: refund !== null || receivedBack > 0, reasonCode: refundInput.cancelReasonCode },
     );
     // Đảo điểm/hoa hồng lỗi đã ném ở dòng trên nên tới đây là đảo xong: lỗi thì đơn không có mốc và ReversalEffectsResyncCron làm nốt
     // (bấm huỷ lại bị chặn vì đã huỷ).

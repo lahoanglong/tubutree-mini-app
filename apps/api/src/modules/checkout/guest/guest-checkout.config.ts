@@ -7,7 +7,7 @@ export const WEB_GUEST_CHECKOUT_ENABLED_KEY = 'web.guest_checkout_enabled';
 export const WEB_GUEST_REORDER_ENABLED_KEY = 'web.guest_reorder_enabled';
 /** Khách tự huỷ đơn ở /don bằng mã đơn và SĐT. Mặc định tắt, chưa có dòng seed. */
 export const WEB_GUEST_ORDER_CANCEL_ENABLED_KEY = 'web.guest_order_cancel_enabled';
-export const GUEST_COD_MAX_KEY= 'checkout.guest_cod_max';
+export const GUEST_COD_MAX_KEY ='checkout.guest_cod_max';
 export const GUEST_DAILY_IP_CAP_KEY = 'checkout.guest_daily_ip_cap';
 export const GUEST_BLOCKED_PHONES_KEY = 'checkout.guest_blocked_phones';
 

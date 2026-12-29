@@ -255,6 +255,10 @@ describe('OrdersService.cancel', () => {
       await makeService({ ...baseOrder, status: 'CONFIRMED', paymentMethod: 'WALLET', paymentStatus: 'PAID', total: 95000 }).svc.cancel('u1', 'TUBU1');
       expect(spy.mock.calls[0]![1]).toMatchObject({ moneyReceived: true });
       spy.mockClear();
+      const partial = jest.spyOn(refundQueue, 'refundReportedUnderpayment').mockResolvedValue(100_000);
+      await makeService({ ...baseOrder, status: 'CONFIRMED' }).svc.cancel('u1', 'TUBU1').finally(() => partial.mockRestore());
+      expect(spy.mock.calls[0]![1]).toMatchObject({ moneyReceived: true });
+      spy.mockClear();
       await makeService({ ...baseOrder, status: 'CANCELLED' }).svc.cancel('u1', 'TUBU1');
       expect(spy).not.toHaveBeenCalled();
     } finally {

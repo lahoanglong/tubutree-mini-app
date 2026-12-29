@@ -192,6 +192,7 @@ export default function GuestOrderPage() {
             code={o.code}
             available={o.cancellable === true}
             awaitingTransfer={awaitingTransfer}
+            othersRemain={o.siblings?.some((sb) => sb.status !== 'CANCELLED') ?? false}
             onCancelled={(order) => {
               qc.setQueryData(['guest-order', code, key], order);
               void qc.invalidateQueries({ queryKey: ['bank-qr', o.code] });
