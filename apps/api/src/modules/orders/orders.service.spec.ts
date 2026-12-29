@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ORDER_LIST_SELECT, OrdersService } from './orders.service';
 import { OrderReversalService } from './order-reversal.service';
 import * as refundQueue from './refund-queue';
+import * as staffNotify from './staff-order-notify';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { fakeKeysetTable } from '../../common/keyset-cursor.testing';
 import type { LoyaltyService } from '../loyalty/loyalty.service';
@@ -242,6 +243,23 @@ describe('OrdersService.cancel', () => {
     expect(await note({ cancelReasonCode: 'OTHER', cancelReasonText: 'Gọi 0912345678' })).toBe('');
     expect(await note({ cancelReasonCode: 'HACK' })).toBe('');
     expect(await note({})).toBe('');
+  });
+
+  it('khách tự huỷ: báo nhân viên một lần, kèm việc đã nhận tiền hay chưa; bấm huỷ lần hai thì không báo lại', async () => {
+    const spy = jest.spyOn(staffNotify, 'notifyStaffOrderCancelled').mockResolvedValue(undefined);
+    try {
+      await makeService({ ...baseOrder, status: 'CONFIRMED' }).svc.cancel('u1', 'TUBU1', { cancelReasonCode: 'WRONG_ORDER' });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]![1]).toEqual({ code: 'TUBU1', total: 300000, paymentMethod: 'COD', moneyReceived: false, reasonCode: 'WRONG_ORDER' });
+      spy.mockClear();
+      await makeService({ ...baseOrder, status: 'CONFIRMED', paymentMethod: 'WALLET', paymentStatus: 'PAID', total: 95000 }).svc.cancel('u1', 'TUBU1');
+      expect(spy.mock.calls[0]![1]).toMatchObject({ moneyReceived: true });
+      spy.mockClear();
+      await makeService({ ...baseOrder, status: 'CANCELLED' }).svc.cancel('u1', 'TUBU1');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('đơn dùng coupon → hoàn coupon (release) khi hủy, không bị đốt vĩnh viễn', async () => {

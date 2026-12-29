@@ -247,6 +247,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261229050000_ops_orders_no_waybill_template',
   // Bảng mới rỗng staff_order_zalo_notices, không khoá ngoại, và hai khoá cấu hình `mss.staff_order_zalo_*` (cờ tắt, người nhận trống); image cũ không đọc, không ghi.
   '20261229120000_staff_order_zalo_notices',
+  // Chỉ INSERT mẫu tin nội bộ OPS_ORDER_CANCELLED_BY_CUSTOMER, ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
+  '20261229160000_ops_order_cancelled_by_customer_template',
 ];
 
 /**

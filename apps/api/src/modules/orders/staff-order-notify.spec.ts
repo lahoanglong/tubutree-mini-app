@@ -48,3 +48,37 @@ describe('notifyStaffNewOrder: đơn gian đối tác', () => {
     expect(r.notify).not.toHaveBeenCalled();
   });
 });
+
+describe('notifyStaffOrderCancelled: khách tự huỷ đơn', () => {
+  const cancelled = { code: 'TB1', total: 180_000, paymentMethod: 'COD' as const, moneyReceived: false, reasonCode: 'CHANGED_MIND' };
+  function ctx(notify = jest.fn().mockResolvedValue(undefined)) {
+    const findMany = jest.fn().mockResolvedValue([{ id: 'ad1' }, { id: 'kho1' }]);
+    const logger = { warn: jest.fn(), error: jest.fn() };
+    return { notify, findMany, logger, ctx: { prisma: { user: { findMany } } as never, notifications: { notify }, logger } };
+  }
+
+  it('báo ADMIN và nhân viên KHO, mỗi người một tin mỗi đơn, có mã đơn, tiền, cách trả, lý do; không có gì của khách', async () => {
+    const t = ctx();
+    await notifyStaffOrderCancelled(t.ctx, cancelled);
+    expect(t.findMany.mock.calls[0]![0].where).toEqual({ isBlocked: false, OR: [{ role: 'ADMIN' }, { role: 'STAFF', staffPermissions: { has: 'KHO' } }] });
+    expect(t.notify.mock.calls.map((c) => c[0])).toEqual(['ad1', 'kho1']);
+    expect(t.notify.mock.calls[0]!.slice(1)).toEqual([
+      'OPS_ORDER_CANCELLED_BY_CUSTOMER',
+      { order_code: 'TB1', total: '180.000', payment: 'trả khi nhận hàng (COD)', reason_note: ' Lý do: Đổi ý, không muốn mua nữa.' },
+      { dedupeKey: 'OPS_ORDER_CANCELLED_BY_CUSTOMER:TB1' },
+    ]);
+  });
+
+  it('đơn đã nhận tiền thì nói rõ; "Lý do khác" hoặc không có lý do thì bỏ câu lý do', async () => {
+    const t = ctx();
+    await notifyStaffOrderCancelled(t.ctx, { ...cancelled, paymentMethod: 'BANK_TRANSFER', moneyReceived: true, reasonCode: 'OTHER' });
+    expect(t.notify.mock.calls[0]![2]).toMatchObject({ payment: 'chuyển khoản, đã nhận tiền', reason_note: '' });
+  });
+
+  it('lỗi đọc danh sách người nhận: chỉ ghi log, không ném (đơn đã huỷ xong)', async () => {
+    const t = ctx();
+    t.findMany.mockRejectedValue(new Error('P1001'));
+    await expect(notifyStaffOrderCancelled(t.ctx, cancelled)).resolves.toBeUndefined();
+    expect(t.logger.error).toHaveBeenCalledTimes(1);
+  });
+});

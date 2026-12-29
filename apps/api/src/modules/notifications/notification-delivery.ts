@@ -163,6 +163,7 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   OPS_ORDER_NEW: T,
   OPS_ORDER_OVERDUE: T,
   OPS_ORDERS_NO_WAYBILL: T,
+  OPS_ORDER_CANCELLED_BY_CUSTOMER: T,
 
   // Tin chủ động. Hàng về và "Nhắc tôi" giờ vàng: khách tự đăng ký nên được ưu tiên nhất.
   RESTOCK_AVAILABLE: P('restock'),

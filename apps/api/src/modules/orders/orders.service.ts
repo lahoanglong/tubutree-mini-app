@@ -27,6 +27,7 @@ import { refundNote } from './order-returns.service';
 import { pendingPaymentDeadlines } from './pending-payment-ttl';
 import { cancelHandover } from './order-transition';
 import { notifyMerchantOwner } from './merchant-order-notify';
+import { notifyStaffOrderCancelled } from './staff-order-notify';
 import { isPartnerPrepaid } from './partner-prepaid';
 import { QUEUE_GOMDON_PUSH } from '../../jobs/queues';
 import { enqueueGomdonCancel } from '../integrations/gomdon/gomdon-queue';
@@ -763,6 +764,10 @@ export class OrdersService {
       order_code: code,
       reason: 'Khách huỷ đơn',
     });
+    await notifyStaffOrderCancelled(
+      { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+      { code, total: order.total, paymentMethod: order.paymentMethod, moneyReceived: refund !== null, reasonCode: refundInput.cancelReasonCode },
+    );
     // Đảo điểm/hoa hồng lỗi đã ném ở dòng trên nên tới đây là đảo xong: lỗi thì đơn không có mốc và ReversalEffectsResyncCron làm nốt
     // (bấm huỷ lại bị chặn vì đã huỷ).
     if (reversalFailure !== null) throw reversalFailure;
