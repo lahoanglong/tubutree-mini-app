@@ -201,16 +201,18 @@ export default function WalletPage() {
 function SourceCard({ label, value, icon: SourceIcon, wide, hint, href, note }: { label: string; value: number; icon: LucideIcon; wide?: boolean; hint?: string; href?: string; note?: string }) {
   const body = (
     <>
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-chip">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-chip">
         <SourceIcon className="h-4 w-4 text-[color:var(--color-text-brand)]" aria-hidden="true" />
       </span>
-      <span className={`mt-1 block font-bold tabular-nums text-[color:var(--color-text-primary)] ${wide ? 'text-lg' : 'text-base'}`}>{formatVnd(value)}</span>
-      <span className="block text-xs text-[color:var(--color-text-secondary)]">{label}</span>
-      {note && <span className="block text-xs text-[color:var(--color-text-secondary)]">{note}</span>}
-      {hint && <span className="mt-1 block text-xs font-semibold text-[color:var(--color-action-secondary-fg)]">{hint}</span>}
+      <span className={`block min-w-0 ${wide ? '' : 'mt-1'}`}>
+        <span className={`block font-bold tabular-nums text-[color:var(--color-text-primary)] ${wide ? 'text-lg' : 'text-base'}`}>{formatVnd(value)}</span>
+        <span className="block text-xs text-[color:var(--color-text-secondary)]">{label}</span>
+        {note && <span className="block text-xs text-[color:var(--color-text-secondary)]">{note}</span>}
+        {hint && <span className="mt-1 block text-xs font-semibold text-[color:var(--color-action-secondary-fg)]">{hint}</span>}
+      </span>
     </>
   );
-  const cls = `block min-w-0 flex-1 p-3 ${miniCard}`;
+  const cls = `${wide ? 'flex items-center gap-3' : 'block'} min-w-0 flex-1 p-3 ${miniCard}`;
   return href ? (
     <Link href={href} className={`${cls} min-h-11 hover:bg-[var(--color-bg-canvas)]`}>
       {body}

@@ -39,13 +39,17 @@ function isForbidden(e: unknown): boolean {
 function CtvOnlyNotice() {
   const goSmart = useSmartNavigate();
   return (
-    <EmptyState
-      art="leaf"
-      heading={viAcademy.ctvOnlyTitle}
-      body={viAcademy.ctvOnlyBody}
-      ctaLabel={viAcademy.ctvOnlyCta}
-      onCta={() => goSmart('/affiliate')}
-    />
+    <Card padding={16}>
+      <div style={{ textAlign: 'center' }}>
+        <Heading variant="title-sm" as="h2">{viAcademy.ctvOnlyTitle}</Heading>
+        <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 4 }}>
+          {viAcademy.ctvOnlyBody}
+        </Text>
+        <Button onPress={() => goSmart('/affiliate')} style={{ marginTop: 16 }}>
+          {viAcademy.ctvOnlyCta}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

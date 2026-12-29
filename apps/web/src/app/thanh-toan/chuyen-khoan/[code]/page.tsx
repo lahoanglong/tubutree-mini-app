@@ -133,7 +133,7 @@ export default function BankPaymentPage() {
     body = <LoginRequired message="Đăng nhập để thanh toán đơn hàng." returnTo={bankPaymentHref(code)} />;
   } else {
     body = (
-      <div className="mx-auto max-w-md">
+      <div className="mx-auto max-w-md md:max-w-none">
         <BankTransferPanel
           order={{ code, paymentMethod: 'BANK_TRANSFER' }}
           onPaid={onPaid}
@@ -172,7 +172,7 @@ export default function BankPaymentPage() {
   }
 
   return (
-    <main className={`${PAGE_NARROW} py-6 max-md:px-0 max-md:py-0`}>
+    <main className={`${PAGE_NARROW} py-6 md:max-w-lg max-md:px-0 max-md:py-0`}>
       {showQr ? (
         <PageHeader
           title={TITLE}

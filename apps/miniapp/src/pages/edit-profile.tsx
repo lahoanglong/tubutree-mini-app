@@ -312,10 +312,10 @@ export default function EditProfilePage() {
                   minHeight: 44,
                   padding: 12,
                   borderRadius: 'var(--radius-control)',
-                  border: `1px solid ${dobError ? 'var(--color-status-danger-fg)' : 'var(--color-border-default)'}`,
+                  border: `1px solid ${dobError ? 'var(--color-status-danger-fg)' : 'var(--color-border-strong)'}`,
                   fontFamily: 'inherit',
                   fontSize: 'var(--type-body-sm-size)',
-                  background: 'var(--color-bg-surface)',
+                  background: 'transparent',
                   color: 'var(--color-text-primary)',
                 }}
               />

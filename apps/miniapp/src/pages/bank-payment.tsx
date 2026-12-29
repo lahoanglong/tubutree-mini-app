@@ -371,7 +371,7 @@ export default function BankPaymentPage() {
           {/* Hướng dẫn trước khi chuyển, chưa phải lỗi: khối lưu ý cùng màu với khung hạn thay cho chữ đỏ nhỏ. */}
           <Box mt={2} p={3} data-testid="memo-note" style={{ background: 'var(--color-status-warning-bg)', borderRadius: 'var(--radius-control)', textAlign: 'left' }}>
             <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, color: 'var(--color-status-warning-fg)' }}>
-              <Icon icon={TriangleAlert} size="sm" tone="current" style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
+              <Icon icon={TriangleAlert} size="sm" tone="current" style={{ display: 'inline-block', verticalAlign: 'text-bottom', marginRight: 4 }} />
               Giữ nguyên nội dung <b>{data.memo}</b> để hệ thống tự xác nhận.
             </Text>
           </Box>

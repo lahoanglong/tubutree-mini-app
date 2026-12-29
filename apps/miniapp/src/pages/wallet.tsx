@@ -312,29 +312,31 @@ function SourceCard({
       {...(onClick ? rowKeyboardProps() : null)}
       className={onClick ? 'tubu-press' : undefined}
       onClick={onClick}
-      style={{ ...CARD, flex: 1, minWidth: 0, padding: 12 }}
+      style={{ ...CARD, flex: 1, minWidth: 0, padding: 12, ...(wide ? { display: 'flex', alignItems: 'center', gap: 12 } : null) }}
     >
       <div
-        style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--color-bg-subtle)', display: 'grid', placeItems: 'center' }}
+        style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: '50%', background: 'var(--color-bg-subtle)', display: 'grid', placeItems: 'center' }}
       >
         <Icon icon={SourceIcon} size="sm" tone="brand" />
       </div>
-      <Text variant={wide ? 'price-md' : 'price-sm'} as="div" style={{ marginTop: 4 }}>
-        {formatVnd(value)}
-      </Text>
-      <Text variant="caption" tone="tertiary" as="div">
-        {label}
-      </Text>
-      {note && (
-        <Text variant="label" tone="tertiary" as="div" style={{ fontWeight: 400 }}>
-          {note}
+      <div style={{ minWidth: 0 }}>
+        <Text variant={wide ? 'price-md' : 'price-sm'} as="div" style={{ marginTop: wide ? 0 : 4 }}>
+          {formatVnd(value)}
         </Text>
-      )}
-      {hint && (
-        <Text variant="caption" tone="brand" as="div" style={{ marginTop: 4, fontWeight: 600 }}>
-          {hint}
+        <Text variant="caption" tone="tertiary" as="div">
+          {label}
         </Text>
-      )}
+        {note && (
+          <Text variant="label" tone="tertiary" as="div" style={{ fontWeight: 400 }}>
+            {note}
+          </Text>
+        )}
+        {hint && (
+          <Text variant="caption" tone="brand" as="div" style={{ marginTop: 4, fontWeight: 600 }}>
+            {hint}
+          </Text>
+        )}
+      </div>
     </div>
   );
 }

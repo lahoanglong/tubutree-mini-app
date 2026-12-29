@@ -23,6 +23,7 @@ import { QuickReplies } from '@/components/support-chat/quick-replies';
 import { MessageList, type ChatItem } from '@/components/support-chat/message-list';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
+import { SupportHotline } from '@/components/support-hotline';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import { newIdempotencyKey } from '@/lib/idempotency-key';
@@ -223,7 +224,16 @@ function ChatBody() {
       </div>
     );
   }
-  if (!thread) return <ErrorState message={errorText(threadQ.error)} onRetry={() => threadQ.refetch()} />;
+  // Từ lg cột "Cần hỗ trợ?" bên trái đã có nút gọi: không lặp dòng hotline trong khối lỗi.
+  if (!thread) {
+    return (
+      <ErrorState message={errorText(threadQ.error)} onRetry={() => threadQ.refetch()} showSupport={false}>
+        <div className="lg:hidden">
+          <SupportHotline />
+        </div>
+      </ErrorState>
+    );
+  }
 
   // Chat tắt: còn lịch sử thì vẫn cho đọc (chỉ đọc, phần liên hệ thay ô nhập); chưa có tin nào thì cả màn là phần liên hệ.
   const closed = !thread.enabled && !thread.blocked;

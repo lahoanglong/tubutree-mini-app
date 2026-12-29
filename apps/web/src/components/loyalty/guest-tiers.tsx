@@ -39,7 +39,7 @@ export function GuestTiers({ returnTo }: { returnTo: string }) {
       ) : !q.data ? (
         <Skeleton height={120} />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid gap-3 sm:grid-cols-2 ${q.data.tiers.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
           {q.data.tiers.map((t) => (
             <div key={t.id} data-tier className={`space-y-1 p-4 ${miniOutline}`}>
               <div className="flex items-center justify-between gap-2">
