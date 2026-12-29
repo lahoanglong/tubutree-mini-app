@@ -48,6 +48,7 @@ function setup(opts: { flag?: unknown; configured?: boolean } = {}) {
     url: `${BASE}/staff-signin#ticket=abc`,
     onCall: undefined as undefined | (() => void),
     code: undefined as string | undefined,
+    retryAfter: undefined as string | undefined,
   };
   const usedKeys = new Set<string>();
   const prisma = {
@@ -64,6 +65,8 @@ function setup(opts: { flag?: unknown; configured?: boolean } = {}) {
       },
       findMany: async (q?: { where?: { revokedAt?: null } }) => [...rows.values()].filter((r) => q?.where?.revokedAt !== null || r.revokedAt === null).map((r) => ({ ...r })),
       updateMany: async ({ where, data }: { where: { userId: string; lastIssuedAt: Date }; data: Partial<SigninRow> }) => {
+        // Prisma từ chối ngày hỏng.
+        if (data.nextAttemptAt && Number.isNaN(data.nextAttemptAt.getTime())) throw new Error('Invalid value for argument `nextAttemptAt`');
         const row = rows.get(where.userId);
         if (!row || row.revokedAt || row.lastIssuedAt.getTime() !== where.lastIssuedAt.getTime()) return { count: 0 };
         rows.set(where.userId, { ...row, ...data });
@@ -98,6 +101,7 @@ function setup(opts: { flag?: unknown; configured?: boolean } = {}) {
     const status = net.status[method]!;
     if (status >= 400 && net.code) return new Response(JSON.stringify({ error: net.code }), { status });
     if (method === 'POST' && status === 201) return new Response(JSON.stringify({ url: net.url, expiresAt: later(1).toISOString() }), { status });
+    if (net.retryAfter) return new Response('{"error":"busy"}', { status, headers: { 'retry-after': net.retryAfter } });
     if (status === 204) return new Response(null, { status });
     return new Response(status < 300 ?'{"ok":true}' : '{"error":"refused"}', { status });
   };
@@ -128,7 +132,7 @@ describe('lấy vé mở MSS', () => {
     expect(t.calls).toHaveLength(1);
     expect(t.calls[0]).toMatchObject({ method: 'POST', path: '/api/ext/tubu/v1/staff-signin' });
     expect(JSON.parse(t.calls[0]!.body)).toEqual({ actor: { id: 'admin1', displayName: 'Lan Anh', role: 'ADMIN' } });
-    expect(t.rows.get('admin1')).toMatchObject({ lastIssuedAt: NOW, revokedAt: null });
+    expect(t.rows.get('admin1')).toMatchObject({ lastIssuedAt: expect.any(Date), revokedAt: null });
     expect(JSON.stringify([...log.mock.calls, ...warn.mock.calls])).not.toContain('ticket');
     expect(JSON.stringify(log.mock.calls)).toContain('admin1');
   });
@@ -307,6 +311,43 @@ describe('hợp đồng v1.1: cổng "Mở MSS"', () => {
 });
 
 describe('thu hồi khi gỡ quyền', () => {
+  it.each([[201], [500]])('bị gỡ, thu hồi xong rồi được cấp lại đúng lúc đang chờ vé (MSS trả %d): lần gỡ sau vẫn gọi DELETE', async (code) => {
+    const t = setup();
+    t.net.status.POST = code;
+    t.net.onCall = () => {
+      t.net.onCall = undefined;
+      const row = t.rows.get('admin1')!;
+      t.rows.set('admin1', { ...row, revokedAt: later(0) });
+    };
+    await status(t.service.issue('admin1', NOW));
+    expect(t.rows.get('admin1')!.revokedAt).toBeNull();
+    t.demote();
+    await expect(t.service.revokeDue(later(1))).resolves.toEqual({ revoked: 1, failed: 0 });
+    expect(t.calls.at(-1)!.method).toBe('DELETE');
+  });
+
+  it.each([['1e20'], ['99999999']])('Retry-After dị thường (%s): vẫn thử lại trong năm phút', async (retryAfter) => {
+    const t = setup();
+    await t.service.issue('admin1', NOW);
+    t.demote();
+    t.net.status.DELETE = 503;
+    t.net.retryAfter = retryAfter;
+    await expect(t.service.revokeDue(later(1))).resolves.toEqual({ revoked: 0, failed: 1 });
+    expect(t.rows.get('admin1')!.nextAttemptAt!.getTime()).toBeLessThanOrEqual(later(6).getTime());
+  });
+
+  it('một dòng hỏng không chặn việc thu hồi của người khác', async () => {
+    const t = setup();
+    await t.service.issue('admin1', NOW);
+    const good = t.rows.get('admin1')!;
+    t.rows.clear();
+    t.rows.set('..', { ...good, userId: '..' });
+    t.rows.set('admin1', good);
+    t.demote();
+    await expect(t.service.revokeDue(later(1))).resolves.toEqual({ revoked: 1, failed: 1 });
+    expect(t.rows.get('admin1')!.revokedAt).toEqual(later(1));
+  });
+
   it.each([[201], [202], [204]])('MSS trả %d: chưa phải 200 thì chưa xong, gọi lại tới khi được 200', async (code) => {
     const t = setup();
     await t.service.issue('admin1', NOW);

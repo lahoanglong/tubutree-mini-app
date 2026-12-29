@@ -54,6 +54,9 @@ export class MssStaffSigninService {
     if (!actor) throw new ForbiddenException(NOT_ADMIN);
     // Ghi trước khi gọi: MSS có thể đã tạo tài khoản dù câu trả lời bị mất, và khi đó vẫn phải thu hồi được.
     await this.track(userId, now);
+    // Ghi lại sau khi gọi, kể cả khi lỗi: trong lúc chờ, một lượt thu hồi có thể đã đóng dòng này trước khi MSS nhận lời gọi và mở lại tài khoản. Không mở
+    // lại dòng thì lần gỡ quyền sau không gọi DELETE. Thu hồi thừa một lần thì vô hại.
+    const after = () => new Date(Math.max(Date.now(), now.getTime() + 1));
     let url: unknown;
     try {
       const res = await this.client.request<{ url?: unknown }>('POST', MSS_STAFF_SIGNIN_PATH, {
@@ -68,17 +71,15 @@ export class MssStaffSigninService {
       url = res.data?.url;
     } catch (err) {
       if (!(err instanceof MssRequestError)) throw err;
+      await this.track(userId, after());
       if (err.kind === 'rate_limited') {
         throw new HttpException({ statusCode: HttpStatus.TOO_MANY_REQUESTS, code: 'MSS_SIGNIN_TOO_FAST', message: 'Bạn mở MSS nhiều lần quá, đợi một phút rồi thử lại.' }, HttpStatus.TOO_MANY_REQUESTS);
       }
       if (err.details.code === 'account_locked') throw new ForbiddenException('Tài khoản của bạn đang bị khoá trong MSS. Nhờ người quản lý MSS mở khoá.');
       throw new ServiceUnavailableException(UNAVAILABLE);
     }
-    if (!(await this.activeAdmin(userId))) {
-      // Mất quyền trong lúc chờ MSS: lượt thu hồi có thể đã chạy trước khi MSS tạo xong phiên, nên đặt mốc mới để thu hồi thêm lần nữa.
-      await this.track(userId, new Date(Math.max(Date.now(), now.getTime() + 1)));
-      throw new ForbiddenException(NOT_ADMIN);
-    }
+    await this.track(userId, after());
+    if (!(await this.activeAdmin(userId))) throw new ForbiddenException(NOT_ADMIN);
     // Trình duyệt của quản trị viên mở thẳng đường dẫn này, nên chỉ nhận đúng gốc MSS đã cấu hình.
     if (!this.client.ownsUrl(url)) {
       this.logger.error('MSS trả đường dẫn không thuộc MSS_BASE_URL, không mở.');
@@ -126,16 +127,22 @@ export class MssStaffSigninService {
         this.logger.warn(`Đã thu hồi quyền mở MSS của ${row.userId}.`);
         stats.revoked++;
       } catch (err) {
-        if (!(err instanceof MssRequestError)) throw err;
+        stats.failed++;
+        if (!(err instanceof MssRequestError)) {
+          // Một dòng hỏng không được chặn việc thu hồi của những người còn lại.
+          this.logger.error(`Thu hồi quyền mở MSS của ${row.userId} lỗi: ${safeErrorText(err)}`);
+          continue;
+        }
         const attempts = row.revokeAttempts + 1;
         const reason = err.details.code ?? err.kind;
         this.logger.error(`Thu hồi quyền mở MSS của ${row.userId} lỗi (${reason}), lần ${attempts}, sẽ thử lại.`);
-        const retryAt = nextRetryAt(Math.min(attempts, MSS_MAX_ATTEMPTS - 1), now.getTime(), err.details.retryAfterSec)!;
+        // Retry-After quá lớn cho ra ngày hỏng và Prisma từ chối ghi.
+        const wait = Math.min(err.details.retryAfterSec ?? 0, MAX_REVOKE_DELAY_MS / 1000);
+        const retryAt = nextRetryAt(Math.min(attempts, MSS_MAX_ATTEMPTS - 1), now.getTime(), wait)!;
         await this.prisma.mssStaffSignin.updateMany({
           where: same,
           data: { revokeAttempts: attempts, lastError: reason, nextAttemptAt: new Date(Math.min(retryAt.getTime(), now.getTime() + MAX_REVOKE_DELAY_MS)) },
         });
-        stats.failed++;
       }
     }
     return stats;
