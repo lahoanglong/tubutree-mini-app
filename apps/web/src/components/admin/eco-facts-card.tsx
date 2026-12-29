@@ -6,6 +6,7 @@ import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { formatDateTime } from '@/lib/format-date';
 import type { Tone } from '@/lib/recycling';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import type { AdminProductHit } from '@/lib/admin-client';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { ProductPicker } from '@/components/admin/product-picker';
@@ -246,6 +247,8 @@ function FactRow({
   const blocked = row.blockers.length > 0;
   // Nháp Giảm nhựa chưa có số gam: dòng sinh từ danh sách Refill đứng ở đây tới khi có người cân vỏ và điền số.
   const awaitingWeight = row.status === 'DRAFT' && row.kind === 'PLASTIC_AVOIDED' && row.valueGrams == null;
+  // Dòng của một phân loại trùng tên món phải còn phân biệt được với dòng áp cho cả sản phẩm.
+  const variation = variationLabel(row.variationName, 1, row.productName) ?? (row.variationId ? row.variationSku : null);
   return (
     <li data-testid="eco-fact-row" data-status={row.status} className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
       <div className="flex items-start gap-2">
@@ -254,7 +257,7 @@ function FactRow({
             <input
               type="checkbox"
               className="h-4 w-4"
-              aria-label={`Chọn để duyệt: ${row.productName}${row.variationName ? ` · ${row.variationName}` : ''}, ${ECO_KIND_LABEL[row.kind]}`}
+              aria-label={`Chọn để duyệt: ${joinVariationLine(row.productName, variation)}, ${ECO_KIND_LABEL[row.kind]}`}
               checked={selected}
               disabled={busy || selectDisabled}
               onChange={onSelect}
@@ -264,7 +267,7 @@ function FactRow({
         <div className="min-w-0 flex-1">
           <p className="break-words font-semibold text-stone-900">
             {row.productName}
-            {row.variationName ? <span className="font-normal text-stone-600"> · {row.variationName}</span> : null}
+            {variation ? <span className="font-normal text-stone-600"> · {variation}</span> : null}
           </p>
           <p className="text-xs text-stone-600">{ECO_KIND_LABEL[row.kind]}</p>
         </div>

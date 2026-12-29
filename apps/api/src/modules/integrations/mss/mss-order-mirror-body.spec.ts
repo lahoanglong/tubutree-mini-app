@@ -49,6 +49,11 @@ describe('buildMirrorBody', () => {
     });
   });
 
+  it('tên món không lặp khi phân loại trùng tên món; phân loại trống hay khác tên giữ như cũ', () => {
+    const line = (variationName: string) => ({ productName: 'Rau cải', variationName, unitPrice: 120000, quantity: 1 });
+    expect(build(order({ items: [line('rau  cải'), line(''), line('500g')] })).items.map((i: { name: string }) => i.name)).toEqual(['Rau cải', 'Rau cải', 'Rau cải 500g']);
+  });
+
   it('thân chỉ có khoá trong danh sách cho phép (cột lạ của Order không chảy sang MSS)', () => {
     const b = build(order({ ...({ note: 'khách dặn gọi trước', couponCode: 'X', referrerUserId: 'r1', shippingCode: 'VD1', guestTokenHash: 'h' } as object) }));
     expect(Object.keys(b).sort()).toEqual([...MIRROR_TOP_KEYS].sort());

@@ -127,6 +127,19 @@ describe('EcoFactsCard', () => {
     expect(locked.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('phân loại trùng tên món: ghi tên một lần, kèm SKU để khác dòng cả sản phẩm', async () => {
+    const { c } = await mount([
+      row({ id: 'f1', productName: 'Mật ong' }),
+      row({ id: 'f2', productName: 'Mật ong', variationId: 'v1', variationName: 'mật  ong', variationSku: 'MO-1' }),
+    ]);
+    const rows = [...c.querySelectorAll('[data-testid="eco-fact-row"]')];
+    expect(rows.map((r) => r.querySelector('p')!.textContent)).toEqual(['Mật ong', 'Mật ong · MO-1']);
+    expect(rows.map((r) => r.querySelector('input[type="checkbox"]')!.getAttribute('aria-label'))).toEqual([
+      'Chọn để duyệt: Mật ong, Giảm nhựa (gam mỗi món)',
+      'Chọn để duyệt: Mật ong · MO-1, Giảm nhựa (gam mỗi món)',
+    ]);
+  });
+
   it('mục trống: một câu báo', async () => {
     const { c } = await mount([]);
     expect(c.textContent).toContain('Chưa có dòng nào ở mục này.');

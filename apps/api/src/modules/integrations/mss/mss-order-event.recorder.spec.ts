@@ -350,6 +350,12 @@ describe('MssOrderEventRecorder.record: link xem đơn và bill (w37-01)', () =>
     }
   });
 
+  it('phân loại trùng tên món: bill gửi sang tin Zalo không kèm variant', async () => {
+    const same = [{ ...ITEMS[0]!, variationName: 'nước giặt sinh học  fuwa3e 2L' }, ITEMS[1]!];
+    const rows = await run({ bill: true }, orderRow({ items: same }), ['order.created']);
+    expect((rows[0]!.json.order as { items: Record<string, unknown>[] }).items[0]).not.toHaveProperty('variant');
+  });
+
   it('đơn Hộp Xanh/combo: OrderItem.total đã trừ combo nhưng thành tiền gửi đơn giá × số lượng, tổng các dòng = tạm tính, đủ ba khoá tiền', async () => {
     const combo = [{ ...ITEMS[0]!, total: 228_000 }, ITEMS[1]!];
     const rows = await run({ bill: true }, orderRow({ items: combo, discount: 15_000 }), ['order.created']);

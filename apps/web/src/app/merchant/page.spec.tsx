@@ -1223,7 +1223,7 @@ describe('cổng đối tác — tab Quản lý sản phẩm', () => {
     click(byText(root, 'button', 'Đăng sản phẩm mới'));
     const overlay = root.querySelector<HTMLElement>('.fixed.inset-0')!;
     click(overlay.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!);
-    for (const [variationName, expected] of [['[object Object]', 'Bột giặt quế · '], ['   ', 'Bột giặt quế · '], ['Can 5L [object Object]', 'Bột giặt quế (Can 5L) · ']] as const) {
+    for (const [variationName, expected] of [['[object Object]', 'Bột giặt quế · '], ['   ', 'Bột giặt quế · '], ['Can 5L [object Object]', 'Bột giặt quế (Can 5L) · '], ['bột giặt quế', 'Bột giặt quế · ']] as const) {
       mocks.checkPancake = vi.fn(async (code: string) => ({ pancakeId: code, productName: 'Bột giặt quế', variationName, retailPrice: 150000, salePrice: null, stock: 40 }));
       typeInto(inputByLabel(overlay, 'Mã biến thể Pancake'), `PCK-${variationName.length}`);
       click(byText(overlay, 'button', 'Kiểm tra mã'));
@@ -1907,7 +1907,7 @@ describe('cổng đối tác — tab Đơn qua gian hàng', () => {
     mocks.listOrders = vi.fn(async () => ({
       data: [
         ORDER('7', 'CONFIRMED', {
-          items: [item('a', 'Trà Shan', '[object Object]'), item('b', 'Bột sắn', '  '), item('c', 'Dầu dừa', 'Can 5L [object Object]'), item('d', 'Mật ong', null), item('e', 'Nghệ', '500g')],
+          items: [item('a', 'Trà Shan', '[object Object]'), item('b', 'Bột sắn', '  '), item('c', 'Dầu dừa', 'Can 5L [object Object]'), item('d', 'Mật ong', null), item('e', 'Nghệ', '500g'), item('f', 'Tiêu đen', 'tiêu đen')],
         }),
       ],
       meta: { page: 1, limit: 20, total: 1 },
@@ -1921,6 +1921,7 @@ describe('cổng đối tác — tab Đơn qua gian hàng', () => {
       '• Dầu dừa (Can 5L) x1 (50.000đ)',
       '• Mật ong x1 (50.000đ)',
       '• Nghệ (500g) x1 (50.000đ)',
+      '• Tiêu đen x1 (50.000đ)',
     ]);
     expect(root.textContent).not.toContain('[object Object]');
   });

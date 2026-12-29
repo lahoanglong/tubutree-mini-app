@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { getCommandCenter, type CommandCenterBucket, type CommandCenterSummary } from '@/lib/admin-client';
 import { formatVnd } from '@/lib/shop-client';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { LoadError } from './ui';
 
 /** Ba nhóm tiền chính của đơn hôm nay, theo thứ tự kế toán đối chiếu: tiền đã về, tiền chờ khách chuyển, tiền bưu tá thu. */
@@ -88,8 +89,8 @@ export function CommandCenterCard() {
               <ul className="mb-1 space-y-1 pl-6 text-xs text-stone-700">
                 {low.items.map((i) => (
                   <li key={i.sku} className="flex items-baseline justify-between gap-2">
-                    <span className="min-w-0 truncate" title={`${i.productName} · ${i.variationName} (${i.sku})`}>
-                      {i.productName} · {i.variationName}
+                    <span className="min-w-0 truncate" title={`${joinVariationLine(i.productName, variationLabel(i.variationName, 1, i.productName))} (${i.sku})`}>
+                      {joinVariationLine(i.productName, variationLabel(i.variationName, 1, i.productName))}
                     </span>
                     <span className={`shrink-0 ${i.stock <= 0 ? 'font-medium text-danger-fg' : 'text-stone-600'}`}>{stockText(i.stock)}</span>
                   </li>

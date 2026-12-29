@@ -291,7 +291,7 @@ export function CreateProductModal({
                 <p role="status" className="flex items-start gap-1 text-xs text-success-fg">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    {linked.productName}{variationParen(linked.variationName)} · {formatVnd(linked.salePrice ?? linked.retailPrice)}
+                    {linked.productName}{variationParen(linked.variationName, false, linked.productName)} · {formatVnd(linked.salePrice ?? linked.retailPrice)}
                     {linked.requiresAdminConfirm
                       ? ' · mã này đang thuộc một sản phẩm Tubu Tree đang bán, chỉ được liên kết khi Tubu Tree xác nhận lúc duyệt.'
                       : linked.stock != null
@@ -545,7 +545,7 @@ export function EditProductModal({ product, onClose, onSuccess }: { product: Mer
                   <p role="status" className="flex items-start gap-1 text-xs text-success-fg">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>
-                      {linked.productName}{variationParen(linked.variationName)} · {formatVnd(linked.salePrice ?? linked.retailPrice)}
+                      {linked.productName}{variationParen(linked.variationName, false, linked.productName)} · {formatVnd(linked.salePrice ?? linked.retailPrice)}
                       {linked.requiresAdminConfirm ? ' · mã này đang thuộc một sản phẩm Tubu Tree đang bán, chỉ được liên kết khi Tubu Tree xác nhận lúc duyệt.' : ''}
                     </span>
                   </p>

@@ -1504,7 +1504,7 @@ function OrdersTab({ selfFulfils, onOpenFulfil }: { selfFulfils: boolean; onOpen
                       <div className="space-y-1">
                         {o.items?.map((it) => (
                           <div key={it.id} className="text-xs text-stone-700">
-                            • {it.productName}{variationParen(it.variationName)} <span className="font-semibold">x{it.quantity}</span> ({formatVnd(it.unitPrice)})
+                            • {it.productName}{variationParen(it.variationName, false, it.productName)} <span className="font-semibold">x{it.quantity}</span> ({formatVnd(it.unitPrice)})
                             {!!it.backorderedQty && (
                               <span className="ml-1.5 rounded-full bg-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-warning-fg">
                                 Đặt trước {it.backorderedQty}

@@ -12,6 +12,7 @@ import {
 } from '@/lib/admin-client';
 import { formatVnd } from '@/lib/shop-client';
 import { formatDateTime } from '@/lib/format-date';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { PAYMENT_METHOD_LABELS } from '@/lib/export-csv';
 import { useConfirm } from './confirm-dialog';
 import { EvidenceImages } from './evidence-images';
@@ -199,7 +200,7 @@ export function ReturnRow({
             <li key={it.orderItemId} className="flex flex-wrap items-center justify-between gap-x-2">
               <span className="min-w-0 break-words text-stone-800">
                 {it.productName ?? 'Sản phẩm'}
-                {it.variationName ? ` · ${it.variationName}` : ''}
+                {joinVariationLine('', variationLabel(it.variationName, 1, it.productName ?? undefined))}
               </span>
               <span className="text-xs font-medium tabular-nums text-stone-700">
                 Trả {it.quantity}
@@ -308,8 +309,7 @@ export function ReturnRow({
                     {p.lines.map((l) => (
                       <li key={l.orderItemId} className="flex flex-wrap justify-between gap-2">
                         <span className="min-w-0 break-words">
-                          {l.productName}
-                          {l.variationName ? ` · ${l.variationName}` : ''} ×{l.quantity}
+                          {joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName))} ×{l.quantity}
                         </span>
                         <span className="font-medium tabular-nums">
                           {formatVnd(l.refundAmount)}

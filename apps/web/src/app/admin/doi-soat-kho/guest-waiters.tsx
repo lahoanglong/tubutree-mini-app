@@ -6,6 +6,7 @@ import type { RestockGuestWaiter } from '@tubutree/shared-types';
 import { BTN_LINK, LoadError } from '@/components/admin/ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { formatDate } from '@/lib/format-date';
+import { variationLabel } from '@/lib/variation-label';
 import { getGuestReady, getGuestWaiters, markGuestContacted, revealGuestPhone, undoGuestContacted } from './restock-plan-api';
 
 /** Nút "Đã báo khách" đổi thành "Hoàn tác" ngay tại chỗ: bỏ cú bấm thứ hai của một lần bấm đúp, không thì nó hoàn tác luôn. */
@@ -149,7 +150,7 @@ export function GuestReady() {
           <li key={r.variationId} className="px-3 py-2">
             <p className="break-words text-sm font-medium text-stone-900">
               {r.productName}
-              {r.variationName && r.variationName !== r.productName ? <span className="font-normal text-stone-600"> · {r.variationName}</span> : null}
+              {variationLabel(r.variationName, 1, r.productName) ? <span className="font-normal text-stone-600"> · {variationLabel(r.variationName, 1, r.productName)}</span> : null}
             </p>
             <p className="break-words text-xs text-stone-500">SKU {r.sku}</p>
             <GuestWaiters variationId={r.variationId} count={r.count} canMark />

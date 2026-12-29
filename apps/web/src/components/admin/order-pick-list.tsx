@@ -15,6 +15,7 @@ import {
   type PickOrder,
 } from '@/lib/admin-pick-list';
 import { formatDateTime } from '@/lib/format-date';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { ADMIN_TABULAR } from './tabular-nums';
 import { BTN_PRIMARY, BTN_SECONDARY, Notice } from './ui';
 
@@ -47,7 +48,7 @@ const PAY_TONE: Record<ReturnType<typeof pickPaymentText>['tone'], string> = {
 };
 
 function lineName(l: Pick<PickLine, 'productName' | 'variationName'>) {
-  return l.variationName && l.variationName !== l.productName ? `${l.productName} · ${l.variationName}` : l.productName;
+  return joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName));
 }
 
 function Backordered({ qty }: { qty: number }) {

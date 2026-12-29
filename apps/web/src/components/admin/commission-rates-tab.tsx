@@ -28,6 +28,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, BTN_XS_PRIMARY, BTN_XS_SECONDARY, FIELD_XS,
 import { actionErrorText } from '@/lib/admin-error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 
 const LIST_KEY = ['admin-commission-rates'] as const;
@@ -645,7 +646,7 @@ function RateCsvImport({ onClose }: { onClose: () => void }) {
                     {r.currentRate === null ? 'mặc định' : formatRate(r.currentRate)} → {r.rate === null ? 'mặc định' : formatRate(r.rate)}
                   </span>
                 )}
-                {r.productName && <span className="min-w-0 break-words text-stone-500">{[r.productName, r.variationName].filter(Boolean).join(' · ')}</span>}
+                {r.productName && <span className="min-w-0 break-words text-stone-500">{joinVariationLine(r.productName, variationLabel(r.variationName, 1, r.productName))}</span>}
                 {r.message && <span className="text-danger-fg">{r.message}{r.input ? ` (“${r.input}”)` : ''}</span>}
               </li>
             ))}
@@ -809,7 +810,7 @@ function DealerPriceImport({ onClose }: { onClose: () => void }) {
                     {r.retailPrice !== null && <span className="text-stone-500"> (giá lẻ {formatVnd(r.retailPrice)})</span>}
                   </span>
                 )}
-                {r.productName && <span className="min-w-0 break-words text-stone-500">{[r.productName, r.variationName].filter(Boolean).join(' · ')}</span>}
+                {r.productName && <span className="min-w-0 break-words text-stone-500">{joinVariationLine(r.productName, variationLabel(r.variationName, 1, r.productName))}</span>}
                 {r.message && <span className="text-danger-fg">{r.message}{r.input ? ` (“${r.input}”)` : ''}</span>}
               </li>
             ))}

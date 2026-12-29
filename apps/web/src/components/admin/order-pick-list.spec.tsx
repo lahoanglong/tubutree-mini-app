@@ -183,6 +183,18 @@ describe('PickListSheet', () => {
     expect(sheet()!.querySelector('[data-pick-order="TB0001"] [data-pick-gifts]')!.textContent).toContain('QG123');
   });
 
+  it('phân loại chỉ khác tên món về hoa thường: Phần 1 và phiếu từng đơn ghi tên món một lần', async () => {
+    const lower = <T extends { productName: string; variationName: string }>(l: T): T => (l.productName === 'Túi lưới' ? { ...l, variationName: 'túi  lưới' } : l);
+    const body = {
+      ...PICK,
+      summary: PICK.summary.map(lower),
+      orders: PICK.orders.map((o) => ({ ...o, items: o.items.map(lower), gifts: o.gifts.map(lower) })),
+    };
+    await open(['id-1'], { '/admin/orders/pick-list': { body } });
+    expect(sheet()!.textContent).toContain('Túi lưới');
+    expect(sheet()!.textContent).not.toContain('túi');
+  });
+
   it('khổ in A4: chỉ in lớp phủ, Phần 2 sang trang mới, phiếu từng đơn không bị cắt', async () => {
     await open(['id-1']);
     const css = sheet()!.querySelector('style')!.textContent!;

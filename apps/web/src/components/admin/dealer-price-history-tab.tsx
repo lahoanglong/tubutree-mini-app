@@ -5,6 +5,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { listDealerPriceHistory, nextPageParam, type DealerPriceChange } from '@/lib/admin-client';
 import { formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { useDebounced } from './search-picker';
 import { BTN_SECONDARY, FIELD_XS, LoadError } from './ui';
 
@@ -55,7 +56,7 @@ export function DealerPriceHistoryTab() {
 }
 
 function PriceRow({ item: h }: { item: DealerPriceChange }) {
-  const name = [h.productName, h.variationName].filter(Boolean).join(' · ');
+  const name = h.productName ? joinVariationLine(h.productName, variationLabel(h.variationName, 1, h.productName)) : (variationLabel(h.variationName) ?? '');
   const up = h.oldPrice !== null && h.newPrice > h.oldPrice;
   return (
     <li data-price-history className="rounded-card border border-stone-200 bg-stone-0 px-3 py-2 text-sm">

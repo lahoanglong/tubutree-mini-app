@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '@prisma/client';
+import { variationLabel } from '@tubutree/shared-types';
 import type { Env } from '../../../config/env.validation';
 import { MssFlagsService } from './mss-flags';
 import { MssHealthService } from './mss-health.service';
@@ -463,7 +464,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
       shippingFee: order.shippingFee,
       items: order.items.map((i, k) => ({
         name: i.productName,
-        variant: i.variationName,
+        variant: variationLabel(i.variationName, 1, i.productName),
         qty: i.quantity,
         unitPrice: i.unitPrice,
         lineTotal: grossMatchesSubtotal ? gross[k]! : i.total,

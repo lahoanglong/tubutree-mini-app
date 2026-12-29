@@ -11,6 +11,7 @@ import { actionErrorText } from '@/lib/admin-error-text';
 import { buildCategoryTree } from '@/lib/category-tree';
 import { formatDateTime } from '@/lib/format-date';
 import { listAdminCategories, type CategoryOption } from '@/lib/product-categories';
+import { variationLabel } from '@/lib/variation-label';
 import type { Tone } from '@/lib/recycling';
 import {
   RECONCILE_FLAGS,
@@ -187,7 +188,7 @@ export function ReconcileBoard({ canEdit }: { canEdit: boolean }) {
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-medium text-stone-900">
                       {r.productName}
-                      {r.variationName && r.variationName !== r.productName ? <span className="font-normal text-stone-600"> · {r.variationName}</span> : null}
+                      {variationLabel(r.variationName, 1, r.productName) ? <span className="font-normal text-stone-600"> · {variationLabel(r.variationName, 1, r.productName)}</span> : null}
                     </p>
                     <p className="text-xs text-stone-500">
                       SKU {r.sku}

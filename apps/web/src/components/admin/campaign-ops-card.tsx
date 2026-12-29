@@ -6,6 +6,7 @@ import { ChevronRight } from 'lucide-react';
 import { listAdminCampaigns } from '@/lib/admin-campaigns-client';
 import { getCampaignOps, type CampaignOpsSummary } from '@/lib/admin-client';
 import { formatVnd } from '@/lib/shop-client';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { LoadError } from './ui';
 
 type Ops = CampaignOpsSummary;
@@ -121,9 +122,8 @@ export function CampaignOpsCard() {
                     </div>
                     {c.lowItems.map((i) => (
                       <div key={`${i.sku}-${i.productName}`} className="flex items-baseline justify-between gap-2 pl-2">
-                        <span className="min-w-0 truncate" title={`${i.productName}${i.variationName ? ` · ${i.variationName}` : ''}`}>
-                          {i.productName}
-                          {i.variationName ? ` · ${i.variationName}` : ''}
+                        <span className="min-w-0 truncate" title={joinVariationLine(i.productName, variationLabel(i.variationName, 1, i.productName))}>
+                          {joinVariationLine(i.productName, variationLabel(i.variationName, 1, i.productName))}
                         </span>
                         <span className={`shrink-0 ${i.stock <= 0 ? 'font-medium text-danger-fg' : 'text-stone-600'}`}>{stockText(i.stock)}</span>
                       </div>

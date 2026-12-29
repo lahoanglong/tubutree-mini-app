@@ -5,6 +5,7 @@ import type { RepurchaseCallRow } from '@tubutree/shared-types';
 import { BTN_PRIMARY, BTN_SECONDARY, ListSkeleton, LoadError, Notice } from '@/components/admin/ui';
 import { getRepurchaseCalls, revealRepurchasePhone } from '@/lib/admin-client';
 import { formatDate, formatDateTime } from '@/lib/format-date';
+import { variationLabel } from '@/lib/variation-label';
 
 function Phone({ row }: { row: RepurchaseCallRow }) {
   // Xem số không đổi dữ liệu quản trị nào: bỏ lần làm mới chung, vì nó tải lại cả quyền của nhân viên và lỗi mạng lúc đó sẽ che mất số vừa mở.
@@ -54,7 +55,7 @@ function Row({ row }: { row: RepurchaseCallRow }) {
         {row.items.map((i, n) => (
           <li key={n} className="break-words">
             {i.quantity} × {i.name}
-            {i.variationName && ` (${i.variationName})`}
+            {variationLabel(i.variationName, 1, i.name) && ` (${variationLabel(i.variationName, 1, i.name)})`}
           </li>
         ))}
       </ul>

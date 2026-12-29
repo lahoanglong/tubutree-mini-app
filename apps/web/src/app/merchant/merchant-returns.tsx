@@ -76,7 +76,7 @@ export function MerchantReturnsSection({ showEmpty = false }: { showEmpty?: bool
               <ul className="text-stone-800">
                 {r.lines.map((l, i) => (
                   <li key={i} className="break-words">
-                    {joinVariationLine(l.productName, variationLabel(l.variationName))} ×{l.quantity}
+                    {joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName))} ×{l.quantity}
                   </li>
                 ))}
               </ul>

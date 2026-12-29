@@ -55,6 +55,15 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('chi tiết đơn — chữ chia sẻ khi phân loại chỉ khác tên món về hoa thường', () => {
+  it('"Sao chép thông tin đơn" ghi tên món một lần', async () => {
+    const c = await mount(['dầu gội  1']);
+    click(Array.from(c.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Sao chép thông tin đơn')!);
+    await flush(2);
+    expect(mocks.copied[0]!.split('\n').find((l) => l.includes('Dầu gội 1'))).toBe('Dầu gội 1 × 2');
+  });
+});
+
 describe('chi tiết đơn — phân loại không có tên', () => {
   it('có tên: dòng điện thoại "tên · phân loại ×SL", khung từ md có dòng phân loại riêng', async () => {
     const c = await mount(['500ml']);

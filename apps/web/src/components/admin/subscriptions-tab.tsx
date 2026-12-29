@@ -12,6 +12,7 @@ import { BTN_LINK, FIELD_CLASS, ListSkeleton, LoadError, TOUCH_H, ToneBadge, chi
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { loadErrorText } from '@/lib/admin-error-text';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 
 const PAGE_SIZE = 20;
 const STATUS_CHIPS: { k: SubscriptionStatus | ''; label: string }[] = [
@@ -180,7 +181,7 @@ function SubscriptionRow({ sub: s }: { sub: AdminSubscription }) {
     <article className="rounded-card border border-stone-200 bg-stone-0 p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 break-words font-medium">
-          {s.variation.product.name} · {s.variation.name} ({s.variation.sku}) × {s.quantity}
+          {joinVariationLine(s.variation.product.name, variationLabel(s.variation.name, 1, s.variation.product.name))} ({s.variation.sku}) × {s.quantity}
         </div>
         <span className="shrink-0">
           <ToneBadge tone={STATUS_TONE[s.status] ?? 'neutral'}>{subscriptionStatusLabel(s.status)}</ToneBadge>

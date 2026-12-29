@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PICKER_MIN_CHARS, searchAdminProducts, type AdminProductHit } from '@/lib/admin-client';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { vnLocalToIso } from '@/lib/admin-campaign-form';
+import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { useConfirm } from '@/components/admin/confirm-dialog';
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, Notice, ToneBadge } from '@/components/admin/ui';
 import { postBulkApply, postBulkPreview, type BulkKind, type BulkOp, type BulkPlan, type BulkApplyResult } from './catalog-quality-api';
@@ -259,7 +260,7 @@ export function CatalogBulkEdit() {
                 {plan.plan.lines.map((l) => (
                   <li key={`${l.productId}:${l.variationId ?? ''}`} className="rounded-control border border-stone-200 px-2 py-1 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{l.productName}{l.variationName ? ` · ${l.variationName}` : ''}</span>
+                      <span className="font-medium">{joinVariationLine(l.productName, variationLabel(l.variationName, 1, l.productName))}</span>
                       {l.skip ? <ToneBadge tone="neutral">Bỏ qua</ToneBadge> : <ToneBadge tone="success">Sẽ đổi</ToneBadge>}
                     </div>
                     {(l.before || l.after) && <p className="text-xs text-stone-700">{l.before} → {l.after}</p>}
