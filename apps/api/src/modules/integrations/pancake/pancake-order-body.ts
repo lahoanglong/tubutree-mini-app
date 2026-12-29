@@ -314,10 +314,56 @@ export function giftWrapSegment(parsed: ReturnType<typeof parseGiftNote>): strin
 }
 
 /**
- * Body tạo đơn Pancake. Giá: mỗi dòng gửi `retail_price` (giá lẻ danh mục, không thấp hơn giá bán) và giảm/đơn vị
- * về đúng đơn giá Tubu đã bán (flash, giá đại lý, giá sale); giảm cấp đơn (mã, combo, hạng, điểm) gom vào
- * `total_discount`, tính ngược từ tổng tiền đơn nên tổng Pancake luôn bằng số khách phải trả. Đơn trả trước/công nợ
- * gửi số đã trả để Pancake không thu COD lần nữa.
+ * Chia giảm cấp đơn (mã, combo, hạng, điểm) thành số giảm nguyên đồng cho MỖI ĐƠN VỊ của từng dòng, theo tỉ lệ giá. Bảo đảm
+ * Σ(giá − giảm) × số lượng + phí giao trả về = Σ giá × số lượng + `shippingFee` − `discount`, đúng từng đồng.
+ * Phần lẻ không chia hết cho số lượng: dồn vào một dòng số lượng 1; không có thì tăng 1đ/đơn vị ở các dòng vừa đủ; còn dư nữa thì chỉnh vào phí
+ * giao (ít hơn số lượng của một dòng, vài đồng). Không tách dòng cùng mã hàng thành hai: kho dễ soạn nhầm, và Pancake có gộp lại hay không thì
+ * chưa kiểm được. Giảm quá tiền hàng thì ăn vào phí giao. Dòng 0đ (quà) không nhận phần giảm.
+ */
+export function spreadOrderDiscount(
+  lines: readonly Pick<PancakePushLine, 'unitPrice' | 'quantity'>[],
+  discount: number,
+  shippingFee: number,
+): { perUnit: number[]; shippingFee: number } {
+  const goods = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const wanted = Math.max(0, discount);
+  const onGoods = Math.min(wanted, goods);
+  const ship = shippingFee - (wanted - onGoods);
+  const perUnit = lines.map((l) => (goods > 0 ? Math.floor((onGoods * l.unitPrice) / goods) : 0));
+  let rest = onGoods - lines.reduce((s, l, i) => s + perUnit[i]! * l.quantity, 0);
+  if (rest === 0) return { perUnit, shippingFee: ship };
+
+  const qty = (i: number) => lines[i]!.quantity;
+  const room = (i: number) => lines[i]!.unitPrice - perUnit[i]!;
+  const bySize = lines.map((_, i) => i).filter((i) => room(i) > 0).sort((a, b) => qty(b) - qty(a));
+
+  const single = bySize.find((i) => qty(i) === 1 && room(i) >= rest);
+  if (single !== undefined) {
+    perUnit[single]! += rest;
+    return { perUnit, shippingFee: ship };
+  }
+  for (const i of bySize) {
+    if (qty(i) <= rest) {
+      perUnit[i]! += 1;
+      rest -= qty(i);
+    }
+  }
+  // Phí giao không đủ để trừ phần lẻ (đơn miễn phí giao): giảm dư 1đ/đơn vị ở dòng ít món nhất rồi cộng phần dư vào phí giao.
+  if (rest > ship) {
+    const over = bySize.filter((i) => room(i) > 0 && qty(i) >= rest).at(-1);
+    if (over !== undefined) {
+      perUnit[over]! += 1;
+      rest -= qty(over);
+    }
+  }
+  return { perUnit, shippingFee: ship - rest };
+}
+
+/**
+ * Body tạo đơn Pancake. Giá: mỗi dòng gửi `retail_price` (giá lẻ danh mục, không thấp hơn giá bán) và giảm/đơn vị gồm hai phần: đưa giá lẻ
+ * về đúng đơn giá Tubu đã bán (flash, giá đại lý, giá sale), cộng phần giảm cấp đơn của dòng đó (spreadOrderDiscount). Pancake bỏ qua
+ * `total_discount` khi ghi rồi tự tính COD từ dòng hàng và phí giao, nên để giảm giá ở ô đó là shipper thu dư. Phần giảm tính ngược từ tổng tiền
+ * đơn nên tổng Pancake luôn bằng số khách phải trả. Đơn trả trước/công nợ gửi số đã trả để Pancake không thu COD lần nữa.
  */
 export function buildPancakeOrderBody(order: PancakePushOrder, ctx: PancakeBodyContext): PancakeBodyResult {
   const isLine = ctx.isPancakeLine ?? ALL_LINES;
@@ -332,19 +378,17 @@ export function buildPancakeOrderBody(order: PancakePushOrder, ctx: PancakeBodyC
   const discountShare = whole || goodsAll === 0 ? order.discount : Math.round((order.discount * goods) / goodsAll);
   const amountDue = whole ? order.total : Math.max(0, goods - discountShare + order.shippingFee);
 
-  const items: PancakeCreateOrderItem[] = lines.map((l) => {
+  const spread = spreadOrderDiscount(lines, goods + order.shippingFee - amountDue, order.shippingFee);
+  const items: PancakeCreateOrderItem[] = lines.map((l, i) => {
     const v = ctx.variations.get(l.variationId);
     const retail = Math.max(v?.retailPrice ?? l.unitPrice, l.unitPrice);
     return {
       variation_id: v!.pancakeId!,
       quantity: l.quantity,
-      discount_each_product: retail - l.unitPrice,
+      discount_each_product: retail - l.unitPrice + spread.perUnit[i]!,
       variation_info: { retail_price: retail },
     };
   });
-  const listed = items.reduce((s, i) => s + (i.variation_info?.retail_price ?? 0) * i.quantity, 0);
-  const lineDiscount = items.reduce((s, i) => s + (i.discount_each_product ?? 0) * i.quantity, 0);
-  const totalDiscount = Math.max(0, listed - lineDiscount + order.shippingFee - amountDue);
 
   const state = pancakePaymentState(order, ctx.onDealerCredit);
   const prepaid = isPancakePrepaid(state) ? amountDue : 0;
@@ -380,8 +424,8 @@ export function buildPancakeOrderBody(order: PancakePushOrder, ctx: PancakeBodyC
       province_id: r.provinceCode || undefined,
     },
     items,
-    shipping_fee: order.shippingFee,
-    total_discount: totalDiscount,
+    shipping_fee: spread.shippingFee,
+    total_discount: 0,
     transfer_money: prepaid,
     cod,
     custom_id: order.code,

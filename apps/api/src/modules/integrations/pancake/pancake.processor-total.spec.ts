@@ -95,6 +95,24 @@ describe('PancakeProcessor — so tổng tiền Pancake với order.total (D1-03
     expect(flagged(updateMany)[0]).toContain('-150.000đ');
   });
 
+  it('giảm giá mất đúng bằng phí giao: tổng đọc trùng nhau nhưng COD thu dư, vẫn báo kèm số phải thu', async () => {
+    const { proc, updateMany } = setup(order({ paymentMethod: 'COD' }));
+    await proc.onOrderEvent({ ...EDITED, total_price: 269_000, total_discount: 0, total_price_after_sub_discount: 269_000, cod: 288_000 });
+    expect(flagged(updateMany)[0]).toContain('COD trên Pancake 288.000đ. SỐ PHẢI THU KHI GIAO: 269.000đ.');
+  });
+
+  it('đơn trả trước đã báo sang Pancake mà Pancake vẫn thu: báo phải thu 0đ', async () => {
+    const { proc, updateMany } = setup(order({ paymentMethod: 'ZALOPAY', paymentStatus: 'PAID', pancakePaymentSynced: true }));
+    await proc.onOrderEvent({ ...UNTOUCHED, cod: 11_250 });
+    expect(flagged(updateMany)[0]).toContain('SỐ PHẢI THU KHI GIAO: 0đ.');
+  });
+
+  it('khách chuyển trước một phần, COD thấp hơn tổng: không báo', async () => {
+    const { proc, updateMany } = setup(order({ paymentMethod: 'COD' }));
+    await proc.onOrderEvent({ ...UNTOUCHED, cod: 100_000 });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it('KHÔNG tự sửa đơn: không có lệnh ghi nào ngoài hai cột hàng đợi Pancake', async () => {
     const { proc, updateMany, update } = setup(order());
     await proc.onOrderEvent(EDITED);

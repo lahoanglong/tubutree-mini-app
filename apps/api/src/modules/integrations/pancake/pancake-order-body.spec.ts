@@ -48,8 +48,8 @@ describe('buildPancakeOrderBody', () => {
     const r = buildPancakeOrderBody(order(), { recipient, variations, onDealerCredit: false });
     expect(r.amountDue).toBe(290_000);
     expect(total(r.body)).toBe(290_000);
-    expect(r.body).toMatchObject({ cod: 290_000, transfer_money: 0, custom_id: 'TUBU42', total_discount: 30_000 });
-    expect(r.body.items[1]).toEqual({ variation_id: 'pv2', quantity: 1, discount_each_product: 0, variation_info: { retail_price: 100_000 } });
+    expect(r.body).toMatchObject({ cod: 290_000, transfer_money: 0, custom_id: 'TUBU42', total_discount: 0 });
+    expect(r.body.items[1]).toEqual({ variation_id: 'pv2', quantity: 1, discount_each_product: 10_000, variation_info: { retail_price: 100_000 } });
   });
 
   it('vị từ dòng (nhà bán tự giao dòng b) → chỉ gửi dòng a, giảm cấp đơn chia theo tỉ lệ giá trị hàng', () => {

@@ -1,5 +1,7 @@
 import { resolvePancakeStatus } from './pancake-status.map';
 import { payloadNonNegInt } from './pancake-payload';
+import type { SystemConfigService } from '../../system-config/system-config.service';
+import { formatVnd } from '../../orders/refund-destination';
 
 /**
  * Số đồng nguyên không âm từ một ô của payload (số hoặc chuỗi số kiểu máy); ô thiếu hoặc không đọc được → null. `Number(v)` đọc
@@ -54,6 +56,62 @@ export function pancakeTotalMismatch(
   if (readings.length === 0 || readings.includes(order.total)) return null;
   const pancakeTotal = readings[0]!;
   return { pancakeTotal, diff: pancakeTotal - order.total };
+}
+
+/** Số tiền Tubu trông đợi trên đơn Pancake: `total` là phần đơn giao qua Pancake, `cod` là số shipper phải thu (null = không so COD). */
+export interface PancakeMoneyExpected {
+  total: number;
+  shippingFee: number;
+  cod: number | null;
+}
+
+export interface PancakeMoneyMismatch {
+  /** Tổng Pancake đang ghi khi lệch; null khi tổng khớp hoặc không đọc được. */
+  pancakeTotal: number | null;
+  diff: number;
+  /** COD Pancake đang ghi khi lệch; null khi COD khớp hoặc không so. */
+  pancakeCod: number | null;
+}
+
+/**
+ * So cả tổng lẫn COD. COD là số shipper thật sự thu, và nó bắt được ca mà các cách đọc tổng che mất: giảm giá đúng bằng phí giao thì
+ * `total_price_after_sub_discount` (chưa trừ giảm) trùng tổng của Tubu.
+ * `exact` dùng ngay sau lệnh tạo/sửa của ta. `over` dùng cho webhook, chỉ báo khi thu dư: nhân viên ghi nhận khách chuyển trước một phần thì COD
+ * giảm là đúng.
+ */
+export function pancakeMoneyMismatch(data: Record<string, unknown>, expected: PancakeMoneyExpected, codRule: 'exact' | 'over'): PancakeMoneyMismatch | null {
+  const total = pancakeTotalMismatch(data, expected);
+  const cod = amount(data['cod']);
+  const codOff = expected.cod !== null && cod !== null && (codRule === 'exact' ? cod !== expected.cod : cod > expected.cod);
+  if (!total && !codOff) return null;
+  return { pancakeTotal: total?.pancakeTotal ?? null, diff: total?.diff ?? 0, pancakeCod: codOff ? cod : null };
+}
+
+/** Đơn Pancake có mang số tiền nào so được không (tổng hoặc COD). */
+export const hasPancakeMoney = (data: Record<string, unknown>): boolean => pancakeTotalReadings(data, 0).length > 0 || amount(data['cod']) !== null;
+
+export const pancakeDueText = (cod: number | null): string => (cod === null ? '' : ` SỐ PHẢI THU KHI GIAO: ${formatVnd(cod)}.`);
+
+/** Câu mô tả lệch tiền cho nhân viên, kèm số shipper phải thu khi biết. */
+export function pancakeMoneyMismatchText(m: PancakeMoneyMismatch, expected: PancakeMoneyExpected): string {
+  const parts: string[] = [];
+  if (m.pancakeTotal !== null) {
+    parts.push(`Pancake ghi ${formatVnd(m.pancakeTotal)}, Tubu ghi ${formatVnd(expected.total)}, lệch ${m.diff > 0 ? '+' : '-'}${formatVnd(Math.abs(m.diff))}`);
+  }
+  if (m.pancakeCod !== null) parts.push(`COD trên Pancake ${formatVnd(m.pancakeCod)}`);
+  return `${parts.join('; ')}.${pancakeDueText(expected.cod)}`;
+}
+
+/** Công tắc so tiền Pancake với đơn Tubu (mặc định bật); tắt nếu hợp đồng field thật làm báo nhầm hàng loạt. */
+export const PANCAKE_TOTAL_CHECK_KEY = 'pancake.total_mismatch_check';
+
+export async function pancakeTotalCheckEnabled(config: Pick<SystemConfigService, 'get'> | undefined): Promise<boolean> {
+  if (!config) return true;
+  try {
+    return (await config.get<boolean>(PANCAKE_TOTAL_CHECK_KEY, true)) !== false;
+  } catch {
+    return true;
+  }
 }
 
 /**

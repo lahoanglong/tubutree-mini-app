@@ -6,13 +6,13 @@ import type { Queue } from 'bullmq';
 import type { Order, OrderItem, PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PancakeClient } from './pancake.client';
-import type { PancakeOrderDTO, PancakeOrderTagRef, PancakeUpdateOrderBody } from './pancake.types';
+import type { PancakeCreateOrderResponse, PancakeOrderDTO, PancakeOrderTagRef, PancakeUpdateOrderBody } from './pancake.types';
 import { QUEUE_PANCAKE_PUSH } from '../../../jobs/queues';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { loadGomdonConfig, DEFAULT_GOMDON_WEIGHT_FALLBACK } from '../gomdon/gomdon-config';
 import { recyclingWeight } from '../gomdon/gomdon-weight';
 import { GOMDON_STATE, isGomdonPayable } from '../gomdon/gomdon-status';
-import { GOMDON_ALERT_KIND, GomdonAlertService } from '../gomdon/gomdon-alert.service';
+import { GOMDON_ALERT_KIND, GomdonAlertService, PANCAKE_ALERT_TEMPLATE } from '../gomdon/gomdon-alert.service';
 import { isPrepaidMethod, orderStatusLabelVi } from '../../orders/order-transition';
 import { resolveDealerRecipient } from '../../dealer/dealer-recipient';
 import { DEALER_AWAITING_STOCK_WHERE, isDealerAwaitingStock } from '../../dealer/dealer-awaiting-stock';
@@ -75,10 +75,12 @@ import {
   ATTENTION_PUSH_RETRYING,
   ATTENTION_SEPARATOR,
   ATTENTION_SETTLED_BY_CANCEL,
+  ATTENTION_TOTAL_MISMATCH,
   clearPancakeAttention,
   flagPancakeAttention,
   writePancakeAttention,
 } from './pancake-attention';
+import { hasPancakeMoney, pancakeDueText, pancakeMoneyMismatch, pancakeMoneyMismatchText, pancakeTotalCheckEnabled, type PancakeMoneyExpected } from './pancake-total';
 import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
 export { PANCAKE_TAG_GOMDON, PANCAKE_TAG_RECYCLING } from './pancake-order-body';
@@ -467,7 +469,7 @@ export class PancakeOrderService {
     if (pancakeLineCount === 0) return null;
 
     const staffNote = await this.buildStaffNote(order);
-    const { body, paymentSynced, tagNames } = buildPancakeOrderBody(order, {
+    const { body, amountDue, paymentSynced, tagNames } = buildPancakeOrderBody(order, {
       recipient: await this.recipientOf(order),
       variations,
       onDealerCredit: await this.isOnDealerCredit(order),
@@ -528,6 +530,8 @@ export class PancakeOrderService {
     fence = stamp;
 
     let pancakeOrderId: string | null;
+    let created: PancakeCreateOrderResponse;
+    const money: PancakeMoneyExpected = { total: amountDue, shippingFee: body.shipping_fee, cod: body.cod ?? null };
     try {
       // Dấu cũ đã quá cửa sổ (lệnh tạo trước chưa rõ kết quả) → tra theo mã đơn, có thì nhận đơn đó thay vì tạo thêm.
       if (priorStamp !== null) {
@@ -535,26 +539,27 @@ export class PancakeOrderService {
         if (found) {
           const adopted = await this.adopt(order, found);
           await this.refreshNoteIfWaybillChanged(order);
+          // Đơn do lần thử trước tạo có thể chưa biết khách đã trả tiền (job thanh toán lo tiếp): chỉ báo khi COD cao hơn cả đơn.
+          await this.verifyPancakeMoney(order, adopted, { ...money, cod: amountDue }, { codRule: 'over', dueKnown: body.cod === amountDue });
           return adopted;
         }
       }
-      pancakeOrderId = extractPancakeOrderId(
-        await this.withTagFallback(
-          body,
-          (b) => this.client.createOrder(b),
-          // Gửi lại không thẻ là lệnh tạo thứ hai: CAS theo dấu của chính lượt này, dấu đã sang lượt khác thì không gửi.
-          async () => {
-            const restamp = new Date();
-            const again = await this.prisma.order.updateMany({
-              where: { id: order.id, pancakeOrderId: null, pancakePushStatus: PANCAKE_PUSH.PUSHING, pancakeLastAttemptAt: fence, pancakePushClaimedAt: sendStamp },
-              data: { pancakePushClaimedAt: restamp, pancakeLastAttemptAt: restamp },
-            });
-            if (again.count === 0) throw new PancakePushSettlingError(`Đơn ${order.code}: dấu gửi đã sang lượt khác — không gửi lại không thẻ.`);
-            sendStamp = restamp;
-            fence = restamp;
-          },
-        ),
+      created = await this.withTagFallback(
+        body,
+        (b) => this.client.createOrder(b),
+        // Gửi lại không thẻ là lệnh tạo thứ hai: CAS theo dấu của chính lượt này, dấu đã sang lượt khác thì không gửi.
+        async () => {
+          const restamp = new Date();
+          const again = await this.prisma.order.updateMany({
+            where: { id: order.id, pancakeOrderId: null, pancakePushStatus: PANCAKE_PUSH.PUSHING, pancakeLastAttemptAt: fence, pancakePushClaimedAt: sendStamp },
+            data: { pancakePushClaimedAt: restamp, pancakeLastAttemptAt: restamp },
+          });
+          if (again.count === 0) throw new PancakePushSettlingError(`Đơn ${order.code}: dấu gửi đã sang lượt khác — không gửi lại không thẻ.`);
+          sendStamp = restamp;
+          fence = restamp;
+        },
       );
+      pancakeOrderId = extractPancakeOrderId(created);
     } catch (err) {
       if (err instanceof PancakePushSettlingError) throw err;
       // Từ chối dứt khoát → Pancake chắc chắn chưa tạo: gỡ dấu của chính lượt này để lần sau không phải tra cứu. Dấu cũ chưa rõ kết quả (đã phải tra
@@ -573,7 +578,61 @@ export class PancakeOrderService {
     await this.saveCreated(order, pancakeOrderId, paymentSynced);
     await this.followUpStaffNote(order, staffNote);
     await this.refreshNoteIfWaybillChanged(order);
+    await this.verifyPancakeMoney(order, pancakeOrderId, money, { fallback: created.data ?? created });
     return pancakeOrderId;
+  }
+
+  /**
+   * Đọc lại đơn Pancake ngay sau lệnh tạo/sửa của ta, so tổng và COD với số khách phải trả. Lệch thì báo nhân viên ngay kèm số phải thu, khớp thì
+   * gỡ lời nhắc lệch tổng cũ. Webhook cũng so, nhưng chỉ khi có webhook tới: đơn tạo xong mà kho chưa đụng vào thì không ai so.
+   * Không bao giờ ném: đơn đã nằm trên Pancake, ném là job chạy lại. Công tắc `pancake.total_mismatch_check` tắt cả hai chỗ.
+   * `read`: bản đọc sau PUT có sẵn, khỏi gọi thêm. `fallback`: phản hồi lệnh tạo, dùng khi không đọc lại được. `dueKnown` false: không ghi số phải thu.
+   */
+  private async verifyPancakeMoney(
+    order: Pick<Order, 'id' | 'code'>,
+    pancakeOrderId: string,
+    expected: PancakeMoneyExpected,
+    opts: { codRule?: 'exact' | 'over'; read?: PancakeOrderDTO | null; fallback?: PancakeOrderDTO; dueKnown?: boolean } = {},
+  ): Promise<void> {
+    try {
+      if (!(await pancakeTotalCheckEnabled(this.systemConfig))) return;
+      let found: PancakeOrderDTO | null | undefined = opts.read;
+      let readError: unknown = null;
+      if (found === undefined) {
+        try {
+          found = await this.client.getOrder(pancakeOrderId);
+        } catch (err) {
+          readError = err;
+        }
+      }
+      const readable = [found, opts.fallback].map((o) => (o ?? {}) as Record<string, unknown>).find(hasPancakeMoney);
+      const due = opts.dueKnown === false ? { ...expected, cod: null } : expected;
+      let reason: string | null = null;
+      if (readable) {
+        const mismatch = pancakeMoneyMismatch(readable, expected, opts.codRule ?? 'exact');
+        if (mismatch) {
+          reason = `${ATTENTION_TOTAL_MISMATCH} (#${pancakeOrderId}): ${pancakeMoneyMismatchText(mismatch, due)} Sửa tay giảm giá và COD trên Pancake cho đúng số này trước khi giao.`;
+        }
+      } else if (readError) {
+        reason = `${ATTENTION_TOTAL_MISMATCH} hoặc chưa kiểm được (#${pancakeOrderId}): không đọc lại được đơn (${pancakeErrorText(readError)}).${pancakeDueText(due.cod)} Mở đơn Pancake so số tiền trước khi giao.`;
+      } else {
+        this.logger.warn(`Đơn ${order.code}: đơn Pancake #${pancakeOrderId} đọc lại không có ô tiền nào, chưa so được số phải thu.`);
+        return;
+      }
+      if (!reason) {
+        await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
+        return;
+      }
+      const now = await this.prisma.order.findUnique({ where: { id: order.id }, select: { status: true, pancakeOrderId: true, pancakeAttention: true } });
+      if (!now || now.pancakeOrderId !== pancakeOrderId || now.status === 'CANCELLED' || now.status === 'RETURNED') return;
+      if (now.pancakeAttention?.includes(reason)) return;
+      // Ô chỉ giữ một lý do: đang chờ việc khác thì không đè, nhưng thu sai tiền vẫn phải tới tay nhân viên qua báo động.
+      await writePancakeAttention(this.prisma, order.id, reason, ATTENTION_TOTAL_MISMATCH, true);
+      this.logger.warn(`Đơn ${order.code} cần xử lý (Pancake): ${reason}`);
+      await this.alerts?.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
+    } catch (err) {
+      this.logger.error(`Đơn ${order.code}: không so được tiền với đơn Pancake #${pancakeOrderId}: ${pancakeErrorText(err)}`);
+    }
   }
 
   /**
@@ -845,7 +904,7 @@ export class PancakeOrderService {
     const state = pancakePaymentState(order, onCredit);
     if (!isPancakePrepaid(state)) return;
     if (!this.client.isConfigured()) return;
-    const { payload, amountDue, staffNote } = await this.orderUpdate(order, onCredit);
+    const { payload, amountDue, staffNote, money } = await this.orderUpdate(order, onCredit);
     try {
       await this.putOrder(order.pancakeOrderId, payload);
     } catch (err) {
@@ -866,6 +925,7 @@ export class PancakeOrderService {
     await clearPancakeAttention(this.prisma, order.id, ATTENTION_PAYMENT_PENDING);
     await this.followUpStaffNote(order, staffNote);
     await this.refreshNoteIfWaybillChanged(order);
+    await this.verifyPancakeMoney(order, order.pancakeOrderId, money);
   }
 
   /**
@@ -887,7 +947,7 @@ export class PancakeOrderService {
       return;
     }
     if (!this.client.isConfigured()) return;
-    const { payload, staffNote } = await this.orderUpdate(order, false);
+    const { payload, staffNote, money } = await this.orderUpdate(order, false);
     try {
       await this.putOrder(order.pancakeOrderId, payload);
     } catch (err) {
@@ -906,6 +966,7 @@ export class PancakeOrderService {
     await this.prisma.order.updateMany({ where: { id: order.id, pancakeSyncError: { not: null } }, data: { pancakeSyncError: null } });
     await clearPancakeAttention(this.prisma, order.id, ATTENTION_COD_SWITCH_PENDING);
     await this.followUpStaffNote(order, staffNote);
+    await this.verifyPancakeMoney(order, order.pancakeOrderId, money, { codRule: 'over' });
     this.logger.log(`Đã báo Pancake đơn ${order.code} (#${order.pancakeOrderId}) đổi sang thu COD.`);
   }
 
@@ -953,11 +1014,13 @@ export class PancakeOrderService {
       return;
     }
     let sentStaffNote: string | null;
+    let money: PancakeMoneyExpected;
     try {
       // Không gửi tiền (transfer_money/cod) ở PUT này với mọi loại thanh toán: kho có thể đã chỉnh tay, lần sửa địa chỉ không được ghi đè.
       const update = await this.orderUpdate(order, await this.isOnDealerCredit(order), { money: false });
       await this.putOrder(pancakeOrderId, { ...update.payload, ...update.address });
       sentStaffNote = update.staffNote;
+      money = update.money;
     } catch (err) {
       return fail(err);
     }
@@ -994,6 +1057,10 @@ export class PancakeOrderService {
     await this.prisma.order.updateMany({ where: { id: order.id, pancakeSyncError: { not: null } }, data: { pancakeSyncError: null } });
     // Gỡ phần ATTENTION_CUSTOMER_EDIT_PENDING (lý do đầu), giữ phần kiểm tiền chờ người sửa tay.
     await clearPancakeAttention(this.prisma, order.id, ATTENTION_CUSTOMER_EDIT_PENDING);
+    // PUT này không gửi tiền và kho có thể đã ghi nhận khách chuyển trước một phần: chỉ báo khi COD cao hơn. Đơn trả trước chưa kịp báo sang Pancake
+    // thì job thanh toán lo, nên mốc COD là cả đơn.
+    const codKnown = money.cod !== 0 || order.pancakePaymentSynced;
+    await this.verifyPancakeMoney(order, pancakeOrderId, codKnown ? money : { ...money, cod: money.total }, { read: found, codRule: 'over', dueKnown: codKnown });
     this.logger.log(`Đã sửa địa chỉ/ghi chú đơn Pancake #${pancakeOrderId} (${order.code}) theo lần khách tự sửa.`);
   }
 
@@ -1014,6 +1081,7 @@ export class PancakeOrderService {
       await this.prisma.order.update({ where: { id: order.id }, data: { pancakePaymentSynced: true, pancakeSyncError: null } });
       await clearPancakeAttention(this.prisma, order.id, ATTENTION_PAYMENT_PENDING);
     }
+    await this.verifyPancakeMoney(order, order.pancakeOrderId, update.money, { codRule: 'over' });
     await this.alerts?.resolveKinds(order.id, [GOMDON_ALERT_KIND.WAYBILL_NOTE]);
     this.logger.log(`Đã ghi mã vận đơn Gomdon ${order.gomdonPartnerCode ?? '(chưa có)'} vào đơn Pancake #${order.pancakeOrderId} (${order.code}).`);
   }
@@ -1077,7 +1145,8 @@ export class PancakeOrderService {
       note: body.note,
     };
     const address = { shipping_address: body.shipping_address, bill_full_name: body.bill_full_name, bill_phone_number: body.bill_phone_number };
-    return { payload, amountDue, address, staffNote };
+    const expected: PancakeMoneyExpected = { total: amountDue, shippingFee: body.shipping_fee, cod: body.cod ?? null };
+    return { payload, amountDue, address, staffNote, money: expected };
   }
 
   /**
