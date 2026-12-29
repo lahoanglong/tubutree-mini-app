@@ -352,7 +352,9 @@ function AccountContent() {
 
         <RepurchaseDueCard surface="account" />
 
-        <section aria-label={homeCopy.profile.ordersTitle} className="px-4 pt-3 md:px-0 lg:col-span-full lg:pt-0 xl:col-span-2">
+        <section aria-label={homeCopy.profile.ordersTitle} className="px-4 pt-3 md:px-0 lg:col-span-full lg:pt-0 xl:contents">
+          {/* Từ xl thẻ trạng thái đứng cạnh menu, danh sách đơn xuống hàng riêng rộng hết cột: kẹt trong hai phần ba thì nút lọc rớt hàng. */}
+          <div className="xl:col-span-2">
           <Card padding={12}>
             <div className="mb-2 flex items-center justify-between">
               <Heading variant="title-sm" as="h2" font="ui">
@@ -410,7 +412,8 @@ function AccountContent() {
               </div>
             )}
           </Card>
-          <div data-testid="account-orders-section" className="max-md:hidden">
+          </div>
+          <div data-testid="account-orders-section" className="max-md:hidden xl:col-span-full">
             <OrdersSection />
           </div>
         </section>

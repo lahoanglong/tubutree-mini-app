@@ -429,6 +429,13 @@ describe('/uu-dai — tab Săn mã', () => {
     expect(h.style.fontFamily).not.toContain('--font-display');
   });
 
+  it('thẻ mời của khách cùng kiểu thẻ viền với Vườn Xanh và Mua chung', async () => {
+    state.phase = 'guest';
+    const c = await mount();
+    const card = region(c, 'Điểm Xanh và điểm danh')!.firstElementChild as HTMLElement;
+    expect(card.style.border).toBe('1px solid var(--color-border-subtle)');
+  });
+
   it('?codes=all (lối tắt Mã giảm giá, link cũ /ma-giam-gia): Nhận mã mở sẵn cả kho với chip lọc và "Thu gọn", cuộn tới khối', async () => {
     state.collectable = Array.from({ length: 5 }, (_, i) => ({ ...OPEN_CODE, code: `NHAN-${i}` }));
     const c = await mount('tab=deals&codes=all');

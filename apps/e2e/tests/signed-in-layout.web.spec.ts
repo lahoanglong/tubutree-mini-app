@@ -51,3 +51,16 @@ for (const width of [1024, 1440]) {
     expect(cut).toEqual([]);
   });
 }
+
+test('Tài khoản 1280: nút lọc đơn một hàng, danh sách đơn rộng hết cột nội dung', async ({ page, api }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  SETUPS['/profile']?.(api);
+  await page.goto('/tai-khoan');
+  const group = page.getByRole('group', { name: 'Lọc đơn hàng theo trạng thái' });
+  await expect(group.getByRole('button')).toHaveCount(6, { timeout: 60_000 });
+  const rows = await group.evaluate((el) => new Set(Array.from(el.querySelectorAll('button'), (b) => b.offsetTop)).size);
+  expect(rows).toBe(1);
+  const list = (await page.getByTestId('account-orders-section').boundingBox())!;
+  const menu = (await page.locator('main ul.divide-y').boundingBox())!;
+  expect(list.x + list.width).toBeGreaterThanOrEqual(menu.x + menu.width - 1);
+});

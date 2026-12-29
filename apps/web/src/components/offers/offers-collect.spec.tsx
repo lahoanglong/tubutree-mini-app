@@ -125,6 +125,13 @@ describe('OffersCollect (web) — khối Nhận mã ở trang Ưu đãi', () => 
     expect(c.querySelector('button[aria-label="Tất cả (3) Mã giảm giá"]')!.textContent).toContain('Tất cả (3)');
   });
 
+  it('kho mã mở sẵn mà chưa có mã nào: có lối "Xem sản phẩm" như Mini App', async () => {
+    const c = await mount([], false, true);
+    expect(c.textContent).toContain('Hôm nay chưa có mã mới');
+    click(buttons(c, 'Xem sản phẩm')[0]!);
+    expect(mocks.push).toHaveBeenCalledWith('/san-pham');
+  });
+
   it('khách chưa đăng nhập không gọi phần riêng của khách', async () => {
     collectable = [coupon('A')];
     await mount();
@@ -431,7 +438,7 @@ describe('OffersCollect (web) — kho mã mở tại chỗ (thay trang /ma-giam-
     collectable = [];
     const c = await mount([], false, true);
     expect(section(c).textContent).toContain('Hôm nay chưa có mã mới');
-    expect(section(c).querySelectorAll('button')).toHaveLength(0);
+    expect([...section(c).querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Xem sản phẩm']);
   });
 
   it('gập (không có ?codes=all) thì không cuộn trang', async () => {

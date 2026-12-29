@@ -130,7 +130,7 @@ function OffersContent() {
         />
         {phase === 'loading' && pageSkeleton}
         {phase === 'unavailable' && <SessionUnavailable />}
-        {phase === 'guest' && <GuestLinkCard title={fillCopy('offers.guestPointsTitle')} body={fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
+        {phase === 'guest' && <GuestLinkCard variant="outline" title={fillCopy('offers.guestPointsTitle')} body={fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
         {authed && (
           <div data-testid="offers-points-row">
             <OffersPointsStrip loyalty={loyaltyQ} hideRetry={collectFailed} />

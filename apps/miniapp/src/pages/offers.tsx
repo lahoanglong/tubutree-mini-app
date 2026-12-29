@@ -141,10 +141,10 @@ export default function OffersPage() {
         <OffersCheckInStrip authed={authed} showGuest onOpenGarden={() => go('/game')} />
         <OffersFlash />
         <OffersCollect wallet={couponsQ} openAll={offersCodesOpen(query.get(OFFERS_CODES_PARAM))} onRetryAlso={loyaltyQ.isError ? () => loyaltyQ.refetch() : undefined} onBrowse={() => go('/browse?all=1')} />
-        {phase === 'guest' && <GuestLinkCard title={fillCopy('offers.guestPointsTitle')} body={blocked ?? fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
+        {phase === 'guest' && <GuestLinkCard variant="outline" title={fillCopy('offers.guestPointsTitle')} body={blocked ?? fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
         {authed && (
           <>
-            <GuestLinkCard title={homeCopy.offers.guestTitle} body={homeCopy.offers.guestBody} cta={homeCopy.profile.guestCta} />
+            <GuestLinkCard variant="outline" title={homeCopy.offers.guestTitle} body={homeCopy.offers.guestBody} cta={homeCopy.profile.guestCta} />
             <OffersPointsStrip loyalty={loyaltyQ} hideRetry={collectFailed} />
           </>
         )}

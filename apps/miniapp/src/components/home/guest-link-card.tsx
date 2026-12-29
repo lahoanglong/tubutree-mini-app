@@ -14,7 +14,7 @@ import { isGuestUser } from '../../utils/guest-user';
  * người chưa đăng nhập (pha `guest`) đăng nhập Zalo. Tài khoản thật không thấy thẻ này; đang khôi phục phiên hay mất mạng (`loading`, `unavailable`) cũng không,
  * vì người đó có thể đang có phiên. Trang gọi truyền `body` là lời máy chủ khi tài khoản bị khoá.
  */
-export function GuestLinkCard({ title, body, cta, onLogin }: { title: string; body: string; cta: string; onLogin?: () => Promise<unknown> | void }) {
+export function GuestLinkCard({ title, body, cta, onLogin, variant = 'flat' }: { title: string; body: string; cta: string; onLogin?: () => Promise<unknown> | void; variant?: 'flat' | 'outline' }) {
   const phase = useAuthPhase();
   const user = useAuthStore((s) => s.user);
   const authed = useAuthStore((s) => s.status === 'authenticated');
@@ -43,7 +43,7 @@ export function GuestLinkCard({ title, body, cta, onLogin }: { title: string; bo
   };
   return (
     <section aria-label={title} style={{ padding: '12px 16px 0' }}>
-      <Card variant="flat" padding={16}>
+      <Card variant={variant} padding={16}>
         <Heading variant="title-sm" as="h2" font="ui">
           {title}
         </Heading>

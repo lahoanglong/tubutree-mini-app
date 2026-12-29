@@ -60,4 +60,11 @@ describe('OffersPointsStrip — dải Điểm Xanh gọn ở trang Ưu đãi', (
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
+
+  it('cùng kiểu thẻ với Vườn Xanh và Mua chung: nền mặt thẻ, viền nhạt', () => {
+    render(<OffersPointsStrip loyalty={loaded()} />);
+    const box = screen.getByRole('region', { name: /Điểm Xanh/ }).firstElementChild as HTMLElement;
+    expect(box.style.background).toBe('var(--color-bg-surface)');
+    expect(box.style.border).toBe('1px solid var(--color-border-subtle)');
+  });
 });
