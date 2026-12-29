@@ -18,12 +18,19 @@ export interface BrandOrigin {
    */
   searchKeyword: string;
   province: string;
+  /** Tên tỉnh trước sáp nhập; chỉ ghi ở dòng chữ, nhãn bản đồ giữ tên ngắn để không tràn. */
+  formerProvince?: string;
   ingredient: string;
   story: string;
   /** Một dòng giới thiệu ngắn (khối "Khám phá theo Thương hiệu" ở Trang chủ) khi bản ghi Brand chưa có `tagline`; chỉ nêu nguyên liệu và vùng đất đã có ở `story`. */
   tagline: string;
   /** Vị trí tỉnh xuất xứ trên bản đồ sơ đồ hoá, theo hệ toạ độ gốc `MAP_GEO` (450 x 700) của `brand-map-data.ts`. */
   geo: { x: number; y: number };
+}
+
+/** "Vĩnh Long (Bến Tre cũ)"; tỉnh không đổi tên thì chỉ tên tỉnh. */
+export function originPlace(o: Pick<BrandOrigin, 'province' | 'formerProvince'>): string {
+  return o.formerProvince ? `${o.province} (${o.formerProvince} cũ)` : o.province;
 }
 
 export const BRAND_ORIGINS: BrandOrigin[] = [
@@ -43,7 +50,8 @@ export const BRAND_ORIGINS: BrandOrigin[] = [
     brand: 'BH.Nong',
     catalogBrand: 'BH.Nong',
     searchKeyword: 'BH.NONG',
-    province: 'Đà Nẵng (Quảng Nam cũ)',
+    province: 'Đà Nẵng',
+    formerProvince: 'Quảng Nam',
     ingredient: 'Mật ong rừng & trà thảo mộc',
     story: 'BH.Nong sinh ra từ núi rừng Quảng Nam, mang đến mật ong rừng nguyên chất và các dòng trà thảo mộc thanh nhiệt đậm vị thiên nhiên.',
     tagline: 'Mật ong rừng & trà thảo mộc Quảng Nam',
@@ -98,7 +106,8 @@ export const BRAND_ORIGINS: BrandOrigin[] = [
     brand: 'Cobote',
     catalogBrand: 'Cobote',
     searchKeyword: 'Cobote',
-    province: 'Vĩnh Long (Bến Tre cũ)',
+    province: 'Vĩnh Long',
+    formerProvince: 'Bến Tre',
     ingredient: 'Dầu dừa hữu cơ Bến Tre',
     story: 'Cobote tận dụng vương quốc dừa Bến Tre cho dòng dầu dừa ép lạnh và sản phẩm dưỡng da, dưỡng tóc lành tính cho mẹ và bé.',
     tagline: 'Dầu dừa ép lạnh Bến Tre',
@@ -111,7 +120,8 @@ export const BRAND_ORIGINS: BrandOrigin[] = [
     catalogBrand: 'Sokfarm',
     legacyCatalogBrands: ['Sokfram'],
     searchKeyword: 'Sokfarm',
-    province: 'Vĩnh Long (Trà Vinh cũ)',
+    province: 'Vĩnh Long',
+    formerProvince: 'Trà Vinh',
     ingredient: 'Mật hoa dừa hữu cơ',
     story: 'Sokfarm Trà Vinh tiên phong thu hoạch mật hoa dừa thủ công từ hoa dừa, cô đặc thành mật hoa dừa chỉ số đường huyết thấp, giàu khoáng chất.',
     tagline: 'Mật hoa dừa thủ công Trà Vinh',
@@ -164,7 +174,7 @@ export interface OriginLink {
 export function pdpOriginLink(productBrand: string): OriginLink | null {
   const origin = findBrandOrigin({ slug: '', name: productBrand });
   if (!origin) return null;
-  const label = isOwnName(origin, productBrand) ? origin.province : `${origin.brand} · ${origin.province}`;
+  const label = isOwnName(origin, productBrand) ? originPlace(origin) : `${origin.brand} · ${originPlace(origin)}`;
   return { id: origin.id, label, ariaLabel: `Xem xuất xứ ${label} trên bản đồ` };
 }
 
@@ -179,7 +189,7 @@ export function brandPageOrigin(brand: { slug: string; name: string }): BrandPag
   const origin = findBrandOrigin(brand);
   if (!origin) return null;
   const own = origin.id === brand.slug || isOwnName(origin, brand.name);
-  return { id: origin.id, text: own ? origin.province : `${origin.province} (nhà máy ${origin.brand})` };
+  return { id: origin.id, text: own ? originPlace(origin) : `${originPlace(origin)} (nhà máy ${origin.brand})` };
 }
 
 /**
@@ -258,7 +268,7 @@ export interface ProductOrigin {
  */
 export function productOrigin(p: { brand: string; name: string }): ProductOrigin | null {
   const byBrand = findBrandOrigin({ slug: '', name: p.brand });
-  if (byBrand) return { id: byBrand.id, province: byBrand.province, brand: byBrand.brand, viaFactory: !isOwnName(byBrand, p.brand) };
+  if (byBrand) return { id: byBrand.id, province: originPlace(byBrand), brand: byBrand.brand, viaFactory: !isOwnName(byBrand, p.brand) };
   const key = normalizeBrandKey(p.brand);
   if (key && key !== SHELL_BRAND_KEY) return null;
   const nameKey = normalizeBrandKey(p.name);
@@ -267,7 +277,7 @@ export function productOrigin(p: { brand: string; name: string }): ProductOrigin
   const regions = new Set([...own, ...factories].map((o) => o.id));
   if (regions.size !== 1) return null;
   const origin = own[0] ?? factories[0]!;
-  return { id: origin.id, province: origin.province, brand: origin.brand, viaFactory: own.length === 0 };
+  return { id: origin.id, province: originPlace(origin), brand: origin.brand, viaFactory: own.length === 0 };
 }
 
 /** Đường dẫn danh sách sản phẩm của nhãn hành trình: tìm theo từ khoá trong tên (`?q=`), không lọc `?brand=` vì cột brand của PROD đều là "Tubu Tree". */

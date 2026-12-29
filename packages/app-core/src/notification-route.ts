@@ -152,10 +152,13 @@ export function notificationReorderOrder(templateCode: string, data: Record<stri
   return typeof code === 'string' && code.length > 0 ? code : null;
 }
 
-/** Tin đơn hàng chạm là vào thẳng đơn. Tin huỷ (đọc lý do) và mời đánh giá (hai nút) vẫn mở chi tiết tin. */
+/** Tin tiến trình đơn: mọi điều cần đọc đã có ở trang đơn. Tin khác (huỷ, hết hạn, hoàn tiền, thiếu tiền, mời đánh giá) giữ màn chi tiết vì thân tin hay nút riêng chỉ có ở đó. */
+const DIRECT_ORDER_CODES = new Set(['ORDER_CONFIRMED', 'ORDER_SHIPPING', 'ORDER_DELIVERED']);
+
+/** Tin đơn hàng chạm là vào thẳng đơn; null thì mở chi tiết tin. */
 export function notificationDirectOrder(templateCode: string, data: Record<string, string> | undefined): string | null {
   const code = data?.order_code ?? data?.orderCode;
-  if (!code || !templateCode.startsWith('ORDER') || templateCode.includes('CANCEL') || templateCode === DELIVERED_REVIEW) return null;
+  if (!code || !DIRECT_ORDER_CODES.has(templateCode)) return null;
   return `/order/${enc(code)}`;
 }
 

@@ -22,9 +22,9 @@ export const wasteGuestCopy = {
 
 /**
  * Chữ giới thiệu và ba bước của màn khách chưa đăng nhập, dựng theo cờ công khai để không hứa cách giao mà admin đã tắt.
- * Cờ pickup không nêu ở đây: thu kèm đơn chỉ có khi khách đang mua hàng.
+ * Cờ pickup (gửi kèm đơn đang mua) chỉ nêu cạnh điểm nhận, cùng cách nói với phần hỏi đáp.
  */
-export function wasteIntroCopy(flags: { dropoff: boolean; mailin: boolean }): { intro: string; steps: readonly [string, string, string] } {
+export function wasteIntroCopy(flags: { dropoff: boolean; mailin: boolean; pickup?: boolean }):{ intro: string; steps: readonly [string, string, string] } {
   const tail = 'Điểm Xanh dùng để đổi quà và mã giảm giá.';
   const first = 'Chọn món và số lượng bạn có';
   const last = 'Tubu đếm xong là cộng Điểm Xanh cho bạn';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdpOriginLink } from './brand-origins';
+import { BRAND_ORIGINS, pdpOriginLink } from './brand-origins';
 import { ctvRateLine } from './commerce/affiliate-share';
 import { subscriptionTermsLine } from './commerce/subscription-terms';
 import { notificationDirectOrder } from './notification-route';
@@ -18,6 +18,22 @@ describe('góp ý người thử 29/12', () => {
       caption: 'Thay cho chai 500ml, 3,8L',
       thumbnail: 'can.png',
     });
+  });
+
+  it('hàng gọn Refill: hai chai cùng cỡ chỉ nói cỡ một lần, tên gói đã ghi lượng thì không nối thêm', () => {
+    const pack = { ...refill, name: 'Refill Nước rửa chén Fuwa3e 10 lít' };
+    const [row] = refillLandingRows({ enabled: true, pairs: [{ bottle: bottle('a', '500ml', 68_000), refill: pack, savingPct: 34 }, { bottle: bottle('b', '500ml', 70_000), refill: pack, savingPct: 30 }] });
+    expect(refillLandingCompactLine(row!)).toMatchObject({ title: 'Refill Nước rửa chén Fuwa3e 10 lít', caption: 'Thay cho chai 500ml' });
+  });
+
+  it('thông báo đơn: tin hết hạn thanh toán, hoàn hàng, thiếu tiền vẫn mở chi tiết để đọc nội dung', () => {
+    for (const code of ['ORDER_PAYMENT_EXPIRED', 'ORDER_RETURNING', 'ORDER_UNDERPAID']) {
+      expect(notificationDirectOrder(code, { order_code: 'TB1' }), code).toBeNull();
+    }
+  });
+
+  it('bản đồ thương hiệu ghi tên tỉnh ngắn để nhãn không tràn', () => {
+    expect(BRAND_ORIGINS.filter((o) => ['bhnong', 'cobote', 'sokfram'].includes(o.id)).map((o) => o.province)).toEqual(['Đà Nẵng', 'Vĩnh Long', 'Vĩnh Long']);
   });
 
   it('đặt định kỳ: chu kỳ và cách dừng nói trước khi đăng nhập', () => {

@@ -116,8 +116,6 @@ export interface RefillLandingRow {
   view: PdpRefillOfferView;
   /** Ảnh của gói Refill; hàng gọn dùng ảnh này để khách không tưởng mình mua chai nhỏ. */
   packThumbnail?: string;
-  /** Dung tích gói, chỉ có khi tên gói chưa ghi. */
-  packSize?: string;
 }
 
 type PairRow = Omit<RefillLandingRow, 'bottles'>;
@@ -146,7 +144,6 @@ function savingPairRows(dto: RefillLandingDTO | null | undefined): PairRow[] {
       thumbnail: pair.bottle.thumbnail ?? null,
       view,
       ...(pack.thumbnail ? { packThumbnail: pack.thumbnail } : {}),
-      ...(pack.sizeLabel && !pack.name.includes(pack.sizeLabel) ? { packSize: pack.sizeLabel } : {}),
     });
   }
   return rows;
@@ -183,7 +180,7 @@ export function refillLandingCompactLine(row: RefillLandingRow): { title: string
   const sized = sizes.length === row.bottles.length;
   const { comparison, name } = row.view;
   return {
-    title: row.packSize ? `${name} ${row.packSize}` : name,
+    title: name,
     saving: comparison
       ? refillLandingCopy('saveVsBottle', {
           amount: vnd(comparison.savedVnd),
@@ -191,7 +188,7 @@ export function refillLandingCompactLine(row: RefillLandingRow): { title: string
           bottle: row.bottle.sizeLabel ? refillLandingCopy('bottleOfSize', { sizes: row.bottle.sizeLabel }) : row.bottle.name,
         })
       : null,
-    caption: sized ? refillLandingCopy('forBottle', { name: refillLandingCopy('bottleOfSize', { sizes: sizes.join(', ') }) }) : refillLandingBottleCaption(row),
+    caption: sized ? refillLandingCopy('forBottle', { name: refillLandingCopy('bottleOfSize', { sizes: [...new Set(sizes)].join(', ') }) }) : refillLandingBottleCaption(row),
     thumbnail: row.packThumbnail ?? row.thumbnail,
   };
 }

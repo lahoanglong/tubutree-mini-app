@@ -323,6 +323,8 @@ export interface PublicConfig {
   subscribePrograms?: SubscribePrograms;
   /** Hệ số khi CTV nhận hoa hồng về Ví Tubu (×1.5). */
   affiliateWalletMultiplier: number;
+  /** Mức hoa hồng cộng tác viên mặc định (% nguyên); thiếu khi API cũ → không nêu số. */
+  affiliateDefaultRatePct?: number;
   /** Thuế TNCN khấu trừ khi chuyển hoa hồng vào Ví: `pct` (phân số) áp cho tổng hoa hồng chuyển trong tháng VN khi tổng từ `threshold`; thiếu khi API cũ. */
   affiliatePitWithhold?: { pct: number; threshold: number };
   /** Số ngày giữ trước khi hoàn tiền sàn ngoài về Ví. */

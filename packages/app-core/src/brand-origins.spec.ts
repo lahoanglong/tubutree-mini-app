@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BRAND_ORIGINS,
+  originPlace,
   brandBrowseTarget,
   brandOriginOf,
   brandPageOrigin,
@@ -225,8 +226,8 @@ describe('pdpOriginLink — chip xuất xứ trên trang chi tiết sản phẩm
     expect(pdpOriginLink('PƠ LANG')?.label).toBe('Đắk Lắk');
     for (const o of BRAND_ORIGINS) {
       const link = pdpOriginLink(o.catalogBrand);
-      expect(link, o.id).toMatchObject({ id: o.id, label: o.province });
-      expect(link!.ariaLabel).toContain(o.province);
+      expect(link, o.id).toMatchObject({ id: o.id, label: originPlace(o) });
+      expect(link!.ariaLabel).toContain(originPlace(o));
     }
   });
 

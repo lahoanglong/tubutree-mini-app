@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_TERMS } from '../shop-copy';
-import { BRAND_ORIGINS, productOrigin } from '../brand-origins';
+import { BRAND_ORIGINS, originPlace, productOrigin } from '../brand-origins';
 import { claimsIn } from './copy-claims-guard';
 import {
   PDP_GUIDE_LINE_CHARS,
@@ -18,7 +18,7 @@ const SHELL = 'Tubu Tree';
 
 describe('productOrigin', () => {
   it('theo nhãn của sản phẩm trước (như chip xuất xứ); Pineboo mượn vùng nhà máy Fuwa3e', () => {
-    expect(productOrigin({ brand: 'Sokfram', name: 'Bánh tráng' })).toEqual({ id: 'sokfram', province: 'Trà Vinh', brand: 'Sokfarm', viaFactory: false });
+    expect(productOrigin({ brand: 'Sokfram', name: 'Bánh tráng' })).toEqual({ id: 'sokfram', province: 'Vĩnh Long (Trà Vinh cũ)', brand: 'Sokfarm', viaFactory: false });
     expect(productOrigin({ brand: 'Pineboo', name: 'Xịt tràm cho bé' })).toEqual({ id: 'fuwa3e', province: 'Thanh Hóa', brand: 'Fuwa3e', viaFactory: true });
   });
 
@@ -42,7 +42,7 @@ describe('productOrigin', () => {
       const o = productOrigin({ brand: SHELL, name: row.name });
       if (!o) continue;
       found += 1;
-      expect(BRAND_ORIGINS.some((b) => b.id === o.id && b.province === o.province), row.name).toBe(true);
+      expect(BRAND_ORIGINS.some((b) => b.id === o.id && originPlace(b) === o.province), row.name).toBe(true);
     }
     expect(found).toBeGreaterThanOrEqual(96);
   });
@@ -149,7 +149,7 @@ describe('pdpOriginView', () => {
 
 describe('PDP_ORIGIN_COPY', () => {
   // Giá trị dài nhất của bảng nhãn: dòng Đến từ và câu đọc vẫn trong ngân sách.
-  const longestProvince = BRAND_ORIGINS.map((o) => o.province).sort((a, b) => b.length - a.length)[0]!;
+  const longestProvince = BRAND_ORIGINS.map(originPlace).sort((a, b) => b.length - a.length)[0]!;
   const longestBrand = BRAND_ORIGINS.map((o) => o.brand).sort((a, b) => b.length - a.length)[0]!;
   it('không thuật ngữ cấm, không tuyên bố, không vượt ngân sách', () => {
     for (const key of Object.keys(PDP_ORIGIN_COPY) as PdpOriginCopyKey[]) {

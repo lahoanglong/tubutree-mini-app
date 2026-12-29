@@ -35,7 +35,7 @@ describe('một kiểu dòng món (web)', () => {
 
   it('thẻ Refill có ảnh: tên chiếm hết bề ngang, nút cùng hàng giá', () => {
     const offer = { slug: 'tui', productId: 'r', variationId: 'v', name: 'Túi Refill', price: 200000, title: 'Chọn túi', meta: '200.000đ', addAria: '+ Thêm Túi', comparison: null };
-    const c = mount(<PdpRefillOffer view={offer} surface="landing" busy={false} onAdd={() => {}} thumbnail="chai.jpg" compactLine={{ bottle: 'Thay cho Nước rửa chén', price: '200.000đ' }} />).container;
+    const c = mount(<PdpRefillOffer view={offer} surface="landing" busy={false} onAdd={() => {}} thumbnail="chai.jpg" compactLine={{ title: 'Refill Nước rửa chén', saving: null, bottle: 'Thay cho Nước rửa chén', price: '200.000đ' }} />).container;
     expect(c.querySelector('img')).not.toBeNull();
     const foot = c.querySelector('.tubu-refill-offer-foot')!;
     expect(foot.querySelector('[data-testid="pdp-refill-add"]')).not.toBeNull();

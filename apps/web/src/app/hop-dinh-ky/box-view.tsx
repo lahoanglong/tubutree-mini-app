@@ -289,7 +289,6 @@ export default function BoxView() {
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: authed && enabled });
 
   if (!initialized || status === 'loading') return <AuthLoading />;
-  if (!authed) return <LoginRequired message={BOX_COPY.login} returnTo="/hop-dinh-ky" />;
   if (!cfg.isLoaded) return <AuthLoading />;
   if (!enabled) {
     return (
@@ -301,6 +300,7 @@ export default function BoxView() {
       </div>
     );
   }
+  if (!authed) return <LoginRequired message={BOX_COPY.login} returnTo="/hop-dinh-ky" />;
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['subscription-boxes'] });

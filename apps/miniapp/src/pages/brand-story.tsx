@@ -8,7 +8,7 @@ import { api } from '../services/api';
 import type { PageResponse, ProductCard } from '../services/shop-api';
 import { formatVnd } from '../utils/format';
 import { haptic } from '../utils/haptic';
-import { BRAND_ORIGINS, brandBrowseTarget, type BrandOrigin } from '../utils/brand-origins';
+import { BRAND_ORIGINS, brandBrowseTarget, originPlace, type BrandOrigin } from '../utils/brand-origins';
 import { vi } from '../i18n/vi';
 import { PageHeader } from '../components/ui/page-header';
 import { BottomSheet } from '../components/ui/bottom-sheet';
@@ -163,7 +163,7 @@ export default function BrandStoryPage() {
                 <span className="brandcard-name">{loc.brand}</span>
                 <span className="brandcard-sub">
                   <MapPin aria-hidden="true" />
-                  <span>{loc.province}</span>
+                  <span>{originPlace(loc)}</span>
                 </span>
                 <span className="brandcard-sub" data-plain="">
                   {loc.ingredient}
@@ -181,7 +181,7 @@ export default function BrandStoryPage() {
               <BrandBadge id={selected.id} large />
               <Text variant="body-sm" tone="secondary" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-stack-xs)', minWidth: 0 }}>
                 <MapPin aria-hidden="true" width={14} height={14} style={{ flex: '0 0 auto' }} />
-                {selected.province} · {selected.ingredient}
+                {originPlace(selected)} · {selected.ingredient}
               </Text>
             </div>
             <Text as="p" style={{ lineHeight: 1.6, marginTop: 'var(--space-inset-page)' }}>
