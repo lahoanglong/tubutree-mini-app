@@ -2,6 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, publicConfig, type MockApi } from './support/mock-api';
 import { serverGuestCheckoutReady, setServerGuestCheckout } from './support/guest-checkout-flag';
 import { assertProductOnCi, singleVariationProduct } from './support/pdp-product';
+import { asRealBrowser } from './support/real-browser';
 
 /**
  * R69: Meta Pixel gửi đúng ViewContent (trang sản phẩm), AddToCart (Thêm vào giỏ), InitiateCheckout (vào thanh toán, đủ báo giá), Purchase (đặt xong).
@@ -114,6 +115,7 @@ const names = (calls: TrackCall[]) => calls.map((c) => c.name).filter((n) => n !
 test.describe('Meta Pixel: ViewContent / AddToCart / InitiateCheckout / Purchase (R69)', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'Web Admin', 'Chỉ khách');
+    await asRealBrowser(page);
     await page.setViewportSize(testInfo.project.name === 'Web Customer Mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 });
   });
   test.afterEach(async ({ request }) => {
