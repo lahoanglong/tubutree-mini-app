@@ -30,7 +30,7 @@ test('khoá Server Actions cố định, không thì mỗi máy một khoá và 
 test('đổi cấu hình dựng (Tailwind preset, PostCSS) thì không lấy lại cache cũ, kể cả theo restore-keys', () => {
   const s = step('Cache bản dịch web');
   const restore = s.match(/restore-keys: (.+)/)[1];
-  for (const file of ['packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json']) {
+  for (const file of ['packages/typescript-config/*.json', 'tsconfig.base.json', 'packages/design-tokens/src/**','apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json']) {
     assert.ok(restore.includes(`'${file}'`), `restore-keys thiếu ${file}`);
   }
 });
@@ -38,7 +38,8 @@ test('đổi cấu hình dựng (Tailwind preset, PostCSS) thì không lấy l�
 test('chỉ một mảnh lưu bản dịch web, repo đã quá hạn mức cache', () => {
   const s = step('Lưu bản dịch web');
   assert.match(s, /uses: actions\/cache\/save@v4/);
-  assert.match(s, /matrix\.name == 'web 1\/7'/);
+  // Không ghim số mảnh: đổi số mảnh mà ghim thì không mảnh nào lưu, CI vẫn xanh.
+  assert.match(s, /startsWith\(matrix\.name, 'web 1\/'\)/);
   assert.ok(at('- name: Lưu bản dịch web') > at('- name: Run Playwright tests'));
 });
 

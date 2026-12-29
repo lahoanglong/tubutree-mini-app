@@ -148,8 +148,8 @@ jobs:
         path: |
           apps/web/.next/cache/webpack
           apps/web/.next/cache/swc
-        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json') }}-${{ hashFiles('apps/web/src/**', 'packages/*/src/**') }}
-        restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json') }}-
+        key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('packages/typescript-config/*.json', 'tsconfig.base.json', 'packages/design-tokens/src/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json') }}-${{ hashFiles('apps/web/src/**', 'packages/*/src/**') }}
+        restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('packages/typescript-config/*.json', 'tsconfig.base.json', 'packages/design-tokens/src/**','apps/web/*.ts', 'apps/web/*.mjs', 'apps/web/*.cjs', 'apps/web/*.json') }}-
 
     # 9. Chạy Playwright — webServer trong playwright.config.ts TỰ start API/web/miniapp rồi chờ health.
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
@@ -177,7 +177,7 @@ jobs:
 
     # Mọi mảnh dựng cùng một bản web nên một mảnh lưu là đủ.
     - name: Lưu bản dịch web
-      if: matrix.name == 'web 1/7' && steps.web_cache.outputs.cache-hit != 'true'
+      if: startsWith(matrix.name, 'web 1/') && steps.web_cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
         path: |
