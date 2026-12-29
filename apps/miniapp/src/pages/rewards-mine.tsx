@@ -5,7 +5,7 @@ import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, openingHoursText,
 import { redemptionVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchWheelGifts, setWheelGiftInCart, type WheelGift } from '@tubutree/app-core/api/event-wheel';
 import { GiftBag } from '../components/event-wheel/gift-bag';
@@ -121,6 +121,9 @@ function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
   return <GiftBag gifts={gifts} onTake={(g) => void take(g)} />;
 }
 
+/** Chờ túi quà tối đa chừng này rồi hiện mã đổi quà trước. */
+const BAG_WAIT_MS = 3000;
+
 function RewardsMineBody() {
   const goSmart = useSmartNavigate();
   const q = useQuery({ queryKey: WASTE_QUERY_KEYS.rewardsMine, queryFn: getMyRedemptions });
@@ -129,27 +132,48 @@ function RewardsMineBody() {
   const location = useLocation();
   const newCode = new URLSearchParams(location.search).get(NEW_COUPON_PARAM);
 
+  const [overdue, setOverdue] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setOverdue(true), BAG_WAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
+  // Hỏi lại khi chưa có dữ liệu thì React Query xoá lỗi cũ: giữ lại để khối lỗi không biến mất rồi hiện lại.
+  const lastBagError = useRef<unknown>(null);
+  if (bag.error) lastBagError.current = bag.error;
+  else if (bag.data) lastBagError.current = null;
+  const bagError = bag.error ?? lastBagError.current;
+  const asking = bag.isFetching && !bag.isFetchedAfterMount;
+  // Chốt ở lần vẽ danh sách đầu tiên: quà về sau nằm dưới danh sách, không đẩy nút khách đang định bấm.
+  const bagOnTop = useRef<boolean | null>(null);
+
   if (q.isError) return <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />;
   const loading = <div style={{ padding: 16 }}><Skeleton height={120} /></div>;
-  // Túi quà đứng trên danh sách: chờ nó trả lời (hoặc lỗi) để không đẩy nút khách đang định bấm. Mất mạng (lượt hỏi tạm dừng) thì không chờ.
-  if (!q.data || (bag.isFetching && !bag.isFetchedAfterMount)) return loading;
+  if (!q.data || (asking && !overdue)) return loading;
   const gifts = bag.data?.gifts ?? [];
   // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
   if (q.data.length === 0 && gifts.length === 0) {
-    if (bag.isError) return <ErrorState message={getLoadErrorMessage(bag.error)} onRetry={() => bag.refetch()} />;
-    if (!bag.data) return loading;
+    if (bagError) return <ErrorState message={getLoadErrorMessage(bagError)} onRetry={() => bag.refetch()} />;
+    if (!bag.data || asking) return loading;
     return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => goSmart(offersTabHref('/offers', 'rewards'))} />;
   }
 
+  bagOnTop.current ??= bag.isFetchedAfterMount && gifts.length > 0;
+  const bagBlock =
+    gifts.length > 0 ? (
+      <WheelGifts gifts={gifts} />
+    ) : bagError ? (
+      <ErrorState variant="inline" message={getLoadErrorMessage(bagError)} onRetry={() => bag.refetch()} />
+    ) : null;
+
   return (
     <div style={{ paddingBottom: 48 }}>
-      {gifts.length > 0 && <WheelGifts gifts={gifts} />}
-      {bag.isError && gifts.length === 0 && <ErrorState variant="inline" message={getLoadErrorMessage(bag.error)} onRetry={() => bag.refetch()} />}
+      {bagOnTop.current && bagBlock}
       <div style={{ ...COLUMN, padding: 16, gap: 12 }}>
         {sortRedemptions(q.data, newCode).map((r) => (
           <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} />
         ))}
       </div>
+      {!bagOnTop.current && bagBlock}
     </div>
   );
 }
