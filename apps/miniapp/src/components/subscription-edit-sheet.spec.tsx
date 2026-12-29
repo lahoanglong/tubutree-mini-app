@@ -203,7 +203,7 @@ describe('SubscriptionEditSheet: khoá khi đang lưu và báo lỗi lưu (W61A)
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
   }
 
-  it('đang lưu: nút lưu báo bận; số lượng, chu kỳ, cách trả, địa chỉ đều khoá và bấm không đổi lựa chọn', async () => {
+  it('đang lưu: nút lưu báo bận; số lượng, chu kỳ, địa chỉ đều khoá và bấm không đổi lựa chọn', async () => {
     mocks.updateSubscription.mockReturnValue(new Promise(() => {}));
     await startSave();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toHaveAttribute('aria-busy', 'true'));
@@ -212,19 +212,17 @@ describe('SubscriptionEditSheet: khoá khi đang lưu và báo lỗi lưu (W61A)
     expect(chips).toHaveLength(4);
     chips.forEach((c) => expect(c).toBeDisabled());
     const radios = screen.getAllByRole('radio');
-    expect(radios).toHaveLength(5);
+    expect(radios).toHaveLength(ADDRS.length);
     radios.forEach((r) => expect(r).toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByRole('button', { name: 'Tăng số lượng' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Giảm số lượng' })).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(within(group()).getByRole('button', { name: '6 tuần' }));
     fireEvent.click(screen.getByRole('radio', { name: /9 Hai Bà Trưng/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Chuyển khoản ngân hàng/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Tăng số lượng' }));
     expect(within(group()).getByRole('button', { name: '4 tuần' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group()).getByRole('button', { name: '6 tuần' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('radio', { name: /9 Hai Bà Trưng/ })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('radio', { name: /Chuyển khoản ngân hàng/ })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 
@@ -273,7 +271,31 @@ describe('SubscriptionEditSheet: khoá khi đang lưu và báo lỗi lưu (W61A)
   });
 });
 
-describe('SubscriptionEditSheet: số đều (tabular-nums) cho ngày giao kế tiếp, số dư Ví và số điện thoại (W61A)', () => {
+// Mini App nộp Zalo chỉ nhận COD: tấm Sửa không được là chỗ chọn Ví hay chuyển khoản; đổi cách trả làm trên website.
+describe('SubscriptionEditSheet: cách trả chỉ để xem', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getAddresses.mockResolvedValue(ADDRS);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 50000 });
+    mocks.updateSubscription.mockResolvedValue({ ...SUB, quantity: 3 });
+  });
+  const LABELS = { COD: 'Thanh toán khi nhận hàng (COD)', WALLET: 'Ví Tubu', BANK_TRANSFER: 'Chuyển khoản ngân hàng' } as const;
+
+  it.each(Object.keys(LABELS) as (keyof typeof LABELS)[])('gói %s: hiện đúng một cách đang dùng, không có ô chọn, không tải số dư Ví; Lưu không gửi cách trả', async (method) => {
+    renderSheet({ ...SUB, paymentMethod: method } as unknown as typeof SUB);
+    await screen.findByRole('radio', { name: /9 Hai Bà Trưng/ });
+    expect(screen.getByText('Thanh toán mỗi kỳ')).toBeInTheDocument();
+    expect(Object.values(LABELS).filter((label) => screen.queryByText(new RegExp(`^${label.replace(/[()]/g, '\\$&')}`)))).toEqual([LABELS[method]]);
+    expect(screen.queryByRole('radiogroup', { name: 'Thanh toán mỗi kỳ' })).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(ADDRS.length);
+    expect(mocks.getWallet).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng số lượng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(mocks.updateSubscription).toHaveBeenCalledWith('s1', { quantity: 3 }));
+  });
+});
+
+describe('SubscriptionEditSheet: số đều (tabular-nums) cho ngày giao kế tiếp và số điện thoại (W61A)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-20T05:00:00.000Z') });
@@ -282,11 +304,10 @@ describe('SubscriptionEditSheet: số đều (tabular-nums) cho ngày giao kế 
   });
   afterEach(() => vi.useRealTimers());
 
-  it('dòng ngày giao kế tiếp, nhãn Ví Tubu kèm số dư và tiêu đề địa chỉ đều dùng số đều', async () => {
+  it('dòng ngày giao kế tiếp và tiêu đề địa chỉ đều dùng số đều', async () => {
     renderSheet();
     fireEvent.click(await screen.findByRole('button', { name: '6 tuần' }));
     expect(screen.getByText('Lần giao kế tiếp: 21/11/2026').style.fontVariantNumeric).toBe('tabular-nums');
-    expect((await screen.findByText('Ví Tubu (120.000đ)')).style.fontVariantNumeric).toBe('tabular-nums');
     const titles = await screen.findAllByText('Lan · 0900000000');
     expect(titles).toHaveLength(2);
     titles.forEach((t) => expect(t.style.fontVariantNumeric).toBe('tabular-nums'));
@@ -511,7 +532,7 @@ describe('SubscriptionEditSheet: Lưu bị từ chối vì gói đã đổi thì
   });
 });
 
-// W114A: sheet sửa gói có ô chọn (số lượng, chu kỳ, cách trả, địa chỉ) nên chỉ báo đóng (onClose) khi gói không còn hoặc vừa đổi (404, 409 không mã), SAU khi danh sách gói + địa chỉ mới về (nút Lưu báo bận tới lúc đó); 400/422 và 409 trùng gói (SUBSCRIPTION_DUPLICATE) là lỗi ở lựa chọn, giữ sheet để khách đổi địa chỉ. Mất mạng, quá hạn, 5xx, 401: sheet ở lại, nhả khoá ngay.
+// W114A: sheet sửa gói có ô chọn (số lượng, chu kỳ, địa chỉ) nên chỉ báo đóng (onClose) khi gói không còn hoặc vừa đổi (404, 409 không mã), SAU khi danh sách gói + địa chỉ mới về (nút Lưu báo bận tới lúc đó); 400/422 và 409 trùng gói (SUBSCRIPTION_DUPLICATE) là lỗi ở lựa chọn, giữ sheet để khách đổi địa chỉ. Mất mạng, quá hạn, 5xx, 401: sheet ở lại, nhả khoá ngay.
 describe('SubscriptionEditSheet: đóng khi gói không còn hoặc vừa đổi, sau khi dữ liệu mới về (W114A)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -744,7 +765,8 @@ describe('SubscriptionEditSheet: bám gói mới về, lựa chọn khách đã 
     await waitFor(() => expect(weeksChip('8 tuần')).toHaveAttribute('aria-pressed', 'true'));
     expect(weeksChip('4 tuần')).toHaveAttribute('aria-pressed', 'false');
     expect(addressRadio(/9 Hai Bà Trưng/)).toHaveAttribute('aria-checked', 'true');
-    expect(addressRadio(/Chuyển khoản ngân hàng/)).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Chuyển khoản ngân hàng')).toBeInTheDocument();
+    expect(screen.queryByText('Thanh toán khi nhận hàng (COD)')).toBeNull();
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 

@@ -41,6 +41,7 @@ import { ConfirmSheet } from './ui/confirm-sheet';
 import { EmptyState, ErrorState } from './ui/empty-state';
 import { LineItemSkeleton } from './ui/skeleton';
 import { Text } from './ui/text';
+import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { SubscriptionEditSheet } from './subscription-edit-sheet';
 import { addressText, deliveryDayText, slotText } from './subscription-options';
@@ -54,7 +55,7 @@ const STATUS_TONE: Record<SubStatus, BadgeTone> = { ACTIVE: 'success', PAUSED: '
 
 /**
  * Nội dung "Đặt định kỳ" — nhúng làm tab "Định kỳ" của trang Đơn hàng (spec 4a.2): tạm dừng/tiếp tục,
- * sửa số lượng/chu kỳ/ngày giao kỳ tới/địa chỉ/cách trả (C-015), bỏ qua kỳ này và "Đặt kỳ này ngay" ngay trên thẻ gói đang chạy,
+ * sửa số lượng/chu kỳ/ngày giao kỳ tới/địa chỉ (C-015), bỏ qua kỳ này và "Đặt kỳ này ngay" ngay trên thẻ gói đang chạy,
  * viên bậc giảm kế tiếp, huỷ qua sheet giữ chân (tạm dừng / bỏ qua kỳ / vẫn huỷ). Cùng web `components/orders/subscriptions-panel.tsx`.
  */
 export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean } = {}) {
@@ -158,7 +159,8 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   const runNowSub = subs.find((s) => s.id === runNowTarget) ?? null;
   const pending = statusMut.isPending ? statusMut.variables?.status : undefined;
   const sheetBusy = statusMut.isPending || skipMut.isPending || runNowMut.isPending;
-  const tierText = nextTierText(tubuSubs);
+  const introShown = SUBSCRIPTIONS_IN_MINIAPP && showIntro && introPct != null;
+  const tierText = SUBSCRIPTIONS_IN_MINIAPP ? nextTierText(tubuSubs) : null;
   const changeFromSheet = (status: SubStatus) => {
     if (!cancelTarget) return;
     exclusive(() => statusMut.mutate({ id: cancelTarget, status }));
@@ -167,13 +169,13 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   return (
     <div style={{ padding: '4px 16px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        {showIntro && introPct != null && (
+        {introShown && (
           <Text variant="body-sm" tone="secondary" as="p" numeric>
             {viSubscriptions.intro(introPct)}
           </Text>
         )}
         {tubuSubs[0] && tubuSubs[0].effectiveDiscountPct > 0 && (
-          <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: showIntro && introPct != null ? 4 : 0 }}>
+          <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: introShown ? 4 : 0 }}>
             {viSubscriptions.discountLine(Math.round(tubuSubs[0].effectiveDiscountPct * 100))}
           </Text>
         )}
@@ -340,6 +342,8 @@ function SubscriptionCard({
   const stage = programStageText(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
   const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason, s.program);
+  // Cờ tắt thì thẻ không có nút "Tiếp tục" (gói chạy lại sẽ tự tạo đơn không qua Checkout SDK), nên bỏ cả gợi ý bảo bấm nút đó.
+  const hint = SUBSCRIPTIONS_IN_MINIAPP || !pause?.hint.includes(viSubscriptions.resume) ? pause?.hint : undefined;
   // Gói chương trình: mỗi đơn kỳ tính phí giao của gian hàng, nên thẻ nói cả phí; API cũ chưa trả phí thì chỉ tiền hàng như trước.
   const programCost =
     typeof s.cycleShippingFee === 'number'
@@ -404,9 +408,9 @@ function SubscriptionCard({
               : viSubscriptions.nextRun(formatDate(s.nextRunAt))
             : viSubscriptions.scheduling}
       </Text>
-      {pause?.hint && (
+      {hint && (
         <Text variant="caption" tone="tertiary" as="div">
-          {pause.hint}
+          {hint}
         </Text>
       )}
       {canActOnCycle(s) && (
@@ -415,9 +419,11 @@ function SubscriptionCard({
           <Button variant="ghost" loading={skipping} disabled={(busy || refreshing) && !skipping} onPress={onSkip}>
             {selfServeCopy('skip')}
           </Button>
-          <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
-            {selfServeCopy('runNow')}
-          </Button>
+          {SUBSCRIPTIONS_IN_MINIAPP && (
+            <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
+              {selfServeCopy('runNow')}
+            </Button>
+          )}
           <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onReschedule}>
             {viSubscriptions.reschedule}
           </Button>
@@ -427,9 +433,11 @@ function SubscriptionCard({
         <Button variant="secondary" disabled={busy || refreshing} onPress={onEdit} style={{ flex: '1 1 auto', minWidth: 'max-content' }}>
           {viSubscriptions.edit}
         </Button>
-        <Button variant="secondary" loading={toggling} disabled={busy && !toggling} onPress={onToggle} style={{ flex: '1 1 auto', minWidth: 'max-content' }}>
-          {s.status === 'ACTIVE' ? viSubscriptions.pause : viSubscriptions.resume}
-        </Button>
+        {(s.status === 'ACTIVE' || SUBSCRIPTIONS_IN_MINIAPP) && (
+          <Button variant="secondary" loading={toggling} disabled={busy && !toggling} onPress={onToggle} style={{ flex: '1 1 auto', minWidth: 'max-content' }}>
+            {s.status === 'ACTIVE' ? viSubscriptions.pause : viSubscriptions.resume}
+          </Button>
+        )}
         <Button variant="ghost" disabled={busy} onPress={onCancel} style={{ flex: '1 1 auto', minWidth: 'max-content', color: 'var(--color-text-danger)' }}>
           {viSubscriptions.cancel}
         </Button>

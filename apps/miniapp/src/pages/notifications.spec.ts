@@ -175,6 +175,14 @@ describe('notificationAction — nút theo loại tin, không dò nội dung (C-
     expect(notificationAction('SUBSCRIPTION_PAUSED', undefined, { hasSubscription: true })).toEqual({ kind: 'link', label: 'Xem gói', to: '/orders?tab=subscriptions' });
   });
 
+  it('tin mang route tới trang Mua xoay vòng đã ẩn: không có nút; route khác giữ nguyên', () => {
+    flags.subscriptions = false;
+    for (const route of ['/subscriptions', '/subscriptions?utm_source=zns', '/browse?filter=subscription']) {
+      expect(notificationAction('PROMO_MOI', { route }), route).toBeNull();
+    }
+    expect(notificationAction('PROMO_MOI', { route: '/browse?category=giat' })).toMatchObject({ to: '/browse?category=giat' });
+  });
+
   it('bật lại định kỳ ở Mini App: tin SUBSCRIPTION_* luôn có nút Xem gói', () => {
     flags.subscriptions = true;
     try {

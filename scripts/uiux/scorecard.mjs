@@ -20,7 +20,6 @@ const M = {
   'product-detail': ['product-detail', 4, 5, 4, 4, 'Viewport chặn zoom (index.html:7); chữ <12px ×17; không có h1; trang dài, "Cam kết Tubu" và mô tả nằm sau 4 khối khuyến mãi'],
   cart: ['cart', 4, 4, 4, 4, '13/23 phần tử tương tác <44px; nhãn "Mã giảm giá" (cart.tsx:446) ≠ "Mã ưu đãi" (voucher-sheet.tsx:162)'],
   checkout: ['checkout', 4, 5, 4, 4, 'label×6 (radio/checkbox thiếu nhãn); Ví Tubu/TubuXu bị làm mờ nhưng không nói vì sao; "48/65000 điểm" không có dấu phân cách nghìn'],
-  'bank-payment': ['bank-payment', 4, 4, 4, 3, 'Trang rất thưa, không có h1; mã QR dựa vào CSP/Vite nên chưa kiểm chứng nội dung thật'],
   orders: ['orders', 4, 4, 4, 4, 'contrast×6; chữ <12px ×5; thẻ "Mua lại" lặp lại đúng thẻ ở Home'],
   'orders-subscriptions': ['orders', 4, 4, 3, 4, 'contrast×7; thông báo giảm giá 12% hiển thị trên cả đơn đã huỷ'],
   'order-detail': ['order-detail', 4, 4, 3, 4, 'Dòng sự kiện hiện enum thô `ev.status ?? "—"` (order-detail.tsx ~401); chữ <12px ×20; 2 Sheet ZaUI'],

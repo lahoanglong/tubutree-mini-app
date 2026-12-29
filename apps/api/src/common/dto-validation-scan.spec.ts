@@ -87,6 +87,7 @@ describe('Quét DTO body (P-T-257)', () => {
     'POST /webhooks/cashback/:provider': 'webhook đối tác, tự xác thực chữ ký/khoá trong handler',
     'POST /webhooks/zalopay': 'webhook cổng thanh toán, kiểm MAC trong handler',
     'POST /webhooks/zalo-checkout': 'callback Checkout SDK của Zalo, kiểm mac + overallMac trong handler',
+    'POST /webhooks/zalo-checkout/notify': 'notify COD của Checkout SDK, kiểm mac trong handler',
     'POST /webhooks/gomdon/:token': 'webhook đối tác, khoá trên đường dẫn',
     'POST /webhooks/gomdon': 'webhook đối tác, tự xác thực',
     'POST /webhooks/pancake': 'webhook Pancake, tự xác thực',

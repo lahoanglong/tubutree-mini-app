@@ -30,6 +30,7 @@ import { useMarkExpiringSeen } from '../hooks/use-offers-dot';
 import { useRecycleOpenRequests } from '../hooks/use-recycle-open-requests';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useSmartNavigate } from '../lib/smart-nav';
+import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
 import { haptic } from '../utils/haptic';
 import { AuthPhaseView, useBlockedMessage } from '../components/ui/auth-gate';
 import { Card } from '../components/ui/card';
@@ -126,7 +127,7 @@ export default function OffersPage() {
 
   const utilities: { icon: LucideIcon; title: string; subtitle: string; to: string; show: boolean }[] = [
     { icon: Users, title: 'Mua chung nhóm', subtitle: homeCopy.offers.groupBuyHint, to: '/group-buy', show: true },
-    { icon: Repeat, title: 'Mua định kỳ', subtitle: homeCopy.offers.subscribeHint, to: '/subscriptions', show: true },
+    { icon: Repeat, title: 'Mua định kỳ', subtitle: homeCopy.offers.subscribeHint, to: '/subscriptions', show: SUBSCRIPTIONS_IN_MINIAPP },
   ];
   const shownUtilities = utilities.filter((s) => s.show);
 
@@ -248,7 +249,7 @@ export default function OffersPage() {
 
   const activeLabel = OFFERS_TABS.find((t) => t.key === tab)!.label;
   return (
-    // Không dùng class "page": PageHeader đã cộng vùng an toàn, thêm .page sẽ cộng lần hai (như ghi ở bank-payment.tsx).
+    // Không dùng class "page": PageHeader đã cộng vùng an toàn, thêm .page sẽ cộng lần hai.
     <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 100 }}>
       <div ref={anchorRef} />
       <PageHeader title={homeCopy.offers.title} back={false} />

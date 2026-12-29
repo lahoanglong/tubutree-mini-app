@@ -35,6 +35,7 @@ set -u
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SELF_DIR/../.." && pwd)"
 API_BASE_URL="https://api.tubutree.com/api"
+WEB_BASE_URL="https://tubutree.com"
 API_HEALTH_URL="${API_HEALTH_URL:-$API_BASE_URL/health}"
 ZMP_ENV_FILE="$REPO_ROOT/apps/miniapp/.env"
 ZMP_API_DOMAIN="${ZMP_API_DOMAIN:-https://zmp-api.developers.zalo.me/}"
@@ -280,7 +281,8 @@ if [ "$TESTING" = 1 ]; then require_zmp_session "Chưa build gì (kiểm zmp và
 run_step "shared-types build" pnpm --filter @tubutree/shared-types build
 run_step "miniapp typecheck" pnpm --filter @tubutree/miniapp typecheck
 run_step "miniapp test" pnpm --filter @tubutree/miniapp test
-run_step "miniapp build (VITE_API_BASE_URL=$API_BASE_URL)" env VITE_API_BASE_URL="$API_BASE_URL" pnpm --filter @tubutree/miniapp build
+# Biến môi trường thắng apps/miniapp/.env.production, nên tệp cũ trên máy không đổi được tên miền trong gói.
+run_step "miniapp build (VITE_API_BASE_URL=$API_BASE_URL)" env VITE_API_BASE_URL="$API_BASE_URL" VITE_WEB_BASE_URL="$WEB_BASE_URL" pnpm --filter @tubutree/miniapp build
 run_step "bundle-budget (strict)" env BUNDLE_BUDGET_STRICT=1 node scripts/ci/bundle-budget.cjs apps/miniapp/www
 
 if [ "$TESTING" != 1 ]; then
