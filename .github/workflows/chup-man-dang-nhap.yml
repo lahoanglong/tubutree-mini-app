@@ -16,7 +16,7 @@ jobs:
       matrix:
         # Bản chỉ có test (5f10d2e2d1) và bản đang chạy (065f3b9315) đã đỏ đúng chỗ ở lượt 52406269315.
         ban:
-          - { id: do, sha: 201896b3c948fba18eb347569da568d3f5c50537 }
+          - { id: sua, sha: e67bc5abf588b91946be8386198390a51133c837 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +32,7 @@ jobs:
       - run: pnpm db:generate
       - run: pnpm build --filter='@tubutree/web^...' --filter='@tubutree/miniapp^...'
       - run: pnpm --filter @tubutree/web exec vitest run src/app/thanh-toan src/components/checkout src/app/guest-pages.a11y.spec.tsx src/components/event-wheel src/components/event-quests src/components/mini src/app/kho-qua src/app/tai-khoan
-      - run: pnpm --filter @tubutree/miniapp exec vitest run src/components/event-quests src/components/ui src/pages/event-wheel src/pages/rewards-mine
+      - run: pnpm --filter @tubutree/miniapp exec vitest run src/components/event-quests src/components/ui src/pages/event-wheel src/pages/rewards-mine src/css
         if: ${{ always() }}
   chup:
     name: chụp (${{ matrix.ban.id }}, ${{ matrix.app.id }})
@@ -42,11 +42,12 @@ jobs:
       fail-fast: false
       matrix:
         ban:
-          - { id: do, sha: 201896b3c948fba18eb347569da568d3f5c50537 }
-          - { id: chay, sha: 065f3b93154f0632eb15e6ae92e1cbf627f2121d }
+          - { id: sua, sha: e67bc5abf588b91946be8386198390a51133c837 }
         app:
-          - { id: web, scope: web, project: 'Web Customer', specs: 'signed-in-layout.web -g "bôi đen"' }
-          - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'signed-in-layout -g "bôi đen"' }
+          - { id: web, scope: web, project: 'Web Customer', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan|Tài khoản"' }
+          - { id: mini, scope: miniapp, project: 'Zalo Mini App', specs: 'chup-dang-nhap signed-in-layout -g "thanh-toan|quay|Quay|kho-qua|Quà của tôi|tai-khoan"' }
+          - { id: cham, scope: web, project: 'Web Customer Mobile', specs: 'checkout-w206 touch-ergonomics.web pre-submit-checkout a11y-wcag22 w130-storefront-narrow event-wheel.web loyalty.web voucher-ticket-height.web signed-in-layout' }
+          - { id: cham-mini, scope: miniapp, project: 'Zalo Mini App', specs: 'pre-submit-event-wheel touch-ergonomics.miniapp voucher-ticket-height.miniapp' }
     steps:
       - uses: actions/checkout@v4
         with:
