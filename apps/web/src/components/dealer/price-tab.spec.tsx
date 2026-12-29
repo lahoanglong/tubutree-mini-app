@@ -33,14 +33,14 @@ async function placeWith(button: 'Trả trước' | 'Ghi công nợ', order: Rec
 }
 
 describe('PriceTab: dòng món có ảnh', () => {
-  it('ảnh bên trái, tên 2 dòng, giữ mã SKU, nút số lượng ở hàng giá', async () => {
+  it('ảnh bên trái, tên 2 dòng, không in mã SKU thô, nút số lượng ở hàng giá', async () => {
     const { fn } = mockFetch({ '/dealer/pricelist': { body: [{ ...ROW, thumbnail: 'https://img/a.jpg' }] }, '/dealer/templates': { body: [] } });
     vi.stubGlobal('fetch', fn);
     mounted = render(<PriceTab creditLimit={50_000_000} debt={0} />);
     await flush();
     const li = mounted.container.querySelector('li')!;
     expect(li.querySelector('img')).not.toBeNull();
-    expect(li.textContent).toContain('S1');
+    expect(li.textContent).not.toContain('S1');
     const foot = li.querySelector('[data-testid="dealer-row-foot"]')!;
     expect(foot.querySelector('[aria-label^="Tăng số lượng"]')).not.toBeNull();
     expect(foot.textContent).toContain('80.000');

@@ -194,8 +194,13 @@ function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, b
             </div>
           )}
         </div>
-        {note && <Note note={note} foldChars={NOTE_FOLD_CHARS_COMPACT} lines={3} className="col-span-2 mt-1 min-w-0 md:col-span-1 md:col-start-2 md:row-start-2 md:mt-0.5" />}
-        {action && <div className="col-start-3 mt-1 flex-none md:row-span-2 md:row-start-1 md:mt-0">{action}</div>}
+        {/* Điện thoại: nút rộng xuống hàng thay vì ép lời nhắn còn ~160px. Từ md hai phần tử trở lại làm ô của lưới. */}
+        {(note || action) && (
+          <div data-testid="shop-note-row" className="col-span-3 mt-1 flex flex-wrap items-center gap-x-3 md:contents">
+            {note && <Note note={note} foldChars={NOTE_FOLD_CHARS_COMPACT} lines={3} className="min-w-0 flex-[1_1_60%] md:col-start-2 md:row-start-2 md:mt-0.5" />}
+            {action && <div className="ml-auto flex-none md:col-start-3 md:row-span-2 md:row-start-1 md:ml-0">{action}</div>}
+          </div>
+        )}
       </div>
     </div>
   );

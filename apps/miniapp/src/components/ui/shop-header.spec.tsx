@@ -31,6 +31,13 @@ describe('ShopHeader compact: đầu shop thấp để món lên trước', () =
     expect(screen.getByTestId('shop-meta').textContent).toBe('Chính hãng4,6 sao · 12 người theo dõi');
   });
 
+  it('lời nhắn giữ ít nhất 60% bề ngang, không đủ chỗ thì nút xuống hàng', () => {
+    render(<ShopHeader compact title="Sachi" note="Chăm sóc tóc & da chiết xuất sâm thiên nhiên" action={<button type="button">Theo dõi</button>} />);
+    const row = screen.getByTestId('shop-note-row');
+    expect(row.style.flexWrap).toBe('wrap');
+    expect((row.firstElementChild as HTMLElement).style.flex).toBe('1 1 60%');
+  });
+
   it('không huy hiệu, không số nào: không để lại dòng trống', () => {
     render(<ShopHeader compact title="Sachi" stats={[{ label: 'Sản phẩm', value: '0', spoken: '0 sản phẩm' }]} />);
     expect(screen.queryByTestId('shop-meta')).toBeNull();

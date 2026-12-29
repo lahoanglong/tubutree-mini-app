@@ -147,7 +147,7 @@ export function ShareSheet({
           {viStorefront.copyLink}
         </Button>
       </div>
-      <section aria-label={viStorefront.captionHint}>
+      {captions.length > 0 && <section aria-label={viStorefront.captionHint}>
         <Text variant="label" as="div" style={{ marginBottom: 6 }}>{viStorefront.captionHint}</Text>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {captions.map((c, i) => (
@@ -170,11 +170,11 @@ export function ShareSheet({
                 borderRadius: 'var(--radius-control)',
               }}
             >
-              <Text variant="caption" tone="secondary">{c}</Text>
+              <Text variant="caption" tone="secondary">{c.replace(url, '').trim()}</Text>
             </button>
           ))}
         </div>
-      </section>
+      </section>}
     </BottomSheet>
   );
 }

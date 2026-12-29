@@ -94,14 +94,14 @@ function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: 
     <li className="flex items-start gap-3 border-b border-stone-200 p-3">
       <ThumbLine src={row.thumbnail} className="min-w-0 flex-1">
         <div className="line-clamp-2 text-sm font-semibold text-stone-900">{row.product}</div>
-        {/* Phân loại đậm đứng đầu dòng phụ: hai phân loại của cùng một món không trông giống nhau. SKU giữ lại vì "Dán đơn" khớp theo SKU. */}
+        {/* Phân loại đậm đứng đầu dòng phụ: hai phân loại của cùng một món không trông giống nhau. */}
         <div className="text-xs text-stone-600">
           {variation && (
             <>
               <span className="font-[700] text-stone-900">{variation}</span> ·{' '}
             </>
           )}
-          {row.sku} · {row.stock > 0 ? `tồn ${row.stock}` : OUT_OF_STOCK_PREORDER}
+          {row.stock > 0 ? `tồn ${row.stock}` : OUT_OF_STOCK_PREORDER}
         </div>
         <div data-testid="dealer-row-foot" className="mt-1 flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
@@ -670,6 +670,8 @@ export function PriceTab({
           Mỗi dòng: <b>SKU</b> và <b>số lượng</b> (cách nhau bằng tab/phẩy/khoảng trắng). VD:
           <br />
           POLANG-SP-500 10
+          <br />
+          Mã SKU nằm trong tệp Excel bảng giá (mục Thêm).
         </p>
         <textarea
           aria-label="Danh sách SKU và số lượng"

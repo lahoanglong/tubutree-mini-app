@@ -40,16 +40,19 @@ function HubBody() {
 
   return (
     <>
-      <section aria-label="Tổng quan đại lý" className="rounded-card bg-stone-900 p-4 text-stone-0 max-md:bg-[var(--color-dealer-ink)]">
+      <section aria-label="Tổng quan đại lý" className="rounded-card bg-[var(--color-dealer-ink)] p-4 text-stone-0">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs text-stone-100">Bậc đại lý</div>
             <div className="font-display text-lg font-semibold">{me?.tier?.name ?? 'Đang gán bậc'}</div>
           </div>
-          <div className="shrink-0 text-right">
-            <div className="text-xs text-stone-100">Công nợ hiện tại</div>
-            <div className="font-display text-lg font-semibold tabular-nums">{formatVnd(me?.currentDebt ?? 0)}</div>
-          </div>
+          {/* Tab Công nợ đã có số dư lớn của sổ, không lặp ở đây. */}
+          {tab !== 'credit' && (
+            <div className="shrink-0 text-right">
+              <div className="text-xs text-stone-100">Công nợ hiện tại</div>
+              <div className="font-display text-lg font-semibold tabular-nums">{formatVnd(me?.currentDebt ?? 0)}</div>
+            </div>
+          )}
         </div>
         {me?.tier && <div className="mt-2 text-xs text-stone-100">Hạn mức: {formatVnd(me.tier.creditLimit)}</div>}
         <TierProgress />

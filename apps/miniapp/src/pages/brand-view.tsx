@@ -161,9 +161,23 @@ export default function BrandViewPage() {
     );
   }
 
-  // Bản ghi Brand chưa nhập xuất xứ thì lấy từ bản đồ (Pineboo → vùng nhà máy Fuwa3e), để tab Câu chuyện và nút bản đồ vẫn có.
+  // Bản ghi Brand chưa nhập xuất xứ thì lấy từ bản đồ (Pineboo → vùng nhà máy Fuwa3e), để dòng xuất xứ và nút bản đồ vẫn có.
   const originText = b.origin || mapOrigin?.text;
-  const hasStory = Boolean(b.story || originText || b.storyImages.length > 0);
+  // Chỉ có xuất xứ thì không đủ làm một tab: dòng xuất xứ nằm ở tab Shop.
+  const hasStory = Boolean(b.story || b.storyImages.length > 0);
+  const originRow = originText && (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <MapPin size={16} color="var(--color-text-brand)" aria-hidden />
+        <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
+      </span>
+      {mapOrigin && (
+        <Button variant="secondary" onPress={() => navigate(`/brand-story?brand=${mapOrigin.id}`)} style={{ flexShrink: 0 }}>
+          Xem trên bản đồ
+        </Button>
+      )}
+    </div>
+  );
   const productCount = b.productCount ?? b.products.length;
   // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; số trong nhãn là tổng của tab đó.
   const featuredSeeAll = productCount > featured.length ? seeAllLabel(productCount) : null;
@@ -336,6 +350,8 @@ export default function BrandViewPage() {
               </div>
             )}
 
+            {!hasStory && originRow && <div style={{ marginTop: 'var(--space-stack-md)' }}>{originRow}</div>}
+
             <BrandReviews slug={b.slug} brandName={b.name} />
 
             {b.dealerRewards.length > 0 && (
@@ -363,19 +379,7 @@ export default function BrandViewPage() {
         {tab === 'story' && hasStory && (
           <div style={{ padding: '0 16px' }}>
             <SectionHeader title="Câu chuyện thương hiệu" />
-            {originText && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <MapPin size={16} color="var(--color-text-brand)" aria-hidden />
-                  <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
-                </span>
-                {mapOrigin && (
-                  <Button variant="secondary" onPress={() => navigate(`/brand-story?brand=${mapOrigin.id}`)} style={{ flexShrink: 0 }}>
-                    Xem trên bản đồ
-                  </Button>
-                )}
-              </div>
-            )}
+            {originRow}
             {b.story && <Text variant="body-sm" tone="secondary" as="div" style={{ whiteSpace: 'pre-line' }}>{b.story}</Text>}
             {b.storyImages.length > 0 && (
               <ScrollRow label="Ảnh câu chuyện thương hiệu" style={{ gap: 8, marginTop: 12, minWidth: 0, maxWidth: '100%' }}>
@@ -403,13 +407,14 @@ export default function BrandViewPage() {
         referralCode={myRef}
         thumbnail={b.coverUrl ?? b.logoUrl ?? b.products[0]?.thumbnail ?? undefined}
         pathPrefix="brand"
+        heading="Chia sẻ thương hiệu"
         captions={
           eligible
             ? [
                 `Mình tin dùng ${b.name} 🌿 Ghé xem & ưu đãi nha`,
                 `${b.name} — hàng chính hãng, sống xanh 💚`,
               ]
-            : undefined
+            : []
         }
       />
     </Page>

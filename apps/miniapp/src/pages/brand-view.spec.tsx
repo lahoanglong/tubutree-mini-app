@@ -46,7 +46,9 @@ vi.mock('../store/auth', () => ({
 vi.mock('../utils/clipboard', () => ({ copyText: mocks.copyText }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../components/share-sheet', () => ({
-  ShareSheet: ({ visible }: { visible: boolean }) => <div data-testid="share-sheet" data-visible={String(visible)} />,
+  ShareSheet: ({ visible, heading, captions }: { visible: boolean; heading?: string; captions?: string[] }) => (
+    <div data-testid="share-sheet" data-visible={String(visible)} data-heading={heading} data-captions={JSON.stringify(captions)} />
+  ),
 }));
 
 import { HttpError } from '../services/http';
@@ -280,10 +282,25 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
     mocks.getPublicBrand.mockResolvedValue({ ...BRAND, slug: 'pineboo', name: 'Pineboo', story: null, origin: null });
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'Pineboo' });
-    openTab('Câu chuyện');
     expect(await screen.findByText('Xuất xứ: Thanh Hóa (nhà máy Fuwa3e)')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Câu chuyện' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Xem trên bản đồ' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/brand-story?brand=fuwa3e');
+  });
+
+  it('chỉ có xuất xứ (không bài, không ảnh): không có tab Câu chuyện, dòng xuất xứ nằm ở tab Shop', async () => {
+    mocks.getPublicBrand.mockResolvedValue({ ...BRAND, story: null, storyImages: [], origin: 'Khánh Hòa' });
+    renderPage();
+    expect(await screen.findByText('Xuất xứ: Khánh Hòa')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Câu chuyện' })).toBeNull();
+  });
+
+  it('bảng chia sẻ gọi đúng là thương hiệu; không đủ điều kiện CTV thì không có lời đăng gợi ý', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Sachi' });
+    const sheet = screen.getByTestId('share-sheet');
+    expect(sheet.dataset.heading).toBe('Chia sẻ thương hiệu');
+    expect(sheet.dataset.captions).toBe('[]');
   });
 
   it('xuất xứ Admin đã nhập luôn thắng bản đồ', async () => {

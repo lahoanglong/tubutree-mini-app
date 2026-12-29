@@ -399,6 +399,13 @@ describe('/brand/[slug] — hạn trang dựng sẵn', () => {
 describe('trang thương hiệu — tab Câu chuyện', () => {
   const WITH_STORY = { slug: 'fuwa3e', name: 'Fuwa3e', origin: 'Lâm Đồng, Việt Nam', storyImages: ['https://img.test/a.jpg', 'https://img.test/b.jpg'] };
 
+  it('chỉ có xuất xứ (không bài, không ảnh): không có tab Câu chuyện, dòng xuất xứ nằm ở tab Shop', async () => {
+    mocks.brand = { ...BRAND, story: null, storyImages: [], origin: 'Khánh Hòa' };
+    const c = await live();
+    expect(Array.from(c.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).not.toContain('Câu chuyện');
+    expect(c.textContent).toContain('Xuất xứ: Khánh Hòa');
+  });
+
   it('tab Shop chỉ có đoạn mở đầu và nút "Đọc câu chuyện"; bấm sang tab Câu chuyện thấy xuất xứ, bản đồ và ảnh', async () => {
     mocks.brand = { ...BRAND, ...WITH_STORY };
     const c = await live();
@@ -440,10 +447,9 @@ describe('trang thương hiệu — tab Câu chuyện', () => {
     expect(c.textContent).not.toContain('Xem trên bản đồ');
   });
 
-  it('bản ghi Brand chưa nhập xuất xứ: lấy từ bản đồ, Pineboo ra "Thanh Hóa (nhà máy Fuwa3e)" và nút bản đồ dẫn Fuwa3e; tab Câu chuyện vẫn có dù không có chữ và ảnh', async () => {
+  it('bản ghi Brand chưa nhập xuất xứ: lấy từ bản đồ, Pineboo ra "Thanh Hóa (nhà máy Fuwa3e)" và nút bản đồ dẫn Fuwa3e; không có chữ và ảnh thì dòng này nằm ở tab Shop', async () => {
     mocks.brand = { ...BRAND, slug: 'pineboo', name: 'Pineboo', story: null, origin: null };
     const c = await live();
-    click(tabBtn(c, 'Câu chuyện'));
     expect(c.textContent).toContain('Xuất xứ: Thanh Hóa (nhà máy Fuwa3e)');
     const link = c.querySelector('a[href="/cau-chuyen?brand=fuwa3e"]')!;
     expect(link.textContent).toBe('Xem trên bản đồ');
@@ -453,7 +459,6 @@ describe('trang thương hiệu — tab Câu chuyện', () => {
   it('nhãn có ghim riêng và chưa nhập xuất xứ: chỉ tên tỉnh, không kèm nhà máy', async () => {
     mocks.brand = { ...BRAND, slug: 'fuwa3e', name: 'Fuwa3e', story: null, origin: null };
     const c = await live();
-    click(tabBtn(c, 'Câu chuyện'));
     expect(c.textContent).toContain('Xuất xứ: Thanh Hóa');
     expect(c.textContent).not.toContain('nhà máy');
     expect(c.querySelector('a[href="/cau-chuyen?brand=fuwa3e"]')).not.toBeNull();

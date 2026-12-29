@@ -126,8 +126,9 @@ function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, b
           </div>
         </div>
         {(note || action) && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)', marginTop: 'var(--p-space-2)' }}>
-            {note && <Note note={note} foldChars={NOTE_FOLD_CHARS_COMPACT} lines={3} style={{ flex: '1 1 0', minWidth: 0 }} />}
+          // Nút rộng (Theo dõi + Chia sẻ) xuống hàng thay vì ép lời nhắn còn ~160px; một nút biểu tượng vẫn đứng cạnh.
+          <div data-testid="shop-note-row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-md)', marginTop: 'var(--p-space-2)' }}>
+            {note && <Note note={note} foldChars={NOTE_FOLD_CHARS_COMPACT} lines={3} style={{ flex: '1 1 60%', minWidth: 0 }} />}
             {action && <div style={{ flex: '0 0 auto', marginLeft: 'auto' }}>{action}</div>}
           </div>
         )}

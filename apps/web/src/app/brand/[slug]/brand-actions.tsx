@@ -204,7 +204,7 @@ function BrandShareSheet({
                 onClick={() => void copy(c)}
                 className="min-h-11 w-full rounded-control bg-stone-100 px-3 py-2 text-left text-sm text-stone-700"
               >
-                {c}
+                {c.replace(url, '').trim()}
               </button>
             ))}
           </div>

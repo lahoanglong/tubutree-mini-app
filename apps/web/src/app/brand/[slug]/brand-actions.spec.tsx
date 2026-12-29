@@ -237,8 +237,10 @@ describe('/brand/[slug] — dải chia sẻ kiếm tiền', () => {
     const link = `${window.location.origin}/brand/sachi?ref=AFF1`;
     expect(dlg.textContent).toContain(link);
     expect(dlg.textContent).toContain('Lời đăng gợi ý (chạm để sao chép)');
-    expect(dlg.textContent).toContain(`Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha ${link}`);
-    expect(dlg.textContent).toContain(`Sachi — hàng chính hãng, sống xanh \u{1F49A} ${link}`);
+    // Link chỉ in một lần (dòng dưới ảnh QR), không lặp trong từng bài mẫu; chép thì vẫn kèm.
+    expect(dlg.textContent!.split(link)).toHaveLength(2);
+    expect(dlg.textContent).toContain('Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha');
+    expect(dlg.textContent).toContain('Sachi — hàng chính hãng, sống xanh \u{1F49A}');
     click(btn(dlg, /^Mình tin dùng Sachi/)!);
     await flush(3);
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(`Mình tin dùng Sachi \u{1F33F} Ghé xem & ưu đãi nha ${link}`);

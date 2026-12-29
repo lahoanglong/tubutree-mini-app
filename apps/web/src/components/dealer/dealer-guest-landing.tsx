@@ -6,50 +6,15 @@ import { ui } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 
 const DEALER_PILLARS = [
-  {
-    Icon: Award,
-    title: 'Chiết khấu sỉ theo bậc rõ ràng',
-    body: 'Bảng giá sỉ minh bạch theo bậc Đồng · Bạc · Vàng · Kim Cương, tự động khấu trừ ngay khi lên đơn số lượng lớn.',
-  },
-  {
-    Icon: ShieldCheck,
-    title: 'Hạn mức công nợ & thưởng doanh số quý',
-    body: 'Hỗ trợ công nợ theo hạn mức được duyệt, đối soát công khai kèm thưởng tích luỹ doanh số quý và vật phẩm trưng bày.',
-  },
-  {
-    Icon: ClipboardList,
-    title: 'Lưu mẫu đơn & đặt sỉ siêu tốc',
-    body: 'Tạo mẫu đơn nhập hàng định kỳ cho từng chi nhánh, đặt lại hàng chục mã hàng sinh học chỉ trong vài chạm.',
-  },
+  { Icon: Award, title: 'Chiết khấu sỉ theo bậc rõ ràng' },
+  { Icon: ShieldCheck, title: 'Hạn mức công nợ & thưởng doanh số quý' },
+  { Icon: ClipboardList, title: 'Lưu mẫu đơn & đặt sỉ siêu tốc' },
 ] as const;
 
 const DEALER_STEPS = [
-  {
-    step: '01',
-    title: 'Đăng nhập tài khoản Tubu Tree',
-    body: 'Dùng tài khoản Tubu Tree để quản lý tập trung bảng giá sỉ, đơn nhập và công nợ trên cả web lẫn Zalo.',
-  },
-  {
-    step: '02',
-    title: 'Gửi thông tin đơn vị kinh doanh',
-    body: 'Điền tên Gian hàng hoặc doanh nghiệp, địa chỉ nhận hàng và ảnh CCCD hai mặt của người đại diện.',
-  },
-  {
-    step: '03',
-    title: 'Duyệt nhanh & mở bảng giá sỉ',
-    body: 'Đội ngũ Tubu xét duyệt hồ sơ, liên hệ qua Zalo xác nhận và kích hoạt ngay hạn mức cùng bảng giá sỉ.',
-  },
-] as const;
-
-const DEALER_FAQS = [
-  {
-    q: 'Ai phù hợp đăng ký Kênh đại lý Tubu Tree?',
-    a: 'Các Gian hàng thực phẩm hữu cơ, siêu thị mini, hiệu thuốc, mẹ & bé hoặc doanh nghiệp phân phối hàng tiêu dùng xanh chính hãng.',
-  },
-  {
-    q: 'Chưa có vốn nhập sỉ có hợp tác được không?',
-    a: 'Bạn có thể bắt đầu ngay với chương trình Cộng tác viên (0đ vốn, không ôm hàng, nhận hoa hồng trên từng đơn giới thiệu).',
-  },
+  { step: '01', title: 'Đăng nhập tài khoản Tubu Tree' },
+  { step: '02', title: 'Gửi thông tin đơn vị kinh doanh' },
+  { step: '03', title: 'Duyệt nhanh & mở bảng giá sỉ' },
 ] as const;
 
 /**
@@ -83,7 +48,7 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
       <section aria-label="Đặc quyền Đại lý">
         <h2 className={`${ui.sectionTitle} mb-3`}>Đặc quyền dành riêng cho Đại lý sỉ</h2>
         <div className="grid gap-4 md:grid-cols-3">
-          {DEALER_PILLARS.map(({ Icon, title, body }) => (
+          {DEALER_PILLARS.map(({ Icon, title }) => (
             <div
               key={title}
               className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 [box-shadow:var(--elevation-1)]"
@@ -91,9 +56,7 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
               <span className="inline-grid h-10 w-10 place-items-center rounded-control bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-3 font-display text-base font-semibold text-[var(--color-text-primary)]">{title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-secondary)]">{body}</p>
-            </div>
+              <h3 className="mt-3 font-display text-base font-semibold text-[var(--color-text-primary)]">{title}</h3>            </div>
           ))}
         </div>
       </section>
@@ -109,24 +72,7 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
               <span className="font-display text-xs font-semibold tracking-widest text-[var(--color-text-brand)]">
                 BƯỚC {s.step}
               </span>
-              <h3 className="mt-1.5 text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section
-        aria-label="Câu hỏi thường gặp"
-        className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 [box-shadow:var(--elevation-1)]"
-      >
-        <h2 className="font-display text-base font-semibold text-[var(--color-text-primary)]">Câu hỏi thường gặp</h2>
-        <div className="mt-3 grid gap-4 md:grid-cols-2">
-          {DEALER_FAQS.map((item) => (
-            <div key={item.q}>
-              <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">{item.q}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">{item.a}</p>
-            </div>
+              <h3 className="mt-1.5 text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>            </div>
           ))}
         </div>
       </section>
