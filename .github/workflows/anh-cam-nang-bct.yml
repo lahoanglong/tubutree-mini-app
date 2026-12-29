@@ -1,0 +1,59 @@
+name: Ảnh bài và chủ đề Cẩm nang (nháp)
+on:
+  push:
+    branches: [test/tubu-anh-cam-nang-bct-29-12]
+permissions:
+  contents: read
+jobs:
+  anh:
+    name: ảnh (${{ matrix.nhan }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        nhan: [truoc, sau]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Lấy mã cần chụp, giữ bộ chụp
+      if: matrix.nhan == 'truoc'
+      run: |
+        git checkout -q 6b0f86e61a
+        git checkout -q ${{ github.sha }} -- apps/e2e/tests/zz-anh-bct.web.spec.ts apps/e2e/tests/zz-anh-bct.miniapp.spec.ts
+    - name: Tên bài dài trong dữ liệu mẫu
+      run: |
+        sed -i 's/"title": "Rửa chén bằng bồ hòn có sạch dầu không?"/"title": "Enzyme trong nước rửa chén: làm việc gì, và nhãn có enzyme chưa cho biết điều gì"/' apps/e2e/tests/support/cam-nang-fixture.json
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - run: pnpm --filter @tubutree/shared-types build
+    - name: Chụp web
+      run: |
+        PORT=3141 node apps/e2e/scripts/cam-nang-fixture-api.mjs &
+        sleep 2
+        pnpm --filter @tubutree/e2e exec playwright test zz-anh-bct.web --project="Web Customer" --no-deps --workers=1 --retries=1
+      env:
+        ANH_NHAN: ${{ matrix.nhan }}
+        E2E_SCOPE: web
+        E2E_API_PORT: '3141'
+        E2E_API_PREBOOTED: '1'
+    - name: Chụp Mini
+      if: ${{ !cancelled() }}
+      run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-bct.miniapp --project="Zalo Mini App" --no-deps --workers=2 --retries=0
+      env:
+        ANH_NHAN: ${{ matrix.nhan }}
+        E2E_SCOPE: miniapp
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-${{ matrix.nhan }}
+        path: apps/e2e/anh-bct/
+        retention-days: 7
