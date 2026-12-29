@@ -20,8 +20,8 @@ async function clientHeader(): Promise<Record<string, string> | undefined> {
 
 /** Nạp một lần cho cả trang và metadata. Giá và tồn không lưu đệm: trang hứa "giá hôm nay". Lỗi tạm của API ném ra để hiện trang lỗi, không nói nhầm là link hỏng. */
 export const loadSharedCart = cache(async (code: string): Promise<SharedCart> => {
-  const cfg = await getPublicConfig(createServerHttp({ revalidate: CONFIG_REVALIDATE_S, timeoutMs: TIMEOUT_MS })).catch(() => null);
-  if (cfg?.cartShareEnabled !== true) return { state: 'off' };
+  const cfg = await getPublicConfig(createServerHttp({ revalidate: CONFIG_REVALIDATE_S, timeoutMs: TIMEOUT_MS }));
+  if (cfg.cartShareEnabled !== true) return { state: 'off' };
   if (!isCartShareCode(code)) return { state: 'gone' };
   try {
     return { state: 'open', share: await getCartShare(createServerHttp({ revalidate: 0, timeoutMs: TIMEOUT_MS }), code, await clientHeader()) };
