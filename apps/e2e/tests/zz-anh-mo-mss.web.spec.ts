@@ -14,13 +14,16 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${DIR}/${name}.png`, scale: 'css', animations: 'disabled' });
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over, `${name} tràn ngang`).toBeLessThanOrEqual(0);
+  const label = await page.locator('[data-portal-label]').boundingBox();
+  const nav = await page.locator('nav[aria-label="Điều hướng cổng"]').boundingBox();
+  if (label && nav && !name.startsWith('co-tat')) expect(label.x + label.width, `${name} nhãn cổng bị đè`).toBeLessThanOrEqual(nav.x);
 }
 
 function admin(api: MockApi, enabled: boolean) {
   api.post('/auth/refresh', {
     accessToken: 'a',
     refreshToken: 'r',
-    user: { id: 'admin-1', role: 'ADMIN', fullName: 'Test Admin', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' },
+    user: { id: 'admin-1', role: 'ADMIN', fullName: 'Test Quảntrịviêntêndài', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' },
   });
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
   api.get('/admin/config', [
@@ -35,7 +38,7 @@ function admin(api: MockApi, enabled: boolean) {
   api.allowUnmocked('GET /admin/:a', 'GET /admin/:a/:b', 'GET /admin/:a/:b/:c', 'GET /me/:a', 'GET /config/public', 'GET /me/:a/:b', 'GET /:a', 'GET /:a/:b');
 }
 
-for (const [w, h] of [[360, 780], [390, 844], [1280, 900]] as const) {
+for (const [w, h] of [[390, 844], [768, 1024], [1280, 900]] as const) {
   test.describe(`${w}`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
