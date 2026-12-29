@@ -229,6 +229,21 @@ describe('OrdersService.cancel', () => {
     }, undefined, 'order=TUBU1');
   });
 
+  it('tin huỷ trong chuông của khách nêu lý do khách đã chọn, trước phần hoàn tiền; "Lý do khác", chữ khách tự gõ và mã lạ thì không nêu', async () => {
+    const note = async (input: { cancelReasonCode?: string; cancelReasonText?: string }, over: Record<string, unknown> = {}) => {
+      notifyMock.mockClear();
+      await makeService({ ...baseOrder, status: 'CONFIRMED', ...over }).svc.cancel('u1', 'TUBU1', input);
+      return (notifyMock.mock.calls.find((c) => c[1] === 'ORDER_CANCELLED')![2] as { refund_note: string }).refund_note;
+    };
+    expect(await note({ cancelReasonCode: 'CHANGED_MIND' })).toBe(' Lý do: Đổi ý, không muốn mua nữa.');
+    expect(await note({ cancelReasonCode: 'WRONG_ORDER' }, { paymentMethod: 'WALLET', paymentStatus: 'PAID', total: 95000 })).toBe(
+      ' Lý do: Đặt nhầm sản phẩm hoặc số lượng. Đã hoàn 95.000đ vào Ví Tubu.',
+    );
+    expect(await note({ cancelReasonCode: 'OTHER', cancelReasonText: 'Gọi 0912345678' })).toBe('');
+    expect(await note({ cancelReasonCode: 'HACK' })).toBe('');
+    expect(await note({})).toBe('');
+  });
+
   it('đơn dùng coupon → hoàn coupon (release) khi hủy, không bị đốt vĩnh viễn', async () => {
     const { svc } = makeService({ ...baseOrder, status: 'CONFIRMED', couponCode: 'BDAY50K' });
     await svc.cancel('u1', 'TUBU1');

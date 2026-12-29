@@ -16,7 +16,7 @@ import { AffiliateService } from '../affiliate/affiliate.service';
 import { OrderReversalService, type ReversalResult } from './order-reversal.service';
 import { OrderStatusService } from './order-status.service';
 import { WastePickupHooks } from '../waste-exchange/pickup/waste-pickup-hooks.service';
-import { cancelReasonNote, customerReasonCode } from './cancel-reasons';
+import { cancelReasonNote, cancelReasonSentence, customerReasonCode } from './cancel-reasons';
 import { customerCancelReason } from './customer-cancel-reason';
 import { parseRefundDestination, type RefundDestinationInput } from './refund-destination';
 import { announceBankRefund, announceDeletedAccountRefund, receivedRefundNote, refundReportedUnderpayment } from './refund-queue';
@@ -757,7 +757,7 @@ export class OrdersService {
     await this.notifications
       .notifySafe(userId, 'ORDER_CANCELLED', {
         order_code: code,
-        refund_note: refundNote(refund, bank, pointsBack) + receivedRefundNote(receivedBack, !!order.placedForCustomer),
+        refund_note: cancelReasonSentence(refundInput.cancelReasonCode) + refundNote(refund, bank, pointsBack) + receivedRefundNote(receivedBack, !!order.placedForCustomer),
       }, undefined, `order=${code}`);
     await notifyMerchantOwner(this.prisma, this.notifications, this.logger, order.id, 'MERCHANT_ORDER_CANCELLED', {
       order_code: code,
