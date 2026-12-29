@@ -41,12 +41,14 @@ interface Screen {
   title: string;
   /** Hàng dính của trang (nếu có): đứng ngay dưới thanh lùi khi cuộn. */
   sticky?: (page: Page) => Locator;
+  oneLine?: boolean;
 }
 
 const SCREENS: Screen[] = [
   { name: 'Bán chạy nhất', url: '/best-sellers', title: 'Bán chạy nhất', sticky: (p) => p.getByRole('tablist', { name: 'Danh mục bán chạy' }).locator('..') },
   { name: 'Giờ vàng', url: '/flash-sale', title: 'Giờ vàng', sticky: (p) => p.getByTestId('flash-sticky') },
   { name: 'Chiến dịch', url: `/campaign/${CAMPAIGN_SLUG}`, title: CAMPAIGN_TITLE },
+  { name: 'Bộ quà tặng', url: '/gift-combos', title: 'Bộ quà tặng & combo khởi đầu', oneLine: true },
 ];
 
 for (const safe of SAFE_TOPS) {
@@ -65,6 +67,10 @@ for (const safe of SAFE_TOPS) {
         expect(Math.abs(mid(h) - mid(b)), `tâm tiêu đề ${round(mid(h))}px, tâm nút Quay lại ${round(mid(b))}px`).toBeLessThanOrEqual(12);
         expect(mid(h), `tiêu đề nằm trong dải thanh lùi (${BACK_BAR + safe}px)`).toBeLessThan(BACK_BAR + safe);
         expect(h.x, 'tiêu đề chừa chỗ cho nút Quay lại bên trái').toBeGreaterThanOrEqual(56);
+        if (s.oneLine) {
+          const lineHeight = await h1.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+          expect(h.height, 'tiêu đề một dòng').toBeLessThan(lineHeight * 1.5);
+        }
       });
 
       const sticky = s.sticky;

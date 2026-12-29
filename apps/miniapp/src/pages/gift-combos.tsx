@@ -170,6 +170,7 @@ export default function GiftCombosPage() {
       )}
       <PageHeader
         title={fillCopy('giftCombos.title')}
+        dense
         actions={
           <button type="button" aria-label="Chia sẻ Bộ quà tặng" onClick={handleShare} className="tubu-press touch-target" style={SHARE_BUTTON}>
             <Share2 size={20} color="var(--color-text-brand)" strokeWidth={2} aria-hidden="true" />

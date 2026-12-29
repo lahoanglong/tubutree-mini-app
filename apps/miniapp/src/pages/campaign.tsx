@@ -76,7 +76,7 @@ export default function CampaignPage() {
         <PageHeader title={PAGE_TITLE} />
         {q.isLoading ? (
           <div data-testid="campaign-loading" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Skeleton width="50%" height="auto" radius="var(--radius-media)" style={{ aspectRatio: 'var(--banner-ratio)' }} />
+            <Skeleton width="100%" height="auto" radius="var(--radius-media)" style={{ aspectRatio: 'var(--banner-ratio)' }} />
             <ProductGrid items={[]} variant="grid" loading />
           </div>
         ) : (
@@ -102,7 +102,7 @@ export default function CampaignPage() {
   const couponsLabel = fillCopy('campaign.sectionCoupons');
   const productsLabel = fillCopy('campaign.sectionProducts');
   const showProducts = c.productCount > 0;
-  // Ảnh hỏng thì bỏ hẳn thay vì ẩn: nó chiếm nửa hàng, ẩn đi vẫn để lại khoảng trống bên trái.
+  // Ảnh hỏng thì bỏ hẳn thay vì ẩn: ẩn đi vẫn để lại khoảng trống.
   const image = c.image === brokenImage ? null : c.image;
   const ticket = (v: VoucherView) => <VoucherTicket voucher={v} variant="line" primary={{ label: fillCopy('campaign.copyCode'), onClick: () => void copy(v.code) }} />;
   return (
@@ -110,18 +110,18 @@ export default function CampaignPage() {
       <PageHeader title={c.title} />
       <div style={{ padding: 'var(--space-stack-sm) var(--p-space-5) 0', display: 'flex', flexDirection: 'column', gap: 'var(--p-space-4)' }}>
         {(image || c.subtitle || range) && (
-          <div data-testid="campaign-intro" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-md)' }}>
+          <div data-testid="campaign-intro" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
             {image && (
               <img
                 src={image}
                 alt=""
                 loading="eager"
                 decoding="async"
-                style={{ display: 'block', flex: '0 0 auto', width: '50%', aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
+                style={{ display: 'block', width: '100%',aspectRatio: 'var(--banner-ratio)', objectFit: 'cover', borderRadius: 'var(--radius-media)' }}
                 onError={() => setBrokenImage(c.image)}
               />
             )}
-            <div style={{ flex: '1 1 0', minWidth: 0 }}>
+            <div style={{ minWidth: 0 }}>
               {c.subtitle && (
                 <Text variant="body-sm" tone="secondary" as="p" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {c.subtitle}
