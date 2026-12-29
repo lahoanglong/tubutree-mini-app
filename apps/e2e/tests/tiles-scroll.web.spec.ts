@@ -144,7 +144,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
     });
   }
 
-  test('thẻ Giờ vàng: ô tên luôn đúng hai dòng dù tên dài có dấu, mọi thẻ cùng kệ cao bằng nhau', async ({ page, api }) => {
+  test('thẻ Giờ vàng: ô tên luôn đúng ba dòng dù tên dài có dấu, mọi thẻ cùng kệ cao bằng nhau', async ({ page, api }) => {
     mockHome(api);
     await openHome(page, api);
     const rail = page.getByRole('region', { name: 'Giá sốc, vuốt ngang để xem thêm', exact: true });
@@ -156,7 +156,7 @@ test.describe('Web 375px: thẻ và hàng cuộn của Trang chủ', () => {
       })),
     );
     expect(tiles).toHaveLength(4);
-    for (const t of tiles) expect(t.name, 'ô tên thẻ Giờ vàng').toBe(40);
+    for (const t of tiles) expect(t.name, 'ô tên thẻ Giờ vàng').toBe(60);
     expect(Math.max(...tiles.map((t) => t.tile)) - Math.min(...tiles.map((t) => t.tile)), 'chiều cao thẻ cùng kệ').toBeLessThanOrEqual(1);
     expect(Math.max(...tiles.map((t) => t.body)) - Math.min(...tiles.map((t) => t.body)), 'chiều cao thân thẻ cùng kệ').toBeLessThanOrEqual(1);
   });
