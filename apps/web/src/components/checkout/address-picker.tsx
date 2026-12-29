@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { compactAddressView, readRecentAddressIds, sortAddressesForPicker } from '@tubutree/app-core/commerce/checkout-display';
@@ -25,6 +25,8 @@ const fullLine = (a: AddressDTO) => [a.street, a.ward, a.district, a.province].f
  * nên đổi sang địa chỉ đã lưu khác mất 2 chạm và danh sách dài không đẩy khối thanh toán xuống.
  */
 export function AddressPicker({
+  heading,
+  notice,
   addresses,
   selectedId,
   quoteOutdated,
@@ -35,6 +37,10 @@ export function AddressPicker({
   onCreated,
   onUpdated,
 }: {
+  /** Tiêu đề khối; nút "Sửa" đứng cùng hàng, bên phải. */
+  heading: ReactNode;
+  /** Dòng lỗi tải sổ địa chỉ, nằm ngay dưới tiêu đề. */
+  notice?: ReactNode;
   addresses: AddressDTO[];
   selectedId: string | null;
   quoteOutdated: boolean;
@@ -75,7 +81,27 @@ export function AddressPicker({
   };
 
   return (
-    <div className="mt-2 space-y-2">
+    <>
+    <div className="flex items-center justify-between gap-3">
+      {heading}
+      {/* Sửa một chạm ngay tại thanh toán (BUYERWEB-14), ở hàng tiêu đề để không đứng cạnh "Đổi". Lề dọc âm: vùng chạm 44px không làm hàng cao thêm. */}
+      {selected && view && !editing && (
+        <button
+          type="button"
+          onClick={() => {
+            setAdding(false);
+            setEditingId(selected.id);
+          }}
+          aria-label={`Sửa địa chỉ của ${selected.recipient}`}
+          className={`${ui.btnText} -my-3 -mr-2 shrink-0`}
+        >
+          Sửa
+        </button>
+      )}
+    </div>
+    {notice}
+    {/* mt-3 ở điện thoại: tiêu đề cao 22px nên nút "Sửa" 44px thò xuống 11px, cách 8px thì đè lên vùng chạm của "Đổi". */}
+    <div className="mt-3 space-y-2 md:mt-2">
       {addresses.length === 0 && !adding && !loadFailed && (
         <p data-testid="address-empty" className="text-sm leading-[var(--type-body-sm-lh)] text-[color:var(--color-text-tertiary)]">
           {fillCopy('checkout.addressEmpty')}
@@ -102,18 +128,6 @@ export function AddressPicker({
             <span className="sr-only">{fillCopy('checkout.addressChangeAria')}</span>
           </button>
           </div>
-          {/* Sửa một chạm ngay tại thanh toán (BUYERWEB-14), ở dòng riêng để không đứng cạnh "Đổi". */}
-          <button
-            type="button"
-            onClick={() => {
-              setAdding(false);
-              setEditingId(selected.id);
-            }}
-            aria-label={`Sửa địa chỉ của ${selected.recipient}`}
-            className={`${ui.btnText} -ml-2`}
-          >
-            Sửa
-          </button>
           {(legacy || quoteOutdated) && (
             <div role="alert" className="mt-2 flex flex-col gap-2 rounded-control bg-warning-bg p-3">
               <span className="flex items-start gap-1.5 text-sm text-warning-fg">
@@ -177,6 +191,7 @@ export function AddressPicker({
         addAction={<AddAddressButton onClick={openAdd} />}
       />
     </div>
+    </>
   );
 }
 

@@ -269,6 +269,77 @@ describe('VoucherTicket (web)', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('wholeTap: bấm cuống hay thân phiếu là dùng nút, bấm đúng nút chỉ chạy một lần, bấm chữ mã thì không; vẫn chỉ có một nút', () => {
+    const onClick = vi.fn();
+    mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    expect(buttons()).toHaveLength(1);
+    expect(buttons()[0]!.children).toHaveLength(0);
+    click(q('voucher-stub'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    click(q('voucher-body'));
+    expect(onClick).toHaveBeenCalledTimes(2);
+    click(buttons()[0]!);
+    expect(onClick).toHaveBeenCalledTimes(3);
+    click(q('voucher-code'));
+    expect(onClick).toHaveBeenCalledTimes(3);
+  });
+
+  it('wholeTap: đang khoá, mã hết hạn, hoặc phiếu không bật thì bấm ngoài nút không gọi gì', () => {
+    const onClick = vi.fn();
+    for (const [state, patch] of [['saved', { wholeTap: true, disabled: true }], ['expired', { wholeTap: true, disabled: false }], ['saved', { wholeTap: false, disabled: false }]] as const) {
+      const m = mount(<VoucherTicket voucher={view({ state })} variant="ticket" wholeTap={patch.wholeTap} primary={{ label: 'Dùng ngay', onClick, disabled: patch.disabled }} />);
+      click(q('voucher-stub'));
+      m.unmount();
+    }
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('wholeTap: mã dài xuống dòng trong cột chữ, không tràn lên nút', () => {
+    mount(<VoucherTicket voucher={view({ state: 'saved', code: 'REWARD-FRESHIP-ABCDEFGH' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick: vi.fn() }} />);
+    for (let el = q('voucher-code')!; el !== q('voucher-foot'); el = el.parentElement!) expect(el.style.whiteSpace).not.toBe('nowrap');
+    expect(q('voucher-code')!.style.overflowWrap).toBe('anywhere');
+  });
+
+  it('wholeTap: kéo chọn chữ rồi thả, hoặc đang chọn mà bấm ra ngoài thì không Dùng ngay; bấm đúng nút vẫn chạy', () => {
+    const onClick = vi.fn();
+    mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    const stub = q('voucher-stub')!;
+    const press = () => stub.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const select = () => getSelection()!.selectAllChildren(q('voucher-code')!);
+    const clear = () => getSelection()!.removeAllRanges();
+    clear();
+    press();
+    select();
+    click(stub);
+    expect(onClick).not.toHaveBeenCalled();
+    press();
+    clear();
+    click(stub);
+    expect(onClick).not.toHaveBeenCalled();
+    press();
+    click(stub);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    select();
+    click(buttons()[0]!);
+    expect(onClick).toHaveBeenCalledTimes(2);
+    clear();
+  });
+
+  it('wholeTap: con trỏ đi quá 8px là kéo, không phải bấm; phiếu không co khi nhấn vì chữ xê dịch thì không kéo chọn được', () => {
+    const onClick = vi.fn();
+    const m = mount(<VoucherTicket voucher={view({ state: 'saved' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick }} />);
+    getSelection()!.removeAllRanges();
+    const stub = q('voucher-stub')!;
+    const at = (type: string, clientX: number) => stub.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 40 }));
+    at('pointerdown', 20);
+    at('click', 120);
+    expect(onClick).not.toHaveBeenCalled();
+    at('pointerdown', 20);
+    at('click', 24);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(m.container.querySelector('.tubu-press-card')).toBeNull();
+  });
+
   it('cuống ba loại đúng biến màu, đã dùng cuống xám, icon aria-hidden', () => {
     const want: Record<string, string> = { discount: 'var(--color-voucher-stub-bg)', freeship: 'var(--color-voucher-ship-bg)', shop: 'var(--color-voucher-shop-stub-bg)' };
     for (const kind of ['discount', 'freeship', 'shop'] as const) {

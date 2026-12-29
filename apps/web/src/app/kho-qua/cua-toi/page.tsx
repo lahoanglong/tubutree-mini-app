@@ -76,6 +76,7 @@ function VoucherEntry({ r, isNew, couponUse }: { r: GiftRedemptionDTO; isNew?: b
       <VoucherTicket
         voucher={isNew ? { ...view, name: NEW_COUPON_BADGE } : view}
         variant="ticket"
+        wholeTap
         primary={code ? { label: couponUseCopy.use, onClick: () => void applyCode(code), busy, disabled: otherBusy } : undefined}
       />
       {notice && notice.code === code && (

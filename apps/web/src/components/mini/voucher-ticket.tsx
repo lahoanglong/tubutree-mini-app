@@ -1,7 +1,7 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/voucher-ticket.tsx
-import { Fragment, useId, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Copy, Store, Tag, Truck, type LucideIcon } from 'lucide-react';
 import type { VoucherView } from '@tubutree/app-core/commerce/voucher';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -29,6 +29,8 @@ export interface VoucherTicketProps {
   saving?: string;
   /** Sắp hết hạn: dòng hạn dùng tông cảnh báo (chữ vẫn là "Còn 2 ngày", không chỉ màu). */
   expiring?: boolean;
+  /** Chỉ cho `ticket` không có `onDetail`: bấm đâu trên phiếu cũng là bấm nút chính, trừ chữ mã để khách chép (Quà của tôi). */
+  wholeTap?: boolean;
 }
 
 const KIND: Record<VoucherView['kind'], { icon: LucideIcon; stubBg: string; stubFg: string; bodyBg: string; fg: string; edge: string }> = {
@@ -53,7 +55,7 @@ const NOTCH = 'radial-gradient(circle at 64px 0, transparent 6px, black 6.5px) t
  * vạch đứt chỉ để trang trí (a11y B6), mọi thông tin quan trọng là chữ. Mã không dùng được viết lý do bằng chữ và nút `aria-disabled`
  * (vẫn Tab tới được, đọc được lý do) thay vì `disabled`.
  */
-export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, selected, saving, expiring }: VoucherTicketProps) {
+export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, selected, saving, expiring, wholeTap }: VoucherTicketProps) {
   const uid = useId();
   const palette = KIND[v.kind];
   const inactive = v.state === 'used' || v.state === 'expired' || v.state === 'soldout';
@@ -84,9 +86,14 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {v.quota}
     </span>
   );
+  const showPrimary = primary && !inactive;
+  const tapCard = Boolean(wholeTap && showPrimary && ticket && !onDetail);
+  // Mã đổi quà dài tới 23 ký tự, phải xuống dòng trong cột chữ: tràn ngang thì nó chui xuống dưới nút, khách đọc và chép thiếu.
+  const copyable: CSSProperties | null = tapCard ? { whiteSpace: 'normal', overflowWrap: 'anywhere', cursor: 'text' } : null;
+  const press = useRef<{ x: number; y: number; selecting: boolean } | null>(null);
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (
-    <span data-testid="voucher-code" style={chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }}>
+    <span data-testid="voucher-code" data-copy-text={tapCard || undefined} style={{ ...(chipCode ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap' }), ...copyable }}>
       {v.code}
     </span>
   );
@@ -114,7 +121,6 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   );
   // Không có `reason` thì không vẽ thêm dòng: điều kiện đã nằm ở dòng meta, nút trỏ aria-describedby về đó (không lặp chữ trên màn hình).
   const reasonText = inactive ? '' : reason ?? '';
-  const showPrimary = primary && !inactive;
   const blocked = ineligible || Boolean(primary?.busy) || Boolean(primary?.disabled);
   const describedBy = reasonText ? `${uid}-reason` : ineligible && v.condition ? `${uid}-meta` : undefined;
 
@@ -136,7 +142,7 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       {footItems.length > 0 && (
         <span data-testid="voucher-foot" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--p-space-1)', ...captionStyle }}>
           {footItems.map((item, i) => (
-            <span key={item.key} style={{ whiteSpace: 'nowrap' }}>
+            <span key={item.key} style={tapCard && item.key === 'code' ? { minWidth: 0 } : { whiteSpace: 'nowrap' }}>
               {item.node}
               {i < footItems.length - 1 && <span aria-hidden="true" style={{ ...captionStyle, color: 'var(--color-text-tertiary)' }}> ·</span>}
             </span>
@@ -184,6 +190,15 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
     </div>
   );
 
+  const hasSelection = () => window.getSelection()?.isCollapsed === false;
+  // Khung phiếu tự nghe cú bấm thay vì phủ nút lên chữ: chữ quanh mã vẫn là chữ thường nên kéo chọn quá tay không dính chữ của nút. Con trỏ đi quá 8px là kéo; đang chọn chữ
+  // lúc nhấn thì cú bấm chỉ để bỏ chọn. Phiếu không co khi nhấn như thẻ khác: chữ xê dịch dưới con trỏ thì Chrome không cho kéo chọn. Bàn phím và trình đọc màn hình dùng nút thật.
+  const onCardClick = (e: MouseEvent<HTMLDivElement>) => {
+    const p = press.current;
+    if ((e.target as Element).closest('button, [data-copy-text]') || (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8)) return;
+    if (p?.selecting) window.getSelection()?.removeAllRanges();
+    else if (!blocked && !hasSelection()) primary?.onClick();
+  };
   const primaryNode = showPrimary && (
     <button
       type="button"
@@ -227,7 +242,9 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
       <div
         role="group"
         aria-label={label}
-        style={{ display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
+        onPointerDown={tapCard ? (e) => { press.current = { x: e.clientX, y: e.clientY, selecting: hasSelection() }; } : undefined}
+        onClick={tapCard ? onCardClick : undefined}
+        style={{ cursor: tapCard && !blocked ? 'pointer' : undefined, display: 'flex', alignItems: 'stretch', minHeight: 88, borderRadius: 'var(--radius-card)', overflow: 'hidden', background: inactive ? 'var(--color-bg-subtle)' : palette.bodyBg, WebkitMask: NOTCH, mask: NOTCH }}
       >
         <div
           data-testid="voucher-stub"
