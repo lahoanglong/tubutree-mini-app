@@ -48,6 +48,9 @@ jobs:
     - run: |
         pnpm --filter @tubutree/api exec prisma generate
         pnpm --filter @tubutree/api exec prisma migrate deploy
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
     - name: Dữ liệu mẫu (Visante như trang thật, chỉ có xuất xứ)
       working-directory: apps/api
       env:
@@ -55,9 +58,6 @@ jobs:
       run: |
         pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => { if (!ok) process.exit(1); })"
         pnpm exec tsx -e "require('../e2e/tests/support/tour-db').seedTourPublicData().then(async (ok) => { if (!ok) process.exit(1); const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient(); await p.brand.update({ where: { slug: 'visante' }, data: { tagline: 'Chăm sóc tóc & da chiết xuất sâm thiên nhiên', story: null, storyImages: [], origin: 'Khánh Hòa (Nha Trang)' } }); await p.\$disconnect(); })"
-    - run: pnpm build --filter='!@tubutree/web'
-      env:
-        VITE_API_BASE_URL: https://api.tubutree.com/api
     - name: Chụp
       run: pnpm --filter @tubutree/e2e exec playwright test zz-anh-dai-ly --project="Web Customer" --project="Zalo Mini App" --no-deps --workers=1 --retries=1
       env:
