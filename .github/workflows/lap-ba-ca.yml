@@ -1,0 +1,80 @@
+name: Lặp ba ca (nháp)
+on:
+  push:
+    branches: [test/tubu-lap-ba-ca-29-12]
+permissions:
+  contents: read
+jobs:
+  lap:
+    name: lặp (${{ matrix.ban }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        ban: [moi, cu]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Lấy lại ba bài test cũ
+      if: matrix.ban == 'cu'
+      run: git checkout 11a281a38e589854c7b4e9823634a49597495195 -- apps/e2e/tests/mobile-nav-safe-area.web.spec.ts apps/e2e/tests/pdp-mobile.web.spec.ts apps/e2e/tests/ds-parity.shop.spec.ts
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+    - name: Env API tạm
+      run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+    - run: |
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - name: Dữ liệu trước khi build, như e2e.yml
+      working-directory: apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+      run: |
+        pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedWasteRulesText(w.WASTE_RULES_TEXT).then((ok) => { if (!ok) process.exit(1); })"
+        pnpm exec tsx -e "const w = require('../e2e/tests/support/waste-db'); w.seedSeasonalThemeNone().then((ok) => { if (!ok) process.exit(1); })"
+        pnpm exec tsx -e "require('../e2e/tests/support/a11y-db').seedShopScreens().then((ok) => { if (!ok) process.exit(1); })"
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - name: Lặp 20 lần, không chạy lại
+      run: >
+        pnpm --filter @tubutree/e2e exec playwright test mobile-nav-safe-area pdp-mobile.web ds-parity.shop
+        --grep "/ (360|390|430)px|tiêu đề mục không serif|Thanh toán: thẻ địa chỉ|thanh toán 375px"
+        --project="Web Customer" --project="Web Customer Mobile" --project="Zalo Mini App"
+        --no-deps --workers=2 --retries=0 --repeat-each=20 --reporter=line,html
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        E2E_WEB_PROD: '1'
+        E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+        PLAYWRIGHT_HTML_OPEN: never
+    - name: Ép chậm để chứng minh gốc
+      if: ${{ !cancelled() && matrix.ban == 'moi' }}
+      run: pnpm --filter @tubutree/e2e exec playwright test zz- --project="Web Customer" --project="Zalo Mini App" --no-deps --workers=2 --retries=0 --repeat-each=5 --reporter=list
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        E2E_WEB_PROD: '1'
+        E2E_BRANDS_SEEDED_BEFORE_BUILD: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: lap-${{ matrix.ban }}
+        path: apps/e2e/playwright-report/
+        retention-days: 7
