@@ -63,7 +63,7 @@ export default function BrandViewPage() {
   const qc = useQueryClient();
   const { notify } = useNotify();
   const [shareOpen, setShareOpen] = useState(false);
-  const [tab, setTab] = useTabParam(SHOP_TAB_KEYS, 'shop');
+  const [rawTab, setTab] = useTabParam(SHOP_TAB_KEYS, 'shop');
   const tabsRef = useRef<HTMLDivElement>(null);
   const setSfContext = useStorefrontContext((s) => s.setContext);
   const q = useQuery({ queryKey: ['public-brand', slug], queryFn: () => getPublicBrand(slug), staleTime: 60_000 });
@@ -165,6 +165,8 @@ export default function BrandViewPage() {
   const originText = b.origin || mapOrigin?.text;
   // Chỉ có xuất xứ thì không đủ làm một tab: dòng xuất xứ nằm ở tab Shop.
   const hasStory = Boolean(b.story || b.storyImages.length > 0);
+  // Link cũ `?tab=story` của thương hiệu không có tab này không được thành trang trắng.
+  const tab = rawTab === 'story' && !hasStory ? 'shop' : rawTab;
   const originRow = originText && (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>

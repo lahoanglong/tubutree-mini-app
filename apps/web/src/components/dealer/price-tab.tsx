@@ -86,7 +86,7 @@ const PILL_BUTTON = 'flex min-h-11 items-center gap-1.5 text-xs font-semibold te
 const INVOICE_MISSED = 'Đơn chưa kèm yêu cầu hoá đơn VAT (đã tạo ở lần đặt trước), bạn gửi yêu cầu ở tab Đơn hàng.';
 const invoiceOf = (p: InvoiceRequest): InvoiceRequest => ({ taxCode: p.taxCode, companyName: p.companyName, address: p.address, email: p.email });
 
-function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: (n: number) => void }) {
+function PriceRow({ row, qty, onQty, hasSibling }: { row: PricelistRow; qty: number; onQty: (n: number) => void; hasSibling: boolean }) {
   const preorder = preorderQty(qty, row.stock);
   const discountPct = realDiscountPct(row.retailPrice, row.dealerPrice);
   const variation = variationLabel(row.variation);
@@ -101,6 +101,8 @@ function PriceRow({ row, qty, onQty }: { row: PricelistRow; qty: number; onQty: 
               <span className="font-[700] text-stone-900">{variation}</span> ·{' '}
             </>
           )}
+          {/* Phân loại không tên mà món có nhiều dòng: chỉ còn SKU để phân biệt. */}
+          {!variation && hasSibling && `${row.sku} · `}
           {row.stock > 0 ? `tồn ${row.stock}` : OUT_OF_STOCK_PREORDER}
         </div>
         <div data-testid="dealer-row-foot" className="mt-1 flex items-center justify-between gap-2">
@@ -561,7 +563,7 @@ export function PriceTab({
         ) : rows.length > 0 ? (
           <ul className="md:grid md:grid-cols-2">
             {rows.map((r) => (
-              <PriceRow key={r.variationId} row={r} qty={qty[r.variationId] ?? 0} onQty={(n) => setQty((s) => ({ ...s, [r.variationId]: n }))} />
+              <PriceRow key={r.variationId} row={r} hasSibling={(priceQ.data ?? []).some((x) => x.product === r.product && x.variationId !== r.variationId)}qty={qty[r.variationId] ?? 0} onQty={(n) => setQty((s) => ({ ...s, [r.variationId]: n }))} />
             ))}
           </ul>
         ) : (

@@ -48,6 +48,19 @@ describe('PriceTab: dòng món có ảnh', () => {
   });
 });
 
+describe('PriceTab: phân loại không tên', () => {
+  it('cùng một món có hai phân loại không tên thì in SKU để phân biệt', async () => {
+    const body = [{ ...ROW, variation: '', sku: 'A-500' }, { ...ROW, variationId: 'v2', variation: '', sku: 'A-1L' }];
+    const { fn } = mockFetch({ '/dealer/pricelist': { body }, '/dealer/templates': { body: [] } });
+    vi.stubGlobal('fetch', fn);
+    mounted = render(<PriceTab creditLimit={50_000_000} debt={0} />);
+    await flush();
+    const rows = Array.from(mounted.container.querySelectorAll('li')).map((li) => li.textContent);
+    expect(rows[0]).toContain('A-500');
+    expect(rows[1]).toContain('A-1L');
+  });
+});
+
 describe('PriceTab: đơn của lần đặt trước trả lại do cùng Idempotency-Key', () => {
   it('bấm Ghi công nợ mà đơn trả về còn chờ chuyển khoản: báo hình thức Trả trước và mở trang chuyển khoản', async () => {
     const text = await placeWith('Ghi công nợ', { code: 'TUBU6', status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', items: [{ variationId: 'v1', quantity: 1, backorderedQty: 0 }] });

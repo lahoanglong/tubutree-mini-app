@@ -173,6 +173,11 @@ describe('ShareSheet — khung sheet và caption gợi ý (DS v2)', () => {
     await waitFor(() => expect(mocks.copyText).toHaveBeenCalledWith(expect.stringMatching(/zalo\.me\/s\/\d+\/s\/an-lanh\?ref=CTV123/)));
   });
 
+  it('in link đúng một lần để chép tay khi clipboard bị chặn', () => {
+    renderSheet();
+    expect(screen.getAllByText(/zalo\.me\/s\/\d+\/s\/an-lanh\?ref=CTV123/)).toHaveLength(1);
+  });
+
   it('captions rỗng (trang thương hiệu, khách không đủ điều kiện): không có vùng lời đăng', () => {
     render(<ShareSheet visible onClose={() => {}} slug="visante" title="Visante" pathPrefix="brand" captions={[]} />);
     expect(screen.queryByRole('region', { name: 'Lời đăng gợi ý (chạm để sao chép)' })).toBeNull();

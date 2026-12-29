@@ -406,6 +406,14 @@ describe('trang thương hiệu — tab Câu chuyện', () => {
     expect(c.textContent).toContain('Xuất xứ: Khánh Hòa');
   });
 
+  it('link cũ ?tab=story của thương hiệu không còn tab đó: rơi về tab Shop, không trang trắng', async () => {
+    window.history.replaceState(null, '', '/?tab=story');
+    mocks.brand = { ...BRAND, story: null, storyImages: [], origin: 'Khánh Hòa' };
+    const c = await live();
+    expect(tabBtn(c, 'Shop').getAttribute('aria-selected')).toBe('true');
+    expect(c.textContent).toContain('Xuất xứ: Khánh Hòa');
+  });
+
   it('tab Shop chỉ có đoạn mở đầu và nút "Đọc câu chuyện"; bấm sang tab Câu chuyện thấy xuất xứ, bản đồ và ảnh', async () => {
     mocks.brand = { ...BRAND, ...WITH_STORY };
     const c = await live();

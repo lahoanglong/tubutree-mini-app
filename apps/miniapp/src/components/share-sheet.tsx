@@ -128,6 +128,8 @@ export function ShareSheet({
       <div style={{ marginBottom: 12 }}>
         <SharePoster input={{ kind: 'store', title, path, referralCode }} />
       </div>
+      {/* In một lần để còn chép tay khi webview chặn clipboard. */}
+      <Text variant="caption" tone="secondary" as="p" style={{ margin: '0 0 var(--space-stack-sm)', textAlign: 'center', overflowWrap: 'anywhere' }}>{url}</Text>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
         <Button
           fullWidth

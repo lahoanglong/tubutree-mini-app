@@ -24,7 +24,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   useParams: () => ({ slug: 'sachi' }),
   useNavigate: () => mocks.navigate,
   useSnackbar: () => ({ openSnackbar: mocks.openSnackbar, closeSnackbar: vi.fn() }),
-  useLocation: () => ({ pathname: '/brand/sachi', search: '', hash: '', state: null, key: 'k' }),
+  useLocation: () => ({ pathname: '/brand/sachi', search: (mocks as { search?: string }).search ?? '', hash: '', state: null, key: 'k' }),
 }));
 vi.mock('../services/brand-api', () => ({
   getPublicBrand: mocks.getPublicBrand,
@@ -293,6 +293,18 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
     renderPage();
     expect(await screen.findByText('Xuất xứ: Khánh Hòa')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Câu chuyện' })).toBeNull();
+  });
+
+  it('link cũ ?tab=story của thương hiệu không còn tab đó: rơi về tab Shop, không trang trắng', async () => {
+    (mocks as { search?: string }).search = '?tab=story';
+    try {
+      mocks.getPublicBrand.mockResolvedValue({ ...BRAND, story: null, storyImages: [], origin: 'Khánh Hòa' });
+      renderPage();
+      expect(await screen.findByText('Xuất xứ: Khánh Hòa')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Shop', selected: true })).toBeInTheDocument();
+    } finally {
+      (mocks as { search?: string }).search = undefined;
+    }
   });
 
   it('bảng chia sẻ gọi đúng là thương hiệu; không đủ điều kiện CTV thì không có lời đăng gợi ý', async () => {

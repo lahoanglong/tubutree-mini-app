@@ -56,7 +56,7 @@ const LINK_BTN = 'inline-flex min-h-11 flex-none items-center justify-center rou
  */
 export function BrandBody({ brand: b, mapOriginId, originFallback = null, refillEntry = null }: BrandBodyProps) {
   const router = useRouter();
-  const [tab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
+  const [rawTab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
   const [promoNote, setPromoNote] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -64,6 +64,8 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
   const originText = b.origin || originFallback;
   // Chỉ có xuất xứ thì không đủ làm một tab: dòng xuất xứ nằm ở tab Shop.
   const hasStory = Boolean(b.story || b.storyImages.length > 0);
+  // Link cũ `?tab=story` của thương hiệu không có tab này không được thành trang trắng.
+  const tab = rawTab === 'story' && !hasStory ? 'shop' : rawTab;
   const originRow = originText && (
     <div className="mb-2 flex items-center justify-between gap-2">
       <span className="flex min-w-0 items-center gap-1.5">
