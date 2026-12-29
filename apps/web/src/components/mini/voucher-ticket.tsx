@@ -89,7 +89,8 @@ export function VoucherTicket({ voucher: v, variant, primary, onDetail, reason, 
   const showPrimary = primary && !inactive;
   const tapCard = Boolean(wholeTap && showPrimary && ticket && !onDetail);
   // Ticket và row: mã tới 40 ký tự. Khối inline-block xuống hàng nguyên khối khi hàng còn thiếu chỗ, chỉ ngắt bên trong khi dài hơn cả hàng: tràn ngang thì nó chui xuống dưới nút, khách đọc và chép thiếu.
-  const codeBlock: CSSProperties = { display: 'inline-block', maxWidth: '100%', overflowWrap: 'anywhere', ...(tapCard ? { cursor: 'text' } : null) };
+  // Phiếu bấm đâu cũng chạy thì khách kéo chọn mã: để chữ inline, ngắt theo từng dòng, vì khối inline-block làm cú kéo bắt đầu giữa khối chỉ chọn được dòng cuối.
+  const codeBlock: CSSProperties = tapCard ? { overflowWrap: 'anywhere', cursor: 'text' } : { display: 'inline-block', maxWidth: '100%', overflowWrap: 'anywhere' };
   const press = useRef<{ x: number; y: number; selecting: boolean } | null>(null);
   // Chip: mã ở hàng riêng trong thân hẹp (cạnh nút Sao chép), mã admin tới 40 ký tự không có chỗ ngắt nên phải được phép xuống dòng; không cắt "…" vì khách cần đọc đủ mã. Ticket giữ nguyên khối ở hàng đáy.
   const codeNode = (showCode || chipCode) && (

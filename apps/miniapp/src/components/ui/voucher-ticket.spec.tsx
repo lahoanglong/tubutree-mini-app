@@ -335,6 +335,7 @@ describe('VoucherTicket', () => {
     render(<VoucherTicket voucher={view({ state: 'saved', code: 'REWARD-FRESHIP-ABCDEFGH' })} variant="ticket" wholeTap primary={{ label: 'Dùng ngay', onClick: vi.fn() }} />);
     for (let el = q('voucher-code')!; el !== q('voucher-foot'); el = el.parentElement!) expect(el.style.whiteSpace).not.toBe('nowrap');
     expect(q('voucher-code')!.style.overflowWrap).toBe('anywhere');
+    expect(q('voucher-code')!.style.display, 'chữ inline để kéo chọn được từ dòng đầu').toBe('');
   });
 
   it('wholeTap: kéo chọn chữ rồi thả, hoặc đang chọn mà bấm ra ngoài thì không Dùng ngay; bấm đúng nút vẫn chạy', () => {
