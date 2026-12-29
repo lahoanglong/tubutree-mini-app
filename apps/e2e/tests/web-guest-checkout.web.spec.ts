@@ -2,6 +2,7 @@ import type { APIRequestContext, Page, Request } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test, expect, publicConfig, reply, type MockApi } from './support/mock-api';
 import { serverGuestCheckoutReady, setServerGuestCheckout } from './support/guest-checkout-flag';
+import { onlyLineQuantity } from './support/guest-lines';
 import { assertProductOnCi, singleVariationProduct } from './support/pdp-product';
 import { probeW182 } from './support/w182-probe';
 
@@ -112,14 +113,13 @@ function mockGuestOrders(
   let method: 'COD' | 'BANK_TRANSFER' = opts.method ?? 'COD';
   const keyOk = (header: string | undefined) => (!!key && header === key) || (lookupIssued && header === LOOKUP_KEY);
   api.post('/checkout/guest/quote', ({ call }) => {
-    const body = call.body as { lines: { quantity: number }[] };
-    return quoteFor(d, body.lines[0]!.quantity, opts);
+    return quoteFor(d, onlyLineQuantity(call.body, d.variations[0]!.id), opts);
   });
   api.post('/checkout/guest/orders', ({ call }) => {
-    const body = call.body as { trackingKey: string; paymentMethod: 'COD' | 'BANK_TRANSFER'; lines: { quantity: number }[] };
+    const body = call.body as { trackingKey: string; paymentMethod: 'COD' | 'BANK_TRANSFER' };
     key = body.trackingKey;
     method = body.paymentMethod;
-    const q = quoteFor(d, body.lines[0]!.quantity, opts);
+    const q = quoteFor(d, onlyLineQuantity(body, d.variations[0]!.id), opts);
     return { code: CODE, status: method === 'COD' ? 'CONFIRMED' : 'PENDING_PAYMENT', paymentMethod: method, total: q.total, codes: [CODE], keyAccepted: true };
   });
   const notFound = reply(404, { statusCode: 404, message: 'Không tìm thấy đơn hàng.' });

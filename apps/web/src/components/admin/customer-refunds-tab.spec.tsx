@@ -964,7 +964,7 @@ describe('CustomerRefundsTab — Đã chuyển khoản', () => {
     await flush();
   });
 
-  it('huy hiệu số khoản chờ: lấy meta.total bằng một lần gọi limit=1, tự giảm sau khi ghi xong; lỗi tải thì không hiện gì', async () => {
+  it('huy hiệu số khoản chờ: lấy meta.total bằng một lần gọi limit=1, tự giảm sau khi ghi xong', async () => {
     let paid = false;
     const urls: string[] = [];
     vi.stubGlobal(
@@ -999,12 +999,11 @@ describe('CustomerRefundsTab — Đã chuyển khoản', () => {
     expect(badge()).toBeNull();
   });
 
-  it('huy hiệu: lỗi tải số đếm thì ẩn, không ném lỗi ra thanh tab', async () => {
+  it('huy hiệu: lỗi tải số đếm thì hiện "!", không trông như hết khoản phải hoàn, không ném lỗi ra thanh tab', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ statusCode: 500, message: 'x' }, 500)));
     const { container } = mount(<CustomerRefundsPendingBadge />);
     await flush();
-    expect(container.querySelector('[data-refunds-pending]')).toBeNull();
-    expect(container.textContent).toBe('');
+    expect(container.querySelector('[data-refunds-pending]')?.textContent).toBe(', ! chưa đếm được khoản hoàn cần xử lý');
   });
 
   it('an toàn: id đi qua encodeURIComponent, body không chứa SĐT/tên, không log console, tên chứa HTML hiện như chữ', async () => {

@@ -2,17 +2,22 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { getCouponAbuseReport } from '@/lib/admin-client';
+import { isForbidden } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
+import { LoadError } from './ui';
 
 const MATCH_LABEL: Record<string, string> = { phone: 'cùng SĐT', address: 'cùng địa chỉ', both: 'cùng SĐT và địa chỉ' };
 
 /**
  * Cảnh báo mã giảm giá bị một người dùng bằng nhiều tài khoản (tubu-w125). Chỉ hiện khi có ca nghi ngờ trong 14 ngày; không có ca thì không chiếm chỗ.
- * Lỗi tải báo cáo cũng im lặng: đây là thông tin phụ, không được cản việc quản lý mã.
+ * Lỗi tải thì nói một dòng kèm Thử lại, để không trông như không có ca nghi. Nhân viên không có quyền xem báo cáo (403) thì không vẽ gì.
  */
 export function CouponAbuseCard() {
   const q = useQuery({ queryKey: ['admin', 'coupon-abuse', 14], queryFn: () => getCouponAbuseReport(14), staleTime: 60_000 });
   const r = q.data;
+  if (!r && q.isError && !isForbidden(q.error)) {
+    return <LoadError message="Không tải được cảnh báo dùng mã bằng nhiều tài khoản." onRetry={() => q.refetch()} retrying={q.isFetching} />;
+  }
   if (!r || r.total === 0) return null;
   return (
     <details className="rounded-card border border-warning-fg bg-warning-bg p-3 text-sm" data-testid="coupon-abuse-card">

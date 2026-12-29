@@ -398,7 +398,24 @@ describe('buildPartnerInboundOrderBody', () => {
       expect(body.recipient.address).toBe('2 Nguyễn Huệ, Quận 1, TP.HCM');
     });
 
-    it('cắt theo giới hạn của ERP: tên 80, SĐT 20, địa chỉ 300, ghi chú 500', () => {
+    it('số nhà, đường dài tới tay tài xế trọn vẹn khi cả địa chỉ còn trong 300', () => {
+      const street = `${'Hẻm 12 '.repeat(27)}cổng xanh`;
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { shippingAddress: { recipient: 'Lan', street, ward: 'Phường Bến Thành', province: 'TP.HCM', ...FOOD } }),
+      )!;
+      expect(street.length).toBeGreaterThan(190);
+      expect(body.recipient.address).toBe(`${street}, Phường Bến Thành, TP.HCM`);
+    });
+
+    it('vượt 300 thì bớt ở số nhà, đường; phường và tỉnh luôn còn', () => {
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { shippingAddress: { recipient: 'Lan', street: 's'.repeat(400), ward: 'Phường Bến Thành', province: 'TP.HCM', ...FOOD } }),
+      )!;
+      expect(body.recipient.address).toHaveLength(300);
+      expect(body.recipient.address.endsWith('s, Phường Bến Thành, TP.HCM')).toBe(true);
+    });
+
+    it('cắt theo giới hạn của ERP:tên 80, SĐT 20, địa chỉ 300, ghi chú 500', () => {
       const long = (c: string, n: number) => c.repeat(n);
       const body = buildPartnerInboundOrderBody(
         order(FOOD_LINES, {

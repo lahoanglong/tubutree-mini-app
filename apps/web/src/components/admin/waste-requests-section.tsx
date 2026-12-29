@@ -245,7 +245,11 @@ export function WasteRequestsSection({
       {lookup.isSuccess && (
         <div data-lookup-results className="space-y-2">
           <h4 className="text-sm font-semibold text-stone-900">Kết quả tra mã</h4>
-          <RequestTable label="Kết quả tra mã" rows={lookupRows} receivingId={receiving?.id ?? null} onReceive={setReceiving} openId={openId} onOpen={setOpenId} quick={quick} />
+          {lookupRows.length === 0 ? (
+            <p role="status" className="text-sm text-stone-600">Khách này chưa có yêu cầu đổi rác nào.</p>
+          ) : (
+            <RequestTable label="Kết quả tra mã" rows={lookupRows} receivingId={receiving?.id ?? null} onReceive={setReceiving} openId={openId} onOpen={setOpenId} quick={quick} />
+          )}
         </div>
       )}
 

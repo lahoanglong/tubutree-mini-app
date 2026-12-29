@@ -85,7 +85,7 @@ describe('useClaimCoupon — chạm lúc app đang khôi phục phiên (store th
     expect(mocks.notify).toHaveBeenCalledWith({ text: 'Đã lưu vào Mã của tôi', type: 'success' });
   });
 
-  it('khôi phục lỗi mạng: không lưu mã, không báo thành công', async () => {
+  it('khôi phục lỗi mạng: không lưu mã, nói vì sao thay vì im lặng', async () => {
     const { result } = setup();
     const restoring = useAuthStore.getState().restore();
     let p!: Promise<boolean>;
@@ -98,5 +98,9 @@ describe('useClaimCoupon — chạm lúc app đang khôi phục phiên (store th
     });
     expect(await p).toBe(false);
     expect(mocks.claimCoupon).not.toHaveBeenCalled();
+    const { error } = useAuthStore.getState();
+    expect(error).toBeTruthy();
+    expect(mocks.notify).toHaveBeenCalledTimes(1);
+    expect(mocks.notify).toHaveBeenCalledWith({ text: error, type: 'error' });
   });
 });

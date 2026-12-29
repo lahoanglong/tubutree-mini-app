@@ -37,8 +37,8 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   useSnackbar: () => ({ openSnackbar: mocks.openSnackbar, closeSnackbar: vi.fn() }),
 }));
 vi.mock('../store/auth', () => ({
-  useAuthStore: (sel: (s: { status: string; user: typeof mocks.user; ensurePhone: typeof mocks.ensurePhone }) => unknown) =>
-    sel({ status: 'authenticated', user: mocks.user, ensurePhone: mocks.ensurePhone }),
+  useAuthStore: (sel: (s: { status: string; user: typeof mocks.user; ensurePhoneOrThrow: typeof mocks.ensurePhone }) => unknown) =>
+    sel({ status: 'authenticated', user: mocks.user, ensurePhoneOrThrow: mocks.ensurePhone }),
 }));
 vi.mock('../services/account-api', () => ({ getWallet: vi.fn().mockResolvedValue({ walletBalance: 75_000 }) }));
 vi.mock('../services/zmp-bridge', () => ({ shareLink: mocks.shareLink }));
@@ -399,11 +399,15 @@ describe('Đăng ký CTV — khách vãng lai phải liên kết Zalo trước (
     expect((mocks.openSnackbar.mock.calls[0]![0] as { text: string }).text).toMatch(/liên kết Zalo/i);
   });
 
-  it('ensurePhone ném lỗi: cũng dừng, không gọi API', async () => {
+  it('liên kết lỗi (số đã gắn tài khoản khác, mất mạng): dừng, nói đúng lý do, không gọi API', async () => {
     mocks.user = guest;
-    mocks.ensurePhone.mockRejectedValue(new Error('zalo từ chối'));
+    mocks.ensurePhone.mockRejectedValue({
+      isHttpError: true,
+      response: { status: 409, data: { message: 'Tài khoản Zalo trên máy hiện khác với phiên đang đăng nhập.' } },
+    });
     await submit();
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledTimes(1));
+    expect((mocks.openSnackbar.mock.calls[0]![0] as { text: string }).text).toBe('Tài khoản Zalo trên máy hiện khác với phiên đang đăng nhập.');
     expect(mocks.registerAffiliate).not.toHaveBeenCalled();
   });
 

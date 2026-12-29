@@ -51,14 +51,17 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('trang đích link mời /moi/[code]', () => {
-  it('cờ tắt, thiếu cờ hoặc API lỗi: 404 (không lộ trang khi tính năng chưa bật)', async () => {
+  it('không đọc được cấu hình: ném lỗi ra khung lỗi có nút Thử lại, không nói link mời không tồn tại', async () => {
+    mocks.fail = true;
+    await expect(html('ABC123')).rejects.toThrow('API down');
+  });
+
+  it('cờ tắt hoặc thiếu cờ: 404 (không lộ trang khi tính năng chưa bật)', async () => {
     mocks.cfg = { ...ON, referralShareCardEnabled: false };
     await expect(html('ABC123')).rejects.toThrow('NEXT_NOT_FOUND');
     mocks.cfg = { newCustomer: ON.newCustomer };
     await expect(html('ABC123')).rejects.toThrow('NEXT_NOT_FOUND');
     mocks.cfg = { referralShareCardEnabled: 'true' };
-    await expect(html('ABC123')).rejects.toThrow('NEXT_NOT_FOUND');
-    mocks.fail = true;
     await expect(html('ABC123')).rejects.toThrow('NEXT_NOT_FOUND');
   });
 

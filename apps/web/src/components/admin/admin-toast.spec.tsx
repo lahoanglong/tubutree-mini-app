@@ -83,7 +83,22 @@ describe('AdminToastProvider', () => {
     expect(toasts(container)).toHaveLength(0);
   });
 
-  it('tối đa 4 thẻ cùng lúc: thẻ mới đẩy thẻ cũ nhất ra', () => {
+  it('lỗi không bị thẻ thành công đẩy mất: thẻ thành công tự tắt thì lỗi cũ hiện lại', () => {
+    const { container } = mount(
+      <AdminToastProvider>
+        <Trigger text="lỗi a" tone="danger" />
+        {['1', '2', '3', '4'].map((x) => <Trigger key={x} text={`xong ${x}`} tone="success" />)}
+      </AdminToastProvider>,
+    );
+    press(container, 'lỗi a');
+    for (const x of ['1', '2', '3', '4']) press(container, `xong ${x}`);
+    expect(container.querySelector('[data-admin-toast-more]')?.textContent).toBe('Còn 1 lỗi trước đó');
+    tick(5001);
+    expect(toasts(container).map((t) => t.textContent)).toEqual(['lỗi a']);
+    expect(container.querySelector('[data-admin-toast-more]')).toBeNull();
+  });
+
+  it('tối đa 4 thẻ cùng lúc; lỗi cũ hơn được đếm và hiện lại khi đóng bớt', () => {
     const { container } = mount(
       <AdminToastProvider>
         {['a', 'b', 'c', 'd', 'e'].map((x) => <Trigger key={x} text={`lỗi ${x}`} tone="danger" />)}
@@ -91,6 +106,10 @@ describe('AdminToastProvider', () => {
     );
     for (const x of ['a', 'b', 'c', 'd', 'e']) press(container, `lỗi ${x}`);
     expect(toasts(container).map((t) => t.textContent)).toEqual(['lỗi b', 'lỗi c', 'lỗi d', 'lỗi e']);
+    expect(container.querySelector('[data-admin-toast-more]')?.textContent).toBe('Còn 1 lỗi trước đó');
+    click(toasts(container)[3]!.querySelector('button'));
+    expect(toasts(container).map((t) => t.textContent)).toEqual(['lỗi a', 'lỗi b', 'lỗi c', 'lỗi d']);
+    expect(container.querySelector('[data-admin-toast-more]')).toBeNull();
   });
 });
 

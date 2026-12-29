@@ -230,7 +230,7 @@ export default function AdminPage() {
     if (role !== 'ADMIN' && !(role === 'STAFF' && accessQ.data)) return;
     const allowedTabs: ReadonlySet<Tab> = role === 'ADMIN' ? adminTabs(noel) : staffTabs(accessQ.data?.staffPermissions ?? []);
     if (allowedTabs.has(tab) || readUrlState().tab !== tab) return;
-    if (role === 'STAFF') setDeniedTab(tab);
+    setDeniedTab(tab);
     writeUrlState(fallbackTab(tab, allowedTabs), '', '');
   }, [initialized, status, role, accessQ.data, noel, tab]);
 
@@ -466,7 +466,7 @@ export default function AdminPage() {
       <OpsInboxPoller enabled={allowed.has('inbox')} />
       <AdminScreenTracker screen={active} />
       <h1 className="sr-only">Quản trị Tubu Tree</h1>
-      {deniedTab !== null && deniedTab === tab && !allowed.has(deniedTab) && <DeniedTabNotice tab={deniedTab} onClose={() => setDeniedTab(null)} />}
+      {deniedTab !== null && deniedTab === tab && !allowed.has(deniedTab) && <DeniedTabNotice tab={deniedTab} isAdmin={isAdmin} onClose={() => setDeniedTab(null)} />}
       {posLink && active !== 'waste' && !inReturns && <div className="mb-2 flex justify-end sm:mb-4">{posLink}</div>}
       <div className="lg:flex lg:items-start lg:gap-6">
         <AdminNav

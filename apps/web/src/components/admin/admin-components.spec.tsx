@@ -459,7 +459,7 @@ describe('PosScreen (màn thu ngân)', () => {
     typeInto(container.querySelector('input[aria-label="Mã hoá đơn POS"]'), 'HD-002');
     click(byText(container, 'button', 'Tích điểm'));
     await flush();
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('loyalty.pos_credit_enabled');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Cấu hình → Điểm Xanh');
   });
 
   it('vượt trần ngày → hiện nguyên văn message BE', async () => {

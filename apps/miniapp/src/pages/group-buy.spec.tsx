@@ -54,7 +54,7 @@ vi.mock('../services/api', () => ({
   isHttpError: (e: unknown) => (e as { isHttpError?: unknown } | null)?.isHttpError === true,
 }));
 vi.mock('../store/auth', () => {
-  const state = () => ({ status: mocks.auth.status, error: mocks.auth.error, login: mocks.login, user: mocks.auth.user, ensurePhone: mocks.ensurePhone });
+  const state = () => ({ status: mocks.auth.status, error: mocks.auth.error, login: mocks.login, user: mocks.auth.user, ensurePhoneOrThrow: mocks.ensurePhone });
   return { useAuthStore: Object.assign((sel?: (s: unknown) => unknown) => (sel ? sel(state()) : state()), { getState: state }) };
 });
 
@@ -573,12 +573,13 @@ describe('GroupBuyPage — tài khoản khách bấm Tham gia (E-11)', () => {
     expect(mocks.joinGroupBuy).not.toHaveBeenCalled();
   });
 
-  it('ensurePhone ném lỗi: xử lý như không liên kết được, không gọi API tham gia', async () => {
+  it('liên kết lỗi (mất mạng, số đã gắn tài khoản khác): nói đúng lý do, không bảo khách cho phép lại, không gọi API tham gia', async () => {
     mocks.auth.user = GUEST_USER;
-    mocks.ensurePhone.mockRejectedValue(new Error('Zalo từ chối'));
+    mocks.ensurePhone.mockRejectedValue(new Error('Số này đã gắn với tài khoản khác.'));
     renderPage();
     fireEvent.click(await joinButton());
-    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning' })));
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith({ type: 'error', text: 'Số này đã gắn với tài khoản khác.' }));
+    expect(mocks.openSnackbar).toHaveBeenCalledTimes(1);
     expect(mocks.joinGroupBuy).not.toHaveBeenCalled();
   });
 

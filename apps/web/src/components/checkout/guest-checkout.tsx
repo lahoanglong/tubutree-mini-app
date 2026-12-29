@@ -638,6 +638,15 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
 
   // Mỗi nơi giao thành một đơn riêng: nói trước khi khách bấm Đặt hàng, cả khi báo giá chưa về.
   const splitNote = parcelSummary(groupByFulfiller(items).length);
+  // Món không mua được không có trong danh sách món và tổng tiền: phải nói ra, kẻo khách tưởng đã đặt đủ cả giỏ.
+  const leftOut = unbuyableReasons(view.rows);
+  const leftOutNote = leftOut.length > 0 && (
+    <div data-testid="guest-left-out" className="mt-2 text-caption text-[color:var(--color-text-secondary)]">
+      {leftOut.map((t) => (
+        <p key={t}>{t}</p>
+      ))}
+    </div>
+  );
   const partNote = lines.length < cartLines.length && (
     <p className="mt-2 text-caption text-[color:var(--color-text-secondary)]">
       Đang thanh toán {lines.length}/{cartLines.length} sản phẩm trong giỏ.{' '}
@@ -672,6 +681,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
             {quote || view.settled ? (
               <>
                 <MobileItems lead items={items} shipments={null} splitNote={splitNote} fix={NO_LINE_FIX} />
+                {leftOutNote}
                 {partNote}
                 <div className="mt-3 border-t border-[var(--color-border-subtle)] pt-2">
                   <Row label="Tạm tính" value={formatVnd(subtotal)} />
@@ -858,6 +868,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           <h2 className={`hidden md:block ${ui.sectionTitle}`}>Đơn hàng</h2>
           <div className="max-lg:hidden">
             <DesktopLines items={items} shipments={null} fix={NO_LINE_FIX} />
+            {leftOutNote}
             {partNote}
             {splitNote && (
               <p data-testid="guest-parcel-summary" className="mt-2 text-caption text-[color:var(--color-text-secondary)]">

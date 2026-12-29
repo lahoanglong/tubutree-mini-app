@@ -120,6 +120,7 @@ test.describe('Đường mua hàng, chưa đăng nhập: món không mua', () =>
     const hetHang: Mon = { ...cu, detail: { ...detail, variations: detail.variations.map((v) => ({ ...v, stock: 0 })) } };
     const shop = await start(page, api, [mua, hetHang], [mua, hetHang], false);
     await page.goto('/thanh-toan');
+    await expect(page.getByText('1 sản phẩm đã hết hàng, được giữ lại trong giỏ.').locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
     await fillAddress(page, false);
     const don = await place(page, shop);
     expect(don).toEqual({ mon: [mua.name], tong: totalOf([mua], 1), tongKhachThay: totalOf([mua], 1) });

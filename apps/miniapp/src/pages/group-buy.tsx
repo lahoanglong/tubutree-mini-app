@@ -77,7 +77,7 @@ export default function GroupBuyPage() {
   const blocked = useBlockedMessage();
   const login = useLoginWithNotice();
   const user = useAuthStore((s) => s.user);
-  const ensurePhone = useAuthStore((s) => s.ensurePhone);
+  const ensurePhoneOrThrow = useAuthStore((s) => s.ensurePhoneOrThrow);
   const referralCode = user?.referralCode;
   const shareWithFallback = useShareWithFallback();
   const welcomeOffer = welcomeOfferOf(usePublicConfig());
@@ -168,9 +168,10 @@ export default function GroupBuyPage() {
       linking.current = true;
       let phone: string | null = null;
       try {
-        phone = await ensurePhone();
-      } catch {
-        phone = null;
+        phone = await ensurePhoneOrThrow();
+      } catch (e) {
+        openSnackbar({ text: getErrorMessage(e), type: 'error' });
+        return;
       } finally {
         linking.current = false;
       }
@@ -218,9 +219,10 @@ export default function GroupBuyPage() {
       linking.current = true;
       let phone: string | null = null;
       try {
-        phone = await ensurePhone();
-      } catch {
-        phone = null;
+        phone = await ensurePhoneOrThrow();
+      } catch (e) {
+        openSnackbar({ text: getErrorMessage(e), type: 'error' });
+        return;
       } finally {
         linking.current = false;
       }

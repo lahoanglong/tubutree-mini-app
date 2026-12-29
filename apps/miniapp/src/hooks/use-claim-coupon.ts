@@ -36,7 +36,10 @@ export function useClaimCoupon() {
           const wasRestoring = auth.status === 'loading';
           if (wasRestoring) setPendingCode(code);
           await auth.login();
-          if (!(wasRestoring && useAuthStore.getState().status === 'authenticated')) return false;
+          const { status, error } = useAuthStore.getState();
+          // Tài khoản bị khoá, mất mạng: im lặng thì khách tưởng nút hỏng (cùng luật với use-login-notice).
+          if ((status === 'idle' || status === 'error') && error) notify({ text: error, type: 'error' });
+          if (!(wasRestoring && status === 'authenticated')) return false;
         }
         setPendingCode(code);
         await claimCoupon(code);

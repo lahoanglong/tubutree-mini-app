@@ -66,8 +66,13 @@ export function AdminToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback((id: number) => setItems((cur) => cur.filter((t) => t.id !== id)), []);
   const show = useCallback((text: string, tone: AdminToastTone = 'info') => {
     const id = nextId.current++;
-    setItems((cur) => [...cur, { id, tone, text }].slice(-MAX_VISIBLE));
+    // Lỗi bị đẩy khỏi 4 thẻ vẫn giữ lại và hiện khi có chỗ: lỗi chưa đọc mà mất là mất luôn dấu vết việc chưa làm được.
+    setItems((cur) => {
+      const next = [...cur, { id, tone, text }];
+      return [...next.slice(0, -MAX_VISIBLE).filter((t) => t.tone === 'danger'), ...next.slice(-MAX_VISIBLE)];
+    });
   }, []);
+  const older = Math.max(0, items.length - MAX_VISIBLE);
   const ctx = useMemo(() => ({ show }), [show]);
   return (
     <AdminToastContext.Provider value={ctx}>
@@ -78,7 +83,10 @@ export function AdminToastProvider({ children }: { children: ReactNode }) {
         data-admin-toast-region
         className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top,0px))] z-[105] flex flex-col gap-2 sm:inset-x-auto sm:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:right-4 sm:top-auto sm:w-96"
       >
-        {items.map((item) => (
+        {older > 0 && (
+          <p data-admin-toast-more className={`self-end rounded-control border px-3 py-1 text-xs shadow-raised ${NOTICE_CLASS.danger}`}>{`Còn ${older} lỗi trước đó`}</p>
+        )}
+        {items.slice(-MAX_VISIBLE).map((item) => (
           <ToastCard key={item.id} item={item} onDismiss={dismiss} />
         ))}
       </div>

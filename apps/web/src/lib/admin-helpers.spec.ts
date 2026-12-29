@@ -9,6 +9,7 @@ import {
   readGomdonForm,
   EMPTY_WAREHOUSE,
 } from './admin-config-forms';
+import { CONFIG_SECTIONS } from '@/components/admin/config-section-tabs';
 import { CLAIM_STATUS_LABEL, claimActions, rejectReasonError } from './dealer-claims';
 import { PAYOUT_STATUS_LABEL, payoutActions, rejectPayoutReasonError } from './payout-admin';
 
@@ -37,10 +38,11 @@ describe('POS — kiểm tra input trước khi gọi API (khớp DTO BE)', () =
     expect(orderTotalError(1000)).toBeNull();
   });
 
-  it('lỗi 403 "đang tắt" → thông báo rõ cách bật loyalty.pos_credit_enabled', () => {
+  it('lỗi 403 "đang tắt" → chỉ đúng tab Cấu hình đang có, không đưa tên khoá máy cho thu ngân', () => {
     const v = posErrorView(new ApiError('Tính năng tích điểm tại quầy (POS) đang tắt. Liên hệ quản trị viên.', 403));
     expect(v.kind).toBe('disabled');
-    expect(v.message).toContain('loyalty.pos_credit_enabled');
+    expect(v.message).toContain(`Cấu hình → ${CONFIG_SECTIONS.find((s) => s.id === 'diem-xanh')!.label}`);
+    expect(v.message).not.toContain('loyalty.');
   });
 
   it('404/409/trần ngày → hiện NGUYÊN VĂN message của BE', () => {

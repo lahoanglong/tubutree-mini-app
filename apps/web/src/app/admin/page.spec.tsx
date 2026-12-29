@@ -3875,7 +3875,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
       expect(mocks.getConfigCalls).toBe(0);
     });
 
-    it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): không có tab Theo mùa và ?tab=noel về Báo cáo', async () => {
+    it('chưa bật mùa Noel (không có dòng cấu hình, hoặc mùa khác): không có tab Theo mùa, ?tab=noel về Báo cáo kèm câu nói vì sao', async () => {
       for (const rows of [[], [SEASON_ROW('')], [SEASON_ROW('tet')]]) {
         mocks.config = rows;
         window.history.replaceState(null, '', '/admin?tab=noel');
@@ -3887,6 +3887,7 @@ describe('admin/page — nhân viên theo nhóm việc (ADMINOPS-10)', () => {
         expect(r.container.textContent).not.toContain('Noel Xanh');
         expect(noelCalls(api.calls)).toHaveLength(0);
         expect(window.location.search).toBe('?tab=reports');
+        expect(r.container.querySelector('[data-denied-tab]')?.textContent).toContain('Mùa Noel đang tắt nên chưa mở được Theo mùa.');
         r.unmount();
         mounted = [];
       }
@@ -5163,7 +5164,7 @@ describe('admin/page — UAT ui-admin-2', () => {
       const { container: config } = await mount();
       await flush();
       expect(note(config)!.textContent).toContain('Bạn chưa có quyền mở Cấu hình. Chỉ quản trị viên mở được.');
-      click(note(config)!.querySelector('button[aria-label="Đóng thông báo thiếu quyền"]')!);
+      click(note(config)!.querySelector('button[aria-label="Đóng thông báo"]')!);
       expect(note(config)).toBeNull();
 
       for (const [perms, url] of [[[], '/admin'], [['CSKH'], '/admin?tab=users']] as [string[], string][]) {

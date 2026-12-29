@@ -406,7 +406,9 @@ const STAFF_TABS: Record<'BASE' | StaffPermission, Tab[]> = {
   KE_TOAN: ['inbox', 'orders', 'externalClaims', 'reports', 'merchantFulfilment', 'customerRefunds', 'cashback', 'dealerClaims', 'dealerAccounts', 'payouts'],
 };
 /** Câu báo khi nhân viên mở link của mục không đủ quyền: tên mục và nhóm việc cần có, để biết phải xin quản trị viên nhóm nào. */
-export function deniedTabText(tab: Tab): string {
+export function deniedTabText(tab: Tab, isAdmin = false): string {
+  // Quản trị viên đủ mọi quyền: tab duy nhất họ không mở được là tab mùa khi mùa đó đang tắt.
+  if (isAdmin) return 'Mùa Noel đang tắt nên chưa mở được Theo mùa. Bật ở Cấu hình → Bật/tắt.';
   const groups = (Object.keys(STAFF_PERMISSION_SHORT) as StaffPermission[]).filter((p) => STAFF_TABS[p].includes(tab)).map((p) => STAFF_PERMISSION_SHORT[p]);
   const need = groups.length > 0 ? `Cần nhóm ${groups.join(' hoặc ')}.` : 'Chỉ quản trị viên mở được.';
   return `Bạn chưa có quyền mở ${TABS.find((t) => t.k === tab)?.label ?? 'mục này'}. ${need}`;

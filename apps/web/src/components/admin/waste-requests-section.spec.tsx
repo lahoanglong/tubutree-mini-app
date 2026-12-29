@@ -291,6 +291,15 @@ describe('WasteRequestsSection', () => {
     expect(c.querySelector('[data-request-detail]')).toBeNull();
   });
 
+  it('tra SĐT khách chưa có yêu cầu nào: nói rõ là chưa có, không báo lỗi và không vẽ bảng rỗng', async () => {
+    const { c } = await mount({ lookup: { body: [] } });
+    await lookup(c, '0901234567');
+    const box = c.querySelector('[data-lookup-results]')!;
+    expect(box.querySelector('[role="status"]')?.textContent).toBe('Khách này chưa có yêu cầu đổi rác nào.');
+    expect(box.querySelector('table')).toBeNull();
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('tra mã không ra kết quả', async () => {
     const { c } = await mount({ lookup: { status: 404, body: { message: 'Không tìm thấy mã' } } });
     await lookup(c, 'XXX');

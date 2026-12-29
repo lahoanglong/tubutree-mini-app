@@ -128,7 +128,7 @@ test.describe('Admin: tab Noel', () => {
     await page.screenshot({ path: shotPath('noel-375.png'), fullPage: true });
   });
 
-  test('mùa Noel tắt: Báo cáo không có tab Theo mùa, ?tab=noel rơi về tab đầu', async ({ page, api }) => {
+  test('mùa Noel tắt: Báo cáo không có tab Theo mùa, ?tab=noel rơi về tab đầu và nói vì sao', async ({ page, api }) => {
     api.get('/config/public', publicConfig({ seasonalTheme: 'none' }));
     // Rơi về tab đầu: các lời gọi của tab đó không thuộc phạm vi ca này.
     api.allowUnmocked('GET /admin/dashboard/:a', 'GET /admin/analytics/retention-daily');
@@ -140,6 +140,7 @@ test.describe('Admin: tab Noel', () => {
     await page.goto('/admin?tab=noel');
     await expect(page.getByRole('navigation', { name: 'Mục quản trị' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Noel Xanh', level: 2 })).toHaveCount(0);
+    await expect(page.getByText('Mùa Noel đang tắt nên chưa mở được Theo mùa.')).toBeVisible();
     api.allowUnmocked('GET /admin/reports/:a', 'GET /admin/growth/overview');
     await page.goto('/admin?tab=reports');
     const tabs = page.getByRole('tablist', { name: 'Mục Báo cáo' });

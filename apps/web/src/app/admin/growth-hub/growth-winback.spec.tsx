@@ -42,8 +42,13 @@ describe('thẻ win-back "Lần chạy tới"', () => {
     expect(r.container.querySelector('[role="alert"]')!.textContent).toContain('KHÔNG cấp mã nào');
   });
 
-  it('công tắc tắt hoặc lỗi tải: không hiện thẻ', async () => {
+  it('lỗi tải: nói chưa đọc được và cho thử lại, không trông như đang tắt', async () => {
+    const card = (await show(null, 500)).container.querySelector('[data-growth-winback]');
+    expect(card?.querySelector('[role="alert"]')?.textContent).toContain('Chưa đọc được số khách sẽ nhận mã');
+    expect(card?.querySelector('button')?.textContent).toContain('Thử lại');
+  });
+
+  it('công tắc tắt: không hiện thẻ', async () => {
     expect((await show({ ...base, enabled: false })).container.querySelector('[data-growth-winback]')).toBeNull();
-    expect((await show(null, 500)).container.querySelector('[data-growth-winback]')).toBeNull();
   });
 });

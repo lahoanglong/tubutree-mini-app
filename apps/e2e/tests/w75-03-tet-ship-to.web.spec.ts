@@ -3,6 +3,7 @@ import { test, expect, publicConfig, type MockApi } from './support/mock-api';
 import { HOME_PUBLIC, mockMergedHome } from './support/home-merged';
 import { mockSeasonHome } from './support/christmas-home';
 import { CHECKOUT_ADDRESS } from './support/checkout-mocks';
+import { onlyLineQuantity } from './support/guest-lines';
 import { footerCart } from './support/cart-footer-mocks';
 import { smallestTap, smallestTextPx, w7503Shot } from './support/readable-sizes';
 
@@ -127,7 +128,7 @@ test.describe('Giỏ web: dòng "Giao tới …"', () => {
     api.get('/flash-sales/upcoming', []);
     api.get(`/products/${PRODUCT.slug}`, PRODUCT);
     api.post('/checkout/guest/quote', ({ call }) => {
-      const q = (call.body as { lines: { quantity: number }[] }).lines[0]!.quantity;
+      const q = onlyLineQuantity(call.body, PRODUCT.variations[0]!.id);
       const subtotal = 65000 * q;
       return { flashNotice: false, blockedPaymentMethods: {}, codMax: 500000, subtotal, discount: 0, comboDiscount: 0, shippingFee: shipToArea ? 19000 : null, total: shipToArea ? subtotal + 19000 : null, items: [], shipTo: shipToArea };
     });

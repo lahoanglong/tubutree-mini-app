@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, publicConfig, type MockApi } from './support/mock-api';
+import { onlyLineQuantity } from './support/guest-lines';
 import { axeInside } from './support/order-zalo-mocks';
 import { SHORT_BANK, SHORT_COD } from './support/pre-submit';
 
@@ -57,11 +58,11 @@ function mockGuestShop(api: MockApi, zalo: { guest: boolean; prechecked: boolean
   api.get(`/products/${PRODUCT.slug}`, PRODUCT);
   api.get('/geo/provinces', [PROVINCE]);
   api.get('/geo/communes', [WARD]);
-  api.post('/checkout/guest/quote', ({ call }) => quote((call.body as { lines: { quantity: number }[] }).lines[0]!.quantity));
+  api.post('/checkout/guest/quote', ({ call }) => quote(onlyLineQuantity(call.body, PRODUCT.variations[0]!.id)));
   api.post('/checkout/guest/orders', ({ call }) => {
-    const body = call.body as { paymentMethod: 'COD' | 'BANK_TRANSFER'; lines: { quantity: number }[] };
+    const body = call.body as { paymentMethod: 'COD' | 'BANK_TRANSFER' };
     const code = body.paymentMethod === 'COD' ? SHORT_COD : SHORT_BANK;
-    return { code, status: body.paymentMethod === 'COD' ? 'CONFIRMED' : 'PENDING_PAYMENT', paymentMethod: body.paymentMethod, total: quote(body.lines[0]!.quantity).total, codes: [code], keyAccepted: true };
+    return { code, status: body.paymentMethod === 'COD' ? 'CONFIRMED' : 'PENDING_PAYMENT', paymentMethod: body.paymentMethod, total: quote(onlyLineQuantity(body, PRODUCT.variations[0]!.id)).total, codes: [code], keyAccepted: true };
   });
   api.allowUnmocked('GET /affiliate/me', 'POST /affiliate/touch', 'GET /me/wishlist/ids', 'GET /products', 'GET /dang-nhap', 'POST /coupons/preview', 'GET /coupons/available', 'GET /checkout/guest/orders/:code', 'GET /checkout/guest/orders/:code/bank-qr');
 }

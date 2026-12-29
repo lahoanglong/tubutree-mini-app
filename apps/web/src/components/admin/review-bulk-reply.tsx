@@ -10,7 +10,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, Notice } from './ui';
 
 /** Trần một lượt, bằng `SHOP_REPLY_BULK_MAX` của API (review-feedback.ts): "Chọn cả trang" không bao giờ vượt, dù trang có nhiều dòng hơn. */
 const BULK_MAX = 20;
-const OFF_TEXT = 'Trả lời hàng loạt đang tắt. Bật ở Cấu hình > Cờ tính năng ("Trả lời đánh giá hàng loạt").';
+const OFF_TEXT = 'Trả lời hàng loạt đang tắt. Bật ở Cấu hình → Bật/tắt ("Trả lời đánh giá hàng loạt").';
 
 /** Câu báo sau một lượt: số đã trả lời, rồi từng nhóm bị bỏ qua (chỉ nêu nhóm có). */
 export function bulkReplyResultText(r: BulkShopReplyResult): string {

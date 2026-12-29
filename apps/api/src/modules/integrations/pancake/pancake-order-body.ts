@@ -149,9 +149,8 @@ export function pancakeTags(
   return tags;
 }
 
-export const CUSTOMER_NOTE_MAX = 200;
-/** Bằng trần của checkout.dto cho ghi chú thu gom tái chế để không cắt chữ khách đã được phép nhập. */
-const RECYCLING_NOTE_MAX = 500;
+/** Bằng trần của checkout.dto cho lời dặn giao hàng và ghi chú thu gom tái chế để không cắt chữ khách đã được phép nhập. */
+export const CUSTOMER_NOTE_MAX = 500;
 export const CUSTOMER_PAYMENT_HINT_HIDDEN = '(đã ẩn nội dung thanh toán)';
 
 /** Mỗi ký tự → một ký tự thường không dấu, giữ nguyên độ dài: vị trí khớp trên bản gấp cũng là vị trí trên chuỗi gốc. */
@@ -249,7 +248,7 @@ export function customerDeliveryNote(note: string | null | undefined): string | 
  * Pancake và trên vận đơn Gomdon) — cùng bộ lọc với lời dặn giao hàng để khách không mạo được dấu "[ĐÃ THANH TOÁN …]". Rỗng → ''.
  */
 export function recyclingNoteDetail(note: string | null | undefined): string {
-  const clean = sanitizeCustomerText(note, RECYCLING_NOTE_MAX);
+  const clean = sanitizeCustomerText(note);
   return clean ? ` - Ghi chú: ${clean}` : '';
 }
 
@@ -286,7 +285,7 @@ export function pancakeOrderNote(
   staffNote?: string | null,
   foodNote?: string | null,
 ): string {
-  // Dòng gói quà + thiệp (đầu ghi chú đơn) là việc của kho, nên có đoạn riêng với trần riêng; không để lời chúc dài ăn mất 200 ký tự lời dặn giao hàng.
+  // Dòng gói quà + thiệp (đầu ghi chú đơn) là việc của kho, nên có đoạn riêng với trần riêng; không để lời chúc dài ăn mất phần lời dặn giao hàng.
   const parsed = parseGiftNote(customerNote);
   return [`Order code: ${code}`, recyclingNote, giftNote, giftWrapSegment(parsed), foodNote, paymentNote, customerDeliveryNote(parsed.giftWrap ? parsed.note : customerNote), staffNote]
     .filter(Boolean)

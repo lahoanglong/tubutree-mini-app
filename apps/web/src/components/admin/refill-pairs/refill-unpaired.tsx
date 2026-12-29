@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
+import { actionErrorText, isForbidden, loadErrorText } from '@/lib/admin-error-text';
 import { useToastedMessage } from '../admin-toast';
 import { BTN_XS_PRIMARY, FIELD_XS, ListSkeleton, LoadError, Notice, chipClass } from '../ui';
 import { getRefillPairs, saveRefillPairs, type AdminRefillPairRow, type AdminRefillProduct } from './api';
@@ -13,14 +13,15 @@ const useRefillPairs = () => useQuery({ queryKey: REFILL_PAIRS_KEY, queryFn: get
 
 /**
  * Chip "Chưa ghép Refill (n)" ở thẻ Sản phẩm: chai có gói Refill cùng thương hiệu mà khách chưa được mời đổi (lệch lượng quá luật tự ghép,
- * nhiều gói cùng công thức, tên gần giống). Không tải được bảng cặp (lỗi, vai trò không có quyền) thì không có chip.
+ * nhiều gói cùng công thức, tên gần giống). Không tải được bảng cặp thì chip ghi "!", bấm vào có câu lỗi và Thử lại; vai trò không có quyền (403)
+ * thì không có chip.
  */
 export function RefillUnpairedChip({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   const q = useRefillPairs();
-  if (!q.data) return null;
+  if (!q.data && (!q.isError || isForbidden(q.error))) return null;
   return (
     <button type="button" aria-pressed={on} onClick={onToggle} className={chipClass(on)}>
-      Chưa ghép Refill ({filterRows(q.data.rows, 'waiting').length})
+      Chưa ghép Refill ({q.data ? filterRows(q.data.rows, 'waiting').length : '!'})
     </button>
   );
 }
