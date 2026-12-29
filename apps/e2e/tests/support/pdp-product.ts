@@ -40,10 +40,10 @@ export async function multiVariationProduct(request: APIRequestContext, scan = 5
  * Sản phẩm đầu tiên (theo thứ tự danh sách) có đúng một phân loại: nhánh "không chip phân loại" của PDP. DB e2e (migration demo) luôn có nhiều sản phẩm một phân loại,
  * nên ca dùng hàm này không được bỏ qua lặng lẽ trên CI (xem `assertProductOnCi`).
  */
-export async function singleVariationProduct(request: APIRequestContext, scan = 50): Promise<PdpProduct | null> {
+export async function singleVariationProduct(request: APIRequestContext, scan = 50, minStock = 0): Promise<PdpProduct | null> {
   for (const slug of await listSlugs(request, scan)) {
     const d = await detailOf(request, slug);
-    if (d && d.variations.length === 1) return d;
+    if (d && d.variations.length === 1 && d.variations[0]!.stock >= minStock) return d;
   }
   return null;
 }

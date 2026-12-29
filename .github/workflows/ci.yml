@@ -93,6 +93,10 @@ jobs:
         # Tên cũ của web là app.*: mặc định, link và chữ gửi khách phải dùng tubutree.com. Ngoại lệ cố ý nằm ở ALLOW trong scripts/ops/check-no-app-host.mjs. Chỉ đọc, không cần DB.
         run: node scripts/ops/check-no-app-host.mjs
 
+      - name: Chặn chữ sai người thử đã gặp
+        # Danh sách chữ sai (RULES) và chỗ còn chờ bản sửa (CHO_SUA) nằm trong scripts/ops/check-chu-sai.mjs. Chỉ đọc, không cần DB.
+        run: node scripts/ops/check-chu-sai.mjs
+
       - name: Chặn số điện thoại và IP thật
         # Repo công khai. Dữ liệu thử dùng 0900000xxx và 203.0.113.x; danh sách cho phép ở đầu scripts/ops/check-no-real-contact.mjs. Log chỉ in giá trị đã che.
         run: node scripts/ops/check-no-real-contact.mjs
