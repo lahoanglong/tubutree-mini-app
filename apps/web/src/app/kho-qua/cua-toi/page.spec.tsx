@@ -17,6 +17,10 @@ const state = vi.hoisted(() => ({
   search: '',
   use: vi.fn(),
   notice: null as { code: string; text: string; error: boolean } | null,
+  gifts: [] as object[],
+  failGifts: false,
+  inCartError: null as string | null,
+  posts: [] as [string, unknown][],
 }));
 
 vi.mock('next/navigation', () => ({
@@ -43,7 +47,16 @@ vi.mock('@/lib/core-http', () => ({
         if (state.failMine) throw new Error('mất mạng');
         return state.mine;
       }
+      if (path === '/event-wheel/gifts') {
+        if (state.failGifts) throw new Error('mất mạng');
+        return { gifts: state.gifts };
+      }
       throw new Error(`chưa mock ${path}`);
+    },
+    post: async (path: string, body: unknown) => {
+      state.posts.push([path, body]);
+      if (state.inCartError) throw Object.assign(new Error(state.inCartError), { status: 409, response: { data: { message: state.inCartError } } });
+      return { ok: true };
     },
   },
 }));
@@ -69,6 +82,10 @@ beforeEach(() => {
   state.failOnce = false;
   state.failMine = false;
   state.calls = [];
+  state.gifts = [];
+  state.failGifts = false;
+  state.inCartError = null;
+  state.posts = [];
   state.push.mockClear();
   state.back.mockClear();
   state.search = '';
@@ -79,6 +96,52 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   document.body.innerHTML = '';
+});
+
+const GIFT = { id: 'g1', label: 'Bình nước Tubu', status: 'AVAILABLE', expiresAt: '2027-01-10T16:59:59.999Z', live: true, sub: 'Còn 11 ngày' };
+
+describe('/kho-qua/cua-toi — quà trúng ở vòng quay', () => {
+  it('chỉ có quà vòng quay: hiện Túi quà, không báo chưa đổi quà; "Nhận quà ngay" bỏ quà vào giỏ rồi mở giỏ', async () => {
+    state.gifts = [GIFT];
+    const c = await mount();
+    expect(c.textContent).toContain('Bình nước Tubu');
+    expect(c.textContent).not.toContain('Bạn chưa đổi quà nào');
+    click(byText(c, 'button', 'Nhận quà ngay'));
+    await flush(8);
+    expect(state.posts).toEqual([['/event-wheel/gifts/g1/cart', { platform: 'web', on: true }]]);
+    expect(state.push).toHaveBeenCalledWith('/gio-hang');
+  });
+  it('có cả quà đổi điểm lẫn hai quà vòng quay: hiện đủ; quà đã trong giỏ chỉ mở giỏ', async () => {
+    state.mine = [makeGiftRedemption()];
+    state.gifts = [{ ...GIFT, id: 'g2', label: 'Túi vải vòng quay', status: 'IN_CART' }, GIFT];
+    const c = await mount();
+    expect(c.textContent).toContain('Gói hạt giống Tubu');
+    expect(c.textContent).toContain('Túi vải vòng quay');
+    expect(c.textContent).toContain('Bình nước Tubu');
+    click(byText(c, 'button', 'Xem giỏ'));
+    await flush(8);
+    expect(state.posts).toEqual([]);
+    expect(state.push).toHaveBeenCalledWith('/gio-hang');
+  });
+  it('quà tạm hết hàng: báo lời máy chủ ngay ở Túi quà, không sang giỏ', async () => {
+    state.gifts = [GIFT];
+    state.inCartError = 'Quà tạm hết hàng.';
+    const c = await mount();
+    click(byText(c, 'button', 'Nhận quà ngay'));
+    await flush(8);
+    expect(c.querySelector('[role="status"]')?.textContent).toBe('Quà tạm hết hàng.');
+    expect(state.push).not.toHaveBeenCalled();
+  });
+  it('không tải được Túi quà và không có quà đổi: không được báo chưa có quà, thử lại thì thấy quà', async () => {
+    state.failGifts = true;
+    const c = await mount();
+    expect(c.textContent).not.toContain('Bạn chưa đổi quà nào');
+    state.failGifts = false;
+    state.gifts = [GIFT];
+    click(byText(c, 'button', 'Thử lại'));
+    await flush(8);
+    expect(c.textContent).toContain('Bình nước Tubu');
+  });
 });
 
 describe('/kho-qua/cua-toi — Quà của tôi', () => {
@@ -221,7 +284,7 @@ describe('/kho-qua/cua-toi — Quà của tôi', () => {
     await flush(5);
     expect(c.textContent).toContain('QG-8K2M9P4T');
     // Màn lỗi cả trang còn đọc hotline từ cấu hình công khai: không tính request đó.
-    expect(state.calls.filter((p) => !p.includes('/config/'))).toHaveLength(2);
+    expect(state.calls.filter((p) => p === '/me/loyalty/rewards/mine')).toHaveLength(2);
   });
 
   it('đã có danh sách rồi tải lại nền lỗi: giữ danh sách đang xem, không thay bằng màn lỗi', async () => {

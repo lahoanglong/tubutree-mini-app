@@ -5,7 +5,13 @@ import { GIFT_ATTACH_HINT, NEW_COUPON_BADGE, NEW_COUPON_PARAM, openingHoursText,
 import { redemptionVoucherView } from '@tubutree/app-core/commerce/reward-voucher';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import { wasteGiftLinks } from '@tubutree/app-core/waste-copy';
-import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchWheelGifts, setWheelGiftInCart, type WheelGift } from '@tubutree/app-core/api/event-wheel';
+import { GiftBag } from '../components/event-wheel/gift-bag';
+import { useNotify } from '../hooks/use-notify';
+import { coreHttp } from '../services/core-http';
+import { getErrorMessage } from '../services/api';
 import { VoucherTicket } from '../components/ui/voucher-ticket';
 import type { GiftRedemption } from '../services/account-api';
 import { getMyRedemptions } from '../services/account-api';
@@ -91,23 +97,56 @@ function RedemptionEntry({ r, isNew }: { r: GiftRedemption; isNew?: boolean }) {
   );
 }
 
+/** Quà hiện vật trúng ở vòng quay: nằm ở túi quà của sự kiện, không nằm trong lượt đổi quà. */
+function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
+  const goSmart = useSmartNavigate();
+  const qc = useQueryClient();
+  const { notify } = useNotify();
+  const working = useRef(false);
+  const take = async (gift: WheelGift) => {
+    if (working.current) return;
+    working.current = true;
+    try {
+      if (gift.status !== 'IN_CART') {
+        await setWheelGiftInCart(coreHttp, gift.id, true, { platform: 'miniapp' });
+        void qc.invalidateQueries({ queryKey: ['event-wheel'] });
+      }
+      goSmart('/cart');
+    } catch (e) {
+      notify({ text: getErrorMessage(e), type: 'error' });
+    } finally {
+      working.current = false;
+    }
+  };
+  return <GiftBag gifts={gifts} onTake={(g) => void take(g)} />;
+}
+
 function RewardsMineBody() {
   const goSmart = useSmartNavigate();
   const q = useQuery({ queryKey: WASTE_QUERY_KEYS.rewardsMine, queryFn: getMyRedemptions });
+  const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp) });
   const location = useLocation();
   const newCode = new URLSearchParams(location.search).get(NEW_COUPON_PARAM);
 
   if (q.isError) return <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />;
-  if (!q.data) return <div style={{ padding: 16 }}><Skeleton height={120} /></div>;
-  if (q.data.length === 0) {
+  const loading = <div style={{ padding: 16 }}><Skeleton height={120} /></div>;
+  if (!q.data) return loading;
+  const gifts = bag.data?.gifts ?? [];
+  // Chỉ được báo "chưa có quà" khi đã biết túi quà cũng trống.
+  if (q.data.length === 0 && gifts.length === 0) {
+    if (bag.isError) return <ErrorState message={getLoadErrorMessage(bag.error)} onRetry={() => bag.refetch()} />;
+    if (!bag.data) return loading;
     return <EmptyState art="box" heading="Bạn chưa đổi quà nào" ctaLabel={wasteGiftLinks.redeem} onCta={() => goSmart(offersTabHref('/offers', 'rewards'))} />;
   }
 
   return (
-    <div style={{ ...COLUMN, padding: 16, paddingBottom: 48, gap: 12 }}>
-      {sortRedemptions(q.data, newCode).map((r) => (
-        <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} />
-      ))}
+    <div style={{ paddingBottom: 48 }}>
+      {gifts.length > 0 && <WheelGifts gifts={gifts} />}
+      <div style={{ ...COLUMN, padding: 16, gap: 12 }}>
+        {sortRedemptions(q.data, newCode).map((r) => (
+          <RedemptionEntry key={r.id} r={r} isNew={!!newCode && r.couponCode === newCode} />
+        ))}
+      </div>
     </div>
   );
 }
