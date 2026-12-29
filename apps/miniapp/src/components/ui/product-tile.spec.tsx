@@ -87,12 +87,12 @@ describe('ProductTile: biến thể và khung', () => {
     expect(text.style.lineHeight).toBe('22px');
   });
 
-  it('thẻ Giờ vàng hiện tên hai dòng caption (40px) như rail-sm: khách đọc được tên món', () => {
+  it('thẻ Giờ vàng hiện tên ba dòng caption (60px): khách đọc được tên món', () => {
     const name = 'Khăn ướt không cồn Bé Na';
     const flash = render(<ProductTile view={viewOf({ name }, 'flash')} variant="flash" href="/p" />);
     const flashName = screen.getByRole('button', { name }).firstElementChild as HTMLElement;
-    expect(flashName.style.webkitLineClamp).toBe('2');
-    expect(flashName.style.minHeight).toBe(`${TILE_METRICS.nameCaption}px`);
+    expect(flashName.style.webkitLineClamp).toBe('3');
+    expect(flashName.style.minHeight).toBe(`${TILE_METRICS.nameFlash}px`);
     flash.unmount();
     render(<ProductTile view={viewOf({ name }, 'rail-sm')} variant="rail-sm" href="/p" />);
     const railName = screen.getByRole('button', { name }).firstElementChild as HTMLElement;

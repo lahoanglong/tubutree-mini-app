@@ -2,6 +2,7 @@ import { Fragment, useId, useMemo, useState, type CSSProperties } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { pdpDescriptionFolds, pdpSpecsCopy } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { parseRichText, type RichBlock, type RichInline } from '@tubutree/app-core/rich-text';
+import { withoutShownUsage } from '@tubutree/app-core/commerce/pdp-origin';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { haptic } from '../../utils/haptic';
 import { Badge } from '../ui/badge';
@@ -124,16 +125,16 @@ function RichTextView({ blocks }: { blocks: readonly RichBlock[] }) {
  * của web mà gói Mini không phải mang bộ đọc 5 mục (`parseDescriptionSections`). Mô tả dài (`pdpDescriptionFolds`) gập bớt ở chừng 6–7 dòng kèm nút
  * Xem thêm/Thu gọn; chữ đang gập vẫn ở trong cây. Cùng số đo với bản web (`pdp-sections.tsx`).
  */
-export function PdpDescription({ text, lead }: { text: string | null | undefined; lead?: string | null }) {
+export function PdpDescription({ text, lead, shownUsage }: { text: string | null | undefined; lead?: string | null; shownUsage?: readonly string[] | null }) {
   const titleId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
   // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ. Mô tả 5 mục đã có Điểm nổi bật riêng.
   const sectioned = ((text ?? '').match(SECTION_HEADING)?.length ?? 0) >= 2;
   const head = sectioned ? null : lead;
-  const blocks = useMemo<RichBlock[]>(() => [...(head ? [{ kind: 'p' as const, inlines: [{ text: head }] }] : []), ...parseRichText(text)], [head, text]);
+  const blocks = useMemo<RichBlock[]>(() => [...(head ? [{ kind: 'p' as const, inlines: [{ text: head }] }] : []), ...withoutShownUsage(parseRichText(text), shownUsage)], [head, text, shownUsage]);
   if (blocks.length === 0) return null;
-  const folds = pdpDescriptionFolds([head ?? '', text ?? '']);
+  const folds = pdpDescriptionFolds(blocks.map((b) => ('items' in b ? b.items.flat() : b.inlines).map((x) => x.text).join('')));
   return (
     <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
       <h3 id={titleId} className="tubu-pdp-subtitle">

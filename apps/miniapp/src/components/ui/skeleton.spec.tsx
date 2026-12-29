@@ -56,7 +56,7 @@ describe('ProductTileSkeleton: dựng từ cùng số đo với thẻ thật (kh
       unmount();
       return h;
     };
-    expect(nameBar('flash')).toBe(`${TILE_METRICS.nameCaption}px`);
+    expect(nameBar('flash')).toBe(`${TILE_METRICS.nameFlash}px`);
     expect(nameBar('rail-sm')).toBe(`${TILE_METRICS.nameCaption}px`);
   });
 

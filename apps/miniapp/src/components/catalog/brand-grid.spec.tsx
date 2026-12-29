@@ -51,12 +51,12 @@ describe('BrandGrid', () => {
     expect(container.querySelector('img')!.getAttribute('src')).toMatch(/\/img\?w=\d+&u=%2Fpublic-image%2Fbrand%2Fb1%2Flogo/);
   });
 
-  it('ô cao tối thiểu 44px; tên dài xuống tối đa hai dòng (không cắt cụt như "Le Platea…")', () => {
+  it('ô cao tối thiểu 44px; tên dài xuống tối đa ba dòng (không cắt cụt như "Le Platea…")', () => {
     render(<BrandGrid brands={[{ brand: 'Một thương hiệu có cái tên rất là dài', count: 9 }, ...brands(3)]} onSelect={vi.fn()} />);
     for (const b of screen.getAllByRole('button')) expect(parseFloat(b.style.minHeight)).toBeGreaterThanOrEqual(44);
     const label = screen.getByRole('button', { name: /Một thương hiệu/ }).querySelector('[data-brand-label]') as HTMLElement;
     expect(label.style.display).toBe('-webkit-box');
-    expect(label.style.webkitLineClamp || label.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(label.style.webkitLineClamp || label.style.getPropertyValue('-webkit-line-clamp')).toBe('3');
     expect(label.style.whiteSpace).not.toBe('nowrap');
   });
 

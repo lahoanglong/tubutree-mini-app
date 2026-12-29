@@ -47,7 +47,7 @@ export function PdpCompare({ data }: { data: ProductCompare | null | undefined }
                 {i === 0 ? (
                   <span className="text-[var(--color-text-brand)]">{fillCopy('pdp.compareThis')}</span>
                 ) : (
-                  <span className="line-clamp-3">{it.name}</span>
+                  <span>{it.name}</span>
                 )}
               </th>
             ))}
