@@ -1,0 +1,39 @@
+name: Ảnh Mở MSS (nháp)
+on:
+  push:
+    branches: [test/tubu-anh-mo-mss-29-12]
+permissions:
+  contents: read
+jobs:
+  anh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: 'pnpm'
+    - run: pnpm install
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: pnpm --filter @tubutree/shared-types build
+    - name: Chụp
+      run: |
+        node apps/e2e/scripts/zz-api-gia.mjs &
+        sleep 2
+        pnpm --filter @tubutree/e2e exec playwright test zz-anh-mo-mss.web --project="Web Customer" --no-deps --workers=1 --retries=1
+      env:
+        E2E_SCOPE: web
+        E2E_API_PORT: '3141'
+        E2E_API_PREBOOTED: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh
+        path: |
+          apps/e2e/anh-mo-mss/
+          apps/e2e/test-results/
+        retention-days: 7
