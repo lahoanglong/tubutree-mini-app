@@ -16,10 +16,11 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 
 import { ApiError, NetworkError } from '@/lib/client-api';
 import { rememberReturnTo, takeReturnTo } from '@/lib/return-to';
-import { GUEST_MERGE_NOTE_KEY, mergeGuestCartAfterLogin, runGuestMerge, takeGuestMergeNote } from './after-login';
+import { recallCheckoutSelection, recallGuestSelection, rememberCheckoutSelection, rememberGuestSelection } from '../checkout-selection';
+import { carrySelectionFromOtherTab, GUEST_MERGE_NOTE_KEY, GUEST_MERGE_WAIT_MS, mergeGuestCartAfterLogin, runGuestMerge, takeGuestMergeNote } from './after-login';
 import { guestCartFlagNow, guestCartOn } from './flag';
 import { resetGuestMergeForTest } from './merge';
-import { addGuestLine, readGuestCart } from './store';
+import { addGuestLine, readGuestCart, removeGuestLine } from './store';
 
 const CONFIG = { freeshipThreshold: 199_000 };
 const clientWith = (cfg: Record<string, unknown> | null) => {
@@ -312,6 +313,79 @@ describe('runGuestMerge', () => {
     expect(await runGuestMerge(qc)).toBeNull();
     expect(invalidate).not.toHaveBeenCalled();
     expect(takeGuestMergeNote()).toBeNull();
+  });
+});
+
+describe('lựa chọn của khách khi mạng chậm hay có hai tab', () => {
+  const ITEMS = [{ id: 'ci-1', variationId: 'v1', quantity: 1 }, { id: 'ci-2', variationId: 'v2', quantity: 1 }];
+  beforeEach(() => {
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
+    rememberGuestSelection(['v2']);
+  });
+
+  it('gộp xong mà không tải được giỏ: giữ lựa chọn cho trang thanh toán, không bỏ', async () => {
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockRejectedValue(new NetworkError(false));
+    await runGuestMerge(clientWith(null));
+    expect(readGuestCart()).toEqual([]);
+    expect(recallGuestSelection()).toEqual(['v2']);
+    expect(recallCheckoutSelection()).toBeUndefined();
+  });
+
+  it('món đã chọn chưa gộp được vì lỗi tạm: giữ lựa chọn, lần gộp sau mang theo đúng món đó', async () => {
+    m.addToCart.mockRejectedValueOnce(new ApiError('Bảo trì', 503));
+    await runGuestMerge(clientWith(null));
+    expect(recallGuestSelection()).toEqual(['v2']);
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockResolvedValue({ items: ITEMS });
+    await runGuestMerge(clientWith(null));
+    expect(recallCheckoutSelection()).toEqual(['ci-2']);
+    expect(recallGuestSelection()).toBeUndefined();
+  });
+
+  it('khách đã chọn lại ở giỏ tài khoản trong lúc đang chuyển: không ghi đè lựa chọn mới', async () => {
+    const slow = deferred<{ items: typeof ITEMS }>();
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockReturnValueOnce(slow.promise);
+    const done = runGuestMerge(clientWith(null));
+    await vi.waitFor(() => expect(m.getCart).toHaveBeenCalledTimes(2));
+    rememberCheckoutSelection(['ci-1']);
+    slow.resolve({ items: ITEMS });
+    await done;
+    expect(recallCheckoutSelection()).toEqual(['ci-1']);
+  });
+
+  it('tab khác đang gộp giỏ: chờ món đã chọn sang giỏ tài khoản rồi mới chuyển lựa chọn', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    m.getCart.mockResolvedValue({ items: ITEMS });
+    let finished = false;
+    const qc = clientWith(null);
+    qc.setQueryData(['cart', null], { items: [] });
+    const done = carrySelectionFromOtherTab(qc).then(() => {
+      finished = true;
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(finished).toBe(false);
+    expect(m.getCart).not.toHaveBeenCalled();
+    removeGuestLine('v2');
+    await done;
+    expect(recallCheckoutSelection()).toEqual(['ci-2']);
+    expect(qc.getQueryData(['cart', null]), 'trang thanh toán mở ra với giỏ mới, không phải giỏ trống đã nạp trước khi gộp').toEqual({ items: ITEMS });
+  });
+
+  it('tab khác gộp mãi không xong: đi tiếp đúng hạn, lựa chọn còn nguyên', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = carrySelectionFromOtherTab(clientWith(null));
+    await vi.advanceTimersByTimeAsync(GUEST_MERGE_WAIT_MS);
+    await done;
+    expect(m.getCart).not.toHaveBeenCalled();
+    expect(recallGuestSelection()).toEqual(['v2']);
+  });
+
+  it('chính tab này vừa gộp quá hạn: không bắt khách chờ thêm lượt nữa', async () => {
+    m.addToCart.mockReturnValue(new Promise(() => {}));
+    await mergeGuestCartAfterLogin(clientWith({ webGuestCartEnabled: true }), 20);
+    const at = Date.now();
+    await carrySelectionFromOtherTab(clientWith(null));
+    expect(Date.now() - at).toBeLessThan(1_000);
+    expect(recallGuestSelection()).toEqual(['v2']);
   });
 });
 
