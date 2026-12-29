@@ -12,7 +12,7 @@ const line = (id: string, productName: string, over: Record<string, unknown> = {
 });
 
 const orderOf = (over: Record<string, unknown>): Record<string, unknown> => ({
-  id: 'o-nam', code: CODE, status: 'CONFIRMED', subtotal: 300000, discount: 0, shippingFee: 30000, total: 330000,
+  id: 'o-thu', code: CODE, status: 'CONFIRMED', subtotal: 300000, discount: 0, shippingFee: 30000, total: 330000,
   paymentMethod: 'COD', paymentStatus: 'UNPAID', createdAt: new Date(Date.now() - 2 * 864e5).toISOString(), pointsEarned: 0, pointsUsed: 0,
   shippingAddress: { recipient: 'Nguyễn Văn An', phone: '0912345678', province: 'Hà Nội', ward: 'Phường Ba Đình', street: '12 Phố Huế' },
   items: [line('dau', 'Dầu gội bồ kết Tubu', { quantity: 2, total: 300000 })],
@@ -209,7 +209,7 @@ test.describe('Bảng thử: việc sau khi đặt đơn', () => {
       isFull: false, goods: 150000, shipping: 0, refund: 150000, pointsUsedBack: 0, moneyRefundable: true,
     });
     api.post(`/orders/${CODE}/return-request`, {
-      id: 'ret-1', orderId: 'o-nam', reason: 'Chai bị nứt khi nhận', reasonCode: 'DAMAGED', status: 'REQUESTED', adminNote: null,
+      id: 'ret-1', orderId: 'o-thu', reason: 'Chai bị nứt khi nhận', reasonCode: 'DAMAGED', status: 'REQUESTED', adminNote: null,
       items: [{ orderItemId: 'dau', quantity: 1, refundAmount: 150000 }], createdAt: new Date().toISOString(),
     });
 
