@@ -35,7 +35,7 @@
 @media (min-width: 1024px) {
   /* Chỉ web: số cột theo bề rộng khung chứa (cả trang của khách thì 4 cột, nửa trang trong tab Sảnh Game thì 2). Mini App giữ khung 480px nên không có luật này. */
   .tubu-hub-grid {
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   }
   .tubu-hub-grid[data-wide] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
