@@ -25,10 +25,10 @@ export interface PdpRefillOfferProps {
   trackShown?: boolean;
   /**
    * Hàng gọn của trang Tiết kiệm với Refill (cờ `catalog.refill_variant_ui_enabled`): chữ thường (không liên kết, không dòng phụ) và nút "+ Thêm".
-   * Chai được thay cắt "…" trong một dòng; giá gói ở dòng riêng, không bao giờ bị cắt.
-   * Dòng nói chai được thay và giá gói để khách thêm không mù; số tiết kiệm, số chai thay và lối mở trang gói nằm ở trang chi tiết chai. Không đặt thì thẻ đầy đủ như trước.
+   * Tên gói kèm dung tích, số tiết kiệm, chai được thay và giá gói (giá ở dòng riêng, không bao giờ bị cắt) để khách thêm không mù;
+   * số chai thay và lối mở trang gói nằm ở trang chi tiết chai. Không đặt thì thẻ đầy đủ như trước.
    */
-  compactLine?: { bottle: string; price: string };
+  compactLine?: { title: string; saving: string | null; bottle: string; price: string };
   /** Trang Tiết kiệm với Refill: ảnh chai bên trái, nút xuống hàng dưới để tên chiếm hết bề ngang. Không truyền (trang sản phẩm) thì thẻ không ảnh. */
   thumbnail?: string | null;
 }
@@ -49,7 +49,9 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, onOpen, surface = '
   );
   const main = compactLine !== undefined ? (
     <p data-testid="pdp-refill-line" className="tubu-refill-offer-main tubu-hit-44" style={{ margin: 0 }}>
-      <span className="tubu-refill-offer-title" data-testid="pdp-refill-line-bottle">{compactLine.bottle}</span>
+      <span className="tubu-refill-offer-title" data-testid="pdp-refill-line-title">{compactLine.title}</span>
+      {compactLine.saving ? <span className="tubu-refill-offer-meta" data-testid="pdp-refill-line-saving">{compactLine.saving}</span> : null}
+      <span className="tubu-refill-offer-meta" data-testid="pdp-refill-line-bottle">{compactLine.bottle}</span>
       {!pictured && price}
     </p>
   ) : (

@@ -388,8 +388,8 @@ describe('/san-pham/[slug] — chip xuất xứ cạnh tên nhãn (PO B3)', () =
     expect(chip.parentElement!.nextElementSibling!.className).toContain('flex-none');
   });
 
-  it('nhãn có ghim riêng chỉ hiện tên tỉnh: Sokfarm → "Trà Vinh", Fuwa3e → "Thanh Hóa"', async () => {
-    for (const [brand, label, id] of [['Sokfarm', 'Trà Vinh', 'sokfram'], ['Fuwa3e', 'Thanh Hóa', 'fuwa3e']] as const) {
+  it('nhãn có ghim riêng chỉ hiện tên tỉnh: Sokfarm → "Vĩnh Long (Trà Vinh cũ)", Fuwa3e → "Thanh Hóa"', async () => {
+    for (const [brand, label, id] of [['Sokfarm', 'Vĩnh Long (Trà Vinh cũ)', 'sokfram'],['Fuwa3e', 'Thanh Hóa', 'fuwa3e']] as const) {
       api.product = { ...PRODUCT, brand };
       const chip = originOf(await mount())!;
       expect(chip.textContent).toBe(label);

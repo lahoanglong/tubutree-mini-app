@@ -81,7 +81,7 @@ import { LOCK_REFRESH_WAIT_MS } from '../utils/settle-within';
 const SENT_AT = new Date(Date.now() - 5 * 60_000).toISOString();
 const ORDER_UNREAD = {
   id: 'n1',
-  templateCode: 'ORDER_CONFIRMED',
+  templateCode: 'ORDER_CANCELLED',
   payload: { body: 'Đơn TT001 đã được xác nhận', data: { order_code: 'TT001' } },
   status: 'SENT' as const,
   sentAt: SENT_AT,
@@ -196,11 +196,11 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     const dialog = await openRow('Đơn TT001 đã được xác nhận');
     expect(mocks.trackEvent).toHaveBeenCalledWith('notification_opened', 'miniapp', {
       notificationId: 'n1',
-      templateCode: 'ORDER_CONFIRMED',
+      templateCode: 'ORDER_CANCELLED',
     });
     expect(mocks.markNotificationRead).toHaveBeenCalledWith('n1');
     expect(within(dialog).getByRole('heading', { level: 2, name: 'Chi tiết thông báo' })).toBeInTheDocument();
-    expect(within(dialog).getByText('Đơn đã xác nhận')).toBeInTheDocument();
+    expect(within(dialog).getByText('Cập nhật đơn hàng')).toBeInTheDocument();
   });
 
   it('tin có payload.card: dòng vẽ thẻ (tiêu đề + con số lớn), không lặp câu chữ', async () => {
@@ -576,11 +576,7 @@ describe('Tin "Đã giao" kèm lời mời đánh giá (ORDER_DELIVERED_REVIEW)'
     expect(mocks.fetchOrder).toHaveBeenCalledTimes(1);
   });
 
-  it('tin "Đã giao" thường (ORDER_DELIVERED) và tin nhắc đánh giá (REVIEW_REQUEST): không có nút "Mua lại đơn này"', async () => {
-    const dialog = await open(NOTIF('ORDER_DELIVERED', { order_code: 'TT002' }));
-    expect(reorderButton(dialog)).toBeNull();
-    expect(mocks.fetchOrder).not.toHaveBeenCalled();
-    cleanup();
+  it('tin nhắc đánh giá (REVIEW_REQUEST): không có nút "Mua lại đơn này"', async () => {
     const request = await open(NOTIF('REVIEW_REQUEST', { order_code: 'TT002', order_id: 'o-2', product_slug: 'dau-goi' }));
     expect(reorderButton(request)).toBeNull();
   });

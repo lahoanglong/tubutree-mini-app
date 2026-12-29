@@ -31,6 +31,9 @@ export function wasteIntroCopy(flags: { dropoff: boolean; mailin: boolean }): { 
   if (flags.dropoff && flags.mailin) {
     return { intro: `Mang bao bì sạch tới điểm nhận hoặc gửi về kho Tubu. ${tail}`, steps: [first, 'Mang tới điểm nhận hoặc gửi về kho Tubu', last] };
   }
+  if (flags.dropoff && flags.pickup) {
+    return { intro: `Mang bao bì sạch tới điểm nhận hoặc gửi kèm đơn Tubu. ${tail}`, steps: [first, 'Mang tới điểm nhận hoặc gửi kèm đơn Tubu', last] };
+  }
   if (flags.dropoff) return { intro: `Mang bao bì sạch tới điểm nhận. ${tail}`, steps: [first, 'Mang tới điểm nhận', last] };
   if (flags.mailin) return { intro: `Gửi bao bì sạch về kho Tubu. ${tail}`, steps: [first, 'Gửi về kho Tubu', last] };
   return { intro: `Đổi bao bì sạch lấy Điểm Xanh. ${tail}`, steps: [first, 'Chọn cách giao đang mở khi tạo yêu cầu', last] };
@@ -42,12 +45,12 @@ export type WasteStepKind = 'pick' | 'deliver' | 'points';
  * Dải 3 bước có biểu tượng ở màn Đổi rác (Mini App và web): nhãn ngắn để ba cột vừa khổ 360px, câu đầy đủ của
  * `wasteIntroCopy` nằm trong sheet Thể lệ. Bước giữa theo cùng cờ công khai như `wasteIntroCopy`.
  */
-export function wasteStepStrip(flags: { dropoff: boolean; mailin: boolean }): readonly [
+export function wasteStepStrip(flags: { dropoff: boolean; mailin: boolean; pickup?: boolean }):readonly [
   { kind: 'pick'; label: string },
   { kind: 'deliver'; label: string },
   { kind: 'points'; label: string },
 ] {
-  const deliver = flags.dropoff && flags.mailin ? 'Mang tới điểm hoặc gửi kho' : flags.dropoff ? 'Mang tới điểm nhận' : flags.mailin ? 'Gửi về kho Tubu' : 'Chọn cách giao';
+  const deliver = flags.dropoff && flags.mailin ? 'Mang tới điểm hoặc gửi kho' : flags.dropoff ? (flags.pickup ? 'Mang tới điểm hoặc kèm đơn' : 'Mang tới điểm nhận') : flags.mailin ? 'Gửi về kho Tubu' : 'Chọn cách giao';
   return [
     { kind: 'pick', label: 'Chọn món' },
     { kind: 'deliver', label: deliver },

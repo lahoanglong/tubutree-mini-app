@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 
 import { Page, useNavigate } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { refillLandingBottleCaption, refillLandingCopy, refillLandingFaq, refillLandingIntro, refillLandingQuery, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
+import { refillLandingBottleCaption, refillLandingCompactLine, refillLandingCopy,refillLandingFaq, refillLandingIntro, refillLandingQuery, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { RefillNextDelivery } from '../components/refill/refill-next-delivery';
@@ -125,7 +125,9 @@ export default function RefillDealsPage() {
                 {refillLandingCopy('listLabel', { n: rows.length })}
               </h2>
               <ul className="tubu-refill-landing-list" style={LIST}>
-                {rows.map((row, i) => (
+                {rows.map((row, i) => {
+                  const line = compact ? refillLandingCompactLine(row) : null;
+                  return (
                   <li key={row.key} data-refill-row={i} data-testid="refill-landing-row" style={{ minWidth: 0 }}>
                     {!compact && (
                       <Text
@@ -141,15 +143,16 @@ export default function RefillDealsPage() {
                     <PdpRefillOffer
                       view={row.view}
                       surface="landing"
-                      thumbnail={row.thumbnail}
-                      compactLine={compact ? { bottle: refillLandingBottleCaption(row), price: formatVnd(row.view.price) } : undefined}
+                      thumbnail={line ? line.thumbnail : row.thumbnail}
+                      compactLine={line ? { title: line.title, saving: line.saving, bottle: line.caption, price: formatVnd(row.view.price) } : undefined}
                       busy={busy === row.view.variationId}
                       blocked={busy !== null && busy !== row.view.variationId}
                       onAdd={(v) => void refill.add(v, addButtonOf(i))}
                       onOpen={(slug) => navigate(`/product/${encodeURIComponent(slug)}`)}
                     />
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           )}

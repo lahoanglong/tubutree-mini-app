@@ -152,6 +152,13 @@ export function notificationReorderOrder(templateCode: string, data: Record<stri
   return typeof code === 'string' && code.length > 0 ? code : null;
 }
 
+/** Tin đơn hàng chạm là vào thẳng đơn. Tin huỷ (đọc lý do) và mời đánh giá (hai nút) vẫn mở chi tiết tin. */
+export function notificationDirectOrder(templateCode: string, data: Record<string, string> | undefined): string | null {
+  const code = data?.order_code ?? data?.orderCode;
+  if (!code || !templateCode.startsWith('ORDER') || templateCode.includes('CANCEL') || templateCode === DELIVERED_REVIEW) return null;
+  return `/order/${enc(code)}`;
+}
+
 /** Nút đi tiếp trong chi tiết thông báo; null khi tin không có đích phù hợp trên nền tảng này. */
 export function notificationAction(
   templateCode: string,

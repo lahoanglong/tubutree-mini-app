@@ -46,6 +46,11 @@ export function buildAffiliateShareUrl(p: AffiliateShareParams): AffiliateShare 
   return { url, text };
 }
 
+/** Câu nêu mức hoa hồng mặc định cho khách chưa là cộng tác viên; máy chủ không trả số thì không nêu. */
+export function ctvRateLine(ratePct: number | null | undefined): string | null {
+  return ratePct && ratePct > 0 ? `Hoa hồng mặc định ${ratePct}% tiền hàng Tubu; một số món có mức riêng.` : null;
+}
+
 /** Hoa hồng dự kiến của một sản phẩm theo giá và mức % (làm tròn xuống như máy chủ ở `affiliate.service`); giá hoặc mức không hợp lệ thì 0. */
 export function estimateCommission(price: number, ratePct: number): number {
   if (!Number.isFinite(price) || !Number.isFinite(ratePct) || price <= 0 || ratePct <= 0) return 0;

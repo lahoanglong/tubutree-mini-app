@@ -1,3 +1,4 @@
+import { vnd } from '../commerce/money';
 import { fillTemplate } from '../copy-template';
 import type { HttpClient } from '../http';
 import type { RefillOfferDTO } from './refill-api';
@@ -53,6 +54,8 @@ export const REFILL_LANDING_COPY = {
   introUpTo: 'Đã có chai? Túi, can Refill rẻ hơn mua chai mới cùng lượng tới {pct}% và bớt một vỏ nhựa.',
   metaDescription: 'Túi và can Refill cho chai nước giặt, nước rửa chén, sữa tắm bạn đang dùng: rẻ hơn mua chai mới cùng lượng, thêm vào giỏ một chạm.',
   forBottle: 'Thay cho {name}',
+  bottleOfSize: 'chai {sizes}',
+  saveVsBottle: 'Rẻ hơn {amount} (~{pct}%) so với {bottle} cùng lượng',
   listLabel: 'Danh sách gói Refill, {n} gói',
   empty: 'Chưa có gói Refill nào đang mở bán',
   entrySub: 'Túi, can Refill rẻ hơn mua chai mới',
@@ -77,6 +80,8 @@ export const REFILL_LANDING_COPY_MAX: Record<RefillLandingCopyKey, number | null
   introUpTo: null,
   metaDescription: 160,
   forBottle: null,
+  bottleOfSize: null,
+  saveVsBottle: null,
   listLabel: 36,
   empty: 40,
   entrySub: 36,
@@ -96,7 +101,7 @@ export function refillLandingCopy(key: RefillLandingCopyKey, vars: Record<string
   return fillTemplate(REFILL_LANDING_COPY[key], vars, key);
 }
 
-type LandingBottle = { slug: string; name: string };
+type LandingBottle = { slug: string; name: string; sizeLabel?: string };
 
 /**
  * Một hàng của trang: thẻ gói Refill (`PdpRefillOffer`) cùng số với trang chi tiết chai và các chai nó thay. `bottle` là chai mà số trên thẻ so với (chai đầu theo
@@ -109,9 +114,13 @@ export interface RefillLandingRow {
   /** Ảnh của chai được thay (chai đầu), để khách nhận ra món. */
   thumbnail: string | null;
   view: PdpRefillOfferView;
+  /** Ảnh của gói Refill; hàng gọn dùng ảnh này để khách không tưởng mình mua chai nhỏ. */
+  packThumbnail?: string;
+  /** Dung tích gói, chỉ có khi tên gói chưa ghi. */
+  packSize?: string;
 }
 
-type PairRow = { key: string; bottle: LandingBottle; thumbnail: string | null; view: PdpRefillOfferView };
+type PairRow = Omit<RefillLandingRow, 'bottles'>;
 
 /**
  * Mỗi cặp một thẻ, theo thứ tự máy chủ (còn hàng, rẻ hơn nhiều nhất trước), dựng bằng `pdpRefillOffer` như ở trang chi tiết chai. Chỉ giữ thẻ có số rẻ hơn
@@ -129,7 +138,16 @@ function savingPairRows(dto: RefillLandingDTO | null | undefined): PairRow[] {
     const view = pdpRefillOffer({ name: pair.bottle.name, price: pair.bottle.price }, pair.refill);
     if (!view?.comparison) continue;
     seen.add(key);
-    rows.push({ key, bottle: { slug: pair.bottle.slug, name: pair.bottle.name }, thumbnail: pair.bottle.thumbnail ?? null, view });
+    const { sizeLabel } = pair.bottle;
+    const pack = pair.refill;
+    rows.push({
+      key,
+      bottle: { slug: pair.bottle.slug, name: pair.bottle.name, ...(sizeLabel ? { sizeLabel } : {}) },
+      thumbnail: pair.bottle.thumbnail ?? null,
+      view,
+      ...(pack.thumbnail ? { packThumbnail: pack.thumbnail } : {}),
+      ...(pack.sizeLabel && !pack.name.includes(pack.sizeLabel) ? { packSize: pack.sizeLabel } : {}),
+    });
   }
   return rows;
 }
@@ -154,6 +172,28 @@ export function refillLandingRows(dto: RefillLandingDTO | null | undefined): Ref
 /** Dòng phụ trên thẻ: "Thay cho A, B". */
 export function refillLandingBottleCaption(row: RefillLandingRow): string {
   return refillLandingCopy('forBottle', { name: row.bottles.map((b) => b.name).join(', ') });
+}
+
+/**
+ * Hàng gọn: tên gói kèm dung tích, số rẻ hơn so với đúng cỡ chai đầu (số trên thẻ tính theo chai đó), các chai được thay và ảnh gói.
+ * Thiếu cỡ chai thì gọi bằng tên chai.
+ */
+export function refillLandingCompactLine(row: RefillLandingRow): { title: string; saving: string | null; caption: string; thumbnail: string | null } {
+  const sizes = row.bottles.map((b) => b.sizeLabel).filter((s): s is string => !!s);
+  const sized = sizes.length === row.bottles.length;
+  const { comparison, name } = row.view;
+  return {
+    title: row.packSize ? `${name} ${row.packSize}` : name,
+    saving: comparison
+      ? refillLandingCopy('saveVsBottle', {
+          amount: vnd(comparison.savedVnd),
+          pct: comparison.savedPct,
+          bottle: row.bottle.sizeLabel ? refillLandingCopy('bottleOfSize', { sizes: row.bottle.sizeLabel }) : row.bottle.name,
+        })
+      : null,
+    caption: sized ? refillLandingCopy('forBottle', { name: refillLandingCopy('bottleOfSize', { sizes: sizes.join(', ') }) }) : refillLandingBottleCaption(row),
+    thumbnail: row.packThumbnail ?? row.thumbnail,
+  };
 }
 
 /** Mức rẻ hơn cao nhất trên các thẻ đang hiện (cùng số khách đọc trên thẻ); null khi không thẻ nào so được. */

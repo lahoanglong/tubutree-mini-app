@@ -216,12 +216,12 @@ describe('pdpOriginLink — chip xuất xứ trên trang chi tiết sản phẩm
 
   it('nhãn có ghim riêng chỉ hiện tên tỉnh, không lặp tên nhãn (cả 8 nhãn, kể cả tên catalog và chính tả cũ)', () => {
     expect(pdpOriginLink('Fuwa3e')?.label).toBe('Thanh Hóa');
-    expect(pdpOriginLink('Sokfarm')).toMatchObject({ id: 'sokfram', label: 'Trà Vinh' });
-    expect(pdpOriginLink('Sokfram')).toMatchObject({ id: 'sokfram', label: 'Trà Vinh' });
-    expect(pdpOriginLink('Cobote')?.label).toBe('Bến Tre');
+    expect(pdpOriginLink('Sokfarm')).toMatchObject({ id: 'sokfram', label: 'Vĩnh Long (Trà Vinh cũ)' });
+    expect(pdpOriginLink('Sokfram')).toMatchObject({ id: 'sokfram', label: 'Vĩnh Long (Trà Vinh cũ)' });
+    expect(pdpOriginLink('Cobote')?.label).toBe('Vĩnh Long (Bến Tre cũ)');
     expect(pdpOriginLink('Le Plateau Coffee')?.label).toBe('Lâm Đồng (Cầu Đất)');
     expect(pdpOriginLink('Le Plateau')?.label).toBe('Lâm Đồng (Cầu Đất)');
-    expect(pdpOriginLink('BH.Nong')?.label).toBe('Quảng Nam');
+    expect(pdpOriginLink('BH.Nong')?.label).toBe('Đà Nẵng (Quảng Nam cũ)');
     expect(pdpOriginLink('PƠ LANG')?.label).toBe('Đắk Lắk');
     for (const o of BRAND_ORIGINS) {
       const link = pdpOriginLink(o.catalogBrand);
@@ -243,8 +243,8 @@ describe('brandPageOrigin — xuất xứ dự phòng của trang thương hiệ
 
   it('nhãn có ghim riêng: chỉ tên tỉnh (khớp theo tên hoặc slug)', () => {
     expect(brandPageOrigin({ slug: 'fuwa3e', name: 'Fuwa3e' })).toEqual({ id: 'fuwa3e', text: 'Thanh Hóa' });
-    expect(brandPageOrigin({ slug: 'sokfarm', name: 'Sokfarm' })).toEqual({ id: 'sokfram', text: 'Trà Vinh' });
-    expect(brandPageOrigin({ slug: 'cobote', name: 'Tên khác' })).toEqual({ id: 'cobote', text: 'Bến Tre' });
+    expect(brandPageOrigin({ slug: 'sokfarm', name: 'Sokfarm' })).toEqual({ id: 'sokfram', text: 'Vĩnh Long (Trà Vinh cũ)' });
+    expect(brandPageOrigin({ slug: 'cobote', name: 'Tên khác' })).toEqual({ id: 'cobote', text: 'Vĩnh Long (Bến Tre cũ)' });
   });
 
   it('nhãn chưa có ghim thì null', () => {
