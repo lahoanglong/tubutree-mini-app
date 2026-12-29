@@ -412,7 +412,7 @@ test.describe('vòng quay', () => {
     await expect(bag.getByRole('button', { name: 'Nhận quà ngay' })).toBeEnabled();
   });
 
-  test('dòng 30: Quà của tôi hiện cả quà trúng ở vòng quay lẫn mã đã đổi, không tràn ngang; nhận quà thì mở giỏ', async ({ page, api }) => {
+  test('dòng 30: Quà của tôi hiện cả quà trúng ở vòng quay lẫn mã đã đổi, không tràn ngang; nhận quà thì mở giỏ', async ({ page, api }, testInfo) => {
     mockBuyer(api);
     api.get('/event-wheel/gifts', { gifts: wheelState(0, 0).me.gifts });
     api.post('/event-wheel/gifts/c1/cart', { ok: true });
@@ -430,6 +430,7 @@ test.describe('vòng quay', () => {
     await expect(page.locator('[data-redemption]').getByText(MA_DAI)).toBeVisible();
     await expect(page.getByText('Bạn chưa đổi quà nào')).toHaveCount(0);
     await noSideScroll(page);
+    await testInfo.attach(`man-qua-cua-toi-${page.viewportSize()!.width}.png`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     const taken = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
     await bag.getByRole('button', { name: 'Nhận quà ngay' }).click();
     expect((await taken).body).toMatchObject({ on: true });
