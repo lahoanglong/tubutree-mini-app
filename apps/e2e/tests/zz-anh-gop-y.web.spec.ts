@@ -116,8 +116,8 @@ for (const width of [390, 1280]) {
       await page.addInitScript(() => localStorage.setItem('tubu_web_session', '1'));
       taiKhoan(api, null);
       const cau = sau
-        ? 'Số này cần Tubu Tree xác nhận nên bạn chưa tự lưu được. Nếu là số của bạn, bạn nhắn Zalo Tubu Tree để được mở nhé, hoặc dùng số khác.'
-        : 'Số điện thoại này đã gắn với một tài khoản khác.';
+        ? 'Số này đang gắn với tài khoản khác hoặc cần Tubu Tree xác nhận, nên bạn chưa tự lưu được. Nếu là số của bạn, bạn đăng nhập tài khoản đang dùng số đó hoặc nhắn Zalo Tubu Tree nhé.'
+        : 'Số điện thoại này đã liên kết với một tài khoản khác. Bạn đăng nhập đúng tài khoản đó hoặc dùng số điện thoại nhận hàng khác nhé.';
       api.patch('/me/contact-phone', reply(409, { statusCode: 409, message: cau }));
       await page.goto('/tai-khoan/ho-so');
       await page.getByLabel('Số điện thoại liên hệ').fill('0912345678', { timeout: 90_000 });
@@ -134,7 +134,7 @@ for (const width of [390, 1280]) {
       api.get('/me/notifications', [
         { id: 'n1', templateCode: 'ORDER_CANCELLED', payload: { body: `Đơn ${CODE} đã huỷ.${sau ? ' Lý do: Đặt nhầm sản phẩm hoặc số lượng.' : ''}`, data }, status: 'SENT', sentAt },
         ...(sau
-          ? [{ id: 'n2', templateCode: 'OPS_ORDER_CANCELLED_BY_CUSTOMER', payload: { body: `🚫 Khách huỷ đơn ${CODE}: 300.000đ, trả khi nhận hàng, chưa thu tiền. Lý do: Đặt nhầm sản phẩm hoặc số lượng. Đang soạn hàng thì dừng lại. Vào trang quản trị → Đơn hàng để xem.`, data }, status: 'SENT', sentAt }]
+          ? [{ id: 'n2', templateCode: 'OPS_ORDER_CANCELLED_BY_CUSTOMER', payload: { body: `🚫 Khách huỷ đơn ${CODE}: 300.000đ, trả khi nhận hàng, chưa thu tiền. Lý do: Đặt nhầm sản phẩm hoặc số lượng. Nếu đang soạn hàng thì dừng lại. Vào trang quản trị → Đơn hàng để xem.`, data }, status: 'SENT', sentAt }]
           : []),
       ]);
       api.get('/me/notifications/unread-count', { count: 1 });

@@ -1,8 +1,15 @@
 import { createServer } from 'node:http';
 
-/** Nhánh nháp chụp ảnh: chỉ trả sức khoẻ và cấu hình công khai cho phần máy chủ của Next; mọi lời gọi khác lỗi như khi API nghỉ. */
+/** Nhánh nháp chụp ảnh: đủ cho phần máy chủ của Next dựng Trang chủ (Playwright chờ "/" trả 200) và đọc cờ khách vãng lai. */
+const BODY = {
+  health: { status: 'ok' },
+  'config/public': { webGuestCartEnabled: true, webGuestCheckoutEnabled: true, freeshipThreshold: 199000 },
+  products: { data: [], meta: { page: 1, limit: 24, total: 0 } },
+  categories: [],
+};
 createServer((req, res) => {
-  const config = req.url.includes('config/public');
-  res.writeHead(config || req.url.includes('health') ? 200 : 503, { 'content-type': 'application/json' });
-  res.end(config ? JSON.stringify({ webGuestCartEnabled: true, webGuestCheckoutEnabled: true, freeshipThreshold: 199000 }) : '{}');
+  const body = BODY[new URL(req.url, 'http://x').pathname.replace(/^\/api\//, '')];
+  if (!body) return req.socket.destroy();
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
 }).listen(3141);
