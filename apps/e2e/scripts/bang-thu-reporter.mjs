@@ -2,6 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Ảnh màn hình ca tự đính: giữ nguyên tên để người xem tìm được, không tính là ảnh của ca hỏng. */
+const MAN_HINH = /^man-[\w-]+\.png$/;
+
 export default class BangThuReporter {
   constructor({ outputDir = 'bang-thu-out' } = {}) {
     this.dir = path.resolve(import.meta.dirname, '..', outputDir);
@@ -29,16 +32,15 @@ export default class BangThuReporter {
       const images = [];
       if (status === 'failed') {
         for (const a of result.attachments) {
-          if (!a.contentType.startsWith('image/') || !(a.path || a.body)) continue;
+          if (!a.contentType.startsWith('image/') || !(a.path || a.body) || MAN_HINH.test(a.name)) continue;
           const name = `${shard}-${++shot}.png`;
           if (a.path) fs.copyFileSync(a.path, path.join(this.dir, name));
           else fs.writeFileSync(path.join(this.dir, name), a.body);
           images.push(name);
         }
       }
-      // Ảnh màn hình ca tự đính (man-*.png) giữ nguyên tên để người xem tìm được, không tính là ảnh của ca hỏng.
       for (const a of result.attachments) {
-        if (/^man-[\w-]+\.png$/.test(a.name) && a.body) fs.writeFileSync(path.join(this.dir, a.name), a.body);
+        if (MAN_HINH.test(a.name) && a.body) fs.writeFileSync(path.join(this.dir, a.name), a.body);
       }
       return { key, project, status, images };
     });

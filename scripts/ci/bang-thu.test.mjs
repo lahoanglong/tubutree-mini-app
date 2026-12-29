@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import BangThuReporter from '../../apps/e2e/scripts/bang-thu-reporter.mjs';
 import { cham, veBang } from './bang-thu.mjs';
 
 const root = path.join(import.meta.dirname, '../..');
@@ -29,6 +30,23 @@ test('dòng cần người không bao giờ tính là máy đã thử, dù ca m�
   assert.equal(cham(nguoi, [ca('passed')]).muc, 'nguoi');
   assert.equal(cham(nguoi, [ca('failed')]).muc, 'hong');
   assert.equal(cham({ so: 2, ten: 'x', nguoi: 'y' }, []).muc, 'nguoi');
+});
+
+test('reporter: ảnh man-*.png giữ nguyên tên và không lẫn vào ảnh của ca hỏng', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bang-thu-reporter-'));
+  const reporter = new BangThuReporter({ outputDir: dir });
+  const anh = (name) => ({ name, contentType: 'image/png', body: Buffer.from(name) });
+  const chay = (ten, outcome) => ({ titlePath: () => ['', 'Web Customer', 'x.web.spec.ts', ten], outcome: () => outcome });
+  reporter.onTestEnd(chay('ca xanh', 'expected'), { attachments: [anh('man-a-390.png'), anh('khac.png')] });
+  reporter.onTestEnd(chay('ca hỏng', 'unexpected'), { attachments: [anh('man-b-390.png'), anh('screenshot')] });
+  reporter.onEnd();
+  const ketQua = fs.readdirSync(dir).find((f) => f.startsWith('ket-qua-'));
+  const [xanh, hong] = JSON.parse(fs.readFileSync(path.join(dir, ketQua), 'utf8'));
+  assert.deepEqual(xanh.images, []);
+  assert.equal(hong.images.length, 1);
+  assert.equal(fs.readFileSync(path.join(dir, hong.images[0]), 'utf8'), 'screenshot');
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith('man-')).sort(), ['man-a-390.png', 'man-b-390.png']);
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('bảng in đủ số đếm và lý do', () => {
