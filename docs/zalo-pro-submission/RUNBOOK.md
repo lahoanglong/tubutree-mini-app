@@ -50,8 +50,8 @@ Trên trang quản lý Mini App `2070857098114207963`, mục Thanh toán / Check
 
 API cũ coi đơn COD chưa xác nhận là đơn COD thường: đẩy sang kho, kho có thể giao đơn khách đã bỏ dở. Nó cũng không nhận báo từ Zalo và không tự huỷ loại đơn này. Làm đúng thứ tự:
 
-1. Bỏ trống khoá Checkout của API mới rồi khởi động lại: Mini App ngừng nhận đơn có tiền, web vẫn bán.
-2. Xác nhận tay hoặc huỷ từng đơn còn chờ, tới khi câu này ra 0: `SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT' AND "paymentMethod" = 'COD';`
+1. Bỏ trống khoá Checkout trong `.env` của API mới rồi TẠO LẠI container (`docker compose up -d --force-recreate --no-deps api`; `restart` không đọc lại `.env`): Mini App ngừng nhận đơn có tiền, web vẫn bán. Gọi thử POST `/api/webhooks/zalo-checkout/notify` với thân `{}` phải thấy "not configured".
+2. Xử lý từng đơn còn chờ: tra trang quản lý Checkout của Zalo trước, khách đã chọn COD thì xác nhận tay, chưa chọn thì huỷ. Đơn cùng một giỏ phải xử lý cùng nhau. Làm tới khi câu này ra 0: `SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT' AND "paymentMethod" = 'COD';`
 3. Lùi web, rồi API. Giữ migration.
 
 Lúc lên bản cũng vậy: dừng API và worker cũ trước khi bản mới nhận đơn, không để hai bản chạy cùng lúc.
