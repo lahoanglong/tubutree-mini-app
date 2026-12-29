@@ -33,8 +33,8 @@ export async function shoot(page: Page, api: MockApi, shot: Shot, app: 'web' | '
   );
   if (app === 'web' && !shot.guest) await page.addInitScript(() => localStorage.setItem('tubu_web_session', '1'));
   const url = app === 'web' ? shot.web : shot.miniapp!;
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  for (const width of shot.key === '/brand/:slug' ? [360, 390, 1280] : [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
     await page.goto(url);
     await page.waitForTimeout(3500);
     if (shot.click) {
