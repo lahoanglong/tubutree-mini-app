@@ -230,6 +230,61 @@ describe('ImageResizeService', () => {
     expect(requestMock).not.toHaveBeenCalled();
   });
 
+  describe('máy chủ ảnh nguồn chậm hoặc lỗi tạm: chuyển về ảnh gốc thay vì 502', () => {
+    const src = 'https://content.pancake.vn/a.jpg';
+    const failing = (fail: (req: EventEmitter, cb: (r: EventEmitter) => void) => void) =>
+      requestMock.mockImplementation((_url: unknown, _opts: unknown, cb: (r: EventEmitter) => void) => {
+        const req: EventEmitter & { end?: () => void; destroy?: (e?: Error) => void } = new EventEmitter();
+        req.end = () => fail(req, cb);
+        req.destroy = (e) => void req.emit('error', e ?? new Error('destroyed'));
+        return req;
+      });
+
+    it.each<[string, (req: EventEmitter, cb: (r: EventEmitter) => void) => void]>([
+      ['quá hạn chờ', (req) => void req.emit('timeout')],
+      ['mất kết nối', (req) => void req.emit('error', new Error('ECONNRESET'))],
+      [
+        'đứt giữa chừng khi đang tải',
+        (_req, cb) => {
+          const r = Object.assign(new EventEmitter(), { statusCode: 200, headers: { 'content-type': 'image/jpeg' }, resume: () => undefined });
+          cb(r);
+          r.emit('data', Buffer.alloc(10));
+          r.emit('error', new Error('aborted'));
+        },
+      ],
+    ])('%s', async (_name, fail) => {
+      failing(fail);
+      await expect(make().svc.get(src, 320, 'webp')).rejects.toMatchObject({ location: src, reason: 'source-down' });
+    });
+
+    it.each([500, 503, 429])('nguồn trả %i', async (status) => {
+      fakeHttps({ status, headers: { 'content-type': 'text/html' } });
+      await expect(make().svc.get(src, 320, 'webp')).rejects.toMatchObject({ location: src, reason: 'source-down' });
+    });
+
+    it('nhớ 60 giây: bề rộng khác của cùng ảnh không giữ chỗ đổi cỡ để chờ nguồn lần nữa, hết 60 giây thì thử lại', async () => {
+      const { svc } = make();
+      const now = jest.spyOn(Date, 'now');
+      try {
+        now.mockReturnValue(1_000_000);
+        failing((req) => void req.emit('timeout'));
+        await expect(svc.get(src, 320, 'webp')).rejects.toMatchObject({ reason: 'source-down' });
+        await expect(svc.get(src, 640, 'webp')).rejects.toMatchObject({ reason: 'source-down' });
+        expect(requestMock).toHaveBeenCalledTimes(1);
+        now.mockReturnValue(1_000_000 + 60_001);
+        fakeHttps({ status: 200, headers: { 'content-type': 'image/png' }, body: png });
+        await expect(svc.get(src, 640, 'webp')).resolves.toMatchObject({ mime: 'image/webp' });
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('nguồn trả 404 vẫn là 502: ảnh gốc cũng hỏng nên chuyển hướng không giúp gì', async () => {
+      fakeHttps({ status: 404, headers: { 'content-type': 'text/html' } });
+      await expect(make().svc.get(src, 320, 'webp')).rejects.toBeInstanceOf(BadGatewayException);
+    });
+  });
+
   it('nguồn không phải ảnh bị từ chối', async () => {
     fakeHttps({ status: 200, headers: { 'content-type': 'text/html' }, body: Buffer.from('<html>') });
     await expect(make().svc.get('https://content.pancake.vn/a.jpg', 320, 'webp')).rejects.toBeInstanceOf(BadGatewayException);

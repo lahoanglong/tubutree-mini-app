@@ -38,18 +38,21 @@ export interface ResizedImage {
 }
 
 /**
- * Không đổi cỡ (hàng đợi đầy, IP đã gửi quá nhiều ?v= sai, hoặc ảnh nguồn quá trần dung lượng/điểm ảnh): controller chuyển hướng 302 về ảnh gốc thay vì trả 503.
+ * Không đổi cỡ (hàng đợi đầy, IP đã gửi quá nhiều ?v= sai, ảnh nguồn quá trần dung lượng/điểm ảnh, hoặc máy chủ ảnh nguồn chậm hay lỗi tạm): controller chuyển hướng 302 về ảnh gốc thay vì trả 502, 503.
  * Ảnh gốc là ảnh Pancake/Cloudinary đã có trong danh sách, hoặc `/public-image/...` của chính API (có hạn mức và kiểm ?v= riêng), nên
  * chuyển hướng không tốn CPU, RAM hay lượt đọc DB của /img và không mở thêm đường nào kẻ xấu chưa gọi thẳng được.
  */
 export class ImageFallbackRedirect extends Error {
   constructor(
     readonly location: string,
-    readonly reason: 'queue-full' | 'miss-limit' | 'too-large',
+    readonly reason: 'queue-full' | 'miss-limit' | 'too-large' | 'source-down',
   ) {
     super(`image fallback: ${reason}`);
   }
 }
+
+/** Máy chủ ảnh nguồn không trả lời kịp, đứt kết nối, hoặc trả 5xx/429: lỗi tạm, trình duyệt của khách tải thẳng ảnh gốc vẫn có thể được. */
+class SourceDown extends Error {}
 
 /**
  * Bộ nhớ đệm phép tính của libvips giữ lại vùng nhớ giải mã của các ảnh gần nhất mà không tính vào trần của nó: 8 ảnh hoa đổi cỡ LẦN LƯỢT đã giữ
@@ -79,6 +82,9 @@ const MAX_OWN_VERIFIED = 5000;
 /** Nhớ ảnh nguồn quá trần trong ngần này để mỗi lượt xem không tải lại tới 8 MB chỉ để chuyển hướng. */
 const TOO_LARGE_TTL_MS = 60 * 60 * 1000;
 const MAX_TOO_LARGE = 1000;
+/** Nhớ ảnh nguồn vừa lỗi tạm: mỗi lần chờ giữ một chỗ đổi cỡ tới 10 giây, vài ảnh chậm ở nhiều bề rộng là chiếm hết chỗ của ảnh khác. */
+const SOURCE_DOWN_TTL_MS = 60_000;
+const MAX_SOURCE_DOWN = 1000;
 const PRUNE_MIN_GAP_WHEN_FULL_MS = 10 * 1000;
 /** Dọn tới 80% trần để còn chỗ ghi ảnh mới, không dừng ghi ngay sát trần. */
 const PRUNE_LOW_WATER = 0.8;
@@ -108,6 +114,8 @@ export class ImageResizeService {
   private readonly pixelWaiters: { pixels: number; start: () => void }[] = [];
   /** Đã biết là quá trần, tới thời điểm hết hạn. Khoá là ảnh nguồn (quá trần ở mọi bề rộng) hoặc `bề rộng|ảnh nguồn` (chỉ ảnh ra quá trần). */
   private readonly tooLarge = new Map<string, number>();
+  /** Ảnh nguồn vừa lỗi tạm, tới thời điểm được thử lại. */
+  private readonly sourceDown = new Map<string, number>();
   /** Đếm lần phát bản thay/chuyển hướng để ghi cảnh báo tối đa mỗi phút một lần (theo dõi cache lạnh sau deploy). */
   private fallbackCount = 0;
   private fallbackLoggedAt = 0;
@@ -207,6 +215,20 @@ export class ImageResizeService {
     }
     this.tooLarge.set(key, now + TOO_LARGE_TTL_MS);
     return this.fallback(source, 'too-large');
+  }
+
+  private sourceDownFallback(source: string): ImageFallbackRedirect {
+    const now = Date.now();
+    if (this.sourceDown.size >= MAX_SOURCE_DOWN) {
+      for (const [k, until] of this.sourceDown) if (until <= now) this.sourceDown.delete(k);
+      if (this.sourceDown.size >= MAX_SOURCE_DOWN) this.sourceDown.clear();
+    }
+    this.sourceDown.set(source, now + SOURCE_DOWN_TTL_MS);
+    return this.fallback(source, 'source-down');
+  }
+
+  private assertSourceUp(source: string): void {
+    if ((this.sourceDown.get(source) ?? 0) > Date.now()) throw this.fallback(source, 'source-down');
   }
 
   private noteFallback(reason: string): void {
@@ -332,12 +354,15 @@ export class ImageResizeService {
     if (own && this.ownMissLimited(client)) throw this.fallback(source, 'miss-limit');
     const outputKey = `${width}|${source}`;
     if (Math.max(this.tooLarge.get(source) ?? 0, this.tooLarge.get(outputKey) ?? 0) > Date.now()) throw this.fallback(source, 'too-large');
+    this.assertSourceUp(source);
     const mime = FORMAT_MIME[format];
     const release = await this.acquire().catch(() => {
       throw this.fallback(source, 'queue-full');
     });
     let data: Buffer;
     try {
+      // Hỏi lại: bề rộng khác của cùng ảnh có thể vừa gặp nguồn lỗi trong lúc việc này xếp hàng.
+      this.assertSourceUp(source);
       // Ảnh của chính API: 404 khi sản phẩm bị từ chối, nhãn gỡ công bố, chiến dịch tắt hay ảnh đã thay (sai ?v=), kể cả khi bản đổi cỡ còn trong cache.
       // Lượt đọc DB này nằm trong hàng đợi đổi cỡ để số truy vấn đồng thời vẫn có trần (hàng đợi đầy thì 503).
       const input = await this.loadSource(source, client);
@@ -364,6 +389,7 @@ export class ImageResizeService {
           : await this.withPixelBudget(pixels, () => (format === 'webp' ? pipeline.webp({ quality: 78 }) : pipeline.jpeg({ quality: 80, mozjpeg: true })).toBuffer());
     } catch (e) {
       if (e instanceof PayloadTooLargeException) throw this.tooLargeFallback(source);
+      if (e instanceof SourceDown) throw this.sourceDownFallback(source);
       if (e instanceof HttpException || e instanceof ImageFallbackRedirect) throw e;
       throw new BadGatewayException('Không xử lý được ảnh nguồn.');
     } finally {
@@ -410,7 +436,7 @@ export class ImageResizeService {
           const type = String(res.headers['content-type'] ?? '');
           if (status !== 200 || !/^image\/(jpeg|png|webp|gif|avif)/i.test(type)) {
             res.resume();
-            reject(new BadGatewayException('Ảnh nguồn không tải được.'));
+            reject(status >= 500 || status === 429 ? new SourceDown() : new BadGatewayException('Ảnh nguồn không tải được.'));
             return;
           }
           const declared = Number(res.headers['content-length']);
@@ -431,11 +457,11 @@ export class ImageResizeService {
             chunks.push(c);
           });
           res.on('end', () => resolve(Buffer.concat(chunks)));
-          res.on('error', () => reject(new BadGatewayException('Ảnh nguồn không tải được.')));
+          res.on('error', () => reject(new SourceDown()));
         },
       );
       req.on('timeout', () => req.destroy(new Error('timeout')));
-      req.on('error', () => reject(new BadGatewayException('Ảnh nguồn không tải được.')));
+      req.on('error', () => reject(new SourceDown()));
       req.end();
     });
   }
