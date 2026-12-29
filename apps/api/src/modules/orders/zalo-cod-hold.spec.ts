@@ -148,6 +148,33 @@ describe('cron tự huỷ đơn COD chưa xác nhận trong Zalo', () => {
     expect(setStatus).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['đơn cùng giỏ đang mở màn Zalo: chưa huỷ', true, 0],
+    ['không ai trong giỏ đang mở màn Zalo: huỷ', false, 1],
+  ])('hạn giữ hàng của giỏ tách, %s', async (_name, paying, cancelled) => {
+    (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
+    const findMany = jest.fn().mockResolvedValue(paying ? [{ order: { checkoutGroup: 'G1' } }] : []);
+    const setStatus = jest.fn().mockResolvedValue({ id: 'o2', status: 'CANCELLED' });
+    const prisma = {
+      order: { findMany: jest.fn().mockResolvedValue([{ ...row, id: 'o2', checkoutGroup: 'G1', _count: { paymentAttempts: 0 } }]) },
+      paymentAttempt: { findMany },
+      zaloCheckoutNotify: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const cron = new PendingPaymentExpiryCron(prisma as unknown as PrismaService, { get: jest.fn() } as unknown as SystemConfigService, { setStatus } as unknown as OrderStatusService);
+    await cron.expireFlashHolds(NOW);
+    expect(setStatus).toHaveBeenCalledTimes(cancelled);
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        codConfirmedAt: null,
+        resolvedAt: null,
+        failedAt: null,
+        createdAt: { gt: new Date(NOW.getTime() - 20 * 60_000) },
+        order: { status: 'PENDING_PAYMENT', checkoutGroup: { in: ['G1'] } },
+      },
+      select: { order: { select: { checkoutGroup: true } } },
+    });
+  });
+
   it('khách xem lý do huỷ: chưa được xác nhận trong Zalo', () => {
     expect(customerCancelReason([{ toStatus: 'CANCELLED', actorType: 'SYSTEM', note: ZALO_COD_EXPIRED_NOTE } as never])).toBe('Đơn tự huỷ vì chưa được xác nhận trong Zalo');
   });

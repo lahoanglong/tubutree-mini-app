@@ -304,6 +304,28 @@ describe('Zalo Checkout COD (real Postgres)', () => {
     expect((await fresh(silent.id)).status).toBe('CANCELLED');
   });
 
+  it('giỏ tách hết hạn giữ hàng lúc khách đang mở màn Zalo: cron chừa cả giỏ, khách xác nhận thì cả hai đơn đi; bỏ dở quá ân hạn thì huỷ cả hai', async () => {
+    const basket = async () => {
+      const a = await codOrder({ total: 100_000 });
+      const b = await codOrder({ userId: a.userId, total: 70_000 });
+      const both = { id: { in: [a.id, b.id] } };
+      await prisma.order.updateMany({ where: both, data: { checkoutGroup: a.code } });
+      const { id } = await openSdk(a);
+      await prisma.order.updateMany({ where: both, data: { paymentHoldUntil: new Date(Date.now() - 60_000) } });
+      return { id, statuses: async () => [(await fresh(a.id)).status, (await fresh(b.id)).status] };
+    };
+    const cron = new PendingPaymentExpiryCron(prisma, new SystemConfigService(prisma), orderStatus);
+    const paying = await basket();
+    await cron.expireFlashHolds();
+    expect(await paying.statuses()).toEqual(['PENDING_PAYMENT', 'PENDING_PAYMENT']);
+    await hook(notifyBody(paying.id));
+    expect(await paying.statuses()).toEqual(['CONFIRMED', 'CONFIRMED']);
+
+    const left = await basket();
+    await cron.expireFlashHolds(new Date(Date.now() + 21 * 60_000));
+    expect(await left.statuses()).toEqual(['CANCELLED', 'CANCELLED']);
+  });
+
   it('xác nhận sau giờ chốt của ngày giao: đơn thực phẩm không vào xử lý, cron huỷ; đơn Tubu cùng giỏ vẫn đi; báo Zalo theo cả giỏ', async () => {
     const a = await codOrder();
     const b = await codOrder({ userId: a.userId });

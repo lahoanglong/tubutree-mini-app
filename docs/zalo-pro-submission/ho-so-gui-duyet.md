@@ -2,10 +2,12 @@
 
 Làm mới 29/12/2026 cho lần nộp sau bản 46. Các bước bấm ở [RUNBOOK.md](RUNBOOK.md). Chữ xin quyền lấy từ `apps/miniapp/zalo-permissions.json`.
 
-Quy định đọc ngày 21/12/2026, chưa đọc lại ngày 29/12:
-- Chính sách kiểm duyệt: https://miniapp.zaloplatforms.com/documents/zalo-mini-app-censorship-policy/
-- Ngành hàng có điều kiện: https://miniapp.zaloplatforms.com/documents/zalo-mini-app-developer-program-agreement/regulated-products-and-services/
-- Xin quyền: https://docs.zaloplatforms.com/docs/MA/intro/request-permission
+Quy định đọc lại ngày 29/12/2026 trên trang công khai của Zalo:
+- Chính sách kiểm duyệt (trang không ghi ngày cập nhật): https://miniapp.zaloplatforms.com/documents/zalo-mini-app-censorship-policy/
+- Ngành hàng có điều kiện (cập nhật 15/04/2025): https://miniapp.zaloplatforms.com/documents/zalo-mini-app-developer-program-agreement/regulated-products-and-services/
+- Giấy tờ theo ngành (cập nhật 04/12/2025): https://miniapp.zaloplatforms.com/documents/zalo-mini-app-developer-program-agreement/mini-app-verification/
+- Xin quyền (cập nhật 15/12/2026): https://docs.zaloplatforms.com/docs/MA/intro/request-permission
+- Báo trạng thái đơn Checkout (cập nhật 15/12/2026): https://docs.zaloplatforms.com/docs/MA/checkoutSdk/apis/updateOrderStatus
 
 ## 1. Zalo từng từ chối vì gì, bản này trả lời ra sao
 
@@ -108,5 +110,10 @@ Trạng thái cờ đọc từ cấu hình công khai ngày 29/12.
 | R3 | Mục 4.6 cấm đăng bài, thích, bình luận | Cộng đồng đang bật xem công khai | Như R2 |
 | R4 | Mục 4.5 cấm rút tiền, trả thưởng | Không còn rút về ngân hàng. Hoa hồng chỉ chuyển vào Ví Tubu | Đã xử lý |
 | R5 | Mục 4.1: không dẫn ra ngoài Mini App | Chỉ mở link `zalo.me`, `oa.zalo.me`. Tám màn quản trị, đối tác, nhân sự và nhiệm vụ vòng quay có link ngoài chỉ cho chép link | Đã xử lý |
-| R6 | Chế phẩm diệt khuẩn, mỹ phẩm, thực phẩm là ngành có điều kiện | Mini App đang ẩn hai nhóm Mỹ phẩm thiên nhiên và Chăm sóc cá nhân, còn 102 trên 168 món (đếm 29/12). Không tên món nào có chữ "diệt khuẩn", "kháng khuẩn", "rượu", "diệt côn trùng" (chưa rà mô tả) | Zalo hỏi giấy tờ thì chủ nộp |
-| R7 | Chính sách mở trong Mini App phải khớp cách bán | Sáu chính sách đang đăng còn nói cách trả của website như của cả Mini App | Nhập bản sửa cùng lúc lên bản, xem RUNBOOK mục 3 |
+| R6 | Chế phẩm diệt khuẩn gia dụng: "không được phép phát triển chức năng mua bán" | Đã rà tên và mô tả của 102 món đang hiện (29/12): không món nào có chữ "diệt khuẩn", "kháng khuẩn", "sát khuẩn", "diệt côn trùng" | Đã xử lý. Sửa mô tả sau này thì tránh các chữ đó |
+| R7 | Mỹ phẩm là ngành có điều kiện | Mini App ẩn hai nhóm Mỹ phẩm thiên nhiên và Chăm sóc cá nhân. Hai món nước rửa tay Fuwa3e 2L từng lọt, bản này ẩn nốt, còn 100 trên 168 món | Đã xử lý |
+| R8 | Ngành Thực phẩm & FMCG cần "Giấy chứng nhận cơ sở đủ điều kiện an toàn thực phẩm" | Mini App bán cà phê, granola, mật hoa dừa | Chủ chuẩn bị giấy, Zalo hỏi thì nộp |
+| R9 | Mục 4.2 cấm nội dung sai lệch. Không có quy định riêng về chữ "100%", "tốt nhất" | 20 món ghi "100% sản phẩm chính hãng", 8 món trong đó ghi thêm "100% từ mật hoa dừa tự nhiên". Không mô tả nào ghi "tốt nhất" | Giữ nếu có chứng từ. Muốn chắc thì chủ cho sửa ở trang quản trị sản phẩm |
+| R10 | Mục 4.8: tiêu đề chính sách phải nói rõ là của Mini App nào | Tiêu đề chỉ ghi "Điều khoản sử dụng", "Chính sách bảo mật"; đoạn mở đầu có tên Mini App Zalo "Tubu Tree" | Chủ quyết có thêm "của Mini App Tubu Tree" vào tiêu đề không |
+| R11 | Chính sách mở trong Mini App phải khớp cách bán | Sáu chính sách đang đăng còn nói cách trả của website như của cả Mini App | Nhập bản sửa cùng lúc lên bản, xem RUNBOOK mục 3 |
+| R12 | Mục 9.4: chương trình có thời hạn phải ghi ngày bắt đầu và kết thúc | Vòng quay Tết ghi 28/12/2026 đến 08/02/2027 trong mô tả phiên bản | Đã xử lý |

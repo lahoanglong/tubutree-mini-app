@@ -48,7 +48,13 @@ Trên trang quản lý Mini App `2070857098114207963`, mục Thanh toán / Check
 
 ## 7. Lùi bản
 
-Xử lý hết đơn COD đang chờ xác nhận TRƯỚC khi lùi API. API cũ không nhận báo từ Zalo và không tự huỷ loại đơn này, nên đơn sẽ kẹt.
+API cũ coi đơn COD chưa xác nhận là đơn COD thường: đẩy sang kho, kho có thể giao đơn khách đã bỏ dở. Nó cũng không nhận báo từ Zalo và không tự huỷ loại đơn này. Làm đúng thứ tự:
+
+1. Bỏ trống khoá Checkout của API mới rồi khởi động lại: Mini App ngừng nhận đơn có tiền, web vẫn bán.
+2. Xác nhận tay hoặc huỷ từng đơn còn chờ, tới khi câu này ra 0: `SELECT count(*) FROM orders WHERE status = 'PENDING_PAYMENT' AND "paymentMethod" = 'COD';`
+3. Lùi web, rồi API. Giữ migration.
+
+Lúc lên bản cũng vậy: dừng API và worker cũ trước khi bản mới nhận đơn, không để hai bản chạy cùng lúc.
 
 ## Bộ kiểm báo đỏ
 

@@ -55,6 +55,8 @@ export const MINIAPP_RESTRICTED_SLUGS: readonly string[] = [
   'nuoc-rua-tay-dang-gel-fuwa3e-300ml-37dfc0',
   'refill-nuoc-rua-tay-dang-bot-fuwa3e-10l-ab8688',
   'refill-nuoc-rua-tay-dang-gel-fuwa3e-10l-f3ac3e',
+  'nuoc-rua-tay-dang-bot-fuwa3e-2l-361ad0',
+  'nuoc-rua-tay-fuwa3e-2l-f3f8b0',
 ];
 
 /**

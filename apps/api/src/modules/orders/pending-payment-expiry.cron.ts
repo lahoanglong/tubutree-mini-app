@@ -164,7 +164,7 @@ export class PendingPaymentExpiryCron {
         });
         // Đơn COD không dùng câu này: cancelRows ghi lý do riêng cho đơn chờ xác nhận trong Zalo.
         return this.cancelRows(
-          await this.withoutNotifiedCod(stale, now),
+          await this.withoutNotifiedCod(await this.withoutOpenCodBasket(stale, now), now),
           (o) => (o.fulfiller === 'MERCHANT' ? 'Tự huỷ: quá hạn chuyển khoản trước giờ giao' : 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán'),
           now,
         );
@@ -225,6 +225,27 @@ export class PendingPaymentExpiryCron {
       take: BATCH_SIZE,
     });
     return this.cancelRows(await this.withoutNotifiedCod(stale, now), (o) => `Tự huỷ: quá ${o.type === 'DEALER' ? dealerTtlHours : ttlHours} giờ chưa thanh toán`, now);
+  }
+
+  /**
+   * Giỏ tách ký một phiên Zalo cho tổng tiền cả giỏ, nhưng phiên chỉ gắn ở một đơn. Khách đang mở màn Zalo thì chừa mọi đơn cùng giỏ trong
+   * cùng khoảng ân hạn: huỷ riêng đơn không gắn phiên là khách xác nhận tổng của cả giỏ mà chỉ nhận một phần hàng.
+   */
+  private async withoutOpenCodBasket<T extends { paymentMethod: string; checkoutGroup: string | null }>(stale: T[], now: Date): Promise<T[]> {
+    const groups = [...new Set(stale.flatMap((o) => (o.paymentMethod === 'COD' && o.checkoutGroup ? [o.checkoutGroup] : [])))];
+    if (groups.length === 0) return stale;
+    const open = await this.prisma.paymentAttempt.findMany({
+      where: {
+        codConfirmedAt: null,
+        resolvedAt: null,
+        failedAt: null,
+        createdAt: { gt: new Date(now.getTime() - FLASH_HOLD_GATEWAY_GRACE_MS) },
+        order: { status: 'PENDING_PAYMENT', checkoutGroup: { in: groups } },
+      },
+      select: { order: { select: { checkoutGroup: true } } },
+    });
+    const paying = new Set(open.map((a) => a.order.checkoutGroup));
+    return stale.filter((o) => o.paymentMethod !== 'COD' || !o.checkoutGroup || !paying.has(o.checkoutGroup));
   }
 
   /**
