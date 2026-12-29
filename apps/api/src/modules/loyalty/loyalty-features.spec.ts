@@ -979,6 +979,13 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
 
   // ───────────────────────────── Daily check-in ─────────────────────────────
   describe('Điểm danh hằng ngày (tách riêng khỏi Vườn Xanh)', () => {
+    // Test và service cùng đọc đồng hồ: đứng giữa ngày để hai lần đọc không lệch ngày.
+    beforeEach(() =>
+      jest.useFakeTimers({
+        now: new Date('2026-12-16T12:00:00+07:00'),
+        doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+      }),
+    );
     /** `today` = dòng điểm danh Điểm Xanh hôm nay; `profile` = hồ sơ Vườn (chuỗi chung). */
     function statusPrisma(today: Row | null, profile: Row | null = null, owner: Row = { zaloId: 'zalo-u1', phone: null }) {
       return {

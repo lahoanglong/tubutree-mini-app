@@ -21,6 +21,14 @@ const CYCLE_TOTAL = 88_000; // 100.000đ giảm 12% (bậc mặc định), phí 
 const DAY = 86_400_000;
 const INTERVAL = 4 * 7 * DAY; // intervalWeeks của gói seed
 
+/** Test và service cùng đọc đồng hồ: đứng giữa ngày để hai lần đọc không lệch ngày. Chỉ giả Date, delay() vẫn chạy thật. */
+const pinClock = () =>
+  jest.useFakeTimers({
+    now: new Date('2026-12-16T12:00:00+07:00'),
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+  });
+afterEach(() => jest.useRealTimers());
+
 function setup() {
   const db = new RaceDb({
     subscription: {},
@@ -221,6 +229,7 @@ describe('SubscriptionsService cycle — race', () => {
   // Bước claim khoá dòng gói rồi mới so-và-dời (W20-04 #4): chu kỳ của kỳ kế đọc dưới khoá, nên khách đổi chu kỳ chen giữa lúc quét và lúc claim
   // thì kỳ kế luôn theo chu kỳ cuối cùng, và một kỳ vẫn chỉ ra MỘT đơn.
   it('khách đổi chu kỳ (gói chưa ra đơn nào) chen với cron (quét thời điểm): một đơn, kỳ kế = 0h VN hôm nay + chu kỳ cuối cùng của gói', async () => {
+    pinClock();
     const seen = new Set<number>();
     for (let skew = -40; skew <= 40; skew++) {
       const { db, svc, orders, wallet } = setup();
@@ -244,6 +253,7 @@ describe('SubscriptionsService cycle — race', () => {
   // Dời ngày giao kỳ tới (PATCH nextRunDate) gửi kèm "Lần kế" đang hiện. Cron đã claim kỳ đó (nextRunAt sang kỳ sau) thì dời là 409; nếu
   // ghi được thì đơn kỳ đó vẫn ra và ngày mới lại ra thêm một đơn: hai đơn, Ví trừ hai lần.
   it('khách dời ngày giao (theo "Lần kế" đang hiện) chen với cron claim: dời thắng thì kỳ đó KHÔNG ra đơn, thua thì 409; không bao giờ vừa ra đơn vừa nhận ngày mới', async () => {
+    pinClock();
     const seen = new Set<string>();
     for (let skew = -40; skew <= 40; skew++) {
       const { db, svc, orders, wallet, ledger, variation } = setup();

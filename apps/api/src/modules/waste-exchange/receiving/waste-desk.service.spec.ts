@@ -11,6 +11,14 @@ jest.mock('../core/waste-events');
 
 const HOUR = 3_600_000;
 
+/** Test và service cùng đọc đồng hồ: đứng giữa ngày, giữa tháng để hai lần đọc không lệch mốc. */
+const pinClock = () =>
+  jest.useFakeTimers({
+    now: new Date('2026-12-16T12:00:00+07:00'),
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+  });
+afterEach(() => jest.useRealTimers());
+
 const wh = (o: Record<string, unknown> = {}) => ({
   pointId: 'wh', kind: 'WAREHOUSE', name: 'Kho Tubu', status: 'ACTIVE', giftHandoverEnabled: false, monthlyQuotaPoints: null,
   actorRole: 'STAFF', myRole: 'STAFF', caller: { id: 's1', phone: null, role: 'STAFF', staffPermissions: ['KHO'] }, ...o,
@@ -109,6 +117,7 @@ const missCall = (extra: Record<string, unknown>) =>
 
 describe('WasteDeskService.points', () => {
   it('maps quota, role, gift handover flag and the daily cap', async () => {
+    pinClock();
     const { svc, access } = setup({ accessList: [partner(), partner({ pointId: 'p2', giftHandoverEnabled: false, name: 'Cửa hàng B' }), wh()], usage: 30_000, confirmedToday: 10_000 });
     const out = await svc.points('s1');
     expect(access.listOperablePoints).toHaveBeenCalledWith('s1', true);

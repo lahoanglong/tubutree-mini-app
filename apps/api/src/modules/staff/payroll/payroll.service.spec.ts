@@ -632,6 +632,8 @@ describe('PayrollService.adminMonth — GET không ghi dữ liệu tháng cũ', 
     return { prisma, monthUpsert, profileFindMany };
   }
 
+  afterEach(() => jest.useRealTimers());
+
   it('xem THÁNG CŨ → không recompute, không ghi gì', async () => {
     const { prisma, monthUpsert } = mkPrisma();
     await mk(prisma).adminMonth(2020, 1);
@@ -639,6 +641,11 @@ describe('PayrollService.adminMonth — GET không ghi dữ liệu tháng cũ', 
   });
 
   it('xem THÁNG HIỆN TẠI → vẫn tính lại để số liệu tươi', async () => {
+    // Test và service cùng đọc đồng hồ: đứng giữa tháng để hai lần đọc không lệch tháng.
+    jest.useFakeTimers({
+      now: new Date('2026-12-16T12:00:00+07:00'),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+    });
     const { prisma, monthUpsert } = mkPrisma();
     const vnNow = new Date(Date.now() + 7 * 3600_000);
     await mk(prisma).adminMonth(vnNow.getUTCFullYear(), vnNow.getUTCMonth() + 1);

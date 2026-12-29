@@ -92,6 +92,8 @@ function build(opts: { users?: UserRow[]; order?: boolean | { phone: string | nu
 const input = (over: Record<string, unknown> = {}) => ({ code: CODE, channel: 'shopee', photos: [PHOTO], ...over });
 
 describe('ExternalPhotoClaimService.submit', () => {
+  afterEach(() => jest.useRealTimers());
+
   describe('R66: khách vãng lai gửi ảnh cho đơn sàn đã về hệ thống (cờ loyalty.marketplace_claim_guest_masked_photo_enabled)', () => {
     const ON = { 'loyalty.marketplace_claim_guest_masked_photo_enabled': true };
 
@@ -186,6 +188,11 @@ describe('ExternalPhotoClaimService.submit', () => {
     });
 
     it('cờ bật: trần ngày vẫn chặn trước khi nhìn đơn, mã thật hay giả đều gặp 429', async () => {
+      // Test và service cùng đọc đồng hồ: đứng giữa ngày để dayKey không lệch.
+      jest.useFakeTimers({
+        now: new Date('2026-12-16T12:00:00+07:00'),
+        doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime'],
+      });
       for (const order of [false, { phone: '0987654321' }] as const) {
         const t = build({ order, config: ON });
         const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
