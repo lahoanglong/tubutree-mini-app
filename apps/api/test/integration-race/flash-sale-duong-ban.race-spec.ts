@@ -256,8 +256,11 @@ describe('Giờ vàng tạo bằng script: đúng giá trên cả đường bán
       onDealerCredit: false,
     });
     const line = body.items.find((i) => i.variation_id === `itfs-v-${a.tag}`)!;
-    expect([line.variation_info?.retail_price, line.discount_each_product]).toEqual([317_000, 84_000]);
-    expect(body).toMatchObject({ total_discount: 10_000, shipping_fee: 0, cod: 323_000 });
+    // Giá flash trừ 84.000đ; 10.000đ của mã chia vào hai dòng theo tỉ lệ giá (233.000 / 333.000 là 6.996đ hoặc 6.997đ khi nhận 1đ lẻ).
+    expect(line.variation_info?.retail_price).toBe(317_000);
+    expect([84_000 + 6_996, 84_000 + 6_997]).toContain(line.discount_each_product);
+    expect(body.items.reduce((s, i) => s + (i.variation_info!.retail_price! - i.discount_each_product!) * i.quantity, 0)).toBe(323_000);
+    expect(body).toMatchObject({ total_discount: 0, shipping_fee: 0, cod: 323_000 });
   });
 
   it('giá flash dưới 199.000đ thì tính phí giao dù giá thường đủ ngưỡng', async () => {

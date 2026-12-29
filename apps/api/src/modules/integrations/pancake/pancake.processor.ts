@@ -58,9 +58,9 @@ import {
 } from '../../external-points/external-order.config';
 import { ingestAndApply } from '../../external-points/external-order.sync';
 import { LoyaltyService } from '../../loyalty/loyalty.service';
-import { pancakeStatusSkipsTotalCheck, pancakeTotalMismatch, unreadableTotalFields } from './pancake-total';
+import { pancakeMoneyMismatch, pancakeMoneyMismatchText, pancakeMoneySettled, pancakeStatusSkipsTotalCheck, pancakeTotalCheckEnabled, unreadableTotalFields } from './pancake-total';
 import { OrderStatusService, InvalidOrderTransitionError, type SetStatusOutcome } from '../../orders/order-status.service';
-import { CancelAfterHandoverError, UnpaidPrepaidTransitionError } from '../../orders/order-transition';
+import { CancelAfterHandoverError, isPrepaidMethod, UnpaidPrepaidTransitionError } from '../../orders/order-transition';
 import { recordCumulativeLatePayment, recordCumulativeOverpayment } from '../../orders/refund-queue';
 import { hasDealerCreditDebit } from '../../orders/dealer-credit-debit';
 import { beforeHandover, switchedFromTransfer } from '../../orders/cod-switch';
@@ -70,7 +70,7 @@ import { invoiceIssuedDedupeKey, vatInvoiceUrlError } from '../../../common/vat-
 import { notifyAdmins } from '../../../common/notify-admins';
 import { safeHttpUrl } from '../../../common/safe-http-url';
 
-/** Số cặp (đơn, mã vận đơn lạ) nhớ để không báo trùng — Pancake gửi lại webhook mỗi lần đơn đổi. */
+/** Số cặp (đơn, mã vận đơn lạ) hoặc (đơn, lời báo lệch tiền) nhớ để không báo trùng — Pancake gửi lại webhook mỗi lần đơn đổi. */
 const WAYBILL_CONFLICT_MEMORY = 500;
 
 /** Sự kiện gắn với một đơn — không khớp được đơn Tubu thì chờ đối chiếu lại thay vì coi như đã xử lý. */
@@ -100,8 +100,7 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 /** `ignored`: cố ý không áp — lý do ghi vào sự kiện để người vận hành đọc. */
 type HandleOutcome = 'PROCESSED' | 'UNMATCHED' | { ignored: string };
 
-/** Công tắc so tổng tiền Pancake với đơn Tubu (mặc định bật); tắt nếu hợp đồng field thật làm báo nhầm hàng loạt. */
-export const PANCAKE_TOTAL_CHECK_KEY = 'pancake.total_mismatch_check';
+export { PANCAKE_TOTAL_CHECK_KEY } from './pancake-total';
 
 const CLOSED_ORDER_STATUSES = ['CANCELLED', 'RETURNED'] as const;
 const isClosedOrder = (status: string): boolean => (CLOSED_ORDER_STATUSES as readonly string[]).includes(status);
@@ -165,6 +164,8 @@ export class PancakeProcessor extends WorkerHost {
   private readonly alerts: GomdonAlertService;
   /** Chống spam best-effort trong 1 process (khởi động lại / nhiều instance có thể báo lại 1 lần). */
   private readonly waybillConflictAlerted = new Set<string>();
+  /** Lệch tiền đã báo mà không ghi được vào ô "Cần xử lý" (ô giữ việc khác): webhook gửi lại cùng số thì không báo lặp. */
+  private readonly moneyAlerted = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -360,32 +361,38 @@ export class PancakeProcessor extends WorkerHost {
     if (pancakeStatusSkipsTotalCheck(data)) return;
     const order = await this.findOrder(data);
     if (!order || isClosedOrder(order.status) || isMerchantFulfilledOrder(order)) return;
-    if (!(await this.totalCheckEnabled())) return;
+    if (!(await pancakeTotalCheckEnabled(this.systemConfig))) return;
 
     this.warnUnreadableMoney(order, unreadableTotalFields(data), data);
-    const mismatch = pancakeTotalMismatch(data, order);
+    const expected = { total: order.total, shippingFee: order.shippingFee, cod: order.pancakePaymentSynced ? 0 : order.total };
+    const mismatch = pancakeMoneyMismatch(data, expected, 'over');
     // Phần kiểm tiền sau khi khách sửa địa chỉ luôn đứng sau và không phải việc của job khác: xét lý do đầu ngoài phần đó.
     const head = attentionHeadIgnoringMoneyCheck(order.pancakeAttention);
     const own = head?.startsWith(ATTENTION_TOTAL_MISMATCH) ?? false;
     if (!mismatch) {
-      if (own) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
+      if (own && pancakeMoneySettled(data, expected)) await clearPancakeAttention(this.prisma, order.id, ATTENTION_TOTAL_MISMATCH);
       return;
     }
-    // Hàng đợi chỉ có một ô lý do: đang chờ việc khác (khách chuyển thiếu, huỷ chưa tới Pancake…) thì không ghi đè. Dòng này chỉ
-    // bỏ sớm cho đỡ tốn truy vấn; việc chặn thật nằm trong điều kiện updateMany vì job khác có thể ghi chen sau lúc đọc đơn.
-    if (head && !own) return;
     // Đơn có dòng do đối tác tự giao chỉ gửi phần dòng kho Tubu lên Pancake nên tổng Pancake thấp hơn là đúng thiết kế.
     if (await this.hasNonPancakeLines(order.id)) return;
 
-    const sign = mismatch.diff > 0 ? '+' : '-';
-    await this.flagAttention(
-      order,
-      `${ATTENTION_TOTAL_MISMATCH}: Pancake ghi ${formatVnd(mismatch.pancakeTotal)}, Tubu ghi ${formatVnd(order.total)}, ` +
-        `lệch ${sign}${formatVnd(Math.abs(mismatch.diff))}. Có thể đơn đã bị sửa trên Pancake (món, giảm giá hoặc phí ship). ` +
-        'Tubu KHÔNG tự sửa đơn, hoàn tiền/hoa hồng/đối soát vẫn tính theo số của Tubu. Cách xử lý: huỷ đơn rồi đặt lại, hoặc ' +
-        'trả đơn Pancake về đúng nội dung đơn Tubu.',
-      ATTENTION_TOTAL_MISMATCH,
-    );
+    // Đơn trả trước chưa báo được sang Pancake thì số phải thu chưa chốt (job thanh toán đang lo): không ghi số vào lời nhắc.
+    const due = { ...expected, cod: order.pancakePaymentSynced || !isPrepaidMethod(order.paymentMethod) ? expected.cod : null };
+    const reason =
+      `${ATTENTION_TOTAL_MISMATCH}: ${pancakeMoneyMismatchText(mismatch, due)} Có thể đơn đã bị sửa trên Pancake (món, giảm giá hoặc phí ship). ` +
+      'Tubu KHÔNG tự sửa đơn, hoàn tiền/hoa hồng/đối soát vẫn tính theo số của Tubu. Cách xử lý: huỷ đơn rồi đặt lại, hoặc ' +
+      'trả đơn Pancake về đúng nội dung đơn Tubu.';
+    // Hàng đợi chỉ có một ô lý do: đang chờ việc khác (khách chuyển thiếu, huỷ chưa tới Pancake…) thì không ghi đè, nhưng thu sai tiền vẫn phải
+    // tới tay nhân viên qua báo động. Việc chặn ghi đè thật nằm trong điều kiện updateMany vì job khác có thể ghi chen sau lúc đọc đơn.
+    if (head && !own) {
+      const key = `${order.id}|${reason}`;
+      if (this.moneyAlerted.has(key)) return;
+      if (this.moneyAlerted.size >= WAYBILL_CONFLICT_MEMORY) this.moneyAlerted.clear();
+      this.moneyAlerted.add(key);
+      await this.alerts.alert(order.code, reason, PANCAKE_ALERT_TEMPLATE);
+      return;
+    }
+    await this.flagAttention(order, reason, ATTENTION_TOTAL_MISMATCH);
   }
 
   private async dropUnknownExternal(pancakeOrderId: string): Promise<void> {
@@ -418,15 +425,6 @@ export class PancakeProcessor extends WorkerHost {
   private warnUnreadableMoney(order: Pick<Order, 'code'>, fields: string[], data: Record<string, unknown>): void {
     for (const f of fields) {
       this.logger.warn(`Đơn ${order.code}: ô tiền Pancake ${f} không đọc được (${JSON.stringify(data[f])?.slice(0, 60)}) — bỏ qua ô này.`);
-    }
-  }
-
-  private async totalCheckEnabled(): Promise<boolean> {
-    if (!this.systemConfig) return true;
-    try {
-      return (await this.systemConfig.get<boolean>(PANCAKE_TOTAL_CHECK_KEY, true)) !== false;
-    } catch {
-      return true;
     }
   }
 

@@ -99,10 +99,10 @@ describe('PancakeOrderService.pushOrder — tiền trong body (PANCAKE-1, PANCAK
     await t.svc.pushOrder('o1');
     const b = t.body();
     expect(b.items).toEqual([
-      { variation_id: 'pv1', quantity: 2, discount_each_product: 20_000, variation_info: { retail_price: 100_000 } },
-      { variation_id: 'pv2', quantity: 1, discount_each_product: 0, variation_info: { retail_price: 50_000 } },
+      { variation_id: 'pv1', quantity: 2, discount_each_product: 20_000 + 9_523, variation_info: { retail_price: 100_000 } },
+      { variation_id: 'pv2', quantity: 1, discount_each_product: 5_954, variation_info: { retail_price: 50_000 } },
     ]);
-    expect(b.total_discount).toBe(25_000);
+    expect(b.total_discount).toBe(0);
     expect(pancakeTotal(b)).toBe(215_000);
   });
 
@@ -1890,7 +1890,9 @@ describe('PancakeOrderService — thẻ: lùi về không thẻ, gỡ thẻ cũ,
   it('PUT: shop không có thẻ nào của ta → không đọc đơn, không gửi tags', async () => {
     const t = setup(paidBank, { client: { resolveOrderTags: jest.fn().mockResolvedValue([]) } });
     await t.svc.syncPayment('o1');
-    expect(t.client.getOrder).not.toHaveBeenCalled();
+    // Lần đọc duy nhất nằm sau PUT (so tiền), không phải lần đọc thẻ trước PUT.
+    expect(t.client.getOrder).toHaveBeenCalledTimes(1);
+    expect(t.client.getOrder.mock.invocationCallOrder[0]!).toBeGreaterThan(t.client.updateOrder.mock.invocationCallOrder[0]!);
     expect(t.client.updateOrder.mock.calls[0]![1]).not.toHaveProperty('tags');
   });
 
