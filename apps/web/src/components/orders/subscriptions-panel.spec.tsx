@@ -133,6 +133,7 @@ describe('lịch giao định kỳ: phân loại đặt bằng tên món', () =>
     expect(c.textContent).not.toContain('Hoa ly trắng · SL 2');
     click(btn('Sửa', c));
     await flush(4);
+    expect(document.body.textContent).toContain('Sửa gói định kỳ');
     expect(document.body.textContent).not.toContain('Hoa ly trắng · Hoa ly trắng');
   });
 });

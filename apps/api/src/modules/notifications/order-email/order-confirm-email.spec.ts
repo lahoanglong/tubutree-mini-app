@@ -22,6 +22,11 @@ describe('phân loại đặt bằng tên món', () => {
     expect(m.text).not.toContain('(Hoa ly trắng)');
     expect(m.html).not.toContain('(Hoa ly trắng)');
   });
+
+  it('dòng quà sự kiện cũng chỉ ghi tên một lần', () => {
+    const m = buildOrderConfirmEmail({ ...BASE, items: [{ name: 'Quà tặng sự kiện: Hoa ly trắng', variant: 'Hoa ly trắng', quantity: 1, gift: true }] });
+    expect(m.text).toContain('- Quà tặng sự kiện: Hoa ly trắng × 1 (quà tặng)');
+  });
 });
 
 describe('E6 buildOrderConfirmEmail', () => {

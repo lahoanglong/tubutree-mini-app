@@ -59,6 +59,20 @@ async function pressAddToCart() {
 }
 
 describe('PurchasedRail: phân loại đặt bằng tên món', () => {
+  const SAME = { ...ITEM, productName: 'Hoa ly trắng', variationName: 'Hoa ly trắng' };
+
+  it('thẻ kệ và dòng một món ở Trang chủ cũng không lặp', async () => {
+    vi.clearAllMocks();
+    mocks.status = 'authenticated';
+    mocks.fetchActiveFlashSales.mockResolvedValue([]);
+    expect(toCardProduct(SAME).name).toBe('Hoa ly trắng');
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [SAME], nextCursor: null });
+    renderRail();
+    const line = await screen.findByTestId('rebuy-line');
+    const exact = Array.from(line.querySelectorAll('*')).filter((e) => e.children.length === 0 && e.textContent?.includes('Hoa ly trắng'));
+    expect(exact).toHaveLength(1);
+  });
+
   it('thẻ chỉ ghi tên món một lần', async () => {
     vi.clearAllMocks();
     mocks.status = 'authenticated';

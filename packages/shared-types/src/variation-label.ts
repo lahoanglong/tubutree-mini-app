@@ -23,9 +23,12 @@ function stripObjectString(text: string): string {
  */
 export function variationLabel(name: string | null | undefined, siblingCount = 1, productName?: string): string | null {
   const trimmed = typeof name === 'string' ? stripObjectString(name).trim() : '';
-  if (trimmed && !(productName && fold(trimmed) === fold(productName))) return trimmed;
+  if (trimmed && !(productName && fold(trimmed) === fold(productName.replace(GIFT_LINE_PREFIX, '')))) return trimmed;
   return siblingCount > 1 ? DEFAULT_VARIATION_LABEL : null;
 }
+
+// Máy chủ ghi tên dòng quà vòng quay là tiền tố này + tên món (checkout.service.ts), phân loại thì giữ nguyên.
+const GIFT_LINE_PREFIX = /^Quà tặng sự kiện: /;
 
 const fold = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
 
