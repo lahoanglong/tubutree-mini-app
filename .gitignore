@@ -48,6 +48,7 @@ coverage/
 # Playwright (kết quả chạy local, đổi mỗi lần test — không phải nguồn)
 apps/e2e/playwright-report/
 apps/e2e/test-results/
+apps/e2e/bang-thu-out/
 apps/e2e/*.png
 
 # Môi trường audit cục bộ (dự án con 1, DB tubutree_audit riêng): log, PID, token test, ảnh chụp
