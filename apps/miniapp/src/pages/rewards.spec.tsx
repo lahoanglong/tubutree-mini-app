@@ -203,6 +203,8 @@ describe('/rewards Kho quà (§4.8)', () => {
     expect(screen.getAllByRole('button', { name: 'Xác minh số điện thoại' })).toHaveLength(1);
     fireEvent.click(within(banner).getByRole('button', { name: 'Xác minh số điện thoại' }));
     await waitFor(() => expect(mocks.ensurePhone).toHaveBeenCalledTimes(1));
+    // Tài khoản đã có số mà chưa xác minh: không xin lại thì store trả ngay số cũ và nút bấm không làm gì.
+    expect(mocks.ensurePhone).toHaveBeenCalledWith({ reverify: true });
   });
   it('xác nhận: điểm còn lại sau đổi; quà nhận ở kho kèm địa chỉ, giờ mở, hạn nhận 60 ngày', async () => {
     renderPage();

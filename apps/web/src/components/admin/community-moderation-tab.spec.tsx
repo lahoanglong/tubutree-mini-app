@@ -420,6 +420,12 @@ describe('CommunityModerationTab: báo cáo vi phạm (R-75)', () => {
     expect(r.container.textContent).not.toContain('50 báo cáo đang mở');
   });
 
+  it('danh sách chưa bị cắt: dòng đếm theo danh sách, không theo số hộp việc còn đệm', async () => {
+    const { r } = setup({ '/admin/ops/inbox': { body: { generatedAt: '2026-10-28T03:00:00.000Z', items: [{ key: 'communityReports', count: 9 }] } } }, { initialView: 'reports', isAdmin: true });
+    await flush();
+    expect(r.container.textContent).toContain('3 báo cáo đang mở');
+  });
+
   it('chip ghi số báo cáo đang mở; danh sách hiện loại, người đăng, trích nội dung và lý do báo cáo; nội dung đã xoá hẳn vẫn đóng được', async () => {
     const { r } = setup({}, { initialView: 'reports', isAdmin: true });
     await flush();

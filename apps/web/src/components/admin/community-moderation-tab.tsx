@@ -4,7 +4,7 @@ import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { addComment } from '@tubutree/app-core/api/feed';
-import { communityViewsFor, reportsTabCount, type CommunityView } from '@tubutree/app-core/community-moderation-views';
+import { communityViewsFor, reportsTabCount, REPORTS_LIST_CAP, type CommunityView } from '@tubutree/app-core/community-moderation-views';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import {
   approveCommunityPost,
@@ -306,7 +306,7 @@ function ReportsList({ isAdmin, total }: { isAdmin: boolean; total: number | str
       {q.isError && <LoadError onRetry={() => void q.refetch({ cancelRefetch: false })} retrying={q.isFetching}>Không tải được danh sách báo cáo vi phạm.</LoadError>}
       {q.data && (
         <>
-          <p className="text-xs text-stone-500">{q.data.length === 0 ? 'Chưa có báo cáo vi phạm nào đang mở.' : `${total ?? q.data.length} báo cáo đang mở · cũ nhất trước`}</p>
+          <p className="text-xs text-stone-500">{q.data.length === 0 ? 'Chưa có báo cáo vi phạm nào đang mở.' : `${q.data.length >= REPORTS_LIST_CAP ? (total ?? q.data.length) : q.data.length} báo cáo đang mở · cũ nhất trước`}</p>
           <ul className="space-y-2">
             {q.data.map((r) => (
               <ReportRow key={r.id} report={r} canRemoveComment={isAdmin} />

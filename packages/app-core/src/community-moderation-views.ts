@@ -23,7 +23,7 @@ export function communityViewsFor({ platform, isAdmin }: { platform: 'web' | 'mi
 }
 
 /** API danh sách báo cáo chỉ trả tối đa 50 dòng. */
-const REPORTS_LIST_CAP = 50;
+export const REPORTS_LIST_CAP = 50;
 
 /**
  * Số hiện cạnh tab Báo cáo: số thật từ hộp việc (khoá communityReports) nếu có; chưa có thì lấy độ dài danh sách đã tải,

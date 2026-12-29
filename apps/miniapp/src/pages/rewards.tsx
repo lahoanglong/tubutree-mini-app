@@ -380,7 +380,7 @@ function RewardsBody() {
     if (verifyingPhone) return;
     setVerifyingPhone(true);
     try {
-      const phone = await ensurePhoneOrThrow();
+      const phone = await ensurePhoneOrThrow({ reverify: true });
       if (phone) {
         await Promise.all([
           qc.invalidateQueries({ queryKey: WASTE_QUERY_KEYS.rewards }),
