@@ -27,7 +27,7 @@ import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
 import { clearGuestDraft } from './guest-checkout/draft';
 import { forgetRecipient, readSavedRecipient } from './guest-checkout/saved-recipient';
-import { recallGuestSelection } from './checkout-selection';
+import { clearCheckoutSelection, recallGuestSelection } from './checkout-selection';
 import { peekReturnTo, rememberReturnTo } from './return-to';
 import { saveZaloAttempt, settleZaloAttempts, takeZaloAttempt, type ZaloAttempt } from './zalo-oauth-attempt';
 import { createZaloOAuthRequest, ZALO_APP_ID, type ZaloOAuthRequest } from './zalo-oauth-request';
@@ -364,6 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearSavedInvoices();
     clearRecentCustomers();
     forgetRecipient();
+    clearCheckoutSelection();
     clearGuestDraft();
     clearFlowerDraft();
     clearWizardStorage();

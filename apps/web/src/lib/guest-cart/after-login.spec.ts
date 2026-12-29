@@ -267,6 +267,45 @@ describe('runGuestMerge', () => {
     expect(JSON.parse(sessionStorage.getItem('tubu_checkout_selection') ?? 'null')).toEqual({ itemIds: [] });
   });
 
+  const accountPick = () => JSON.parse(sessionStorage.getItem('tubu_checkout_selection') ?? 'null') as unknown;
+  const oldAccountPick = () => sessionStorage.setItem('tubu_checkout_selection', JSON.stringify({ itemIds: ['ci-cu'] }));
+
+  it('khách chọn cả giỏ rồi mới đăng nhập: bỏ lựa chọn còn sót của tài khoản, thanh toán tính cả giỏ', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    oldAccountPick();
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: null }));
+    await runGuestMerge(clientWith(null));
+    expect(accountPick()).toBeNull();
+  });
+
+  it('khách chọn một phần mà không đọc được giỏ sau khi gộp: không quay về lựa chọn còn sót', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    oldAccountPick();
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: ['v1'] }));
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockRejectedValue(new NetworkError());
+    await runGuestMerge(clientWith(null));
+    expect(accountPick()).toBeNull();
+  });
+
+  it('khách chưa chọn gì lúc chưa đăng nhập: giữ lựa chọn của tài khoản', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    oldAccountPick();
+    await runGuestMerge(clientWith(null));
+    expect(accountPick()).toEqual({ itemIds: ['ci-cu'] });
+  });
+
+  it('khách chọn món ở giỏ tài khoản trong lúc đang gộp: giữ lựa chọn đó', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
+    sessionStorage.setItem('tubu_guest_checkout_selection', JSON.stringify({ itemIds: null }));
+    const stock = deferred<Record<string, number>>();
+    m.getProductStock.mockReturnValue(stock.promise);
+    const done = runGuestMerge(clientWith(null));
+    sessionStorage.setItem('tubu_checkout_selection', JSON.stringify({ itemIds: ['ci-moi'] }));
+    stock.resolve({ v1: 5 });
+    await done;
+    expect(accountPick()).toEqual({ itemIds: ['ci-moi'] });
+  });
+
   it('không có gì để gộp: null, không tải lại giỏ, không lời báo', async () => {
     const qc = clientWith(null);
     const invalidate = vi.spyOn(qc, 'invalidateQueries');

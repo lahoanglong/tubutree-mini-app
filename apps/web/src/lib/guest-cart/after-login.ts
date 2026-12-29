@@ -2,7 +2,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { addToCart, getCart, getProductStock } from '../shop-client';
-import { clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
+import { clearCheckoutSelection, clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
 import { rememberReturnTo, takeReturnTo } from '../return-to';
 import { settleWithin } from '../settle-within';
 import { guestCartFlagNow } from './flag';
@@ -75,6 +75,8 @@ export async function carrySelectionFromOtherTab(): Promise<void> {
 
 /** Gộp giỏ khách vào giỏ tài khoản (phiên đã đăng nhập), ghi lời báo cho trang giỏ và tải lại giỏ. Dùng chung cho callback và trang giỏ. */
 export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null> {
+  // Khách đã chọn lại lúc chưa đăng nhập thì lựa chọn cũ của tài khoản hết nghĩa. Xoá trước khi gộp: xoá sau thì mất món khách vừa chọn ở trang giỏ trong lúc chờ.
+  if (recallGuestSelection() !== undefined) clearCheckoutSelection();
   return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then(async (r) => {
     if (r) {
       saveNote(r, Date.now());
