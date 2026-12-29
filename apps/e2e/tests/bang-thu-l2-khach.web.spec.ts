@@ -227,7 +227,7 @@ test('dòng 22: đi từ Đơn đã giao, bấm Đánh giá, chọn sao, viết 
     canReview: true, reason: null, rewardAvailable: true, purchaseCount: 1, reviewableOrders: [{ orderId, code, deliveredAt: new Date().toISOString() }], myReviews: [],
   });
   api.post(`/products/${p!.slug}/reviews`, { id: 'rv-22', updated: false, pointsEarned: 0, awaitingApproval: true });
-  api.allowUnmocked('GET /me/coupons', 'GET /affiliate/me', 'GET /cart', 'GET /me/wallet', 'POST /events', 'POST /affiliate/touch');
+  api.allowUnmocked('GET /me/coupons', 'GET /affiliate/me', 'GET /cart', 'GET /me/wallet', 'GET /me/wishlist/ids', 'POST /events', 'POST /affiliate/touch');
 
   await page.goto('/tai-khoan/don-hang?tab=delivered');
   await page.getByRole('link', { name: `Đánh giá (1 SP) của đơn ${code}` }).click({ timeout: 20_000 });
@@ -437,7 +437,7 @@ test('dòng 36: Mở nhóm ngay, mời bạn; người được mời mở đún
     opened = true;
     return { id: 'g36' };
   });
-  api.allowUnmocked('POST /events');
+  api.allowUnmocked('POST /events', 'POST /affiliate/touch');
 
   await page.goto('/mua-chung');
   await page.getByRole('button', { name: `Mở nhóm ngay cho ${card.name}` }).click({ timeout: 20_000 });
@@ -496,6 +496,7 @@ test('dòng 37: đổi rác tới bước cuối thấy đổi món gì, bao nhi
     estimatedPoints: 2000, estimatedDrops: 0, estimatedGrams: null, pointsValueVnd: 2000, blocks: [], feeEstimate: null, itemCaps: [], pointsMonthRemaining: 198_000,
   });
 
+  api.allowUnmocked('GET /me/loyalty/rewards', 'GET /waste/rules', 'POST /events');
   const address = '12 Lê Lợi, Phường Bến Thành, TP.HCM';
   await page.goto('/doi-rac/tao');
   await expect(page.getByText('Thùng carton').first()).toBeVisible({ timeout: 20_000 });

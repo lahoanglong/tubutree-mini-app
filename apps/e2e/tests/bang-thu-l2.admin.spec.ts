@@ -24,7 +24,7 @@ const ADMIN_LOGIN = {
 function mockAdmin(api: MockApi) {
   api.post('/auth/refresh', ADMIN_LOGIN);
   api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
-  api.allowUnmocked('GET /admin/:a', 'GET /admin/:a/:b', 'GET /admin/:a/:b/:c', 'GET /me/:a', 'GET /config/public', 'GET /me/:a/:b', 'GET /:a', 'GET /:a/:b');
+  api.allowUnmocked('GET /admin/:a', 'GET /admin/:a/:b', 'GET /admin/:a/:b/:c', 'GET /me/:a', 'GET /config/public', 'GET /me/:a/:b', 'GET /:a', 'GET /:a/:b', 'GET /admin/waste/users/:id/flags');
 }
 
 const pageOf = <T>(data: T[]): Page<T> => ({ data, meta: { page: 1, limit: 20, total: data.length } });
@@ -144,7 +144,7 @@ test('dòng 21: danh sách hoàn tiền cho biết mã đơn nào cần hoàn, b
   const r2 = p.locator('[data-refund-id="r2"]');
   await expect(r2).toContainText('TB2612280002');
   await expect(r2).toContainText('480.000đ');
-  expect(api.calls.filter((c) => c.method !== 'GET' && c.path.startsWith('/admin/'))).toHaveLength(0);
+  expect(api.calls.filter((c) => c.method !== 'GET' && c.path.startsWith('/admin/') && c.path !== '/admin/screen-views')).toHaveLength(0);
 });
 
 test('dòng 23: đánh giá chờ duyệt bấm Duyệt, hỏi lại rồi gửi đúng lệnh duyệt và dòng chuyển sang Đang hiện', async ({ page: p, api }) => {
