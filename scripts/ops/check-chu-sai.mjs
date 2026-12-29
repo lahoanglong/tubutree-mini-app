@@ -18,12 +18,12 @@ const OLD_PROVINCES = [
 ];
 
 export const RULES = [
-  { id: 'hu-thuy-tinh', re: /(?<!\p{L})hủ (?:thuỷ|thủy) tinh/iu, say: 'viết "Hũ thủy tinh"' },
-  { id: 'vi-trung', re: /(?<!\p{L})vĩ \d+ (?:quả|trứng)/iu, say: 'viết "vỉ 10 quả"' },
+  { id: 'hu-thuy-tinh', re: /(?<!\p{L})hủ\s+(?:thuỷ|thủy)\s+tinh/iu, say: 'viết "Hũ thủy tinh"' },
+  { id: 'vi-trung', re: /(?<!\p{L})vĩ\s+\d+\s+(?:quả|trứng)/iu, say: 'viết "vỉ 10 quả"' },
   {
     id: 'tinh-cu',
     // Chỉ ô tên tỉnh. Câu chuyện vùng đất, chỉ dẫn địa lý và khu giao theo địa giới cũ được nhắc tên cũ; ô `formerProvince` là chỗ đúng để ghi tên cũ.
-    re: new RegExp(`(?<![\\p{L}_])province["']?\\s*[:=]\\s*["'\`](?:Tỉnh )?(?:${OLD_PROVINCES.join('|')})["'\`]`, 'u'),
+    re: new RegExp(`(?<![\\p{L}_])province["']?\\s*[:=]\\s*["'\`](?:[Tt]ỉnh\\s+)?(?:${OLD_PROVINCES.join('|')})\\s*["'\`(,]`, 'u'),
     say: 'ghi tên tỉnh mới, tên cũ để ở formerProvince',
   },
 ];
@@ -37,10 +37,15 @@ export const ALLOW = [
   { file: /^scripts\/ops\/check-chu-sai\.mjs$/, why: 'chính tệp này' },
 ];
 
-/** Chỗ còn sai, bản sửa nằm ở nơi khác. Sửa xong thì cổng đỏ tới khi gỡ dòng tương ứng. `count`: số chỗ sai đang được tha. */
+/** Chỗ còn sai, bản sửa nằm ở nơi khác. Sửa xong thì cổng đỏ tới khi gỡ dòng tương ứng. `texts`: chữ của từng dòng đang được tha. */
 export const CHO_SUA = [
-  { file: 'packages/app-core/src/brand-origins.ts', rule: 'tinh-cu', count: 3, branch: 'fix/tubu-chu-tu-nguoi-thu-29-12' },
-  { file: 'apps/api/prisma/reference-data/game-mini/products-snapshot.json', rule: 'hu-thuy-tinh', count: 2, branch: 'chưa có nhánh sửa: tên gốc nằm trên Pancake' },
+  { file: 'packages/app-core/src/brand-origins.ts', rule: 'tinh-cu', texts: ["'Quảng Nam'", "'Bến Tre'", "'Trà Vinh'"], branch: 'fix/tubu-chu-tu-nguoi-thu-29-12' },
+  {
+    file: 'apps/api/prisma/reference-data/game-mini/products-snapshot.json',
+    rule: 'hu-thuy-tinh',
+    texts: ['"[CHO BÉ] Đường hoa dừa Sokfarm', '"Đường hoa dừa Sokfarm'],
+    branch: 'chưa có nhánh sửa: tên gốc nằm trên Pancake',
+  },
 ];
 
 /** `files`: `[{ path, text }]`. Trả `[{ path, line, rule, say, text }]`. */
@@ -56,14 +61,18 @@ export function findBadWords(files) {
   return out;
 }
 
-/** Tách vi phạm thành `bad` (chặn) và `stale` (dòng CHO_SUA không còn đúng số). */
+/** Tách vi phạm thành `bad` (chặn) và `stale` (chữ trong CHO_SUA đã được sửa). Mỗi chữ chỉ tha một dòng. */
 export function settle(found, waiting = CHO_SUA) {
-  const of = (w) => found.filter((v) => v.path === w.file && v.rule === w.rule);
-  const excused = new Set(waiting.filter((w) => of(w).length <= w.count).flatMap(of));
-  return {
-    bad: found.filter((v) => !excused.has(v)),
-    stale: waiting.filter((w) => of(w).length < w.count).map((w) => ({ ...w, left: of(w).length })),
-  };
+  const excused = new Set();
+  const stale = [];
+  for (const w of waiting) {
+    for (const text of w.texts) {
+      const hit = found.find((v) => !excused.has(v) && v.path === w.file && v.rule === w.rule && v.text.includes(text));
+      if (hit) excused.add(hit);
+      else stale.push({ file: w.file, rule: w.rule, text, branch: w.branch });
+    }
+  }
+  return { bad: found.filter((v) => !excused.has(v)), stale };
 }
 
 function main() {
@@ -79,7 +88,7 @@ function main() {
   const waiting = i >= 0 || argv.includes('--khong-cho') ? [] : CHO_SUA;
   const { bad, stale } = settle(findBadWords(files), waiting);
   for (const v of bad) console.error(`${v.path}:${v.line}: [${v.rule}] ${v.say}: ${v.text}`);
-  for (const w of stale) console.error(`${w.file}: [${w.rule}] còn ${w.left}/${w.count} chỗ sai (${w.branch}). Sửa hoặc gỡ dòng này trong CHO_SUA.`);
+  for (const w of stale) console.error(`${w.file}: [${w.rule}] ${w.text} đã được sửa (${w.branch}): gỡ chữ này trong CHO_SUA.`);
   if (bad.length + stale.length > 0) process.exit(1);
   console.log(`OK: không có chữ sai mới (${files.length} tệp đã quét, ${waiting.length} tệp đang chờ bản sửa).`);
 }
