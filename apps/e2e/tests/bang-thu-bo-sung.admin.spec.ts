@@ -89,10 +89,14 @@ test('dòng 23: duyệt xong khách thấy đánh giá ở trang sản phẩm, �
   const khachThay = async (co: boolean) => {
     const loaded = api.waitForCall('GET', `/products/${slug}/reviews`);
     await p.goto(`/san-pham/${slug}`);
-    await p.locator('#danh-gia').scrollIntoViewIfNeeded({ timeout: 30_000 });
     await loaded;
-    if (co) await expect(p.locator('#danh-gia').getByText(comment).first()).toBeVisible({ timeout: 20_000 });
-    else await expect(p.locator('main').getByText(comment)).toHaveCount(0);
+    // Khung chờ dựng sẵn cũng mang id danh-gia rồi bị khối thật thay: phải thấy nội dung thật trước khi cuộn.
+    const block = p.locator('#danh-gia');
+    const real = co ? block.getByText(comment).first() : block.getByTestId('pdp-reviews-empty');
+    await expect(real).toBeVisible({ timeout: 20_000 });
+    await real.scrollIntoViewIfNeeded();
+    await expect(real).toBeInViewport();
+    if (!co) await expect(p.locator('main').getByText(comment)).toHaveCount(0);
   };
   const card = p.getByRole('article').filter({ hasText: comment });
 

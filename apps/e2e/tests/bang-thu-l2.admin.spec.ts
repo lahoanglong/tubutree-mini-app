@@ -248,7 +248,7 @@ test('dòng 46: tìm tài khoản ở Người dùng, mở hồ sơ thấy đơn
   await expect(drawer).toContainText('+120');
 });
 
-test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đang bán, ảnh và tồn từng phân loại', async ({ page: p, api }) => {
+test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đang bán, ảnh và tồn từng phân loại', async ({ page: p, api }, testInfo) => {
   const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const name = 'Nước rửa chén Tubu';
   const hit = { id: 'p1', name, thumbnail: null, brand: 'Tubu', pancakeId: 'pk1', isActive: true, categoryIds: [] };
@@ -273,6 +273,13 @@ test('dòng 47: tìm một món ở Sản phẩm, mở ra thấy tên, giá đan
   await expect(drawer).toContainText('99.000đ');
   await expect(drawer).toContainText('Tên và giá lấy từ Pancake');
   await expect(drawer.getByRole('img', { name: 'Ảnh 1' })).toHaveAttribute('src', image);
-  await expect(drawer.getByTestId('product-web-stock').getByRole('listitem')).toHaveText(['Chai 500ml · SKU NRC5001.250', 'Can 10L · SKU NRC10L (đang tắt)0']);
+  const stock = drawer.getByTestId('product-web-stock');
+  await expect(stock.getByRole('listitem')).toHaveText(['Chai 500ml · SKU NRC5001.250', 'Can 10L · SKU NRC10L (đang tắt)0']);
+  for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+    await p.setViewportSize({ width, height });
+    await stock.scrollIntoViewIfNeeded();
+    await expect(stock).toBeInViewport({ ratio: 1 });
+    await testInfo.attach(`man-ton-kho-quan-tri-${width}.png`, { body: await p.screenshot(), contentType: 'image/png' });
+  }
   expect(api.callsTo('PATCH', '/admin/catalog-products/:id')).toHaveLength(0);
 });

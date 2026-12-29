@@ -36,6 +36,10 @@ export default class BangThuReporter {
           images.push(name);
         }
       }
+      // Ảnh màn hình ca tự đính (man-*.png) giữ nguyên tên để người xem tìm được, không tính là ảnh của ca hỏng.
+      for (const a of result.attachments) {
+        if (/^man-[\w-]+\.png$/.test(a.name) && a.body) fs.writeFileSync(path.join(this.dir, a.name), a.body);
+      }
       return { key, project, status, images };
     });
     fs.writeFileSync(path.join(this.dir, `ket-qua-${shard}.json`), JSON.stringify(out));
