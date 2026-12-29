@@ -242,6 +242,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, string>> = {
   reclaim_note: 'câu báo nhận lại thưởng khi doanh số lên lại (chỉ có khi tháng bị thu là tháng hiện tại)',
   reason: 'lý do',
   ref: 'mã tham chiếu',
+  reason_note: 'câu nêu lý do khách chọn (rỗng khi không có)',
   refund_note: 'câu báo hoàn tiền',
   tax_note: 'câu báo thuế TNCN đã khấu trừ (rỗng nếu không có)',
   tax: 'số thuế TNCN đã khấu trừ',

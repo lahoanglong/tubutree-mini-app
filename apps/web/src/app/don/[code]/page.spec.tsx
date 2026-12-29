@@ -354,6 +354,19 @@ describe('/don/[code] khách chưa đăng nhập tự huỷ đơn', () => {
     expect(r.container.querySelector('[data-testid="guest-cancel-done"]')!.textContent).toContain('Đã huỷ đơn');
   });
 
+  it('đơn tách: hộp huỷ nói rõ chỉ huỷ đơn này khi còn đơn khác cùng lần đặt; các đơn kia đã huỷ thì không nói', async () => {
+    const noteWith = async (status: string) => {
+      m.track.mockResolvedValue({ ...CANCELLABLE, siblings: [{ code: 'TB778', status, total: 90_000 }] });
+      const r = await mount();
+      click(cta(r));
+      const note = sheet()!.textContent;
+      r.unmount();
+      return note;
+    };
+    expect(await noteWith('CONFIRMED')).toContain('Chỉ huỷ đơn TB777. Các đơn khác cùng lần đặt vẫn giao.');
+    expect(await noteWith('CANCELLED')).not.toContain('Chỉ huỷ đơn');
+  });
+
   it('thiếu SĐT hay thiếu lý do: báo tại ô, không gọi máy chủ', async () => {
     m.track.mockResolvedValue(CANCELLABLE);
     const r = await mount();
@@ -376,7 +389,7 @@ describe('/don/[code] khách chưa đăng nhập tự huỷ đơn', () => {
   });
 
   it('kho vừa đóng gói (400): tải lại đơn, nút mất mà lời của máy chủ vẫn còn', async () => {
-    m.track.mockResolvedValueOnce(CANCELLABLE).mockResolvedValue({ ...ORDER, status: 'PACKING' });
+    m.track.mockResolvedValueOnce(CANCELLABLE).mockResolvedValue({ ...ORDER, status: 'PACKED' });
     m.cancel.mockRejectedValue(new ApiError('Đơn đã đóng gói hoặc đang giao nên bạn chưa tự huỷ được.', 400));
     const r = await mount();
     click(cta(r));

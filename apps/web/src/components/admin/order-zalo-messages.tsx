@@ -62,7 +62,7 @@ export function OrderZaloMessages({ order }: { order: AdminOrder }) {
               </button>
             </p>
           )}
-          {q.data?.messages.length === 0 && <p className="text-xs text-stone-500">Đơn này chưa có tin Zalo nào.</p>}
+          {q.data?.messages.length === 0 && <p className="text-xs text-stone-500">Đơn này chưa có tin Zalo thường nào. Tin ZNS không hiện ở đây.</p>}
           {!!q.data?.messages.length && (
             <ul className="space-y-2">
               {q.data.messages.map((m) => {
