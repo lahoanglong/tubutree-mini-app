@@ -12,6 +12,8 @@ jest.mock('axios', () => ({ __esModule: true, default: { get: jest.fn(), post: j
 jest.mock('../mss/mss-order-mirror.touch', () => ({ touchOrderMirror: jest.fn() }));
 const mockPancake = jest.fn();
 jest.mock('../pancake/pancake-queue', () => ({ enqueuePancakePush: (...a: unknown[]) => mockPancake(...a) }));
+const mockStaffNotice = jest.fn();
+jest.mock('../../orders/staff-order-notify', () => ({ notifyStaffNewOrder: (...a: unknown[]) => mockStaffNotice(...a) }));
 const axiosGet = (axios as unknown as { get: jest.Mock }).get;
 
 const KEY = 'test-private-key';
@@ -138,6 +140,7 @@ beforeEach(() => {
   }
   axiosGet.mockReset();
   mockPancake.mockReset().mockResolvedValue(undefined);
+  mockStaffNotice.mockReset().mockResolvedValue('SENT');
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -192,6 +195,22 @@ describe('ZaloCodService.handleNotify', () => {
     expect(history).toHaveLength(1);
     expect(mockPancake).toHaveBeenCalledTimes(1);
     expect(notifications.notifyWithRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('khách xác nhận COD: báo nhân viên đơn mới đúng một lần mỗi đơn của giỏ, chưa xác nhận thì chưa báo', async () => {
+    const { cod } = setup({
+      orders: [order({ checkoutGroup: 'g1' }), order({ id: 'o2', code: 'TB2', checkoutGroup: 'g1', total: 100000, fulfiller: 'MERCHANT' })],
+      attempts: [attemptRow({ amount: 350000 })],
+    });
+    axiosGet.mockRejectedValueOnce(new Error('timeout'));
+    await cod.handleNotify(notify());
+    await cod.idle();
+    expect(mockStaffNotice).not.toHaveBeenCalled();
+    zaloSays({ 'ZMP-1': { returnCode: 0, extradata: extradata('zc_TB1_a'), amount: 350000 } });
+    await cod.resolvePending(new Date(Date.now() + 3_600_000));
+    await cod.handleNotify(notify());
+    await cod.idle();
+    expect(mockStaffNotice.mock.calls.map((c) => c[1])).toEqual(['o1', 'o2']);
   });
 
   it('notify gửi lại: vẫn returnCode 1, chỉ xử lý một lần', async () => {
