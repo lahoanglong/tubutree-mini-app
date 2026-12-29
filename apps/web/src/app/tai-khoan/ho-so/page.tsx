@@ -404,7 +404,7 @@ export default function EditProfilePage() {
       )}
 
       {phoneLinkOpen ? null : phoneText ? (
-        <dl className="rounded-control bg-[var(--color-bg-canvas)] px-3 py-2 text-sm max-md:hidden">
+        <dl className="rounded-control border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-subtle)] px-3 py-2 text-sm max-md:hidden">
           <dt className="text-xs text-[color:var(--color-text-secondary)]">Số điện thoại</dt>
           <dd className="font-medium tabular-nums text-[color:var(--color-text-primary)]">{phoneText}</dd>
         </dl>

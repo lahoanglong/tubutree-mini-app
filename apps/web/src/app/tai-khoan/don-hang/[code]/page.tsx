@@ -395,7 +395,7 @@ export default function OrderDetailPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   {/* Điện thoại: một dòng gọn "tên · phân loại ×SL" như Mini App. */}
-                  <div data-testid="mini-line" className="text-sm text-[color:var(--color-text-primary)] md:hidden">
+                  <div data-testid="mini-line" className="text-sm text-[color:var(--color-text-primary)] [text-wrap:pretty] md:hidden">
                     {joinVariationLine(it.productName, lineVariation)}{' '}
                     <span className="text-xs tabular-nums text-[color:var(--color-text-tertiary)]">×{it.quantity}</span>
                   </div>
