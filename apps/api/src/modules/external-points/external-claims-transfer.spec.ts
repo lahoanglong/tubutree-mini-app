@@ -26,6 +26,7 @@ function build(claim: Record<string, unknown>, attempt: Record<string, unknown> 
   const db = {
     userAdminEvent: { create: userEventCreate },
     $queryRaw: jest.fn(async () => []),
+    $executeRaw: jest.fn(async () => 1),
     user: {
       findUnique: jest.fn(async (a: { where: { id: string } }) => ({ id: a.where.id, mergedIntoId: null, phone: null })),
       findFirst: jest.fn(async () => null as unknown),
@@ -36,6 +37,7 @@ function build(claim: Record<string, unknown>, attempt: Record<string, unknown> 
       findUnique: jest.fn(async () => ({ userId: claim.userId, externalOrderId: claim.externalOrderId, kind: 'SCAN' })),
       findUniqueOrThrow: jest.fn(async () => ({ ...claim, externalOrder: { pancakeOrderId: 'P1', trackingCode: 'SPXVN0123456789' } })),
       update: claimUpdate,
+      aggregate: jest.fn(async () => ({ _sum: { points: 0 } })),
     },
   };
   const prisma = { ...db, $transaction: jest.fn(async (fn: (t: typeof db) => unknown) => fn(db)) };
@@ -118,6 +120,36 @@ describe('R52: ExternalClaimsAdminService.transfer (chuyển điểm sang ngư�
     expect(b.eventCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'TRANSFER', fromState: 'CREDITED', toState: 'CREDITED' }) });
     expect(b.notifications.notify).toHaveBeenCalledWith('u-old', 'EXTERNAL_POINTS_VOIDED', expect.anything(), expect.anything());
     expect(b.notifications.notify).toHaveBeenCalledWith('u-new', 'EXTERNAL_POINTS_CREDITED', expect.anything(), expect.anything());
+  });
+  it('người nhận còn 500 điểm trong trần tháng: cộng, ghi claim, nhật ký và báo đúng 500', async () => {
+    const b = build(claim({ state: 'CREDITED' }), contest());
+    b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 199_500 } });
+    reverseCreditedClaimTx.mockResolvedValue({ claimId: 'c1', reversedPoints: 2_000 });
+    applyPointsDelta.mockResolvedValue({ applied: true, entryId: 'pt9' });
+    const res = await b.svc.transfer('c1', 'a1', ADMIN, NOW);
+    expect(res.lossPoints).toBeUndefined();
+    expect(res.message).toContain('Đã chuyển 500 điểm');
+    expect(applyPointsDelta).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: 'u-new', delta: 500 }));
+    expect(b.claimUpdate).toHaveBeenCalledWith({ where: { id: 'c1' }, data: expect.objectContaining({ state: 'CREDITED', points: 500 }) });
+    expect(b.eventCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'TRANSFER', note: expect.stringContaining('Chốt theo trần tháng: 500 thay vì 2000 điểm') }) });
+    expect(b.notifications.notify).toHaveBeenCalledWith('u-new', 'EXTERNAL_POINTS_CREDITED', expect.objectContaining({ points: '500' }), expect.anything());
+  });
+  it('người nhận đã hết trần tháng: 409 MONTHLY_CAP, không thu hồi, không cộng', async () => {
+    const b = build(claim({ state: 'CREDITED' }), contest());
+    b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 200_000 } });
+    const e = await errOf(b.svc.transfer('c1', 'a1', ADMIN, NOW));
+    expect(e?.getStatus()).toBe(409);
+    expect(e?.getResponse()).toMatchObject({ code: 'MONTHLY_CAP' });
+    expect(reverseCreditedClaimTx).not.toHaveBeenCalled();
+    expect(applyPointsDelta).not.toHaveBeenCalled();
+  });
+  it('người giữ và người nhận đã gộp thành một tài khoản: điểm đã cộng không bị cắt', async () => {
+    const b = build(claim({ state: 'CREDITED', userId: 'u-new' }), contest());
+    b.db.externalPointsClaim.aggregate.mockResolvedValue({ _sum: { points: 200_000 } });
+    reverseCreditedClaimTx.mockResolvedValue({ claimId: 'c1', reversedPoints: 2_000 });
+    applyPointsDelta.mockResolvedValue({ applied: true, entryId: 'pt9' });
+    await b.svc.transfer('c1', 'a1', ADMIN, NOW);
+    expect(applyPointsDelta).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ delta: 2_000 }));
   });
   it('R61 E2: người trước đã dùng bớt điểm, chưa xác nhận: 409 TRANSFER_LOSS_CONFIRM kèm số thất thoát, không cộng người mới', async () => {
     const b = build(claim({ state: 'CREDITED' }), contest());

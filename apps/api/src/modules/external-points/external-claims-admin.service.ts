@@ -158,6 +158,8 @@ const monthCapFullError = () =>
     message: 'Khách đã đủ điểm tháng này nên duyệt không cộng thêm được. Huỷ yêu cầu để đóng, hoặc duyệt lại nếu một mã khác trong tháng bị huỷ.',
   });
 
+const ownerMovedError = () => new ConflictException('Yêu cầu này vừa chuyển sang tài khoản khác. Tải lại danh sách rồi duyệt lại.');
+
 /** Khách vãng lai mang SĐT trong id giả `guest:<SĐT>`; chỉ trả ra dạng đã che. */
 const phoneOfSubject = (userId: string, memberPhone: string | null | undefined): string | null | undefined =>
   userId.startsWith(GUEST_SUBJECT_PREFIX) ? userId.slice(GUEST_SUBJECT_PREFIX.length) : memberPhone;
@@ -518,7 +520,7 @@ export class ExternalClaimsAdminService {
       const c = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id }, include: { externalOrder: true } });
       if (c.state !== 'REVIEW') throw new ConflictException('Claim không ở trạng thái chờ duyệt.');
       // Claim vừa theo lần gộp sang tài khoản khác: khoá đang giữ là của chủ cũ nên trần tháng đếm không chắc.
-      if (c.kind === 'SCAN' && head.userId && c.userId !== head.userId) throw new ConflictException('Yêu cầu này vừa chuyển sang tài khoản khác. Tải lại danh sách rồi duyệt lại.');
+      if (c.kind === 'SCAN' && head.userId && c.userId !== head.userId) throw ownerMovedError();
       // Liên kết và releaseClaim chỉ đọc orderPhone của claim, không đọc SĐT hiện trên đơn (webhook đầy đủ có thể ghi lại SĐT đơn sau khi
       // retention đã xoá): claim chưa có chủ mà orderPhone đã mất thì không ai liên kết được, cron đưa về REVIEW mỗi lần và duyệt chỉ lặp vô ích.
       if (c.kind === 'PHONE' && !c.userId && !c.orderPhone) {
@@ -800,7 +802,8 @@ export class ExternalClaimsAdminService {
   /**
    * R52 (chủ chốt 12/12): chuyển claim đang tranh chấp sang người nhận đúng (một lượt CONTESTED). Người cũ thành một lượt CONTESTED mới để chuyển
    * ngược được. Claim chưa cộng: đổi người nhận rồi duyệt như nút Duyệt (đủ luật trần tháng, tự duyệt). Claim đã cộng: chỉ ADMIN, thu hồi điểm
-   * người trước (`reverseCreditedClaimTx`, không làm âm số dư) rồi cộng đủ điểm cho người mới; người mới phải có tài khoản. Mọi bước có nhật ký.
+   * người trước (`reverseCreditedClaimTx`, không làm âm số dư) rồi cộng cho người mới, chốt theo phần trần tháng còn lại của họ
+   * (hết trần thì từ chối); người mới phải có tài khoản. Mọi bước có nhật ký.
    * R61 E2: người trước đã dùng bớt điểm (thu hồi < điểm cộng) thì Tubu Tree trả hai lần phần chênh: lần đầu trả 409 TRANSFER_LOSS_CONFIRM kèm
    * số điểm thất thoát (cả giao dịch quay lại), ADMIN bấm xác nhận lần hai (`confirmLoss`) mới chuyển; ghi sự kiện TRANSFER_LOSS ở claim và
    * dấu POINTS_TRANSFER_LOSS ở sổ admin của tài khoản người trước.
@@ -820,14 +823,20 @@ export class ExternalClaimsAdminService {
     await this.forbidSelf(actor.id, head.userId);
     await this.forbidSelfSubject(actor.id, attempt.userId);
     const expiryMonths = await this.config.get<unknown>('loyalty.point_expire_months', 12);
+    const cfg = await loadClaimConfig(this.config);
 
     const out = await this.prisma.$transaction(
       async (tx) => {
+        // Khoá người nhận trước dòng đơn và claim, cùng thứ tự với `approve`: không lượt nào chen vào giữa lúc đếm trần tháng của họ và lúc cộng.
+        const newOwner = guestPhone ? await lockScanPhone(tx, guestPhone, photoMemberForPhone) : await canonicalUserId(tx, attempt.userId);
+        if (!guestPhone && newOwner) {
+          await lockScanMember(tx, newOwner);
+          if ((await canonicalUserId(tx, attempt.userId)) !== newOwner) throw ownerMovedError();
+        }
         if (!(await lockOrderThenClaim(tx, claimId))) throw new NotFoundException('Không tìm thấy claim.');
         await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${claimId} FOR UPDATE`;
         const c = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: claimId }, include: { externalOrder: { select: { pancakeOrderId: true, trackingCode: true } } } });
         if (!['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'].includes(c.state)) throw new ConflictException('Claim không còn ở trạng thái chuyển được.');
-        const newOwner = guestPhone ? await photoMemberForPhone(tx, guestPhone) : await canonicalUserId(tx, attempt.userId);
         const done = await tx.externalClaimAttempt.updateMany({
           where: { id: attemptId, result: CONTESTED_RESULT, resolvedAt: null },
           data: { result: 'CONTEST_TRANSFERRED', resolvedAt: now, resolvedById: actor.id, note: 'Nhân viên chuyển điểm sang người này' },
@@ -846,6 +855,11 @@ export class ExternalClaimsAdminService {
           if (!newOwner) throw new BadRequestException('Người nhận này chưa có tài khoản Tubu Tree (SĐT đã xác minh): nhờ khách đăng nhập bằng SĐT đó rồi chuyển.');
           const prior = await tx.externalClaimEvent.findFirst({ where: { claimId, action: 'TRANSFER', fromState: 'CREDITED' }, select: { id: true } });
           if (prior) throw new ConflictException('Claim này đã chuyển điểm một lần sau khi cộng: dùng "Đảo điểm" rồi xử lý tay.');
+          const phone = (await tx.user.findUnique({ where: { id: newOwner }, select: { phone: true } }))?.phone ?? null;
+          const others = await scanMonthPoints(tx, { owners: memberCapOwners(newOwner, phone), month: c.createdAt, now, excludeId: claimId });
+          // Người giữ và người nhận đã gộp thành một tài khoản thì điểm vẫn của chính họ: điểm đã cộng không bị cắt.
+          const points = settlePoints({ newPoints: c.points, checkedPoints: c.userId === newOwner ? c.points : 0, others, cap: cfg.monthlyPointsCap });
+          if (points <= 0) throw monthCapFullError();
           const rev = await reverseCreditedClaimTx(tx, claimId, { reason: 'Chuyển điểm sang người nhận đúng', actorId: actor.id });
           if (!rev) throw new ConflictException('Claim không còn ở trạng thái đã cộng điểm.');
           const lossPoints = Math.max(0, c.points - rev.reversedPoints);
@@ -860,7 +874,7 @@ export class ExternalClaimsAdminService {
           }
           const res = await applyPointsDelta(tx, {
             userId: newOwner,
-            delta: c.points,
+            delta: points,
             lot: 'MARKETPLACE',
             reason: `MARKETPLACE_ORDER:${c.externalOrder.pancakeOrderId}:chuyen-${attemptId}`,
             refType: 'EXTERNAL_ORDER',
@@ -871,9 +885,11 @@ export class ExternalClaimsAdminService {
           if (!res.applied || !res.entryId) throw new Error(`transfer ${claimId}: đã có dòng sổ chuyển điểm`);
           await tx.externalPointsClaim.update({
             where: { id: claimId },
-            data: { state: 'CREDITED', userId: newOwner, orderPhone: guestPhone ?? null, pointsTxId: res.entryId, creditedAt: now, reviewReason: null, voidReason: null, decidedById: actor.id },
+            data: { state: 'CREDITED', points, userId: newOwner, orderPhone: guestPhone ?? null, pointsTxId: res.entryId, creditedAt: now, reviewReason: null, voidReason: null, decidedById: actor.id },
           });
-          await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: 'CREDITED', toState: 'CREDITED', note: `Chuyển ${c.points} điểm sang người nhận đúng (thu hồi ${rev.reversedPoints} điểm của người trước)` });
+          const moved = `Chuyển ${points} điểm sang người nhận đúng (thu hồi ${rev.reversedPoints} điểm của người trước)`;
+          const note = points < c.points ? `${moved} | Chốt theo trần tháng: ${points} thay vì ${c.points} điểm` : moved;
+          await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: 'CREDITED', toState: 'CREDITED', note });
           if (lossPoints > 0) {
             await recordClaimEvent(tx, {
               ...base,
@@ -893,7 +909,7 @@ export class ExternalClaimsAdminService {
               });
             }
           }
-          return { kind: 'CREDITED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: rev.reversedPoints, loss: lossPoints, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
+          return { kind: 'CREDITED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points, reversed: rev.reversedPoints, loss: lossPoints, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
         }
         const reasons = (c.reviewReason ?? '').split('; ').filter((p) => p && p !== CONTEST_REVIEW_REASON);
         await tx.externalPointsClaim.update({
