@@ -3,6 +3,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { addToCart, getCart, getProductStock } from '../shop-client';
 import { clearGuestSelection, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
+import { cartKey } from '../cart-key';
 import { rememberReturnTo, takeReturnTo } from '../return-to';
 import { settleWithin } from '../settle-within';
 import { guestCartFlagNow } from './flag';
@@ -61,7 +62,7 @@ export function takeGuestMergeNote(now: number = Date.now()): GuestMergeNote | n
  * chưa sang giỏ tài khoản hay không đọc được giỏ thì để nguyên lựa chọn: trang thanh toán tự đối chiếu nó với giỏ. Đọc được mà không còn món nào đã
  * chọn thì ghi mảng rỗng: trang thanh toán mời về giỏ, không tính tiền món khác.
  */
-async function carrySelection(): Promise<void> {
+async function carrySelection(qc: QueryClient): Promise<void> {
   const picked = recallGuestSelection();
   if (!picked) return clearGuestSelection();
   if (picked.length === 0) return rememberCheckoutSelection([]);
@@ -69,6 +70,8 @@ async function carrySelection(): Promise<void> {
   const cart = await getCart().catch(() => null);
   // Trong lúc chờ, khách có thể đã chọn lại ở giỏ tài khoản (lựa chọn cũ bị xoá): không ghi đè.
   if (!cart || JSON.stringify(recallGuestSelection()) !== JSON.stringify(picked)) return;
+  // Giỏ trong bộ đệm có thể được nạp trước khi gộp: trang thanh toán phải mở ra với đúng giỏ vừa đối chiếu.
+  qc.setQueryData(cartKey(), cart);
   rememberCheckoutSelection(cart.items.filter((it) => picked.includes(it.variationId)).map((it) => it.id));
 }
 
@@ -92,10 +95,10 @@ function pickedLinesMerged(picked: readonly string[]): Promise<void> {
  * Tab còn giữ lựa chọn của khách mà việc đăng nhập và gộp giỏ chạy ở tab khác: `runGuestMerge` không chạy ở tab này nên tự chuyển lựa chọn, sau khi tab
  * kia gộp xong các món đã chọn. Quá hạn thì đi tiếp, lựa chọn còn nguyên cho trang thanh toán.
  */
-export async function carrySelectionFromOtherTab(): Promise<void> {
+export async function carrySelectionFromOtherTab(qc: QueryClient): Promise<void> {
   const picked = recallGuestSelection();
   if (!picked || (guestMergeRanHere() && waitingToMerge(picked))) return;
-  await settleWithin(pickedLinesMerged(picked).then(carrySelection), GUEST_MERGE_WAIT_MS);
+  await settleWithin(pickedLinesMerged(picked).then(() => carrySelection(qc)),GUEST_MERGE_WAIT_MS);
 }
 
 /** Gộp giỏ khách vào giỏ tài khoản (phiên đã đăng nhập), ghi lời báo cho trang giỏ và tải lại giỏ. Dùng chung cho callback và trang giỏ. */
@@ -105,7 +108,7 @@ export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null>
       saveNote(r, Date.now());
       // Tải lại giỏ trước: trang thanh toán có thể đã mở (gộp quá hạn) và đang chờ món đã chọn hiện ra.
       void qc.invalidateQueries({ queryKey: ['cart'] });
-      await carrySelection();
+      await carrySelection(qc);
     }
     return r;
   });

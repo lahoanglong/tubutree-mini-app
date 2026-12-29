@@ -56,6 +56,7 @@ import { LoginSkeleton } from './login-skeleton';
 import { ServerLoginConfigProvider, type LoginConfig } from './server-login-config';
 import CallbackPage from './callback/page';
 import GooglePage from './google/page';
+import { LEFT_CLICK_TTL_MS } from './use-left-login';
 
 let mounted: Rendered[] = [];
 const mount = (ui: Parameters<typeof render>[0]) => {
@@ -1373,6 +1374,23 @@ describe('Vòng Zalo bị đứt giữa chừng (-14007, 24/12)', () => {
     await flush(4);
     expect(mocks.replace).toHaveBeenCalledTimes(times);
     expect(sessionStorage.getItem('tubu_return_to')).toBeNull();
+  });
+
+  it.each([
+    ['vừa bấm: ở lại trang đó', 0, 0],
+    ['bấm đã lâu mà trang kia không mở được: đăng nhập xong vẫn đi tiếp', LEFT_CLICK_TTL_MS + 1, 1],
+  ])('trang nhận mã Google, khách bấm sang trang khác, %s', async (_name, waited, times) => {
+    let finish: () => void = () => {};
+    mocks.auth.completeGoogleLogin.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    mocks.search = new URLSearchParams({ code: 'gcode', state: 'gstate' });
+    mount(<GooglePage />);
+    await flush();
+    clickLink('/san-pham');
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + waited);
+    finish();
+    await flush(4);
+    expect(mocks.replace).toHaveBeenCalledTimes(times);
   });
 
   it('không có lượt dở: không báo gì', async () => {

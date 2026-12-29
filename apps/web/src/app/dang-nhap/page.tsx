@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { homeText } from '@/lib/home-text';
@@ -135,6 +135,7 @@ function LoginInner() {
   const miniAppUrl = miniAppLink(returnTo);
   const loginTracked = useRef(false);
 
+  const qc = useQueryClient();
   const leftLogin = useLeftLogin();
   const carrying = useRef(false);
   useEffect(() => {
@@ -146,8 +147,8 @@ function LoginInner() {
     const leaveIfHere = () => {
       if (!leftLogin()) leave();
     };
-    void import('@/lib/guest-cart/after-login').then((m) => m.carrySelectionFromOtherTab()).then(leaveIfHere, leaveIfHere);
-  }, [status, router, returnTo, leftLogin]);
+    void import('@/lib/guest-cart/after-login').then((m) => m.carrySelectionFromOtherTab(qc)).then(leaveIfHere, leaveIfHere);
+  }, [status, router, returnTo, leftLogin, qc]);
 
   const noteUnfinished = useCallback(() => {
     const a = pendingZaloLogin();

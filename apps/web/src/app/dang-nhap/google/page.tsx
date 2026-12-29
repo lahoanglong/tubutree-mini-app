@@ -7,6 +7,7 @@ import { googleErrorMessage, isTransientLoginFailure, webLoginErrorMessage } fro
 import { takeReturnTo } from '@/lib/return-to';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 import { LoginCompletionScreen, loginFailure, type LoginFailure } from '../login-completion';
+import { useLeftLogin } from '../use-left-login';
 
 /** Google chuyển về đây với `?code&state` (hoặc `?error`); state được API đối chiếu với cookie HttpOnly đặt lúc bắt đầu. */
 function GoogleInner() {
@@ -15,6 +16,7 @@ function GoogleInner() {
   const { completeGoogleLogin } = useAuth();
   const [failure, setFailure] = useState<LoginFailure | null>(null);
   const ran = useRef(false);
+  const leftLogin = useLeftLogin();
 
   useEffect(() => {
     if (ran.current) return;
@@ -35,10 +37,10 @@ function GoogleInner() {
       .then(() => {
         const to = takeReturnTo() ?? '/';
         trackPurchase('login_completed', { from: routeTemplate(to) });
-        router.replace(to);
+        if (!leftLogin()) router.replace(to);
       })
       .catch((e) => fail(webLoginErrorMessage(e), e, isTransientLoginFailure(e)));
-  }, [params, completeGoogleLogin, router]);
+  }, [params, completeGoogleLogin, router, leftLogin]);
 
   return <LoginCompletionScreen failure={failure} />;
 }

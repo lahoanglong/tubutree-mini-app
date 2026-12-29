@@ -317,7 +317,9 @@ describe('lựa chọn của khách khi mạng chậm hay có hai tab', () => {
     addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 1 });
     m.getCart.mockResolvedValue({ items: ITEMS });
     let finished = false;
-    const done = carrySelectionFromOtherTab().then(() => {
+    const qc = clientWith(null);
+    qc.setQueryData(['cart', null], { items: [] });
+    const done = carrySelectionFromOtherTab(qc).then(() => {
       finished = true;
     });
     await new Promise((r) => setTimeout(r, 20));
@@ -326,11 +328,12 @@ describe('lựa chọn của khách khi mạng chậm hay có hai tab', () => {
     removeGuestLine('v2');
     await done;
     expect(recallCheckoutSelection()).toEqual(['ci-2']);
+    expect(qc.getQueryData(['cart', null]), 'trang thanh toán mở ra với giỏ mới, không phải giỏ trống đã nạp trước khi gộp').toEqual({ items: ITEMS });
   });
 
   it('tab khác gộp mãi không xong: đi tiếp đúng hạn, lựa chọn còn nguyên', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const done = carrySelectionFromOtherTab();
+    const done = carrySelectionFromOtherTab(clientWith(null));
     await vi.advanceTimersByTimeAsync(GUEST_MERGE_WAIT_MS);
     await done;
     expect(m.getCart).not.toHaveBeenCalled();
@@ -341,7 +344,7 @@ describe('lựa chọn của khách khi mạng chậm hay có hai tab', () => {
     m.addToCart.mockReturnValue(new Promise(() => {}));
     await mergeGuestCartAfterLogin(clientWith({ webGuestCartEnabled: true }), 20);
     const at = Date.now();
-    await carrySelectionFromOtherTab();
+    await carrySelectionFromOtherTab(clientWith(null));
     expect(Date.now() - at).toBeLessThan(1_000);
     expect(recallGuestSelection()).toEqual(['v2']);
   });

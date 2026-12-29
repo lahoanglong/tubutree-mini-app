@@ -336,7 +336,8 @@ export default function CheckoutPage() {
   const trackNudgeShown = useCallback(() => trackRecycleStep('return_nudge_shown', 'PICKUP'), []);
   const trackNudgeApplied = useCallback(() => trackRecycleStep('return_nudge_applied', 'PICKUP'), []);
   const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: phase === 'authenticated' });
-  const giftOnly = cartEmpty && !itemIds && (cartQ.data?.items.length ?? 0) === 0 && !!eventGiftQ.data?.gift;
+  // Còn lựa chọn của khách chưa chuyển xong thì giỏ trống chỉ là tạm: báo giá không kèm dòng nào sẽ bị máy chủ tính cả giỏ.
+  const giftOnly = !guestPick && cartEmpty && !itemIds && (cartQ.data?.items.length ?? 0) === 0 && !!eventGiftQ.data?.gift;
   const quoteQ = useQuery({
     queryKey: ['quote', addressId, ctvSlug, usePoints, itemIdsKey, pickup.fieldsKey],
     queryFn: () => checkoutQuote(addressId!, usePoints ? usablePoints : 0, ctvSlug, itemIds, pickup.fields),
@@ -846,7 +847,7 @@ export default function CheckoutPage() {
   }
 
   // Khách đã chọn một phần giỏ mà các món đó không còn (xoá ở nơi khác) hay chưa chuyển sang giỏ tài khoản xong: không tính tiền phần khác, báo và đưa về giỏ.
-  if (cartEmpty && ((cartQ.data?.items.length ?? 0) > 0 || (guestPick && !giftOnly))) {
+  if (cartEmpty && ((cartQ.data?.items.length ?? 0) > 0 || guestPick)) {
     return (
       <Shell>
         <EmptyState

@@ -109,6 +109,9 @@ test.describe('Giỏ khách, đăng nhập Zalo mở tab mới', () => {
     await expect.poll(dangGiu, { timeout: 15_000 }).toBe(true);
     await page.goto(`/dang-nhap?returnTo=${encodeURIComponent(RETURN_TO)}`);
     await expect.poll(() => api.callsTo('POST', '/auth/refresh').length, { timeout: 15_000 }).toBeGreaterThan(0);
+    // Đủ lâu để tab cũ nhận phiên và tải mã chuyển lựa chọn: nó phải còn đứng chờ, không sang thanh toán khi tab mới chưa gộp xong.
+    await page.waitForTimeout(2_000);
+    expect(new URL(page.url()).pathname, 'tab cũ chờ tab mới gộp xong').toBe('/dang-nhap');
     tha();
     await page.waitForURL('**/thanh-toan?*', { timeout: 20_000 });
     await datVaKiem(page, shop, cu);
