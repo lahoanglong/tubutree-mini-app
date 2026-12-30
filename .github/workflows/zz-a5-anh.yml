@@ -1,0 +1,79 @@
+# Chụp trước/sau các màn đổi trong chuyến; nhánh tạm, không gộp.
+name: Anh truoc sau a5
+on:
+  push:
+    branches: [tmp/a5-anh]
+permissions:
+  contents: read
+jobs:
+  anh:
+    name: anh ${{ matrix.ten }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ten: truoc-390, ref: 2af61b66a461f77c3721bac5974b359793ab4eae, w: 390, project: Web Customer Mobile }
+          - { ten: sau-390, ref: 6b9d8f6e04cb4510c7a6ca412b5afcc9a6f30451, w: 390, project: Web Customer Mobile }
+          - { ten: truoc-1280, ref: 2af61b66a461f77c3721bac5974b359793ab4eae, w: 1280, project: Web Customer }
+          - { ten: sau-1280, ref: 6b9d8f6e04cb4510c7a6ca412b5afcc9a6f30451, w: 1280, project: Web Customer }
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ matrix.ref }}
+    - uses: actions/checkout@v4
+      with:
+        path: _anh
+    - run: |
+        cp _anh/zz/visual-tour.zz-a5.web.spec.ts apps/e2e/tests/
+        sed -i "s/width: 390, height: 844/width: ${{ matrix.w }}, height: 844/" apps/e2e/tests/support/visual.ts
+        rm -rf _anh
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+    - run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
+        pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - name: Web
+      run: |
+        pnpm --filter @tubutree/e2e exec playwright test --project="${{ matrix.project }}" --no-deps --retries=0 \
+          visual-tour.web visual-tour.zz-a5 \
+          --grep 'tham quan (/cart|/checkout|/product/:slug|/profile|/edit-profile|/notifications|/order/:code|/admin)$|a5 '
+      env:
+        VISUAL_DIR: ${{ github.workspace }}/anh
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+        E2E_SCOPE: web
+        E2E_WEB_PROD: '1'
+    - name: Mini App
+      if: ${{ !cancelled() && matrix.w == 390 }}
+      run: |
+        pnpm --filter @tubutree/e2e exec playwright test --project="Zalo Mini App" --no-deps --retries=0 visual-tour.miniapp \
+          --grep 'tham quan (/cart|/checkout|/product/:slug|/notifications|/profile)$'
+      env:
+        VISUAL_DIR: ${{ github.workspace }}/anh
+        E2E_SCOPE: miniapp
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: ${{ matrix.ten }}
+        path: anh/
+        retention-days: 3
