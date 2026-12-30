@@ -152,6 +152,16 @@ describe('Nhắc giỏ không tới khách đang mua (real Postgres)', () => {
     expect(after.updatedAt.getTime()).toBe(c.at.getTime());
   });
 
+  it('mua một phần giỏ để yên 7 giờ: lượt mỗi giờ không nhắc món còn lại', async () => {
+    const c = await idleCart();
+    await prisma.cartItem.create({ data: { cartId: c.cart.id, variationId: vars[1]!.id, quantity: 1 } });
+    await prisma.cart.update({ where: { id: c.cart.id }, data: { couponSource: 'OFF', updatedAt: c.at } });
+    await createOrder(prisma, { userId: c.user.id, createdAt: new Date() });
+    await prisma.$transaction((tx) => cartSvc.removeItems(c.user.id, [c.item.id], tx));
+    await remarketing.sendCartAbandonReminders();
+    expect(mine(c.user.id)).toHaveLength(0);
+  });
+
   it('khách sửa giỏ ngay sau lúc job đọc giỏ: không nhận việc, không gửi tin trong app', async () => {
     const c = await idleCart();
     const real = prisma.cart.findMany.bind(prisma.cart) as (a: unknown) => Promise<unknown>;
