@@ -1657,6 +1657,7 @@ export default function ProductDetailPage() {
               {vi.product.quantity}
             </Text>
             <QuantitySelector
+              capNote
               value={quantity}
               max={qtyPickMax(selected?.stock ?? 0)}
               onChange={(n) => {

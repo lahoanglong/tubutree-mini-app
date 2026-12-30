@@ -101,6 +101,7 @@ import {
   tubuSubtotal,
 } from '@/lib/shipments';
 import { rememberCheckoutSelection } from '@/lib/checkout-selection';
+import { useDeselected } from '@/lib/use-deselected';
 import { markCheckoutEntry, trackPurchase } from '@/lib/analytics';
 import { subtotalBucket, type CartShareLineInput } from '@tubutree/shared-types';
 import { ctvSlugFor, getStorefrontContext } from '@/lib/storefront-context';
@@ -335,7 +336,7 @@ export default function CartPage() {
   // Máy chủ gỡ mã khi giỏ rơi dưới đơn tối thiểu và chỉ báo đúng một lần: nhớ để khách thấy mã nào mất và cần mua thêm bao nhiêu.
   const removedCoupon = useRemovedCoupon(cartQ.data, formatVnd);
   // Chọn món để thanh toán một phần giỏ: nhớ tập ĐÃ BỎ CHỌN nên món mới thêm tự được chọn và món đã xoá tự biến mất.
-  const [deselected, setDeselected] = useState<Set<string>>(() => new Set());
+  const { deselected, setDeselected, setAside, keepUnpicked } = useDeselected(cartQ.data?.items ?? []);
   // Chọn một phần giỏ (còn ít nhất một dòng): hỏi máy chủ giá của đúng phần đó, cùng nhịp debounce với xem trước mã. Chọn cả giỏ
   // dùng thẳng giỏ trong bộ nhớ, không hỏi thêm. Khoá nằm dưới ['cart', gian hàng] nên làm mới giỏ cũng làm mới giá phần chọn.
   // Nút chính đang là "Bỏ món hết hàng và thanh toán": giá là của phần còn lại (`cartPricingLines`), kể cả khi đang chọn cả giỏ (như Mini App).
@@ -461,6 +462,10 @@ export default function CartPage() {
     },
     (v) => v.id,
   );
+  const changeQty = (id: string, q: number) => {
+    keepUnpicked(id, q);
+    lineOp.mutate({ op: 'qty', id, q });
+  };
   // Mọi lệnh dòng đang bay (không chỉ lệnh sau cùng): nút của đúng các dòng đó báo aria-busy, dòng khác vẫn bấm được.
   const inFlightOps = useMutationState({
     filters: { mutationKey: LINE_OP_KEY, status: 'pending' },
@@ -684,6 +689,8 @@ export default function CartPage() {
   // Mỗi nơi giao thành một đơn riêng khi đặt (D4): chia giỏ theo nơi giao để khách thấy trước.
   const groups = groupByFulfiller(allItems);
   const withHeaders = showFulfillerHeaders(groups);
+  // "N kiện giao riêng" đếm theo món đang mua; đầu kiện vẫn chia mọi món trong giỏ.
+  const pickedParcels = groupByFulfiller(pricingLines).length;
   const hasMerchant = groupByFulfiller(selectedItems).some((g) => g.fulfiller.kind === 'MERCHANT');
   // Tiến độ miễn phí giao hàng theo phần ĐANG CHỌN (đúng số sẽ thanh toán); có hàng gian hàng tự giao thì chỉ tính phần Tubu giao và chỉ hiện khi phần đó > 0.
   const freeshipBase = hasMerchant ? tubuSubtotal(buyableSelected) : selectedSubtotal;
@@ -770,7 +777,7 @@ export default function CartPage() {
   const onDropSoldOut = () => {
     // Lệnh ghi giỏ còn bay (vd vừa thêm món bù, Hoàn tác): danh sách dòng trong cache chưa có dòng đó, gửi `keepIds` lúc này là bỏ sót món (như Mini App).
     if (!recovery || cartWritesInFlight(queryClient) > 0 || queryClient.isMutating() > 0) return;
-    setDeselected((prev) => new Set([...prev, ...recovery.soldOutIds]));
+    setAside(recovery.soldOutIds);
     rememberCheckoutSelection(recovery.keepIds);
     markCheckoutEntry('cart_subset');
     router.push('/thanh-toan');
@@ -997,14 +1004,12 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={() =>
-                  lineOp.mutate({
-                    op: 'qty',
-                    id: it.id,
-                    q:
-                      it.quantity > it.stock
-                        ? Math.min(it.quantity - 1, overStockTarget(it.stock))
-                        : it.quantity - 1,
-                  })
+                  changeQty(
+                    it.id,
+                    it.quantity > it.stock
+                      ? Math.min(it.quantity - 1, overStockTarget(it.stock))
+                      : it.quantity - 1,
+                  )
                 }
                 disabled={soldOut || it.quantity <= 1}
                 aria-busy={busy || undefined}
@@ -1027,7 +1032,7 @@ export default function CartPage() {
               </span>
               <button
                 type="button"
-                onClick={() => lineOp.mutate({ op: 'qty', id: it.id, q: it.quantity + 1 })}
+                onClick={() => changeQty(it.id, it.quantity + 1)}
                 disabled={soldOut || atMax}
                 aria-busy={busy || undefined}
                 aria-disabled={busy || undefined}
@@ -1077,7 +1082,7 @@ export default function CartPage() {
                 maxQty={qtyPickMax(it.stock)}
                 isFlash={it.isFlash}
                 compact
-                onSelectQty={(q) => !busy && lineOp.mutate({ op: 'qty', id: it.id, q })}
+                onSelectQty={(q) => !busy && changeQty(it.id, q)}
               />
             </div>
           )}
@@ -1298,12 +1303,12 @@ export default function CartPage() {
                 <CheckMark />
               </span>
               Chọn tất cả
-              {withHeaders && parcelSummary(groups.length) && (
+              {withHeaders && parcelSummary(pickedParcels) && (
                 <span
                   data-testid="parcel-summary"
                   className="ml-auto text-caption font-normal text-[color:var(--color-text-secondary)]"
                 >
-                  {parcelSummary(groups.length)}
+                  {parcelSummary(pickedParcels)}
                 </span>
               )}
             </label>

@@ -740,7 +740,7 @@ export default function AddToCart({
       {!refillActive && (
         <div data-section="pdp-quantity" className={`mt-3 flex items-center gap-3 tubu-pdp-order-6 max-md:justify-between ${phoneBand}`}>
           <span className="text-sm font-semibold text-[color:var(--color-text-primary)] md:hidden">Số lượng</span>
-          <QuantitySelector value={qty} max={maxQty} onChange={setQty} />
+          <QuantitySelector capNote value={qty} max={maxQty} onChange={setQty} />
           {/* Điện thoại: dòng tồn kho nằm ở khối thông tin chính ngay dưới giá như Mini App (`PdpLowStock`), nên ẩn ở đây. */}
           {buyable && selected && (
             <p

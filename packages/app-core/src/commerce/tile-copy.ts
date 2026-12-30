@@ -24,6 +24,7 @@ export const TILE_COPY = {
   'stock.few': 'Chỉ còn {n} sản phẩm',
   'stock.in': 'Còn hàng',
   'stock.plenty': 'Còn hàng — Sẵn sàng giao ngay',
+  'stock.max': 'Tối đa {n} sản phẩm',
   'price.spoken': 'Giá {price}',
   'price.flashSpoken': 'Giá Giờ vàng {price}',
   'price.compareSpoken': ', giá gốc {price}',

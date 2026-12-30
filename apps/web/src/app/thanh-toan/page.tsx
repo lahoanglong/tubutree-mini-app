@@ -70,6 +70,7 @@ import {
   pickPaymentMethod,
 } from '@/lib/checkout-rules';
 import { clearCheckoutSelection, recallCheckoutSelection, recallGuestPick, reconcileSelection, rememberCheckoutSelection } from '@/lib/checkout-selection';
+import { pickedIds, readUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { bankPaymentHref } from '@/lib/order-links';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { invalidateBalances } from '@/lib/balances';
@@ -253,11 +254,18 @@ export default function CheckoutPage() {
     setGuestPick(recallGuestPick() ?? null);
   }
   const cartLoaded = !!cartQ.data;
-  const picked = guestPick ? (cartQ.data?.items ?? []).filter((it) => guestPick.includes(it.variationId)).map((it) => it.id) : selection;
+  // Vào thẳng đây (chưa nhớ lựa chọn nào): món đã bỏ chọn ở giỏ không được tính.
+  const [unpicked] = useState(() => readUnpicked());
+  const picked = guestPick
+    ? (cartQ.data?.items ?? []).filter((it) => guestPick.includes(it.variationId)).map((it) => it.id)
+    : selection === undefined
+      ? pickedIds(cartQ.data?.items ?? [], unpicked)
+      : selection;
   // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
   const itemIds = cartLoaded && cartQ.data!.items.length > 0 ? reconcileSelection(picked, cartQ.data!.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
-  const cartReady = picked == null || cartLoaded;
+  // Còn món bỏ chọn trong bộ nhớ thì phải thấy giỏ rồi mới biết tính dòng nào.
+  const cartReady = cartLoaded || (picked == null && (selection === null || Object.keys(unpicked).length === 0));
   const checkoutItems = itemIds ? (cartQ.data?.items ?? []).filter((it) => itemIds.includes(it.id)) : (cartQ.data?.items ?? []);
   // Giỏ đã tải và không còn món nào (đặt xong rồi Back, mở lại tab cũ): không dựng form 0đ, không gọi báo giá (BE trả 400).
   const cartEmpty = cartLoaded && checkoutItems.length === 0;

@@ -142,6 +142,7 @@ export const wheelTaskCopy = {
   allDone: 'Bạn đã làm hết nhiệm vụ.',
   giftBadge: 'Quà vòng quay',
   dropGift: 'Bỏ quà',
+  giftWithOrder: 'Quà giao cùng đơn hàng',
 };
 
 export const isMapsMission = (code: string): boolean => code.startsWith('FOLLOW_GOOGLEMAPS_');

@@ -64,8 +64,9 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
           badge: wheelTaskCopy.giftBadge,
           qty: fillCopy('giftTrial.qty'),
           action: wheelTaskCopy.dropGift,
-          sub: null,
+          sub: wheelTaskCopy.giftWithOrder,
         }}
+        onOpen={cart && gift.slug ? () => navigate(`/product/${gift.slug}`) : undefined}
         busy={dropping}
         onChange={() => {
           setDropping(true);

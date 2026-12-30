@@ -208,6 +208,7 @@ export function VariationSheet({
           Số lượng
         </Text>
         <QuantitySelector
+          capNote
           value={qty}
           max={qtyPickMax(selected?.stock ?? 0)}
           disabled={!available || busy}

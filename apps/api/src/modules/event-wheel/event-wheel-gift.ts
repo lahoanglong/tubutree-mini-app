@@ -46,6 +46,7 @@ export function publicEventGift(g: EventGiftLine) {
     label: g.label,
     productName: g.productName,
     imageUrl: g.imageUrl,
+    slug: g.productSlug,
     listPrice: g.listPrice,
     expiresAt: g.expiresAt.toISOString(),
     freeshipThresholdVnd: g.freeshipThresholdVnd,

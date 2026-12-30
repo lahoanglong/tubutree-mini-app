@@ -75,6 +75,15 @@ describe('Giỏ Mini App: quà vòng quay khi cờ vòng quay tắt', () => {
     expect(mocks.wheelChunk).not.toHaveBeenCalled();
   });
 
+  it('chạm vào quà mở trang món, ghi rõ giao cùng đơn', async () => {
+    mocks.getCart.mockResolvedValue(cartOf([LINE]));
+    serveGift({ ...GIFT, slug: 'ly-tre' });
+    renderPage();
+    fireEvent.click(await screen.findByText('Ly tre Pineboo'));
+    expect(mocks.navigate).toHaveBeenCalledWith('/product/ly-tre');
+    expect(screen.getByText('Quà giao cùng đơn hàng')).toBeInTheDocument();
+  });
+
   it('giỏ có hàng: vẫn thấy quà', async () => {
     mocks.getCart.mockResolvedValue(cartOf([LINE]));
     serveGift(GIFT);

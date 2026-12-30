@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import type { WheelGift } from '@tubutree/app-core/api/event-wheel';
+import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { ui } from '@/lib/guest-ui';
 import { PrizeThumb } from './wheel-face';

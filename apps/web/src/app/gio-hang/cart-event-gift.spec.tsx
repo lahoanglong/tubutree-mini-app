@@ -60,6 +60,22 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('/gio-hang: bấm quà mở trang món', () => {
+  it('quà là liên kết tới trang món, ghi rõ giao cùng đơn', async () => {
+    state.gift = { ...GIFT, slug: 'ly-tre' };
+    const card = (await mount()).querySelector('.tubu-gift-card')!;
+    const link = card.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('/san-pham/ly-tre');
+    expect(link.textContent).toContain('Ly tre Pineboo');
+    expect(link.querySelector('button')).toBeNull();
+    expect(card.textContent).toContain('Quà giao cùng đơn hàng');
+  });
+
+  it('API cũ chưa trả slug: không có liên kết chết', async () => {
+    expect((await mount()).querySelector('.tubu-gift-card a')).toBeNull();
+  });
+});
+
 describe('/gio-hang: quà vòng quay khi cờ vòng quay tắt', () => {
   it('giỏ có hàng: vẫn thấy quà', async () => {
     expect((await mount()).textContent).toContain('Ly tre Pineboo');

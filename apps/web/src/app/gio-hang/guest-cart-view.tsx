@@ -49,6 +49,8 @@ import { zonesInCart } from '@tubutree/shared-types';
 import { ParcelHeader } from '@/components/cart/parcel-header';
 import { CheckMark, miniCheckbox, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
 import { PICK_ONE, rememberGuestSelection } from '@/lib/checkout-selection';
+import { useUnpicked } from '@/lib/use-deselected';
+import { guestToken, isUnpicked, markUnpicked, pruneUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { fulfillerLabel, groupByFulfiller } from '@/lib/shipments';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
@@ -120,20 +122,26 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   const guestCheckout = cfg.isLoaded && guestCheckoutOn(cfg);
   // Cấu hình chưa về cũng vẽ ô chọn để hàng "Chọn tất cả" không chen vào sau; về mà cờ tắt thì bỏ mọi lựa chọn vì đăng nhập chuyển cả giỏ.
   const canPick = guestCheckout || cfg.isPending;
-  const [deselected, setDeselected] = useState<ReadonlySet<string>>(() => new Set());
+  const unpicked = useUnpicked();
+  useEffect(() => pruneUnpicked(lines.map((l) => ({ token: guestToken(l), quantity: l.quantity }))), [lines]);
+  const deselected = new Set(lines.filter((l) => isUnpicked(unpicked, guestToken(l), l.quantity)).map((l) => l.variationId));
   const isPicked = (id: string) => !canPick || !deselected.has(id);
+  const pick = (ids: readonly string[], on: boolean) => {
+    for (const l of lines) if (ids.includes(l.variationId)) markUnpicked(guestToken(l), on ? null : l.quantity);
+  };
+  // Đổi số lượng ngay tại giỏ: món đang bỏ chọn vẫn bỏ.
+  const changeQty = (id: string, quantity: number) => {
+    const line = lines.find((l) => l.variationId === id);
+    if (line && deselected.has(id)) markUnpicked(guestToken(line), quantity);
+    setGuestQuantity(id, quantity);
+  };
   // Tiền, báo giá và tiến độ Miễn phí giao hàng theo phần ĐANG CHỌN, đúng số sẽ thanh toán.
   const view = guestCartView(lines.filter((l) => isPicked(l.variationId)), products, [...flash, ...spentFlash], denied);
   const pickable = all.rows.filter((r) => r.state === 'ok');
   const allPicked = pickable.length > 0 && pickable.every((r) => isPicked(r.variationId));
   const nonePicked = pickable.length > 0 && view.rows.every((r) => r.state !== 'ok' && r.state !== 'loading');
-  const toggle = (id: string) =>
-    setDeselected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const toggleAll = () => setDeselected(allPicked ? new Set(all.rows.map((r) => r.variationId)) : new Set());
+  const toggle = (id: string) => pick([id], deselected.has(id));
+  const toggleAll = () => pick(all.rows.map((r) => r.variationId), !allPicked);
   const partialPick = all.rows.some((r) => !isPicked(r.variationId));
   const rememberPicked = () => {
     if (!guestCheckout) return;
@@ -142,7 +150,8 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   };
   const groups = groupByFulfiller(all.rows.map((r): GuestCartRow & { flowerLine?: boolean } => (isFlowerProductSlug(r.slug) ? { ...r, flowerLine: true } : r)));
   const cartHasZone = zonesInCart(groups.flatMap((g) => g.items)).length > 0;
-  const parcels = parcelSummary(groups.length);
+  // Đếm kiện theo món đang mua: dòng hết hàng không tick được nên không tính, dòng còn chờ giá thì tính.
+  const parcels = parcelSummary(groups.filter((g) => g.items.some((r) => isPicked(r.variationId) && (r.state === 'ok' || r.state === 'loading'))).length);
   // Khách chưa đăng nhập: phí theo mức chung (không hạng, không ưu đãi đơn đầu), hỏi không kèm phiên. Có hàng gian hàng tự giao thì không ước tính.
   const shipQ = useShippingEstimate(view.settled && !view.hasMerchant && !nonePicked ? view.subtotal : null, { anonymous: true });
   // Đặt hàng không đăng nhập bật: hỏi máy chủ số tiền của đúng các dòng mua được (giảm combo, Hộp Xanh; phí giao và tổng khi thiết bị đã có địa chỉ)
@@ -333,6 +342,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
                       row={row}
                       retry={products.get(row.slug)}
                       paid={paid?.[row.variationId]}
+                      onQty={(n) => changeQty(row.variationId, n)}
                       pick={canPick ? { checked: row.state === 'ok' && isPicked(row.variationId), onToggle: () => toggle(row.variationId) } : undefined}
                     />
                   ),
@@ -416,10 +426,12 @@ function GuestLine({
   retry,
   paid,
   pick,
+  onQty,
 }: {
   row: GuestCartRow;
   retry: { status: string; refetch?: () => void } | undefined;
   paid: number | undefined;
+  onQty: (quantity: number) => void;
   pick?: { checked: boolean; onToggle: () => void };
 }) {
   // Chưa tải được sản phẩm thì chưa biết tên: gọi trung tính, không gọi là ngừng bán kẻo khách xoá món vẫn đang bán.
@@ -475,7 +487,7 @@ function GuestLine({
       )}
       {buyable && (
         <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2">
-          <QuantitySelector size="sm" value={row.quantity} max={row.maxQty} itemLabel={name} onChange={(n) => setGuestQuantity(row.variationId, Math.min(row.maxQty, n))} />
+          <QuantitySelector size="sm" value={row.quantity} max={row.maxQty} itemLabel={name} onChange={(n) => onQty(Math.min(row.maxQty, n))} />
           {row.quantity > 1 && <span className="text-caption tabular-nums text-[color:var(--color-text-secondary)]">Thành tiền {formatVnd(row.total)}</span>}
         </div>
       )}

@@ -1,6 +1,7 @@
 import { Plus, Minus } from 'lucide-react';
 import { parseQtyInput } from '@tubutree/app-core/waste-copy';
 import { Text } from './text';
+import { qtyCapNote } from '@tubutree/app-core/commerce/stock-text';
 
 /**
  * Bộ chọn số lượng − [n] + . Hai nút là `<button>` thật (Tab + Enter/Space, trình đọc màn hình báo là nút).
@@ -23,9 +24,24 @@ interface QuantitySelectorProps {
   disabled?: boolean;
   /** Tên món: bộ chọn lặp theo danh sách thì tên nút phải khác nhau ("Giảm số lượng Sữa tắm"), như web. */
   itemLabel?: string;
+  /** Dòng "Tối đa 99 sản phẩm" dưới bộ chọn: chỉ nơi mua hàng bật (như web). */
+  capNote?: boolean;
 }
 
-export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, editable, quickSteps, disabled, itemLabel }: QuantitySelectorProps) {
+export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, editable, quickSteps, disabled, itemLabel, capNote }: QuantitySelectorProps) {
+  const note = capNote && !disabled ? qtyCapNote(value, max) : null;
+  // Khung bọc có sẵn khi bật `capNote` để dòng chữ hiện ra không dựng lại hai nút (mất focus).
+  const withNote = (node: React.ReactElement) =>
+    capNote ? (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {node}
+        {note && (
+          <span role="status" style={{ textAlign: 'center' }}>
+            <Text variant="caption" tone="secondary">{note}</Text>
+          </span>
+        )}
+      </div>
+    ) : node;
   const named = (base: string) => (itemLabel ? `${base} ${itemLabel}` : base);
   const side = size === 'md' ? 44 : 36;
   const btn = (disabled: boolean): React.CSSProperties => ({
@@ -97,8 +113,8 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, e
       </button>
     </div>
   );
-  if (!quickSteps || quickSteps.length === 0) return row;
-  return (
+  if (!quickSteps || quickSteps.length === 0) return withNote(row);
+  return withNote(
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
       {row}
       <div style={{ display: 'flex', gap: 8 }}>

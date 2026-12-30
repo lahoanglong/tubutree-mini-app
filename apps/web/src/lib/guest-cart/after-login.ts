@@ -1,6 +1,7 @@
 'use client';
 
 import type { QueryClient } from '@tanstack/react-query';
+import { guestToken, isUnpicked, markUnpicked, readUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { addToCart, getCart, getProductStock } from '../shop-client';
 import { clearAccountSelection, clearGuestSelection, recallGuestPick, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
 import { cartKey } from '../cart-key';
@@ -84,7 +85,13 @@ async function carrySelection(qc: QueryClient): Promise<void> {
   rememberCheckoutSelection(wholeCart ? null : ids);
 }
 
-const waitingToMerge = (picked: readonly string[]) => readGuestCart().some((l) => picked.includes(l.variationId));
+/** Món đã bỏ chọn ở giỏ khách vẫn bỏ ở giỏ tài khoản: ghi lại theo dòng giỏ vừa gộp. */
+async function carryUnpicked(variationIds: readonly string[]): Promise<void> {
+  const cart = await getCart().catch(() => null);
+  for (const it of cart?.items ?? []) if (variationIds.includes(it.variationId)) markUnpicked(it.id, it.quantity);
+}
+
+const waitingToMerge =(picked: readonly string[]) => readGuestCart().some((l) => picked.includes(l.variationId));
 
 /** Xong khi mọi món đã chọn rời giỏ khách, tức đã sang giỏ tài khoản hoặc bị từ chối hẳn. */
 function pickedLinesMerged(picked: readonly string[]): Promise<void> {

@@ -94,6 +94,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'stock.few': 26,
   'stock.in': 10,
   'stock.plenty': 32,
+  'stock.max': 24,
   'stock.discontinued': 12,
   'price.spoken': null,
   'price.flashSpoken': null,
