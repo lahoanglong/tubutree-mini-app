@@ -101,9 +101,16 @@ describe('buildForwardText: nội dung đăng lên nhóm Zalo', () => {
   };
 
   it('SĐT trên đầu tin bị che, số đầy đủ không xuất hiện ở đâu trong tin', async () => {
-    const text = await build({ fullName: 'Lan', phone: RAW, tier: null }, [m('1', 'cần hỗ trợ đơn')]);
+    const text = await build({ fullName: 'Lan', phone: RAW, phoneVerifiedAt: new Date(), tier: null }, [m('1', 'cần hỗ trợ đơn')]);
     expect(text.split('\n')[0]).toBe(`#K7Q2 · Lan · ${MASKED}`);
     expect(text).not.toContain(RAW);
+  });
+
+  it('số khách tự khai (chưa xác minh): đầu tin nói rõ, vẫn che số và vẫn nhận ra là tin chuyển', async () => {
+    const text = await build({ fullName: 'Lan', phone: RAW, phoneVerifiedAt: null, tier: { name: 'Vàng' } }, [m('1', 'đơn của tôi đâu')]);
+    expect(text.split('\n')[0]).toBe(`#K7Q2 · Lan · ${MASKED} (số tự khai) · Hạng Vàng`);
+    expect(text).not.toContain(RAW);
+    expect(isForwardHeader(text)).toBe(true);
   });
 
   it('ngữ cảnh lấy từ tin MỚI NHẤT có ngữ cảnh, không phải tin đầu', async () => {
@@ -123,8 +130,9 @@ describe('buildForwardText: nội dung đăng lên nhóm Zalo', () => {
   });
 
   it('khách chưa có tên hoặc tên rỗng: ghi "Khách", không để trống giữa dấu chấm', async () => {
-    expect((await build({ fullName: null, phone: RAW, tier: null }, [m('1', 'a')])).split('\n')[0]).toBe(`#K7Q2 · Khách · ${MASKED}`);
-    expect((await build({ fullName: '', phone: RAW, tier: null }, [m('1', 'a')])).split('\n')[0]).toBe(`#K7Q2 · Khách · ${MASKED}`);
+    const phoneVerifiedAt = new Date();
+    expect((await build({ fullName: null, phone: RAW, phoneVerifiedAt, tier: null }, [m('1', 'a')])).split('\n')[0]).toBe(`#K7Q2 · Khách · ${MASKED}`);
+    expect((await build({ fullName: '', phone: RAW, phoneVerifiedAt, tier: null }, [m('1', 'a')])).split('\n')[0]).toBe(`#K7Q2 · Khách · ${MASKED}`);
   });
 
   it('không tra được khách (đã xoá) hoặc khách chưa có SĐT: không có phần SĐT, không in "null" hay "undefined"', async () => {
@@ -136,7 +144,7 @@ describe('buildForwardText: nội dung đăng lên nhóm Zalo', () => {
   });
 
   it('hạng thành viên ghi "Hạng <tên>"', async () => {
-    const text = await build({ fullName: 'Lan', phone: RAW, tier: { name: 'Vàng' } }, [m('1', 'a')]);
+    const text = await build({ fullName: 'Lan', phone: RAW, phoneVerifiedAt: new Date(), tier: { name: 'Vàng' } }, [m('1', 'a')]);
     expect(text.split('\n')[0]).toBe(`#K7Q2 · Lan · ${MASKED} · Hạng Vàng`);
   });
 

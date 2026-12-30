@@ -4,6 +4,8 @@ export interface ForwardInput {
   code: string;
   name: string;
   phone: string | null;
+  /** Số khách tự gõ, chưa xác minh: nhân viên không được coi là bằng chứng khách giữ số đó. */
+  phoneSelfDeclared?: boolean;
   tier: string | null;
   context: SupportChatContext | null;
   items: { body: string; imageUrl: string | null }[];
@@ -21,7 +23,8 @@ export function forwardItemLength(item: { body: string; imageUrl: string | null 
 }
 
 export function formatForward(input: ForwardInput): string {
-  const head = [`#${input.code}`, input.name, input.phone ? maskPhone(input.phone) : null, input.tier].filter(Boolean).join(' · ');
+  const phone = input.phone ? `${maskPhone(input.phone)}${input.phoneSelfDeclared ? ' (số tự khai)' : ''}` : null;
+  const head = [`#${input.code}`, input.name, phone, input.tier].filter(Boolean).join(' · ');
   const lines = [head];
   if (input.context?.orderCode) lines.push(`Về đơn ${input.context.orderCode}`);
   else if (input.context?.productSlug) lines.push(`Về sản phẩm ${input.context.productSlug}`);

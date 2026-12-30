@@ -54,7 +54,8 @@ export class MssCustomerOrdersService {
         // Postgres tự từ chối mọi lệnh ghi và tự huỷ truy vấn quá hạn: "chỉ đọc" và "hạn ngắn" không phụ thuộc vào code phía trên.
         await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
         await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = ${MSS_READ_TIMEOUT_MS}`);
-        const user = await tx.user.findFirst({ where: { phone }, select: { id: true } });
+        // Số liên hệ tự gõ (chưa xác minh) không chứng minh đơn của tài khoản đó là của người giữ số.
+        const user = await tx.user.findFirst({ where: { phone, phoneVerifiedAt: { not: null } }, select: { id: true } });
         // Ba truy vấn, mỗi cái đi đúng một index ([userId, createdAt], [guestPhone], [endCustomerKey]) và dừng ở 5 dòng; `OR` gộp các nhánh buộc
         // Postgres sắp toàn bộ đơn của khách trước khi lấy 5. Đơn CTV lên hộ (`placedForCustomer`) thuộc về khách cuối: không hiện dưới SĐT của
         // CTV (đó là đơn của người khác), chỉ hiện dưới SĐT khách cuối.

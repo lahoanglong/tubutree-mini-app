@@ -28,7 +28,7 @@ function setup(opts: {
   const prisma: any = {
     $executeRaw: jest.fn().mockImplementation((strings: TemplateStringsArray, ...values: unknown[]) => { locks.push({ sql: strings.join('?'), values, inTx: txDepth > 0 }); return Promise.resolve(1); }),
     supportConversation: { findUnique: jest.fn().mockResolvedValue(conv) },
-    user: { findUnique: opts.userError ? jest.fn().mockRejectedValue(opts.userError) : jest.fn().mockResolvedValue(opts.user ?? { fullName: 'Lan', phone: '0901234234', tier: { name: 'Vàng' } }) },
+    user: { findUnique: opts.userError ? jest.fn().mockRejectedValue(opts.userError) : jest.fn().mockResolvedValue(opts.user ?? { fullName: 'Lan', phone: '0901234234', phoneVerifiedAt: new Date(), tier: { name: 'Vàng' } }) },
     supportMessage: {
       findMany: jest.fn().mockImplementation(({ where }: any) =>
         Promise.resolve(messages.filter((m) => m.conversationId === where.conversationId && (where.forwardId === undefined || m.forwardId === where.forwardId) && (!where.sender || m.sender === where.sender)))),
