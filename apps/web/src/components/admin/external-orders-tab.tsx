@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { readSearchFor, readUrlChoice, readUrlParam, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import {
@@ -60,6 +60,8 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
   const [status, setStatus] = useState(() => readUrlChoice<ExternalOrderStatus | ''>('status', Object.keys(STATUS_LABEL) as ExternalOrderStatus[], ''));
   const [shop, setShop] = useState(() => (readUrlParam('shop') ?? '').slice(0, 200));
   const [stalled, setStalled] = useState(() => readUrlChoice<ExternalStalledKind | ''>('stalled', ['OPEN', 'RETURNING'], ''));
+  // Đọc trước khi useUrlParams viết lại URL.
+  const [toSources] = useState(() => readUrlParam('xem') === 'nguon');
   const debounced = useDebounced(typed.trim(), 300);
   // Xoá ô tìm thì có hiệu lực ngay: chờ 300 ms là lượt gọi đầu sau khi chọn gian còn mang chữ tìm cũ.
   const q = typed.trim() ? debounced : '';
@@ -143,7 +145,7 @@ export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; owne
           </button>
         </div>
       )}
-      <SourcesTable />
+      <SourcesTable focus={toSources} />
     </div>
   );
 }
@@ -197,11 +199,16 @@ function StallsPanel({ shop, stalled, onPick }: { shop: string; stalled: Externa
   );
 }
 
-function SourcesTable() {
+function SourcesTable({ focus }: { focus: boolean }) {
   const sources = useQuery({ queryKey: ['admin-external-order-sources'], queryFn: listExternalOrderSources });
   const rows: ExternalOrderSourceRow[] = sources.data?.sources ?? [];
+  const ref = useRef<HTMLElement>(null);
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    if (focus && hasRows) ref.current?.scrollIntoView?.({ block: 'start' });
+  }, [focus, hasRows]);
   return (
-    <section aria-label="Nguồn đã thấy" className="space-y-2">
+    <section ref={ref} aria-label="Nguồn đã thấy" className="scroll-mt-32 space-y-2 lg:scroll-mt-4">
       <h3 className="text-sm font-semibold text-stone-900">Nguồn đã thấy</h3>
       {sources.isError && <LoadError onRetry={() => void sources.refetch()} retrying={sources.isFetching}>Không tải được bảng nguồn đã thấy.</LoadError>}
       {sources.isSuccess && rows.length === 0 && <p className="text-sm text-stone-500">Chưa thấy nguồn nào.</p>}

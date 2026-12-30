@@ -83,7 +83,7 @@ describe('Biến của mẫu thông báo', () => {
  * DYNAMIC_SITES kèm lý do (và nếu khai `codes` thì khoá của object literal ở đó vẫn được kiểm cho TỪNG mã, không dựa vào nội dung seed); chỗ chưa liệt kê làm spec đỏ.
  */
 describe('Bảng biến khớp các chỗ gọi notify()', () => {
-  const INTERNAL_KEYS = new Set(['post_id', 'route', 'product_slug']);
+  const INTERNAL_KEYS = new Set(['post_id', 'route', 'product_slug', 'screen']);
   const SRC = join(__dirname, '../..');
   // Tên hàm → vị trí của mã mẫu trong danh sách tham số (dữ liệu ngay sau đó). notifyOwner / notifyMerchantOwner là hàm bọc chuyển tiếp xuống notify().
   const NOTIFY_CALLS: Record<string, number> = { notify: 1, notifySafe: 2, notifyWithRetry: 1, notifyOwner: 1, notifyMerchantOwner: 4 };
