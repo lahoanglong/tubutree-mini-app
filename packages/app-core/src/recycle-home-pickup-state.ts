@@ -1,8 +1,5 @@
-import type { WasteCreateRequest, WasteFeeCashMethod, WasteLineInput, WastePickupQuoteRequest } from '@tubutree/shared-types';
-import { isHcmProvince } from './hcm-province';
+import { isHcmOldArea, type OldAreaAddress, type WasteCreateRequest, type WasteFeeCashMethod, type WasteLineInput, type WastePickupQuoteRequest } from '@tubutree/shared-types';
 import { formatVnNumber } from './number-format';
-
-export { isHcmProvince };
 
 /** Chờ khách ngừng đổi địa chỉ / món / số kg rồi mới xin báo phí, để nhiều lần bấm nhanh chỉ tốn một lời gọi. */
 export const HOME_PICKUP_QUOTE_DEBOUNCE_MS = 300;
@@ -32,13 +29,13 @@ export function defaultHomePickupWeight(estimateGrams: number): number {
   return HOME_PICKUP_WEIGHT_CHIPS_GRAMS.find((g) => g >= estimateGrams) ?? HOME_PICKUP_WEIGHT_CHIPS_GRAMS[HOME_PICKUP_WEIGHT_CHIPS_GRAMS.length - 1]!;
 }
 
-/** Có món nguy hại (Pin cũ) trong các dòng đã chọn mà địa chỉ lấy rác không thuộc TP.HCM. */
+/** Có món nguy hại (Pin cũ) trong các dòng đã chọn mà địa chỉ lấy rác không thuộc TP.HCM cũ. */
 export function homePickupBatteryBlocked(
   lines: readonly WasteLineInput[],
   items: readonly { id: string; hazardous: boolean }[],
-  province: string | null | undefined,
+  address: OldAreaAddress | null | undefined,
 ): boolean {
-  if (isHcmProvince(province)) return false;
+  if (address && isHcmOldArea(address)) return false;
   return lines.some((l) => items.find((i) => i.id === l.itemId)?.hazardous === true);
 }
 

@@ -263,7 +263,7 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(selectByLabel(c, 'Tỉnh/Thành phố')?.textContent).toContain('Bình Dương');
   });
 
-  it('tên tỉnh đã lưu không có trong danh sách mà mã chung nhiều tỉnh: hiện đúng tên đã lưu, không đoán dòng đầu cùng mã, không dòng nào có dấu chọn', async () => {
+  it('tên tỉnh đã lưu khác tên dòng đã gộp: ô vẫn hiện tên đã lưu (tên sẽ gửi đi), dòng cùng mã được đánh dấu', async () => {
     const MERGED = [
       { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
       { code: '84_VN129', name: 'Bình Dương' },
@@ -278,7 +278,7 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(trigger.textContent).toContain('Thành phố Hồ Chí Minh');
     expect(trigger.textContent).not.toContain('Bà Rịa-Vũng Tàu');
     click(trigger);
-    expect(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(0);
+    expect(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1);
     expect(spy).not.toHaveBeenCalled();
   });
 

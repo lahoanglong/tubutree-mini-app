@@ -62,14 +62,21 @@ export function addressKey(a: AddressLike | null | undefined): string | null {
   return `${street}|${str(a.ward)}|${str(a.district)}|${province}`;
 }
 
+/** Dấu địa chỉ theo MÃ tỉnh mới: tên tỉnh cũ khác nhau nhưng cùng mã vẫn là một nơi. Mã hệ cũ ("79", "00") không dùng. */
+function addressCodeKey(a: Record<string, unknown>): string | null {
+  const code = typeof a.provinceCode === 'string' ? a.provinceCode.trim() : '';
+  return /^84_VN\d+$/.test(code) ? addressKey({ ...a, province: code }) : null;
+}
+
 export interface PersonMarks {
   phone: string | null;
   address: string | null;
+  addressByCode?: string | null;
 }
 
 export const marksOf = (shippingAddress: unknown): PersonMarks => {
   const a = shippingAddress && typeof shippingAddress === 'object' ? (shippingAddress as Record<string, unknown>) : {};
-  return { phone: phoneTail(typeof a.phone === 'string' ? a.phone : null), address: addressKey(a as AddressLike) };
+  return { phone: phoneTail(typeof a.phone === 'string' ? a.phone : null), address: addressKey(a as AddressLike), addressByCode: addressCodeKey(a) };
 };
 
 export interface PriorRedemption {
@@ -98,7 +105,9 @@ export function matchPriorRedemptions(current: { userId: string; marks: PersonMa
   for (const p of priors) {
     if (p.userId === current.userId) continue;
     const phoneHit = !!current.marks.phone && p.marks.phone === current.marks.phone;
-    const addressHit = !!current.marks.address && p.marks.address === current.marks.address;
+    const addressHit =
+      (!!current.marks.address && p.marks.address === current.marks.address) ||
+      (!!current.marks.addressByCode && p.marks.addressByCode === current.marks.addressByCode);
     if (phoneHit) byPhone.add(p.userId);
     if (addressHit) byAddress.add(p.userId);
     if (phoneHit || addressHit) uses += 1;

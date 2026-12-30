@@ -1,7 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { SystemConfigService } from '../../system-config/system-config.service';
-import { assertPickupItemsAllowedForProvince, isHcmProvince } from '../core/waste-pickup-rules';
+import { isHcmOldArea, type OldAreaAddress } from '@tubutree/shared-types';
+import { assertPickupItemsAllowedForProvince } from '../core/waste-pickup-rules';
 import { writeWasteEvent } from '../core/waste-events';
 
 export const PICKUP_REQUEST_GONE_MESSAGE = 'Yêu cầu thu đồ tái chế đã hết hạn hoặc đã huỷ';
@@ -29,14 +30,14 @@ export async function readPickupGate(
 }
 
 /**
- * `province` là tỉnh của địa chỉ giao: hàng nguy hại (Pin cũ) trong phiếu chỉ đi kèm đơn khi giao tới TP.HCM, kể cả phiếu tạo từ trước
+ * `address` là địa chỉ giao: hàng nguy hại (Pin cũ) trong phiếu chỉ đi kèm đơn khi giao tới TP.HCM cũ, kể cả phiếu tạo từ trước
  * và khách đổi địa chỉ sau đó.
  */
 export async function lockPickupRequestForCheckout(
   tx: Prisma.TransactionClient,
   userId: string,
   wasteRequestId: string,
-  province: string | null | undefined,
+  address: OldAreaAddress | null | undefined,
 ): Promise<LockedPickupRequest> {
   // No expiresAt condition: a request past expiresAt that the cron has not swept yet may still attach (§12.3).
   const rows = await tx.$queryRaw<{ id: string; code: string; estimatedPoints: number }[]>`
@@ -52,9 +53,9 @@ export async function lockPickupRequestForCheckout(
   });
   const flags = await tx.wasteUserFlags.findUnique({ where: { userId }, select: { blockedAt: true, shipLockedAt: true } });
   if (flags?.blockedAt || flags?.shipLockedAt) throw new ConflictException(PICKUP_PAUSED_MESSAGE);
-  if (!isHcmProvince(province)) {
+  if (!(address && isHcmOldArea(address))) {
     const hazardous = await tx.wasteRequestLine.findMany({ where: { requestId: row.id, item: { hazardous: true } }, select: { id: true }, take: 1 });
-    assertPickupItemsAllowedForProvince(hazardous.map(() => ({ hazardous: true })), province);
+    assertPickupItemsAllowedForProvince(hazardous.map(() => ({ hazardous: true })), address);
   }
   return { id: row.id, code: row.code, estimatedPoints: row.estimatedPoints, lines };
 }

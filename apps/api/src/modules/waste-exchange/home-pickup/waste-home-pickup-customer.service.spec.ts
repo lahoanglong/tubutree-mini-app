@@ -169,7 +169,7 @@ describe('WasteHomePickupCustomerService.quote', () => {
     prisma.address.findFirst.mockResolvedValue({ ...ADDRESS, province: 'Tỉnh Đồng Nai' });
     hold.evaluate.mockResolvedValue({ result: { estimatedPoints: 4000 }, blocks: [{ code: 'ITEM_DROPOFF_ONLY' }], messages: [WASTE_MESSAGES.HAZARDOUS_HCM_ONLY] });
     const q = await svc.quote('u1', { ...body, lines: [{ itemId: 'wi-battery', declaredQty: 10 }] });
-    expect(hold.evaluate.mock.calls[0]![1]).toMatchObject({ method: 'HOME_PICKUP', pickupProvince: 'Tỉnh Đồng Nai', path: 'CREATE' });
+    expect(hold.evaluate.mock.calls[0]![1]).toMatchObject({ method: 'HOME_PICKUP', pickupAddress: { province: 'Tỉnh Đồng Nai' }, path: 'CREATE' });
     expect(q.blocked).toBe('Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM');
   });
 
@@ -202,7 +202,7 @@ describe('WasteHomePickupCustomerService.create', () => {
     });
     expect(mockApply).toHaveBeenCalledTimes(1);
     expect(mockApply).toHaveBeenCalledWith(tx, { userId: 'u1', delta: -25000, lot: 'STANDARD', reason: 'WASTE_PICKUP_FEE:TR-AAAAA', refType: 'WASTE_REQUEST', refId: 'r1' });
-    expect(hold.validateAndHold.mock.calls[0]![1]).toMatchObject({ method: 'HOME_PICKUP', pickupProvince: HCM, path: 'CREATE', pointId: null });
+    expect(hold.validateAndHold.mock.calls[0]![1]).toMatchObject({ method: 'HOME_PICKUP', pickupAddress: { province: HCM }, path: 'CREATE', pointId: null });
     expect(mockEnqueue).toHaveBeenCalledWith({ name: 'q' }, 'r1', 'TR-AAAAA');
     expect(calls.indexOf('quote')).toBeLessThan(calls.indexOf('tx'));
   });

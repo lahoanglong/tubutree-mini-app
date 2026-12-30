@@ -136,8 +136,8 @@ describe('GuestCheckout: ngày giao dự kiến', () => {
     m.config = { ...CONFIG, pdpEtaEnabled: true, deliverySchedule: schedule };
     const c = await mount();
     await fill(c, '84_VN01');
-    const label = checkoutEtaLabel(ETA, ['TUBU'], new Date(), schedule, 'Hà Nội');
-    expect(label).not.toBe(checkoutEtaLabel(ETA, ['TUBU'], new Date(), schedule, 'TP. Hồ Chí Minh'));
+    const label = checkoutEtaLabel(ETA, ['TUBU'], new Date(), schedule, { province: 'Hà Nội' });
+    expect(label).not.toBe(checkoutEtaLabel(ETA, ['TUBU'], new Date(), schedule, { province: 'TP. Hồ Chí Minh', wardCode: '84_VN12903' }));
     expect(c.textContent).toContain(`Giao dự kiến${label}`);
   });
 

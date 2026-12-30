@@ -9,18 +9,8 @@ import {
   homePickupEnabled,
   homePickupKgLabel,
   homePickupQuoteRequest,
-  isHcmProvince,
   pickHomePickupAddress,
 } from './recycle-home-pickup-state';
-
-describe('isHcmProvince: cùng bảng ca với spec của máy chủ', () => {
-  it.each(['Thành phố Hồ Chí Minh', 'TP. Hồ Chí Minh', 'TP.HCM', 'tp hcm', 'Hồ Chí Minh', 'Ho Chi Minh City', 'THÀNH PHỐ HỒ CHÍ MINH', ' Sài Gòn '])('nhận %s', (v) => {
-    expect(isHcmProvince(v)).toBe(true);
-  });
-  it.each(['Hà Nội', 'Bình Dương', 'Thành phố Thủ Đức', 'Đồng Nai', 'Tỉnh Hồ Chí Minh Xa', '', null, undefined])('từ chối %s', (v) => {
-    expect(isHcmProvince(v as string | null | undefined)).toBe(false);
-  });
-});
 
 describe('chip số kg', () => {
   it('nằm trong khoảng máy chủ nhận và tăng dần', () => {
@@ -62,13 +52,14 @@ describe('homePickupEnabled', () => {
 
 describe('Pin cũ ngoài TP.HCM', () => {
   const items = [{ id: 'carton', hazardous: false }, { id: 'battery', hazardous: true }];
-  it('chặn khi có Pin trong các dòng và tỉnh không phải TP.HCM', () => {
-    expect(homePickupBatteryBlocked([{ itemId: 'battery', declaredQty: 10 }], items, 'Hà Nội')).toBe(true);
-    expect(homePickupBatteryBlocked([{ itemId: 'battery', declaredQty: 10 }], items, undefined)).toBe(true);
+  const hcm = { province: 'Hồ Chí Minh', ward: 'Phường Bến Thành', wardCode: '84_VN12921' };
+  const vungTau = { province: 'Hồ Chí Minh', ward: 'Phường Vũng Tàu', wardCode: '84_VN129102' };
+  it('chặn khi có Pin trong các dòng và địa chỉ không thuộc TP.HCM cũ', () => {
+    for (const a of [{ province: 'Hà Nội' }, vungTau, undefined]) expect(homePickupBatteryBlocked([{ itemId: 'battery', declaredQty: 10 }], items, a)).toBe(true);
   });
-  it('không chặn ở TP.HCM, hoặc khi không có Pin', () => {
-    expect(homePickupBatteryBlocked([{ itemId: 'battery', declaredQty: 10 }], items, 'Thành phố Hồ Chí Minh')).toBe(false);
-    expect(homePickupBatteryBlocked([{ itemId: 'carton', declaredQty: 5 }], items, 'Hà Nội')).toBe(false);
+  it('không chặn ở TP.HCM cũ, hoặc khi không có Pin', () => {
+    expect(homePickupBatteryBlocked([{ itemId: 'battery', declaredQty: 10 }], items, hcm)).toBe(false);
+    expect(homePickupBatteryBlocked([{ itemId: 'carton', declaredQty: 5 }], items, vungTau)).toBe(false);
   });
 });
 

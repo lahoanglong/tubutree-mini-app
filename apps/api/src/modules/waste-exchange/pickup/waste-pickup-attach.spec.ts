@@ -19,7 +19,8 @@ const LINES = [
   { itemName: 'Vỏ hộp sữa', unitLabel: 'vỏ', declaredQty: 12 },
   { itemName: 'Thùng carton', unitLabel: 'thùng', declaredQty: 2 },
 ];
-const HCM = 'Thành phố Hồ Chí Minh';
+const at = (province: string | null | undefined) => ({ province, ward: 'Phường Bến Thành', wardCode: province && /hồ chí minh|hcm/i.test(province) ? '84_VN12903' : '' });
+const HCM = at('Thành phố Hồ Chí Minh');
 
 function fakeTx(
   o: {
@@ -130,25 +131,25 @@ describe('lockPickupRequestForCheckout (§12.2 step 2 (a) and (b))', () => {
 
     it.each(['Thành phố Hồ Chí Minh', 'TP. Hồ Chí Minh', 'TP.HCM', 'Hồ Chí Minh'])('phiếu có Pin, địa chỉ %s → qua, không cần tra món nguy hại', async (province) => {
       const tx = fakeTx(withBattery);
-      await expect(lockPickupRequestForCheckout(tx, 'u1', 'r1', province)).resolves.toMatchObject({ id: 'r1' });
+      await expect(lockPickupRequestForCheckout(tx, 'u1', 'r1', at(province))).resolves.toMatchObject({ id: 'r1' });
       expect(tx.wasteRequestLine.findMany).toHaveBeenCalledTimes(1);
     });
 
     it.each(['Hà Nội', 'Thành phố Đà Nẵng', '', null, undefined])('phiếu có Pin, địa chỉ %j → 400 nêu rõ chỉ nhận khu vực TP.HCM', async (province) => {
-      const err = await lockPickupRequestForCheckout(fakeTx(withBattery), 'u1', 'r1', province).catch((e: unknown) => e);
+      const err = await lockPickupRequestForCheckout(fakeTx(withBattery), 'u1', 'r1', at(province)).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(BadRequestException);
       expect((err as BadRequestException).message).toBe(PICKUP_BATTERY_HCM_ONLY_MESSAGE);
     });
 
     it('phiếu không có Pin → qua với mọi tỉnh', async () => {
       const tx = fakeTx();
-      await expect(lockPickupRequestForCheckout(tx, 'u1', 'r1', 'Hà Nội')).resolves.toMatchObject({ id: 'r1' });
+      await expect(lockPickupRequestForCheckout(tx, 'u1', 'r1', at('Hà Nội'))).resolves.toMatchObject({ id: 'r1' });
       expect(tx.wasteRequestLine.findMany).toHaveBeenCalledWith({ where: { requestId: 'r1', item: { hazardous: true } }, select: { id: true }, take: 1 });
     });
 
     it('khách bị khoá thì báo tạm dừng trước, chưa nói tới Pin', async () => {
       const flags = { blockedAt: null, shipLockedAt: new Date('2026-10-01T00:00:00Z') };
-      const err = await lockPickupRequestForCheckout(fakeTx({ ...withBattery, flags }), 'u1', 'r1', 'Hà Nội').catch((e: unknown) => e);
+      const err = await lockPickupRequestForCheckout(fakeTx({ ...withBattery, flags }), 'u1', 'r1', at('Hà Nội')).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ConflictException);
     });
   });

@@ -46,7 +46,7 @@ const PRIOR_SELECT = {
 } as const;
 
 type Prior = Prisma.WasteRequestGetPayload<{ select: typeof PRIOR_SELECT }>;
-type AddressRow = { id: string; recipient: string; phone: string; province: string; ward: string; street: string; provinceCode: string; wardCode: string };
+type AddressRow = { id: string; recipient: string; phone: string; province: string; district: string; ward: string; street: string; provinceCode: string; wardCode: string };
 
 interface Prepared {
   address: AddressRow;
@@ -107,7 +107,7 @@ export class WasteHomePickupCustomerService {
     const now = new Date();
     const evaluated = await this.hold.evaluate(
       this.prisma,
-      { path: 'CREATE', userId, method: 'HOME_PICKUP', lines: body.lines, pointId: null, pickupProvince: address.province, now },
+      { path: 'CREATE', userId, method: 'HOME_PICKUP', lines: body.lines, pointId: null, pickupAddress: address, now },
       holdCfg,
     );
     const { pointsAvailable, walletBalance } = await this.usableBalances(userId);
@@ -118,7 +118,7 @@ export class WasteHomePickupCustomerService {
     if (needFeePayment) {
       const pickupEval = await this.hold.evaluate(
         this.prisma,
-        { path: 'CREATE', userId, method: 'PICKUP', lines: body.lines, pointId: null, pickupProvince: null, now },
+        { path: 'CREATE', userId, method: 'PICKUP', lines: body.lines, pointId: null, pickupAddress: null, now },
         holdCfg,
       );
       const hasPendingPickup = pickupEval.blocks.some((b) => b.code === 'PICKUP_PENDING');
@@ -284,7 +284,7 @@ export class WasteHomePickupCustomerService {
   private async loadAddress(userId: string, addressId: string): Promise<AddressRow> {
     const address = await this.prisma.address.findFirst({
       where: { id: addressId, userId },
-      select: { id: true, recipient: true, phone: true, province: true, ward: true, street: true, provinceCode: true, wardCode: true },
+      select: { id: true, recipient: true, phone: true, province: true, district: true, ward: true, street: true, provinceCode: true, wardCode: true },
     });
     if (!address) throw new BadRequestException(WASTE_MESSAGES.HOME_PICKUP_ADDRESS_NOT_FOUND);
     return address;
@@ -324,7 +324,7 @@ export class WasteHomePickupCustomerService {
     }
     const result = await this.hold.validateAndHold(
       tx,
-      { path: 'CREATE', userId, method: 'HOME_PICKUP', lines: body.lines, pointId: null, pickupProvince: p.address.province, now },
+      { path: 'CREATE', userId, method: 'HOME_PICKUP', lines: body.lines, pointId: null, pickupAddress: p.address, now },
       p.holdCfg,
     );
 

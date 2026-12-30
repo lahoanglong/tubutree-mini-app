@@ -543,7 +543,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const recalculating = (quoteQ.isFetching && !quoteFresh) || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
   // Đủ địa chỉ thì ngày theo báo giá; mới chọn tỉnh thì theo số ước tính, cùng lúc với phí giao. `address` rỗng mà báo giá còn là của nơi cũ.
   const etaKinds = quote ? (address ? (quote.shipments ?? []).map((s) => s.fulfiller.kind) : []) : geo.provinceCode && estimate ? (early?.fulfillerKinds ?? []) : [];
-  const etaLabel = checkoutEtaLabel(publicConfig.shippingEta, etaKinds, undefined, etaSchedule(publicConfig), geo.province);
+  const etaLabel = checkoutEtaLabel(publicConfig.shippingEta, etaKinds, undefined, etaSchedule(publicConfig), geo);
   const trustStrip = checkoutTrustStrip({ enabled: publicConfig.checkoutTrustStrip, returnWindowDays: publicConfig.returnWindowDays, hotline: publicConfig.support?.hotline });
   const fee = quote ? quote.shippingFee : (estimate?.fee ?? null);
   const total = quote ? quote.total : (estimate?.total ?? null);

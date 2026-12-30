@@ -8,6 +8,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { wasteCollectGuideOn, wasteSimplePickOn } from '@tubutree/app-core/refill/refill-api';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
+import { mergeProvinces, provinceLabel } from '@tubutree/app-core/geo-provinces';
 import { simplePickMethod, simplePickMinLines } from '@tubutree/app-core/waste-simple-pick';
 import { wastePickupCardLine } from '@tubutree/app-core/waste-collect-guide';
 import type {
@@ -338,7 +339,7 @@ export function RecycleNew() {
 
   const pointsQ = useQuery({ ...wastePointsQuery(coreHttp, null), enabled: step === 'method' && authed && eligible });
   const wantProvinces = step === 'method' && eligible && enabledMethods.includes('MAIL_IN');
-  const provincesQ = useQuery({ queryKey: ['geo', 'provinces'], queryFn: () => getProvinces(coreHttp), enabled: wantProvinces });
+  const provincesQ = useQuery({ queryKey: ['geo', 'provinces'], queryFn: () => getProvinces(coreHttp), enabled: wantProvinces, select: mergeProvinces });
 
   // Chọn sẵn "Mang tới điểm nhận" với điểm lần trước để khách đỡ phải chạm nhiều lần; không có gợi ý thì để khách tự chọn.
   const prefilled = useRef(false);
@@ -368,7 +369,7 @@ export function RecycleNew() {
     lines: lineInputs,
     items: me?.items ?? [],
   });
-  const hpBatteryBlocked = selected === 'HOME_PICKUP' && me ? homePickupBatteryBlocked(lineInputs, me.items, hp.address?.province) : false;
+  const hpBatteryBlocked = selected === 'HOME_PICKUP' && me ? homePickupBatteryBlocked(lineInputs, me.items, hp.address) : false;
   const hpView = hp.quote ? homePickupQuoteView({ quote: hp.quote, batteryBlocked: hpBatteryBlocked }) : null;
   const setHomePickup = (patch: Partial<HomePickupForm>) =>
     setDraft((d) => ({ ...d, homePickup: { ...(d.homePickup ?? EMPTY_HOME_PICKUP_FORM), ...patch } }));
@@ -669,7 +670,7 @@ export function RecycleNew() {
               <option value="">Chọn tỉnh</option>
               {provincesQ.data?.map((pr) => (
                 <option key={geoOptionKey(pr)} value={geoOptionKey(pr)}>
-                  {pr.name}
+                  {provinceLabel(pr)}
                 </option>
               ))}
             </select>

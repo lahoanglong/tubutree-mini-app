@@ -5,14 +5,14 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { geoOptionKey } from '@tubutree/app-core/geo-option';
 import type { GeoOption } from '@/lib/geo-client';
-import { includesFolded } from '@/lib/vn-fold';
+import { filterProvinces, provinceLabel } from '@tubutree/app-core/geo-provinces';
 import { ui } from '@/lib/guest-ui';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { SearchField } from '@/components/mini/search-field';
 
 /** Lọc không dấu, không phân biệt hoa/thường; ô tìm trống giữ nguyên toàn bộ danh sách. */
 export function filterGeoOptions(options: readonly GeoOption[], query: string): GeoOption[] {
-  return query.trim() ? options.filter((o) => includesFolded(o.name, query)) : [...options];
+  return filterProvinces(options, query);
 }
 
 export interface AddressLocationSheetProps {
@@ -111,7 +111,7 @@ export function AddressLocationSheet({
                   onClick={() => pick(o)}
                   className={`flex min-h-11 w-full items-center justify-between gap-2 border-b border-stone-200 px-1 py-2.5 text-left text-base text-stone-900 active:bg-stone-100 motion-reduce:transition-none ${selected ? 'font-semibold' : ''}`}
                 >
-                  <span className="min-w-0 break-words">{o.name}</span>
+                  <span className="min-w-0 break-words">{provinceLabel(o)}</span>
                   {selected && <Check className="h-4 w-4 shrink-0 text-forest-600" aria-hidden />}
                 </button>
               );

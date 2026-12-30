@@ -476,7 +476,7 @@ describe('CheckoutService — lần đặt 3 kiện Gia dụng + Thực phẩm +
 describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM', () => {
   const foodCart = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }] };
   const flowerCart = { ...CART, items: [{ ...CART.items[0]!, flowerLine: true }] };
-  const HCM_ADDRESS = { ...ADDRESS, province: 'Thành phố Hồ Chí Minh', provinceCode: '84_VN79' };
+  const HCM_ADDRESS = { ...ADDRESS, province: 'Thành phố Hồ Chí Minh', provinceCode: '84_VN129', ward: 'Phường Bến Thành', wardCode: '84_VN12903' };
   const rejects = async (p: Promise<unknown>) => {
     const e = (await p.then(
       () => null,
@@ -1809,7 +1809,7 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
           data: expect.objectContaining({ hasRecyclingPickup: true, recyclingNote: 'Thu kèm rác TR-ABC23: Vỏ hộp sữa: 12 vỏ' }),
         }),
       );
-      expect(lockPickupMock).toHaveBeenCalledWith(prisma, 'u1', 'r1', 'HN');
+      expect(lockPickupMock).toHaveBeenCalledWith(prisma, 'u1', 'r1', expect.objectContaining({ province: 'HN' }));
       expect(attachMock).toHaveBeenCalledWith(prisma, 'u1', 'r1', 'o1');
       expect((gomdon as unknown as { enqueuePush: jest.Mock }).enqueuePush).toHaveBeenCalledWith('o1');
       expect((pancake as unknown as { enqueuePush: jest.Mock }).enqueuePush).not.toHaveBeenCalled();
@@ -3519,7 +3519,7 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
     return b;
   }
   const inHcm = (prisma: PrismaService) =>
-    ((prisma as unknown as { address: { findUnique: jest.Mock } }).address.findUnique).mockResolvedValue({ ...ADDRESS, province: HCM });
+    ((prisma as unknown as { address: { findUnique: jest.Mock } }).address.findUnique).mockResolvedValue({ ...ADDRESS, province: HCM, ward: 'Phường Bến Thành', wardCode: '84_VN12903' });
   const belowMin = (estimatedPoints = 1_000) => {
     const message = 'Còn thiếu 2.000 điểm để thu kèm đơn.';
     return {
@@ -3897,8 +3897,8 @@ describe('CheckoutService — đổi rác kèm đơn: miễn phí giao, số kg 
       const { svc, prisma, orderCreate, wasteRequests } = buildPickup();
       await svc.placeOrder('u1', PLACE as never, 'idem-key-1');
       expect(wasteRequests.createPickupInTx).toHaveBeenCalledTimes(1);
-      expect(wasteRequests.createPickupInTx).toHaveBeenCalledWith(prisma, 'u1', 'ck:idem-key-1', [{ itemId: 'w1', declaredQty: 3 }], PREPARED_INLINE, expect.any(String));
-      expect(lockPickupMock).toHaveBeenCalledWith(prisma, 'u1', 'r-inline', 'HN');
+      expect(wasteRequests.createPickupInTx).toHaveBeenCalledWith(prisma, 'u1', 'ck:idem-key-1', [{ itemId: 'w1', declaredQty: 3 }], PREPARED_INLINE, expect.objectContaining({ province: expect.any(String) }));
+      expect(lockPickupMock).toHaveBeenCalledWith(prisma, 'u1', 'r-inline', expect.objectContaining({ province: 'HN' }));
       const data = orderCreate.mock.calls[0][0].data;
       expect(attachMock).toHaveBeenCalledWith(prisma, 'u1', 'r-inline', `id-${data.code}`);
       expect(data).toMatchObject({ shippingFee: 0, hasRecyclingPickup: true, total: 200_000 });

@@ -1,4 +1,5 @@
 import { ADDRESS_RECIPIENT_MAX, ADDRESS_STREET_MAX } from './commerce/checkout-form';
+import { canonicalProvince } from './geo-provinces';
 import { parseVnPhoneInput, stripInvisible } from './phone-input';
 
 /**
@@ -419,14 +420,15 @@ export async function applyAddressPaste<G extends PasteGeo>(text: string, target
   if (!paste) return;
   const free = (k: PasteSlot) => k === target || !host.edited.has(k);
   const { form, geo } = host.read();
-  const p = paste.province;
+  const p = paste.province && canonicalProvince(provinces, paste.province);
   const geoFree = !geo.provinceCode || free('geo');
   // So cả tên: Pancake gắn nhiều tỉnh cũ chung một mã (xem geo-option.ts).
   const takeProvince = !!p && geoFree && (geo.provinceCode !== p.code || geo.province !== p.name);
   const clearWard = !takeProvince && !!(p || paste.ward) && !!geo.wardCode && free('geo') && (!p || p.code === geo.provinceCode);
   // Như findGeoOption: mã chỉ có một tỉnh thì tên lưu kiểu cũ ("TP. Hồ Chí Minh") vẫn là cùng tỉnh.
   const uniqueCode = !!p && provinces.filter((o) => o.code === p.code).length === 1;
-  const sameProvince = (g: PasteGeo) => !!p && g.provinceCode === p.code && (g.province === p.name || uniqueCode);
+  // Tên đang lưu có thể là đúng tên cũ khách vừa dán (vd "Bình Dương" trong khi dòng tỉnh mới là "Hồ Chí Minh").
+  const sameProvince = (g: PasteGeo) => !!p && g.provinceCode === p.code && (g.province === p.name || g.province === paste.province?.name || uniqueCode);
   const wardInto = p && paste.ward && (takeProvince || (sameProvince(geo) && (!geo.wardCode || clearWard))) ? p.code : '';
 
   let next = fillPastedText(form, paste, free);

@@ -9,6 +9,7 @@ import type {
   WasteRequestDetailDTO,
   WasteRequestSummaryDTO,
   WasteTrackingRequest,
+  OldAreaAddress,
 } from '@tubutree/shared-types';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
@@ -131,7 +132,7 @@ export class WasteRequestsService {
 
   /**
    * Tạo phiếu thu kèm (PICKUP, OPEN) ngay trong transaction của placeOrder; trần, ngưỡng điểm và khoá khách do `validateAndHold` áp như đường tạo thường.
-   * `pickupProvince` là tỉnh/thành của địa chỉ giao đơn: thiếu thì hàng nguy hại (Pin cũ) bị chặn vì chưa biết có phải TP.HCM.
+   * `pickupAddress` là địa chỉ giao đơn: thiếu thì hàng nguy hại (Pin cũ) bị chặn vì chưa biết có thuộc TP.HCM cũ.
    */
   createPickupInTx(
     tx: Prisma.TransactionClient,
@@ -139,9 +140,9 @@ export class WasteRequestsService {
     idempotencyKey: string,
     lines: WasteCreateRequest['lines'],
     prepared: InlinePickupPrepared,
-    pickupProvince?: string | null,
+    pickupAddress?: OldAreaAddress | null,
   ): Promise<string> {
-    return this.createInTx(tx, userId, idempotencyKey, { method: 'PICKUP', lines } as WasteCreateRequest, prepared.holdCfg, prepared.rulesVersion, pickupProvince);
+    return this.createInTx(tx, userId, idempotencyKey, { method: 'PICKUP', lines } as WasteCreateRequest, prepared.holdCfg, prepared.rulesVersion, pickupAddress);
   }
 
   async edit(userId: string, id: string, body: WasteEditRequest): Promise<WasteRequestDetailDTO> {
@@ -301,7 +302,7 @@ export class WasteRequestsService {
     body: WasteCreateRequest,
     holdCfg: WasteHoldConfig,
     rulesVersion: string,
-    pickupProvince?: string | null,
+    pickupAddress?: OldAreaAddress | null,
   ): Promise<string> {
     await lockWasteCustomer(tx, userId);
     const now = new Date();
@@ -317,7 +318,7 @@ export class WasteRequestsService {
     }
     const result = await this.hold.validateAndHold(
       tx,
-      { path: 'CREATE', userId, method: body.method, lines: body.lines, pointId: body.method === 'DROP_OFF' ? body.pointId ?? null : null, pickupProvince, now },
+      { path: 'CREATE', userId, method: body.method, lines: body.lines, pointId: body.method === 'DROP_OFF' ? body.pointId ?? null : null, pickupAddress, now },
       holdCfg,
     );
     let code: string | null = null;
