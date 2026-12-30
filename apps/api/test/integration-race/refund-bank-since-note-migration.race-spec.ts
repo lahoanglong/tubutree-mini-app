@@ -12,7 +12,7 @@ describe('migration refund_bank_since_note (real Postgres)', () => {
   let before: string | undefined;
   const sql = () => readFileSync(SQL_PATH, 'utf-8');
   const put = (bodyTemplate: string) =>
-    prisma.notificationTemplate.upsert({ where: { code: CODE }, create: { code: CODE, channel: 'INAPP', bodyTemplate }, update: { bodyTemplate } });
+    prisma.notificationTemplate.upsert({ where: { code: CODE }, create: { id: 'nt-refund-bank-requested', code: CODE, channel: 'INAPP', bodyTemplate }, update: { bodyTemplate } });
   const read = async () => (await prisma.notificationTemplate.findUniqueOrThrow({ where: { code: CODE } })).bodyTemplate;
 
   beforeAll(async () => {
