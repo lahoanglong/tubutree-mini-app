@@ -63,6 +63,7 @@ afterEach(() => {
 });
 
 async function sentThenReopened(merchant: 'Shopee' | 'Lazada', blocked = false) {
+  mounted?.unmount();
   mounted = render(<CashbackPage />);
   await flush(8);
   if (blocked) state.win = null;
