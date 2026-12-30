@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createTestRoot as createRoot } from '@/test-utils/teardown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TetCouponBanner } from './tet-coupon-banner';
 
@@ -51,10 +51,10 @@ describe('TetCouponBanner', () => {
 
   it('khoảng cách phía trên nằm ở chính khối banner (mt-4): banner ẩn thì không để lại khoảng trống', () => {
     vi.setSystemTime(Date.parse('2026-12-12T10:00:00Z'));
-    mount();
+    const first = mount();
     expect(host.querySelector('[data-testid="tet-coupon"]')!.className).toContain('mt-4');
     vi.setSystemTime(Date.parse('2026-12-13T02:00:00Z'));
-    host.innerHTML = '';
+    act(() => first.unmount());
     mount();
     expect(host.innerHTML).toBe('');
   });

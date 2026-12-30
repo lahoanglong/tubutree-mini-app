@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createRoot } from 'react-dom/client';
+import { createTestRoot as createRoot } from '@/test-utils/teardown';
 import { ApiError, NetworkError } from '@/lib/client-api';
 
 const mocks = vi.hoisted(() => ({ phase: 'authenticated' as 'authenticated' | 'guest' | 'unavailable' | 'loading', push: vi.fn(), post: vi.fn(), get: vi.fn() }));

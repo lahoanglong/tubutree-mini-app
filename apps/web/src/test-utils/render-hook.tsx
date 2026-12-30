@@ -1,6 +1,6 @@
 /** renderHook tối giản cho spec (không thêm dependency testing-library): chạy hook trong QueryClientProvider, `result.current` luôn là giá trị mới nhất. CHỈ dùng trong *.spec.tsx. */
 import { act, type ReactNode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createTestRoot as createRoot } from './teardown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

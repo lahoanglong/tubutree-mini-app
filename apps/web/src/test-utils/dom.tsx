@@ -4,8 +4,9 @@
  * CHỈ dùng trong *.spec.tsx.
  */
 import { act, type ReactElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createTestRoot } from './teardown';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,7 +19,7 @@ export interface Rendered {
 export function render(ui: ReactElement, client: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })): Rendered {
   const container = document.createElement('div');
   document.body.appendChild(container);
-  const root = createRoot(container);
+  const root = createTestRoot(container);
   act(() => {
     root.render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
   });

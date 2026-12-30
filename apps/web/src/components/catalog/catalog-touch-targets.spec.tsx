@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement, type ReactElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createTestRoot as createRoot } from '@/test-utils/teardown';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { SortBar } from '@/components/mini/sort-bar';
