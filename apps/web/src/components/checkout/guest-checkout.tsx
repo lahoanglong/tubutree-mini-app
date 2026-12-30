@@ -32,6 +32,8 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { CheckMark, miniCheckbox, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { trackWebEvent } from '@/lib/analytics';
+import { useCheckoutFunnel } from '@/components/analytics/use-checkout-funnel';
+import { checkoutZonesProp, productZoneFlags } from '@tubutree/shared-types';
 import { trackScanOrder } from '@/lib/scan-funnel';
 import { ApiError, hasSessionMarker } from '@/lib/client-api';
 import { isOutcomeUnknown } from '@/lib/checkout-waste';
@@ -397,6 +399,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       return { res, trackingKey: vars.trackingKey };
     },
     onSuccess: ({ res, trackingKey }, vars) => {
+      funnel.ordered();
       if (rememberNow.current) {
         const a = vars.body.address;
         rememberRecipient({
@@ -518,6 +521,18 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           fulfiller: r.fulfiller,
           ...(isFlowerProductSlug(r.slug) ? { flowerLine: true } : {}),
         }));
+  // Khu lấy theo slug và SKU: báo giá khách vãng lai không trả `foodLine`, đọc dòng báo giá thì hàng Chợ Deli thành Gia dụng.
+  // Món chỉ là thực phẩm theo gian hàng (không slug `cdl-`, không SKU CDL-) vẫn bị tính Gia dụng.
+  const zones = checkoutZonesProp(view.rows.filter((r) => r.state === 'ok').map((r) => productZoneFlags({ slug: r.slug, skus: [r.sku] })));
+  const funnel = useCheckoutFunnel({ guest: true, quoteReady: quoteFresh, itemCount: lines.length, addressId: null, zones });
+  // Đợi qua nhịp chờ của báo giá: ô đường mới gõ vài chữ chưa phải là đã nhập xong địa chỉ.
+  const addressEntered = !!address && settledInput !== null && settledInput === quoteInput;
+  const addressSent = useRef(false);
+  useEffect(() => {
+    if (!addressEntered || addressSent.current) return;
+    addressSent.current = true;
+    funnel.step('address_saved');
+  }, [addressEntered, funnel]);
   // Số ước tính chỉ hiện cả bộ (tiền hàng, giảm giá, phí, tổng) để các dòng luôn cộng đúng.
   const money = quote ?? (estimate ? early : undefined);
   const subtotal = money?.subtotal ?? view.subtotal;
@@ -664,7 +679,12 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   ) : (
     <button
       type="button"
-      onClick={onPlace}
+      onClick={() => {
+        // Ở nút chứ không trong `onPlace`: lượt bấm chờ báo giá gọi lại `onPlace`, sẽ đếm một lần bấm thành hai.
+        // Thiếu ô thì khách còn kẹt ở biểu mẫu, chưa phải bước đặt: cùng nghĩa với trang của khách đã đăng nhập.
+        if (!place.isPending && !place.isSuccess && formValid && address && flowerReady()) funnel.step('place_order_click');
+        onPlace();
+      }}
       disabled={placeDisabled}
       aria-busy={place.isPending || waitingToPlace || undefined}
       data-testid="guest-place-order"
@@ -821,7 +841,10 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
                         type="radio"
                         name="guest-pay"
                         checked={payment === k}
-                        onChange={() => setPayment(k)}
+                        onChange={() => {
+                          setPayment(k);
+                          funnel.step('payment_method_selected', k);
+                        }}
                         disabled={!!reason || busy}
                         aria-describedby={reason ? `${ids.pay}-${k}` : `${ids.pay}-${k}-cue`}
                         className={`${miniRadio} ${miniRadioGutter} ${reason ? 'opacity-[0.45] md:opacity-60' : ''}`}

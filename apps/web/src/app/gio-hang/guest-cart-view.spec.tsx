@@ -210,6 +210,16 @@ describe('/gio-hang — khách chưa đăng nhập, cờ giỏ khách bật', ()
     expect(named('login_wall_shown')).toHaveLength(1);
   });
 
+  it('đặt hàng không đăng nhập bật: giỏ không phải tường đăng nhập, không phát login_wall_shown', async () => {
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const qc = clientWith(null);
+    qc.setQueryData(['public-config'], { ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: true });
+    const c = await mount(qc, (el) => !!el.querySelector('a[href="/thanh-toan"]'));
+    expect(c.querySelector('a[href="/thanh-toan"]')).not.toBeNull();
+    expect(named('cart_viewed')).toHaveLength(1);
+    expect(named('login_wall_shown')).toHaveLength(0);
+  });
+
   it('xoá dòng cuối: giỏ khách trống thì hiện giỏ trống', async () => {
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 1 }]);
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="cart-line"][data-state="ok"]'));
@@ -830,6 +840,7 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     const ctas = [...c.querySelectorAll('a[data-testid="guest-cart-login"]')];
     expect(ctas.map((a) => a.textContent)).toEqual(['Đăng nhập để đặt hàng', 'Đăng nhập để đặt hàng']);
     expect(ctas[0]!.getAttribute('href')).toContain('/dang-nhap');
+    expect(named('login_wall_shown')).toEqual([['login_wall_shown', { from: '/gio-hang' }]]);
   });
 
   it('đơn trong trần: không có câu báo cách trả tiền', async () => {
