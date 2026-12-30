@@ -172,6 +172,13 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(r.container.textContent).not.toContain('ưu đãi thành viên');
   });
 
+  it('mở thẳng Thanh toán (không qua giỏ): món đã bỏ chọn ở giỏ không bị tính', async () => {
+    localStorage.setItem('tubu_cart_unpicked', JSON.stringify({ 'v1@1': 2 }));
+    const r = await mount();
+    expect(r.container.textContent).toContain('Chọn ít nhất một sản phẩm');
+    expect(m.quote).not.toHaveBeenCalled();
+  });
+
   it('cấu hình không có quà đơn đầu: ẩn dòng mời đăng nhập', async () => {
     m.config = { webGuestCheckoutEnabled: true };
     const r = await mount();

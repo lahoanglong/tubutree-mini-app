@@ -857,6 +857,14 @@ describe('CheckoutPage — tóm tắt tạm khi chưa có địa chỉ: các dò
     expect(screen.queryByText('85.000đ')).toBeNull();
   });
 
+  it('mở thẳng Thanh toán (không qua giỏ): món đã bỏ chọn ở giỏ không bị tính', async () => {
+    localStorage.setItem('tubu_cart_unpicked', JSON.stringify({ ci2: 99 }));
+    mocks.getCart.mockResolvedValue(TWO);
+    renderPage();
+    await screen.findByText('Nhập địa chỉ để tính phí');
+    expect(mocks.voucherProps[mocks.voucherProps.length - 1]!.previewParams).toEqual({ storefrontSlug: undefined, itemIds: ['ci1'] });
+  });
+
   it('lựa chọn nhớ lại bằng đúng mọi dòng của giỏ: vẫn là cả giỏ, trừ combo', async () => {
     mocks.locState = { itemIds: ['ci1', 'ci2'] };
     mocks.getCart.mockResolvedValue(TWO);

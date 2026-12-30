@@ -64,11 +64,17 @@ describe('cartStockNote: dòng tồn kho ở giỏ, một luật cho hai app (L5
     expect(cartStockNote(50, 40)).toBe('Vượt số hàng đang có, giảm bớt để thanh toán');
   });
 
-  it('tồn trên ngưỡng không bao giờ có chữ số trong dòng ghi chú (21, 40, 999, 99.999, 100.000, 99.999.988)', () => {
+  it('tồn trên ngưỡng không bao giờ lộ số tồn trong dòng ghi chú (21, 40, 999, 99.999, 100.000, 99.999.988)', () => {
     for (const stock of [LOW_STOCK_NOTICE + 1, 40, 999, PLENTY_STOCK - 1, PLENTY_STOCK, 99_999_988]) {
-      expect(cartStockNote(stock, stock)).toBeNull();
+      expect(cartStockNote(Math.min(stock, QTY_PICK_CAP - 1), stock)).toBeNull();
       expect(cartStockNote(stock + 1, stock)).not.toMatch(/\d/);
     }
+  });
+
+  it('còn nhiều mà dừng ở trần 99: nói "Tối đa 99 sản phẩm"; vượt tồn thì câu vượt tồn thắng', () => {
+    expect(cartStockNote(99, 500)).toBe('Tối đa 99 sản phẩm');
+    expect(cartStockNote(98, 500)).toBeNull();
+    expect(cartStockNote(99, 50)).toBe('Vượt số hàng đang có, giảm bớt để thanh toán');
   });
 });
 
