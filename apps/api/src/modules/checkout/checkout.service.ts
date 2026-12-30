@@ -30,6 +30,8 @@ import {
   type PickupOptionsResponse,
   type ReturnPackagingSuggestion,
   foodDeliveryFor,
+  isHcmOldArea,
+  type OldAreaAddress,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
 import { orderFirstTouchColumns, orderSellerLink } from '../../common/attribution';
@@ -68,7 +70,7 @@ import { WasteRequestsService, type InlinePickupPrepared } from '../waste-exchan
 import { WasteReturnPackagingService } from '../waste-exchange/customer/waste-return-packaging.service';
 import { WasteHoldService } from '../waste-exchange/core/waste-hold.service';
 import { WASTE_MESSAGES } from '../waste-exchange/core/waste-messages';
-import { assertPickupItemsAllowedForProvince, isHcmProvince } from '../waste-exchange/core/waste-pickup-rules';
+import { assertPickupItemsAllowedForProvince } from '../waste-exchange/core/waste-pickup-rules';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { LINK_CODE_RE } from '../affiliate/affiliate-link-stats';
 import { normalizeZaloPhone } from '../../common/phone';
@@ -815,10 +817,10 @@ export class CheckoutService {
               `ck:${idempotencyKey ?? codes[0]}`,
               pickupInput.inline!.lines.map((l) => ({ itemId: l.itemId, declaredQty: l.qty })),
               inlinePrepared,
-              address.province,
+              address,
             )
           : pickupInput.wasteRequestId;
-        const pickup = pickupRequestId ? await lockPickupRequestForCheckout(tx, userId, pickupRequestId, address.province) : null;
+        const pickup = pickupRequestId ? await lockPickupRequestForCheckout(tx, userId, pickupRequestId, address) : null;
         // Miễn phí giao đã tính theo điểm đọc trước tx; phiếu có sẵn bị sửa/đổi giữa chừng thì kiểm lại dưới khoá, không giao miễn phí cho phiếu thiếu điểm.
         if (pickup && freeShipMinPoints !== null && pickup.estimatedPoints < freeShipMinPoints) throw new ConflictException(PICKUP_CHANGED_MESSAGE);
 
@@ -2004,7 +2006,7 @@ export class CheckoutService {
 
   private async evaluatePickup(
     userId: string,
-    address: { province: string },
+    address: OldAreaAddress,
     groups: { fulfiller: LineFulfiller; lines: CheckoutLine[] }[],
     input: PickupRequestInput,
   ): Promise<PickupEvaluation> {
@@ -2050,8 +2052,8 @@ export class CheckoutService {
     const mode = input.wasteRequestId ? 'REQUEST' : 'INLINE';
     const { estimatedPoints, reason, wasteGrams } =
       mode === 'REQUEST'
-        ? await this.requestPickupStanding(userId, input.wasteRequestId!, address.province, minPoints)
-        : await this.inlinePickupStanding(wasteHold, userId, input.inline!.lines, address.province, prepared);
+        ? await this.requestPickupStanding(userId, input.wasteRequestId!, address, minPoints)
+        : await this.inlinePickupStanding(wasteHold, userId, input.inline!.lines, address, prepared);
     const tooHeavy = weightRule ? wasteTooHeavyReason(wasteGrams, weights.maxReturnWeightGrams) : null;
     const blocker = tooHeavy ?? paused ?? reason;
     const eligible = blocker === null;
@@ -2068,7 +2070,7 @@ export class CheckoutService {
   private async requestPickupStanding(
     userId: string,
     wasteRequestId: string,
-    province: string,
+    address: OldAreaAddress,
     minPoints: number,
   ): Promise<{ estimatedPoints: number; reason: string | null; wasteGrams: number }> {
     const req = await this.prisma.wasteRequest.findFirst({
@@ -2076,7 +2078,7 @@ export class CheckoutService {
       select: { estimatedPoints: true, lines: { select: { declaredQty: true, gramsPerUnit: true, item: { select: { hazardous: true } } } } },
     });
     if (!req) return { estimatedPoints: 0, reason: PICKUP_REQUEST_GONE_MESSAGE, wasteGrams: 0 };
-    assertPickupItemsAllowedForProvince(req.lines.map((l) => ({ hazardous: l.item.hazardous })), province);
+    assertPickupItemsAllowedForProvince(req.lines.map((l) => ({ hazardous: l.item.hazardous })), address);
     const missing = minPoints - req.estimatedPoints;
     return {
       estimatedPoints: req.estimatedPoints,
@@ -2093,11 +2095,11 @@ export class CheckoutService {
     wasteHold: WasteHoldService,
     userId: string,
     lines: { itemId: string; qty: number }[],
-    province: string,
+    address: OldAreaAddress,
     prepared: InlinePickupPrepared,
   ): Promise<{ estimatedPoints: number; reason: string | null; wasteGrams: number }> {
     const items = await this.prisma.wasteItem.findMany({ where: { id: { in: lines.map((l) => l.itemId) } }, select: { id: true, hazardous: true, gramsPerUnit: true } });
-    assertPickupItemsAllowedForProvince(items, province);
+    assertPickupItemsAllowedForProvince(items, address);
     const wasteGrams = declaredWasteGrams(lines.map((l) => ({ qty: l.qty, gramsPerUnit: items.find((i) => i.id === l.itemId)?.gramsPerUnit })));
     const input = {
       path: 'CREATE' as const,
@@ -2136,7 +2138,7 @@ export class CheckoutService {
     const gateOpen = !!tubu && (await this.pickupGateOpen());
     if (!gateOpen) return { gateOpen, minPoints: holdCfg.pickupMinPoints, ...weights, items: [], existingRequest: null };
 
-    const hcm = isHcmProvince(address.province);
+    const hcm = isHcmOldArea(address);
     const [items, existing] = await Promise.all([
       this.prisma.wasteItem.findMany({
         where: { status: 'ACTIVE' },

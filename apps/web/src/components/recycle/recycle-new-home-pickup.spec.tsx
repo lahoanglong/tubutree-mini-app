@@ -259,13 +259,16 @@ describe('Shipper lấy tận nhà (web): báo phí', () => {
 });
 
 describe('Shipper lấy tận nhà (web): Pin cũ ngoài TP.HCM', () => {
-  const withBattery = (province: string) => {
+  const withBattery = (province: string, ward: Partial<ReturnType<typeof makeAddress>> = {}) => {
     state.me = makeWasteMe({ laneFlags: { dropoff: true, mailin: true, pickup: true }, items: [ITEM_CARTON, ITEM_MILK, { ...ITEM_BATTERY, status: 'ACTIVE' }] });
-    state.addresses = [makeAddress({ province })];
+    state.addresses = [makeAddress({ province, ...ward })];
     atStep2({ ...DRAFT, lines: { ...LINES, 'item-battery': 2 } });
   };
-  it('địa chỉ ngoài TP.HCM: đúng câu cố định, nút khoá', async () => {
-    withBattery('Hà Nội');
+  it.each([
+    ['Hà Nội', 'Hà Nội', { ward: 'Phường Hoàn Kiếm', provinceCode: '84_VN101', wardCode: '84_VN10101' }],
+    ['Thủ Dầu Một chung mã tỉnh TP.HCM', 'Hồ Chí Minh', { ward: 'Phường Thủ Dầu Một', provinceCode: '84_VN129', wardCode: '84_VN12987' }],
+  ])('địa chỉ ngoài TP.HCM cũ (%s): đúng câu cố định, nút khoá', async (_n, province, ward) => {
+    withBattery(province, ward);
     const c = await mount();
     expect(testid(c, 'home-pickup-notice')?.textContent).toBe(HOME_PICKUP_BATTERY_TEXT);
     click(check(c));

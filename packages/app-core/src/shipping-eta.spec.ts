@@ -128,7 +128,7 @@ describe('scheduleEtaLabel: lịch kho (Thứ 2 – Thứ 7, cắt đơn 15:00, 
   const S: DeliverySchedule = { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: [], hcmDays: [1, 2], provinceDays: [2, 4] };
   // 19/11/2026 là Thứ 5. Giờ VN = UTC + 7.
   const vn = (iso: string) => new Date(`${iso}+07:00`);
-  const HCM = 'Thành phố Hồ Chí Minh';
+  const HCM = { province: 'Thành phố Hồ Chí Minh', ward: 'Phường Bến Thành', wardCode: '84_VN12921' };
 
   it.each([
     ['Thứ 5 10:00, trước giờ cắt: xuất kho trong ngày (đúng ví dụ PO)', '2026-11-19T10:00:00', 'T6 20/11 – T7 21/11'],
@@ -145,10 +145,10 @@ describe('scheduleEtaLabel: lịch kho (Thứ 2 – Thứ 7, cắt đơn 15:00, 
 
   it('tỉnh khác 2–4 ngày làm việc; chưa biết tỉnh (trang chi tiết) thì từ sớm nhất TP.HCM tới muộn nhất tỉnh khác', () => {
     const at = vn('2026-11-19T10:00:00');
-    expect(scheduleEtaLabel(S, 'Tỉnh Đồng Nai', at)).toBe('T7 21/11 – T3 24/11');
+    expect(scheduleEtaLabel(S, { province: 'Tỉnh Đồng Nai' }, at)).toBe('T7 21/11 – T3 24/11');
     expect(scheduleEtaLabel(S, null, at)).toBe('T6 20/11 – T3 24/11');
-    expect(scheduleEtaLabel(S, '', at)).toBe('T6 20/11 – T3 24/11');
-    expect(scheduleEtaLabel(S, 'TP.HCM', at)).toBe('T6 20/11 – T7 21/11');
+    expect(scheduleEtaLabel(S, { province: '' }, at)).toBe('T6 20/11 – T3 24/11');
+    expect(scheduleEtaLabel(S, HCM, at)).toBe('T6 20/11 – T7 21/11');
   });
 
   it('ngày lễ: không xuất kho và không tính là ngày giao', () => {
@@ -178,13 +178,32 @@ describe('checkoutEtaLabel + etaSchedule: lịch kho thay khoảng ngày lịch 
   });
 
   it('có lịch: theo tỉnh của địa chỉ, không cần shippingEta; trộn gian hàng thì ghi rõ phần hàng Tubu', () => {
-    expect(checkoutEtaLabel(null, ['TUBU'], at, S, 'Thành phố Hồ Chí Minh')).toBe('T6 20/11 – T7 21/11');
-    expect(checkoutEtaLabel({ minDays: 9, maxDays: 9 }, ['TUBU', 'MERCHANT'], at, S, 'Tỉnh Cà Mau')).toBe('T7 21/11 – T3 24/11 (hàng Tubu Tree)');
-    expect(checkoutEtaLabel(null, ['MERCHANT'], at, S, 'TP.HCM')).toBeNull();
+    const hcm = { province: 'Thành phố Hồ Chí Minh', ward: 'Phường Bến Thành', wardCode: '84_VN12921' };
+    expect(checkoutEtaLabel(null, ['TUBU'], at, S, hcm)).toBe('T6 20/11 – T7 21/11');
+    expect(checkoutEtaLabel({ minDays: 9, maxDays: 9 }, ['TUBU', 'MERCHANT'], at, S, { province: 'Tỉnh Cà Mau' })).toBe('T7 21/11 – T3 24/11 (hàng Tubu Tree)');
+    expect(checkoutEtaLabel(null, ['MERCHANT'], at, S, hcm)).toBeNull();
   });
 
   it('không lịch: giữ khoảng ngày lịch cũ, thiếu cấu hình thì không hứa', () => {
-    expect(checkoutEtaLabel({ minDays: 1, maxDays: 2 }, ['TUBU'], at, null, 'TP.HCM')).toBe('20/11 – 21/11');
+    expect(checkoutEtaLabel({ minDays: 1, maxDays: 2 }, ['TUBU'], at, null, { province: 'TP.HCM' })).toBe('20/11 – 21/11');
     expect(checkoutEtaLabel(null, ['TUBU'], at, null)).toBeNull();
   });
+});
+
+describe('scheduleEtaLabel xét theo phường', () => {
+  const s: DeliverySchedule = { cutoff: '15:00', workDays: [1, 2, 3, 4, 5, 6], holidays: [], hcmDays: [1, 2], provinceDays: [2, 4] };
+  const now = new Date('2026-10-05T03:00:00.000Z');
+  const hcm = { province: 'Hồ Chí Minh', provinceCode: '84_VN129' };
+  const range = (a: Parameters<typeof scheduleEtaLabel>[1]) => scheduleEtaLabel(s, a, now);
+  const far = () => range({ province: 'Hà Nội' });
+
+  it('Quận 1 nhanh hơn tỉnh khác', () => {
+    expect(range({ ...hcm, ward: 'Phường Bến Thành', wardCode: '84_VN12921' })).not.toBe(far());
+  });
+  it.each([
+    ['Thủ Dầu Một', { ...hcm, ward: 'Phường Thủ Dầu Một', wardCode: '84_VN12987' }],
+    ['Vũng Tàu', { ...hcm, ward: 'Phường Vũng Tàu', wardCode: '84_VN129102' }],
+    ['Côn Đảo', { ...hcm, ward: 'Đặc khu Côn Đảo', wardCode: '84_VN129163' }],
+    ['mới chọn tỉnh, chưa chọn phường', hcm],
+  ])('%s: mốc của tỉnh khác', (_n, a) => expect(range(a)).toBe(far()));
 });

@@ -12,6 +12,21 @@ import {
 const addr = (over: Record<string, unknown> = {}) => ({ recipient: 'A', phone: '0912345678', street: '12 ngõ 34 Cầu Giấy', ward: 'Dịch Vọng', district: 'Cầu Giấy', province: 'Hà Nội', ...over });
 const prior = (userId: string, shipping: Record<string, unknown>): PriorRedemption => ({ userId, marks: marksOf(shipping) });
 
+describe('địa chỉ sau khi gộp tỉnh: so theo mã, còn so được dấu cũ', () => {
+  const hit = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+    matchPriorRedemptions({ userId: 'u1', marks: marksOf(addr({ phone: '', ...a })) }, [prior('u2', addr({ phone: '', ...b }))], 1)?.matchedOn ?? null;
+
+  it('cùng mã tỉnh, khác tên (đơn cũ ghi Bình Dương) vẫn trùng', () => {
+    expect(hit({ province: 'Hồ Chí Minh', provinceCode: '84_VN129' }, { province: 'Bình Dương', provinceCode: '84_VN129' })).toBe('address');
+  });
+  it('đơn cũ mã 79 vẫn trùng theo tên', () => {
+    expect(hit({ province: 'Hồ Chí Minh', provinceCode: '84_VN129' }, { province: 'Hồ Chí Minh', provinceCode: '79' })).toBe('address');
+  });
+  it('mã "00" không làm hai tỉnh khác nhau thành một', () => {
+    expect(hit({ province: 'Hà Nội', provinceCode: '00' }, { province: 'Đà Nẵng', provinceCode: '00' })).toBeNull();
+  });
+});
+
 describe('phoneTail', () => {
   it('mọi dạng gõ của một số ra cùng 9 số cuối', () => {
     for (const v of ['0912345678', '+84912345678', '84912345678', '091 234 5678', '0912.345.678']) expect([v, phoneTail(v)]).toEqual([v, '912345678']);

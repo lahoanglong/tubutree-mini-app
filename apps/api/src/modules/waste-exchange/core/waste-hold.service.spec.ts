@@ -3,6 +3,7 @@ import { formatVnDate } from '../../../common/vn-time';
 import { WasteHoldService, type WasteCapUsage, type WasteHoldInput } from './waste-hold.service';
 
 const NOW = new Date('2026-10-17T03:00:00.000Z');
+const at = (province: string) => ({ province, ward: 'Phường Bến Thành', wardCode: /đồng nai|hà nội|bình dương/i.test(province) ? '' : '84_VN12903' });
 const CFG = { laneDropoff: true, laneMailin: true, lanePickup: true, mailinMinPoints: 15_000, pickupMinPoints: 10_000, customerMonthlyCapPoints: 60_000, maxOpenRequests: 2, requestHoldDays: 7, receivedCredit: false };
 const carton = { id: 'carton', code: 'CARTON', name: 'Thùng carton', unitLabel: 'thùng', unitsPerPoint: 1, pointsPerGroup: 1_000, dropsPerUnit: 2, gramsPerUnit: 300, dailyCapQty: 20, monthlyCapQty: 60, status: 'ACTIVE', hazardous: false, warehouseOnly: false };
 const milk = { ...carton, id: 'milk', code: 'MILK_CARTON', name: 'Vỏ hộp sữa', unitLabel: 'vỏ', unitsPerPoint: 5, dailyCapQty: null, monthlyCapQty: null, warehouseOnly: true };
@@ -74,11 +75,11 @@ describe('WasteHoldService, pin (hazardous = xử lý riêng, chỉ mang tới �
   });
   it.each([
     ['MAIL_IN', { method: 'MAIL_IN' as const, pointId: null }],
-    ['MAIL_IN dù địa chỉ ở TP.HCM', { method: 'MAIL_IN' as const, pointId: null, pickupProvince: HCM }],
+    ['MAIL_IN dù địa chỉ ở TP.HCM', { method: 'MAIL_IN' as const, pointId: null, pickupAddress: at(HCM) }],
     ['PICKUP chưa biết tỉnh', { method: 'PICKUP' as const, pointId: null }],
-    ['PICKUP ngoài TP.HCM', { method: 'PICKUP' as const, pointId: null, pickupProvince: 'Tỉnh Đồng Nai' }],
+    ['PICKUP ngoài TP.HCM', { method: 'PICKUP' as const, pointId: null, pickupAddress: at('Tỉnh Đồng Nai') }],
     ['HOME_PICKUP chưa biết tỉnh', { method: 'HOME_PICKUP' as const, pointId: null }],
-    ['HOME_PICKUP ngoài TP.HCM', { method: 'HOME_PICKUP' as const, pointId: null, pickupProvince: 'Thành phố Hà Nội' }],
+    ['HOME_PICKUP ngoài TP.HCM', { method: 'HOME_PICKUP' as const, pointId: null, pickupAddress: at('Thành phố Hà Nội') }],
   ])('%s có pin bị chặn kèm lý do, cả lúc tạo lẫn lúc xem trước', async (_n, over) => {
     const a = setup({ items: [carton, pin], links: [] });
     const lines = [{ itemId: 'carton', declaredQty: 20 }, ...pinLines(10)];
@@ -94,15 +95,15 @@ describe('WasteHoldService, pin (hazardous = xử lý riêng, chỉ mang tới �
     for (const province of [HCM, 'TP. Hồ Chí Minh', 'TP.HCM', 'Hồ Chí Minh']) {
       const a = setup({ items: [carton, pin], links: [] });
       const lines = [{ itemId: 'carton', declaredQty: 20 }, ...pinLines(10)];
-      await expect(a.svc.validateAndHold(a.tx, input({ ...over, pointId: null, pickupProvince: province, lines }), CFG)).resolves.toMatchObject({ pointId: 'wh' });
+      await expect(a.svc.validateAndHold(a.tx, input({ ...over, pointId: null, pickupAddress: at(province), lines }), CFG)).resolves.toMatchObject({ pointId: 'wh' });
       const b = setup({ items: [carton, pin], links: [] });
-      expect((await b.svc.evaluate(b.tx, input({ ...over, pointId: null, pickupProvince: province, lines }), CFG)).blocks).toEqual([]);
+      expect((await b.svc.evaluate(b.tx, input({ ...over, pointId: null, pickupAddress: at(province), lines }), CFG)).blocks).toEqual([]);
     }
   });
   it('địa chỉ có chữ Hồ Chí Minh lẫn trong tỉnh khác không được tính là TP.HCM', async () => {
     const { svc, tx } = setup({ items: [carton, pin], links: [] });
     await expect(
-      svc.validateAndHold(tx, input({ method: 'HOME_PICKUP', pointId: null, pickupProvince: 'Tỉnh Bình Dương, gần Hồ Chí Minh', lines: [{ itemId: 'carton', declaredQty: 20 }, ...pinLines(10)] }), CFG),
+      svc.validateAndHold(tx, input({ method: 'HOME_PICKUP', pointId: null, pickupAddress: at('Tỉnh Bình Dương, gần Hồ Chí Minh'), lines: [{ itemId: 'carton', declaredQty: 20 }, ...pinLines(10)] }), CFG),
     ).rejects.toThrow(SHIP_REFUSED);
   });
   it('EDIT một yêu cầu gửi kho để thêm pin cũng bị chặn', async () => {
@@ -295,7 +296,7 @@ describe('WasteHoldService.evaluate', () => {
 });
 
 describe('WasteHoldService, HOME_PICKUP (shipper lấy rác tận nhà) cùng luật PICKUP', () => {
-  const HP = (over: Partial<WasteHoldInput> = {}) => input({ method: 'HOME_PICKUP', pointId: null, pickupProvince: 'Thành phố Hồ Chí Minh', lines: [{ itemId: 'carton', declaredQty: 10 }], ...over });
+  const HP = (over: Partial<WasteHoldInput> = {}) => input({ method: 'HOME_PICKUP', pointId: null, pickupAddress: at('Thành phố Hồ Chí Minh'), lines: [{ itemId: 'carton', declaredQty: 10 }], ...over });
 
   it('ngưỡng điểm tối thiểu dùng pickupMinPoints (10.000), không phải mailinMinPoints (15.000)', async () => {
     const ok = setup();

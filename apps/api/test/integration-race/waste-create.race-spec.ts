@@ -212,7 +212,7 @@ describe('waste create races (real Postgres, spec 17.3)', () => {
           declaredWeightGrams: 2000,
           usePointsForShipFee: true,
         }),
-      () => prisma.$transaction((tx) => svc.createPickupInTx(tx, u.id, randKey(), lines, prepared, 'Thành phố Hồ Chí Minh')),
+      () => prisma.$transaction((tx) => svc.createPickupInTx(tx, u.id, randKey(), lines, prepared, { province: 'Thành phố Hồ Chí Minh', wardCode: '84_VN12921' })),
     );
     expect(errorsOf(rs).join()).not.toMatch(/40P01|P2034/);
     expect(rs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);

@@ -106,15 +106,16 @@ describe('GeoPicker: tìm phường/xã', () => {
     await waitFor(() => expect(mocks.getProvinces).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: /^Tỉnh\/Thành phố/ }));
     const list = await screen.findByRole('listbox', { name: 'Tỉnh/Thành phố' });
-    fireEvent.click(within(list).getByRole('option', { name: 'Hồ Chí Minh' }));
+    expect(within(list).getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(within(list).getByRole('option', { name: 'Hồ Chí Minh (gồm Bà Rịa-Vũng Tàu, Bình Dương)' }));
     expect(onValue).toHaveBeenLastCalledWith({ province: 'Hồ Chí Minh', provinceCode: '84_VN129', ward: '', wardCode: '' });
     expect(screen.getByRole('button', { name: /^Tỉnh\/Thành phố/ })).toHaveAccessibleName('Tỉnh/Thành phố: Hồ Chí Minh');
     fireEvent.click(screen.getByRole('button', { name: /^Tỉnh\/Thành phố/ }));
     const again = await screen.findByRole('listbox', { name: 'Tỉnh/Thành phố' });
-    expect(within(again).getAllByRole('option', { selected: true }).map((o) => o.textContent)).toEqual(['Hồ Chí Minh']);
+    expect(within(again).getAllByRole('option', { selected: true }).map((o) => o.textContent)).toEqual(['Hồ Chí Minh (gồm Bà Rịa-Vũng Tàu, Bình Dương)']);
   });
 
-  it('tên tỉnh đã lưu không có trong danh sách mà mã chung nhiều tỉnh: hiện đúng tên đã lưu như web, không đoán dòng đầu cùng mã, không dòng nào có dấu chọn', async () => {
+  it('tên tỉnh đã lưu khác tên dòng đã gộp: ô vẫn hiện tên đã lưu như web, dòng cùng mã được đánh dấu', async () => {
     mocks.getProvinces.mockResolvedValue([
       { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
       { code: '84_VN129', name: 'Bình Dương' },
@@ -131,7 +132,7 @@ describe('GeoPicker: tìm phường/xã', () => {
     const trigger = await screen.findByRole('button', { name: 'Tỉnh/Thành phố: Thành phố Hồ Chí Minh' });
     fireEvent.click(trigger);
     const list = await screen.findByRole('listbox', { name: 'Tỉnh/Thành phố' });
-    expect(within(list).queryAllByRole('option', { selected: true })).toHaveLength(0);
+    expect(within(list).queryAllByRole('option', { selected: true })).toHaveLength(1);
     expect(onChange).not.toHaveBeenCalled();
   });
 

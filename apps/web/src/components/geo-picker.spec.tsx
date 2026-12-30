@@ -240,7 +240,7 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(selectByLabel(c, 'Phường/Xã')!.getAttribute('data-value')).toBe('');
   });
 
-  it('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật): ô hiện đúng tỉnh khách chọn, chỉ một dòng có dấu chọn, đổi sang tỉnh chung mã được (xoá phường như mọi lần đổi tỉnh)', async () => {
+  it('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật): gộp còn một dòng ghi tên cũ, ô hiện đúng tỉnh đang lưu, một dòng có dấu chọn', async () => {
     const MERGED = [
       { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
       { code: '84_VN129', name: 'Bình Dương' },
@@ -256,14 +256,12 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(selectByLabel(c, 'Tỉnh/Thành phố')?.textContent).toContain('Hồ Chí Minh');
     click(selectByLabel(c, 'Tỉnh/Thành phố'));
     const picked = Array.from(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]'));
-    expect(picked.map((o) => o.textContent?.trim())).toEqual(['Hồ Chí Minh']);
-    chooseGeo(c, 'Tỉnh/Thành phố', 'Bình Dương');
-    await flush();
-    expect(spy).toHaveBeenLastCalledWith({ province: 'Bình Dương', provinceCode: '84_VN129', ward: '', wardCode: '' });
-    expect(selectByLabel(c, 'Tỉnh/Thành phố')?.textContent).toContain('Bình Dương');
+    expect(picked.map((o) => o.textContent?.trim())).toEqual(['Hồ Chí Minh (gồm Bà Rịa-Vũng Tàu, Bình Dương)']);
+    expect(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"]')).toHaveLength(1);
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it('tên tỉnh đã lưu không có trong danh sách mà mã chung nhiều tỉnh: hiện đúng tên đã lưu, không đoán dòng đầu cùng mã, không dòng nào có dấu chọn', async () => {
+  it('tên tỉnh đã lưu khác tên dòng đã gộp: ô vẫn hiện tên đã lưu (tên sẽ gửi đi), dòng cùng mã được đánh dấu', async () => {
     const MERGED = [
       { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
       { code: '84_VN129', name: 'Bình Dương' },
@@ -278,7 +276,7 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(trigger.textContent).toContain('Thành phố Hồ Chí Minh');
     expect(trigger.textContent).not.toContain('Bà Rịa-Vũng Tàu');
     click(trigger);
-    expect(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(0);
+    expect(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1);
     expect(spy).not.toHaveBeenCalled();
   });
 

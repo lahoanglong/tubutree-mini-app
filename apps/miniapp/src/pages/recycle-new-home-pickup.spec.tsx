@@ -292,9 +292,12 @@ describe('Shipper lấy tận nhà: Pin cũ ngoài TP.HCM', () => {
     atStep2({ ...DRAFT, lines: { 'item-carton': 2, 'item-battery': 4 } });
   };
 
-  it('địa chỉ ngoài TP.HCM: câu cố định, nút khoá', async () => {
+  it.each([
+    ['Hà Nội', { province: 'Hà Nội', ward: 'Phường Hoàn Kiếm', provinceCode: '84_VN101', wardCode: '84_VN10101' }],
+    ['Thủ Dầu Một chung mã tỉnh TP.HCM', { province: 'Hồ Chí Minh', ward: 'Phường Thủ Dầu Một', provinceCode: '84_VN129', wardCode: '84_VN12987' }],
+  ])('địa chỉ ngoài TP.HCM cũ (%s): câu cố định, nút khoá', async (_n, where) => {
     withBattery();
-    mocks.getAddresses.mockResolvedValue([makeAddress({ province: 'Hà Nội' })]);
+    mocks.getAddresses.mockResolvedValue([makeAddress(where)]);
     renderPage();
     expect(await screen.findByTestId('home-pickup-notice')).toHaveTextContent(HOME_PICKUP_BATTERY_TEXT);
     (await consentBox()).click();

@@ -14,15 +14,25 @@ describe('isHcmProvince', () => {
 
 describe('assertPickupItemsAllowedForProvince', () => {
   it('Pin cũ ở tỉnh khác bị chặn đúng câu thông báo', () => {
-    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: true }], 'Hà Nội')).toThrow(new BadRequestException(PICKUP_BATTERY_HCM_ONLY_MESSAGE));
+    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: true }], { province: 'Hà Nội' })).toThrow(new BadRequestException(PICKUP_BATTERY_HCM_ONLY_MESSAGE));
   });
 
+  const hcm = (ward: string, wardCode: string) => ({ province: 'Hồ Chí Minh', provinceCode: '84_VN129', ward, wardCode });
+
   it('Pin cũ ở TP.HCM được nhận', () => {
-    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: true }], 'Thành phố Hồ Chí Minh')).not.toThrow();
+    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: true }], hcm('Phường Bến Thành', '84_VN12921'))).not.toThrow();
+  });
+
+  it.each([
+    ['Thủ Dầu Một', hcm('Phường Thủ Dầu Một', '84_VN12987')],
+    ['Vũng Tàu', hcm('Phường Vũng Tàu', '84_VN129102')],
+    ['Côn Đảo', hcm('Đặc khu Côn Đảo', '84_VN129163')],
+  ])('Pin cũ ở %s (cùng mã tỉnh TP.HCM) bị chặn', (_n, address) => {
+    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: true }], address)).toThrow(BadRequestException);
   });
 
   it('hàng thường nhận ở mọi tỉnh', () => {
-    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: false }], 'Hà Nội')).not.toThrow();
+    expect(() => assertPickupItemsAllowedForProvince([{ hazardous: false }], { province: 'Hà Nội' })).not.toThrow();
   });
 
   it('thiếu tỉnh với Pin cũ bị chặn', () => {

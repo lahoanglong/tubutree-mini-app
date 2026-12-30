@@ -919,7 +919,7 @@ export default function CheckoutPage() {
   const shipRow = quote.data ? shippingRowView(quote.data) : null;
   // Cùng điều kiện với màn thành công: chưa có cấu hình thì không hứa ngày giao; giỏ chỉ có hàng gian hàng tự giao thì cũng không.
   const etaLabel = publicConfig.isLoaded
-    ? checkoutEtaLabel(publicConfig.shippingEta, shipments.map((sh) => sh.fulfiller.kind), undefined, etaSchedule(publicConfig), addresses.data?.find((a) => a.id === addressId)?.province)
+    ? checkoutEtaLabel(publicConfig.shippingEta, shipments.map((sh) => sh.fulfiller.kind), undefined, etaSchedule(publicConfig), addresses.data?.find((a) => a.id === addressId))
     : null;
 
   const shownItems = itemIds

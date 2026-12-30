@@ -38,12 +38,16 @@ export class WastePreviewService {
       receivedCredit: snap.receivedCredit === true,
     };
     if (body.method === 'PICKUP' || body.method === 'HOME_PICKUP') holdCfg.lanePickup = (await computeWastePublicFlags(this.systemConfig)).pickup;
-    // Shipper lấy tận nhà: Pin cũ chỉ đi được khi địa chỉ lấy ở TP.HCM, nên xem trước cần biết tỉnh/thành (địa chỉ theo mã tỉnh hoặc địa chỉ mặc định).
-    const pickupProvince = body.method === 'HOME_PICKUP' ? ((await this.province(userId, body.provinceCode))?.name ?? null) : null;
+    // Shipper lấy tận nhà: Pin cũ chỉ đi được khi địa chỉ lấy ở TP.HCM cũ, nên xem trước cần biết phường.
+    // Chỉ địa chỉ mặc định đủ phường để xét khu vực; chỉ có mã tỉnh thì coi như chưa biết, báo giá và đặt lịch quyết theo địa chỉ đã chọn.
+    const pickupAddress =
+      body.method === 'HOME_PICKUP' && !body.provinceCode
+        ? await this.prisma.address.findFirst({ where: { userId, isDefault: true }, select: { province: true, provinceCode: true, district: true, ward: true, wardCode: true } })
+        : null;
 
     const { result, blocks: allBlocks } = await this.hold.evaluate(
       this.prisma,
-      { path: 'CREATE', userId, method: body.method ?? 'DROP_OFF', lines: body.lines, pointId: body.method === 'DROP_OFF' ? (body.pointId ?? null) : null, ...(body.method === 'HOME_PICKUP' ? { pickupProvince } : {}), now },
+      { path: 'CREATE', userId, method: body.method ?? 'DROP_OFF', lines: body.lines, pointId: body.method === 'DROP_OFF' ? (body.pointId ?? null) : null, ...(body.method === 'HOME_PICKUP' ? { pickupAddress } : {}), now },
       holdCfg,
     );
     const blocks: WastePreviewBlockDTO[] = body.method ? allBlocks : allBlocks.filter((b) => METHOD_FREE_BLOCKS.has(b.code));
