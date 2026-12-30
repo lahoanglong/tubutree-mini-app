@@ -614,6 +614,7 @@ describe('CtvOrderSheet — trần COD báo trước khi gửi', () => {
     click(aria('Tăng số lượng'));
     await until(() => !btn(/Chuyển khoản/));
     expect(btn(/COD/)!.getAttribute('aria-pressed')).toBe('true');
+    expect(text()).toContain('Tubu đang tạm dừng nhận chuyển khoản. Đơn đổi sang thu tiền khi nhận.');
   });
 
   it('chuyển khoản tạm dừng và đơn vượt trần COD: không tự nhảy sang chuyển khoản, vẫn nói lý do', async () => {

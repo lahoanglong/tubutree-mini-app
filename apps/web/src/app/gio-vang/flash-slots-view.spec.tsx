@@ -90,6 +90,7 @@ import { addGuestLine, readGuestCart } from '@/lib/guest-cart/store';
 import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { PUBLIC_CONFIG_FALLBACK } from '@/lib/use-public-config';
 import FlashSlotsView from './flash-slots-view';
+import { listenRouteNotice } from '@/lib/route-notice';
 
 const NOW = new Date('2026-11-01T06:00:00Z'); // 13:00 giờ VN
 const iso = (h: number) => new Date(NOW.getTime() + h * 3_600_000).toISOString();
@@ -313,8 +314,12 @@ describe('Trang Giờ vàng (web): khách chưa đăng nhập', () => {
     const c = await mount();
     click(tabs(c)[1]!);
     await flush(4);
+    const notices: string[] = [];
+    const stop = listenRouteNotice((t) => notices.push(t));
     click(named(c, 'Nhắc tôi Sản phẩm c'));
     await flush(2);
+    stop();
+    expect(notices).toEqual(['Đăng nhập xong, Tubu Tree sẽ nhắc bạn khi đến giờ.']);
     expect(state.push).toHaveBeenCalledWith('/dang-nhap?returnTo=%2Fgio-vang');
     expect(state.posts).toEqual([]);
   });

@@ -119,8 +119,8 @@ export function AddressPicker({
             className="tubu-press flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-border-focus)]"
           >
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold leading-[var(--type-body-sm-lh)] text-[color:var(--color-text-primary)]">{view.title}</span>
-              <span className="mt-0.5 block truncate text-caption text-[color:var(--color-text-secondary)]">{view.line}</span>
+              <span className="block break-words text-sm font-semibold leading-[var(--type-body-sm-lh)] text-[color:var(--color-text-primary)]">{view.title}</span>
+              <span className="mt-0.5 block break-words text-caption text-[color:var(--color-text-secondary)]">{view.line}</span>
             </span>
             <span aria-hidden="true" className="shrink-0 text-sm font-semibold text-[color:var(--color-text-brand)]">
               {fillCopy('checkout.addressChange')}

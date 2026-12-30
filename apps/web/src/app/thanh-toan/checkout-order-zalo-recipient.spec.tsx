@@ -162,6 +162,21 @@ describe('/thanh-toan — công tắc tin giao hàng cho người nhận (PO A1)
     expect('notifyRecipientZalo' in body).toBe(false);
   });
 
+  it('đang bật mà đổi số người nhận: có một dòng nhắc tick lại; tick lại thì mất dòng', async () => {
+    const OFF = 'Số người nhận đã đổi. Muốn báo cho họ, bạn tick lại nhé.';
+    const c = await mount();
+    await tick(consentBox(c)!);
+    expect(c.textContent).not.toContain(OFF);
+    await pickAddress(c, GIFT2.recipient);
+    expect(c.textContent).not.toContain(OFF);
+    await tick(recipientBox(c)!);
+    await pickAddress(c, GIFT.recipient);
+    expect(recipientBox(c)!.checked).toBe(false);
+    expect(recipientBlock(c)!.textContent).toContain(OFF);
+    await tick(recipientBox(c)!);
+    expect(c.textContent).not.toContain(OFF);
+  });
+
   it('địa chỉ trùng số tài khoản (kể cả dạng +84): không có công tắc', async () => {
     mocks.addresses = [{ ...SELF, phone: '+84 901 234 567', isDefault: true }];
     const c = await mount();

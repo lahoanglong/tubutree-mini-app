@@ -1235,6 +1235,12 @@ describe('/gio-hang — quà đổi điểm tặng kèm 0đ (W168)', () => {
   const GIFT = { id: 'g1', code: 'QG-1', giftName: 'Hạt giống rau', kind: 'SEED_PACK', pointsCost: 500 };
   const note = (c: HTMLElement) => c.querySelectorAll('[data-testid="cart-gift-note"]');
 
+  it('giỏ không có hàng Tubu: không hứa quà tự thêm', async () => {
+    state.cart = { ...cartOf([line({ id: 'm1', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf1', name: 'Mật ong Linh' } })]), pendingGiftRedemptions: [GIFT] };
+    const { container } = await mount();
+    expect(note(container)).toHaveLength(0);
+  });
+
   it('có quà chờ gắn đơn: đúng một dòng chỉ đọc, không nút, không ô chọn, không "Để đơn sau"', async () => {
     state.cart = { ...cartOf([line({})]), pendingGiftRedemptions: [GIFT, { ...GIFT, id: 'g2' }] };
     const { container } = await mount();

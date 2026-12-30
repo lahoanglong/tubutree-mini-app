@@ -338,7 +338,7 @@ describe('buildMssEventBody: bill (năng lực order_events.bill_v1, w37-01)', (
     }
   });
 
-  it('(f) 15 món × 60 ký tự 4 byte: thân ≤ 6.144 B, bỏ món từ cuối và items_more = item_count − số món giữ; tên cắt 60 ký tự, variant 30', () => {
+  it('(f) 15 món × 60 ký tự 4 byte: thân ≤ 6.144 B, bỏ món từ cuối và items_more = item_count − số món giữ; tên cắt 120 đơn vị UTF-16, variant 60', () => {
     const emoji = String.fromCodePoint(0x1f33f);
     const items = many(15, () => emoji.repeat(80)).map((i) => ({ ...i, variant: emoji.repeat(40) }));
     const body = billed('order.created', { ...BILL, subtotal: 150_000, discount: 0, shippingFee: 0, items }, { total: 150_000, itemNames: items.map((i) => i.name) });
@@ -355,6 +355,16 @@ describe('buildMssEventBody: bill (năng lực order_events.bill_v1, w37-01)', (
     plusOne.order.items.push(plusOne.order.items[0]);
     plusOne.order.items_more = 15 - kept.length - 1 || undefined;
     expect(Buffer.byteLength(JSON.stringify(plusOne), 'utf8')).toBeGreaterThan(MSS_BILL_BODY_BUDGET_BYTES);
+  });
+
+  it('(f1) trần tên 120 và phân loại 60 theo MSS, đếm đơn vị UTF-16, không chẻ đôi emoji', () => {
+    const leaf = String.fromCodePoint(0x1f33f);
+    const item = (name: string, variant: string) => ({ name, variant, qty: 1, unitPrice: 10_000, lineTotal: 10_000, gift: false });
+    const items = [item('a'.repeat(130), 'b'.repeat(70)), item(leaf + 'a'.repeat(119), leaf + 'b'.repeat(59)), item('a'.repeat(119) + leaf, 'b'.repeat(59) + leaf)];
+    const sent = orderOf(billed('order.created', { ...BILL, subtotal: 30_000, discount: 0, shippingFee: 0, items }, { total: 30_000, itemNames: items.map((i) => i.name) }).json)
+      .items as { name: string; variant: string }[];
+    expect(sent.map((i) => i.name)).toEqual(['a'.repeat(120), leaf + 'a'.repeat(118), 'a'.repeat(119)]);
+    expect(sent.map((i) => i.variant)).toEqual(['b'.repeat(60), leaf + 'b'.repeat(58), 'b'.repeat(59)]);
   });
 
   it('(f2) hết món mà vẫn vượt ngân sách: bỏ hết khoá bill, sự kiện vẫn đi đúng bản không bill', () => {

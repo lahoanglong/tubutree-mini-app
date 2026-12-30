@@ -27,6 +27,7 @@ import { buyNowGuestLine, GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { NAV_FAILED_EVENT } from '@/lib/notice';
 import { loginHref } from '@/lib/return-to';
+import { setRouteNotice } from '@/lib/route-notice';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
 import { buyNowToCart } from '@/lib/account-buy-now';
@@ -327,7 +328,10 @@ export default function FlashSlotsView() {
   };
 
   const onToggleRemind = (item: FlashSlotItemData) => {
-    if (phase === 'guest' && activeSlot) rememberPendingRemind({ itemId: item.itemId, startAt: activeSlot.startAt });
+    if (phase === 'guest' && activeSlot) {
+      rememberPendingRemind({ itemId: item.itemId, startAt: activeSlot.startAt });
+      setRouteNotice('Đăng nhập xong, Tubu Tree sẽ nhắc bạn khi đến giờ.');
+    }
     if (needSession() || !activeSlot) return;
     clearMessages();
     remind({ itemId: item.itemId, reminded: reminded.has(item.itemId), startAt: activeSlot.startAt });

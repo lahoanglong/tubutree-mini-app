@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { fillWebCopy } from './web-only-copy';
 import {
   CHECKOUT_LINES_COLLAPSED,
-  COMPACT_ADDRESS_MAX,
   RECENT_ADDRESS_KEY,
   checkoutPlaceHint,
   checkoutTotalText,
@@ -127,8 +126,7 @@ describe('dòng địa chỉ gọn (wave w2-06)', () => {
     expect(v.line).toBe('12 Lý Thường Kiệt, Phường Bến Nghé, TP. Hồ Chí Minh');
     expect(v.title).not.toContain('1234');
     const long = compactAddressView({ recipient: 'A', phone: '0901234567', street: 'x'.repeat(200), province: 'Hà Nội' });
-    expect(long.line.length).toBe(COMPACT_ADDRESS_MAX);
-    expect(long.line.endsWith('…')).toBe(true);
+    expect(long.line).toBe(`${'x'.repeat(200)}, Hà Nội`);
   });
 
   it('tấm chọn: mặc định đứng đầu, kế đến dùng gần nhất (mới trước), còn lại giữ thứ tự sổ', () => {

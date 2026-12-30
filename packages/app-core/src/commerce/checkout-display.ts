@@ -57,9 +57,6 @@ export function maskPhone(phone: string): string {
   return `${local.slice(0, 3)}****${local.slice(-3)}`;
 }
 
-/** Trần ký tự của dòng địa chỉ một dòng; CSS vẫn cắt theo bề ngang, trần này giữ DOM gọn khi địa chỉ dài bất thường. */
-export const COMPACT_ADDRESS_MAX = 90;
-
 export interface CompactAddressInput {
   recipient: string;
   phone: string;
@@ -69,10 +66,9 @@ export interface CompactAddressInput {
   province?: string | null;
 }
 
-/** Khối địa chỉ thu về một dòng ở màn thanh toán: "Tên · 090****567" và địa chỉ một dòng đã cắt. */
+/** Khối địa chỉ gọn ở màn thanh toán: "Tên · 090****567" và địa chỉ đầy đủ (khách phải đọc đủ trước khi đặt). */
 export function compactAddressView(a: CompactAddressInput): { title: string; line: string } {
-  const full = [a.street, a.ward, a.district, a.province].map((p) => (p ?? '').trim()).filter(Boolean).join(', ');
-  const line = full.length > COMPACT_ADDRESS_MAX ? `${full.slice(0, COMPACT_ADDRESS_MAX - 1).trimEnd()}…` : full;
+  const line = [a.street, a.ward, a.district, a.province].map((p) => (p ?? '').trim()).filter(Boolean).join(', ');
   return { title: `${a.recipient.trim()} · ${maskPhone(a.phone)}`, line };
 }
 

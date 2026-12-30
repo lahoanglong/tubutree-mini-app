@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { applyFontScale, readFontScale } from '@/components/account/font-scale';
 import { CouponClaimGate } from '@/components/coupon-claim-gate';
 import { OnboardingGate } from '@/components/onboarding-gate';
+import { RouteNotice } from '@/components/route-notice';
 
 export { CouponClaimGate, OnboardingGate };
 
@@ -26,6 +27,7 @@ export function AppGates() {
   return (
     <>
       <FontScaleApplier />
+      <RouteNotice />
       <OnboardingGate />
       <CouponClaimGate />
     </>

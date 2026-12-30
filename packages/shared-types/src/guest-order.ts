@@ -134,7 +134,7 @@ export interface GuestReorderAddressDTO {
  * header `x-guest-device` là máy đã đặt đơn: đường dẫn theo dõi hay chuyển cho người khác nên khoá đơn một mình không đủ.
  */
 export interface GuestReorderDTO {
-  lines: { variationId: string; slug: string; quantity: number; maxQty: number; productName: string; variationName: string | null; paidPrice?: number }[];
+  lines: { variationId: string; slug: string; quantity: number; maxQty: number; productName: string; variationName: string | null; paidPrice?: number; reducedFrom?: number }[];
   skipped: GuestReorderSkippedDTO[];
   address?: GuestReorderAddressDTO;
 }

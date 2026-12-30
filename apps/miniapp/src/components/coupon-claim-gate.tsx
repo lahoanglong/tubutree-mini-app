@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSmartNavigate } from '../lib/smart-nav';
+import { useNotify } from '../hooks/use-notify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift } from 'lucide-react';
 import { useAuthStore } from '../store/auth';
@@ -69,6 +70,7 @@ export function CouponClaimGate() {
   const [phase, setPhase] = useState<Phase>({ kind: 'closed' });
   const [stopped, setStopped] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
+  const { notify } = useNotify();
   const inFlight = useRef(false);
   const loginInFlight = useRef(false);
 
@@ -79,6 +81,9 @@ export function CouponClaimGate() {
       setPending(fromUrl);
       void savePendingClaim(fromUrl);
     } else {
+      if (typeof window !== 'undefined' && /[?&#]claim=/.test(window.location.search + window.location.hash)) {
+        notify({ text: 'Link nhận mã không đúng. Bạn quét lại mã QR trên thẻ nhé.', type: 'warning' });
+      }
       void readPendingClaim().then((code) => {
         if (alive && code) setPending(code);
       });

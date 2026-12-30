@@ -3,8 +3,11 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { readClaimParam, readPendingClaim, savePendingClaim, withoutClaimParam } from '@/components/account/coupon-claim';
+import { setRouteNotice } from '@/lib/route-notice';
 
 // Sheet + luồng nhận mã (~220 dòng) chỉ cần khi có `?claim=` hay mã đang chờ: tách khỏi First Load của mọi trang.
+const BAD_CLAIM_LINK = 'Link nhận mã không đúng. Bạn quét lại mã QR trên thẻ nhé.';
+
 const CouponClaimGateInner = dynamic(() => import('./coupon-claim-gate-ui').then((m) => m.CouponClaimGateInner), { ssr: false });
 
 /**
@@ -23,6 +26,10 @@ export function CouponClaimGate() {
       window.history.replaceState(window.history.state, '', withoutClaimParam(window.location.href));
       setActive({ code: fromUrl });
     } else {
+      if (/[?&#]claim=/.test(search + hash)) {
+        setRouteNotice(BAD_CLAIM_LINK);
+        window.history.replaceState(window.history.state, '', withoutClaimParam(window.location.href));
+      }
       void readPendingClaim().then((code) => {
         if (alive && code) setActive({ code: null });
       });

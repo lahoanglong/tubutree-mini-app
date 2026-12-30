@@ -97,13 +97,13 @@ describe('/thanh-toan — khối xếp như Mini App ở điện thoại', () =>
 });
 
 describe('/thanh-toan — thẻ địa chỉ như Mini App', () => {
-  it('một dòng: tên, SĐT che bớt, địa chỉ cắt một dòng và "Đổi"; danh sách đầy đủ chỉ ở tấm chọn', async () => {
+  it('một dòng: tên, SĐT che bớt, địa chỉ hiện đủ và "Đổi"; danh sách đầy đủ chỉ ở tấm chọn', async () => {
     const c = await mount();
     const row = c.querySelector<HTMLElement>('[data-testid="checkout-address-row"]')!;
     expect(row.textContent).toContain('An · 091****678');
     expect(row.textContent).not.toContain('0912345678');
     expect(row.textContent).toContain('Đổi');
-    expect(row.querySelector('.truncate')).not.toBeNull();
+    expect(row.querySelector('.truncate, [class*="line-clamp"]')).toBeNull();
     expect(c.querySelectorAll('[data-mini-block="address"] [role="radio"], [data-mini-block="address"] input[type="radio"]')).toHaveLength(0);
     click(row.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!);
     await flush(2);

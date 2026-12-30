@@ -52,6 +52,20 @@ export function FlowerProofCard({ order }: FlowerProofCardProps) {
     },
   });
   const data = q.data;
+  if (q.isError && !data && (q.error as { status?: number }).status !== 404) {
+    return (
+      <Box p={4} mt={2} data-testid="flower-proof" style={{ background: 'var(--color-bg-surface)' }}>
+        <Text variant="body-sm" tone="secondary" as="div">
+          {FLOWER_PROOF_COPY.loadError}
+        </Text>
+        <div className="tubu-flower-proof__row">
+          <Button variant="secondary" loading={q.isFetching} onPress={() => void q.refetch()}>
+            {FLOWER_PROOF_COPY.retry}
+          </Button>
+        </div>
+      </Box>
+    );
+  }
   if (!hasFlowerProof(data)) return null;
   const [latest, ...earlier] = data.proofs;
   const status = flowerProofStatusText(data);

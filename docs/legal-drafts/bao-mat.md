@@ -93,7 +93,6 @@ Chúng tôi không bán thông tin cá nhân của bạn. Chúng tôi chỉ chia
 - **Điểm nhận Đổi rác lấy quà** (đại lý hoặc cửa hàng nhận vỏ, bao bì): khi bạn mang tới, nhân viên ở đó thấy mã yêu cầu, tên và số điện thoại đã che bớt của bạn để xác nhận.
 - **Nhà cung cấp giao hàng thay Tubu Tree**: khi món bạn mua được giao thẳng từ kho nhà cung cấp, nhà cung cấp nhận họ tên, số điện thoại, địa chỉ và nội dung đơn để giao hàng và nhận hàng trả. Nhà cung cấp không thấy tài khoản ngân hàng nhận hoàn tiền của bạn.
 - **Ngân hàng**: khi bạn chuyển khoản cho Tubu Tree hoặc khi Tubu Tree chuyển tiền hoàn cho bạn, ngân hàng ghi nhận giao dịch theo quy định của ngân hàng.
-- **Cổng thanh toán ZaloPay**, chỉ khi bạn chọn thanh toán qua ZaloPay: mã đơn, số tiền và mã người dùng nội bộ của Tubu Tree.
 - **Dịch vụ lưu trữ ảnh (Cloudinary)**: ảnh bạn tải lên, ví dụ ảnh minh chứng đổi trả, ảnh đánh giá và bài cộng đồng, ảnh đại diện, ảnh gửi trong chat, ảnh căn cước và cửa hàng trong hồ sơ đại lý.
 - **Nhà cung cấp mô hình AI cho Trợ lý AI**: nội dung câu hỏi bạn nhập và vài lượt hội thoại gần nhất, để tạo câu trả lời. Chúng tôi không gửi tên, số điện thoại hay địa chỉ trong hồ sơ của bạn. Hội thoại không được lưu vào hồ sơ tài khoản của bạn.
 - **Dịch vụ ghi nhận lỗi kỹ thuật (Sentry)**: khi ứng dụng gặp lỗi, thông tin kỹ thuật về lỗi đó, ví dụ trang đang mở và loại trình duyệt. Chúng tôi bỏ cookie, nội dung bạn gửi và tham số trên đường dẫn trước khi gửi đi.

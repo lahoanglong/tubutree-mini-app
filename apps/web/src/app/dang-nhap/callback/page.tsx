@@ -29,6 +29,7 @@ import {
   zaloVerifyCopy,
   type ZaloLinkResult,
 } from '@/lib/zalo-link';
+import { setRouteNotice } from '@/lib/route-notice';
 import { LoginCompletionScreen, loginFailure, type LoginFailure } from '../login-completion';
 import { useLeftLogin } from '../use-left-login';
 
@@ -86,6 +87,7 @@ function CallbackInner() {
       setLinkBack(back);
       // Phiên Email đã hết: trang hồ sơ chỉ còn màn đăng nhập, không có ô nào đọc lời báo; đăng nhập lại rồi về đúng ô xác minh.
       if (status !== 'authenticated') {
+        setRouteNotice(zaloVerifyCopy.signedOut);
         router.replace(loginHref(back));
         return;
       }

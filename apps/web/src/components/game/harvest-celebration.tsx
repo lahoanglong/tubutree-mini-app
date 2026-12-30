@@ -5,6 +5,7 @@ import { hubCopy } from '@tubutree/app-core/game-hub/copy';
 import { treeStageLabel } from '@tubutree/app-core/game-hub/scene';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
 import type { CouponNotice } from '@/lib/use-coupon-use';
+import { CouponNoticeLine } from '@/components/offers/coupon-notice-line';
 import { Sheet } from '@/components/ui/sheet';
 import { ui } from '@/lib/guest-ui';
 import { miniBtnSecondary } from '@/components/loyalty/mini-surface';
@@ -54,6 +55,7 @@ export function HarvestCelebration({
   onCopyCoupon,
   onUseCoupon,
   couponNotice,
+  onCouponCart,
   couponUsing = false,
   shared,
   sharing,
@@ -83,6 +85,7 @@ export function HarvestCelebration({
   onUseCoupon: (code: string) => void;
   /** Câu báo của lần "Dùng mã" (mã chưa áp được, lỗi mạng…), in ngay trong hộp trước khi sang giỏ. */
   couponNotice?: CouponNotice | null;
+  onCouponCart?: () => void;
   /** Lần "Dùng mã" đang chạy (kiểm giỏ, áp mã): nút báo bận, không gọi lần hai. */
   couponUsing?: boolean;
   /** Đã đăng thành tích lần thu hoạch này lên Cộng đồng. */
@@ -108,11 +111,7 @@ export function HarvestCelebration({
       title="Thu hoạch thành công!"
       footer={
         <div className="flex flex-col gap-2">
-          {couponNotice && (
-            <p role={couponNotice.error ? 'alert' : 'status'} className={`text-center text-caption ${couponNotice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
-              {couponNotice.text}
-            </p>
-          )}
+          {couponNotice && couponNotice.code === coupons[0] && <CouponNoticeLine notice={couponNotice} onCart={() => onCouponCart?.()} className="text-center" />}
           {coupons.length > 0 && (
             <button
               type="button"

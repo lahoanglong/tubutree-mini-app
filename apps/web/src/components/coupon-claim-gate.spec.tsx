@@ -34,6 +34,7 @@ vi.mock('@/lib/platform-bridge', () => ({
 }));
 
 import { CouponClaimGate } from './coupon-claim-gate';
+import { listenRouteNotice } from '@/lib/route-notice';
 import { PENDING_CLAIM_KEY } from './account/coupon-claim';
 
 const CLAIMED = {
@@ -241,11 +242,15 @@ describe('CouponClaimGate: nhận ưu đãi từ thẻ QR hộp hàng (D2-03)', 
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
-  it('link có mã sai dạng: bỏ qua, không gọi máy chủ, giữ nguyên URL', async () => {
+  it('link có mã sai dạng: báo một câu, không gọi máy chủ, gỡ mã khỏi URL', async () => {
+    const notices: string[] = [];
+    const stop = listenRouteNotice((t) => notices.push(t));
     open('/?claim=%3Cscript%3E');
     await mount();
+    stop();
     expect(mocks.post).not.toHaveBeenCalled();
-    expect(window.location.search).toBe('?claim=%3Cscript%3E');
+    expect(window.location.search).toBe('');
+    expect(notices).toEqual(['Link nhận mã không đúng. Bạn quét lại mã QR trên thẻ nhé.']);
   });
 
   it('khách đóng sheet thì phiên này không tự hỏi lại', async () => {

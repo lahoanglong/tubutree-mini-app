@@ -605,6 +605,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'checkout.orderZalo.phone': 20,
   'checkout.orderZalo.recipientNote': 80,
   'checkout.orderZalo.recipientToggle': 64,
+  'checkout.orderZalo.recipientOff': 64,
   'settings.orderZalo': 30,
   'order.zaloFriend.body': 72,
   'order.zaloFriend.cta': 18,

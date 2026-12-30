@@ -63,9 +63,18 @@ describe('FlowerProofCard (Mini App)', () => {
     expect((await mount()).querySelector('[data-testid="flower-proof"]')).toBeNull();
   });
 
-  it('API lỗi (404, đơn của người khác) → không vẽ gì', async () => {
-    mocks.get.mockRejectedValue(new Error('404'));
+  it('404 (đơn của người khác) → không vẽ gì', async () => {
+    mocks.get.mockRejectedValue(Object.assign(new Error('404'), { status: 404 }));
     expect((await mount()).querySelector('[data-testid="flower-proof"]')).toBeNull();
+  });
+
+  it('mất mạng → nói chưa kiểm tra được ảnh, "Thử lại" tải lại', async () => {
+    mocks.get.mockRejectedValueOnce(new Error('offline'));
+    const el = await mount();
+    expect(el.textContent).toContain('Chưa kiểm tra được ảnh chờ bạn duyệt.');
+    click(btn(el, 'Thử lại'));
+    await flush();
+    expect(el.querySelector('img')).not.toBeNull();
   });
 
   it('"Duyệt hoa": gửi APPROVED không kèm chữ, hiện câu đã duyệt, bỏ hai nút', async () => {
