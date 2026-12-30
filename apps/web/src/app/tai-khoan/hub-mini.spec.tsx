@@ -95,9 +95,8 @@ describe('hub /tai-khoan như Mini App (điện thoại)', () => {
     const band = c.querySelector<HTMLElement>('[data-surface="inverse"]')!;
     expect(band.className).toContain('bg-[linear-gradient(');
     expect(band.closest('a')).toBeNull();
-    expect(band.querySelector('a')).toBeNull();
     expect(band.textContent).toContain('Nguyễn An');
-    expect(c.querySelector('a[href="/tai-khoan/ho-so"]')).toBeNull();
+    expect(Array.from(band.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/tai-khoan/ho-so']);
     const tiles = Array.from(c.querySelectorAll('a')).filter((a) => /(Điểm Xanh|Ví Tubu|Mã giảm giá)$/.test(a.textContent ?? '') && a.className.includes('min-h-11'));
     expect(tiles.map((t) => t.getAttribute('href'))).toEqual(['/tai-khoan/diem-xanh', '/tai-khoan/vi-tubu']);
     for (const t of tiles) {

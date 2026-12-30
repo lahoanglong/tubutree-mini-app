@@ -65,7 +65,10 @@ for (const size of SIZES) {
     const root = page.getByTestId('guest-checkout');
     await root.getByLabel('Tỉnh/Thành phố').click({ timeout: 60_000 });
     await page.getByRole('option', { name: 'TP. Hồ Chí Minh' }).click();
+    // Bảng Phường/Xã tự mở sau khi chọn tỉnh: chờ thấy rồi mới đóng.
+    await expect(page.getByRole('option', { name: 'Bến Nghé' })).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(root.getByText('Giao dự kiến', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(root.getByText(/^\d{2}\/\d{2} – \d{2}\/\d{2}$/)).toBeVisible();
     await expect(root.getByLabel('Họ tên người nhận')).toHaveValue('');
@@ -90,7 +93,7 @@ for (const size of SIZES) {
 
   test(`${size.width}: bấm ảnh đại diện mở hồ sơ, ở đó có Đăng xuất`, async ({ page, api }) => {
     await signedIn(page, api);
-    api.get('/me', { id: 'user-checkout', fullName: 'Nguyễn Văn An', email: null, avatarUrl: null, dob: null, onboarded: true, segments: [], phone: '0912345678', phoneVerified: true });
+    api.get('/me', { id: 'user-checkout', fullName: 'Nguyễn Văn An', email: null, avatarUrl: null, dob: null, onboarded: true, segments: [], phone: '0900000001', phoneVerified: true });
     await page.setViewportSize(size);
     await page.goto('/tai-khoan');
     const avatar = page.getByRole('main').getByRole('link', { name: 'Sửa hồ sơ' });

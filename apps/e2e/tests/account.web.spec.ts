@@ -222,7 +222,7 @@ test.describe('Web khách: tài khoản', () => {
     mockAccount(api, { fullName: 'Nguyễn Văn An', email: null, dob: null });
     const sentAt = new Date().toISOString();
     api.get('/me/notifications', [
-      { id: 'n1', templateCode: 'ORDER_CANCELLED', payload: { body: 'Đơn TT001 đã huỷ', data: { order_code: 'TT001' } }, status: 'SENT', sentAt },
+      { id: 'n1', templateCode: 'ORDER_PACKED', payload: { body: 'Đơn TT001 đã huỷ', data: { order_code: 'TT001' } }, status: 'SENT', sentAt },
       { id: 'n2', templateCode: 'POINTS_EARNED', payload: { body: 'Bạn nhận thêm 50 điểm Xanh' }, status: 'SENT', sentAt },
     ]);
     api.get('/me/notifications/unread-count', { count: 2 });
