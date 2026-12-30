@@ -597,7 +597,7 @@ export class OrderStatusService {
     if (refunded?.awaitingDestination) {
       await announceBankRefund(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { orderCode: order.code, amount: refunded.amount, userId: order.userId, guestPhone: order.guestPhone, bankName: null, bankAccountNo: null },
+        { orderCode: order.code, kind: targetStatus === 'CANCELLED' ? 'CANCEL' : 'RETURN', amount: refunded.amount, userId: order.userId, guestPhone: order.guestPhone, bankName: null, bankAccountNo: null },
         { notifyCustomer: false },
       );
     }

@@ -261,13 +261,20 @@ async function destinationTask(ctx: { prisma: Pick<PrismaClient, 'user'> }, orde
 }
 
 /**
+ * Loại khoản theo mắt khách. Khoản giữ chờ Kế toán của đơn CHƯA giao (Pancake huỷ đơn) mang kind RETURN để dùng chung đường đối soát,
+ * nhưng hàng chưa hề tới tay khách nên khách đọc là huỷ đơn.
+ */
+export const customerRefundKind = (r: { kind: CustomerRefundKind; reason: string }): CustomerRefundKind =>
+  r.kind === 'RETURN' && r.reason === 'CANCELLED' ? 'CANCEL' : r.kind;
+
+/**
  * Báo khách + admin sau khi khoản chuyển khoản đã commit. Best-effort: lỗi gửi tin không đổi được sổ. Caller đã báo khách
  * bằng tin của chính sự kiện (huỷ đơn / duyệt trả kèm refund_note nói rõ số tiền và tài khoản) thì tắt `notifyCustomer` —
  * một lần huỷ chỉ một tin (R2-BUYERMINI-9).
  */
 export async function announceBankRefund(
   ctx: { prisma: Pick<PrismaClient, 'user'>; notifications?: RefundNotifier; logger: Pick<Logger, 'warn'> },
-  refund: { orderCode: string; amount: number; userId: string | null; guestPhone: string | null; bankName: string | null; bankAccountNo: string | null },
+  refund: { orderCode: string; kind: CustomerRefundKind; amount: number; userId: string | null; guestPhone: string | null; bankName: string | null; bankAccountNo: string | null },
   opts: { notifyCustomer?: boolean } = {},
 ): Promise<void> {
   const amount = formatVnd(refund.amount);
@@ -277,6 +284,7 @@ export async function announceBankRefund(
         order_code: refund.orderCode,
         amount,
         bank: maskedBank(refund),
+        since_note: refund.kind === 'RETURN' ? ' kể từ khi nhận lại và kiểm tra hàng' : '',
       }, undefined, `order=${refund.orderCode}`);
   }
   const task = refund.bankAccountNo

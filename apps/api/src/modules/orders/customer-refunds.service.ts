@@ -6,7 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
 import { anonymizedAtOf, creditWalletUnlessAnonymized } from '../wallet/wallet-anonymized-guard';
 import { canRefundToBank, formatVnd, maskedBank, normalizeBankDetails, type BankDetails } from './refund-destination';
-import { COD_HAND_REFUND_NOTE, OPEN_CUSTOMER_REFUND_STATUSES, announceBankRefund, endCustomerPayee, lockOrderRow, HELD_RETURN_UNVERIFIED_REF, isCodReturnRef, isHeldReturnRef, isUnverifiedRefundRow } from './refund-queue';
+import { COD_HAND_REFUND_NOTE, OPEN_CUSTOMER_REFUND_STATUSES, announceBankRefund, customerRefundKind,endCustomerPayee, lockOrderRow, HELD_RETURN_UNVERIFIED_REF, isCodReturnRef, isHeldReturnRef, isUnverifiedRefundRow } from './refund-queue';
 import { ATTENTION_COD_RETURN_UNVERIFIED, ATTENTION_PARTIAL_RETURN_HELD_REASONS, removeAttentionReason } from '../integrations/pancake/pancake-attention';
 import { formatVnDateTime } from '../../common/vn-time';
 import { maskPhone } from '../../common/mask-pii';
@@ -58,15 +58,12 @@ const NO_BANK_FOR_STAFF = 'Khách chưa chọn tài khoản nhận — nhờ qu�
 const typedAnyBank = (o: { bankName?: string; accountNumber?: string; accountName?: string }) =>
   [o.bankName, o.accountNumber, o.accountName].some((v) => !!v?.trim());
 
-/**
- * Khoản giữ chờ Kế toán của đơn CHƯA giao (Pancake huỷ đơn) mang kind RETURN để dùng chung đường đối soát, nhưng khách phải đọc "Hoàn tiền huỷ
- * đơn": nhãn phía khách theo kind nên đổi kind ở lớp xem, không ở dữ liệu. Không đưa `reason` ra ngoài.
- */
+/** Nhãn phía khách theo kind nên đổi kind ở lớp xem (customerRefundKind), không ở dữ liệu. Không đưa `reason` ra ngoài. */
 const toMyView = <T extends { kind: CustomerRefundKind; reason: string; method: string; status: string }>(r: T) => {
   const { reason, ...rest } = r;
   return {
     ...rest,
-    kind: r.kind === 'RETURN' && reason === 'CANCELLED' ? ('CANCEL' as CustomerRefundKind) : r.kind,
+    kind: customerRefundKind({ kind: r.kind, reason }),
     canChooseDestination: r.method === 'MANUAL_TRANSFER' && r.status === 'PENDING',
   };
 };
@@ -718,7 +715,7 @@ export class CustomerRefundsService {
       if (res.count === 0) throw new BadRequestException(await this.customerLostReason(id));
       await announceBankRefund(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { orderCode: row.orderCode, amount: row.amount, userId, guestPhone: null, bankName: bank.bankName, bankAccountNo: bank.accountNumber },
+        { orderCode: row.orderCode, kind: customerRefundKind(row), amount: row.amount, userId, guestPhone: null,bankName: bank.bankName, bankAccountNo: bank.accountNumber },
       );
     }
     const fresh = await this.prisma.orderCustomerRefund.findUniqueOrThrow({ where: { id }, select: MINE_SELECT });

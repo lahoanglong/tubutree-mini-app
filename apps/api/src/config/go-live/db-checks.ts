@@ -255,6 +255,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261229200000_bct_policy_wording',
   // Chỉ UPDATE chữ vài mẫu tin thông báo khi còn đúng bản mặc định cũ; không đổi schema, image cũ đọc cùng mẫu.
   '20261229200100_bct_refund_notice_days',
+  // Chỉ UPDATE chữ một mẫu tin (thêm biến {{since_note}}); image cũ không điền biến nên render rỗng, ra đúng câu cũ.
+  '20261230100000_refund_bank_since_note',
 ];
 
 /**

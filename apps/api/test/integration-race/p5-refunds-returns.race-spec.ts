@@ -316,6 +316,21 @@ describe('P5 hoàn tiền + trả hàng theo dòng (real Postgres)', () => {
     },
   );
 
+  it.each([
+    ['RETURN', 'DEFECTIVE', ' kể từ khi nhận lại và kiểm tra hàng'],
+    // Đơn huỷ khi Pancake báo hoàn hàng được ghi là RETURN: khách thấy là huỷ đơn.
+    ['RETURN', 'CANCELLED', ''],
+    ['CANCEL', 'CANCELLED', ''],
+  ] as const)('khách chọn ngân hàng cho khoản %s (%s): tin mang mốc "%s"', async (kind, reason, note) => {
+    const user = await createUser(prisma, { role: 'CUSTOMER', walletBalance: 0 });
+    const order = await createOrder(prisma, { userId: user.id, status: 'CANCELLED', paymentMethod: 'BANK_TRANSFER', total: 60_000 });
+    const row = await prisma.orderCustomerRefund.create({
+      data: { orderId: order.id, orderCode: order.code, kind, reason, userId: user.id, customerUserId: user.id, amount: 60_000, method: 'MANUAL_TRANSFER', status: 'PENDING' },
+    });
+    await refunds.chooseDestination(user.id, row.id, { refundMethod: 'BANK', bankName: 'MB', accountNumber: '123456789', accountName: 'Le Van C' });
+    expect(notify).toHaveBeenCalledWith(user.id, 'REFUND_BANK_REQUESTED', expect.objectContaining({ since_note: note }), undefined, `order=${order.code}`);
+  });
+
   it('khách chọn Ví đúng lúc admin bấm "Bắt đầu chuyển khoản" → đúng 1 bên thắng; Ví chỉ cộng khi Ví thắng', async () => {
     for (let round = 0; round < 5; round++) {
       const adminUser = await createUser(prisma, { role: 'ADMIN' });

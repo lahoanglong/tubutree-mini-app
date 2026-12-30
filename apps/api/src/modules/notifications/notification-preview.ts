@@ -89,6 +89,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   reward_note: ' Bạn nhận thêm 20 Điểm Xanh thưởng.',
   sample: 'Nước giặt 1L',
   since: '08:30',
+  since_note: ' kể từ khi nhận lại và kiểm tra hàng',
   state: 'mất kết nối',
   step: 'đóng gói',
   store: 'Gian hàng Mộc Xanh',

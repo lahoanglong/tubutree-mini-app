@@ -27,7 +27,7 @@ describe('tin báo quản trị: khách tự chọn nơi nhận hay nhân viên 
     const message = () => (notify.mock.calls.find(([id, code]) => id === 'adm1' && code === 'OPS_REFUND_ALERT')![2] as { message: string }).message;
     return { ctx, message };
   }
-  const cancelled = (guestPhone: string | null) => ({ orderCode: 'TB100', amount: 680_000, userId: 'buyer1', guestPhone, bankName: null, bankAccountNo: null });
+  const cancelled = (guestPhone: string | null) => ({ orderCode: 'TB100', kind: 'CANCEL' as const,amount: 680_000, userId: 'buyer1', guestPhone, bankName: null, bankAccountNo: null });
   const order = (guestPhone: string | null) =>
     ({
       id: 'o1', code: 'TB100', userId: 'buyer1', status: 'CANCELLED', paymentStatus: 'UNPAID', paymentMethod: 'BANK_TRANSFER', total: 300_000,
@@ -83,6 +83,19 @@ describe('tin báo quản trị: khách tự chọn nơi nhận hay nhân viên 
     const over = setup();
     await recordOverpaymentRefund(over.ctx, order(guestPhone), { amount: 1_000, source: 'ZALOPAY', refKey: 't1' });
     expect(over.message()).toContain(want);
+  });
+
+  it.each([
+    ['RETURN', ' kể từ khi nhận lại và kiểm tra hàng'],
+    ['CANCEL', ''],
+    ['LATE_PAYMENT', ''],
+    ['OVERPAYMENT', ''],
+  ] as const)('tin khách khi chọn ngân hàng, khoản %s: mốc tính 7 ngày "%s"', async (kind, note) => {
+    const { ctx } = setup();
+    const notifySafe = jest.fn().mockResolvedValue(undefined);
+    (ctx as unknown as { notifications: { notifySafe: jest.Mock } }).notifications.notifySafe = notifySafe;
+    await announceBankRefund(ctx, { ...cancelled(null), kind, bankName: 'VCB', bankAccountNo: '0099887766' });
+    expect(notifySafe).toHaveBeenCalledWith('buyer1', 'REFUND_BANK_REQUESTED', expect.objectContaining({ since_note: note }), undefined, 'order=TB100');
   });
 });
 
