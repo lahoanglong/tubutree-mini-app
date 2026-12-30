@@ -129,11 +129,11 @@ describe('MSS cart events (real Postgres)', () => {
     return { user, cart, abandonedAt };
   }
 
-  const remind = (c: { user: { id: string }; cart: { id: string }; abandonedAt: Date }, remindedAt = new Date()) =>
-    recorder.onCartAbandonReminded(
-      { userId: c.user.id, cartId: c.cart.id, abandonedAt: c.abandonedAt, remindedAt, lines: [{ name: 'Nước rửa chén hữu cơ', quantity: 2 }] },
-      remindedAt,
-    );
+  /** Như job mỗi giờ: nhận việc đặt `updatedAt` của giỏ bằng mốc nhắc, rồi mới ghi sự kiện. */
+  const remind = async (c: { user: { id: string }; cart: { id: string }; abandonedAt: Date }, remindedAt = new Date()) => {
+    await prisma.$executeRaw`UPDATE "carts" SET "updatedAt" = ${remindedAt} WHERE "id" = ${c.cart.id}`;
+    return recorder.onCartAbandonReminded({ userId: c.user.id, cartId: c.cart.id, abandonedAt: c.abandonedAt, remindedAt }, remindedAt);
+  };
 
   const rowsOf = (userId: string) => prisma.mssCartEvent.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
   const postsFor = (cartRef: string) => calls.filter((c) => c.url.endsWith('/cart-events') && c.body.includes(cartRef));
@@ -143,10 +143,7 @@ describe('MSS cart events (real Postgres)', () => {
     const now = new Date();
     const [a, b] = await Promise.all([
       remind(c, now),
-      recorder.onCartAbandonReminded(
-        { userId: c.user.id, cartId: c.cart.id, abandonedAt: new Date(c.abandonedAt.getTime() - 60_000), remindedAt: now, lines: [{ name: 'x', quantity: 1 }] },
-        now,
-      ),
+      remind({ ...c, abandonedAt: new Date(c.abandonedAt.getTime() - 60_000) }, now),
     ]);
     expect([a, b].sort()).toEqual(['deduped', 'recorded']);
     const rows = await rowsOf(c.user.id);

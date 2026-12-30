@@ -584,6 +584,8 @@ function makeGuestMergeFixture(opts: {
       }),
     },
     cart: {
+      updateMany: jest.fn(async () => ({ count: 1 })),
+      fields: {},
       findUnique: jest.fn(async ({ where }: { where: { userId: string } }) => {
         const c = carts.get(where.userId);
         return c ? { ...c, items: [...c.items] } : null;

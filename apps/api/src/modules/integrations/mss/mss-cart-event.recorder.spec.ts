@@ -24,14 +24,12 @@ const input = (over: Partial<CartAbandonRemindedInput> = {}): CartAbandonReminde
   cartId: 'cm0000000000000000000000a',
   abandonedAt: new Date(NOW.getTime() - 8 * 3_600_000),
   remindedAt: NOW,
-  lines: [
-    { name: 'Nước rửa chén hữu cơ', quantity: 2 },
-    { name: 'Nước giặt', quantity: 1 },
-  ],
   ...over,
 });
 
-function setup(opts: { requireConfirmed?: boolean; capability?: boolean; user?: unknown; template?: { channel: string; zaloTemplateId: string | null } | null; live?: number; created?: number; pendingDeletion?: boolean } = {}) {
+const line = (name: string, quantity: number) => ({ quantity, variation: { product: { name } } });
+
+function setup(opts: { items?: unknown[]; cartUpdatedAt?: Date; ordered?: boolean; requireConfirmed?: boolean;capability?: boolean; user?: unknown; template?: { channel: string; zaloTemplateId: string | null } | null; live?: number; created?: number; pendingDeletion?: boolean } = {}) {
   const tx = {
     $executeRaw: jest.fn(async () => 1),
     mssCartEvent: {
@@ -42,7 +40,16 @@ function setup(opts: { requireConfirmed?: boolean; capability?: boolean; user?: 
   const prisma = {
     user: { findUnique: jest.fn(async () => (opts.user === undefined ? okUser : opts.user)) },
     notificationTemplate: { findUnique: jest.fn(async () => (opts.template === undefined ? { channel: 'INAPP', zaloTemplateId: null } : opts.template)) },
-    order: { findFirst: jest.fn(async () => ({ platform: 'miniapp' })) },
+    cart: {
+      findUnique: jest.fn(async () => ({
+        updatedAt: opts.cartUpdatedAt ?? NOW,
+        items: opts.items ?? [line('Nước rửa chén hữu cơ', 2), line('Nước giặt', 1)],
+      })),
+    },
+    // Có `createdAt` trong điều kiện là câu hỏi "đã đặt đơn sau lúc bỏ giỏ chưa", không thì là đơn gần nhất để lấy nguồn đồng ý.
+    order: {
+      findFirst: jest.fn(async (args: { where: { createdAt?: unknown } }) => (args.where.createdAt ? (opts.ordered ? { id: 'o1' } : null) : { platform: 'miniapp' })),
+    },
     accountDeletionRequest: { findFirst: jest.fn(async (_args: unknown) => (opts.pendingDeletion ? { id: 'adr1' } : null)) },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
@@ -105,8 +112,18 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
   });
 
   it('giỏ không còn món: empty', async () => {
-    const { recorder } = setup();
-    await expect(recorder.onCartAbandonReminded(input({ lines: [] }), NOW)).resolves.toBe('empty');
+    const { recorder } = setup({ items: [] });
+    await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('empty');
+  });
+
+  it.each([
+    ['khách đổi giỏ sau lúc job nhắc nhận việc', { cartUpdatedAt: new Date(NOW.getTime() + 1) }, 'cart_changed'],
+    ['khách đổi giỏ giữa lúc job đọc và lúc nhận việc', { cartUpdatedAt: new Date(NOW.getTime() - 1) }, 'cart_changed'],
+    ['khách đã đặt đơn sau lúc bỏ giỏ', { ordered: true }, 'ordered'],
+  ])('%s → %s, không ghi dòng', async (_l, opts, out) => {
+    const { recorder, tx } = setup(opts);
+    await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe(out);
+    expect(tx.mssCartEvent.createMany).not.toHaveBeenCalled();
   });
 
   it.each([

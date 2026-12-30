@@ -11,11 +11,13 @@ import {
   cartDedupeSince,
   cartExpiresAt,
   cartRefOf,
+  cartTouchedSince,
   MSS_CART_LIVE_RESULTS,
   MSS_CART_MAX_AGE_MS,
   type MssCartConsentSkip,
 } from './mss-cart-event-types';
 import { newEventId } from './mss-order-event-body';
+import { SELLABLE_VARIATION_WHERE } from '../../cart/sellable';
 import { hasPendingDeletionRequest } from '../../notifications/pending-deletion';
 
 export interface CartAbandonRemindedInput {
@@ -25,8 +27,6 @@ export interface CartAbandonRemindedInput {
   abandonedAt: Date;
   /** Mốc job nhắc nhận việc (cùng giá trị đặt vào `abandonRemindedAt` và `updatedAt` của giỏ). */
   remindedAt: Date;
-  /** Dòng còn bán của giỏ, theo thứ tự job nhắc đọc. */
-  lines: readonly { name: string; quantity: number }[];
 }
 
 export type MssCartRecordOutcome =
@@ -34,6 +34,8 @@ export type MssCartRecordOutcome =
   | 'gate_closed'
   | 'too_old'
   | 'empty'
+  | 'cart_changed'
+  | 'ordered'
   | 'not_found'
   | MssCartConsentSkip
   | 'deletion_pending'
@@ -74,8 +76,6 @@ export class MssCartEventRecorder {
   private async record(input: CartAbandonRemindedInput, now: Date): Promise<MssCartRecordOutcome> {
     if (!(await this.health.assertCapability('cartAbandonedZalo'))) return 'gate_closed';
     if (now.getTime() - input.abandonedAt.getTime() > MSS_CART_MAX_AGE_MS) return 'too_old';
-    const itemCount = input.lines.reduce((s, l) => s + (Number.isInteger(l.quantity) && l.quantity > 0 ? l.quantity : 0), 0);
-    if (itemCount < 1) return 'empty';
 
     const user = await this.prisma.user.findUnique({
       where: { id: input.userId },
@@ -102,6 +102,25 @@ export class MssCartEventRecorder {
       user.notifyOrderZaloSource === 'checkout'
         ? await this.prisma.order.findFirst({ where: { userId: input.userId }, orderBy: { createdAt: 'desc' }, select: { platform: true } })
         : null;
+    // Đọc lại giỏ ngay trước khi ghi: số món và tên trong tin là của giỏ lúc này, không phải lúc job nhắc đọc.
+    const cart = await this.prisma.cart.findUnique({
+      where: { id: input.cartId },
+      select: {
+        updatedAt: true,
+        items: {
+          where: { variation: SELLABLE_VARIATION_WHERE },
+          orderBy: { id: 'asc' },
+          select: { quantity: true, variation: { select: { product: { select: { name: true } } } } },
+        },
+      },
+    });
+    if (!cart) return 'empty';
+    if (cartTouchedSince(cart.updatedAt, input.abandonedAt, input.remindedAt)) return 'cart_changed';
+    const ordered = await this.prisma.order.findFirst({ where: { userId: input.userId, createdAt: { gt: input.abandonedAt } }, select: { id: true } });
+    if (ordered) return 'ordered';
+    const itemCount = cart.items.reduce((s, l) => s + Math.max(0, l.quantity), 0);
+    if (itemCount < 1) return 'empty';
+
     const eventId = newEventId(now.getTime());
     const cartRef = cartRefOf(input.cartId, input.abandonedAt);
     let body: { json: string; sha256: string };
@@ -109,7 +128,7 @@ export class MssCartEventRecorder {
       body = buildCartAbandonedBody({
         eventId,
         occurredAt: now,
-        cart: { ref: cartRef, updatedAt: input.abandonedAt, itemCount, firstItemName: input.lines[0]?.name ?? null },
+        cart: { ref: cartRef, updatedAt: input.abandonedAt, itemCount, firstItemName: cart.items[0]?.variation.product.name ?? null },
         customer: { phone: consent.phone, phoneSource: consent.phoneSource },
         consent: { at: consent.at, source: cartConsentSource(user.notifyOrderZaloSource, lastOrder?.platform ?? null) },
       });

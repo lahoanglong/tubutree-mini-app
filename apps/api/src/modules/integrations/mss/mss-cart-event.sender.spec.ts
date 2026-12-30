@@ -77,7 +77,7 @@ describe('MssCartEventSender.deliver: ánh xạ phản hồi MSS', () => {
     const { sender, request, lastData } = setup();
     request.mockResolvedValue({ status: 202, data: { event_id: 'x', status: 'queued', duplicate: false } });
     await expect(sender.deliver(row(), NOW)).resolves.toBe('ACCEPTED');
-    expect(request).toHaveBeenCalledWith('POST', '/cart-events', { body: BODY, eventId: row().eventId, idempotencyKey: row().eventId, op: 'POST /cart-events', bound: true });
+    expect(request).toHaveBeenCalledWith('POST', '/cart-events', { body: BODY, eventId: row().eventId, idempotencyKey: row().eventId, op: 'POST /cart-events', bound: true, noCircuit: false });
     expect(lastData()).toMatchObject({ status: 'ACCEPTED', resultStatus: 'queued', resultReason: null, lastHttpStatus: 202 });
   });
 
@@ -224,7 +224,7 @@ describe('MssCartEventSender.runOnce', () => {
     await sender.runOnce(NOW);
     expect(prisma.mssCartEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'EXPIRED', resultReason: 'ttl', claimedAt: null } }));
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
-    expect(claim).not.toHaveBeenCalled();
+    expect(claim).toHaveBeenCalledWith(NOW, true);
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -257,8 +257,9 @@ describe('MssCartEventSender.runOnce', () => {
   });
 
   it('mốc bị sửa hỏng: không nhận dòng nào', async () => {
-    const { sender, request } = setup({ claimed: [row()], since: 'hôm qua' });
+    const { sender, request } = setup({ claimed: [], since: 'hôm qua' });
     await sender.runOnce(NOW);
+    expect(sender.claim).toHaveBeenCalledWith(NOW, true);
     expect(request).not.toHaveBeenCalled();
   });
 

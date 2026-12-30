@@ -76,6 +76,8 @@ interface DispatchContext {
   lastOrderAt: Map<string, Date | null>;
 }
 
+class CartEditedError extends Error {}
+
 /** Dữ liệu điền vào mẫu CART_ABANDONED. */
 export function cartAbandonedData(
   items: CartForSend['items'],
@@ -524,8 +526,13 @@ export class CartRecoveryService {
         },
       });
       if (r.count === 0) return false;
-      await tx.$executeRaw`UPDATE "carts" SET "abandonRemindedAt" = ${claimedAt} WHERE "id" = ${row.cartId}`;
+      const stamped = await tx.$executeRaw`UPDATE "carts" SET "abandonRemindedAt" = ${claimedAt} WHERE "id" = ${row.cartId} AND "updatedAt" = ${abandonedAt}`;
+      // Khách đổi giỏ sau lúc lượt này đọc: ném để hoàn lại việc nhận dòng, lượt sau dời lịch.
+      if (stamped === 0) throw new CartEditedError();
       return true;
+    }).catch((err: unknown) => {
+      if (err instanceof CartEditedError) return false;
+      throw err;
     });
     if (!claimed) return 'skipped';
     const attempts = row.attempts + 1;
@@ -576,7 +583,6 @@ export class CartRecoveryService {
       cartId: row.cartId,
       abandonedAt,
       remindedAt: claimedAt,
-      lines: cart.items.map((i) => ({ name: i.variation.product.name, quantity: i.quantity })),
     });
     return 'sent';
   }

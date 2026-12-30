@@ -261,10 +261,6 @@ describe('RemarketingService.sendCartAbandonReminders + MSS (w36-01)', () => {
       cartId: 'cart1',
       abandonedAt: new Date('2026-07-04T12:00:00Z'),
       remindedAt: claimedAt,
-      lines: [
-        { name: 'Dầu gội Visante 500ml', quantity: 2 },
-        { name: 'Sữa tắm Fuwa3e', quantity: 1 },
-      ],
     });
   });
 

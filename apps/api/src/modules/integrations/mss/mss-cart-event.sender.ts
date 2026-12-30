@@ -12,6 +12,7 @@ import { cartRecoveredRow, type CartRecoveredRowInput } from './mss-cart-event-b
 import {
   cartConsentOf,
   cartPurgeBefore,
+  cartTouchedSince,
   MSS_CART_EVENTS_PATH,
   MSS_CART_LIVE_RESULTS,
   MSS_CART_PURGE_BATCH,
@@ -23,6 +24,7 @@ import {
 } from './mss-cart-event-types';
 import { MSS_CLAIM_STALE_MS, nextRetryAt } from './mss-order-event-types';
 import { hasPendingDeletionRequest } from '../../notifications/pending-deletion';
+import { SELLABLE_VARIATION_WHERE } from '../../cart/sellable';
 
 const ERROR_MAX = 300;
 const RECOVERY_BATCH = 100;
@@ -102,14 +104,13 @@ export class MssCartEventSender {
     const stats: MssCartRunStats = { expired: 0, purged: 0, recovered: 0, accepted: 0, skipped: 0, rejected: 0, retried: 0, dead: 0 };
     stats.expired = await this.expireStale(now);
     stats.purged = await this.purge(now);
-    if (!(await this.health.assertCapability('cartAbandonedZalo'))) return stats;
-    const since = await this.startedAt(now);
-    if (!since) return stats;
+    // Cờ tắt, MSS chưa công bố năng lực hay mốc hỏng: không nhắc ai, nhưng lệnh HUỶ cho lần nhắc MSS có thể đang giữ vẫn phải đi.
+    const since = (await this.health.assertCapability('cartAbandonedZalo')) ? await this.startedAt(now) : null;
     stats.recovered = await this.detectRecoveries(now);
-    const rows = await this.claim(now);
+    const rows = await this.claim(now, !since);
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]!;
-      const outcome = row.type === 'cart.abandoned' && row.cartUpdatedAt < since ? await this.finish(row, 'SKIPPED', 'before_start') : await this.deliver(row, now);
+      const outcome = since && row.type === 'cart.abandoned' && row.cartUpdatedAt < since ? await this.finish(row, 'SKIPPED', 'before_start') : await this.deliver(row, now);
       if (outcome === 'back_off') {
         stats.retried++;
         await this.release(rows.slice(i + 1));
@@ -162,24 +163,37 @@ export class MssCartEventSender {
   }
 
   /**
-   * Lần nhắc MSS đã nhận (đang chờ, đã gửi, có thể đã gửi, hay 2xx không đọc được mã) trong 48 giờ mà khách đã đặt đơn sau lúc bỏ giỏ, giỏ đã
-   * trống, hoặc khách thôi đủ điều kiện nhận tin (tắt khuyến mãi hay tin đơn qua Zalo, từ chối qua MSS, bị khoá, gửi yêu cầu xoá tài khoản, mất SĐT): ghi
+   * Lần nhắc MSS có thể đang giữ (đã nhận, hoặc đã POST mà không rõ kết quả) trong 48 giờ mà khách đã đặt đơn sau lúc bỏ giỏ, đã đổi giỏ,
+   * giỏ đã trống, hoặc khách thôi đủ điều kiện nhận tin (tắt khuyến mãi hay tin đơn qua Zalo, từ chối qua MSS, bị khoá, gửi yêu cầu xoá tài khoản, mất SĐT): ghi
    * `cart.recovered` (khoá duy nhất `(cartRef, type)` nên mỗi giỏ một lần). MSS huỷ lần nhắc chưa gửi và nhớ mốc này 7 ngày.
    */
   async detectRecoveries(now: Date): Promise<number> {
+    const staleBefore = new Date(now.getTime() - MSS_CLAIM_STALE_MS);
     const since = new Date(now.getTime() - MSS_CART_RECOVERY_WINDOW_MS);
     const requireConfirmed = await loadPromoRequireConfirmed(this.config);
     const due = await this.prisma.$queryRaw<CartRecoveredRowInput[]>`
       SELECT e."userId", e."cartRef", e."cartId", e."cartUpdatedAt"
         FROM "mss_cart_events" e
        WHERE e."type" = 'cart.abandoned'
-         AND e."status" = 'ACCEPTED'
-         AND (e."resultStatus" IS NULL OR e."resultStatus" IN (${MSS_CART_LIVE_RESULTS[0]}, ${MSS_CART_LIVE_RESULTS[1]}, ${MSS_CART_LIVE_RESULTS[2]}))
+         AND (
+           (e."status" = 'ACCEPTED'
+             AND (e."resultStatus" IS NULL OR e."resultStatus" IN (${MSS_CART_LIVE_RESULTS[0]}, ${MSS_CART_LIVE_RESULTS[1]}, ${MSS_CART_LIVE_RESULTS[2]})))
+           -- Đã POST mà không rõ kết quả: MSS có thể đã lưu. Huỷ thừa thì MSS trả nothing_open.
+           OR (e."status" IN ('PENDING', 'EXPIRED', 'DEAD') AND e."attempts" >= 1)
+           OR (e."status" = 'SKIPPED' AND e."attempts" >= 2)
+           OR (e."status" = 'SENDING' AND e."claimedAt" < ${staleBefore})
+         )
          AND e."cartUpdatedAt" >= ${since}
          AND NOT EXISTS (SELECT 1 FROM "mss_cart_events" r WHERE r."cartRef" = e."cartRef" AND r."type" = 'cart.recovered')
          AND (
            EXISTS (SELECT 1 FROM "orders" o WHERE o."userId" = e."userId" AND o."createdAt" > e."cartUpdatedAt")
            OR NOT EXISTS (SELECT 1 FROM "cart_items" ci WHERE ci."cartId" = e."cartId")
+           -- Cùng luật với cartTouchedSince.
+           OR EXISTS (
+             SELECT 1 FROM "carts" c
+              WHERE c."id" = e."cartId" AND e."cartRemindedAt" IS NOT NULL
+                AND c."updatedAt" <> e."cartUpdatedAt" AND c."updatedAt" <> e."cartRemindedAt"
+           )
            -- Cùng cổng với cartConsentOf: thiếu một điều kiện là phải huỷ lần nhắc MSS còn giữ.
            OR EXISTS (
              SELECT 1 FROM "users" u
@@ -198,17 +212,18 @@ export class MssCartEventSender {
     return res.count;
   }
 
-  /** Nhận tối đa 20 dòng tới hạn (hoặc SENDING bị bỏ dở quá 2 phút). SKIP LOCKED: hai lượt chạy chồng không nhận trùng dòng. */
-  async claim(now: Date): Promise<MssCartClaimedRow[]> {
+  /** Nhận tối đa 20 dòng tới hạn (hoặc SENDING bị bỏ dở quá 2 phút), lệnh huỷ trước. SKIP LOCKED: hai lượt chạy chồng không nhận trùng dòng. */
+  async claim(now: Date, recoveredOnly = false): Promise<MssCartClaimedRow[]> {
     // Giờ của API, không phải now() của Postgres: nextAttemptAt/claimedAt đều ghi bằng giờ API.
     const staleBefore = new Date(now.getTime() - MSS_CLAIM_STALE_MS);
     // CTE MATERIALIZED, không dùng `id IN (SELECT … LIMIT … FOR UPDATE SKIP LOCKED)`: planner có thể chạy khoá trước LIMIT và nhận quá lô.
-    return this.prisma.$queryRaw<MssCartClaimedRow[]>`
+    const rows = await this.prisma.$queryRaw<MssCartClaimedRow[]>`
       WITH picked AS MATERIALIZED (
         SELECT "id" FROM "mss_cart_events"
-         WHERE ("status" = 'PENDING' AND "nextAttemptAt" <= ${now})
-            OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore})
-         ORDER BY "nextAttemptAt" ASC
+         WHERE (("status" = 'PENDING' AND "nextAttemptAt" <= ${now})
+             OR ("status" = 'SENDING' AND "claimedAt" < ${staleBefore}))
+           AND (NOT ${recoveredOnly}::boolean OR "type" = 'cart.recovered')
+         ORDER BY ("type" = 'cart.recovered') DESC, "nextAttemptAt" ASC
          LIMIT ${MSS_CART_SEND_BATCH}
          FOR UPDATE SKIP LOCKED)
       UPDATE "mss_cart_events" e
@@ -217,6 +232,8 @@ export class MssCartEventSender {
        WHERE e."id" = picked."id"
          AND ((e."status" = 'PENDING' AND e."nextAttemptAt" <= ${now}) OR (e."status" = 'SENDING' AND e."claimedAt" < ${staleBefore}))
       RETURNING e."id", e."eventId", e."type", e."userId", e."cartId", e."cartUpdatedAt", e."cartRemindedAt", e."body", e."attempts", e."expiresAt"`;
+    // RETURNING không giữ thứ tự của CTE.
+    return rows.sort((a, b) => Number(b.type === 'cart.recovered') - Number(a.type === 'cart.recovered'));
   }
 
   async deliver(row: MssCartClaimedRow, now: Date): Promise<DeliverOutcome> {
@@ -233,6 +250,8 @@ export class MssCartEventSender {
         op: 'POST /cart-events',
         // MSS trả 401 cho chữ ký v1 ở route này, và 401 là REJECTED (không gửi lại): khách mất lần nhắc.
         bound: true,
+        // MSS tắt công tắc trả 503 cho lệnh huỷ: không để nó ngắt cầu dao chung của các luồng MSS khác.
+        noCircuit: row.type === 'cart.recovered',
       });
       return this.finish(row, 'ACCEPTED', mssCartResultOf(res.data?.reason), { resultStatus: mssCartResultOf(res.data?.status), lastHttpStatus: res.status });
     } catch (err) {
@@ -249,9 +268,12 @@ export class MssCartEventSender {
    * đổi SĐT), hay đang có yêu cầu xoá tài khoản chờ xử lý thì không gửi.
    */
   private async recheck(row: MssCartClaimedRow): Promise<'cart_changed' | 'recovered' | 'consent_changed' | 'deletion_pending' | null> {
-    const cart = await this.prisma.cart.findUnique({ where: { id: row.cartId }, select: { updatedAt: true, items: { select: { id: true }, take: 1 } } });
+    const cart = await this.prisma.cart.findUnique({
+      where: { id: row.cartId },
+      select: { updatedAt: true, items: { where: { variation: SELLABLE_VARIATION_WHERE }, select: { id: true }, take: 1 } },
+    });
     if (!cart || cart.items.length === 0) return 'cart_changed';
-    if (row.cartRemindedAt && cart.updatedAt.getTime() > row.cartRemindedAt.getTime()) return 'cart_changed';
+    if (cartTouchedSince(cart.updatedAt, row.cartUpdatedAt, row.cartRemindedAt)) return 'cart_changed';
     const ordered = await this.prisma.order.findFirst({ where: { userId: row.userId, createdAt: { gt: row.cartUpdatedAt } }, select: { id: true } });
     if (ordered) return 'recovered';
     const user = await this.prisma.user.findUnique({
@@ -283,6 +305,11 @@ export class MssCartEventSender {
         await this.release([row]);
         return 'back_off';
       case 'unavailable':
+        if (code === 'disabled' && row.type === 'cart.recovered') {
+          // Lệnh huỷ không được bỏ: trả về hàng chờ tới khi hết hạn 48 giờ, không tính lượt thử.
+          await this.release([row]);
+          return 'back_off';
+        }
         if (code === 'disabled') {
           // MSS tắt công tắc nhắc giỏ: lần nhắc này bỏ, các dòng còn lại chờ lượt sau (khi đó MSS cũng đã thôi công bố năng lực).
           await this.finish(row, 'SKIPPED', 'mss_off', { lastHttpStatus: http });
