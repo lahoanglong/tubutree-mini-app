@@ -655,7 +655,7 @@ describe('CheckoutPage — Điểm Xanh hai lô và đơn 0đ (PD-3)', () => {
       const { container } = renderPage();
       const toggle = await pointsSwitch();
       const info = await openPointsInfo();
-      expect(within(info).getByText(line('20.000'))).toHaveAttribute('data-points-note', 'marketplace');
+      expect(await within(info).findByText(line('20.000'))).toHaveAttribute('data-points-note', 'marketplace');
       expect(screen.queryByText(line('30.000'))).toBeNull();
       fireEvent.click(toggle);
       await waitFor(() => expect(mocks.checkoutQuote).toHaveBeenCalledWith('a1', 80_000, undefined, undefined, {}));
@@ -669,6 +669,7 @@ describe('CheckoutPage — Điểm Xanh hai lô và đơn 0đ (PD-3)', () => {
       const { pointsMaxMarketplace: _omit, ...oldApi } = CAPPED;
       mocks.checkoutQuote.mockResolvedValue({ ...oldApi, pointsUsed: 0, pointsDiscount: 0 });
       renderPage();
+      await screen.findByText(/Đặt hàng · [\d.]+đ/);
       await pointsSwitch();
       expect(within(await openPointsInfo()).queryByText(/từ đơn mua trên sàn, giảm ngay/)).toBeNull();
     });
@@ -676,6 +677,7 @@ describe('CheckoutPage — Điểm Xanh hai lô và đơn 0đ (PD-3)', () => {
     it('không có lô sàn: không có dòng nhắc', async () => {
       mocks.getLoyalty.mockResolvedValue({ pointsBalance: 120, lockedPoints: 0, redeemablePoints: 120 });
       renderPage();
+      await screen.findByText(/Đặt hàng · [\d.]+đ/);
       await pointsSwitch('Dùng 120 Điểm Xanh (-120đ)');
       expect(within(await openPointsInfo()).queryByText(/từ đơn mua trên sàn, giảm ngay/)).toBeNull();
     });
