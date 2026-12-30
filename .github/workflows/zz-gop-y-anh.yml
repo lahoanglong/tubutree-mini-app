@@ -1,0 +1,66 @@
+# Chụp ảnh giỏ và đo trang sản phẩm một lần; nhánh tạm, không gộp.
+name: Anh va do gop y
+on:
+  push:
+    branches: [tmp/nam-gop-y-anh]
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - run: pnpm db:generate
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: mkdir -p "$AUDIT_DIR" && pnpm --filter @tubutree/e2e exec playwright test -c audit.config.ts
+      env:
+        AUDIT_DIR: ${{ github.workspace }}/anh
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-gop-y
+        path: |
+          anh/
+          apps/e2e/test-results/
+        retention-days: 1
+  vitals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_API_BASE_URL: https://api.tubutree.com/api
+      API_BASE_URL: https://api.tubutree.com/api
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - run: pnpm db:generate
+    - run: pnpm build
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: |
+        pnpm --filter @tubutree/web exec next start -p 3132 > web.log 2>&1 &
+        for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3132/san-pham && break; sleep 2; done
+        node scripts/perf/lab-vitals.mjs --base http://localhost:3132 --runs 5 --out vitals.json
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: vitals
+        path: vitals.json
+        retention-days: 1
