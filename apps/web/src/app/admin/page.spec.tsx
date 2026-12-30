@@ -4827,6 +4827,7 @@ describe('admin/page — trạng thái hoàn tiền thật của đơn', () => {
       { ...refundOrder('TUBU1', 'PENDING'), status: 'CONFIRMED', note: 'không giao' },
       { ...refundOrder('TUBU2', 'PENDING'), status: 'CONFIRMED', note: null },
       { ...refundOrder('TUBU3', 'PENDING'), status: 'DELIVERED', note: 'giao giờ hành chính' },
+      { ...refundOrder('TUBU4', 'PENDING'), status: 'CONFIRMED', note: 'Đơn đặt định kỳ (Subscribe & Save)' },
     ];
     window.history.replaceState(null, '', '/admin?tab=orders');
     const { container } = await mount();
@@ -4834,6 +4835,7 @@ describe('admin/page — trạng thái hoàn tiền thật của đơn', () => {
     expect(rows[0]!.querySelector('[data-order-note]')!.textContent).toBe('Khách ghi: không giao');
     expect(rows[1]!.querySelector('[data-order-note]')).toBeNull();
     expect(rows[2]!.querySelector('[data-order-note]')).toBeNull();
+    expect(rows[3]!.querySelector('[data-order-note]')).toBeNull();
   });
 });
 

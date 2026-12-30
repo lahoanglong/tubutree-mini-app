@@ -21,6 +21,7 @@ import {
   type InboxKey,
   type AdminOrder,
 } from '@/lib/admin-client';
+import { SUBSCRIPTION_ORDER_NOTE } from '@tubutree/app-core/api/orders';
 import { RecyclingBadge, RecyclingPanel } from '@/components/admin/recycling-panel';
 import { PANCAKE_ATTENTION_COUNT_KEY, PancakeAttentionBadge, PancakeAttentionPanel } from '@/components/admin/pancake-attention';
 import { PancakeSyncBadge, PancakeSyncPanel } from '@/components/admin/pancake-sync';
@@ -892,7 +893,8 @@ function OrderCustomerLine({ order: o, onOpenProfile }: { order: AdminOrder; onO
 /** Ghi chú của khách hiện ngay ở danh sách cho đơn đang chờ đóng gói: người đóng gói không phải mở từng đơn. */
 function OrderNoteLine({ order: o }: { order: AdminOrder }) {
   const note = o.note?.trim();
-  if (o.status !== 'CONFIRMED' || !note) return null;
+  // Đơn định kỳ được máy chủ ghi sẵn câu này: không phải lời khách.
+  if (o.status !== 'CONFIRMED' || !note || note === SUBSCRIPTION_ORDER_NOTE) return null;
   return (
     <div data-order-note className="mt-0.5 whitespace-pre-line break-words text-xs font-medium text-stone-800">
       Khách ghi: {note}
