@@ -14,8 +14,8 @@ describe('useShowStrikePrice', () => {
   it('không có AuthProvider: giữ nguyên (hiện)', () => {
     expect(probe(undefined)).toBe('true');
   });
-  it('có AuthProvider, chưa đăng nhập: ẩn', () => {
-    expect(probe({ user: null, status: 'idle' })).toBe('false');
+  it('có AuthProvider, chưa đăng nhập: hiện', () => {
+    expect(probe({ user: null, status: 'idle' })).toBe('true');
   });
   it('đã đăng nhập: hiện', () => {
     expect(probe({ user: { id: 'u1' }, status: 'authenticated' })).toBe('true');

@@ -6,7 +6,7 @@ export interface PreviewVariation {
   sku: string;
   name: string | null;
   stock: number;
-  guest: { price: number; strike: null };
+  guest: { price: number; strike: number | null };
   loggedIn: { price: number; strike: number | null };
   flash: { price: number; endAt: string; left: number } | null;
 }

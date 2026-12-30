@@ -20,7 +20,7 @@ const PREVIEW = {
   name: 'Nước rửa chén 500ml',
   variations: [
     { variationId: 'var_0001', sku: 'RC500', name: '500ml', stock: 10, guest: { price: 68000, strike: null }, loggedIn: { price: 68000, strike: null }, flash: { price: 49000, endAt: '2026-12-09T05:00:00.000Z', left: 17 } },
-    { variationId: 'var_0002', sku: 'RC38', name: '3,8L', stock: 0, guest: { price: 350000, strike: null }, loggedIn: { price: 350000, strike: 385000 }, flash: null },
+    { variationId: 'var_0002', sku: 'RC38', name: '3,8L', stock: 0, guest: { price: 350000, strike: 385000 }, loggedIn: { price: 350000, strike: 385000 }, flash: null },
   ],
   tiers: [{ minQty: 2, discountPct: 5 }],
   member: { state: 'eligible', variationId: 'var_0001', price: 61000, retailPrice: 68000, voucherCode: 'TV10' },
@@ -62,7 +62,7 @@ describe('PricingPreviewCard', () => {
     expect(log).toContain('17:00 08/12/2026');
   });
 
-  it('xem giá: từng biến thể có giá chưa đăng nhập (không gạch), đã đăng nhập (có gạch), Giờ vàng; bậc số lượng; không chọn khách thì không có dòng thành viên', async () => {
+  it('xem giá: từng biến thể có giá chưa đăng nhập và đã đăng nhập (cùng giá gạch), Giờ vàng; bậc số lượng; không chọn khách thì không có dòng thành viên', async () => {
     const m = stub({ body: { ...PREVIEW, member: null } });
     const r = mount();
     await run(r, 'prod_0001');
@@ -75,6 +75,8 @@ describe('PricingPreviewCard', () => {
     expect(rows[0]).toContain('còn 17');
     expect(rows[1]).toContain('350.000');
     expect(rows[1]).toContain('385.000');
+    const guestCell = r.container.querySelectorAll('[data-testid="preview-rows"] tr')[1]!.querySelectorAll('td')[1]!;
+    expect(guestCell.querySelector('.line-through')?.textContent).toBe('385.000đ');
     expect(r.container.textContent).toContain('Mua từ 2 giảm 5%');
     expect(r.container.querySelector('[data-testid="preview-member"]')).toBeNull();
   });

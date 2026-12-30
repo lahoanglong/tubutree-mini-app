@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * UX-01: khách chưa đăng nhập chỉ thấy một giá bán lẻ, không giá gạch và không "-x%". Mọi chỗ trên web vẽ gạch ngang phải đi qua useShowStrikePrice,
+ * Quy tắc hiện giá gạch của giá bán thường trực chỉ có một nơi: mọi chỗ trên web vẽ gạch ngang phải đi qua useShowStrikePrice,
  * hoặc nằm trong danh sách dưới đây kèm lý do (không phải giá khách, hoặc chữ gạch có nghĩa khác). Thêm chỗ gạch mới mà quên cổng thì spec này đỏ.
  */
 const SRC = __dirname;
@@ -14,7 +14,7 @@ const NOT_CUSTOMER_PRICE: Record<string, string> = {
   'app/quet-ma/claim-history.tsx': 'lịch sử mã giảm giá: mã hết hạn gạch tên mã, không phải giá',
   'components/admin/dealer-price-history-tab.tsx': 'màn nhân viên',
   'components/admin/merchant-fulfilment-tab.tsx': 'màn nhân viên',
-  'app/admin/pricing-preview-card.tsx': 'màn ADMIN xem trước: hiện giá gạch của khách đã đăng nhập để so, không phải giá khách chưa đăng nhập thấy',
+  'app/admin/pricing-preview-card.tsx': 'màn ADMIN xem trước: giá gạch lấy từ máy chủ cho từng trạng thái khách, không phải trang khách xem',
   'components/admin/merchant-products-tab.tsx': 'màn nhân viên',
   'components/admin/support-chat/conversation-detail.tsx': 'màn nhân viên',
   'components/dealer/price-tab.tsx': 'màn đại lý đã đăng nhập, bảng giá sỉ riêng của họ',
@@ -31,7 +31,7 @@ function files(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('giá gạch chỉ cho người đã đăng nhập (UX-01)', () => {
+describe('giá gạch đi qua một quy tắc chung', () => {
   const withStrike = files(SRC)
     .filter((p) => /line-through/.test(readFileSync(p, 'utf8')))
     .map((p) => ({ rel: relative(SRC, p).split(sep).join('/'), text: readFileSync(p, 'utf8') }));

@@ -864,7 +864,7 @@ export default function CartPage() {
     const busy = busyIds.has(it.id);
     const qtyPending = inFlightOps.some((v) => v.op === 'qty' && v.id === it.id);
     const lineError = lineErrors.get(it.id);
-    // Giờ vàng giữ giá gạch của nó; giá gạch giá bán thường trực chỉ cho người đã đăng nhập (UX-01).
+    // Giá gạch giá bán thường trực theo quy tắc chung để giỏ khớp trang sản phẩm; Giờ vàng không phụ thuộc quy tắc đó.
     const compareAt = strikeAllowed || it.isFlash ? lineCompareAt(it) : null;
     const lineVariation = variationLabel(it.variationName, 1, it.productName);
     const swap = refillViews.get(it.id);

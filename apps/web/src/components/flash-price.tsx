@@ -53,7 +53,7 @@ export function PdpPrice({ product }: { product: PricedProduct & { variations: P
 function PriceRow({ pricing, flash, member = null }: { pricing: VariationPricing; flash: boolean; member?: MemberPriceView | null }) {
   const strikeAllowed = useShowStrikePrice();
   if (member) return <MemberPriceRow member={member} />;
-  // Chưa đăng nhập: chỉ giá đang bán, không giá gốc gạch và nhãn %, trừ Giờ vàng (UX-01).
+  // Giá gạch giá bán thường trực theo quy tắc chung để trang này khớp thẻ và giỏ; Giờ vàng (đợt có thời hạn) không phụ thuộc quy tắc đó.
   const showSale = pricing.hasSale && (flash || strikeAllowed);
   const deal = flash || showSale;
   return (

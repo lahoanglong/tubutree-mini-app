@@ -16,8 +16,8 @@ export interface PreviewVariation {
   sku: string;
   name: string | null;
   stock: number;
-  /** Khách CHƯA đăng nhập: một giá bán lẻ, không giá gạch (UX-01). */
-  guest: { price: number; strike: null };
+  /** Khách CHƯA đăng nhập: cùng giá bán và giá gạch như trang sản phẩm. */
+  guest: { price: number; strike: number | null };
   /** Khách đã đăng nhập: giá bán thường trực kèm giá gạch khi có giá khuyến mãi. */
   loggedIn: { price: number; strike: number | null };
   /** Giờ vàng đang chạy cho biến thể này (giá thật của máy chủ), null khi không có. */
@@ -90,7 +90,7 @@ export class PricingPreviewService {
           sku: v.sku,
           name: v.name ?? null,
           stock: v.stock,
-          guest: { price: standing, strike: null },
+          guest: { price: standing, strike: standing < v.retailPrice ? v.retailPrice : null },
           loggedIn: { price: standing, strike: standing < v.retailPrice ? v.retailPrice : null },
           flash: f ? { price: f.flashPrice, endAt: f.endAt.toISOString(), left: Math.max(0, f.quota - f.soldCount) } : null,
         };

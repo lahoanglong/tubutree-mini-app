@@ -27,7 +27,7 @@ export interface PriceTagProps {
   value: number | null | undefined;
   compareAt?: number | null;
   flash?: { price: number } | null;
-  /** `compareAt` là chênh giá bán thường trực (giá niêm yết → giá đang bán): khách chưa đăng nhập không thấy (UX-01). Không đặt = giá tham chiếu (combo, gói mua kèm, phí ship...) luôn hiện. */
+  /** `compareAt` là chênh giá bán thường trực (giá niêm yết → giá đang bán): việc hiện hay ẩn theo `useShowStrikePrice` để chỉ có một nơi quyết định. Không đặt = giá tham chiếu (combo, gói mua kèm, phí ship...) luôn hiện. */
   standing?: boolean;
   size?: keyof typeof SIZE_VARIANT;
   /** `deal`: giá đang giảm (Giờ vàng hoặc giá sale) màu cam đậm; `flash` tự là `deal`. */
@@ -45,7 +45,7 @@ export function PriceTag({ value, compareAt, flash, standing = false, size = 'md
   const displayValue = flash ? flash.price : value;
   const shown = toAmount(displayValue);
   const strikeAllowed = useShowStrikePrice();
-  // Giá gạch của giá bán thường trực chỉ cho người đã đăng nhập; Giờ vàng (đợt có thời hạn) luôn gạch.
+  // Chỉ giá gạch thường trực theo quy tắc chung; Giờ vàng (đợt có thời hạn) và giá tham chiếu không phụ thuộc quy tắc đó.
   const showCompare = typeof compareAt === 'number' && shown !== null && compareAt > shown && (Boolean(flash) || !standing || strikeAllowed);
   const variant = SIZE_VARIANT[size];
   const deal = Boolean(flash) || tone === 'deal';
