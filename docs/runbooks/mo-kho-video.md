@@ -51,12 +51,24 @@ Không gửi khoá qua Zalo, email hay chat. Không đưa khoá vào git. Lộ k
 
 ## Bước 5. Thêm biến vào máy chủ
 
-Đăng nhập VPS rồi:
+**Không làm bước này khi đang có một bản chờ lên (đang phát hành).** Lệnh nạp biến bên dưới sẽ đưa luôn bản chờ đó lên, chạy cả thay đổi cơ sở dữ liệu khi chưa sao lưu.
+
+Đăng nhập VPS rồi kiểm trước:
 
 ```bash
 cd /opt/tubutree
 export DC="docker compose -f docker-compose.vietnix.yml"
-cp -p .env .env.truoc-kho-video
+C=$($DC ps -q api | head -n1)
+DANG_CHAY=$(docker inspect -f '{{.Image}}' "$C")
+TREN_MAY=$(docker image inspect -f '{{.Id}}' "$(docker inspect -f '{{.Config.Image}}' "$C")")
+[ -n "$DANG_CHAY" ] && [ "$DANG_CHAY" = "$TREN_MAY" ] && echo "ĐƯỢC LÀM TIẾP" || echo "DỪNG, báo kỹ thuật"
+```
+
+Chỉ làm tiếp khi thấy **ĐƯỢC LÀM TIẾP**. Sau đó sao lưu `.env` (mỗi lần một tên riêng, ghi lại tên in ra) rồi mở ra sửa:
+
+```bash
+SAO_LUU=.env.truoc-kho-video-$(date +%Y%m%d-%H%M%S)
+cp -p .env "$SAO_LUU" && echo "$SAO_LUU"
 nano .env
 ```
 
@@ -92,7 +104,7 @@ Kiểm đã nhận đủ (chỉ in tên, không lộ khoá), phải ra đúng 5 
 $DC exec -T api sh -c 'env | grep -E "^(R2_(ACCOUNT_ID|ACCESS_KEY_ID|SECRET_ACCESS_KEY|BUCKET)|VIDEO_PUBLIC_BASE)=." | cut -d= -f1'
 ```
 
-Hỏng thì quay lại: `cp -p .env.truoc-kho-video .env && bash tools/deploy/doi-ban.sh api`.
+Hỏng ngay sau bước này thì quay lại: `cp -p "$SAO_LUU" .env && bash tools/deploy/doi-ban.sh api`. Cách này chỉ trả lại `.env`, không đổi bản đang chạy. Để qua ngày khác thì đừng chép đè cả tệp (mất các thay đổi sau đó), chỉ xoá năm dòng vừa thêm.
 
 ## Bước 6. Thêm tên miền vào Zalo (cho Mini App)
 
@@ -105,7 +117,7 @@ Tên và vị trí của mục đó **chưa kiểm được**. Không thấy th�
 1. Chuẩn bị tệp: **mp4 (H.264)**, dọc, tối đa 90 giây, tối đa 100 MB. Trang quản trị **không nén lại**, nên giữ mỗi tệp dưới khoảng 25 MB cho khách xem nhanh. Video của chính mình trên YouTube thì tải từ YouTube Studio.
 2. Vào `https://tubutree.com/admin/cam-nang` bằng tài khoản ADMIN, chọn tab **Video**.
 3. Kéo tệp vào ô tải lên. Xong mỗi tệp sẽ báo "xong, đã tạo bản nháp".
-4. Bấm **Sửa** ở từng video: viết tiêu đề, chú thích, gắn 1 đến 3 sản phẩm đang bán. Không gắn thì không đăng được. Câu nói chữa bệnh, diệt khuẩn hay hứa tuyệt đối sẽ bị chặn.
+4. Bấm **Sửa** ở từng video: viết tiêu đề, chú thích, gắn 1 đến 3 sản phẩm đang bán. Không gắn thì không đăng được. **Bấm Lưu trước khi quay về danh sách**, nếu không chữ và sản phẩm vừa nhập sẽ mất mà không có lời hỏi. Câu nói chữa bệnh, diệt khuẩn hay hứa tuyệt đối sẽ bị chặn. Nút **Đăng** bị mờ vì có chữ cần cẩn thận thì đọc lại rồi đánh dấu ô "Tôi đã xem các chữ cần cẩn thận này và đồng ý đăng".
 5. Chờ ít nhất **5 phút** sau khi tải lên, rồi bấm **Đăng**.
 
 Trang chủ chỉ hiện dải "Video mẹo" khi có **từ 3 video** đã đăng. Sau khi đăng chờ tối đa khoảng 10 phút. Mục tiêu đợt này là 5 video.
@@ -119,13 +131,14 @@ Trang chủ chỉ hiện dải "Video mẹo" khi có **từ 3 video** đã đăn
 | Thấy | Xem lại |
 |---|---|
 | "Chưa cấu hình kho video" | Bước 5: thiếu biến hoặc chưa tạo lại API |
-| "Không tải được tệp lên kho video." hoặc lỗi mạng khi tải | Bước 3 (CORS), bước 4 (quyền và đúng kho) |
+| "Có chút trục trặc, thử lại nhé" khi tải tệp | Bước 3 (CORS), hoặc mạng rớt |
+| "Không tải được tệp lên kho video." | Bước 4 (khoá, quyền, đúng kho) |
 | Tải xong nhưng không xem được, không có ảnh bìa | Bước 2 (tên miền chưa **Active**), `VIDEO_PUBLIC_BASE` |
 | Xem được trên web, không xem được ở Mini App | Bước 6 |
 
 ## Nhập nhiều tệp một lần (kỹ thuật)
 
-Lệnh `clips:import` nén lại rồi mới tải lên; vài video thì dùng bước 7 cho đơn giản. Chạy thử (không nén, không tải lên, không ghi gì) với DB trên máy kỹ thuật, cần có `ffmpeg` và `ffprobe`:
+Lệnh `clips:import` nén lại rồi mới tải lên; vài video thì dùng bước 7 cho đơn giản. Chạy thử (không nén, không tải lên, không ghi DB; chỉ để lại một tệp nhật ký `import-shorts-...log` trong thư mục video) với DB trên máy kỹ thuật, cần có `ffmpeg` và `ffprobe`:
 
 ```bash
 DATABASE_URL=postgresql://...@localhost:5432/... pnpm --filter @tubutree/api clips:import -- --dir <thư mục> --dry-run
