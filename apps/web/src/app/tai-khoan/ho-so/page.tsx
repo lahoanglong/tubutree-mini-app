@@ -497,7 +497,7 @@ export default function EditProfilePage() {
       onClick={logoutLock.press}
       aria-busy={logoutLock.busy || undefined}
       aria-disabled={logoutLock.busy || undefined}
-      className={`${ui.btnSecondary} mt-4 w-full max-w-xl max-md:max-w-none`}
+      className={`${ui.btnSecondary} mt-4 w-full md:max-w-xl`}
     >
       Đăng xuất
     </button>

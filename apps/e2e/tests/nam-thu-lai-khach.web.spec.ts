@@ -93,7 +93,18 @@ for (const size of SIZES) {
 
   test(`${size.width}: bấm ảnh đại diện mở hồ sơ, ở đó có Đăng xuất`, async ({ page, api }) => {
     await signedIn(page, api);
-    api.get('/me', { id: 'user-checkout', fullName: 'Nguyễn Văn An', email: null, avatarUrl: null, dob: null, onboarded: true, segments: [], phone: '0900000001', phoneVerified: true });
+    const me = {
+      id: 'user-checkout', fullName: 'Nguyễn Văn An', email: null, avatarUrl: null, dob: null, onboarded: true, segments: [], phone: '0900000001', phoneVerified: true,
+      role: 'CUSTOMER', referralCode: 'AN123', pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0,
+    };
+    api.get('/me', me);
+    api.get('/auth/me', { ...me, ownsBrand: false });
+    api.get('/dealer/me', { status: 'NONE', isDealer: false });
+    api.get('/me/loyalty', { tier: { name: 'Hạt Giống' }, pointsBalance: 0, pointsConvertedBalance: 0 });
+    api.get('/me/coupons', []);
+    api.get('/me/notifications', []);
+    api.get('/config/public', publicConfig());
+    api.get('/orders', { data: [], meta: { page: 1, limit: 20, total: 0 } });
     await page.setViewportSize(size);
     await page.goto('/tai-khoan');
     const avatar = page.getByRole('main').getByRole('link', { name: 'Sửa hồ sơ' });
