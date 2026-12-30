@@ -26,7 +26,7 @@ function mockCart(api: MockApi) {
   api.get('/event-wheel/cart-gift', { gift, suggestions: [] });
   api.get('/flash-sales/active', []);
   api.get('/addresses', []);
-  api.allowUnmocked('POST /coupons/preview', 'GET /coupons/available', 'GET /products', 'GET /event-wheel/active', 'GET /products/for-you', 'POST /events');
+  api.allowUnmocked('POST /coupons/preview', 'GET /coupons/available', 'GET /products', 'GET /event-wheel/active', 'GET /products/for-you', 'POST /events', 'GET /img', 'POST /auth/guest');
 }
 
 for (const [app, url, width] of [
