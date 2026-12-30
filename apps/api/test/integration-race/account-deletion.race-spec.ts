@@ -78,6 +78,41 @@ describe('Xử lý yêu cầu xoá tài khoản (real Postgres)', () => {
     expect(await prisma.b2bInquiry.findUniqueOrThrow({ where: { id: stranger.id } })).toMatchObject({ companyName: 'Công ty Thật', phone: stranger.phone });
   });
 
+  it.each([
+    ['đã xác minh: dữ liệu để lại bằng số đó lúc chưa đăng nhập bị xoá theo', new Date('2026-11-01T00:00:00Z'), true],
+    ['tự khai, chưa xác minh: dữ liệu để lại bằng số đó còn nguyên', null, false],
+  ])('số trên hồ sơ %s', async (_name, phoneVerifiedAt, erased) => {
+    const { user, request } = await customerWithRequest({ zaloId: `email_it_${randCode(12)}`, phoneVerifiedAt });
+    const tag = randCode(8).toLowerCase();
+    const product = await prisma.product.create({
+      data: {
+        brand: 'IT Brand',
+        slug: `it-del-${tag}`,
+        name: `Hàng IT ${tag}`,
+        description: 'IT',
+        basePrice: 100_000,
+        variations: { create: [{ sku: `IT-DEL-${tag}`, name: 'Loại 1', attributes: {}, retailPrice: 100_000, stock: 0 }] },
+      },
+      include: { variations: true },
+    });
+    try {
+      const alert = await prisma.restockGuestAlert.create({ data: { phone: user.phone!, variationId: product.variations[0]!.id, consentVersion: 'it' } });
+      const inquiry = await prisma.b2bInquiry.create({
+        data: { clientKey: `it-b2b-${randCode(12)}`, companyName: 'Công ty Thật', phone: user.phone!, quantity: 50, discountPct: 0, source: 'web' },
+      });
+
+      await svc.process(request.id, admin.id);
+
+      expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ phone: null, fullName: ANONYMIZED_NAME });
+      expect(await prisma.restockGuestAlert.count({ where: { id: alert.id } })).toBe(erased ? 0 : 1);
+      expect(await prisma.b2bInquiry.findUniqueOrThrow({ where: { id: inquiry.id } })).toMatchObject(
+        erased ? { companyName: ANONYMIZED_NAME, phone: '' } : { companyName: 'Công ty Thật', phone: user.phone },
+      );
+    } finally {
+      await prisma.product.delete({ where: { id: product.id } });
+    }
+  });
+
   it('xoá hẳn hội thoại chat CSKH của khách (tin, lần chuyển, hội thoại) trong cùng lần xử lý; chat của người khác còn nguyên', async () => {
     const { user, request } = await customerWithRequest();
     const other = await createUser(prisma, {});

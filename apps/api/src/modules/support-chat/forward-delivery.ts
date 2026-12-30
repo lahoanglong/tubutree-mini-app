@@ -10,12 +10,13 @@ export async function buildForwardText(
   conv: { userId: string; code: string },
   messages: SupportMessage[],
 ): Promise<string> {
-  const user = await prisma.user.findUnique({ where: { id: conv.userId }, select: { fullName: true, phone: true, tier: { select: { name: true } } } });
+  const user = await prisma.user.findUnique({ where: { id: conv.userId }, select: { fullName: true, phone: true, phoneVerifiedAt: true, tier: { select: { name: true } } } });
   const context = [...messages].reverse().find((m) => m.context)?.context as SupportChatContext | null | undefined;
   return formatForward({
     code: conv.code,
     name: user?.fullName || 'Khách',
     phone: user?.phone ?? null,
+    phoneSelfDeclared: !user?.phoneVerifiedAt,
     tier: user?.tier ? `Hạng ${user.tier.name}` : null,
     context: context ?? null,
     items: messages.map((m) => ({ body: m.body, imageUrl: m.imageUrl })),

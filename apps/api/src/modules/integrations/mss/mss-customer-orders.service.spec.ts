@@ -60,7 +60,7 @@ describe('MssCustomerOrdersService', () => {
   it('tra theo SĐT chuẩn hoá, mỗi nhánh đi một index và dừng ở 5 dòng, chỉ chọn cột tối thiểu', async () => {
     const { prisma, service } = setup();
     const out = await service.list({ phone: '+84901234567' });
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { phone: '0901234567' }, select: { id: true } });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { phone: '0901234567', phoneVerifiedAt: { not: null } }, select: { id: true } });
     const calls = prisma.order.findMany.mock.calls.map((c) => c[0] as { where: Where; orderBy: unknown; take: number; select: object });
     expect(calls.map((c) => c.where)).toEqual([{ userId: 'u1', placedForCustomer: false }, { guestPhone: '0901234567' }, { endCustomerKey: '0901234567', placedForCustomer: true }]);
     for (const c of calls) {

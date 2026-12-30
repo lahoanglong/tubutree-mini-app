@@ -487,10 +487,10 @@ export class AccountDeletionService {
   private async anonymize(tx: Db, userId: string, requestId: string, now: Date) {
     // Mã giới thiệu TRƯỚC khi bị thay bằng mã xoá bên dưới: gian hàng trống đã gỡ chủ của người này nhận diện bằng slug = mã này.
     const refCode = (await tx.user.findUnique({ where: { id: userId }, select: { referralCode: true } }))?.referralCode;
-    // Số để lại lúc chưa đăng nhập (báo hàng về) không gắn userId: xoá theo số trước khi số trên hồ sơ bị bỏ.
-    await tx.$executeRaw`DELETE FROM "restock_guest_alerts" WHERE "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
+    // Số để lại lúc chưa đăng nhập (báo hàng về) không gắn userId: xoá theo số trước khi số trên hồ sơ bị bỏ. Chỉ theo số đã xác minh.
+    await tx.$executeRaw`DELETE FROM "restock_guest_alerts" WHERE "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId} AND u."phoneVerifiedAt" IS NOT NULL)`;
     // Yêu cầu quà doanh nghiệp gửi lúc chưa đăng nhập cũng vậy; dòng có userId xoá ở bước b2bInquiry bên dưới.
-    await tx.$executeRaw`UPDATE "b2b_inquiries" SET "companyName" = ${ANONYMIZED_NAME}, "phone" = '', "updatedAt" = ${now} WHERE "userId" IS NULL AND "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId})`;
+    await tx.$executeRaw`UPDATE "b2b_inquiries" SET "companyName" = ${ANONYMIZED_NAME}, "phone" = '', "updatedAt" = ${now} WHERE "userId" IS NULL AND "phone" = (SELECT u."phone" FROM "users" u WHERE u."id" = ${userId} AND u."phoneVerifiedAt" IS NOT NULL)`;
     await tx.user.update({
       where: { id: userId },
       data: {
