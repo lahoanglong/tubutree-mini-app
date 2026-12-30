@@ -26,6 +26,7 @@ vi.mock('@/lib/core-http', () => ({
   },
 }));
 vi.mock('@/lib/platform-bridge', () => ({
+  zaloOaChatUrl: () => null,
   platformBridge: {
     get oa() {
       return mocks.oa;
@@ -88,10 +89,10 @@ describe('SupportContact — kênh hỗ trợ', () => {
     expect(c.querySelector('a[href^="tel:"]')).not.toBeNull();
   });
 
-  it('admin để trống hết và không có OA: ẩn cả khối', async () => {
+  it('admin để trống hết và không có OA: khối không gắn đơn thì ẩn, khối của đơn còn đường Zalo', async () => {
     mocks.support = { hotline: null, email: null, zaloOaName: null };
-    const c = await mount();
-    expect(c.textContent).toBe('');
+    expect((await mount({})).textContent).toBe('');
+    expect((await mount()).querySelector('[data-testid="guest-support-zalo"]')).not.toBeNull();
   });
 
   it('không đọc được cấu hình: rơi về hotline/email mặc định', async () => {
@@ -176,7 +177,7 @@ describe('SupportContact — kênh hỗ trợ', () => {
 
     it('khối ẩn thì không còn vùng nào', async () => {
       mocks.support = { hotline: null, email: null, zaloOaName: null };
-      const c = await mount();
+      const c = await mount({});
       expect(c.querySelector('[role="region"]')).toBeNull();
     });
 
@@ -184,6 +185,26 @@ describe('SupportContact — kênh hỗ trợ', () => {
       const c = await mount();
       expect((c.querySelector('a[href^="tel:"]') as HTMLElement).style.fontVariantNumeric).toBe('tabular-nums');
       expect((c.querySelector('a[href^="mailto:"]') as HTMLElement).style.fontVariantNumeric).toBe('');
+    });
+  });
+
+  describe('chi tiết đơn luôn có đường nhắn Zalo', () => {
+    it.each([
+      ['chat bật, đã đăng nhập, có OA', true, true],
+      ['chat bật, đã đăng nhập, chưa có OA', true, false],
+      ['chat tắt, chưa có OA', false, false],
+    ])('%s: đúng một liên kết Zalo của đơn, hotline vẫn còn', async (_n, chat, oa) => {
+      mocks.chatEnabled = chat;
+      mocks.oa = { available: oa, openChat: vi.fn() };
+      const c = await mount();
+      expect(c.querySelectorAll('[data-testid="guest-support-zalo"]')).toHaveLength(1);
+      expect(byText(c, 'button', 'Zalo OA')).toBeNull();
+      expect(c.querySelector('a[href^="tel:"]')).not.toBeNull();
+    });
+
+    it('không có mã đơn (yêu cầu đổi rác): không thêm liên kết Zalo', async () => {
+      const c = await mount({});
+      expect(c.querySelector('[data-testid="guest-support-zalo"]')).toBeNull();
     });
   });
 

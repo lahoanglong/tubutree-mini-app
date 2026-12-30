@@ -25,9 +25,19 @@ const STATE: Record<string, { tone: Tone; label: string }> = {
 
 const FALLBACK: Record<string, string> = { ZNS: 'đã chuyển sang tin ZNS', IN_APP_ONLY: 'chỉ báo trong app' };
 
+/** Lý do MSS bỏ tin vì nó không còn đúng nữa: nhân viên không phải làm gì, nên không tô như tin hỏng. */
+const MOOT_REASONS = new Set(['superseded', 'cancelled_before_sent']);
+const isMoot = (m: AdminOrderZaloMessage) => m.status === 'RESULT_SKIPPED' && !!m.reason && MOOT_REASONS.has(m.reason);
+
+function reasonText(m: AdminOrderZaloMessage): string | null {
+  if (!m.reason) return null;
+  if (!isMoot(m)) return mssReasonLabel(m.reason);
+  return m.eventType === 'order.cancelled' ? 'đơn huỷ trước khi tin đi' : 'đơn đã đổi trạng thái trước khi tin đi';
+}
+
 function detail(m: AdminOrderZaloMessage): string {
   return [
-    m.reason && mssReasonLabel(m.reason),
+    reasonText(m),
     m.fallbackChannel && (FALLBACK[m.fallbackChannel] ?? m.fallbackChannel),
     m.phone && `tới ${m.phone}${m.recipientRole === 'recipient' ? ' (người nhận hàng)' : ''}`,
   ]
@@ -66,7 +76,9 @@ export function OrderZaloMessages({ order }: { order: AdminOrder }) {
           {!!q.data?.messages.length && (
             <ul className="space-y-2">
               {q.data.messages.map((m) => {
-                const state = STATE[m.status] ?? { tone: 'neutral' as const, label: m.status };
+                const state = isMoot(m)
+                  ? { tone: 'neutral' as const, label: 'Không cần gửi' }
+                  : (STATE[m.status] ?? { tone: 'neutral' as const, label: m.status });
                 return (
                   <li key={m.id} className="text-xs text-stone-700">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

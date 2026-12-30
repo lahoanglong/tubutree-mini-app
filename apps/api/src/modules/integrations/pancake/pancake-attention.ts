@@ -321,6 +321,9 @@ export async function removeDueAfterPaid(db: Pick<Prisma.TransactionClient, 'ord
 /** Việc sửa đơn bên Pancake cho khớp Tubu: hết nghĩa khi đơn đã huỷ ở cả hai bên. */
 const ATTENTION_MOOT_AFTER_CANCEL = [...ATTENTION_SETTLED_BY_CANCEL, ATTENTION_COD_SWITCH_PENDING, ATTENTION_CUSTOMER_EDIT_PENDING, PANCAKE_DELETED_REASON];
 
+/** Mọi tiền tố mà clearAttentionAfterBothCancelled có thể gỡ: ô không chứa cái nào thì khỏi xét. */
+export const ATTENTION_CLEARABLE_AFTER_CANCEL: readonly string[] = [...ATTENTION_MOOT_AFTER_CANCEL, ATTENTION_TOTAL_MISMATCH];
+
 /**
  * Đơn đã huỷ ở Tubu và không còn trên Pancake (đã huỷ, đã xoá hoặc chưa từng lên): gỡ các việc hết nghĩa để đơn rời "Cần xử lý Pancake",
  * giữ việc tiền thật còn chờ (khách chuyển thiếu, chờ Kế toán, kiểm tiền...). Dòng lệch tổng tiền chỉ gỡ khi khách chưa trả đồng nào:

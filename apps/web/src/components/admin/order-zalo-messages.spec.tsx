@@ -67,6 +67,28 @@ describe('OrderZaloMessages: tin Zalo của đơn', () => {
     expect(c.textContent).toContain('Đơn này chưa có tin Zalo thường nào. Tin ZNS không hiện ở đây.');
   });
 
+  it('tin bị thay hoặc đơn huỷ trước khi tin đi: ghi "Không cần gửi", không báo như tin hỏng', async () => {
+    const skipped = (id: string, eventType: string, reason: string) => message({ id, eventType, status: 'RESULT_SKIPPED', reason });
+    const { c } = await open(
+      ok([
+        skipped('s1', 'order.created', 'superseded'),
+        skipped('s2', 'order.cancelled', 'superseded'),
+        skipped('s3', 'order.cancelled', 'cancelled_before_sent'),
+        skipped('s4', 'order.cancelled', 'ly_do_moi'),
+      ]),
+    );
+    const items = [...c.querySelectorAll('li')].map((li) => li.textContent ?? '');
+    for (const i of items.slice(0, 3)) {
+      expect(i).toContain('Không cần gửi');
+      expect(i).not.toContain('Không gửi được');
+    }
+    expect(items[0]).toContain('đơn đã đổi trạng thái trước khi tin đi');
+    expect(items[1]).toContain('đơn huỷ trước khi tin đi');
+    expect(items[2]).toContain('đơn huỷ trước khi tin đi');
+    expect(items[3]).toContain('Không gửi được');
+    expect(items[3]).toContain('ly_do_moi');
+  });
+
   it('tải lỗi: có nút Thử lại', async () => {
     const { c } = await open(() => new Response('{}', { status: 403, headers: { 'Content-Type': 'application/json' } }));
     expect(c.querySelector('[role="alert"]')).not.toBeNull();

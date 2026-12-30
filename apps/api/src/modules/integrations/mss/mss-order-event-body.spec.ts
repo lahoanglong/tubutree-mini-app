@@ -461,6 +461,9 @@ describe('hàm thuần của outbox', () => {
     expect(mssEmailEligible('EXPIRED', 'mss_lost', null)).toBe(true);
     expect(mssEmailEligible('RESULT_FAILED', 'zalo_error', null)).toBe(true);
     expect(mssEmailEligible('RESULT_SKIPPED', 'superseded', null)).toBe(false);
+    // Đơn huỷ trước khi khách nghe tin nào: MSS cố ý không gửi, Tubu cũng không gửi ZNS hay email thay.
+    expect(mssEmailEligible('RESULT_SKIPPED', 'cancelled_before_sent', null)).toBe(false);
+    expect(fallbackDecision('RESULT_SKIPPED', 'cancelled_before_sent', true)).toBe('IN_APP_ONLY');
     expect(mssEmailEligible('CANCELLED', 'consent_withdrawn', null)).toBe(false);
   });
 

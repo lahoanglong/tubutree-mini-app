@@ -624,6 +624,7 @@ export function OrdersTab({
                   <OrderStuckLine order={o} />
                   <OrderCancellationLine order={o} />
                   <OrderRecipientLine order={o} />
+                  <OrderNoteLine order={o} />
                 </button>
               </li>
             ))
@@ -697,6 +698,7 @@ export function OrdersTab({
                           <div className="font-medium text-stone-900">{o.user?.fullName ?? 'Khách lẻ'}</div>
                           {orderCustomerPhone(o) && <div className="text-xs text-stone-500">{orderCustomerPhone(o)}</div>}
                           <OrderRecipientLine order={o} />
+                          <OrderNoteLine order={o} />
                         </td>
                         <td className="hidden min-w-[7rem] px-3 py-3 md:table-cell">
                           <div className="text-xs font-medium text-stone-700">
@@ -883,6 +885,17 @@ function OrderCustomerLine({ order: o, onOpenProfile }: { order: AdminOrder; onO
           Xem hồ sơ
         </button>
       )}
+    </div>
+  );
+}
+
+/** Ghi chú của khách hiện ngay ở danh sách cho đơn đang chờ đóng gói: người đóng gói không phải mở từng đơn. */
+function OrderNoteLine({ order: o }: { order: AdminOrder }) {
+  const note = o.note?.trim();
+  if (o.status !== 'CONFIRMED' || !note) return null;
+  return (
+    <div data-order-note className="mt-0.5 whitespace-pre-line break-words text-xs font-medium text-stone-800">
+      Khách ghi: {note}
     </div>
   );
 }
