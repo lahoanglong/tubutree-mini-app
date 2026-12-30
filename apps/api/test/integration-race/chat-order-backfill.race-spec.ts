@@ -2,13 +2,14 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import {
   estimateChatPoints,
+  ordersToStore,
   pullSourceOrders,
   selectMissingChatOrders,
   storeMissingChatOrders,
   undoChatOrderBackfill,
   type JournalLine,
 } from '../../src/modules/external-points/chat-order-backfill';
-import { ensureChatClaim, linkClaimsByPhone } from '../../src/modules/external-points/external-chat.claim';
+import { backfillChatClaims, ensureChatClaim, linkClaimsByPhone } from '../../src/modules/external-points/external-chat.claim';
 import { ingestExternalOrder } from '../../src/modules/external-points/external-order.ingest';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { createOrder, createUser, deleteItData, pinConfig, randCode, uniquePhone, warmPool } from './helpers';
@@ -151,13 +152,39 @@ describe('Kéo bù đơn chat bị bỏ sót (real Postgres)', () => {
     const est = await estimateChatPoints(prisma, config(), missing, NOW);
     expect(est.groups).toEqual({ 'PENDING chưa có thành viên': { orders: 1, points: 10_000 }, 'REVIEW chưa có thành viên': { orders: 1, points: 10_000 } });
     expect(est.skipped).toEqual({ CLOSED: 1, NO_CARRIER: 1 });
-    expect(est.holdExpired).toBe(0);
+    expect(est.expired).toEqual([]);
     expect(est.firstHoldEnds).not.toBeNull();
 
     await store(missing);
     for (const o of [...missing].reverse()) await ensureChatClaim(prisma, { config: config() }, String(o['id']));
     const claims = (await Promise.all(orders.map(row))).map((r) => r!.claim);
     expect(claims.map((c) => c && [c.state, c.points])).toEqual([['REVIEW', 10_000], ['PENDING', 10_000], null, null]);
+  });
+
+  it('đơn mà cron không xét (mã vận đơn không đọc được, đang hoàn) không được tính vào điểm ước tính', async () => {
+    const orders = [chat(), chat({ partner: { extend_code: 'S22434453.HN1.C2.1234567890' } }), chat({ status: 4 })];
+    const { missing } = await select(orders);
+    const est = await estimateChatPoints(prisma, config(), missing, NOW);
+    await store(missing);
+    await backfillChatClaims(prisma, { config: config() }, new Date(), 500);
+    const claims = (await Promise.all(orders.map(row))).map((r) => r!.claim?.points ?? null);
+    expect(claims).toEqual([10_000, null, null]);
+    expect(est.groups).toEqual({ 'PENDING chưa có thành viên': { orders: 1, points: 10_000 } });
+    expect(est.skipped).toEqual({ CRON_KHONG_XET: 2 });
+  });
+
+  it('đơn chưa có thành viên đã quá hạn giữ điểm: không tính vào ước tính, không nạp; đơn được điểm nạp trước', async () => {
+    await pin('loyalty.external_pending_days', 1);
+    await pin('loyalty.chat_unclaimed_hold_days', 1);
+    const expired = chat();
+    const expiredNoHistory = chat({ status_history: [] });
+    const cancelled = chat({ status: 6 });
+    const fresh = chat({ inserted_at: ago(2), status_history: [{ status: 3, updated_at: ago(0.5) }] });
+    const { missing } = await select([expired, expiredNoHistory, cancelled, fresh]);
+    const est = await estimateChatPoints(prisma, config(), missing, NOW);
+    expect(est.groups).toEqual({ 'PENDING chưa có thành viên': { orders: 1, points: 10_000 } });
+    expect([...est.expired].sort()).toEqual([expired['id'], expiredNoHistory['id']].sort());
+    expect(ordersToStore(missing, est).map((o) => o['id'])).toEqual([fresh['id'], cancelled['id']]);
   });
 
   it('hoàn tác xoá đơn và claim chưa ai đụng, sao lưu không có SĐT, rồi kéo bù lại được', async () => {
@@ -186,7 +213,7 @@ describe('Kéo bù đơn chat bị bỏ sót (real Postgres)', () => {
     const res = await undoChatOrderBackfill(prisma, lines, () => undefined);
     expect(res.removed).toBe(0);
     expect(res.kept).toEqual([
-      { reason: 'DA_CO_NGUOI_NHAN_HOAC_DUYET', claimId: expect.any(String), points: 10_000 },
+      { reason: 'YEU_CAU_DIEM_DA_XU_LY', claimId: expect.any(String), points: 10_000 },
       { reason: 'DON_DA_DOI', claimId: null, points: 0 },
     ]);
     expect(await Promise.all([linked, touched].map(row))).not.toContain(null);

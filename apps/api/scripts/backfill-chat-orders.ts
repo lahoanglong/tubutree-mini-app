@@ -19,6 +19,7 @@ import { dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPr
 import type { Env } from '../src/config/env.validation';
 import {
   estimateChatPoints,
+  ordersToStore,
   pullSourceOrders,
   selectMissingChatOrders,
   storeMissingChatOrders,
@@ -76,19 +77,19 @@ function readJournal(file: string): JournalLine[] {
   });
 }
 
-async function dryRun(prisma: PrismaService, config: SystemConfigService, out: string) {
+async function dryRun(prisma: PrismaService, config: SystemConfigService, out: string, label: string) {
   const { source, since } = sourceAndSince(arg('source'), arg('since'));
   const pulled = await pullSourceOrders(pancake(), source, since);
   const { missing, skipped } = await selectMissingChatOrders(prisma, config, pulled, since);
   const est = await estimateChatPoints(prisma, config, missing, new Date());
-  const plan: Plan = { version: 1, source, since: arg('since')!, ids: missing.map((o) => String(o['id'])) };
+  const plan: Plan = { version: 1, source, since: arg('since')!, ids: ordersToStore(missing, est).map((o) => String(o['id'])) };
   writeFileSync(out, `${JSON.stringify(plan, null, 2)}\n`, { flag: 'wx' });
-  console.log(`Pancake trả ${vn(pulled.length)} đơn. Sẽ nạp ${vn(missing.length)} đơn. Bỏ qua: ${JSON.stringify(skipped)}`);
+  console.log(`Pancake trả ${vn(pulled.length)} đơn. Sẽ nạp ${vn(plan.ids.length)} đơn. Bỏ qua: ${JSON.stringify(skipped)}`);
   console.log('Điểm ước tính nếu nạp bây giờ (cron quyết sau, tính vào trần tháng này):');
   for (const [k, g] of Object.entries(est.groups)) console.log(`  ${k}: ${vn(g.orders)} đơn, ${vn(g.points)} điểm`);
   console.log(`  Không được điểm: ${JSON.stringify(est.skipped)}`);
-  console.log(`  Chưa có thành viên: ${vn(est.holdExpired)} đơn đã quá hạn giữ điểm; hạn giữ gần nhất còn lại ${est.firstHoldEnds ?? 'không có'}`);
-  console.log(`Kế hoạch: ${out}\nChạy thử, chưa ghi DB.`);
+  console.log(`  Không nạp ${vn(est.expired.length)} đơn chưa có thành viên đã quá hạn giữ điểm; hạn giữ gần nhất của các đơn còn lại: ${est.firstHoldEnds ?? 'không có'}`);
+  console.log(`Kế hoạch: ${out}\nNhãn cho --confirm-db: ${label}\nChạy thử, chưa ghi DB.`);
 }
 
 async function apply(prisma: PrismaService, config: SystemConfigService, planFile: string, out: string) {
@@ -101,9 +102,12 @@ async function apply(prisma: PrismaService, config: SystemConfigService, planFil
   const wanted = new Set(plan.ids);
   const pulled = (await pullSourceOrders(pancake(), source, since)).filter((o) => wanted.has(String(o['id'])));
   const { missing, skipped } = await selectMissingChatOrders(prisma, config, pulled, since);
-  const res = await storeMissingChatOrders(prisma, config, missing.slice(0, limit), (l) => appendFileSync(out, `${JSON.stringify(l)}\n`));
+  // Tính lại lúc nạp: từ lúc lập kế hoạch có thể đã thêm đơn quá hạn giữ điểm.
+  const est = await estimateChatPoints(prisma, config, missing, new Date());
+  const todo = ordersToStore(missing, est);
+  const res = await storeMissingChatOrders(prisma, config, todo.slice(0, limit),(l) => appendFileSync(out, `${JSON.stringify(l)}\n`));
   console.log(`Đã nạp ${vn(res.created)}/${vn(plan.ids.length)} đơn. Webhook tạo trước: ${vn(res.alreadyStored)}. Bỏ qua: ${JSON.stringify(skipped)}. Lỗi: ${JSON.stringify(res.failed)}`);
-  console.log(`Có trong kế hoạch nhưng Pancake không trả lại: ${vn(wanted.size - pulled.length)}. Còn chờ vì --limit: ${vn(Math.max(0, missing.length - limit))}`);
+  console.log(`Có trong kế hoạch nhưng Pancake không trả lại: ${vn(wanted.size - pulled.length)}. Quá hạn giữ điểm nên không nạp: ${vn(est.expired.length)}. Còn chờ vì --limit: ${vn(Math.max(0, todo.length - limit))}`);
   console.log(`Nhật ký để hoàn tác: ${out}`);
   if (Object.keys(res.failed).length > 0) process.exitCode = 1;
 }
@@ -133,7 +137,7 @@ async function main() {
     const config = new SystemConfigService(db);
     if (mode === 'apply') await apply(db, config, planFile!, out);
     else if (mode === 'undo') await undo(db, planFile!, out);
-    else await dryRun(db, config, out);
+    else await dryRun(db, config, out, target.label);
   } finally {
     await prisma.$disconnect();
   }

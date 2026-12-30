@@ -23,6 +23,7 @@ import {
   externalStatusOf,
   extractTrackingCodes,
   goodsValue,
+  marketplaceOrderIdCode,
   pancakeCreatorId,
   pancakeCreatorRefs,
   pancakeTime,
@@ -108,10 +109,31 @@ export interface PointsEstimate {
   /** Khoá: PENDING hay REVIEW, kèm có thành viên hay chưa. */
   groups: Record<string, { orders: number; points: number }>;
   skipped: Record<string, number>;
-  /** Đơn chưa có thành viên mà hạn giữ (giao + chờ + giữ) đã qua: nạp vào cũng hết hiệu lực ngay. */
-  holdExpired: number;
+  /** Mã các đơn được tính trong `groups`. */
+  claimable: string[];
+  /** Mã các đơn chưa có thành viên mà hạn giữ (giao + chờ + giữ) đã qua: nạp vào là claim hết hiệu lực luôn, không tạo lại được. */
+  expired: string[];
   /** Ngày VN mà điểm giữ đầu tiên hết hạn. */
   firstHoldEnds: string | null;
+}
+
+const CRON_STATUSES: readonly string[] = ['OPEN', 'DELIVERED', 'PARTIAL_RETURN'];
+
+/** Bộ lọc SQL của `backfillChatClaims`, chạy trước `evaluateChatClaim`: đơn không qua thì không bao giờ có claim dù đủ mọi luật khác. */
+function cronPicksUp(o: Data, requireCarrier: boolean): boolean {
+  const { status, pancakeStatus } = externalStatusOf(o);
+  if (!CRON_STATUSES.includes(status)) return false;
+  // Cùng cách ingestExternalOrder chọn `trackingCode` cho đơn chat.
+  const internalId = marketplaceOrderIdCode(o);
+  return !requireCarrier || pancakeStatus === 16 || extractTrackingCodes(o).some((c) => c !== internalId);
+}
+
+/** Đơn sẽ nạp: bỏ đơn đã quá hạn giữ điểm, đơn được điểm đứng trước để `--limit` nhỏ vẫn thử được cả đường tạo claim. */
+export function ordersToStore(missing: Data[], est: Pick<PointsEstimate, 'claimable' | 'expired'>): Data[] {
+  const expired = new Set(est.expired);
+  const claimable = new Set(est.claimable);
+  const rank = (o: Data) => (claimable.has(idOf(o)) ? 0 : 1);
+  return missing.filter((o) => !expired.has(idOf(o))).sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -125,7 +147,7 @@ export async function estimateChatPoints(prisma: PrismaService, config: Config, 
   const since = startOfVnMonth(now);
   const month = new Map<string, number>();
   const byCreator = new Map<string, number>();
-  const out: PointsEstimate = { groups: {}, skipped: {}, holdExpired: 0, firstHoldEnds: null };
+  const out: PointsEstimate = { groups: {}, skipped: {}, claimable: [], expired: [], firstHoldEnds: null };
   for (const o of [...missing].reverse()) {
     const phone = buyerPhone(o);
     const member = phone ? await resolveMemberByPhone(prisma, phone, verify) : null;
@@ -157,17 +179,24 @@ export async function estimateChatPoints(prisma: PrismaService, config: Config, 
       inc(out.skipped, d.reason);
       continue;
     }
-    const g = (out.groups[`${d.state} ${member ? 'có thành viên' : 'chưa có thành viên'}`] ??= { orders: 0, points: 0 });
+    if (!cronPicksUp(o, cfg.requireCarrier)) {
+      inc(out.skipped, 'CRON_KHONG_XET');
+      continue;
+    }
+    // Thiếu lịch sử trạng thái thì lúc nạp ngày giao lấy `updated_at`: xem storeMissingChatOrders.
+    const delivered = !member && status === 'DELIVERED' ? (deliveredAt(o) ?? pancakeTime(o['updated_at'])) : null;
+    const holdEnds = delivered ? holdUntilOf(releaseAtOf(delivered, cfg), cfg) : null;
+    if (holdEnds && holdEnds <= now) {
+      out.expired.push(idOf(o));
+      continue;
+    }
+    if (holdEnds && (!out.firstHoldEnds || vnDateKey(holdEnds) < out.firstHoldEnds)) out.firstHoldEnds = vnDateKey(holdEnds);
+    out.claimable.push(idOf(o));
+    const g= (out.groups[`${d.state} ${member ? 'có thành viên' : 'chưa có thành viên'}`] ??= { orders: 0, points: 0 });
     g.orders++;
     g.points += d.points;
     month.set(who, month.get(who)! + d.points);
     if (creator && d.state === 'PENDING') byCreator.set(creator, byCreator.get(creator)! + d.points);
-    const delivered = status === 'DELIVERED' ? deliveredAt(o) : null;
-    if (!member && delivered) {
-      const ends = holdUntilOf(releaseAtOf(delivered, cfg), cfg);
-      if (ends <= now) out.holdExpired++;
-      else if (!out.firstHoldEnds || vnDateKey(ends) < out.firstHoldEnds) out.firstHoldEnds = vnDateKey(ends);
-    }
   }
   return out;
 }
@@ -223,7 +252,7 @@ export async function storeMissingChatOrders(
   return out;
 }
 
-export type UndoKeep = 'KHONG_CON_DONG' | 'DON_DA_DOI' | 'DA_CO_NGUOI_NHAN_HOAC_DUYET' | 'CO_LAN_GUI_MA';
+export type UndoKeep = 'KHONG_CON_DONG' | 'DON_DA_DOI' | 'YEU_CAU_DIEM_DA_XU_LY' | 'CO_LAN_GUI_MA';
 
 const UNTOUCHED_STATES: readonly string[] = ['PENDING', 'REVIEW', 'HELD_NO_MEMBER'];
 
@@ -252,7 +281,7 @@ export async function undoChatOrderBackfill(
       if (!order) return gone;
       const claim = order.claim;
       const stay = (reason: UndoKeep) => ({ reason, claimId: claim?.id ?? null, points: claim?.points ?? 0 });
-      if (claim && (claim.userId || claim.decidedById || claim.pointsTxId || !UNTOUCHED_STATES.includes(claim.state))) return stay('DA_CO_NGUOI_NHAN_HOAC_DUYET');
+      if (claim && (claim.userId || claim.decidedById || claim.pointsTxId || !UNTOUCHED_STATES.includes(claim.state))) return stay('YEU_CAU_DIEM_DA_XU_LY');
       if ((order.pancakeUpdatedAt?.toISOString() ?? null) !== line.pancakeUpdatedAt) return stay('DON_DA_DOI');
       if (await tx.externalClaimAttempt.findFirst({ where: { externalOrderId: order.id }, select: { id: true } })) return stay('CO_LAN_GUI_MA');
       const events = claim ? await tx.externalClaimEvent.findMany({ where: { claimId: claim.id } }) : [];
