@@ -202,7 +202,7 @@ export class UsersService {
 
         const guarded = await tx.user.updateMany({
           where: { id: userId, phone: null },
-          data: { phone: normalized },
+          data: { phone: normalized, phoneVerifiedAt: null },
         });
         if (guarded.count === 0) {
           const fresh = await tx.user.findUnique({ where: { id: userId }, include: { tier: true } });

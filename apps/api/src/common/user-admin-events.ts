@@ -15,7 +15,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  *   (from = điểm đã cộng, to = điểm thu hồi được, reason = mã đơn đã che và số điểm không thu hồi được). Dấu để CSKH chú ý tài khoản.
  * PHONE_LINKED: khách tự gắn SĐT bằng mã trên web (tubu-r60; from/to = số đã che, from null khi trước đó chưa có số), hệ thống ghi, actor null.
  * PHONE_LINK_CONFLICT: lượt gắn SĐT bị từ chối vì số đã thuộc tài khoản khác; ghi ở cả hai tài khoản, to = id tài khoản bên kia, không chứa số.
- * PHONE_UNLINKED: số liên hệ tự gõ (chưa xác minh) của tài khoản Email bị gỡ vì tài khoản khác xác minh số đó bằng mã (R63); from = số đã che, actor null. */
+ * PHONE_UNLINKED: số liên hệ tự gõ (chưa xác minh) của một tài khoản khách bị gỡ vì tài khoản khác xác minh số đó bằng mã (R63); from = số đã che, actor null. */
 export type UserAdminEventKind =
   | 'ROLE'
   | 'STAFF_PERMISSIONS'

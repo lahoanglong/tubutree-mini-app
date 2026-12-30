@@ -853,7 +853,7 @@ describe('UsersService.setContactPhone (W171 native web recycle)', () => {
 
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: 'u1', phone: null },
-      data: { phone: '0912345678' },
+      data: { phone: '0912345678', phoneVerifiedAt: null },
     });
     expect(adminEventCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({
