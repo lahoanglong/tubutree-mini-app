@@ -44,6 +44,7 @@ import { formatVnd } from '@/lib/format-vnd';
 import { settleWithin } from '@/lib/settle-within';
 import { pointsRulesNote } from '@/lib/loyalty-copy';
 import { useCouponUse } from '@/lib/use-coupon-use';
+import { CouponNoticeLine } from '@/components/offers/coupon-notice-line';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ui } from '@/lib/guest-ui';
 import { AuthLoading, SessionUnavailable } from '@/components/login-required';
@@ -341,7 +342,7 @@ function RewardList({ rewards, catalog, onRedeem, preview = false }: { rewards: 
 }
 
 function RewardResult({ outcome, onClose }: { outcome: RedeemOutcome | null; onClose: () => void }) {
-  const { use, notice, cancel, usingCode } = useCouponUse();
+  const { use, notice, cancel, usingCode, toCart } = useCouponUse({ stayOnFailure: true });
   // Sheet đóng (bấm X, nền, hoặc "Tiếp tục mua sắm") giữa lúc câu báo đang giữ: khách đã chọn ở lại, không kéo sang giỏ.
   useEffect(() => {
     if (outcome === null) cancel();
@@ -362,10 +363,15 @@ function RewardResult({ outcome, onClose }: { outcome: RedeemOutcome | null; onC
               {couponUseCopy.use}
             </button>
           )}
-          {notice && (
-            <p role={notice.error ? 'alert' : 'status'} className={`text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
-              {notice.text}
-            </p>
+          {/* Câu báo của quà trước không được hiện ở quà này. */}
+          {notice && notice.code === outcome.couponCode && (
+            <CouponNoticeLine
+              notice={notice}
+              onCart={() => {
+                onClose();
+                toCart();
+              }}
+            />
           )}
           <Link
             href={outcome.couponCode ? `/kho-qua/cua-toi?${NEW_COUPON_PARAM}=${encodeURIComponent(outcome.couponCode)}` : '/kho-qua/cua-toi'}
@@ -475,10 +481,16 @@ function RewardsBody({ embedded }: { embedded: boolean }) {
             <PhoneLinkCard embedded initialPhone={meQ.data?.phone} captchaSiteKey={cfg.turnstileSiteKey} onLinked={setLinkedPhone} />
           ) : (
             // Mini App chưa Live trên Zalo: nút "Xác minh trên Zalo" dẫn tới trang lỗi, nên ẩn tới khi cờ miniapp.live_enabled bật.
-            miniLive && (
-            <a href={miniAppPathLink('/rewards')} className={`${miniBtnSecondary} w-full sm:w-auto`}>
-              {rewardPhoneVerifyCopy.webCta}
-            </a>
+            miniLive ? (
+              <a href={miniAppPathLink('/rewards')} className={`${miniBtnSecondary} w-full sm:w-auto`}>
+                {rewardPhoneVerifyCopy.webCta}
+              </a>
+            ) : (
+              cfg.isLoaded && (
+                <Link href="/ho-tro" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-link)] underline">
+                  Bạn nhắn Tubu Tree để xác minh số.
+                </Link>
+              )
             )
           )}
         </div>

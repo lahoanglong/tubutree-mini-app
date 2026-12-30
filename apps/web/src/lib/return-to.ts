@@ -3,6 +3,8 @@
 //
 // sessionStorage (không phải query của redirect_uri): Zalo chỉ nhận redirect_uri đã đăng ký nên không
 // đính thêm tham số vào được. Zalo có thể trả khách về ở một tab khác, nên lượt Zalo mang theo bản sao ở zalo-oauth-attempt.ts và trang nhận mã ghi lại vào đây.
+import { setRouteNotice } from './route-notice';
+
 const RETURN_KEY = 'tubu_return_to';
 const PENDING_ADD_KEY = 'tubu_pending_add';
 const PENDING_ADD_TTL_MS = 30 * 60_000;
@@ -142,6 +144,9 @@ export function takePendingAdd(variationIds: readonly string[]): PendingAdd | nu
     const fresh = typeof v.at === 'number' && Date.now() - v.at <= PENDING_ADD_TTL_MS;
     if (!fresh) {
       s.removeItem(PENDING_ADD_KEY);
+      if (typeof v.variationId === 'string' && variationIds.includes(v.variationId)) {
+        setRouteNotice('Món bạn chọn đã quá 30 phút nên chưa vào giỏ. Bạn bấm thêm lại nhé.');
+      }
       return null;
     }
     if (typeof v.variationId !== 'string' || !variationIds.includes(v.variationId)) return null;

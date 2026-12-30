@@ -636,7 +636,7 @@ export default function CartPage() {
       <Shell lines={guestCart.enabled ? guestLines : []}>
         {guestCart.enabled ? (
           <>
-            {reorderNote && reorderNote.skipped.length > 0 && (
+            {reorderNote && (reorderNote.skipped.length > 0 || !!reorderNote.reduced?.length) && (
               <div className="mb-3">
                 <GuestReorderNoteBox note={reorderNote} testId="guest-reorder-note" />
               </div>
@@ -1372,7 +1372,7 @@ export default function CartPage() {
             </div>
             {giftGroupKey === null && eventGift(false)}
             <CartNudges lines={allItems} swapSlugs={swapSlugs} account />
-            {(cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
+            {giftGroupKey !== null && (cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
             {giftGroupKey === null && giftRow}
           </div>
 

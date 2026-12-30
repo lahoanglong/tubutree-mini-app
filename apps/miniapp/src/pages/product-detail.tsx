@@ -1211,7 +1211,7 @@ export default function ProductDetailPage() {
     }
     shippingNotes.push(
       <div key="cod">
-        Thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay.
+        Thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu, không nhận chuyển khoản.
       </div>,
     );
     shippingNotes.push(<div key="retail">{retailNote('Hàng nhà cung cấp tự giao')}</div>);

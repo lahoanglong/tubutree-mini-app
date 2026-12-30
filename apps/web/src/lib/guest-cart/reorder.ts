@@ -19,6 +19,8 @@ export type GuestPaidPrices = Readonly<Record<string, number>>;
 export interface GuestReorderNote {
   skipped: { name: string; reason: GuestReorderSkipReason }[];
   paid?: GuestPaidPrices;
+  /** Món vào giỏ ít hơn đơn cũ vì tồn kho. */
+  reduced?: { name: string; quantity: number }[];
 }
 
 export type GuestReorderOutcome =
@@ -38,12 +40,14 @@ const lineName = (productName: string, variationName: string | null) => {
 export function addReorderLines(dto: GuestReorderDTO, now: number = Date.now()): GuestReorderOutcome {
   const skipped: GuestReorderNote['skipped'] = dto.skipped.map((s) => ({ name: lineName(s.productName, s.variationName), reason: s.reason }));
   const paid: Record<string, number> = {};
+  const reduced: NonNullable<GuestReorderNote['reduced']> = [];
   let inCart = 0;
   let storageFailed = 0;
   for (const l of dto.lines) {
     const r = addGuestLine({ variationId: l.variationId, slug: l.slug, quantity: l.quantity, maxQty: l.maxQty }, now);
     if (r.ok || (r.reason === 'max' && readGuestCart().some((g) => g.variationId === l.variationId))) {
       inCart++;
+      if (l.reducedFrom !== undefined) reduced.push({ name: lineName(l.productName, l.variationName), quantity: l.quantity });
       if (l.paidPrice !== undefined) paid[l.variationId] = l.paidPrice;
       continue;
     }
@@ -52,12 +56,23 @@ export function addReorderLines(dto: GuestReorderDTO, now: number = Date.now()):
   }
   if (inCart === 0 && storageFailed > 0) return { kind: 'storage' };
   if (inCart === 0) return { kind: 'none', note: { skipped } };
-  return { kind: 'added', note: noteOf(skipped, paid) };
+  return { kind: 'added', note: noteOf(skipped, paid, reduced) };
 }
 
-function noteOf(skipped: GuestReorderNote['skipped'], paid: GuestPaidPrices): GuestReorderNote | null {
+function noteOf(skipped: GuestReorderNote['skipped'], paid: GuestPaidPrices, reduced: NonNullable<GuestReorderNote['reduced']> = []): GuestReorderNote | null {
   const hasPaid = Object.keys(paid).length > 0;
-  return skipped.length > 0 || hasPaid ? { skipped, ...(hasPaid ? { paid } : {}) } : null;
+  return skipped.length > 0 || hasPaid || reduced.length > 0 ? { skipped, ...(hasPaid ? { paid } : {}), ...(reduced.length > 0 ? { reduced } : {}) } : null;
+}
+
+function reducedOf(v: unknown): NonNullable<GuestReorderNote['reduced']> {
+  if (!Array.isArray(v)) return [];
+  return v
+    .flatMap((x: unknown) => {
+      const { name, quantity } = (x ?? {}) as Record<string, unknown>;
+      if (typeof name !== 'string' || !name.trim() || typeof quantity !== 'number' || !(quantity > 0)) return [];
+      return [{ name: name.trim().slice(0, MAX_NAME), quantity }];
+    })
+    .slice(0, MAX_NOTED);
 }
 
 function paidOf(v: unknown): GuestPaidPrices {
@@ -75,7 +90,7 @@ function session(): Storage | null {
 
 export function saveGuestReorderNote(note: GuestReorderNote, now: number = Date.now()): void {
   try {
-    session()?.setItem(GUEST_REORDER_NOTE_KEY, JSON.stringify({ skipped: note.skipped.slice(0, MAX_NOTED), ...(note.paid ? { paid: note.paid } : {}), at: now }));
+    session()?.setItem(GUEST_REORDER_NOTE_KEY, JSON.stringify({ skipped: note.skipped.slice(0, MAX_NOTED), ...(note.paid ? { paid: note.paid } : {}), ...(note.reduced ? { reduced: note.reduced } : {}), at: now }));
   } catch {
     /* không có bộ nhớ thì trang giỏ không báo, món đã vào giỏ vẫn đúng */
   }
@@ -89,7 +104,7 @@ export function takeGuestReorderNote(now: number = Date.now()): GuestReorderNote
     const raw = s.getItem(GUEST_REORDER_NOTE_KEY);
     if (raw === null) return null;
     s.removeItem(GUEST_REORDER_NOTE_KEY);
-    const v = JSON.parse(raw) as { skipped?: unknown; paid?: unknown; at?: unknown };
+    const v = JSON.parse(raw) as { skipped?: unknown; paid?: unknown; reduced?: unknown; at?: unknown };
     if (typeof v.at !== 'number' || now - v.at > NOTE_TTL_MS || now < v.at || !Array.isArray(v.skipped)) return null;
     const skipped = v.skipped
       .flatMap((x: unknown) => {
@@ -98,7 +113,7 @@ export function takeGuestReorderNote(now: number = Date.now()): GuestReorderNote
         return [{ name: name.trim().slice(0, MAX_NAME), reason: reason as GuestReorderSkipReason }];
       })
       .slice(0, MAX_NOTED);
-    return noteOf(skipped, paidOf(v.paid));
+    return noteOf(skipped, paidOf(v.paid), reducedOf(v.reduced));
   } catch {
     return null;
   }

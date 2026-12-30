@@ -19,6 +19,8 @@ docker compose up -d --force-recreate api
 
 Cổng chỉ bật khi có **cả** `ZALO_CHECKOUT_PRIVATE_KEY` và `ZALO_MINIAPP_ID`. Thiếu một thì `GET /api/payments/zalo-checkout/config` trả `{"enabled":false}` và Mini App ẩn "Thanh toán qua Zalo".
 
+Trước khi đặt `ZALO_CHECKOUT_PRIVATE_KEY` trên PROD: trang Thanh toán và trang Bảo mật phải nêu "Thanh toán qua Zalo" (Zalo Checkout) và dữ liệu gửi đi (mã đơn, số tiền). Hai trang này đã bỏ chữ ZaloPay nên hiện chưa nêu.
+
 ## 3. Điền Portal
 
 | Ô trên Portal | Giá trị |

@@ -20,6 +20,7 @@ import { coreHttp } from '@/lib/core-http';
 import { formatCount } from '@/lib/checkout-points';
 import { formatDate } from '@/lib/format-date';
 import { useCouponUse } from '@/lib/use-coupon-use';
+import { CouponNoticeLine } from '@/components/offers/coupon-notice-line';
 import { EmptyState } from '@/components/mini/empty-state';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ClaimPointInfo } from '@/components/loyalty/claim-point';
@@ -83,11 +84,7 @@ function VoucherEntry({ r, isNew, couponUse }: { r: GiftRedemptionDTO; isNew?: b
         wholeTap
         primary={code ? { label: couponUseCopy.use, onClick: () => void applyCode(code), busy, disabled: otherBusy } : undefined}
       />
-      {notice && notice.code === code && (
-        <p role={notice.error ? 'alert' : 'status'} className={`mt-1.5 text-caption ${notice.error ? 'text-danger-fg' : 'text-stone-700'}`}>
-          {notice.text}
-        </p>
-      )}
+      {notice && notice.code === code && <CouponNoticeLine notice={notice} onCart={couponUse.toCart} className="mt-1.5" />}
     </div>
   );
 }
@@ -151,7 +148,7 @@ function RewardsMineBody() {
   const bag = useQuery({ queryKey: ['event-wheel', 'gifts'], queryFn: () => fetchWheelGifts(coreHttp), refetchOnMount: 'always' });
   const router = useRouter();
   const newCode = useSearchParams().get(NEW_COUPON_PARAM);
-  const couponUse = useCouponUse();
+  const couponUse = useCouponUse({ stayOnFailure: true });
 
   const [overdue, setOverdue] = useState(false);
   useEffect(() => {

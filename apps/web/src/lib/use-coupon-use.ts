@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { couponUseCopy, couponUseOutcome, couponUseTarget } from '@tubutree/app-core/coupon-use';
 import { cartKey } from '@/lib/cart-key';
 import { copyText } from '@/lib/copy-text';
+import { setRouteNotice } from '@/lib/route-notice';
 import { applyCoupon, getCart } from '@/lib/shop-client';
 import { actionErrorText } from '@/lib/error-text';
 import { holdForCouponReload } from '@/lib/coupon-reload';
@@ -33,6 +34,7 @@ export interface CouponUseOptions {
 
 /** Thời gian giữ câu báo trên màn trước khi sang giỏ: đủ đọc một câu ngắn. */
 const NOTICE_HOLD_MS = 1800;
+const EMPTY_CART = 'Giỏ đang trống. Chọn món xong rồi dùng mã nhé.';
 
 /**
  * "Sao chép" và "Dùng ngay" của thẻ mã giảm giá (cùng luật với Mini App). Web không có snackbar nên câu báo trả ở `notice`
@@ -117,6 +119,7 @@ export function useCouponUse(opts: CouponUseOptions = {}) {
     if (stale()) return;
     if (couponUseTarget(before.itemCount) === 'products') {
       onBeforeNavigate?.();
+      setRouteNotice(EMPTY_CART);
       smartPush(router, '/san-pham');
       return;
     }

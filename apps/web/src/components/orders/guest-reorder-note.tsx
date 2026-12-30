@@ -11,7 +11,12 @@ const REASON_COPY: Record<GuestReorderSkipReason, GuestCopyKey> = {
 export function GuestReorderNoteBox({ note, title, testId }: { note: GuestReorderNote; title?: string; testId?: string }) {
   return (
     <div role="status" data-testid={testId} className="rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg">
-      <p className="font-semibold">{title ?? guestCopy('reorderSkipped', { n: note.skipped.length })}</p>
+      {(title || note.skipped.length > 0) && <p className="font-semibold">{title ?? guestCopy('reorderSkipped', { n: note.skipped.length })}</p>}
+      {note.reduced?.map((r, i) => (
+        <p key={i}>
+          {r.name}: chỉ còn {r.quantity} nên thêm {r.quantity}.
+        </p>
+      ))}
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         {note.skipped.map((s, i) => (
           <li key={i}>

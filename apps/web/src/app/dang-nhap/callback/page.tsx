@@ -29,6 +29,7 @@ import {
   zaloVerifyCopy,
   type ZaloLinkResult,
 } from '@/lib/zalo-link';
+import { setRouteNotice } from '@/lib/route-notice';
 import { LoginCompletionScreen, loginFailure, type LoginFailure } from '../login-completion';
 import { useLeftLogin } from '../use-left-login';
 

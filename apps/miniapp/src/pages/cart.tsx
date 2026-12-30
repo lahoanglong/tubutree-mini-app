@@ -1026,7 +1026,7 @@ export default function CartPage() {
               <CartNudges lines={summary.items} swapSlugs={swapSlugs} />
             </Box>
           )}
-          {(summary.pendingGiftRedemptions?.length ?? 0) > 0 && (
+          {giftGroupKey !== null && (summary.pendingGiftRedemptions?.length ?? 0) > 0 && (
             <Box px={3}>
               <GiftNote />
             </Box>

@@ -168,11 +168,15 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
   // Báo giá đang tính: gửi đơn lúc này không kèm tổng đã báo cho khách nên máy chủ không bắt được giá đổi. Báo giá lỗi hẳn thì vẫn cho đặt.
   const quotePending = itemsOk && !quote && !quoteFailed;
   // Trần COD mỗi đơn (máy chủ trả lý do trong báo giá, cùng câu nó từ chối lúc tạo đơn): khoá COD, tự chuyển sang chuyển khoản.
+  const [transferDropped, setTransferDropped] = useState(false);
   const codBlocked = quote?.blockedPaymentMethods?.COD ?? null;
   const transferPaused = usePublicConfig().bankTransferPaused === true || !!quote?.blockedPaymentMethods?.BANK_TRANSFER;
   useEffect(() => {
     if (codBlocked && !transferPaused && payment === 'COD') setPayment('BANK_TRANSFER');
-    if (transferPaused && payment === 'BANK_TRANSFER') setPayment('COD');
+    if (transferPaused && payment === 'BANK_TRANSFER') {
+      setPayment('COD');
+      setTransferDropped(true);
+    }
   }, [codBlocked, transferPaused, payment]);
 
   const body: CtvOrderInput = {
@@ -412,6 +416,11 @@ function CtvOrderForm({ onClose }: { onClose: () => void }) {
         <div id="ctv-cod-blocked" className="mt-1.5 text-xs text-stone-700">
           {codBlocked}
         </div>
+      )}
+      {transferDropped && transferPaused && !codBlocked && (
+        <p role="status" className="mt-1.5 text-xs text-stone-700">
+          Tubu đang tạm dừng nhận chuyển khoản. Đơn đổi sang thu tiền khi nhận.
+        </p>
       )}
 
       <div className="mt-3">

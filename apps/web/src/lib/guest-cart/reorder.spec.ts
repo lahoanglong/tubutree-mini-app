@@ -46,6 +46,14 @@ describe('addReorderLines', () => {
     expect(readGuestCart().map((l) => [l.variationId, l.quantity])).toEqual([['v1', 2]]);
   });
 
+  it('số bị giảm theo tồn thì lời báo nêu tên và số còn, ghi rồi đọc lại giữ nguyên', () => {
+    const out = addReorderLines(dto([{ ...line('v1', 2, 2), reducedFrom: 5 }]));
+    const note = { skipped: [], reduced: [{ name: 'Món v1', quantity: 2 }] };
+    expect(out).toEqual({ kind: 'added', note });
+    saveGuestReorderNote(note);
+    expect(takeGuestReorderNote()).toEqual(note);
+  });
+
   it('cộng dồn món đã có nhưng kẹp theo tồn máy chủ báo; đã đủ số hàng còn thì vẫn tính là đã có, không báo bỏ', () => {
     localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'sp-v1', quantity: 2, addedAt: 1 }, { variationId: 'v2', slug: 'sp-v2', quantity: 3, addedAt: 1 }]));
     const out = addReorderLines(dto([line('v1', 2, 3), line('v2', 1, 3)]));

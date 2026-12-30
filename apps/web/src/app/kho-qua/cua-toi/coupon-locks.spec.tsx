@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   cartGate: null as Promise<void> | null,
   applied: [] as string[],
+  refuse: '',
 }));
 
 vi.mock('next/navigation', () => ({
@@ -30,6 +31,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   },
   applyCoupon: async (code: string) => {
     state.applied.push(code);
+    if (state.refuse) throw new Error(state.refuse);
     return { couponCode: code, discount: 0, freeship: true };
   },
 }));
@@ -69,6 +71,7 @@ beforeEach(() => {
   state.push.mockReset();
   state.cartGate = null;
   state.applied = [];
+  state.refuse = '';
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
@@ -105,6 +108,29 @@ describe('/kho-qua/cua-toi — "Dùng ngay" một khoá cho cả ví', () => {
     expect(state.push).toHaveBeenCalledTimes(1);
     expect(a.hasAttribute('aria-busy')).toBe(false);
     expect(b.hasAttribute('aria-disabled')).toBe(false);
+  });
+});
+
+describe('/kho-qua/cua-toi — "Dùng ngay" bị từ chối', () => {
+  it('ở lại trang, có nút "Tới giỏ hàng", không tự sang giỏ', async () => {
+    state.refuse = 'Mã đã hết lượt';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const r = render(<RewardsMinePage />);
+      mounted.push(r);
+      await flush(8);
+      click(entry(r.container, 'Miễn phí vận chuyển'));
+      await flush(8);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_500);
+      });
+      expect(r.container.textContent).toContain('Mã đã hết lượt');
+      expect(state.push).not.toHaveBeenCalled();
+      click(byText(r.container, 'button', 'Tới giỏ hàng'));
+      expect(state.push).toHaveBeenCalledWith('/gio-hang');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

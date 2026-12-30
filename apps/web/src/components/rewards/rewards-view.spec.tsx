@@ -166,7 +166,8 @@ describe('RewardsView (thân Kho quà dùng chung)', () => {
     await flush(2);
     const banner = c.querySelector<HTMLElement>('[data-testid="rewards-phone-verify-banner"]');
     expect(banner?.textContent).toContain('Xác minh số điện thoại qua Zalo để đổi quà hiện vật');
-    expect(banner?.querySelector('a')).toBeNull();
+    expect(banner?.textContent).toContain('Bạn nhắn Tubu Tree để xác minh số.');
+    expect(banner?.querySelector('a')?.getAttribute('href')).toBe('/ho-tro');
     expect(c.innerHTML).not.toContain('zalo.me/s/');
   });
 });

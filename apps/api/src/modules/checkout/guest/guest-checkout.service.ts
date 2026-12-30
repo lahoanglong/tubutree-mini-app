@@ -689,6 +689,8 @@ export class GuestCheckoutService {
         slug: v.product.slug,
         quantity: Math.min(w.quantity, maxQty),
         maxQty,
+        // Chỉ khi tồn là thứ cắt số: trần số lượng mỗi món không phải "chỉ còn".
+        ...(v.stock < Math.min(w.quantity, MAX_ITEM_QUANTITY) ? { reducedFrom: w.quantity } : {}),
         productName: w.productName,
         variationName: w.variationName,
         ...(quick ? { paidPrice: w.paidPrice } : {}),

@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   reorder: vi.fn(),
   push: vi.fn(),
   cartOn: true,
+  guestOff: false,
   status: 'idle' as string,
   user: null as null | Record<string, unknown>,
   eta: null as null | { minDays: number; maxDays: number },
@@ -33,7 +34,7 @@ vi.mock('@tubutree/app-core/queries/config', async (orig) => ({
   ...(await orig<typeof import('@tubutree/app-core/queries/config')>()),
   supportContactQuery: () => ({ queryKey: ['support-contact-test'], queryFn: async () => ({ hotline: '0901 234 567', email: 'a@b.vn', zaloOaName: null }) }),
 }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', shippingEta: m.eta, isLoaded: true, isPending: false }) }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', shippingEta: m.eta, isLoaded: true, isPending: false, ...(m.guestOff ? { webGuestCheckoutEnabled: false } : {}) }) }));
 
 import GuestOrderPage from './page';
 import metadataLayout, { metadata } from './layout';
@@ -277,6 +278,16 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     expect(link.textContent).toBe('Tra cứu bằng mã đơn');
     expect(link.className).toMatch(/\bmin-h-11\b/);
     expect(nf.querySelectorAll('a')[1]?.getAttribute('href')).toBe('/');
+  });
+
+  it('đã tắt mua không đăng nhập: không mời tra cứu bằng mã đơn, còn lối về trang chủ', async () => {
+    m.guestOff = true;
+    window.history.replaceState(null, '', '/don/TB777');
+    const r = await mount();
+    const nf = r.container.querySelector<HTMLElement>('[data-testid="guest-order-not-found"]')!;
+    expect(nf.querySelector('[data-testid="guest-order-lookup-link"]')).toBeNull();
+    expect(nf.querySelector('a')?.getAttribute('href')).toBe('/');
+    m.guestOff = false;
   });
 
   it('điện thoại: khung chờ, câu không tìm thấy và câu lỗi tải đều có lề 16px, không chạm mép màn hình', async () => {

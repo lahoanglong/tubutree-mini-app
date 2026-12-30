@@ -17,7 +17,7 @@ Tubu Tree giao hàng trong lãnh thổ Việt Nam, tới các khu vực có đơ
 ## 3. Ai giao hàng cho bạn
 
 - Hàng do Tubu Tree giao: Tubu Tree đóng gói và bàn giao cho đơn vị vận chuyển do Tubu Tree chọn cho từng đơn.
-- Hàng do gian hàng đối tác giao: gian hàng tự đóng gói và bàn giao cho đơn vị vận chuyển. Tên gian hàng hiển thị ở giỏ hàng và chi tiết đơn.
+- Hàng giao từ kho nhà cung cấp: kho nhà cung cấp đóng gói và bàn giao cho đơn vị vận chuyển thay Tubu Tree.
 
 Nếu giỏ hàng có cả hai loại, đơn được tách thành nhiều kiện. Mỗi kiện có phí vận chuyển, thời gian giao và mã vận đơn riêng. Bạn nhận hàng của từng kiện vào những ngày khác nhau là bình thường.
 
