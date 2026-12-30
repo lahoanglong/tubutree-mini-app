@@ -76,7 +76,7 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, d
   );
   if (!capNote) return row;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-sm)' }}>
       {row}
       {note && <span role="status" className="text-center text-caption text-[color:var(--color-text-secondary)]">{note}</span>}
     </div>

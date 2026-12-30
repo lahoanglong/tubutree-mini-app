@@ -14,7 +14,11 @@ let cache: { raw: string; value: Unpicked } | null = null;
 
 export const guestToken = (l: { variationId: string; addedAt: number }): string => `${l.variationId}@${l.addedAt}`;
 
+/** Máy không ghi được (đầy, chặn lưu) thì giữ trong lượt mở này, để khách vẫn bỏ chọn được. */
+let unsaved: Unpicked | null = null;
+
 export function readUnpicked(): Unpicked {
+  if (unsaved) return unsaved;
   try {
     const raw = localStorage.getItem(KEY);
     if (raw === null) return NONE;
@@ -31,8 +35,9 @@ export function readUnpicked(): Unpicked {
 function write(value: Record<string, number>): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(value).slice(-MAX_ENTRIES))));
+    unsaved = null;
   } catch {
-    return;
+    unsaved = value;
   }
   listeners.forEach((l) => l());
 }

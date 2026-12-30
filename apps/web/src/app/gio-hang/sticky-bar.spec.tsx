@@ -51,6 +51,7 @@ const miniCss = () => readFileSync(resolve(__dirname, '../../components/mini/min
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   state.cart = cartOf([line({})]);
   state.ship = null;
   state.shipPending = false;

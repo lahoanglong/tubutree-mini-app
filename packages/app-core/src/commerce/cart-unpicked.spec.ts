@@ -48,6 +48,18 @@ describe('nhớ món đã bỏ chọn ở giỏ', () => {
     stop();
   });
 
+  it('máy không ghi được (đầy hay chặn) thì vẫn bỏ chọn được trong lượt mở này', () => {
+    const real = globalThis.localStorage;
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('QuotaExceeded'); } });
+    try {
+      markUnpicked('a', 1);
+      expect(isUnpicked(readUnpicked(), 'a', 1)).toBe(true);
+    } finally {
+      markUnpicked('a', null);
+      vi.stubGlobal('localStorage', real);
+    }
+  });
+
   it('dữ liệu hỏng thì coi như chưa bỏ món nào', () => {
     store.set('tubu_cart_unpicked', '["x"');
     expect(readUnpicked()).toEqual({});

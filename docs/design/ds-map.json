@@ -1385,7 +1385,16 @@
       "props": "GiftCardProps",
       "screens": [
         "/cart"
-      ]
+      ],
+      "propsDiff": {
+        "webOnly": [
+          "href"
+        ],
+        "miniOnly": [
+          "onOpen"
+        ],
+        "reason": "mở trang món của quà: web là liên kết `href`, Mini điều hướng bằng `onOpen`"
+      }
     }
  ,
     {

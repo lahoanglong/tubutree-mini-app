@@ -121,8 +121,13 @@ export async function carrySelectionFromOtherTab(qc: QueryClient): Promise<void>
 export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null> {
   // Khách đã chọn lại lúc chưa đăng nhập thì lựa chọn cũ của tài khoản hết nghĩa. Xoá trước khi gộp: xoá sau thì mất món khách vừa chọn ở trang giỏ trong lúc chờ.
   if (recallGuestSelection() !== undefined) clearAccountSelection();
+  // Đọc trước khi gộp: gộp xong thì dòng khách (và khoá nhớ theo nó) không còn.
+  const map = readUnpicked();
+  const unticked = readGuestCart().filter((l) => isUnpicked(map, guestToken(l), l.quantity)).map((l) => l.variationId);
   return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then(async (r) => {
     if (r) {
+      // Ghi trước khi tải lại giỏ để giỏ không hiện món đã bỏ là đang chọn.
+      if (unticked.length > 0) await carryUnpicked(unticked);
       saveNote(r, Date.now());
       // `invalidateQueries` không huỷ lệnh hỏi giỏ mà không còn trang nào đọc: giỏ hỏi từ trước khi gộp về sau sẽ được coi là giỏ hiện tại.
       await qc.cancelQueries({ queryKey: ['cart'] });

@@ -258,14 +258,14 @@ export default function CheckoutPage() {
   const [unpicked] = useState(() => readUnpicked());
   const picked = guestPick
     ? (cartQ.data?.items ?? []).filter((it) => guestPick.includes(it.variationId)).map((it) => it.id)
-    : selection === undefined
-      ? pickedIds(cartQ.data?.items ?? [], unpicked)
+    : selection == null
+      ? (pickedIds(cartQ.data?.items ?? [], unpicked) ?? selection) // `null` (cả giỏ) cũng lọc: khách có thể quay ra bỏ chọn rồi quay tới.
       : selection;
   // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
   const itemIds = cartLoaded && cartQ.data!.items.length > 0 ? reconcileSelection(picked, cartQ.data!.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
   // Còn món bỏ chọn trong bộ nhớ thì phải thấy giỏ rồi mới biết tính dòng nào.
-  const cartReady = cartLoaded || (picked == null && (selection === null || Object.keys(unpicked).length === 0));
+  const cartReady = cartLoaded || (picked == null && Object.keys(unpicked).length === 0);
   const checkoutItems = itemIds ? (cartQ.data?.items ?? []).filter((it) => itemIds.includes(it.id)) : (cartQ.data?.items ?? []);
   // Giỏ đã tải và không còn món nào (đặt xong rồi Back, mở lại tab cũ): không dựng form 0đ, không gọi báo giá (BE trả 400).
   const cartEmpty = cartLoaded && checkoutItems.length === 0;

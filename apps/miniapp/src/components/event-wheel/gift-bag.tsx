@@ -28,7 +28,7 @@ export function GiftBag({
       {note && <p role="status" style={{ marginTop: '.25rem', color: 'var(--color-text-secondary)' }}>{note}</p>}
       <ul style={plainList}>
         {gifts.map((g) => {
-          const slug = slugOf?.(g);
+          const slug = (g.live ? g.slug : null) ?? slugOf?.(g);
           const item = (
             <span className="flex items-center" style={row}>
               <span style={{ flexShrink: 0, width: '3.5rem', height: '3.5rem', ...(g.live ? undefined : { opacity: 0.5, filter: 'grayscale(1)' }) }}>

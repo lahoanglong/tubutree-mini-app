@@ -33,7 +33,7 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, e
   // Khung bọc có sẵn khi bật `capNote` để dòng chữ hiện ra không dựng lại hai nút (mất focus).
   const withNote = (node: React.ReactElement) =>
     capNote ? (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-sm)' }}>
         {node}
         {note && (
           <span role="status" style={{ textAlign: 'center' }}>

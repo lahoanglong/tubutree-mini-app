@@ -141,7 +141,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // Vào thẳng đây (không qua nút của giỏ): món đã bỏ chọn ở giỏ không được tính.
   const [unpicked] = useState(() => readUnpicked());
   const lines = useMemo(() => {
-    if (picked === undefined) return cartLines.filter((l) => !isUnpicked(unpicked, guestToken(l), l.quantity));
+    if (picked == null) return cartLines.filter((l) => !isUnpicked(unpicked, guestToken(l), l.quantity));
     const ids = reconcileSelection(picked, cartLines.map((l) => l.variationId));
     return ids ? cartLines.filter((l) => ids.includes(l.variationId)) : cartLines;
   }, [picked, unpicked, cartLines]);
@@ -643,7 +643,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }
 
   if (view.settled && buyable.length === 0) {
-    const reasons = lines.length > 0 ? unbuyableReasons(view.rows) : [picked?.length === 0 || (picked === undefined && cartLines.length > 0) ? PICK_ONE :fillCopy('checkout.selectionLostBody')];
+    const reasons = lines.length > 0 ? unbuyableReasons(view.rows) : [picked?.length === 0 || (picked == null && cartLines.length > 0) ? PICK_ONE :fillCopy('checkout.selectionLostBody')];
     return (
       <div className="py-16 text-center">
         {reasons.map((text) => (
