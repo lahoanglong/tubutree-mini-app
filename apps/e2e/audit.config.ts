@@ -11,7 +11,7 @@ export default defineConfig({
   workers: 2,
   projects: [{ name: 'anh', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
-    { command: 'pnpm --filter @tubutree/miniapp exec vite --port 3391 --strictPort', url: 'http://localhost:3391', cwd: '../..', timeout: 180_000, reuseExistingServer: false, env: { VITE_API_BASE_URL: api } },
+    { command: 'pnpm --filter @tubutree/miniapp exec vite --port 3391 --strictPort', url: 'http://localhost:3391', cwd: '../..', timeout: 180_000, reuseExistingServer: false, env: { VITE_API_BASE_URL: 'http://localhost:3001/api' } },
     {
       command: 'pnpm --filter @tubutree/web exec next build && pnpm --filter @tubutree/web exec next start -p 3112',
       url: 'http://localhost:3112',
