@@ -115,6 +115,7 @@ function build(sc: Scenario) {
     },
     couponClaim: { findMany: jest.fn().mockResolvedValue([]) },
     cart: {
+      fields: { updatedAt: 'updatedAt' },
       findUnique: jest.fn(async () => ({ id: 'c1', couponCode: cartCoupon, couponSource, user: { ...userFacts, _count: { orders: 1 } } })),
       // Prisma giả theo NGỮ NGHĨA SQL (NULL không bằng, không khác, không NOT-bằng bất cứ giá trị nào): `{ not: 'OFF' }` và `NOT: { ... }` KHÔNG khớp dòng có couponSource NULL.
       updateMany: jest.fn(async ({ where, data }: { where: CartWhere; data: { couponCode?: string | null; couponSource?: string | null } }) => {
@@ -155,6 +156,10 @@ function build(sc: Scenario) {
       deleteMany: jest.fn(async () => ({ count: 1 })),
     },
     membershipTier: { findUnique: jest.fn().mockResolvedValue(null) },
+    // Hàm thường, không jest.fn: `queries()` chỉ đếm lệnh trên model.
+    async $transaction(run: (tx: unknown) => Promise<unknown>) {
+      return run(this);
+    },
   } as unknown as PrismaService;
   const config = {
     get: jest.fn(async (k: string, fb: unknown) => {
