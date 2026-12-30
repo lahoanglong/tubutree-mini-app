@@ -5,7 +5,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { ExternalPhotoClaimService } from './external-photo-claim.service';
 import { closeUnmatchedExternalEvents, reclassifyDeclaredSources, reportNewSources } from './external-source.sweep';
-import { linkScanClaimsByPhone,linkWaitingScanClaims, lapseExpiredScanClaims } from './external-scan-link';
+import { linkScanClaimsByPhone, linkWaitingScanClaims, lapseExpiredScanClaims } from './external-scan-link';
 import { backfillChatClaims, lapseExpiredChatClaims, linkClaimsByPhone, linkWaitingClaims, type LinkableUser, type LinkResult } from './external-chat.claim';
 
 /**

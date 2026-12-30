@@ -259,6 +259,9 @@ describe('Nguồn đơn chưa khai (real Postgres)', () => {
       expect((await eventOf(old)).status).toBe('IGNORED');
       expect((await eventOf(old)).error).toContain('Đơn ngoài app');
       for (const id of [young, stray, appCoded]) expect((await eventOf(id)).status).toBe('UNMATCHED');
+      const appCustomId = await event(pid, 2, { custom_id: 'TB7K4M' });
+      await service().sweep(new Date());
+      expect((await eventOf(appCustomId)).status).toBe('UNMATCHED');
     });
   });
 });

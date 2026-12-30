@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { notifyAdmins } from '../../common/notify-admins';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
-import { PANCAKE_EVENT_STATUS, PANCAKE_STOCK_EVENT, pancakeEventData, pancakeEventId, pancakeEventOrderCode } from '../integrations/pancake/pancake-webhook-dedupe';
+import { PANCAKE_EVENT_STATUS, PANCAKE_STOCK_EVENT, pancakeEventData, pancakeEventId } from '../integrations/pancake/pancake-webhook-dedupe';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { DEFAULT_ORDER_SOURCE_MAP, ORDER_SOURCE_MAP_KEY, resolveOrderSourceMap, type OrderSourceMap } from './external-order.config';
 import { classifyPancakeOrder } from './external-order.mapper';
@@ -98,7 +98,7 @@ export async function reportNewSources(
 
 /**
  * Sự kiện đơn đã lưu ở đơn ngoài mà quá lượt ghép lại (cron chỉ ghép trong 60 phút) thì kết thúc IGNORED kèm lý do. Sự kiện mang
- * mã đơn Tubu giữ UNMATCHED cho người xem. Chỉ xét theo tuổi: Pancake gửi lại y hệt cũng làm tăng `attempts`.
+ * dấu đơn app (mã, custom_id, tag) giữ UNMATCHED cho người xem. Chỉ xét theo tuổi: Pancake gửi lại y hệt cũng làm tăng `attempts`.
  */
 export async function closeUnmatchedExternalEvents(prisma: PrismaService, now: Date): Promise<number> {
   const where: Prisma.PancakeWebhookEventWhereInput = {
@@ -117,7 +117,7 @@ export async function closeUnmatchedExternalEvents(prisma: PrismaService, now: D
     });
     const candidates = events.flatMap((e) => {
       const data = pancakeEventData(e.rawPayload);
-      const pid = pancakeEventOrderCode(data) === null ? pancakeEventId(data) : null;
+      const pid = classifyPancakeOrder(data, DEFAULT_ORDER_SOURCE_MAP).kind === 'APP' ? null : pancakeEventId(data);
       return pid ? [{ id: e.id, pid }] : [];
     });
     if (candidates.length > 0) {

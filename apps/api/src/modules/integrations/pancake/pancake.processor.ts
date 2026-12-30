@@ -438,7 +438,7 @@ export class PancakeProcessor extends WorkerHost {
     try {
       await this.prisma.externalOrder.deleteMany({ where: { pancakeOrderId, source: { in: ['UNKNOWN', 'CHAT'] }, claim: { is: null } } });
     } catch (err) {
-      this.logger.warn(`Không dọn được dòng đơn ngoài UNKNOWN của đơn Pancake #${pancakeOrderId}: ${safeErrorText(err)}`);
+      this.logger.warn(`Không dọn được dòng đơn ngoài (chưa có claim) của đơn Pancake #${pancakeOrderId}: ${safeErrorText(err)}`);
     }
   }
 
