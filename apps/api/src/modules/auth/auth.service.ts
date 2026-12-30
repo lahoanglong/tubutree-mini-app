@@ -31,7 +31,6 @@ import { firstTouchColumns } from '../../common/attribution';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { ExternalChatService } from '../external-points/external-chat.service';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
-import { isZaloAccountId } from '../../common/real-user';
 import { phoneLinkAlreadyLinked, phoneLinkedElsewhere, phoneLinkHasOtherPhone, phoneLinkNotAllowed, phoneLinkRetry, type PhoneLinkResponse } from './phone-link';
 import { maskPhone } from './web-login/phone-otp.rules';
 import { guestZaloId, isHashedGuestKey, legacyGuestZaloId } from './device-id';
@@ -266,18 +265,7 @@ export class AuthService {
       data.avatarUrl = info.avatar ?? user.avatarUrl;
     }
     Object.assign(data, await this.zaloPhoneFields(user, phone));
-    if (Object.keys(data).length > 0) {
-      try {
-        user = await this.prisma.user.update({ where: { id: user.id }, data });
-      } catch (err) {
-        // Số mới vừa bị tài khoản khác lấy giữa lúc kiểm và lúc ghi: giữ số cũ, vẫn cho đăng nhập.
-        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002' && data.phone)) throw err;
-        const { phone: _drop, phoneVerifiedAt: _dropAt, ...rest } = data;
-        void _drop;
-        void _dropAt;
-        if (Object.keys(rest).length > 0) user = await this.prisma.user.update({ where: { id: user.id }, data: rest });
-      }
-    }
+    if (Object.keys(data).length > 0) user = await this.writeZaloPhone(user, phone, data);
 
     return this.issueTokens(user);
   }
@@ -442,11 +430,32 @@ export class AuthService {
   private async attachPhoneIfMissing(user: User, phone: string | null): Promise<User> {
     const fields = await this.zaloPhoneFields(user, phone);
     if (Object.keys(fields).length === 0) return user;
+    return this.writeZaloPhone(user, phone, fields);
+  }
+
+  /**
+   * Ghi kết quả của zaloPhoneFields (kèm các cột khác nếu có). Chỉ làm mới mốc (không đổi số) thì buộc dòng còn giữ đúng số Zalo vừa trả:
+   * số có thể vừa bị người có mã lấy đi trong lúc chờ Zalo, đóng mốc lên dòng trống thì số gõ tiếp theo thành "đã xác minh".
+   * Số mới vừa bị tài khoản khác lấy (P2002) hay mốc hụt (P2025): bỏ phần số, vẫn cho đăng nhập.
+   */
+  private async writeZaloPhone(
+    user: User,
+    zaloPhone: string | null,
+    data: { fullName?: string; avatarUrl?: string | null; phone?: string; phoneVerifiedAt?: Date },
+  ): Promise<User> {
+    const stampOnly = !!data.phoneVerifiedAt && !data.phone && !!zaloPhone;
     try {
-      return await this.prisma.user.update({ where: { id: user.id }, data: fields });
+      return await this.prisma.user.update({ where: stampOnly ? { id: user.id, phone: zaloPhone! } : { id: user.id }, data });
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return user;
-      throw err;
+      if (!(err instanceof Prisma.PrismaClientKnownRequestError)) throw err;
+      if (!(err.code === 'P2002' && data.phone) && !(err.code === 'P2025' && stampOnly)) throw err;
+      this.logger.warn(`Bỏ qua phần SĐT của user ${user.id}: số vừa đổi chủ giữa lúc kiểm và lúc ghi`);
+      const { phone: _drop, phoneVerifiedAt: _dropAt, ...rest } = data;
+      void _drop;
+      void _dropAt;
+      if (Object.keys(rest).length > 0) return this.prisma.user.update({ where: { id: user.id }, data: rest });
+      // Mốc hụt thì số trên `user` đã cũ: đọc lại. P2002 thì dòng chưa đổi gì.
+      return err.code === 'P2025' ? this.prisma.user.findUniqueOrThrow({ where: { id: user.id } }) : user;
     }
   }
 
@@ -518,15 +527,8 @@ export class AuthService {
     // Dòng khách mang mergedIntoId từ lúc commit: bỏ cache để JwtStrategy chặn access token cũ của khách ngay, không đợi hết TTL.
     this.sessionState?.invalidate(guest.id);
     await sendReferralNotices({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, referralNotices);
-    // SĐT ghi sau khi gộp xong: số vừa bị tài khoản khác lấy (P2002) chỉ làm bỏ qua phần số, không làm hỏng cả lần gộp (transaction đã hỏng nếu lỗi nằm trong nó).
-    if (Object.keys(targetPhone).length > 0) {
-      try {
-        return await this.prisma.user.update({ where: { id: result.id }, data: targetPhone });
-      } catch (err) {
-        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
-        this.logger.warn(`Gộp khách vào ${result.id}: số Zalo vừa bị tài khoản khác lấy, bỏ qua phần SĐT`);
-      }
-    }
+    // SĐT ghi sau khi gộp xong: số vừa đổi chủ chỉ làm bỏ qua phần số, không làm hỏng cả lần gộp (transaction đã hỏng nếu lỗi nằm trong nó).
+    if (Object.keys(targetPhone).length > 0) return this.writeZaloPhone(result, phone, targetPhone);
     return result;
   }
 
@@ -713,7 +715,8 @@ export class AuthService {
    *  - Phiên khách vãng lai, tài khoản chỉ-SĐT (đã có số xác minh của nó) hay bị khoá: từ chối.
    *  - Tài khoản đã có số khác: chỉ tài khoản Email với số liên hệ tự gõ (chưa xác minh) được thay bằng số vừa xác minh; còn lại khách nhắn Tubu Tree.
    *  - Số còn lời mời nhân sự: từ chối (applyGrants chạy ở mọi lần đăng nhập, gắn là lên quyền).
-   *  - Số đã thuộc tài khoản khác (kể cả số tự gõ chưa xác minh, như luật đăng nhập SĐT): không gộp, ghi sổ admin cả hai bên rồi báo khách nhắn Tubu Tree.
+   *  - Số chỉ là số tự gõ của tài khoản khách khác (isTypedContactPhoneOwner): chuyển sang tài khoản này. Số của tài khoản khác ở mọi ca còn lại:
+   *    không gộp, ghi sổ admin cả hai bên rồi báo khách nhắn Tubu Tree.
    * Xong thì cấp lại cặp token (issueTokens chạy liên kết điểm đơn chat theo số) và thử cấp voucher chào mừng như lúc thành user thật.
    */
   async linkVerifiedPhone(currentUserId: string, phone: string): Promise<PhoneLinkResponse> {
@@ -725,7 +728,7 @@ export class AuthService {
     const grant = await this.prisma.roleGrant.findFirst({ where: { phone, ...activeGrantWhere() }, select: { phone: true } });
     if (grant) throw phoneLinkNotAllowed();
     const owner = await this.prisma.user.findUnique({ where: { phone }, select: { id: true, zaloId: true, phoneVerifiedAt: true, role: true, isBlocked: true } });
-    // Số chỉ là số liên hệ tự gõ (chưa xác minh) của một tài khoản Email khách thường: người vừa qua mã giữ SIM thật nên thắng (R63, PO chốt cách 1).
+    // Số chỉ là số liên hệ tự gõ (chưa xác minh) của một tài khoản khách thường: người vừa qua mã giữ SIM thật nên thắng (R63).
     // Nhân sự, CTV hay tài khoản bị khoá (số có thể đang dùng để nhận ra kẻ gian) thì không gỡ, đi đường từ chối như mọi ca khác.
     const takeFrom = owner && owner.id !== current.id ? (isTypedContactPhoneOwner(owner) ? owner.id : null) : null;
     if (owner && owner.id !== current.id && !takeFrom) return this.refusePhoneLink(current.id, owner.id);
@@ -735,12 +738,7 @@ export class AuthService {
     try {
       linked = await this.prisma.$transaction(async (tx) => {
         if (takeFrom) {
-          // Điều kiện ngay trên câu ghi: chủ kia vừa xác minh số (đăng nhập Mini App), vừa lên quyền hay vừa bị khoá thì không gỡ, cả lượt huỷ.
-          const freed = await tx.user.updateMany({
-            where: { id: takeFrom, phone, phoneVerifiedAt: null, role: 'CUSTOMER', isBlocked: false },
-            data: { phone: null },
-          });
-          if (freed.count === 0) throw new PhoneTakeoverLost();
+          await releaseTypedPhone(tx, takeFrom, phone);
           await recordUserAdminEvent(tx, {
             userId: takeFrom,
             kind: 'PHONE_UNLINKED',
@@ -928,9 +926,9 @@ export class AuthService {
   /**
    * Đăng nhập web bằng số điện thoại đã chứng minh sở hữu qua mã OTP (W300, `/auth/phone-otp/verify`) → cùng cặp token như Zalo. KHÔNG tự gộp tài khoản nào:
    *  - Số đã thuộc một tài khoản ĐÃ XÁC MINH số (`phoneVerifiedAt`): đăng nhập vào đúng tài khoản đó, chỉ làm mới mốc xác minh. Điểm/ví/voucher đứng nguyên.
-   *  - Số đã thuộc tài khoản gắn Zalo thật: từ chối (SIM có thể đã cấp lại cho người khác; phải đăng nhập bằng Zalo).
-   *  - Số đang nằm ở tài khoản chưa xác minh (SĐT liên hệ tự gõ): từ chối PHONE_IN_USE_UNVERIFIED và KHÔNG ghi gì (không gỡ số, không tạo tài khoản): gỡ âm thầm có thể tách
-   *    lịch sử/điểm của khách thật.
+   *  - Số ĐÃ XÁC MINH ở tài khoản gắn Zalo thật: từ chối (SIM có thể đã cấp lại cho người khác; phải đăng nhập bằng Zalo).
+   *  - Số đang nằm ở tài khoản khách khác mà chưa xác minh (SĐT liên hệ tự gõ): người có mã thắng. Tài khoản kia chỉ mất số (đơn, điểm, dữ liệu giữ nguyên),
+   *    được báo trong app; người vào bằng mã nhận một tài khoản chỉ-SĐT mới. Tài khoản kia không có zaloId (số là danh tính duy nhất) thì vẫn từ chối PHONE_IN_USE_UNVERIFIED.
    *  - Số chưa thuộc ai: tạo tài khoản mới (không zaloId, `phone` @unique chặn hai lần xác minh đồng thời tạo hai tài khoản).
    * Tài khoản không phải khách hàng, hoặc số có grant quyền (allowlist STAFF/ADMIN, áp ở mọi lần đăng nhập): từ chối. Chiếm SIM không được là đường vào quyền nhân viên.
    */
@@ -958,12 +956,16 @@ export class AuthService {
     });
   }
 
-  private async userForVerifiedPhone(phone: string, opts: { referralCode?: string; firstTouch?: unknown }): Promise<{ user: User; created: boolean }> {
+  private async userForVerifiedPhone(
+    phone: string,
+    opts: { referralCode?: string; firstTouch?: unknown },
+    retried = false,
+  ): Promise<{ user: User; created: boolean }> {
     const grant = await this.prisma.roleGrant.findFirst({ where: { phone, ...activeGrantWhere() }, select: { phone: true } });
     if (grant) throw this.phoneLoginNotAllowed();
 
     const owner = await this.prisma.user.findUnique({ where: { phone } });
-    if (owner) {
+    if (owner && !isTypedContactPhoneOwner(owner)) {
       if (owner.phoneVerifiedAt !== null) {
         const rootId = owner.mergedIntoId ? await resolveMergedUserId(this.prisma, owner.id) : owner.id;
         const root = rootId === owner.id ? owner : rootId ? await this.prisma.user.findUnique({ where: { id: rootId } }) : null;
@@ -975,37 +977,47 @@ export class AuthService {
         return { user: await this.prisma.user.update({ where: { id: root.id }, data: { phoneVerifiedAt: new Date() } }), created: false };
       }
       if (owner.role !== 'CUSTOMER' || owner.isBlocked) throw this.phoneLoginNotAllowed();
-      if (isZaloAccountId(owner.zaloId)) throw this.phoneLoginNotAllowed();
       throw this.phoneInUseUnverified();
     }
 
+    const data = {
+      phone,
+      phoneVerifiedAt: new Date(),
+      referralCode: await this.generateReferralCode(),
+      referredById: await this.resolveReferrerId(opts.referralCode),
+      ...firstTouchColumns(opts.firstTouch),
+    };
+    let user: User;
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          phone,
-          phoneVerifiedAt: new Date(),
-          referralCode: await this.generateReferralCode(),
-          referredById: await this.resolveReferrerId(opts.referralCode),
-          ...firstTouchColumns(opts.firstTouch),
-        },
-      });
-      return { user, created: true };
+      user = owner ? await this.createTakingPhone(owner.id, phone, data) : await this.prisma.user.create({ data });
     } catch (err) {
-      // Hai lần xác minh đồng thời cùng số → P2002 trên phone: chỉ lần thắng tạo; lần kia vào lại tài khoản vừa tạo (đã xác minh) hoặc bị từ chối.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        const created = await this.prisma.user.findUnique({ where: { phone } });
-        // Cùng luật với nhánh đọc ở trên: không vào tài khoản Zalo thật, không phải khách thì từ chối, số chưa xác minh thì báo riêng.
-        if (created && created.role === 'CUSTOMER' && !isZaloAccountId(created.zaloId)) {
-          if (created.phoneVerifiedAt !== null) {
-            if (created.zaloId !== null) throw this.phoneLoginNotAllowed();
-            return { user: created, created: false };
-          }
-          throw this.phoneInUseUnverified();
-        }
-        throw this.phoneLoginNotAllowed();
-      }
-      throw err;
+      // Số hay chủ số vừa đổi giữa lúc kiểm và lúc ghi (lượt xác minh song song, chủ cũ vừa xác minh): xét lại từ đầu đúng một lần.
+      const raced = err instanceof PhoneTakeoverLost || (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002');
+      if (!raced) throw err;
+      if (retried) throw this.phoneInUseUnverified();
+      return this.userForVerifiedPhone(phone, opts, true);
     }
+    if (owner) {
+      this.logger.log(`SĐT ${maskPhone(phone)} chuyển sang user ${user.id} qua mã, gỡ số tự gõ khỏi user ${owner.id}`);
+      await this.notifications?.notifySafe(owner.id, 'PHONE_LINK_REMOVED', { phone: maskPhone(phone) }, { dedupeKey: `phone-link-removed:${user.id}:${owner.id}` }, 'phone-link');
+    }
+    return { user, created: true };
+  }
+
+  /** Gỡ số tự gõ khỏi `holderId` và tạo tài khoản chỉ-SĐT giữ số đó, trong một transaction: tạo hụt thì chủ cũ giữ nguyên số. */
+  private createTakingPhone(holderId: string, phone: string, data: Prisma.UserUncheckedCreateInput): Promise<User> {
+    return this.prisma.$transaction(async (tx) => {
+      await releaseTypedPhone(tx, holderId, phone);
+      const user = await tx.user.create({ data });
+      await recordUserAdminEvent(tx, {
+        userId: holderId,
+        kind: 'PHONE_UNLINKED',
+        from: maskPhone(phone),
+        to: null,
+        reason: `Số liên hệ tự gõ (chưa xác minh) được gỡ vì tài khoản ${user.id} đăng nhập bằng mã gửi về số này.`,
+      });
+      return user;
+    });
   }
 
   /** Google cho tên/ảnh: chỉ điền chỗ còn trống của tài khoản email, không ghi đè thứ khách đã tự đặt. */
@@ -1308,9 +1320,18 @@ class PhoneTakeoverLost extends Error {}
 /** Tài khoản đang gắn vừa đổi số, bị khoá hay bị gộp giữa lúc kiểm và lúc ghi: huỷ cả transaction rồi xét lại theo trạng thái mới. */
 class CurrentAccountChanged extends Error {}
 
+/** Gỡ số tự gõ. Điều kiện ngay trên câu ghi: chủ kia vừa xác minh số, vừa lên quyền hay vừa bị khoá thì không gỡ, cả lượt huỷ. */
+async function releaseTypedPhone(tx: Prisma.TransactionClient, holderId: string, phone: string): Promise<void> {
+  const freed = await tx.user.updateMany({
+    where: { id: holderId, phone, phoneVerifiedAt: null, role: 'CUSTOMER', isBlocked: false },
+    data: { phone: null },
+  });
+  if (freed.count === 0) throw new PhoneTakeoverLost();
+}
+
 /**
- * Chủ hiện tại của số chỉ giữ nó làm số liên hệ tự gõ: tài khoản Email (`email_`) của khách thường, chưa có mốc xác minh, không bị khoá. Số của tài khoản
- * Zalo thật, số đã xác minh, số của nhân sự/CTV hay của tài khoản bị khoá không bao giờ bị gỡ bằng lượt gắn số (tubu-r60, R63).
+ * Chủ hiện tại của số chỉ giữ nó làm số liên hệ tự gõ: tài khoản khách thường còn đường đăng nhập khác (có zaloId), chưa có mốc xác minh, không bị khoá.
+ * Số đã xác minh, số của nhân sự/CTV, của tài khoản bị khoá hay của tài khoản chỉ-SĐT không bao giờ bị gỡ bằng mã (R63).
  */
 export function isTypedContactPhoneOwner(owner: {
   zaloId: string | null;
@@ -1318,5 +1339,5 @@ export function isTypedContactPhoneOwner(owner: {
   role: UserRole;
   isBlocked: boolean;
 }): boolean {
-  return owner.phoneVerifiedAt === null && owner.role === 'CUSTOMER' && !owner.isBlocked && isEmailLoginAccount(owner.zaloId);
+  return owner.phoneVerifiedAt === null && owner.role === 'CUSTOMER' && !owner.isBlocked && !!owner.zaloId;
 }

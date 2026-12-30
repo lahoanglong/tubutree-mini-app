@@ -73,7 +73,9 @@ describe('nguồn của users.phone (điều kiện để tự liên kết đi�
     expect(auth).toContain('this.zalo.resolvePhoneNumber(phoneToken, accessToken)');
     const usersSvc = readFileSync(join(SRC, 'modules/users/users.service.ts'), 'utf8');
     expect(usersSvc).toContain('where: { id: userId, phone: null }');
-    expect(usersSvc).not.toMatch(/phoneVerifiedAt\s*:/);
+    // Chỉ được XOÁ mốc (số tự gõ), không bao giờ đóng mốc xác minh từ hồ sơ.
+    expect(usersSvc).not.toMatch(/phoneVerifiedAt\s*:(?!\s*null\b)/);
+    expect(usersSvc).toContain('data: { phone: normalized, phoneVerifiedAt: null }');
     const chatRules = readFileSync(join(SRC, 'modules/external-points/external-chat.rules.ts'), 'utf8');
     expect(chatRules).toContain('if (!u.phoneVerifiedAt) return null;');
     const claimSvc = readFileSync(join(SRC, 'modules/external-points/external-claim.service.ts'), 'utf8');

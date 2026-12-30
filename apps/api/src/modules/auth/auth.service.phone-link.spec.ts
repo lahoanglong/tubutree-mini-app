@@ -236,8 +236,16 @@ describe('AuthService.linkVerifiedPhone — gắn SĐT bằng mã (tubu-r60)', (
     expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('u1', expect.objectContaining({ personPhone: PHONE }));
   });
 
-  it('R63: số tự gõ của tài khoản Zalo thật, hay số đã xác minh: không gỡ, vẫn 409, không báo ai', async () => {
-    for (const owner of [{ zaloId: '5544332211', phone: PHONE }, { zaloId: emailLoginZaloId('b@example.com'), phone: PHONE, phoneVerifiedAt: new Date() }, { zaloId: null, phone: PHONE, phoneVerifiedAt: new Date() }]) {
+  it('số tự gõ (chưa xác minh) của tài khoản Zalo: người qua mã lấy được, tài khoản kia chỉ mất số và được báo', async () => {
+    const { svc, row, notifications } = setup([{ zaloId: EMAIL_KEY }, { zaloId: '5544332211', phone: PHONE }]);
+    await svc.linkVerifiedPhone('u1', PHONE);
+    expect(row('u2').phone).toBeNull();
+    expect(row('u1').phone).toBe(PHONE);
+    expect(notifications.notifySafe).toHaveBeenCalledWith('u2', 'PHONE_LINK_REMOVED', expect.anything(), expect.anything(), 'phone-link');
+  });
+
+  it('số đã xác minh, hay số ở tài khoản không có đường đăng nhập khác: không gỡ, vẫn 409, không báo ai', async () => {
+    for (const owner of [{ zaloId: null, phone: PHONE },{ zaloId: emailLoginZaloId('b@example.com'), phone: PHONE, phoneVerifiedAt: new Date() }, { zaloId: null, phone: PHONE, phoneVerifiedAt: new Date() }]) {
       const { svc, row, notifications } = setup([{ zaloId: EMAIL_KEY }, owner]);
       await rejectsWith(svc.linkVerifiedPhone('u1', PHONE), ConflictException, PHONE_LINKED_ELSEWHERE_CODE);
       expect(row('u2').phone).toBe(PHONE);

@@ -26,14 +26,16 @@ function setup(opts: { owner?: Row | null; grant?: Row | null; createImpl?: jest
     update: jest.fn(async ({ where, data }: { where: Row; data: Row }) => ({ id: where.id, role: 'CUSTOMER', isBlocked: false, mergedIntoId: null, phone: PHONE, ...data })),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  const prisma = { user, roleGrant: { findFirst: jest.fn().mockResolvedValue(opts.grant ?? null) }, refreshToken: { create: jest.fn().mockResolvedValue({}) } } as unknown as PrismaService;
+  const userAdminEvent = { create: jest.fn().mockResolvedValue({}) };
+  const prisma = { user, userAdminEvent, $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)), roleGrant: { findFirst: jest.fn().mockResolvedValue(opts.grant ?? null) }, refreshToken: { create: jest.fn().mockResolvedValue({}) } } as unknown as PrismaService;
   const jwt = { signAsync: jest.fn().mockResolvedValue('access-jwt') } as unknown as JwtService;
   const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
   const rbac = { applyGrants: jest.fn(async (u: unknown) => u) } as unknown as RbacService;
   const grantWelcomeNow = opts.grantWelcomeNow ?? jest.fn().mockResolvedValue(true);
   const vouchers = { grantWelcomeNow } as unknown as VouchersService;
-  const svc = new AuthService(prisma, jwt, config, {} as ZaloService, rbac, undefined, vouchers);
-  return { svc, user, prisma, found, grantWelcomeNow };
+  const notifySafe = jest.fn().mockResolvedValue(undefined);
+  const svc = new AuthService(prisma, jwt, config, {} as ZaloService, rbac, { notifySafe } as never, vouchers);
+  return { svc, user, userAdminEvent, prisma, found, grantWelcomeNow, notifySafe };
 }
 
 describe('AuthService.loginWithVerifiedPhone (W300)', () => {
@@ -107,21 +109,23 @@ describe('AuthService.loginWithVerifiedPhone (W300)', () => {
     for (const c of user.update.mock.calls) expect(c[0].data).not.toHaveProperty('phoneVerifiedAt');
   });
 
-  it('SĐT thuộc tài khoản có Zalo ID khác nhưng số CHƯA xác minh: từ chối, không giải phóng số, không tạo, không đổi Điểm/ví', async () => {
-    const owner = { id: 'zalo-u', role: 'CUSTOMER', zaloId: 'zalo_real_2', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
-    const { svc, user } = setup({ owner });
-    await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_LOGIN_NOT_ALLOWED' } });
-    expect(user.create).not.toHaveBeenCalled();
-    expect(user.updateMany).not.toHaveBeenCalled();
-    expect(user.update).not.toHaveBeenCalled();
+  it('số CHƯA xác minh ở tài khoản khách khác (Zalo, Email hay khách vãng lai): gỡ số có điều kiện, ghi sổ, tạo tài khoản đã xác minh', async () => {
+    for (const zaloId of ['zalo_real_2', 'email_abc', 'guest_h_a']) {
+      const owner = { id: 'old-u', role: 'CUSTOMER', zaloId, phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
+      const { svc, user, userAdminEvent, notifySafe } = setup({ owner });
+      const res = await svc.loginWithVerifiedPhone(PHONE);
+      expect(notifySafe).toHaveBeenCalledWith('old-u', 'PHONE_LINK_REMOVED', { phone: expect.not.stringContaining(PHONE) }, expect.anything(), 'phone-link');
+      expect(res.user.id).toBe('new-u');
+      expect(user.updateMany).toHaveBeenCalledWith({ where: { id: 'old-u', phone: PHONE, phoneVerifiedAt: null, role: 'CUSTOMER', isBlocked: false }, data: { phone: null } });
+      expect(userAdminEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'old-u', kind: 'PHONE_UNLINKED' }) });
+    }
   });
 
-  it('số đang nằm ở tài khoản email/khách chưa xác minh (SĐT tự gõ): từ chối PHONE_IN_USE_UNVERIFIED, KHÔNG ghi gì (không gỡ số, không tạo tài khoản)', async () => {
-    const owner = { id: 'email-u', role: 'CUSTOMER', zaloId: 'email_abc', phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
-    const { svc, user, prisma } = setup({ owner });
+  it('số CHƯA xác minh ở tài khoản không có đường đăng nhập nào khác (zaloId null): 409 PHONE_IN_USE_UNVERIFIED, không ghi gì', async () => {
+    const owner = { id: 'orphan-u', role: 'CUSTOMER', zaloId: null, phone: PHONE, phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null };
+    const { svc, user } = setup({ owner });
     await expect(svc.loginWithVerifiedPhone(PHONE)).rejects.toMatchObject({ response: { code: 'PHONE_IN_USE_UNVERIFIED' }, status: 409 });
     for (const fn of [user.create, user.update, user.updateMany]) expect(fn).not.toHaveBeenCalled();
-    expect((prisma as unknown as { refreshToken: { create: jest.Mock } }).refreshToken.create).not.toHaveBeenCalled();
   });
 
   it.each(['STAFF', 'ADMIN'])('tài khoản %s có số đã xác minh: từ chối (chiếm SIM không được là đường vào quyền nhân viên)', async (role) => {
