@@ -1,0 +1,38 @@
+# Chụp ảnh giao diện một lần để chấm lại, chỉ trên nhánh này; không merge.
+name: Chup anh cham lai
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  shot:
+    if: github.head_ref == 'docs/cham-lai-man-30-12'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - run: pnpm db:generate
+    - run: pnpm build --filter='!@tubutree/web'
+      env:
+        VITE_API_BASE_URL: https://api.tubutree.com/api
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium
+    - run: mkdir -p "$AUDIT_DIR" && pnpm --filter @tubutree/e2e exec playwright test -c audit.config.ts
+      env:
+        AUDIT_DIR: ${{ github.workspace }}/anh
+        AUDIT_ROUTES: ${{ github.workspace }}/apps/e2e/tests/support/zz-routes.json
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-cham-lai
+        path: anh/
+        retention-days: 1
