@@ -515,7 +515,7 @@ export default function OrderDetailPage() {
       {o.fulfilment?.kind === 'MERCHANT' && (
         <p className="mt-2 text-sm text-[color:var(--color-text-primary)] order-6 max-md:px-4">
           Nhà cung cấp đóng gói và giao ·{' '}
-          <Link href="/ho-tro" className="inline-flex min-h-11 items-center font-semibold underline">
+          <Link href={`/ho-tro/chat?order=${encodeURIComponent(o.code)}`} className="inline-flex min-h-11 items-center font-semibold underline">
             Liên hệ Tubu Tree
           </Link>
         </p>

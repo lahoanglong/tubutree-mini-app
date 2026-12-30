@@ -328,7 +328,10 @@ export default function FlashSlotsView() {
   };
 
   const onToggleRemind = (item: FlashSlotItemData) => {
-    if (phase === 'guest' && activeSlot) rememberPendingRemind({ itemId: item.itemId, startAt: activeSlot.startAt });
+    if (phase === 'guest' && activeSlot) {
+      rememberPendingRemind({ itemId: item.itemId, startAt: activeSlot.startAt });
+      setRouteNotice('Đăng nhập xong, Tubu Tree sẽ nhắc bạn khi đến giờ.');
+    }
     if (needSession() || !activeSlot) return;
     clearMessages();
     remind({ itemId: item.itemId, reminded: reminded.has(item.itemId), startAt: activeSlot.startAt });

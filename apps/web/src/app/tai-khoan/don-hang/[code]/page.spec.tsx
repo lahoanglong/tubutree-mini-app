@@ -599,7 +599,7 @@ describe('/tai-khoan/don-hang/[code] — đơn tách theo nơi giao (D4)', () =>
     const { container } = await mount();
     expect(container.textContent).toContain('Nhà cung cấp đóng gói và giao · Liên hệ Tubu Tree');
     expect(container.textContent).not.toContain('0900000009');
-    expect(container.querySelector('a[href="/ho-tro"]')?.textContent).toBe('Liên hệ Tubu Tree');
+    expect(container.querySelector('a[href^="/ho-tro/chat?order="]')?.textContent).toBe('Liên hệ Tubu Tree');
     const siblings = container.querySelector('[data-testid="order-parcels"]')!;
     expect(siblings.textContent).toContain('TB-8Đang giao');
     expect(siblings.querySelector('a[href*="TB-8"]')).not.toBeNull();

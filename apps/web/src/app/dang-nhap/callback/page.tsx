@@ -87,6 +87,7 @@ function CallbackInner() {
       setLinkBack(back);
       // Phiên Email đã hết: trang hồ sơ chỉ còn màn đăng nhập, không có ô nào đọc lời báo; đăng nhập lại rồi về đúng ô xác minh.
       if (status !== 'authenticated') {
+        setRouteNotice(zaloVerifyCopy.signedOut);
         router.replace(loginHref(back));
         return;
       }

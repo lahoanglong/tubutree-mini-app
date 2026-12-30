@@ -48,16 +48,22 @@ describe('addReorderLines', () => {
 
   it('số bị giảm theo tồn thì lời báo nêu tên và số còn, ghi rồi đọc lại giữ nguyên', () => {
     const out = addReorderLines(dto([{ ...line('v1', 2, 2), reducedFrom: 5 }]));
-    const note = { skipped: [], reduced: [{ name: 'Món v1', quantity: 2 }] };
+    const note = { skipped: [], reduced: [{ name: 'Món v1', quantity: 2, added: 2 }] };
     expect(out).toEqual({ kind: 'added', note });
     saveGuestReorderNote(note);
     expect(takeGuestReorderNote()).toEqual(note);
   });
 
+  it('giỏ đã có sẵn: lời báo nói đúng số vừa thêm, kể cả 0 và khi máy chủ không cắt số', () => {
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'sp-v1', quantity: 3, addedAt: 1 }, { variationId: 'v2', slug: 'sp-v2', quantity: 2, addedAt: 1 }]));
+    const out = addReorderLines(dto([{ ...line('v1', 3, 3), reducedFrom: 5 }, line('v2', 5, 5)]));
+    expect(out).toEqual({ kind: 'added', note: { skipped: [], reduced: [{ name: 'Món v1', quantity: 3, added: 0 }, { name: 'Món v2', quantity: 5, added: 3 }] } });
+  });
+
   it('cộng dồn món đã có nhưng kẹp theo tồn máy chủ báo; đã đủ số hàng còn thì vẫn tính là đã có, không báo bỏ', () => {
     localStorage.setItem(GUEST_CART_KEY, JSON.stringify([{ variationId: 'v1', slug: 'sp-v1', quantity: 2, addedAt: 1 }, { variationId: 'v2', slug: 'sp-v2', quantity: 3, addedAt: 1 }]));
     const out = addReorderLines(dto([line('v1', 2, 3), line('v2', 1, 3)]));
-    expect(out).toEqual({ kind: 'added', note: null });
+    expect(out).toEqual({ kind: 'added', note: { skipped: [], reduced: [{ name: 'Món v1', quantity: 3, added: 1 }, { name: 'Món v2', quantity: 3, added: 0 }] } });
     expect(readGuestCart().map((l) => [l.variationId, l.quantity])).toEqual([['v1', 3], ['v2', 3]]);
   });
 

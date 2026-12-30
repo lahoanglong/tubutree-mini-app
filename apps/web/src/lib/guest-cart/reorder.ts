@@ -20,7 +20,7 @@ export interface GuestReorderNote {
   skipped: { name: string; reason: GuestReorderSkipReason }[];
   paid?: GuestPaidPrices;
   /** Món vào giỏ ít hơn đơn cũ vì tồn kho. */
-  reduced?: { name: string; quantity: number }[];
+  reduced?: { name: string; quantity: number; added: number }[];
 }
 
 export type GuestReorderOutcome =
@@ -47,7 +47,8 @@ export function addReorderLines(dto: GuestReorderDTO, now: number = Date.now()):
     const r = addGuestLine({ variationId: l.variationId, slug: l.slug, quantity: l.quantity, maxQty: l.maxQty }, now);
     if (r.ok || (r.reason === 'max' && readGuestCart().some((g) => g.variationId === l.variationId))) {
       inCart++;
-      if (l.reducedFrom !== undefined) reduced.push({ name: lineName(l.productName, l.variationName), quantity: l.quantity });
+      const added = r.ok ? r.added : 0;
+      if (l.reducedFrom !== undefined || added < l.quantity) reduced.push({ name: lineName(l.productName, l.variationName), quantity: l.maxQty, added });
       if (l.paidPrice !== undefined) paid[l.variationId] = l.paidPrice;
       continue;
     }
@@ -68,9 +69,9 @@ function reducedOf(v: unknown): NonNullable<GuestReorderNote['reduced']> {
   if (!Array.isArray(v)) return [];
   return v
     .flatMap((x: unknown) => {
-      const { name, quantity } = (x ?? {}) as Record<string, unknown>;
-      if (typeof name !== 'string' || !name.trim() || typeof quantity !== 'number' || !(quantity > 0)) return [];
-      return [{ name: name.trim().slice(0, MAX_NAME), quantity }];
+      const { name, quantity, added } = (x ?? {}) as Record<string, unknown>;
+      if (typeof name !== 'string' || !name.trim() || typeof quantity !== 'number' || !(quantity > 0) || typeof added !== 'number' || !(added >= 0)) return [];
+      return [{ name: name.trim().slice(0, MAX_NAME), quantity, added }];
     })
     .slice(0, MAX_NOTED);
 }

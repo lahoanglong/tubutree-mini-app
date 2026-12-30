@@ -487,9 +487,7 @@ function RewardsBody({ embedded }: { embedded: boolean }) {
               </a>
             ) : (
               cfg.isLoaded && (
-                <Link href="/ho-tro" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-link)] underline">
-                  Bạn nhắn Tubu Tree để xác minh số.
-                </Link>
+                <p className="text-sm text-[color:var(--color-text-secondary)]">Web chưa mở xác minh số. Bạn chọn quà khác nhé.</p>
               )
             )
           )}
