@@ -169,6 +169,7 @@ describe('MssZnsHoldService.holdZns: mỗi sự kiện đơn một kênh ngoài 
       ['RESULT_SKIPPED', 'superseded'],
       ['RESULT_SKIPPED', 'out_of_order'],
       ['RESULT_SKIPPED', 'duplicate_type'],
+      ['RESULT_SKIPPED', 'cancelled_before_sent'],
       ['DEAD', 'event_id_reused'],
     ])('%s + %s (khách đã/sẽ nhận tin Zalo khác của đơn): chỉ trong app, nuốt ZNS (true) và ghi kênh IN_APP_ONLY', async (status, reason) => {
       const { svc, outbox } = setup({ pick: row({ status, resultReason: reason }) });

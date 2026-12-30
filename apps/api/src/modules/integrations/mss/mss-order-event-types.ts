@@ -46,8 +46,9 @@ export const MSS_NO_ZNS_STATUSES: readonly MssOutboxStatus[] = ['RESULT_SENT', '
 /**
  * Lý do `skipped` mà khách đã/sẽ nhận một tin Zalo khác của cùng đơn (MSS gộp hoặc bỏ sự kiện cũ, mục 5.1 và 6 của hợp đồng):
  * đường lui chỉ còn trong app, không thêm ZNS cho sự kiện đã bị thay.
+ * `cancelled_before_sent` (chỉ trên tin huỷ) cũng vậy dù khách không nhận tin Zalo nào: đơn huỷ trước khi khách nghe tin, MSS cố ý im.
  */
-export const MSS_COVERED_SKIP_REASONS: ReadonlySet<string> = new Set(['superseded', 'out_of_order', 'duplicate_type']);
+export const MSS_COVERED_SKIP_REASONS: ReadonlySet<string> = new Set(['superseded', 'cancelled_before_sent', 'out_of_order', 'duplicate_type']);
 
 export const MSS_SENDER = 'tubutree';
 
