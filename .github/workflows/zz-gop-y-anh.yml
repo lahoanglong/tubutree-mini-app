@@ -59,9 +59,10 @@ jobs:
         pnpm --filter @tubutree/web exec next start -p 3132 > web.log 2>&1 &
         for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3132/san-pham && break; sleep 2; done
         node scripts/perf/lab-vitals.mjs --base http://localhost:3132 --runs 5 --out vitals.json
+        node scripts/perf/lab-vitals.mjs --base http://localhost:3132 --runs 5 --net slow4g --pages /san-pham/nuoc-rua-chen-fuwa3e-500ml-185d77 --out vitals-slow4g.json
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
         name: vitals
-        path: vitals.json
+        path: vitals*.json
         retention-days: 1
