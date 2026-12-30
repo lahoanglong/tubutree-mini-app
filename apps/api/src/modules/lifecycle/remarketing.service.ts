@@ -154,6 +154,10 @@ export class RemarketingService {
         // Đã nhắc cho lần bỏ quên hiện tại (nhắc sau lần cập nhật giỏ cuối) → bỏ qua.
         if (cart.abandonRemindedAt && cart.abandonRemindedAt >= cart.updatedAt) continue;
 
+        // Đã đặt đơn sau lần đổi giỏ cuối: món còn lại là phần khách chưa mua, không phải giỏ bỏ quên (dọn giỏ sau đơn mua một phần giữ nguyên giờ).
+        const ordered = await this.prisma.order.findFirst({ where: { userId: cart.userId, createdAt: { gt: cart.updatedAt } }, select: { id: true } });
+        if (ordered) continue;
+
         // Atomic guard chống double-send khi cron chạy chồng: chỉ set nếu vẫn
         // chưa nhắc cho updatedAt này (count 0 nghĩa là instance khác đã nhắc).
         // Set CẢ HAI field cùng 1 timestamp: Cart.updatedAt có @updatedAt nên Prisma
@@ -164,6 +168,8 @@ export class RemarketingService {
         const claimed = await this.prisma.cart.updateMany({
           where: {
             id: cart.id,
+            // Khách đổi giỏ giữa lúc đọc và lúc nhận việc: không nhận, không đè giờ mới của giỏ.
+            updatedAt: cart.updatedAt,
             OR: [{ abandonRemindedAt: null }, { abandonRemindedAt: { lt: cart.updatedAt } }],
           },
           data: { abandonRemindedAt: claimedAt, updatedAt: claimedAt },
@@ -188,7 +194,7 @@ export class RemarketingService {
           );
           await this.prisma.cart
             .updateMany({
-              where: { id: cart.id, abandonRemindedAt: claimedAt },
+              where: { id: cart.id, abandonRemindedAt: claimedAt, updatedAt: claimedAt },
               data: { abandonRemindedAt: cart.abandonRemindedAt, updatedAt: cart.updatedAt },
             })
             .catch((revertErr: unknown) => {
@@ -202,7 +208,6 @@ export class RemarketingService {
           cartId: cart.id,
           abandonedAt: cart.updatedAt,
           remindedAt: claimedAt,
-          lines: cart.items.map((i) => ({ name: i.variation.product.name, quantity: i.quantity })),
         });
       }
       if (sent) this.logger.log(`Cart abandon reminders sent: ${sent}`);

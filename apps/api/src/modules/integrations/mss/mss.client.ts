@@ -200,10 +200,11 @@ export class MssClient {
     const url = this.buildUrl(env.baseUrl!, path);
     const op = opts.op ?? opLabel(method, path);
     const rawBody = opts.body === undefined ? '' : typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+    const target = new URL(url);
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...(opts.bound
-        ? signMssRequestV2({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody, method, path: new URL(url).pathname, idempotencyKey: opts.idempotencyKey })
+        ? signMssRequestV2({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody, method, path: `${target.pathname}${target.search}`, idempotencyKey: opts.idempotencyKey })
         : signMssRequest({ keyId: env.keyId!, secret: env.outboundSecret!, rawBody })),
     };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';

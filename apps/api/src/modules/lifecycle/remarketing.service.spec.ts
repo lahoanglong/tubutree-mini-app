@@ -19,6 +19,8 @@ const CART_FIELDS = { updatedAt: { ref: 'cart.updatedAt' } };
 // Feature A: Cart-abandonment reminder
 // ============================================================
 
+const NO_ORDER = { findFirst: jest.fn().mockResolvedValue(null) };
+
 function cartRow(over: Record<string, unknown> = {}) {
   return {
     id: 'cart1',
@@ -36,7 +38,7 @@ function cartRow(over: Record<string, unknown> = {}) {
 function setupCart(rows: unknown[], claimedCount = 1) {
   const findMany = jest.fn().mockResolvedValue(rows);
   const updateMany = jest.fn().mockResolvedValue({ count: claimedCount });
-  const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+  const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
   const notify = jest.fn().mockResolvedValue(undefined);
   const notifications = { notify } as unknown as NotificationsService;
   const config = makeConfig();
@@ -131,7 +133,7 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
 
   it('dùng ngưỡng min/max giờ từ SystemConfig để tính khung updatedAt truy vấn', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
-    const prisma = { cart: { findMany, updateMany: jest.fn(), fields: CART_FIELDS } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany: jest.fn(), fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
     const notifications = { notify: jest.fn() } as unknown as NotificationsService;
     const config = makeConfig({
       'remarketing.cart_abandon_min_hours': 6,
@@ -149,7 +151,7 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
   // R4-ADMIN-8: dữ liệu cũ có min ≥ max (trước khi chặn lúc ghi) → khoảng rỗng, cron không nhắc giỏ nào mà không ai biết.
   it('min ≥ max trong SystemConfig → không truy vấn, ghi cảnh báo nêu hai khoá cần sửa', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
-    const prisma = { cart: { findMany, updateMany: jest.fn(), fields: CART_FIELDS } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany: jest.fn(), fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
     const notifications = { notify: jest.fn() } as unknown as NotificationsService;
     const config = makeConfig({
       'remarketing.cart_abandon_min_hours': 72,
@@ -179,7 +181,7 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
     const cart = cartRow();
     const findMany = jest.fn().mockResolvedValue([cart]);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
     const notify = jest.fn().mockRejectedValue(new Error('DB timeout khi ghi notificationLog'));
     const notifications = { notify } as unknown as NotificationsService;
     const svc = new RemarketingService(prisma, makeConfig(), notifications);
@@ -199,7 +201,7 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
 function setupCartWithMss(rows: unknown[], record: jest.Mock) {
   const findMany = jest.fn().mockResolvedValue(rows);
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
-  const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+  const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
   const notify = jest.fn().mockResolvedValue(undefined);
   const mss = { onCartAbandonReminded: record } as unknown as MssCartEventRecorder;
   const svc = new RemarketingService(prisma, makeConfig(), { notify } as unknown as NotificationsService, mss);
@@ -213,7 +215,7 @@ describe('RemarketingService.sendCartAbandonReminders: công tắc tắt khẩn 
     const findMany = jest.fn().mockResolvedValue([cartRow()]);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const notify = jest.fn().mockResolvedValue(undefined);
-    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
     await new RemarketingService(prisma, makeConfig(values), { notify } as unknown as NotificationsService).sendCartAbandonReminders();
     return { findMany, updateMany, notify };
   };
@@ -261,10 +263,6 @@ describe('RemarketingService.sendCartAbandonReminders + MSS (w36-01)', () => {
       cartId: 'cart1',
       abandonedAt: new Date('2026-07-04T12:00:00Z'),
       remindedAt: claimedAt,
-      lines: [
-        { name: 'Dầu gội Visante 500ml', quantity: 2 },
-        { name: 'Sữa tắm Fuwa3e', quantity: 1 },
-      ],
     });
   });
 
@@ -317,7 +315,7 @@ describe('RemarketingService.sendCartAbandonReminders + MSS (w36-01)', () => {
     const record = jest.fn();
     const findMany = jest.fn().mockResolvedValue([cartRow()]);
     const updateMany = jest.fn().mockResolvedValue({ count: 0 });
-    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
     const notify = jest.fn();
     const svc = new RemarketingService(prisma, makeConfig(), { notify } as unknown as NotificationsService, { onCartAbandonReminded: record } as unknown as MssCartEventRecorder);
     await svc.sendCartAbandonReminders();
@@ -455,7 +453,7 @@ describe('RemarketingService.sendCartAbandonReminders: trần 24 giờ và câu 
     const findMany = jest.fn().mockResolvedValue(rows);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const logFind = jest.fn().mockResolvedValue(recentNotice ? [{ userId: 'u1' }] : []);
-    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, notificationLog: { findMany: logFind }, user: { findMany: jest.fn().mockResolvedValue([]) } } as unknown as PrismaService;
+    const prisma = { cart: { findMany, updateMany, fields: CART_FIELDS }, order: NO_ORDER, notificationLog: { findMany: logFind }, user: { findMany: jest.fn().mockResolvedValue([]) } } as unknown as PrismaService;
     const notify = jest.fn().mockResolvedValue(undefined);
     const svc = new RemarketingService(prisma, makeConfig(flags), { notify } as unknown as NotificationsService);
     return { svc, notify, updateMany, logFind, findMany };
@@ -515,7 +513,7 @@ describe('Trả cờ nhắc sau lỗi gửi: không nuốt im lặng, không l�
   it('giỏ: gửi lỗi rồi trả cờ cũng lỗi → log lỗi có mã giỏ, và không lộ SĐT trong message Prisma', async () => {
     const cart = cartRow();
     const updateMany = jest.fn().mockResolvedValueOnce({ count: 1 }).mockRejectedValueOnce(prismaErr());
-    const prisma = { cart: { findMany: jest.fn().mockResolvedValue([cart]), updateMany, fields: CART_FIELDS } } as unknown as PrismaService;
+    const prisma = { cart: { findMany: jest.fn().mockResolvedValue([cart]), updateMany, fields: CART_FIELDS }, order: NO_ORDER } as unknown as PrismaService;
     const notify = jest.fn().mockRejectedValue(prismaErr());
     const svc = new RemarketingService(prisma, makeConfig(), { notify } as unknown as NotificationsService);
     const error = errorLog(svc);

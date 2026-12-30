@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { touchCartRow } from '../cart/cart-touch';
 import { moveEventWheelRows } from './account-merge-event-wheel';
 import { Prisma, type User } from '@prisma/client';
 import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
@@ -162,7 +163,7 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
   const guestCart = await tx.cart.findUnique({ where: { userId: gid }, select: { id: true } });
   if (guestCart) {
     const targetCart = await tx.cart.upsert({ where: { userId: tid }, create: { userId: tid }, update: {} });
-    await tx.$executeRaw`
+    const summed = await tx.$executeRaw`
       UPDATE "cart_items" t SET "quantity" = t."quantity" + g."quantity"
         FROM "cart_items" g
        WHERE t."cartId" = ${targetCart.id} AND g."cartId" = ${guestCart.id} AND g."variationId" = t."variationId"`;
@@ -170,7 +171,8 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
       DELETE FROM "cart_items" g
        WHERE g."cartId" = ${guestCart.id}
          AND EXISTS (SELECT 1 FROM "cart_items" t WHERE t."cartId" = ${targetCart.id} AND t."variationId" = g."variationId")`;
-    await tx.cartItem.updateMany({ where: { cartId: guestCart.id }, data: { cartId: targetCart.id } });
+    const moved = await tx.cartItem.updateMany({ where: { cartId: guestCart.id }, data: { cartId: targetCart.id } });
+    if (summed > 0 || moved.count > 0) await touchCartRow(tx, targetCart.id, false);
     await tx.cart.delete({ where: { id: guestCart.id } });
   }
 

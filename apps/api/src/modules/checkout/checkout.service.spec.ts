@@ -1568,7 +1568,7 @@ describe('CheckoutService — checkout TẬP CON (chọn từng món)', () => {
     const { svc, cart, prisma } = build({ cartData: TWO_ITEM_CART });
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', itemIds: ['i2'] } as never);
     const cartMock = cart as unknown as { removeItems: jest.Mock; clearOrdered: jest.Mock };
-    expect(cartMock.removeItems).toHaveBeenCalledWith('u1', ['i2'], prisma);
+    expect(cartMock.removeItems).toHaveBeenCalledWith('u1', ['i2'], prisma, expect.anything());
     expect(cartMock.clearOrdered).not.toHaveBeenCalled();
   });
 

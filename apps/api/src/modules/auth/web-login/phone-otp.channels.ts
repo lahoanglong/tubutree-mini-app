@@ -83,7 +83,7 @@ export class MssBridgeSender implements PhoneOtpSender {
     };
     let data: MssAnswer | null;
     try {
-      const res = await this.mss.request<MssAnswer>('POST', MSS_LOGIN_OTP_PATH, { body, op: 'POST login-otp' });
+      const res = await this.mss.request<MssAnswer>('POST', MSS_LOGIN_OTP_PATH, { body, op: 'POST login-otp', bound: true });
       data = res.data;
     } catch (err) {
       if (err instanceof MssRequestError) {

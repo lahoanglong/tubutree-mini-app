@@ -34,6 +34,22 @@ export const MSS_CART_PURGE_BATCH = 1000;
 /** Mỗi lượt cron nhận tối đa chừng này dòng để gửi. */
 export const MSS_CART_SEND_BATCH = 20;
 
+/**
+ * Mốc bắt đầu nhắc giỏ qua Zalo (chuỗi ISO trong system_configs), do lượt gửi đầu tiên có cờ và năng lực MSS mở tự ghi một lần. Giỏ bỏ trước mốc
+ * không được nhắc: trước đó MSS từ chối mọi sự kiện, khách không được nhận tin dồn về giỏ cũ khi luồng chạy lại.
+ */
+export const MSS_CART_SINCE_KEY = 'mss.cart_zalo_since';
+
+/**
+ * Khách đã đổi giỏ so với lần bỏ quên này chưa: job mỗi giờ đặt `updatedAt` = mốc nhắc, đường an toàn giữ nguyên mốc bỏ giỏ, mọi giá trị
+ * khác là khách vừa đổi. So bằng, không so trước sau: khách đổi giữa lúc job đọc và lúc nhận việc cũng phải tính.
+ */
+export function cartTouchedSince(updatedAt: Date, abandonedAt: Date, remindedAt: Date | null): boolean {
+  if (!remindedAt) return false;
+  const at = updatedAt.getTime();
+  return at !== abandonedAt.getTime() && at !== remindedAt.getTime();
+}
+
 /** `status` MSS trả cho `cart.abandoned` mà lần nhắc đang chờ, đã gửi, hoặc có thể đã gửi: tính vào trần 7 ngày. */
 export const MSS_CART_LIVE_RESULTS: readonly string[] = ['queued', 'sent', 'unknown'];
 

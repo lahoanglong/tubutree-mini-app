@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { COUPON_SOURCE_MEMBER_AUTO } from './coupon-source';
+import { touchCartRow } from './cart-touch';
 import type { Prisma } from '@prisma/client';
 import {
   CART_WAITING_ENABLED_KEY,
@@ -1157,16 +1158,14 @@ export class CartService {
     });
     if (!item || item.cartId !== cartId)
       throw new NotFoundException('Không tìm thấy mục giỏ hàng.');
-    if (quantity === 0) {
-      await this.prisma.cartItem.delete({ where: { id: itemId } });
-    } else {
-      if (quantity > item.variation.stock) {
-        throw new BadRequestException(overStockText(item.variation.stock));
-      }
-      await this.prisma.cartItem.update({ where: { id: itemId }, data: { quantity } });
-      // Chỉ tăng số lượng mới tính là "đổi giỏ": xoá hay giảm món là dọn giỏ, không mở lại vòng nhắc giỏ bỏ quên (tin trong app không có trần tần suất).
-      if (quantity > item.quantity) await this.touchCart(this.prisma, cartId);
+    if (quantity > 0 && quantity > item.variation.stock) {
+      throw new BadRequestException(overStockText(item.variation.stock));
     }
+    await this.prisma.$transaction(async (tx) => {
+      if (quantity !== item.quantity) await this.touchCart(tx, cartId, quantity > item.quantity);
+      if (quantity === 0) await tx.cartItem.delete({ where: { id: itemId } });
+      else await tx.cartItem.update({ where: { id: itemId }, data: { quantity } });
+    });
     // Đổi số lượng/xoá dòng cũng có thể làm mã tự áp không còn là mã tốt nhất (hoặc không còn dùng được): móc tự tính lại, chỉ chạm mã AUTO hoặc ô mã trống.
     await this.runAfterAdd(userId, storefrontSlug);
     return this.getCart(userId, storefrontSlug);
@@ -1174,29 +1173,21 @@ export class CartService {
 
   async removeItem(userId: string, itemId: string, storefrontSlug?: string) {
     const cartId = await this.ensureCart(userId);
-    await this.prisma.cartItem.deleteMany({ where: { id: itemId, cartId } });
+    await this.prisma.$transaction(async (tx) => {
+      await this.touchCart(tx, cartId, false);
+      await tx.cartItem.deleteMany({ where: { id: itemId, cartId } });
+    });
     await this.runAfterAdd(userId, storefrontSlug);
     return this.getCart(userId, storefrontSlug);
   }
 
   /**
-   * Đẩy `carts.updatedAt` lên giờ hiện tại khi khách THÊM hay TĂNG số lượng món: `@updatedAt` chỉ chạy khi ghi chính dòng `carts`, còn việc đổi món chỉ ghi
-   * `cart_items`, nên không có lần chạm này thì "lần cuối đổi giỏ" (thẻ giỏ đang chờ, nhắc giỏ bỏ quên) đứng yên dù khách vừa thêm món. Trong transaction thì
-   * gọi TRƯỚC khi ghi dòng giỏ: cùng thứ tự khoá (giỏ rồi tới dòng) với lệnh đặt đơn (khoá giỏ rồi xoá dòng), nên không có vòng chờ nhau. Giỏ đã bị gộp tài
-   * khoản xoá giữa chừng (P2025) thì bỏ qua: không còn giỏ để đánh dấu.
+   * Gọi khi khách đổi món, TRƯỚC khi ghi dòng giỏ trong cùng transaction: cùng thứ tự khoá (giỏ rồi dòng) với đặt đơn. `adds` (thêm hay tăng
+   * số lượng) chỉ mở lại vòng nhắc khi chủ bật thẻ "giỏ đang chờ": tin trong app không có trần tần suất.
    */
-  private async touchCart(
-    db: Pick<Prisma.TransactionClient, 'cart'>,
-    cartId: string,
-  ): Promise<void> {
-    // Chỉ khi chủ bật thẻ "giỏ đang chờ": chạm giỏ làm nhắc giỏ bỏ quên có thể gửi lại sau mỗi lần khách thêm món (tin trong app không có trần tần suất),
-    // nên cờ tắt thì giữ hành vi cũ (giỏ chỉ nhắc một lần).
-    if ((await this.config.get<boolean>(CART_WAITING_ENABLED_KEY, false)) !== true) return;
-    try {
-      await db.cart.update({ where: { id: cartId }, data: { updatedAt: new Date() } });
-    } catch (err) {
-      if ((err as { code?: string }).code !== 'P2025') throw err;
-    }
+  private async touchCart(db: Pick<Prisma.TransactionClient, 'cart'>, cartId: string, adds = true): Promise<void> {
+    const reopen = adds && (await this.config.get<boolean>(CART_WAITING_ENABLED_KEY, false)) === true;
+    await touchCartRow(db, cartId, reopen);
   }
 
   /** Xoá nhiều dòng (dùng sau khi đặt đơn checkout TẬP CON — chỉ dọn món đã mua, giữ phần còn lại). */
@@ -1204,14 +1195,19 @@ export class CartService {
     userId: string,
     itemIds: string[],
     db: Prisma.TransactionClient = this.prisma,
+    opts: { clearGiftChoice?: boolean } = {},
   ): Promise<void> {
     if (itemIds.length === 0) return;
     const cart = await db.cart.findUnique({ where: { userId } });
     if (!cart) return;
     await db.cartItem.deleteMany({ where: { cartId: cart.id, id: { in: itemIds } } });
     // Đặt xong MỘT PHẦN giỏ cũng mở lại việc tự áp mã cho các lần thêm sau (OFF chỉ thuộc về lần giỏ trước).
-    if (cart.couponSource === 'OFF')
-      await db.cart.update({ where: { id: cart.id }, data: { couponSource: null } });
+    const data = {
+      ...(cart.couponSource === 'OFF' ? { couponSource: null } : {}),
+      ...(opts.clearGiftChoice && cart.giftChoice != null ? { giftChoice: null } : {}),
+    };
+    // Giữ nguyên giờ của giỏ: đẩy lên sau đơn vừa đặt thì nhắc giỏ không còn thấy khách đã mua.
+    if (Object.keys(data).length > 0) await db.cart.update({ where: { id: cart.id }, data: { ...data, updatedAt: cart.updatedAt } });
   }
 
   /**
