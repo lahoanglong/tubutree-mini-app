@@ -65,6 +65,10 @@ test('hết nháp, chỉ Mini: bỏ e2e web, race và docker', () => {
   assert.deepEqual([p.web, p.mini], [false, true]);
 });
 
+test('chỉ mảnh Mini chạy 2 luồng, web và db giữ 1', () => {
+  for (const j of makePlan({ event: 'schedule' }).e2e) assert.equal(j.args.includes('--workers=2'), j.split === 'mini', j.name);
+});
+
 test('hết nháp, cả web và Mini: đủ e2e, không race', () => {
   const p = makePlan(pr({ files: [WEB, MINI] }));
   assert.equal(p.mode, 'partial');

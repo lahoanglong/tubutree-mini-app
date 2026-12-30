@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createTestRoot as createRoot } from '@/test-utils/teardown';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CardPeek } from './product-card-peek';
 

@@ -1,5 +1,7 @@
 import { Component, useEffect, useState, useSyncExternalStore, type ComponentProps, type ErrorInfo, type ReactNode } from 'react';
+import { buyAgainDay, quickReorderShelfItems } from '@tubutree/app-core/commerce/quick-reorder';
 import { HOME_SETTLING_HEIGHTS, purchasedSkeletonHeight, readPurchasedHint } from '@tubutree/app-core/home-layout';
+import { serverNow } from '../../utils/server-clock';
 import { PURCHASED_RAIL_LIMIT, usePurchasedItems } from '../../hooks/use-purchased-items';
 import { isChunkError } from '../../utils/chunk-error';
 import { browserStorage } from '../../utils/browser-storage';
@@ -84,22 +86,26 @@ function Block({ children, fallback = null }: { children: (m: Below) => ReactNod
 // Bán chạy nhất ở lại gói đầu: khách mới không có Giờ vàng thì đó là kệ sản phẩm duy nhất, chunk hỏng/chậm không được làm nó biến mất hay bật ra dưới Danh mục.
 /**
  * Chỗ giữ của kệ Mua lại khi chunk chưa về: cùng khung chờ kệ tự vẽ lúc dữ liệu chưa về (chiều cao theo lần mở trước), nên kệ thật thế chỗ mà trang không nhảy.
- * Dữ liệu đã về mà lần trước không có kệ thì không giữ gì; chunk hỏng thì không giữ gì (Trang chủ đã hiện dải lỗi có "Thử lại"). Cùng khoá query với kệ, không thêm request.
+ * Dữ liệu đã về thì giữ theo số món kệ sẽ vẽ (cùng phép lọc với kệ), không theo lần mở trước: máy mới chưa nhớ gì mà giữ 0px thì kệ bật ra, đẩy cả trang.
+ * Chunk hỏng thì không giữ gì (Trang chủ đã hiện dải lỗi có "Thử lại"). Cùng khoá query với kệ, không thêm request.
  */
-function PurchasedRailWait({ restoring = false }: { restoring?: boolean }) {
+function PurchasedRailWait({ restoring = false, excludeVariations }: { restoring?: boolean; excludeVariations?: ReadonlySet<string> }) {
   const q = usePurchasedItems(PURCHASED_RAIL_LIMIT);
   const [hint] = useState(() => readPurchasedHint(browserStorage()));
   const { failed } = useSyncExternalStore(subscribe, getState, getState);
   if (failed) return null;
   if (restoring || q.isLoading) return <PurchasedRailSkeleton height={purchasedSkeletonHeight(hint === 'none' ? 'one' : hint)} />;
-  return hint === 'none' ? null : <PurchasedRailSkeleton height={purchasedSkeletonHeight(hint)} />;
+  if (!q.data) return hint === 'none' ? null : <PurchasedRailSkeleton height={purchasedSkeletonHeight(hint)} />;
+  const items = q.data.items.filter((p) => !excludeVariations?.has(p.variationId));
+  const count = quickReorderShelfItems(items, { now: buyAgainDay(serverNow()), restock: q.data.restockAlertsEnabled === true }).length;
+  return count === 0 ? null : <PurchasedRailSkeleton height={purchasedSkeletonHeight(count === 1 ? 'one' : 'many')} />;
 }
 
 // Kệ Mua lại nằm trong chunk này (không trong gói đầu): chỉ khách cũ đã đăng nhập mới thấy kệ, chunk đã được tải song song từ lúc mã Trang chủ chạy, còn dữ liệu của kệ
 // phải chờ phiên khôi phục rồi mới gọi API, nên kệ hầu như không bao giờ phải đợi chunk.
 type PurchasedRailProps = ComponentProps<Below['PurchasedRail']>;
 export const HomePurchasedRail = (p: PurchasedRailProps) => (
-  <Block fallback={<PurchasedRailWait restoring={p.restoring} />}>{(m) => <m.PurchasedRail {...p} />}</Block>
+  <Block fallback={<PurchasedRailWait restoring={p.restoring} excludeVariations={p.excludeVariations} />}>{(m) => <m.PurchasedRail {...p} />}</Block>
 );
 /** Dải "Đã xem gần đây" dưới kệ Mua lại. Chunk chưa về thì không giữ chỗ: dải chỉ có khi máy có lịch sử xem và nằm trong khối chỉ khách cũ thấy. */
 export const HomeRecentlyViewedRail = () => <Block>{(m) => <m.RecentlyViewedRail />}</Block>;

@@ -43,16 +43,26 @@ jobs:
 
     # 4. Cài đặt trình duyệt Playwright
     # Chỉ chromium (web) và webkit (project Zalo Mini App dùng iPhone 12); tải cả firefox từng mất 24 phút.
-    - uses: actions/cache@v4
+    # Chỉ main lưu bộ đệm (lượt đêm, chạy tay trên main, push main chưa có dấu xanh): bộ đệm của PR và nhánh đẩy bộ đệm main ra khỏi hạn mức 10 GB.
+    # Khoá trình duyệt theo phiên bản Playwright, không theo lockfile: đổi gói khác thì PR khỏi tải lại 350 MB. Thêm trình duyệt thì sửa cả khoá.
+    - id: pw
+      run: |
+        ver=$(pnpm --filter @tubutree/e2e exec playwright --version | awk '{print $2}')
+        [ -n "$ver" ]
+        echo "ver=$ver" >> "$GITHUB_OUTPUT"
+    - id: trinh_duyet
+      uses: actions/cache/restore@v4
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        key: playwright-${{ runner.os }}-${{ steps.pw.outputs.ver }}-chromium-webkit
+        restore-keys: playwright-${{ runner.os }}-
     # `--with-deps` còn tải khoảng 140 MB gói hệ thống từ máy chủ Ubuntu; lúc máy chủ đó chậm, bước này từng mất 2650 giây.
-    # Nhớ tệp .deb thì apt chỉ tải gói còn thiếu. Gói đã nằm sẵn chỉ được apt so kích thước, không so mã băm; cache của PR không lọt sang main.
+    # Nhớ tệp .deb thì apt chỉ tải gói còn thiếu. Gói đã nằm sẵn chỉ được apt so kích thước, không so mã băm.
     # Khoá đổi theo tuần để lấy kịp bản Ubuntu mới.
     - id: tuan
       run: echo "tuan=$(date +%G%V)" >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@v4
+    - id: goi_he_thong
+      uses: actions/cache/restore@v4
       with:
         path: ~/apt-cache
         key: apt-playwright-${{ runner.os }}-${{ steps.tuan.outputs.tuan }}
@@ -61,12 +71,49 @@ jobs:
       run: |
         mkdir -p "$HOME/apt-cache/partial"
         echo "Dir::Cache::archives \"$HOME/apt-cache\";" | sudo tee /etc/apt/apt.conf.d/99ci-cache
+    # Lần đầu hạn ngắn: cài có bộ đệm mất dưới 60 giây. Từng có lượt mirror Azure chỉ cho 53 kB/s nên lần sau bỏ mirror đó.
+    # `timeout` không giết được apt-get của root do Playwright gọi qua sudo: phải tự dọn, không thì lần sau kẹt khoá.
     - name: Install Playwright Browsers
-      run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+      timeout-minutes: 20
+      run: |
+        mirrors=${APT_MIRRORS:-/etc/apt/apt-mirrors.txt}
+        for lan in 1 2 3; do
+          if [ $lan = 1 ]; then han=150; else han=240; fi
+          if timeout --kill-after=30 $han pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit; then exit 0; fi
+          echo "::warning::Cài trình duyệt lần $lan hỏng hoặc quá $han giây"
+          if [ $lan = 3 ]; then break; fi
+          sudo pkill -9 -f '[p]laywright.*install' || true
+          for i in $(seq 1 30); do pgrep -x dpkg >/dev/null || break; sleep 2; done
+          sudo pkill -TERM -x apt-get || true
+          for i in $(seq 1 10); do pgrep -x apt-get >/dev/null || break; sleep 2; done
+          sudo pkill -9 -x apt-get || true
+          if [ -f "$mirrors" ]; then
+            cat "$mirrors"
+            if grep -q 'azure\.archive' "$mirrors" && grep -v 'azure\.archive' "$mirrors" | grep -q http; then
+              sudo sed -i '/azure\.archive\.ubuntu\.com/d' "$mirrors"
+            fi
+          fi
+          sudo timeout 60 dpkg --configure -a || true
+          sudo timeout 60 apt-get -y -f install || true
+        done
+        exit 1
     - name: Dọn khoá apt trước khi lưu cache
       run: |
         sudo apt-get autoclean
         sudo rm -rf "$HOME/apt-cache/lock" "$HOME/apt-cache/partial"
+    # Lưu ngay sau khi cài để mảnh đỏ không làm mất bộ đệm.
+    - name: Lưu trình duyệt
+      if: github.ref == 'refs/heads/main' && steps.trinh_duyet.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.trinh_duyet.outputs.cache-primary-key }}
+    - name: Lưu gói hệ thống
+      if: github.ref == 'refs/heads/main' && steps.goi_he_thong.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/apt-cache
+        key: ${{ steps.goi_he_thong.outputs.cache-primary-key }}
 
     # 5. Khởi chạy Database (Postgres :5434) + Redis (:6381) qua Docker Compose.
     #    --wait: chờ container đạt trạng thái healthy (postgres có healthcheck pg_isready
@@ -186,7 +233,7 @@ jobs:
 
     # Mọi mảnh dựng cùng một bản web nên một mảnh lưu là đủ.
     - name: Lưu bản dịch web
-      if: startsWith(matrix.name, 'web 1/') && steps.web_cache.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/main' && startsWith(matrix.name, 'web 1/') && steps.web_cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
         path: |

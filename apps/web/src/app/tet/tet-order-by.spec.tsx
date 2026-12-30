@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createTestRoot as createRoot } from '@/test-utils/teardown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TetOrderBy } from './tet-order-by';
 

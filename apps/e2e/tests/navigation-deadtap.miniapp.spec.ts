@@ -110,6 +110,15 @@ for (const width of WIDTHS) {
       test(`lớp 1: Trang chủ → Vườn Xanh (lối tắt) → chạm "${label}": lùi về mục đầu, tab gốc nằm ở đáy ngăn xếp`, async ({ page, api }) => {
         await prepare(page, api, ['/', '/game', '/offers']);
         await recordHistory(page);
+        // Đẩy hẹn giờ dự phòng 600 ms của `resetToRootTab` ra quá hạn ca: tab đích hiện được tức là đi theo popstate, không phải đo giờ trên máy CI bận.
+        await page.addInitScript(() => {
+          const native = window.setTimeout.bind(window);
+          window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+            if (ms !== 600) return native(fn, ms, ...args);
+            (window as unknown as { __stretched: boolean }).__stretched = true;
+            return native(fn, 60_000, ...args);
+          }) as typeof window.setTimeout;
+        });
         await page.goto('/');
         const nav = page.getByRole('navigation', { name: NAV });
         await expect(nav).toBeVisible({ timeout: 15_000 });
@@ -122,6 +131,7 @@ for (const width of WIDTHS) {
         await settle(page);
         const length = await historyLength(page);
         const mark = (await navLog(page)).length;
+        await page.evaluate(() => void ((window as unknown as { __stretched: boolean }).__stretched = false));
 
         await nav.getByRole('button', { name: new RegExp(`^${label}`) }).click();
         await expect.poll(() => appPath(page), { message: `chạm tab ${label}` }).toBe(path);
@@ -138,8 +148,7 @@ for (const width of WIDTHS) {
           expect(replaces).toHaveLength(1);
           const replace = replaces[0]!;
           expect(replace.t, 'thay mục SAU khi đã lùi về mục đầu').toBeGreaterThan(pop!.t);
-          // Hẹn giờ dự phòng là 600 ms sau lượt lùi; thay trước mốc đó (có dư cho máy CI chậm) nghĩa là đi theo popstate thật của trình duyệt.
-          expect(replace.t - pop!.t, 'thay theo popstate, không chờ hẹn giờ dự phòng').toBeLessThan(550);
+          expect(await page.evaluate(() => (window as unknown as { __stretched?: boolean }).__stretched), 'hẹn giờ dự phòng đã bị đẩy xa (đổi số 600 thì sửa cả đây)').toBe(true);
         }
       });
     }
