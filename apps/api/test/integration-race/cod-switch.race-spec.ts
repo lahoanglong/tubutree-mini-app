@@ -548,7 +548,7 @@ describe('COD switch vs payment webhook / expiry cron (real Postgres)', () => {
     it('đơn đã giao: bỏ quà 0đ, món hết hàng và ngừng bán; kẹp số lượng theo tồn', async () => {
       const { order, key, ok } = await closedGuestOrder();
       const res = await guest.reorderLines(order.code, key);
-      expect(res.lines).toEqual([{ variationId: ok.id, slug: ok.slug, quantity: 2, maxQty: 2, productName: 'Còn hàng', variationName: 'Mặc định' }]);
+      expect(res.lines).toEqual([{ variationId: ok.id, slug: ok.slug, quantity: 2, maxQty: 2, reducedFrom: 3, productName: 'Còn hàng', variationName: 'Mặc định' }]);
       expect(res.skipped).toHaveLength(2);
       expect(res.skipped).toEqual(
         expect.arrayContaining([

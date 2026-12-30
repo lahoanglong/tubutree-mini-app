@@ -385,12 +385,12 @@ describe('/thanh-toan — 375px theo số đo Mini (K2)', () => {
     expect(note.className).toMatch(/\bmd:h-auto\b/);
   });
 
-  it('thẻ địa chỉ: dòng tên và dòng địa chỉ cắt một dòng; trong tấm chọn huy hiệu Mặc định không xuống dòng; có móc đo', async () => {
+  it('thẻ địa chỉ: dòng tên và dòng địa chỉ xuống dòng đủ chữ; trong tấm chọn huy hiệu Mặc định không xuống dòng; có móc đo', async () => {
     const c = await mount();
     const card = c.querySelector<HTMLElement>('[data-ds="checkout-address-card"]')!;
     expect(card).not.toBeNull();
     const name = Array.from(card.querySelectorAll('span')).find((s) => s.textContent === 'An · 091****678')!;
-    expect(name.className).toMatch(/\btruncate\b/);
+    expect(name.className).toMatch(/\bbreak-words\b/);
     expect(card.getAttribute('aria-haspopup')).toBe('dialog');
     click(card);
     await flush(2);

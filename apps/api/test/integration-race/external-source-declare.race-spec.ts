@@ -23,6 +23,8 @@ describe('Nguồn đơn chưa khai (real Postgres)', () => {
   const eventIds: string[] = [];
   const notify = jest.fn(async (..._args: unknown[]) => undefined);
   let adminId = '';
+  // Tin quản trị chỉ tới 20 admin đầu: admin do spec khác để lại phải tạm khoá thì admin của ca này mới chắc chắn được báo.
+  let otherAdminIds: string[] = [];
 
   const config = () => new SystemConfigService(prisma);
   const service = () => new ExternalChatService(prisma, config(), { notify, notifySafe: notify } as never);
@@ -42,6 +44,9 @@ describe('Nguồn đơn chưa khai (real Postgres)', () => {
     const admin = await createUser(prisma, { role: 'ADMIN', phone: phone() });
     adminId = admin.id;
     userIds.push(adminId);
+    const others = await prisma.user.findMany({ where: { role: 'ADMIN', isBlocked: false, id: { not: adminId } }, select: { id: true } });
+    otherAdminIds = others.map((u) => u.id);
+    await prisma.user.updateMany({ where: { id: { in: otherAdminIds } }, data: { isBlocked: true } });
   });
 
   beforeEach(async () => {
@@ -61,6 +66,7 @@ describe('Nguồn đơn chưa khai (real Postgres)', () => {
   });
 
   afterAll(async () => {
+    await prisma.user.updateMany({ where: { id: { in: otherAdminIds } }, data: { isBlocked: false } });
     const orders = await prisma.externalOrder.findMany({ where: { pancakeOrderId: { in: pids } }, select: { id: true } });
     const claims = await prisma.externalPointsClaim.findMany({ where: { externalOrderId: { in: orders.map((o) => o.id) } }, select: { id: true } });
     await prisma.externalClaimEvent.deleteMany({ where: { claimId: { in: claims.map((c) => c.id) } } });
