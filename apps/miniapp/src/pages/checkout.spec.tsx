@@ -865,6 +865,15 @@ describe('CheckoutPage — tóm tắt tạm khi chưa có địa chỉ: các dò
     expect(mocks.voucherProps[mocks.voucherProps.length - 1]!.previewParams).toEqual({ storefrontSlug: undefined, itemIds: ['ci1'] });
   });
 
+  it('lựa chọn cũ là "cả giỏ" mà sau đó khách bỏ chọn một món rồi quay tới: món đó không bị tính', async () => {
+    localStorage.setItem('tubu_cart_unpicked', JSON.stringify({ ci2: 99 }));
+    mocks.locState = { itemIds: null };
+    mocks.getCart.mockResolvedValue(TWO);
+    renderPage();
+    await screen.findByText('Nhập địa chỉ để tính phí');
+    expect(mocks.voucherProps[mocks.voucherProps.length - 1]!.previewParams).toEqual({ storefrontSlug: undefined, itemIds: ['ci1'] });
+  });
+
   it('lựa chọn nhớ lại bằng đúng mọi dòng của giỏ: vẫn là cả giỏ, trừ combo', async () => {
     mocks.locState = { itemIds: ['ci1', 'ci2'] };
     mocks.getCart.mockResolvedValue(TWO);

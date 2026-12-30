@@ -124,6 +124,9 @@ function renderPage() {
   );
 }
 
+// Giỏ nhớ món đã bỏ chọn trên máy: ca trước không được dính sang ca sau.
+beforeEach(() => localStorage.clear());
+
 describe('CartPage — SP đã ngừng bán (C-007)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

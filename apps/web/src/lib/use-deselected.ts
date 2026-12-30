@@ -27,7 +27,8 @@ export function useDeselected(items: readonly { id: string; quantity: number }[]
   /** Khách đổi số lượng ngay tại giỏ: dòng đang bỏ chọn vẫn bỏ. */
   const keepUnpicked = (id: string, quantity: number) => {
     const line = items.find((it) => it.id === id);
-    if (line && isUnpicked(map, id, line.quantity)) markUnpicked(id, quantity);
+    // Máy chủ chưa nhận (hay từ chối) số mới thì giỏ còn số cũ: ghi số lớn hơn để món không tự chọn lại rồi bị tính tiền.
+    if (line && isUnpicked(map, id, line.quantity)) markUnpicked(id, Math.max(line.quantity, quantity));
   };
   return { deselected, setDeselected, setAside, keepUnpicked };
 }

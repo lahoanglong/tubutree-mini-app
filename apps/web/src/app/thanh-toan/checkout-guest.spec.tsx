@@ -44,8 +44,8 @@ vi.mock('@/lib/guest-cart/use-guest-cart', () => ({
 vi.mock('@/lib/guest-cart/products', () => ({ useGuestCartProducts: () => new Map() }));
 vi.mock('@/lib/use-flash-sales', () => ({ useRunningFlash: () => ({ flash: m.flash ? [{}] : [], now: 0 }) }));
 vi.mock('@/lib/guest-cart/view', () => ({
-  guestCartView: (_l: unknown, _p: unknown, flash: unknown[]) => ({
-    rows: [
+  guestCartView: (lines: unknown[], _p: unknown, flash: unknown[]) => ({
+    rows: lines.length === 0 ? [] : [
       {
         variationId: 'v1', slug: 'dau-goi', quantity: 2, state: 'ok', productName: 'Dầu gội', variationName: 'Chai 500ml', thumbnail: null,
         unitPrice: flash.length > 0 ? 99_000 : 120_000, compareAt: null, isFlash: flash.length > 0, total: flash.length > 0 ? 198_000 : 240_000, stock: 9, maxQty: 9, tubu: true, blockedText: null,

@@ -455,7 +455,7 @@ describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
   it('dưới 199k: dòng quà 0đ, câu mua thêm, ba gợi ý một chạm', async () => {
     const root = await show({ cart: true, subtotal: 150_000 });
     const card = root.querySelector('.tubu-gift-card')!;
-    expect(card.textContent).toMatch(/^Quà vòng quayLy tre Pineboo.*0.*đ.*x1Bỏ quà$/);
+    expect(card.textContent).toMatch(/^Quà vòng quayLy tre Pineboo.*0.*đ.*x1Bỏ quàQuà giao cùng đơn hàng$/);
     expect(root.querySelector('[role=status]')?.textContent).toBe('Mua thêm 49.000đ để được miễn phí giao');
     const add = [...root.querySelectorAll('button')].filter((b) => b.textContent === 'Thêm');
     expect(add).toHaveLength(3);

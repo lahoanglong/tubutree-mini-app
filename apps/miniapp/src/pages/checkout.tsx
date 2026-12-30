@@ -298,14 +298,15 @@ export default function CheckoutPage() {
   const [unpicked] = useState(() => readUnpicked());
   const remembered: RememberedSelection | undefined =
     navSelection !== undefined ? navSelection : recallCheckoutSelection();
-  const rawSelection = remembered === undefined ? pickedIds(cart.data?.items ?? [], unpicked) : remembered;
+  // `null` (cả giỏ) cũng lọc: khách có thể quay ra bỏ chọn rồi quay tới.
+  const rawSelection = remembered == null ? (pickedIds(cart.data?.items ?? [], unpicked) ?? remembered) : remembered;
   useEffect(() => {
     if (navSelection !== undefined) rememberCheckoutSelection(navSelection);
   }, [navSelection]);
 
   // Dòng đã nhớ có thể không còn trong giỏ → đối chiếu với giỏ thật trước khi quote.
   // Còn món bỏ chọn trong bộ nhớ thì phải thấy giỏ rồi mới biết tính dòng nào.
-  const cartReady = cart.isSuccess || (rawSelection == null && (remembered === null || Object.keys(unpicked).length === 0));
+  const cartReady = cart.isSuccess || (rawSelection == null && Object.keys(unpicked).length === 0);
   // Chỉ đối chiếu khi giỏ đã về: trước đó danh sách dòng còn rỗng nên lựa chọn nào cũng thành "chết". Lựa chọn chết là mảng rỗng,
   // không bao giờ rơi về cả giỏ (xem màn báo bên dưới).
   // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
