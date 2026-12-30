@@ -4,7 +4,7 @@ import { test, expect, publicConfig, type MockApi } from './support/mock-api';
 
 /**
  * Ô "Nhớ thông tin trên máy này" ở thanh toán không đăng nhập: mặc định không chọn; đặt xong có chọn thì lần sau điền sẵn, bấm xoá thì máy không còn
- * giữ gì. Mọi lời gọi từ trình duyệt đi qua mock. Trang theo dõi `/don` đọc cờ ở máy chủ nên ca này chỉ chờ đường dẫn đổi rồi mở lại thanh toán.
+ * giữ gì. Mọi lời gọi từ trình duyệt đi qua mock. Ca này chỉ chờ đường dẫn đổi sang trang theo dõi `/don` rồi mở lại thanh toán, không đọc đơn ở đó.
  * Có REMEMBER_SHOTS_DIR thì chụp ảnh từng khổ.
  */
 
@@ -33,6 +33,7 @@ function mock(api: MockApi): void {
     items: [{ id: 'v-rem', variationId: 'v-rem', productName: PRODUCT.name, variationName: 'Chai 500ml', slug: 'gcr-a', thumbnail: null, unitPrice: 89_000, quantity: 2, total: 178_000 }],
   });
   api.post('/checkout/guest/orders', { code: 'TUBU2026122500042', status: 'CONFIRMED', paymentMethod: 'COD', total: 197_000, codes: ['TUBU2026122500042'], keyAccepted: true });
+  api.allowUnmocked('GET /checkout/guest/orders/:code');
 }
 
 async function open(page: Page): Promise<void> {

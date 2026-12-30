@@ -62,6 +62,7 @@ const DARK_OK: Record<string, string> = {
   'components/reorder/subscription-suggestion.tsx': 'toast nổi 1 dòng ở đáy, không phải mảng nền của trang',
   'components/review-media-lightbox.tsx': 'khung phát video trong lightbox, không phải mảng nền của trang',
   'components/recycle/recycle-scan.tsx': 'khung camera quét mã: nền tối là khung hình camera, không phải mảng nền của trang',
+  'components/route-notice.tsx': 'toast báo lý do nổi ở đáy, tự tắt, không phải mảng nền của trang',
 };
 const OVERLAY_OK: Record<string, string> = {
   'components/product-gallery.tsx': 'chip đếm ảnh nhỏ góc dưới ảnh, chữ trắng trên nền 70% để đọc được',
