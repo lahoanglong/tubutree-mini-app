@@ -466,7 +466,7 @@ export function CtvOrderSheet({ onClose }: { onClose: () => void }) {
         </div>
       )}
       {transferDropped && transferPaused && !codBlocked && (
-        <div role="status" style={{ marginTop: 6 }}>
+        <div role="status" style={{ marginTop: 'var(--space-stack-xs)' }}>
           <Text variant="caption" tone="secondary" as="div">
             Tubu đang tạm dừng nhận chuyển khoản. Đơn đổi sang thu tiền khi nhận.
           </Text>
