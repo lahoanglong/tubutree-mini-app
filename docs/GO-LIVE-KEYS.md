@@ -187,6 +187,8 @@ Key không nằm trong git. Cách đặt cho MỌI key:
 
 > Đặt nhiều key trong một lần sửa `.env`, tạo lại container **một lần**.
 
+Kho video ngắn (Cloudflare R2): làm theo [runbooks/mo-kho-video.md](runbooks/mo-kho-video.md).
+
 ---
 
 ## 5) CSKH Quick-reply/Auto-reply (webhook tin nhắn Zalo OA)
