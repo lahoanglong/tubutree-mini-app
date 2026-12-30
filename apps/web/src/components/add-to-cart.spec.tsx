@@ -222,7 +222,7 @@ describe('AddToCart — ô số lượng như Mini App', () => {
     for (const b of [minus, plus]) expect(b.className).toContain('border');
     expect(minus.parentElement).toBe(plus.parentElement);
     expect(minus.parentElement!.className).not.toContain('border');
-    expect(minus.parentElement!.parentElement!.className).toContain('max-md:justify-between');
+    expect(minus.closest('[data-section="pdp-quantity"]')!.className).toContain('max-md:justify-between');
     click(minus);
     expect(container.querySelector('[aria-live="polite"]')!.textContent).toBe('1');
     click(plus);
