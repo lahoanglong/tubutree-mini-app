@@ -1,9 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { ExternalPhotoClaimService } from './external-photo-claim.service';
-import { linkScanClaimsByPhone, linkWaitingScanClaims, lapseExpiredScanClaims } from './external-scan-link';
+import { closeUnmatchedExternalEvents, reclassifyDeclaredSources, reportNewSources } from './external-source.sweep';
+import { linkScanClaimsByPhone,linkWaitingScanClaims, lapseExpiredScanClaims } from './external-scan-link';
 import { backfillChatClaims, lapseExpiredChatClaims, linkClaimsByPhone, linkWaitingClaims, type LinkableUser, type LinkResult } from './external-chat.claim';
 
 /**
@@ -31,10 +33,14 @@ export class ExternalChatService {
     return linkClaimsByPhone(this.prisma, deps, user);
   }
 
-  /** Mỗi 30 phút: liên kết bù, tạo claim bù cho đơn nạp lúc cờ tắt, rồi cho claim quá hạn giữ hết hiệu lực. */
+  /** Mỗi 30 phút: xử lý nguồn chưa khai, liên kết bù, tạo claim bù cho đơn chưa có, rồi cho claim quá hạn giữ hết hiệu lực. */
   async sweep(now: Date = new Date()): Promise<{ linked: number; created: number; lapsed: number }> {
     const deps = { config: this.config, notifier: this.notifications };
     const result = { linked: 0, created: 0, lapsed: 0 };
+    // Trước backfill để đơn vừa xếp lại có claim ngay lượt này; mỗi việc hỏng riêng, không chặn việc sau.
+    await this.step('Xếp lại đơn theo nguồn mới khai', () => reclassifyDeclaredSources(this.prisma, this.config, now));
+    await this.step('Báo nguồn đơn chưa khai', () => reportNewSources(this.prisma, this.config, this.notifications, this.logger, now));
+    await this.step('Đóng webhook không khớp đơn Tubu', () => closeUnmatchedExternalEvents(this.prisma, now));
     try {
       result.created = await backfillChatClaims(this.prisma, deps, now);
       result.linked = await linkWaitingClaims(this.prisma, deps, now);
@@ -46,5 +52,13 @@ export class ExternalChatService {
       this.logger.error(`Quét điểm đơn chat lỗi: ${err instanceof Error ? err.message : err}`);
     }
     return result;
+  }
+
+  private async step(name: string, run: () => Promise<unknown>): Promise<void> {
+    try {
+      await run();
+    } catch (err) {
+      this.logger.error(`${name} lỗi: ${safeErrorText(err)}`);
+    }
   }
 }

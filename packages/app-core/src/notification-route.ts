@@ -178,6 +178,9 @@ export function notificationAction(
     const code = d.order_code;
     return web ? { kind: 'direct', label: 'Mở đơn', to: code ? `/admin?tab=orders&q=${enc(code)}` : '/admin?tab=orders' } : null;
   }
+  if (templateCode === 'OPS_HEALTH_ALERT' && d.screen === 'external-sources') {
+    return web ? { kind: 'direct', label: 'Mở bảng Nguồn đã thấy', to: '/admin?tab=externalOrders&xem=nguon' } : null;
+  }
   if (templateCode.startsWith('OPS_') || ADMIN_ONLY_CODES.has(templateCode)) return null;
   if (isMerchantNotice(templateCode)) return web ? merchantAction(templateCode) : null;
 

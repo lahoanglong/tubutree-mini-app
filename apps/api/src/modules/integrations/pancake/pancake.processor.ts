@@ -280,6 +280,8 @@ export class PancakeProcessor extends WorkerHost {
       const match = await this.resolveOrder(data);
       if (match.foreign) {
         await this.flagForeignPancakeOrder(match.foreign, match.pancakeId);
+        // Đơn bù mang mã Tubu: bản lưu lúc chưa có mã không được thành đơn chat khi khai nguồn.
+        if (match.pancakeId) await this.dropUnknownExternal(match.pancakeId);
         return 'PROCESSED';
       }
       if (!match.order) {
@@ -434,7 +436,7 @@ export class PancakeProcessor extends WorkerHost {
 
   private async dropUnknownExternal(pancakeOrderId: string): Promise<void> {
     try {
-      await this.prisma.externalOrder.deleteMany({ where: { pancakeOrderId, source: 'UNKNOWN', claim: { is: null } } });
+      await this.prisma.externalOrder.deleteMany({ where: { pancakeOrderId, source: { in: ['UNKNOWN', 'CHAT'] }, claim: { is: null } } });
     } catch (err) {
       this.logger.warn(`Không dọn được dòng đơn ngoài UNKNOWN của đơn Pancake #${pancakeOrderId}: ${safeErrorText(err)}`);
     }

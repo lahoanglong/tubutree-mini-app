@@ -190,12 +190,12 @@ describe('PancakeProcessor — nạp đơn ngoài app', () => {
     expect(chat.finalStatus()).toMatchObject({ status: 'PROCESSED' });
   });
 
-  it('lần thử lại ghép được đơn Tubu: dọn dòng UNKNOWN cùng pancakeOrderId, không đụng dòng sàn/chat', async () => {
+  it('lần thử lại ghép được đơn Tubu: dọn dòng UNKNOWN hay CHAT chưa có claim cùng pancakeOrderId, không đụng dòng sàn', async () => {
     const matched = { id: 'o1', code: 'TUBU1', status: 'CONFIRMED', fulfiller: 'TUBU', pancakeOrderId: '910001', total: 340_000, shippingFee: 0 };
     const t = setup(fixture('synthetic-shopee.json'), { matched });
     t.proc['onOrderEvent' as never] = jest.fn().mockResolvedValue(undefined) as never;
     await t.run();
-    expect(t.externalOrder.deleteMany).toHaveBeenCalledWith({ where: { pancakeOrderId: '910001', source: 'UNKNOWN', claim: { is: null } } });
+    expect(t.externalOrder.deleteMany).toHaveBeenCalledWith({ where: { pancakeOrderId: '910001', source: { in: ['UNKNOWN', 'CHAT'] }, claim: { is: null } } });
     expect(t.finalStatus()).toMatchObject({ status: 'PROCESSED' });
   });
 
@@ -225,6 +225,7 @@ describe('PancakeProcessor — nạp đơn ngoài app', () => {
     await t.run();
     expect(t.finalStatus()).toMatchObject({ status: 'PROCESSED' });
     expect(t.externalOrder.createMany).not.toHaveBeenCalled();
+    expect(t.externalOrder.deleteMany).toHaveBeenCalledWith({ where: { pancakeOrderId: '910001', source: { in: ['UNKNOWN', 'CHAT'] }, claim: { is: null } } });
   });
 
   it('đơn gian hàng đối tác tự giao (khớp đơn Tubu): bỏ qua như cũ, không lưu', async () => {

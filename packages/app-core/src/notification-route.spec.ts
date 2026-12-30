@@ -293,6 +293,12 @@ describe('E-90: cảnh báo cầu nối Zalo', () => {
     expect(notificationTitle('OPS_ORDER_CANCELLED_BY_CUSTOMER')).toBe('Khách huỷ đơn');
   });
 
+  it('tin nguồn đơn chưa khai: web mở thẳng bảng Nguồn đã thấy; screen lạ và Mini không có nút', () => {
+    expect(notificationAction('OPS_HEALTH_ALERT', { screen: 'external-sources' }, web)).toEqual({ kind: 'direct', label: 'Mở bảng Nguồn đã thấy', to: '/admin?tab=externalOrders&xem=nguon' });
+    expect(notificationAction('OPS_HEALTH_ALERT', { screen: 'external-sources' }, mini)).toBeNull();
+    expect(notificationAction('OPS_HEALTH_ALERT', { screen: '/wallet' }, web)).toBeNull();
+  });
+
   it('OPS_* khác vẫn không có nút, kể cả khi mang order_code hoặc route', () => {
     expect(notificationAction('OPS_GOMDON_ALERT', { order_code: 'T1', route: '/admin' }, web)).toBeNull();
     expect(notificationAction('OPS_HEALTH_ALERT', {}, mini)).toBeNull();

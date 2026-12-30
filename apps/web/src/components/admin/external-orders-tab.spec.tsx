@@ -96,6 +96,24 @@ describe('ExternalOrdersTab (Đơn ngoài app)', () => {
     expect(container.textContent).not.toContain('0912345678');
   });
 
+  it('mở từ tin báo (?xem=nguon): cuộn tới bảng Nguồn đã thấy khi bảng có dữ liệu; mở thường thì không cuộn', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute('aria-label'));
+    };
+    stub();
+    mount(<ExternalOrdersTab isAdmin />);
+    await flush();
+    expect(scrolled).not.toHaveBeenCalled();
+
+    window.history.replaceState(null, '', '/admin?tab=externalOrders&xem=nguon');
+    mount(<ExternalOrdersTab isAdmin />);
+    await flush();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled).toHaveBeenCalledWith('Nguồn đã thấy');
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('bảng Nguồn đã thấy: khoá, số đơn và loại đang xếp; nguồn chưa biết nổi bật', async () => {
     stub();
     const { container } = mount(<ExternalOrdersTab isAdmin={false} />);
