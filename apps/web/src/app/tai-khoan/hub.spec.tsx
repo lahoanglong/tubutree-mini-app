@@ -140,8 +140,7 @@ describe('hub /tai-khoan — thẻ danh tính và mã giới thiệu', () => {
     expect(head.textContent).toContain('Nguyễn An');
     expect(head.textContent).toContain('Hạt Giống');
     expect(head.closest('a')).toBeNull();
-    expect(head.querySelector('a')).toBeNull();
-    expect(link(c, '/tai-khoan/ho-so')).toBeNull();
+    expect(Array.from(head.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/tai-khoan/ho-so']);
     expect(c.textContent).not.toContain('Sửa hồ sơ');
     expect(c.querySelector('[data-testid="profile-chat-dot"]')).toBeNull();
   });
@@ -716,7 +715,7 @@ describe('hub /tai-khoan — hàng đơn, avatar chữ cái đầu (R-33, R-110)
     mocks.routes['/me/support-chat/summary'] = () => ({ unreadCount: 2 });
     const c = await mount();
     expect(c.querySelector('[data-testid="profile-chat-dot"]')).toBeNull();
-    expect(c.querySelector('[data-surface="inverse"] a')).toBeNull();
+    expect(Array.from(c.querySelectorAll('[data-surface="inverse"] a')).map((a) => a.getAttribute('href'))).toEqual(['/tai-khoan/ho-so']);
     const chats = c.querySelectorAll<HTMLAnchorElement>('a[href="/ho-tro/chat"]');
     expect(chats).toHaveLength(1);
     expect(panelOf(c, accordion(c, 'Hỗ trợ')!).contains(chats[0]!)).toBe(true);

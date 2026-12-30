@@ -28,6 +28,7 @@ import { ui } from '@/lib/guest-ui';
 import { MAX_IMAGE_BYTES, isUsableImageFile, readAndCompressImage } from '@/lib/image-compress';
 import { formatPhoneDisplay } from '@/lib/phone-display';
 import { canLinkPhone } from '@/lib/phone-link';
+import { usePressLock } from '@/lib/use-press-lock';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { loadErrorText } from '@/lib/error-text';
@@ -55,7 +56,8 @@ const FIELD_MINI = 'max-md:min-h-[50px]';
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 export default function EditProfilePage() {
-  const { user, updateProfile } = useAuth();
+  const { user, updateProfile, logout } = useAuth();
+  const logoutLock = usePressLock(() => logout());
   const phase = useAuthPhase();
   const qc = useQueryClient();
   const meQ = useQuery({ ...meQuery(coreHttp), enabled: phase === 'authenticated' });
@@ -294,6 +296,7 @@ export default function EditProfilePage() {
   const phoneLinkOpen = canLinkPhone(me, cfg.phoneLinkEnabled);
 
   return shell(
+    <>
     <form
       noValidate
       className="mt-4 flex max-w-xl flex-col gap-4 max-md:max-w-none max-md:gap-5"
@@ -487,6 +490,17 @@ export default function EditProfilePage() {
       )}
 
       <AvatarCropSheet open={cropSrc !== null} imageSrc={cropSrc} onClose={() => setCropSrc(null)} onConfirm={(url) => void handleConfirmCrop(url)} />
-    </form>,
+    </form>
+    {/* Ngoài form để không bao giờ gửi hồ sơ. Bận bằng aria chứ không `disabled`: nút đang giữ focus mà `disabled` thì focus rơi về body. */}
+    <button
+      type="button"
+      onClick={logoutLock.press}
+      aria-busy={logoutLock.busy || undefined}
+      aria-disabled={logoutLock.busy || undefined}
+      className={`${ui.btnSecondary} mt-4 w-full md:max-w-xl`}
+    >
+      Đăng xuất
+    </button>
+    </>,
   );
 }

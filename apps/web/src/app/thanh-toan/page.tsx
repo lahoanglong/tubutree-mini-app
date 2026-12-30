@@ -44,7 +44,7 @@ import { pointsOfferText } from '@tubutree/app-core/points-offer';
 import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
 import { validateInvoiceFields, type InvoiceField } from '@tubutree/app-core/commerce/checkout-form';
 import { checkoutPlaceHint, checkoutTotalText, markTransferOrderPlaced, paymentMethodCue, rememberRecentAddress } from '@tubutree/app-core/commerce/checkout-display';
-import { draftAddressId, resolveCheckoutAddressId, saveCheckoutDraft, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
+import { clearCheckoutNotes, draftAddressId, readCheckoutNote, resolveCheckoutAddressId, saveCheckoutDraft, saveCheckoutNote, takeCheckoutDraft, type CheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { CART_WAITING_KEY } from '@tubutree/app-core/cart-waiting';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -283,6 +283,15 @@ export default function CheckoutPage() {
     const restored = addrQ.data ? draftAddressId(draft, addrQ.data) : null;
     if (restored) setAddressId(restored);
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const noteOwner = useRef<string | null>(null);
+  useEffect(() => {
+    if (!userId || noteOwner.current === userId) return;
+    const saved = readCheckoutNote(tabStorage(), userId, Date.now());
+    if (saved !== null) setNote(saved);
+    else if (noteOwner.current) setNote('');
+    noteOwner.current = userId;
+  }, [userId]);
 
   useEffect(() => {
     if (!addrQ.data) return;
@@ -549,6 +558,7 @@ export default function CheckoutPage() {
         /* trình duyệt chặn: không có gì để xoá */
       }
       clearContentTouch();
+      clearCheckoutNotes(tabStorage());
       orderKeys.current.reset();
       unknownAttempt.current = null;
       setUnknownRev(null);
@@ -1167,7 +1177,10 @@ export default function CheckoutPage() {
               <span className="text-field-label text-[color:var(--color-text-secondary)] max-md:sr-only">Lời nhắn cho Tubu và người giao hàng (không bắt buộc)</span>
               <textarea
                 value={note}
-                onChange={chosen((e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value))}
+                onChange={chosen((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+                  setNote(e.target.value);
+                  saveCheckoutNote(tabStorage(), userId, e.target.value, Date.now());
+                })}
                 maxLength={ORDER_NOTE_MAX}
                 rows={2}
                 placeholder="Ví dụ: giao giờ hành chính…"

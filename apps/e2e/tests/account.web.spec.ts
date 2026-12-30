@@ -39,16 +39,17 @@ test.describe('Web khách: tài khoản', () => {
     });
   });
 
-  test('hub: thẻ danh tính không bấm được, hai số dư, hàng bốn trạng thái đơn, một thẻ dòng gọn', async ({ page, api }) => {
+  test('hub: thẻ danh tính chỉ bấm được ảnh đại diện, hai số dư, hàng bốn trạng thái đơn, một thẻ dòng gọn', async ({ page, api }) => {
     mockAccount(api, { fullName: 'Nguyễn Văn An', email: null, dob: null });
     await page.goto('/tai-khoan');
 
     await expect(page.getByRole('heading', { name: 'Cá nhân', level: 1 })).toBeVisible();
     const main = page.getByRole('main');
-    // Cột trái AccountShell (từ md) cũng có "Sửa hồ sơ" nhưng nằm ngoài main: thẻ đầu trong main chỉ hiển thị, không dẫn tới hồ sơ.
+    // Cột trái AccountShell (từ md) cũng có "Sửa hồ sơ" nhưng nằm ngoài main: trong main chỉ ảnh đại diện dẫn tới hồ sơ.
     await expect(main.getByText('Nguyễn Văn An')).toBeVisible();
     await expect(main.getByText('Hạt Giống')).toBeVisible();
-    await expect(main.locator('a[href="/tai-khoan/ho-so"]')).toHaveCount(0);
+    await expect(main.locator('a[href="/tai-khoan/ho-so"]')).toHaveCount(1);
+    await expect(main.getByRole('link', { name: 'Sửa hồ sơ' })).toHaveAttribute('href', '/tai-khoan/ho-so');
     await expect(main.getByText('Sửa hồ sơ')).toHaveCount(0);
     // Thanh đầu và chân website cũng có link "Mã giảm giá": hub chỉ còn hai ô số dư, mã giảm giá nằm ở dòng "Ưu đãi & quà".
     await expect(main.getByRole('link', { name: /Điểm Xanh/ })).toHaveAttribute('href', '/tai-khoan/diem-xanh');
@@ -222,7 +223,7 @@ test.describe('Web khách: tài khoản', () => {
     mockAccount(api, { fullName: 'Nguyễn Văn An', email: null, dob: null });
     const sentAt = new Date().toISOString();
     api.get('/me/notifications', [
-      { id: 'n1', templateCode: 'ORDER_CANCELLED', payload: { body: 'Đơn TT001 đã huỷ', data: { order_code: 'TT001' } }, status: 'SENT', sentAt },
+      { id: 'n1', templateCode: 'ORDER_PACKED', payload: { body: 'Đơn TT001 đã huỷ', data: { order_code: 'TT001' } }, status: 'SENT', sentAt },
       { id: 'n2', templateCode: 'POINTS_EARNED', payload: { body: 'Bạn nhận thêm 50 điểm Xanh' }, status: 'SENT', sentAt },
     ]);
     api.get('/me/notifications/unread-count', { count: 2 });

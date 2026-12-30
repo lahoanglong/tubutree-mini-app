@@ -300,7 +300,9 @@ function AccountContent() {
        <div className="lg:col-span-full xl:col-span-2 xl:row-start-1">
         <div data-surface="inverse" className="bg-[linear-gradient(135deg,var(--color-action-primary-bg),var(--color-action-primary-bg-pressed))] p-4 pb-7 text-[color:var(--color-text-inverse)] md:rounded-card">
           <div className="flex min-h-11 items-center gap-3">
-            <ProfileAvatar size={56} name={fullName} src={user.avatarUrl} />
+            <Link href="/tai-khoan/ho-so" aria-label="Sửa hồ sơ" className="shrink-0 rounded-full">
+              <ProfileAvatar size={56} name={fullName} src={user.avatarUrl} />
+            </Link>
             <span className="min-w-0 flex-1">
               <Heading variant="title-md" as="span" tone="inverse" style={{ display: 'block', lineHeight: 1.2 }}>
                 {fullName ?? 'Khách Tubu'}

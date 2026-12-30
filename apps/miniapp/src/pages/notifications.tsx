@@ -401,7 +401,7 @@ export default function NotificationsPage() {
     haptic('light');
     if (n.status !== 'READ') readMut.mutate(n.id);
     // Chi tiết của tin trả lời chỉ lặp lại một đoạn của câu trả lời; khách bấm vào là để đọc và nhắn tiếp.
-    const to = n.templateCode === 'SUPPORT_CHAT_REPLY' ? '/chat' : notificationDirectOrder(n.templateCode, n.payload.data);
+    const to = n.templateCode === 'SUPPORT_CHAT_REPLY' ? '/chat' : notificationDirectOrder(n.templateCode, n.payload.data, !!notificationCardView(n.payload.card));
     if (to) navigate(to);
     else setSelectedNotif(n);
   };

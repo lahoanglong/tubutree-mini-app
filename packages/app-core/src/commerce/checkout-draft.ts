@@ -57,14 +57,55 @@ export interface DraftStorageLike {
 
 const draftKey = (userId: string) => `${CHECKOUT_DRAFT_KEY}:${userId}`;
 
-function dropOtherDrafts(storage: DraftStorageLike, keep: string): void {
+function dropOtherDrafts(storage: DraftStorageLike, keep: string, prefix: string = CHECKOUT_DRAFT_KEY): void {
   if (typeof storage.key !== 'function' || typeof storage.length !== 'number') return;
   const stale: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
-    if (k && k !== keep && k.startsWith(`${CHECKOUT_DRAFT_KEY}:`)) stale.push(k);
+    if (k && k !== keep && k.startsWith(`${prefix}:`)) stale.push(k);
   }
   for (const k of stale) storage.removeItem(k);
+}
+
+/**
+ * Ghi chú đơn giữ qua lần tải lại trang Thanh toán của khách đã đăng nhập, khoá theo tài khoản (máy dùng chung). Hạn 24 giờ: đơn đã tạo mà
+ * mất phản hồi thì không có lúc nào xoá, ghi chú cũ không được tự đi vào đơn của nhiều ngày sau.
+ */
+const CHECKOUT_NOTE_KEY = 'tubu_checkout_note';
+const CHECKOUT_NOTE_TTL_MS = 24 * 3_600_000;
+const noteKey = (userId: string) => `${CHECKOUT_NOTE_KEY}:${userId}`;
+
+export function saveCheckoutNote(storage: DraftStorageLike | null, userId: string | null | undefined, note: string, nowMs: number): void {
+  if (!storage || !userId) return;
+  try {
+    dropOtherDrafts(storage, noteKey(userId), CHECKOUT_NOTE_KEY);
+    if (!note) storage.removeItem(noteKey(userId));
+    else storage.setItem(noteKey(userId), JSON.stringify({ note: note.slice(0, NOTE_MAX), at: nowMs }));
+  } catch {
+    /* bộ nhớ bị chặn hoặc đầy: tải lại thì gõ lại */
+  }
+}
+
+export function readCheckoutNote(storage: DraftStorageLike | null, userId: string | null | undefined, nowMs: number): string | null {
+  if (!storage || !userId) return null;
+  try {
+    dropOtherDrafts(storage, noteKey(userId), CHECKOUT_NOTE_KEY);
+    const v = JSON.parse(storage.getItem(noteKey(userId)) ?? 'null') as { note?: unknown; at?: unknown } | null;
+    const age = nowMs - (typeof v?.at === 'number' ? v.at : NaN);
+    return typeof v?.note === 'string' && age >= 0 && age <= CHECKOUT_NOTE_TTL_MS ? v.note.slice(0, NOTE_MAX) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Đăng xuất: xoá ghi chú đã giữ của mọi tài khoản trên tab. */
+export function clearCheckoutNotes(storage: DraftStorageLike | null): void {
+  if (!storage) return;
+  try {
+    dropOtherDrafts(storage, '', CHECKOUT_NOTE_KEY);
+  } catch {
+    /* bỏ qua */
+  }
 }
 
 export function saveCheckoutDraft(storage: DraftStorageLike | null, userId: string | null | undefined, draft: CheckoutDraft, nowMs: number): void {

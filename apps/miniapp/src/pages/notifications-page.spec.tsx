@@ -81,7 +81,7 @@ import { LOCK_REFRESH_WAIT_MS } from '../utils/settle-within';
 const SENT_AT = new Date(Date.now() - 5 * 60_000).toISOString();
 const ORDER_UNREAD = {
   id: 'n1',
-  templateCode: 'ORDER_CANCELLED',
+  templateCode: 'ORDER_PACKED',
   payload: { body: 'Đơn TT001 đã được xác nhận', data: { order_code: 'TT001' } },
   status: 'SENT' as const,
   sentAt: SENT_AT,
@@ -196,7 +196,7 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     const dialog = await openRow('Đơn TT001 đã được xác nhận');
     expect(mocks.trackEvent).toHaveBeenCalledWith('notification_opened', 'miniapp', {
       notificationId: 'n1',
-      templateCode: 'ORDER_CANCELLED',
+      templateCode: 'ORDER_PACKED',
     });
     expect(mocks.markNotificationRead).toHaveBeenCalledWith('n1');
     expect(within(dialog).getByRole('heading', { level: 2, name: 'Chi tiết thông báo' })).toBeInTheDocument();

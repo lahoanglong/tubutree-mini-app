@@ -25,7 +25,7 @@ import NotificationsPage from './page';
 const SENT_AT = new Date(Date.now() - 5 * 60_000).toISOString();
 const ORDER_UNREAD = {
   id: 'n1',
-  templateCode: 'ORDER_CANCELLED',
+  templateCode: 'ORDER_PACKED',
   payload: { body: 'Đơn TT001 đã được xác nhận', data: { order_code: 'TT001' } },
   status: 'SENT',
   sentAt: SENT_AT,

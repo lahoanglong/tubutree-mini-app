@@ -87,7 +87,7 @@ test.describe('Web khách — Cá nhân: số điểm chạm hai màn đầu', (
   });
 
   for (const size of SIZES) {
-    test(`khách thường ${size.width}×${size.height}: ≤ 14 điểm chạm trong phần Cá nhân, không có dòng "Dành cho đối tác"`, async ({ page, api }) => {
+    test(`khách thường ${size.width}×${size.height}: ≤ 15 điểm chạm trong phần Cá nhân, không có dòng "Dành cho đối tác"`, async ({ page, api }) => {
       test.skip(test.info().project.name !== size.project, `chỉ đo ở project ${size.project}`);
       await page.setViewportSize({ width: size.width, height: size.height });
       mockProfile(api, 'CUSTOMER');
@@ -97,7 +97,8 @@ test.describe('Web khách — Cá nhân: số điểm chạm hai màn đầu', (
       await expect(main.getByRole('button', { name: /^Dành cho đối tác/ })).toHaveCount(0);
       const { profile, orders } = await countTouches(page);
       console.log(`PROFILE_TOUCH_WEB ${size.width}x${size.height} profile=${profile.length} ordersBlock=${orders.length} total=${profile.length + orders.length}\n${[...profile, '-- khối đơn --', ...orders].join('\n')}`);
-      expect(profile.length, profile.join('\n')).toBeLessThanOrEqual(14);
+      // 15 (CTV 16): tính cả ảnh đại diện mở hồ sơ, khách góp ý 30/12.
+      expect(profile.length, profile.join('\n')).toBeLessThanOrEqual(15);
       if (size.width < 768) expect(orders, 'khối đơn có ô tìm chỉ có từ md').toEqual([]);
     });
   }
@@ -113,7 +114,7 @@ test.describe('Web khách — Cá nhân: số điểm chạm hai màn đầu', (
     await expect(partner).toHaveAttribute('aria-expanded', 'false');
     const { profile } = await countTouches(page);
     console.log(`PROFILE_TOUCH_WEB_PARTNER 390x844 ${profile.length}\n${profile.join('\n')}`);
-    expect(profile.length, profile.join('\n')).toBeLessThanOrEqual(15);
+    expect(profile.length, profile.join('\n')).toBeLessThanOrEqual(16);
     await partner.click();
     await expect(main.getByRole('link', { name: /^Cộng tác viên/ })).toHaveAttribute('href', '/ctv');
   });

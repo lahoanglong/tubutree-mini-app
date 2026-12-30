@@ -263,6 +263,8 @@ export interface GoodsQuote {
   totalEstimate: number | null;
   blockedPaymentMethods: Record<string, string>;
   zoneHint?: ZoneHcmHint;
+  /** Loại nơi giao của từng kiện ước tính: web hứa ngày giao ngay khi mới chọn tỉnh. */
+  fulfillerKinds?: string[];
 }
 
 /** Kết quả đánh giá phần thu rác kèm đơn của một lần tính tiền (báo giá và đặt đơn dùng chung). */
@@ -1632,6 +1634,7 @@ export class CheckoutService {
       totalEstimate: estimate?.total ?? null,
       blockedPaymentMethods: estimate?.blockedPaymentMethods ?? {},
       ...(zoneHint ? { zoneHint } : {}),
+      ...(estimate ? { fulfillerKinds: estimate.fulfillerKinds } : {}),
     };
   }
 
@@ -1676,6 +1679,7 @@ export class CheckoutService {
       shippingFee: terms.reduce((s, t) => s + t.shippingFee, 0),
       total: shipments.reduce((s, x) => s + x.total, 0),
       blockedPaymentMethods,
+      fulfillerKinds: groups.map((g) => g.fulfiller.kind),
     };
   }
 

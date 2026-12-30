@@ -208,7 +208,7 @@ export default function NotificationsPage() {
     if (n.status !== 'READ') readMut.mutate(n.id);
     // Chi tiết của tin trả lời chỉ lặp lại một đoạn của câu trả lời; khách bấm vào là để đọc và nhắn tiếp.
     const chat = n.templateCode === 'SUPPORT_CHAT_REPLY' ? notificationAction(n.templateCode, n.payload.data) : null;
-    const order = notificationDirectOrder(n.templateCode, n.payload.data);
+    const order = notificationDirectOrder(n.templateCode, n.payload.data, !!notificationCardView(n.payload.card));
     const to = chat?.to ?? (order ? resolveWebRoute(order) : null);
     if (to) router.push(to);
     else setSelected(n);

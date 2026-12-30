@@ -314,9 +314,9 @@ test.describe('A11Y-24..26: thanh toán sau một lần bấm Đặt hàng hụt
     await expect(page.getByTestId('checkout-address-row')).toContainText('34 Hàng Bạc', { timeout: 20_000 });
     await expect(page.locator('textarea')).toHaveValue('Gửi bảo vệ toà B');
     await expect(page.getByRole('radio', { name: 'Thanh toán khi nhận hàng (COD)', exact: true })).toBeChecked();
-    // Đọc một lần rồi xoá: tải lại lần nữa là màn mặc định.
+    // Địa chỉ đã chọn chỉ đọc một lần; ghi chú thì giữ qua các lần tải lại cho tới khi đặt xong.
     await page.reload();
     await expect(page.getByTestId('checkout-address-row')).toContainText('12 Phố Huế', { timeout: 20_000 });
-    await expect(page.locator('textarea')).toHaveValue('');
+    await expect(page.locator('textarea')).toHaveValue('Gửi bảo vệ toà B');
   });
 });

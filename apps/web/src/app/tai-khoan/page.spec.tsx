@@ -62,6 +62,15 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('/tai-khoan — ảnh đại diện', () => {
+  it('bấm vào ảnh đại diện mở trang hồ sơ', async () => {
+    const c = await mount();
+    const link = c.querySelector<HTMLAnchorElement>('a[aria-label="Sửa hồ sơ"]');
+    expect(link?.getAttribute('href')).toBe('/tai-khoan/ho-so');
+    expect(link!.querySelector('[data-testid^="profile-avatar"]')).not.toBeNull();
+  });
+});
+
 describe('/tai-khoan — một khối đơn', () => {
   it('chỉ một tiêu đề đơn; danh sách vẽ bằng thẻ của trang Đơn hàng, có ô tìm và tab lọc ngay trong khối', async () => {
     const c = await mount();
