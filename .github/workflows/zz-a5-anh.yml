@@ -15,9 +15,9 @@ jobs:
       matrix:
         include:
           - { ten: truoc-390, ref: 2af61b66a461f77c3721bac5974b359793ab4eae, w: 390, project: Web Customer Mobile }
-          - { ten: sau-390, ref: 6b9d8f6e04cb4510c7a6ca412b5afcc9a6f30451, w: 390, project: Web Customer Mobile }
+          - { ten: sau-390, ref: 63a1bb9a8ea62935a3ab8f181b5616123b81bedf, w: 390, project: Web Customer Mobile }
           - { ten: truoc-1280, ref: 2af61b66a461f77c3721bac5974b359793ab4eae, w: 1280, project: Web Customer }
-          - { ten: sau-1280, ref: 6b9d8f6e04cb4510c7a6ca412b5afcc9a6f30451, w: 1280, project: Web Customer }
+          - { ten: sau-1280, ref: 63a1bb9a8ea62935a3ab8f181b5616123b81bedf, w: 1280, project: Web Customer }
     steps:
     - uses: actions/checkout@v4
       with:
@@ -57,7 +57,7 @@ jobs:
       run: |
         pnpm --filter @tubutree/e2e exec playwright test --project="${{ matrix.project }}" --no-deps --retries=0 \
           visual-tour.web visual-tour.zz-a5 \
-          --grep 'tham quan (/cart|/checkout|/product/:slug|/profile|/edit-profile|/notifications|/order/:code|/admin)$|a5 '
+          --grep 'tham quan /(admin$|[^ ]*(cart|checkout|product|profile|notifications|order|recycl|reward|coupon|voucher|flash|garden|gift|wheel|cashback))|a5 '
       env:
         VISUAL_DIR: ${{ github.workspace }}/anh
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
@@ -67,7 +67,7 @@ jobs:
       if: ${{ !cancelled() && matrix.w == 390 }}
       run: |
         pnpm --filter @tubutree/e2e exec playwright test --project="Zalo Mini App" --no-deps --retries=0 visual-tour.miniapp \
-          --grep 'tham quan (/cart|/checkout|/product/:slug|/notifications|/profile)$'
+          --grep 'tham quan /[^ ]*(cart|checkout|product|profile|notifications|recycl|reward|coupon|voucher|flash|garden|order)'
       env:
         VISUAL_DIR: ${{ github.workspace }}/anh
         E2E_SCOPE: miniapp
