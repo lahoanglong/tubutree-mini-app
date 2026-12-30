@@ -21,8 +21,8 @@ async function expectClean(page: Page, screen: string, width: number): Promise<v
 }
 
 async function expectBarClearsContent(page: Page, screen: string, width: number): Promise<void> {
-  const gap = await stickyBarClearance(page);
-  expect.soft(gap, `${screen} ${width}px: dòng cuối bị thanh dính che (khoảng ${gap}px)`).toBeGreaterThanOrEqual(0);
+  // Khối về muộn làm trang dài thêm sau lần cuộn đáy: mỗi nhịp poll cuộn và đo lại. Che thật thì nhịp nào cũng âm.
+  await expect.soft.poll(() => stickyBarClearance(page), { message: `${screen} ${width}px: dòng cuối bị thanh dính che` }).toBeGreaterThanOrEqual(0);
 }
 
 for (const width of NARROW_WIDTHS) {
