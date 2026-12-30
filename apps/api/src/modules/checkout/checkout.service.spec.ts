@@ -330,6 +330,11 @@ describe('CheckoutService: tạm dừng chuyển khoản (checkout.bank_transfer
     expect(orderCreate).toHaveBeenCalledTimes(1);
   });
 
+  it('báo giá sớm kèm loại nơi giao của từng kiện, để hứa ngày ngay khi mới chọn tỉnh', async () => {
+    const { svc } = build({});
+    expect((await svc.goodsQuote('u1', [])).fulfillerKinds).toEqual(['TUBU']);
+  });
+
   it('cờ bật: báo giá sớm (chưa có địa chỉ) cũng khoá chuyển khoản', async () => {
     const { svc } = build({ systemConfig: flag(true) });
     expect((await svc.goodsQuote('u1', [])).blockedPaymentMethods).toEqual({ BANK_TRANSFER: PAUSED });

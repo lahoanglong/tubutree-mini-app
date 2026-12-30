@@ -158,6 +158,8 @@ describe('/thanh-toan — giữ lựa chọn qua một lần sang giỏ sửa h�
     await flush(8);
     clickWithoutNavigating(r.container.querySelector<HTMLAnchorElement>('[data-testid="checkout-cart-issue"] a')!);
     const saved = JSON.parse(sessionStorage.getItem(KEY)!) as Record<string, unknown>;
+    // Ô hoá đơn là chunk tải lười: chạy lẻ ca này thì màn mở lại chưa kịp có nó.
+    await import('./invoice-section');
     expect(saved).toMatchObject({ wantInvoice: true, invoice: { taxCode: '0312345678', companyName: 'Cty ABC', address: '1 Lê Lợi', email: 'kt@abc.vn' } });
     unmountAll();
     const again = await mount();
@@ -208,6 +210,49 @@ describe('/thanh-toan — giữ lựa chọn qua một lần sang giỏ sửa h�
     click(placeButton(r));
     await flush(4);
     expect(sentBody()).toMatchObject({ addressId: 'a1' });
+  });
+});
+
+describe('/thanh-toan — ghi chú còn nguyên khi tải lại trang (đã đăng nhập)', () => {
+  const reload = async () => {
+    unmountAll();
+    return mount();
+  };
+
+  it('gõ ghi chú rồi tải lại (hai lần): còn nguyên', async () => {
+    const r = await mount();
+    typeInto(noteBox(r), 'Gọi trước khi giao');
+    expect(noteBox(await reload()).value).toBe('Gọi trước khi giao');
+    expect(noteBox(await reload()).value).toBe('Gọi trước khi giao');
+  });
+
+  it('xoá trắng ghi chú rồi tải lại: trống', async () => {
+    const r = await mount();
+    typeInto(noteBox(r), 'tạm');
+    typeInto(noteBox(r), '');
+    expect(noteBox(await reload()).value).toBe('');
+  });
+
+  it('ghi chú của tài khoản khác trên cùng tab không hiện và bị xoá', async () => {
+    sessionStorage.setItem('tubu_checkout_note:other', JSON.stringify({ note: 'mã cổng 1234', at: Date.now() }));
+    const r = await mount();
+    expect(noteBox(r).value).toBe('');
+    expect(sessionStorage.getItem('tubu_checkout_note:other')).toBeNull();
+  });
+
+  it('ghi chú để quá 24 giờ thì bỏ', async () => {
+    sessionStorage.setItem('tubu_checkout_note:u', JSON.stringify({ note: 'cũ', at: Date.now() - 25 * 3_600_000 }));
+    expect(noteBox(await mount()).value).toBe('');
+  });
+
+  it('đặt đơn xong thì xoá ghi chú đã giữ', async () => {
+    m.placeOrder.mockReset().mockResolvedValue({ code: 'TB1', total: 130000, paymentMethod: 'COD', items: [] });
+    const r = await mount();
+    typeInto(noteBox(r), 'Để ở bảo vệ');
+    expect(sessionStorage.getItem('tubu_checkout_note:u')).not.toBeNull();
+    click(placeButton(r));
+    await flush(8);
+    expect(sessionStorage.getItem('tubu_checkout_note:u')).toBeNull();
   });
 });
 

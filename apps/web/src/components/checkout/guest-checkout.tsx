@@ -541,7 +541,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const qtyTier = money ? quantityTierDiscountOf(money) : 0;
   const otherDiscount = money?.discount ?? 0;
   const recalculating = (quoteQ.isFetching && !quoteFresh) || (quoteInput !== null && settledInput !== quoteInput) || (!!estimate && earlyPending);
-  const etaLabel = checkoutEtaLabel(publicConfig.shippingEta, (quote?.shipments ?? []).map((s) => s.fulfiller.kind), undefined, etaSchedule(publicConfig), geo.province);
+  // Đủ địa chỉ thì ngày theo báo giá; mới chọn tỉnh thì theo số ước tính, cùng lúc với phí giao. `address` rỗng mà báo giá còn là của nơi cũ.
+  const etaKinds = quote ? (address ? (quote.shipments ?? []).map((s) => s.fulfiller.kind) : []) : geo.provinceCode && estimate ? (early?.fulfillerKinds ?? []) : [];
+  const etaLabel = checkoutEtaLabel(publicConfig.shippingEta, etaKinds, undefined, etaSchedule(publicConfig), geo.province);
   const trustStrip = checkoutTrustStrip({ enabled: publicConfig.checkoutTrustStrip, returnWindowDays: publicConfig.returnWindowDays, hotline: publicConfig.support?.hotline });
   const fee = quote ? quote.shippingFee : (estimate?.fee ?? null);
   const total = quote ? quote.total : (estimate?.total ?? null);
@@ -907,8 +909,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
             {qtyTier > 0 && <Row label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(qtyTier)}`} green />}
             {otherDiscount > 0 && <Row label="Giảm giá" value={`-${formatVnd(otherDiscount)}`} green />}
             <Row label="Phí vận chuyển" value={shipText} valueGreen={fee === 0} dim={recalculating} />
-            {/* `address` rỗng: khách đang sửa nơi giao, báo giá còn trên màn là của nơi cũ. */}
-            {quote && address && etaLabel && <Row label="Giao dự kiến" value={etaLabel} dim={recalculating} />}
+            {/* `address` rỗng mà báo giá còn trên màn là của nơi cũ: `etaKinds` rỗng. */}
+            {etaLabel && <Row label="Giao dự kiến" value={etaLabel} dim={recalculating} />}
             {giftSummary && <GiftTrialRow summary={giftSummary} showLocked={false} onChoose={setGift} busy={busy} />}
           </div>
           <div className="mt-3 flex justify-between border-t border-[var(--color-border-subtle)] pt-3 font-bold text-[color:var(--color-text-primary)]">

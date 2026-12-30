@@ -91,6 +91,22 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('/tai-khoan/ho-so — đăng xuất ngay tại hồ sơ', () => {
+  it('có nút Đăng xuất không gửi form; bấm đúp chỉ đăng xuất một lần, không lưu hồ sơ', async () => {
+    const logout = vi.fn(() => new Promise<void>(() => undefined));
+    Object.assign(mocks.auth, { logout });
+    const { container } = await mount();
+    const btn = byText(container, 'button', 'Đăng xuất') as HTMLButtonElement;
+    expect(btn.type).toBe('button');
+    expect(btn.closest('form')).toBeNull();
+    click(btn);
+    click(btn);
+    await flush(2);
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(mocks.patch).not.toHaveBeenCalled();
+  });
+});
+
 describe('/tai-khoan/ho-so — khung trang', () => {
   it('đang khôi phục phiên: một h1 "Sửa hồ sơ", chưa gọi /me', async () => {
     mocks.auth.status = 'idle';

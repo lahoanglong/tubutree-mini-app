@@ -6,7 +6,7 @@ import { chooseGeo, flush, render, typeInto, type Rendered } from '@/test-utils/
 
 // Khách chưa đăng nhập thấy ngày giao dự kiến và dải cam kết như khách có tài khoản.
 
-const m = vi.hoisted(() => ({ config: {} as Record<string, unknown>, quote: vi.fn() }));
+const m = vi.hoisted(() => ({ config: {} as Record<string, unknown>, quote: vi.fn(), early: vi.fn() }));
 vi.mock('@/lib/meta-track', () => ({ trackMeta: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/thanh-toan' }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.config }));
@@ -26,7 +26,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
 vi.mock('@/lib/guest-checkout/min-fill', () => ({ waitMinFill: async () => undefined }));
 vi.mock('@/lib/guest-checkout/api', () => ({
   guestQuote: (...a: unknown[]) => m.quote(...a),
-  guestEarlyQuote: async () => Promise.reject(new Error('x')),
+  guestEarlyQuote: (...a: unknown[]) => m.early(...a),
   guestPlaceOrder: vi.fn(),
 }));
 
@@ -78,6 +78,7 @@ beforeEach(() => {
   sessionStorage.clear();
   m.config = { ...CONFIG };
   m.quote.mockReset().mockResolvedValue(quoteWith(TUBU));
+  m.early.mockReset().mockRejectedValue(new Error('x'));
 });
 afterEach(() => {
   mounted.forEach((x) => x.unmount());
@@ -93,6 +94,40 @@ describe('GuestCheckout: ngày giao dự kiến', () => {
     expect(c.textContent).toContain(`Giao dự kiến${checkoutEtaLabel(ETA, ['TUBU'])}`);
     typeInto(field(c, 'Số nhà, tên đường'), '');
     await flush(2);
+    expect(c.textContent).not.toContain('Giao dự kiến');
+  });
+
+  const early = (kinds: string[], extra: Record<string, unknown> = {}) => ({
+    subtotal: 89_000, comboDiscount: 0, shippingFee: null, total: null, shippingEstimate: 19_000, totalEstimate: 108_000, blockedPaymentMethods: {}, fulfillerKinds: kinds, ...extra,
+  });
+  const pickProvince = async (c: HTMLElement) => {
+    chooseGeo(c, 'Tỉnh/Thành phố', '84_VN01');
+    await settle();
+  };
+
+  it('mới chọn tỉnh (chưa gõ tên, SĐT, số nhà): hiện ngày như phí giao', async () => {
+    m.early.mockResolvedValue(early(['TUBU']));
+    const c = await mount();
+    expect(c.textContent).not.toContain('Giao dự kiến');
+    await pickProvince(c);
+    expect(c.textContent).toContain(`Giao dự kiến${checkoutEtaLabel(ETA, ['TUBU'])}`);
+    expect(m.quote).not.toHaveBeenCalled();
+  });
+
+  it('mới chọn tỉnh mà giỏ chỉ có hàng gian hàng, hoặc máy chủ cũ không trả loại kiện: không hứa ngày', async () => {
+    for (const kinds of [['MERCHANT'], undefined]) {
+      m.early.mockResolvedValue(early(kinds as string[]));
+      sessionStorage.clear();
+      const c = await mount();
+      await pickProvince(c);
+      expect(c.textContent).not.toContain('Giao dự kiến');
+    }
+  });
+
+  it('mới chọn tỉnh mà khu không giao: không hứa ngày', async () => {
+    m.early.mockResolvedValue(early(['TUBU'], { shippingEstimate: null, totalEstimate: null, zoneHint: { code: 'X', zones: ['food'], message: 'Chỉ giao TP.HCM' } }));
+    const c = await mount();
+    await pickProvince(c);
     expect(c.textContent).not.toContain('Giao dự kiến');
   });
 
