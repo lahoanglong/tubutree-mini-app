@@ -355,6 +355,19 @@ describe('Order confirm email fallback (real Postgres)', () => {
     });
   });
 
+  it.each([
+    ['cancelled_before_sent', 0],
+    ['no_zalo', 1],
+  ] as const)('E6 tin huỷ đơn MSS bỏ qua (%s): %i email báo huỷ, cả đường lui lẫn cron', async (reason, mailCount) => {
+    const { order } = await buyerOrder();
+    await prisma.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+    const row = await eventOf(order.id, 'order.cancelled');
+    await settle(row.eventId, 'RESULT_SKIPPED', reason);
+    expect(await runFallback(row.eventId)).toBe('IN_APP_ONLY');
+    await reconcile.emailRescueOnce(Date.now() + 3 * 60_000);
+    expect(mailsFor(order.code)).toHaveLength(mailCount);
+  });
+
   it('E5 không có email tài khoản lẫn email hoá đơn: log SKIPPED no_email đúng 1 dòng, không gửi', async () => {
     const { user, order } = await buyerOrder({ email: null, paymentMethod: 'BANK_TRANSFER' });
     const created = await failedEvent(order.id, 'order.created');
@@ -689,10 +702,10 @@ describe('Order confirm email fallback (real Postgres)', () => {
     const retire = (ids: string[]) => prisma.mssOrderEventOutbox.updateMany({ where: { id: { in: ids } }, data: { fallbackChannel: null } });
 
     // P1 chỉ kiểm luật từng dòng (SQL = mssEmailEligible). Luật cấp đơn (anh em RESULT_SENT/RESULT_UNKNOWN chặn cả đơn) do R1–R5 kiểm:
-    // dòng RESULT_UNKNOWN duy nhất ghép chung đơn với trạng thái khác là chỉ số 245, đi cặp với 244 (CANCELLED), vốn không đủ điều kiện.
+    // RESULT_UNKNOWN là trạng thái cuối trong bảng và bắt đầu ở chỉ số chẵn nên không ghép chung đơn với trạng thái khác.
     it.each(['ZNS', 'IN_APP_ONLY'] as const)('P1 bảng chéo (nhánh %s): dòng câu SQL chọn = dòng mssEmailEligible (TS) trả true, trên mọi tổ hợp trạng thái × lý do × mã HTTP', async (channel) => {
       const STATUSES: MssOutboxStatus[] = ['RESULT_SKIPPED', 'RESULT_FAILED', 'DEAD', 'EXPIRED', 'CANCELLED', 'RESULT_UNKNOWN'];
-      const REASONS = [null, 'superseded', 'stranger_cap', 'event_id_reused', 'ttl', 'mss_lost', 'consent_withdrawn'];
+      const REASONS = [null, 'superseded', 'stranger_cap', 'event_id_reused', 'ttl', 'mss_lost', 'consent_withdrawn', 'cancelled_before_sent'];
       const HTTP = [null, 401, 408, 409, 422, 429, 503];
       const matrix: Spec[] = STATUSES.flatMap((status) => REASONS.flatMap((reason) => HTTP.map((http) => ({ status, reason, http }))));
       const spy = jest.spyOn(email, 'sendForEvent').mockResolvedValue('NOT_ELIGIBLE');
@@ -706,13 +719,15 @@ describe('Order confirm email fallback (real Postgres)', () => {
           const picked = new Set(spy.mock.calls.map((c) => c[0]));
           const want = rows.filter((r) => mssEmailEligible(r.status, r.reason, r.http));
           expect(rows.filter((r) => picked.has(r.id)).map(label)).toEqual(want.map(label));
+          // SQL và TS dùng chung tập lý do, so chéo không bắt được lý do thiếu ở cả hai.
+          expect(rows.filter((r) => picked.has(r.id) && r.status === 'RESULT_SKIPPED' && r.reason === 'cancelled_before_sent').map(label)).toEqual([]);
           eligible += want.length;
           await retire(rows.map((r) => r.id));
         }
       } finally {
         spy.mockRestore();
       }
-      expect(matrix).toHaveLength(294);
+      expect(matrix).toHaveLength(336);
       expect(eligible).toBeGreaterThan(0);
       expect(eligible).toBeLessThan(matrix.length);
     });

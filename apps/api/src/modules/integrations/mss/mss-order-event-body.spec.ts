@@ -415,6 +415,7 @@ describe('hàm thuần của outbox', () => {
     expect(fallbackDecision('RESULT_UNKNOWN', null, true)).toBe('IN_APP_ONLY');
     expect(fallbackDecision('DEAD', 'event_id_reused', true)).toBe('IN_APP_ONLY');
     expect(fallbackDecision('RESULT_SKIPPED', 'superseded', true)).toBe('IN_APP_ONLY');
+    expect(fallbackDecision('RESULT_SKIPPED', 'cancelled_before_sent', true)).toBe('IN_APP_ONLY');
     expect(fallbackDecision('RESULT_SKIPPED', 'no_zalo', true)).toBe('ZNS');
     expect(fallbackDecision('RESULT_FAILED', 'bridge_error', false)).toBe('IN_APP_ONLY');
     expect(fallbackDecision('EXPIRED', 'ttl', true)).toBe('ZNS');

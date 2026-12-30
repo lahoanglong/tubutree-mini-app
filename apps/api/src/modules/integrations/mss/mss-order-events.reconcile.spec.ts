@@ -293,7 +293,7 @@ describe('MssOrderEventReconcileService.emailRescueOnce: email xác nhận đơn
     // 4xx MSS có thể đã nhận (408/409/429) không tính là chắc chắn từ chối
     expect(values).toEqual(expect.arrayContaining([408, 409, 429]));
     // lý do bỏ qua mà khách đã nhận tin Zalo khác
-    expect(values).toEqual(expect.arrayContaining(['superseded', 'out_of_order', 'duplicate_type']));
+    expect(values).toEqual(expect.arrayContaining(['superseded', 'out_of_order', 'duplicate_type', 'cancelled_before_sent']));
     // khoá chống gửi đôi email theo mẫu thật
     expect(values).toContain(ORDER_CONFIRM_EMAIL_TEMPLATE);
     // mốc giờ UTC tường minh: cửa sổ 24 giờ, hạn sống còn 15 phút, IN_APP chốt đủ 2 phút (giá trị cố định, không chỉ theo hằng của chính mã)
