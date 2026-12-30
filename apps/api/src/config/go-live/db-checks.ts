@@ -257,6 +257,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261229200100_bct_refund_notice_days',
   // Chỉ UPDATE chữ một mẫu tin (thêm biến {{since_note}}); image cũ không điền biến nên render rỗng, ra đúng câu cũ.
   '20261230100000_refund_bank_since_note',
+  // Chỉ UPDATE chữ trang Thanh toán và Bảo mật (bỏ ZaloPay); không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
+  '20261230200000_bo_zalopay_chinh_sach',
 ];
 
 /**

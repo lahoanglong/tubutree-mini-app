@@ -461,7 +461,7 @@ describe('/kho-qua — quà thừa với hạng, quà nhận tại kho, Dùng ng
     expect(state.push).toHaveBeenCalledWith('/gio-hang');
   });
 
-  it('"Dùng ngay" mà máy chủ từ chối mã: hiện đúng lý do (role=alert) ngay trong khung, rồi vẫn tới giỏ', async () => {
+  it('"Dùng ngay" mà máy chủ từ chối mã: hiện đúng lý do (role=alert) ngay trong khung và ở lại trang', async () => {
     state.cartCount = 2;
     state.applyError = 'Đơn tối thiểu 300.000đ';
     const c = await mount();
@@ -471,10 +471,9 @@ describe('/kho-qua — quà thừa với hạng, quà nhận tại kho, Dùng ng
     click(byText(dialog()!, 'button', 'Dùng ngay'));
     await flush(4);
     const alert = dialog()!.querySelector('[role="alert"]');
-    expect(alert?.textContent).toBe('Chưa chọn sẵn được mã: Đơn tối thiểu 300.000đ');
-    expect(state.push).not.toHaveBeenCalled();
+    expect(alert?.textContent).toContain('Chưa chọn sẵn được mã: Đơn tối thiểu 300.000đ');
     await new Promise((r) => setTimeout(r, 1900));
-    expect(state.push).toHaveBeenCalledWith('/gio-hang');
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it('chạm đúp "Dùng ngay": chỉ áp mã và chuyển trang một lần', async () => {

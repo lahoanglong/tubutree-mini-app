@@ -14,7 +14,7 @@ export function GuestReorderNoteBox({ note, title, testId }: { note: GuestReorde
       {(title || note.skipped.length > 0) && <p className="font-semibold">{title ?? guestCopy('reorderSkipped', { n: note.skipped.length })}</p>}
       {note.reduced?.map((r, i) => (
         <p key={i}>
-          {r.name}: {r.added > 0 ? `chỉ còn ${r.quantity} nên thêm ${r.added}.` : `giỏ đã có đủ ${r.quantity} món còn lại.`}
+          {r.name}: {r.added > 0 ? `còn ${r.quantity} nên thêm ${r.added}.` : `giỏ đã có đủ ${r.quantity} món còn lại.`}
         </p>
       ))}
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
