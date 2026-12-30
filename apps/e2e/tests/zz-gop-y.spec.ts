@@ -1,4 +1,5 @@
 import { expect, test, type MockApi } from './support/mock-api';
+import { mockPilotCart } from './support/pilot-mocks';
 
 const DIR = process.env.AUDIT_DIR ?? 'anh';
 const user = { id: 'u1', fullName: 'Khách thử', referralCode: 'KT123', phone: '0900000000', role: 'CUSTOMER', pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0 };
@@ -35,6 +36,7 @@ for (const [app, url, width] of [
   ['mini', 'http://localhost:3391/cart', 390],
 ] as const) {
   test(`${app} giỏ ${width}: bỏ chọn một món, tải lại`, async ({ page, api }) => {
+    if (app === 'mini') mockPilotCart(api);
     mockCart(api);
     await page.addInitScript(() => localStorage.setItem('tubu_web_session', '1'));
     await page.setViewportSize({ width, height: 900 });
