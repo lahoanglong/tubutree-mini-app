@@ -992,15 +992,15 @@ describe('/tai-khoan/don-hang/[code] — 👎 ở thẻ "Đơn này thế nào?"
     expect(document.activeElement?.id).toBe('order-support');
   });
 
-  it('khối liên hệ còn rỗng (số liên hệ đang tải): không nhắc "mục Liên hệ", focus ở dòng xin lỗi', async () => {
+  it('số liên hệ đang tải: khối liên hệ vẫn có nút Zalo của đơn để đưa khách tới', async () => {
     mocks.order = delivered();
     mocks.configPending = true;
     const { container } = await mount();
-    expect(container.querySelector('#order-support')?.firstElementChild).toBeNull();
+    expect(container.querySelector('#order-support [data-testid="guest-support-zalo"]')).not.toBeNull();
     act(() => down(container).click());
     await flush(2);
-    expect(status(container).textContent).toBe(ORDER_CSAT_COPY.thanksDownNoContact);
-    expect(document.activeElement).toBe(status(container));
+    expect(status(container).textContent).toBe(ORDER_CSAT_COPY.thanksDown);
+    expect(document.activeElement?.id).toBe('order-support');
   });
 });
 

@@ -557,7 +557,7 @@ export default function OrderDetailPage() {
             order={o}
             onSupport={() => {
               const support = document.getElementById('order-support');
-              // `SupportContact` không vẽ gì khi số liên hệ đang tải hay không có kênh nào: không cuộn tới khối rỗng.
+              // Không cuộn tới khối rỗng.
               if (!support?.firstElementChild) return false;
               revealReviewTarget(support, null);
               return true;

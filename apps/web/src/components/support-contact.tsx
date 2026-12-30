@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { MessageCircle, MessageSquare, Phone, Mail, type LucideIcon } from 'lucide-react';
 import { supportContactQuery } from '@tubutree/app-core/queries/config';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { GuestSupportLink } from '@/app/don/guest-support-link';
 import { Icon, Text } from '@/components/mini';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
@@ -68,7 +69,7 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
   const hasOA = platformBridge.oa.available;
   const hotline = support?.hotline ?? null;
   const email = support?.email ?? null;
-  if (!hasOA && !hotline && !email && !chatReady) return null;
+  if (!orderCode && !hasOA && !hotline && !email && !chatReady) return null;
 
   const openOa = async () => {
     if (openingOaRef.current) return;
@@ -99,6 +100,7 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
           <Inner icon={MessageSquare}>{fillCopy('support.oa')}</Inner>
         </button>
       )}
+      {orderCode && (chatReady || !hasOA) && <GuestSupportLink code={orderCode} className="w-full" />}
       {chatOn && phase === 'guest' && (
         <GhostLink href={loginHref(chatPath)} icon={MessageCircle}>
           {fillCopy('support.chatLogin')}

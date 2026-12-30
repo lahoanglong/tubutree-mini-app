@@ -5,6 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { PancakeClient } from './pancake.client';
 import {
   awaitsGomdonWaybill,
+  mayExistOnPancake,
   PANCAKE_CANCEL,
   PANCAKE_CANCEL_REFUSED_PREFIX,
   PANCAKE_PUSH,
@@ -14,7 +15,7 @@ import {
   pushLeaseFreeWhere,
 } from './pancake-order.service';
 import { DEALER_AWAITING_STOCK_WHERE, isDealerAwaitingStock } from '../../dealer/dealer-awaiting-stock';
-import { ATTENTION_PUSH_FAILED, flagPancakeAttention } from './pancake-attention';
+import { ATTENTION_CLEARABLE_AFTER_CANCEL, ATTENTION_PUSH_FAILED, clearAttentionAfterBothCancelled, flagPancakeAttention } from './pancake-attention';
 import { PUSH_ERROR_KIND, PUSH_RETRY } from './pancake-push-error';
 import { TUBU_FULFILLED_ORDER_WHERE } from './pancake-fulfilment';
 import { PREPAID_METHODS } from '../../orders/order-transition';
@@ -49,6 +50,8 @@ export class PancakePushReconcileService {
   static readonly STALE_MINUTES = PUSH_RETRY.FAST_MINUTES;
   static readonly GOMDON_GIVE_UP_MINUTES = 60;
   static readonly BATCH_SIZE = 50;
+  /** Hàng "Cần xử lý" do người dọn nên nhỏ; trần chỉ để một lượt không phình khi ai đó bỏ quên lâu. */
+  static readonly ATTENTION_SWEEP_SIZE = 500;
   /** Quá mốc này mà đơn chưa lên Pancake thì không tự đẩy nữa (đối soát tay). */
   static readonly MAX_AGE_HOURS = PUSH_RETRY.MAX_AGE_HOURS;
   /** Cửa sổ tự thử lại huỷ / cập nhật thanh toán trên Pancake. */
@@ -89,6 +92,53 @@ export class PancakePushReconcileService {
     await this.markOverdue();
     await this.retryCancels();
     await this.retryPayments();
+    await this.clearSettledCancelAttention();
+  }
+
+  /**
+   * Gỡ "Cần xử lý" chỉ chạy theo sự kiện huỷ, nên cờ ghi trước một bản sửa (hoặc lượt gỡ lỗi) nằm lại mãi: quét lại đơn đã huỷ ở cả hai bên.
+   * Đọc lại từng đơn ngay trước khi gỡ: lần đẩy về muộn hay lệnh huỷ bị từ chối chen giữa lúc quét thì lời nhắc mới phải ở lại.
+   */
+  private async clearSettledCancelAttention(): Promise<void> {
+    try {
+      const flagged = await this.prisma.order.findMany({
+        where: {
+          status: 'CANCELLED',
+          pancakeAttentionAt: { not: null },
+          OR: ATTENTION_CLEARABLE_AFTER_CANCEL.map((prefix) => ({ pancakeAttention: { contains: prefix } })),
+        },
+        orderBy: { pancakeAttentionAt: 'desc' },
+        select: { id: true, code: true },
+        take: PancakePushReconcileService.ATTENTION_SWEEP_SIZE,
+      });
+      for (const { id, code } of flagged) {
+        try {
+          if (await this.goneOnPancake(id)) await clearAttentionAfterBothCancelled(this.prisma, id);
+        } catch (err) {
+          this.logger.error(`Gỡ "Cần xử lý Pancake" của đơn đã huỷ ${code} lỗi: ${safeErrorText(err)}`);
+        }
+      }
+    } catch (err) {
+      this.logger.error(`Quét "Cần xử lý Pancake" của đơn đã huỷ lỗi: ${safeErrorText(err)}`);
+    }
+  }
+
+  private async goneOnPancake(orderId: string): Promise<boolean> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { status: true, pancakeCancelStatus: true, pancakeOrderId: true, pancakePushClaimedAt: true },
+    });
+    if (order?.status !== 'CANCELLED') return false;
+    if (order.pancakeCancelStatus) return order.pancakeCancelStatus === PANCAKE_CANCEL.CANCELLED || order.pancakeCancelStatus === PANCAKE_CANCEL.NOT_FOUND;
+    if (!mayExistOnPancake(order)) return true;
+    if (!order.pancakeOrderId) return false;
+    // Có đơn Pancake mà chưa có kết quả huỷ: hoặc chính Pancake huỷ, hoặc lệnh huỷ chưa xếp được (đơn Pancake còn sống).
+    const flip = await this.prisma.orderStatusHistory.findFirst({
+      where: { orderId, toStatus: 'CANCELLED', fromStatus: { not: 'CANCELLED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { actorType: true },
+    });
+    return flip?.actorType === 'PANCAKE';
   }
 
   private async pushStale(): Promise<void> {

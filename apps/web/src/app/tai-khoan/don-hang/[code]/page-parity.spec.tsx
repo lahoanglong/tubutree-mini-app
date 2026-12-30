@@ -57,6 +57,7 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({
   isWebRouteReady: () => mocks.routeReady,
 }));
 vi.mock('@/lib/platform-bridge', () => ({
+  zaloOaChatUrl: () => null,
   platformBridge: {
     platform: 'web',
     capabilities: {},

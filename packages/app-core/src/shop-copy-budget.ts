@@ -216,6 +216,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'support.chat': 24,
   'support.chatLogin': 34,
   'support.oa': 16,
+  'support.zalo': 16,
   'support.hotline': 30,
   'support.orderContext': 32,
   'order.shipping.title': 10,

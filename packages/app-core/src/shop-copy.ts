@@ -163,6 +163,7 @@ export const SHOP_COPY: Record<string, string> = {
   'support.chat': 'Chat với Tubu Tree',
   'support.chatLogin': 'Đăng nhập để chat với Tubu Tree',
   'support.oa': 'Nhắn Zalo OA',
+  'support.zalo': 'Nhắn Zalo',
   'support.hotline': 'Gọi hotline {phone}',
   'support.orderContext': 'Hỗ trợ đơn {code}',
   'order.shipping.title': 'Vận chuyển',

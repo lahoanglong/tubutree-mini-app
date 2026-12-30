@@ -5,7 +5,8 @@ import { Copy, MessageCircle, MessageSquare, Phone } from 'lucide-react';
 import { Button } from './ui/button';
 import { Text } from './ui/text';
 import { DEFAULT_SUPPORT, fetchSupportContact } from '../pages/about-data';
-import { callPhone, hasOA, openOAChat } from '../services/zmp-bridge';
+import { callPhone, hasOA, openExternal, openOAChat } from '../services/zmp-bridge';
+import { tubuZaloUrl } from '@tubutree/app-core/order-zalo';
 import { copyText } from '../utils/clipboard';
 import { haptic } from '../utils/haptic';
 import { formatPhoneDisplay } from '../utils/phone';
@@ -33,7 +34,8 @@ export async function once(lock: { current: boolean }, run: () => unknown) {
 export function SupportContact({ orderCode }: { orderCode?: string }) {
   const { openSnackbar } = useSnackbar();
   const navigate = useNavigate();
-  const chatOn = usePublicConfig().chat?.enabled === true;
+  const { chat, tubuZaloPhone } = usePublicConfig();
+  const chatOn = chat?.enabled === true;
   const phase = useAuthPhase();
   const loggedIn = phase === 'authenticated';
   const login = useLoginWithNotice();
@@ -48,7 +50,16 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
   if (!support && !hasOA && !chatReady) return null;
   const hotline = support?.hotline ?? null;
   const email = support?.email ?? null;
-  if (!hasOA && !hotline && !email && !chatReady) return null;
+  if (!orderCode && !hasOA && !hotline && !email && !chatReady) return null;
+  const oaButton = !chatReady && hasOA;
+
+  // OA chưa gắn thì không điền sẵn được tin nhắn: chép mã đơn rồi mở Zalo của Tubu để khách dán.
+  const openZalo = async () => {
+    const message = orderCode ? fillCopy('support.orderContext', { code: orderCode }) : undefined;
+    if (hasOA) return openOAChat(message);
+    if (message && (await copyText(message))) openSnackbar({ text: `Đã sao chép "${message}"`, type: 'success' });
+    await openExternal(tubuZaloUrl(tubuZaloPhone));
+  };
 
   const copyEmail = async (value: string) => {
     haptic('light');
@@ -75,13 +86,9 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
           {fillCopy('support.chat')}
         </Button>
       )}
-      {!chatReady && hasOA && (
-        <Button
-          variant="ghost"
-          icon={MessageSquare}
-          onPress={() => void once(openingOaRef, () => openOAChat(orderCode ? fillCopy('support.orderContext', { code: orderCode }) : undefined))}
-        >
-          {fillCopy('support.oa')}
+      {(orderCode || oaButton) && (
+        <Button variant="ghost" icon={MessageSquare} onPress={() => void once(openingOaRef, openZalo)}>
+          {oaButton ? fillCopy('support.oa') : fillCopy('support.zalo')}
         </Button>
       )}
       {chatOn && phase === 'guest' && (

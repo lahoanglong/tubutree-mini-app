@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   hasOA: false,
   openOAChat: vi.fn(),
+  openExternal: vi.fn(),
   callPhone: vi.fn(),
   fetchSupportContact: vi.fn(),
   copyText: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('../services/zmp-bridge', () => ({
     return mocks.hasOA;
   },
   openOAChat: mocks.openOAChat,
+  openExternal: mocks.openExternal,
   callPhone: mocks.callPhone,
 }));
 vi.mock('../pages/about-data', async (importOriginal) => ({
@@ -74,11 +76,11 @@ describe('once — khoá đồng bộ', () => {
   });
 });
 
-function renderBlock() {
+function renderBlock(orderCode: string | null = 'TT001') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <SupportContact orderCode="TT001" />
+      <SupportContact orderCode={orderCode ?? undefined} />
     </QueryClientProvider>,
   );
 }
@@ -128,9 +130,31 @@ describe('SupportContact — kênh hỗ trợ trên chi tiết đơn', () => {
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })));
   });
 
-  it('admin để trống hết và không có OA → ẩn cả khối, không hiện dòng chữ cụt', async () => {
+  it.each([
+    ['chat bật, đã đăng nhập, có OA', true, true],
+    ['chat bật, đã đăng nhập, chưa có OA', true, false],
+    ['chat tắt, chưa có OA', false, false],
+  ])('chi tiết đơn luôn có đúng một nút nhắn Zalo (%s)', async (_n, chat, oa) => {
+    mocks.chatEnabled = chat;
+    mocks.hasOA = oa;
+    renderBlock();
+    await screen.findByRole('button', { name: /Gọi hotline/ });
+    const zalo = screen.getAllByRole('button', { name: /Nhắn Zalo/ });
+    expect(zalo).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(zalo[0]!);
+    });
+    if (oa) {
+      expect(mocks.openOAChat).toHaveBeenCalledWith('Hỗ trợ đơn TT001');
+    } else {
+      expect(mocks.copyText).toHaveBeenCalledWith('Hỗ trợ đơn TT001');
+      expect(mocks.openExternal).toHaveBeenCalledWith(expect.stringContaining('zalo.me/'));
+    }
+  });
+
+  it('admin để trống hết và không có OA, khối không gắn đơn → ẩn cả khối, không hiện dòng chữ cụt', async () => {
     mocks.fetchSupportContact.mockResolvedValue({ hotline: null, email: null, zaloOaName: null });
-    const { container } = renderBlock();
+    const { container } = renderBlock(null);
     await waitFor(() => expect(mocks.fetchSupportContact).toHaveBeenCalled());
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
@@ -234,7 +258,7 @@ describe('SupportContact — kênh hỗ trợ trên chi tiết đơn', () => {
 
     it('khối ẩn thì không còn vùng nào', async () => {
       mocks.fetchSupportContact.mockResolvedValue({ hotline: null, email: null, zaloOaName: null });
-      renderBlock();
+      renderBlock(null);
       await waitFor(() => expect(mocks.fetchSupportContact).toHaveBeenCalled());
       await act(async () => {
         await new Promise((r) => setTimeout(r, 0));

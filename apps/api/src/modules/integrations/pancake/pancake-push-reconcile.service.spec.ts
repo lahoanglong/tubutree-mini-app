@@ -4,7 +4,7 @@ import type { PrismaService } from '../../../prisma/prisma.service';
 import type { PancakeClient } from './pancake.client';
 import type { GomdonAlertService } from '../gomdon/gomdon-alert.service';
 
-type Where = { createdAt?: { gte?: Date; lt?: Date }; status?: unknown; pancakeCancelStatus?: unknown; paidAt?: unknown; pancakeErrorKind?: unknown };
+type Where = { createdAt?: { gte?: Date; lt?: Date }; status?: unknown; pancakeCancelStatus?: unknown; paidAt?: unknown; pancakeErrorKind?: unknown; pancakeAttentionAt?: unknown };
 
 /** Lần ghi "đã xét" của cả lô (pancakeLastAttemptAt) không phải thay đổi trạng thái Gomdon/Pancake của đơn nào. */
 const writesExceptStamp = (updateMany: jest.Mock) => updateMany.mock.calls.filter(([a]) => !('pancakeLastAttemptAt' in a.data));
@@ -36,6 +36,8 @@ function mk(
     prisma.order.findMany = jest.fn((args: { where: Where }) => {
       const w = args.where;
       if (w.pancakeErrorKind === 'CONFIG') return probe(args);
+      // Lượt quét cờ "Cần xử lý" của đơn đã huỷ: phủ trên Postgres thật ở pancake-cancel-attention-sweep.race-spec.
+      if (w.pancakeAttentionAt) return Promise.resolve([]);
       if (w.status === 'CANCELLED') return cancels(args);
       if (w.paidAt) return payments(args);
       if (w.createdAt && !w.createdAt.gte) return overdue(args);
