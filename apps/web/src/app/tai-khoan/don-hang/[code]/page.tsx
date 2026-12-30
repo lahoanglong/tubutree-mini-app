@@ -514,12 +514,10 @@ export default function OrderDetailPage() {
 
       {o.fulfilment?.kind === 'MERCHANT' && (
         <p className="mt-2 text-sm text-[color:var(--color-text-primary)] order-6 max-md:px-4">
-          Giao bởi <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.name}</span> (nhà cung cấp đóng gói và giao thay Tubu Tree)
-          {o.fulfilment.phone && (
-            <>
-              {' '}· Liên hệ nhà cung cấp: <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.phone}</span>
-            </>
-          )}
+          Nhà cung cấp đóng gói và giao ·{' '}
+          <Link href={`/ho-tro/chat?order=${encodeURIComponent(o.code)}`} className="inline-flex min-h-11 items-center font-semibold underline">
+            Liên hệ Tubu Tree
+          </Link>
         </p>
       )}
       <OrderParcels order={o} now={ctx.now} currentTubuEta={etaLabel} className="mt-3 order-6 max-md:mx-4" />

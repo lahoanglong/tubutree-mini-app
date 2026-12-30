@@ -86,6 +86,8 @@ export default function GuestOrderPage() {
   const claimed = useGuestOrderClaim(phase === 'authenticated');
   const guestCart = useGuestCartFlag();
   const cfg = usePublicConfig();
+  // Đã tắt mua không đăng nhập: đơn đặt rồi vẫn xem được, chỉ bỏ các lối mở việc mới (tra cứu, mua lại).
+  const guestOff = (cfg as { webGuestCheckoutEnabled?: boolean }).webGuestCheckoutEnabled === false;
   const qc = useQueryClient();
   const [codSwitched, setCodSwitched] = useState(false);
   const q = useQuery({
@@ -110,9 +112,11 @@ export default function GuestOrderPage() {
         <p className="text-[color:var(--color-text-secondary)]">{guestCopy('notFound')}</p>
         {/* Mất đường dẫn hay đường dẫn hết hạn: tra lại bằng mã đơn (điền sẵn) + SĐT đặt hàng. */}
         <div className="mt-4 flex flex-col items-center gap-2">
-          <Link href={code ? `/don?ma=${encodeURIComponent(code)}` : '/don'} data-testid="guest-order-lookup-link" className={ui.btnPrimary}>
-            {guestCopy('lookupFromNotFound')}
-          </Link>
+          {!guestOff && (
+            <Link href={code ? `/don?ma=${encodeURIComponent(code)}` : '/don'} data-testid="guest-order-lookup-link" className={ui.btnPrimary}>
+              {guestCopy('lookupFromNotFound')}
+            </Link>
+          )}
           <Link href="/" className={ui.btnSecondary}>
             Về trang chủ
           </Link>
@@ -143,13 +147,14 @@ export default function GuestOrderPage() {
     const etaLabel = o.etaEligible === true ? orderDeliveryEtaLabel(cfg.shippingEta, { status: o.status, createdAt: o.createdAt }) : null;
     const siblingHref = (sib: string) => {
       const saved = savedGuestOrderKey(sib);
-      return saved ? guestTrackHref(sib, saved) : `/don?ma=${encodeURIComponent(sib)}`;
+      if (saved) return guestTrackHref(sib, saved);
+      return guestOff ? null : `/don?ma=${encodeURIComponent(sib)}`;
     };
     const awaitingTransfer = o.paymentMethod === 'BANK_TRANSFER' && o.status === 'PENDING_PAYMENT' && o.paymentStatus !== 'PAID';
     // Web cũ hơn API có thể nhận trạng thái chưa biết: bỏ khối, vẫn còn khối liên hệ cuối trang.
     const refund = o.refundStatus ? REFUND_COPY[o.refundStatus] : undefined;
     // Mua lại vào giỏ khách: chỉ khi chưa đăng nhập (đã đăng nhập thì Mua lại nằm ở Đơn của tôi) và giỏ khách đang bật.
-    const canReorder = (o.status === 'DELIVERED' || o.status === 'CANCELLED') && phase === 'guest' && guestCart.enabled;
+    const canReorder = (o.status === 'DELIVERED' || o.status === 'CANCELLED') && phase === 'guest' && guestCart.enabled && !guestOff;
     body = (
       <div className="space-y-2 md:space-y-3">
         {claimed !== null && claimed > 0 && (
@@ -258,9 +263,13 @@ export default function GuestOrderPage() {
                   <span>
                     {/* Khoá theo dõi trình duyệt tạo lúc đặt mở được mọi đơn cùng lần đặt; khoá ký từ tra cứu mã + SĐT hay từ tin Zalo chỉ mở đúng một đơn.
                         Nên chỉ link thẳng khi trình duyệt này còn giữ khoá của đơn đó, không thì mời tra lại bằng mã + SĐT (mã điền sẵn). */}
-                    <Link href={siblingHref(sb.code)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-forest-700 underline">
-                      {sb.code}
-                    </Link>{' '}
+                    {siblingHref(sb.code) ? (
+                      <Link href={siblingHref(sb.code)!} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-forest-700 underline">
+                        {sb.code}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold tabular-nums">{sb.code}</span>
+                    )}{' '}
                     · {orderStatusLabel(sb.status)}
                   </span>
                   <span className="font-semibold tabular-nums text-stone-900">{formatVnd(sb.total)}</span>

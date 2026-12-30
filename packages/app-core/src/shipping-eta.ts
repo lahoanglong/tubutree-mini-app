@@ -1,5 +1,5 @@
 import type { DeliverySchedule, PublicConfig, ShippingEta } from './api/config';
-import { isHcmProvince } from './hcm-province';
+import { isHcmOldArea, type OldAreaAddress } from '@tubutree/shared-types';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -12,11 +12,11 @@ export function etaSchedule(cfg: Pick<PublicConfig, 'pdpEtaEnabled' | 'deliveryS
 
 /**
  * "T6 20/11 – T7 21/11": ngày nhận theo lịch kho, giờ Việt Nam. Đặt trước giờ cắt vào ngày kho làm thì xuất kho hôm nay, không thì ngày kho làm kế
- * tiếp; rồi cộng số ngày làm việc giao (bỏ ngày kho nghỉ và ngày lễ). Biết tỉnh thì dùng khoảng TP.HCM hoặc tỉnh khác; chưa biết (trang chi tiết)
- * thì từ sớm nhất của TP.HCM tới muộn nhất của tỉnh khác, để không hứa sớm hơn thật.
+ * tiếp; rồi cộng số ngày làm việc giao (bỏ ngày kho nghỉ và ngày lễ). Có địa chỉ thì chỉ phường thuộc TP.HCM cũ mới dùng khoảng TP.HCM, còn lại
+ * (kể cả chưa chọn phường) dùng khoảng tỉnh khác. Chưa có tỉnh (trang chi tiết) thì từ sớm nhất của TP.HCM tới muộn nhất của tỉnh khác.
  */
-export function scheduleEtaLabel(s: DeliverySchedule, province: string | null | undefined, now: Date = new Date()): string {
-  const [lo, hi] = !province ? [s.hcmDays[0], s.provinceDays[1]] : isHcmProvince(province) ? s.hcmDays : s.provinceDays;
+export function scheduleEtaLabel(s: DeliverySchedule, address: OldAreaAddress | null | undefined, now: Date = new Date()): string {
+  const [lo, hi] = !address?.province ? [s.hcmDays[0], s.provinceDays[1]] : isHcmOldArea(address) ? s.hcmDays : s.provinceDays;
   const vn = now.getTime() + VN_OFFSET_MS;
   const open = (t: number) => s.workDays.includes(new Date(t).getUTCDay()) && !s.holidays.includes(new Date(t).toISOString().slice(0, 10));
   // Tối đa 60 bước: lịch không còn ngày làm nào thì vẫn trả một ngày, không treo trang.
@@ -58,17 +58,17 @@ export function shippingEtaLabel(eta: ShippingEta, now: Date = new Date()): stri
  * Ngày giao dự kiến ở thanh toán và màn đặt xong. Khoảng ngày cấu hình chỉ là của kho Tubu: lần đặt chỉ có hàng gian hàng
  * tự giao thì không hứa ngày thay họ (cùng luật với chi tiết đơn); lần đặt trộn thì nói rõ ngày chỉ cho phần hàng Tubu Tree.
  * `kinds` là loại nơi giao của từng kiện ('TUBU' | 'MERCHANT'); không biết kiện nào thì không hứa.
- * Có `schedule` (cờ ngày nhận theo lịch kho bật) thì ngày tính theo lịch kho và tỉnh của địa chỉ giao (`province`), thay khoảng ngày lịch `eta`.
+ * Có `schedule` (cờ ngày nhận theo lịch kho bật) thì ngày tính theo lịch kho và địa chỉ giao (`address`), thay khoảng ngày lịch `eta`.
  */
 export function checkoutEtaLabel(
   eta: ShippingEta | null | undefined,
   kinds: ReadonlyArray<string | null | undefined>,
   now: Date = new Date(),
   schedule?: DeliverySchedule | null,
-  province?: string | null,
+  address?: OldAreaAddress | null,
 ): string | null {
   if (!kinds.includes('TUBU')) return null;
-  const label = schedule ? scheduleEtaLabel(schedule, province, now) : eta ? shippingEtaLabel(eta, now) : null;
+  const label = schedule ? scheduleEtaLabel(schedule, address, now) : eta ? shippingEtaLabel(eta, now) : null;
   if (!label) return null;
   return kinds.includes('MERCHANT') ? `${label} (hàng Tubu Tree)` : label;
 }

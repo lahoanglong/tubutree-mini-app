@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
+import { mergeProvinces } from '@tubutree/app-core/geo-provinces';
 import { getProvinces, getCommunes } from '@/lib/geo-client';
 import { ui } from '@/lib/guest-ui';
 import { AddressLocationSheet } from '@/components/address-location-sheet';
@@ -50,7 +51,7 @@ export function GeoPicker({
     if (prevOpen.current === 'ward' && open === null) wardTrigger.current?.focus();
     prevOpen.current = open;
   }, [open]);
-  const provincesQ = useQuery({ queryKey: ['geo-provinces'], queryFn: getProvinces, staleTime: Infinity, enabled: !provinceLocked });
+  const provincesQ = useQuery({ queryKey: ['geo-provinces'], queryFn: getProvinces, staleTime: Infinity, enabled: !provinceLocked, select: mergeProvinces });
   const communesQ = useQuery({
     queryKey: ['geo-communes', value.provinceCode],
     queryFn: () => getCommunes(value.provinceCode),
@@ -59,7 +60,8 @@ export function GeoPicker({
   });
   const provinceOpt = findGeoOption(provincesQ.data ?? [], value.provinceCode, value.province);
   const wardOpt = findGeoOption(communesQ.data ?? [], value.wardCode, value.ward);
-  const provinceName = provinceOpt?.name ?? value.province;
+  // Danh sách đã gộp nên dòng khớp mã có thể mang tên khác tên đang lưu và sẽ gửi đi: hiện tên đang lưu.
+  const provinceName = value.province || provinceOpt?.name;
   const wardName = wardOpt?.name ?? value.ward;
   const status = (q: { isLoading: boolean; isError: boolean }) => (q.isError ? 'error' : q.isLoading ? 'loading' : 'ready');
 

@@ -100,6 +100,15 @@ export async function releaseClaim(
       where: { id: row.externalOrderId },
       select: { pancakeOrderId: true, source: true, status: true, deliveredAt: true, goodsValue: true, trackingCode: true, phone: true, phoneMask: true, channel: true, lastPayload: true },
     });
+    // Đơn app gắn pancakeOrderId sau khi claim chat đã lập (đẩy đơn timeout): cộng nữa là hai lần, kể cả claim đã có người duyệt.
+    if (chat && (await tx.order.findFirst({ where: { pancakeOrderId: order.pancakeOrderId }, select: { id: true } }))) {
+      const reason = 'Đơn này là đơn đặt trên Tubu Tree, điểm tính theo đơn đó';
+      const voided = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING' }, data: { state: 'VOIDED', voidReason: reason } });
+      if (voided.count === 1) {
+        await recordClaimEvent(tx, { claimId: row.id, action: 'AUTO_VOID', fromState: 'PENDING', toState: 'VOIDED', userIdBefore: row.userId, userIdAfter: row.userId, note: reason, orderStatus: order.status });
+      }
+      return skipped;
+    }
     // SĐT trên đơn khác SĐT lúc tạo claim (nhân viên sửa đơn): không cộng theo số nào, người kiểm quyết. Claim đã có người duyệt thì thôi.
     if (chat && row.decidedById === null && phoneDiffers(row.orderPhone, order.phone)) {
       const reason = `SĐT trên đơn đã đổi (đuôi ${last3(row.orderPhone!)} thành ${last3(order.phone!)}), cần nhân viên kiểm`;

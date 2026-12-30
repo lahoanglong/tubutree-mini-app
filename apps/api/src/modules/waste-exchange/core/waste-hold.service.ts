@@ -9,7 +9,7 @@ import { readItemCapUsage } from './waste-cap-usage';
 import type { WasteConfigSnapshot } from './waste-config.service';
 import { WasteAccessService } from './waste-access.service';
 import { WASTE_MESSAGES } from './waste-messages';
-import { isHcmProvince } from './waste-pickup-rules';
+import { isHcmOldArea, type OldAreaAddress } from '@tubutree/shared-types';
 
 export type WasteHoldPath = 'CREATE' | 'EDIT' | 'REOPEN';
 export type WasteHoldConfig = Pick<
@@ -24,7 +24,7 @@ export interface WasteHoldInput {
   pointId: string | null;
   existing?: { id: string; pointId: string; capDayKey: string; capMonthKey: string };
   /** Tỉnh/thành của địa chỉ lấy rác (PICKUP kèm đơn, HOME_PICKUP). Thiếu thì hàng nguy hại (Pin cũ) bị chặn: chưa biết có phải TP.HCM. */
-  pickupProvince?: string | null;
+  pickupAddress?: OldAreaAddress | null;
   now: Date;
 }
 export interface WasteLineSnapshot {
@@ -231,7 +231,7 @@ export class WasteHoldService {
       const hazardous = input.lines.filter((l) => itemById.get(l.itemId)?.hazardous);
       const first = hazardous[0];
       const pickedUpAtHome = method === 'PICKUP' || method === 'HOME_PICKUP';
-      if (first && !(pickedUpAtHome && isHcmProvince(input.pickupProvince))) {
+      if (first && !(pickedUpAtHome && input.pickupAddress && isHcmOldArea(input.pickupAddress))) {
         add({ dto: { code: 'ITEM_DROPOFF_ONLY', itemId: first.itemId }, message: WASTE_MESSAGES.HAZARDOUS_HCM_ONLY });
       }
     }

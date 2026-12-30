@@ -121,10 +121,10 @@ export function AddressSection({ addresses, selectedId, onSelect, onSaved, quote
             }}
           >
             <span style={{ flex: 1, minWidth: 0 }}>
-              <Text variant="body-sm" as="span" style={{ display: 'block', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <Text variant="body-sm" as="span" style={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>
                 {view.title}
               </Text>
-              <Text variant="caption" tone="secondary" as="span" style={{ display: 'block', marginTop: 'var(--space-inline-xs)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <Text variant="caption" tone="secondary" as="span" style={{ display: 'block', marginTop: 'var(--space-inline-xs)', overflowWrap: 'anywhere' }}>
                 {view.line}
               </Text>
             </span>

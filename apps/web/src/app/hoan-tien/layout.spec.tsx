@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
 
-const h = vi.hoisted(() => ({ enabled: false, redirect: vi.fn() }));
-vi.mock('next/navigation', () => ({ redirect: h.redirect }));
+const h = vi.hoisted(() => ({ enabled: false }));
 vi.mock('@tubutree/app-core/features', () => ({
   get CASHBACK_ENABLED() {
     return h.enabled;
@@ -11,17 +11,16 @@ vi.mock('@tubutree/app-core/features', () => ({
 import Layout from './layout';
 
 describe('/hoan-tien layout', () => {
-  beforeEach(() => h.redirect.mockClear());
-
-  it('cờ tắt: chuyển về Cá nhân như Mini App (/cashback → /profile)', () => {
+  it('cờ tắt: nói đang tạm đóng, có lối về Cá nhân', () => {
     h.enabled = false;
-    Layout({ children: null });
-    expect(h.redirect).toHaveBeenCalledWith('/tai-khoan');
+    const html = renderToStaticMarkup(<>{Layout({ children: <p>trang hoàn tiền</p> })}</>);
+    expect(html).toContain('Hoàn tiền đang tạm đóng.');
+    expect(html).toContain('href="/tai-khoan"');
+    expect(html).not.toContain('trang hoàn tiền');
   });
 
   it('cờ bật: giữ nguyên trang', () => {
     h.enabled = true;
-    Layout({ children: null });
-    expect(h.redirect).not.toHaveBeenCalled();
+    expect(renderToStaticMarkup(<>{Layout({ children: <p>trang hoàn tiền</p> })}</>)).toContain('trang hoàn tiền');
   });
 });

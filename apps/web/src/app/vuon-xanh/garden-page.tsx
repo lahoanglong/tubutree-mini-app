@@ -155,7 +155,7 @@ function GameBody() {
   // Sheet "Kiếm nước": đích chung của mọi nút thiếu nước. `missing` = số giọt thiếu của nút đã mở nó (null: nút chính).
   const [earn, setEarn] = useState<{ open: boolean; missing: number | null }>({ open: false, missing: null });
   const [waterTick, setWaterTick] = useState(0);
-  const couponUse = useCouponUse();
+  const couponUse = useCouponUse({ stayOnFailure: true });
   const { profileQ, quizQ, quiz, board, missionsQ, dailyQ, missions, forest, community, codex, season, seasonBoard, friends, garden, gardenQ, boardQ, seasonPass, quietParts } = useGameData(true, {
     garden: tab === 'garden',
     community: tab === 'community',
@@ -269,7 +269,10 @@ function GameBody() {
   );
   const feedRow = feedLink && <GameLinkRow icon={MessagesSquare} title="Bảng tin cộng đồng" hint="Khoe thành tích xanh & cổ vũ nhau trồng cây" href={FEED_PATH} />;
   const harvestSpecies: HarvestSpecies | null = harvest.reward?.species ?? null;
-  const closeHarvest = () => setHarvest((h) => ({ ...h, open: false }));
+  const closeHarvest = () => {
+    couponUse.cancel();
+    setHarvest((h) => ({ ...h, open: false }));
+  };
   // navigator.clipboard không có ở ngữ cảnh không bảo mật và vài WebView: ném đồng bộ, nên bọc try/catch chứ không chỉ .catch.
   const copyCoupon = async (code: string) => {
     try {
@@ -541,6 +544,10 @@ function GameBody() {
           onShare={shareToCommunity}
           onCopyCoupon={(code) => void copyCoupon(code)}
           couponNotice={couponUse.notice}
+          onCouponCart={() => {
+            closeHarvest();
+            couponUse.toCart();
+          }}
           couponUsing={Boolean(couponUse.usingCode)}
           onUseCoupon={(code) => void couponUse.use(code, closeHarvest)}
         />

@@ -347,7 +347,7 @@ test.describe('Web khách: Kho quà và Hoàn tiền', () => {
   });
 
   test('Hoàn tiền: chọn sàn, POST /cashback/click đúng merchantId rồi mở link đối tác ở tab mới', async ({ page, api, context }) => {
-    test.skip(!CASHBACK_ENABLED, 'Lối vào hoàn tiền đang tắt (CASHBACK_ENABLED): /hoan-tien về Cá nhân. Bật cờ thì test này chạy lại.');
+    test.skip(!CASHBACK_ENABLED, 'Lối vào hoàn tiền đang tắt (CASHBACK_ENABLED): /hoan-tien chỉ hiện câu tạm đóng. Bật cờ thì test này chạy lại.');
     api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
     api.get('/me', () => USER);
     api.get('/config/public', { freeshipThreshold: 500000, cashbackHoldDays: 45, waste: { enabled: false, dropoff: false, mailin: false, pickup: false } });
@@ -370,18 +370,15 @@ test.describe('Web khách: Kho quà và Hoàn tiền', () => {
     expect(api.callsTo('POST', '/cashback/click')[0]!.body).toEqual({ merchantId: 'm1' });
   });
 
-  test('Hoàn tiền: cờ tắt thì mở thẳng /hoan-tien về Cá nhân như Mini App (/cashback → /profile)', async ({ page, api }) => {
+  test('Hoàn tiền: cờ tắt thì mở thẳng /hoan-tien thấy câu tạm đóng và lối về Cá nhân', async ({ page, api }) => {
     test.skip(CASHBACK_ENABLED, 'Cờ bật: lối vào mở lại, xem test chọn sàn ở trên.');
     api.post('/auth/refresh', () => ({ accessToken: 'e2e-token', user: USER }));
     api.get('/me', () => USER);
     api.get('/config/public', { freeshipThreshold: 500000, cashbackHoldDays: 45, waste: { enabled: false, dropoff: false, mailin: false, pickup: false } });
-    // Cá nhân (đích chuyển hướng) tự gọi các API này; test chỉ kiểm địa chỉ.
-    api.allowUnmocked(
-      'GET /me/loyalty', 'GET /me/wallet', 'GET /me/coupons', 'GET /me/summary', 'GET /me/notifications', 'GET /me/referral', 'GET /orders', 'GET /auth/me',
-      'GET /dealer/me', 'GET /brand/owner/me', 'GET /me/subscriptions', 'GET /chat/summary', 'GET /me/badges', 'GET /me/wishlist/ids', 'POST /events',
-    );
+    api.allowUnmocked('GET /me/summary', 'GET /me/notifications', 'GET /chat/summary', 'GET /me/badges', 'GET /me/wishlist/ids', 'POST /events');
     await page.goto('/hoan-tien');
-    await expect(page).toHaveURL(/\/tai-khoan$/);
+    await expect(page.getByText('Hoàn tiền đang tạm đóng.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Về trang Cá nhân' })).toHaveAttribute('href', '/tai-khoan');
   });
 });
 

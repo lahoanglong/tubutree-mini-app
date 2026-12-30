@@ -86,7 +86,7 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
     renderPdp();
     expect(await screen.findByText('Gian hàng của Nguyễn Văn Shop A tự giao')).toBeInTheDocument();
     expect(screen.queryByText(/Gian hàng Gian hàng/)).toBeNull();
-    expect(screen.getByText(/Thanh toán khi nhận hàng \(COD\) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay/)).toBeInTheDocument();
+    expect(screen.getByText(/Thanh toán khi nhận hàng \(COD\) hoặc bằng Ví Tubu, không nhận chuyển khoản\./)).toBeInTheDocument();
   });
 
   it('R3-MERCHANT-3: gian hàng tạm nghỉ → báo chưa nhận đơn, tắt nút mua, không mời đặt định kỳ/mua chung', async () => {

@@ -51,6 +51,20 @@ export function FlowerProofCard({ order, className }: FlowerProofCardProps) {
     },
   });
   const data = q.data;
+  if (q.isError && !data && (q.error as { status?: number }).status !== 404) {
+    return (
+      <section data-testid="flower-proof" className={className}>
+        <Text variant="body-sm" tone="secondary" as="div">
+          {FLOWER_PROOF_COPY.loadError}
+        </Text>
+        <div className="mt-2">
+          <Button variant="secondary" loading={q.isFetching} onPress={() => void q.refetch()}>
+            {FLOWER_PROOF_COPY.retry}
+          </Button>
+        </div>
+      </section>
+    );
+  }
   if (!hasFlowerProof(data)) return null;
   const [latest, ...earlier] = data.proofs;
   const status = flowerProofStatusText(data);

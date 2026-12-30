@@ -1,5 +1,5 @@
 import { flowerExpressOpenAt } from './flower-zone';
-import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, isHcmAddress } from './zone-delivery';
+import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, isHcmAddress, isHcmWardCode, type HcmAddressInput } from './zone-delivery';
 import { foodDeliveryFor, foodShiftedDay, isDayOff, type FoodDelivery, type ZoneDaysOff } from './zone-days-off';
 
 /**
@@ -77,6 +77,33 @@ export const HCM_EXCLUDED_WARDS_129: readonly (readonly [code: string, name: str
 ];
 
 export const HCM_EXCLUDED_WARD_CODES_129: readonly string[] = HCM_EXCLUDED_WARDS_129.map(([code]) => code);
+
+export interface OldAreaAddress extends HcmAddressInput {
+  district?: string | null;
+}
+
+const canonWardCode = (v: string | null | undefined): string => (v ?? '').trim().toUpperCase().replace(/_/g, '');
+const excludedCanonCodes = new Set(HCM_EXCLUDED_WARD_CODES_129.map(canonWardCode));
+// Giữ dấu: "Xã Thạnh An" (Cần Giờ) và "Xã Thanh An" (Bình Dương cũ) chỉ khác nhau ở dấu.
+const exactName = (v: string | null | undefined): string => (v ?? '').normalize('NFC').trim().toLowerCase();
+const excludedExactNames = new Set(HCM_EXCLUDED_WARDS_129.map(([, name]) => exactName(name)));
+
+/**
+ * Địa chỉ thuộc TP.HCM địa giới cũ (gồm TP. Thủ Đức): luật chung cho ngày giao dự kiến và lấy Pin tận nơi. Mã phường quyết định; tên tỉnh đã lưu
+ * (có thể là "Bình Dương" chung mã 129) không quyết định. Không biết nơi nào thì trả false, tức lấy mốc xa hơn và không hứa.
+ * Địa chỉ cũ 3 cấp (có quận, chưa có mã phường mới) xét theo tên tỉnh và quận.
+ */
+export function isHcmOldArea(a: OldAreaAddress): boolean {
+  const code = canonWardCode(a.wardCode);
+  if (code.startsWith('84VN')) {
+    if (!isHcmWardCode(code) || excludedCanonCodes.has(code)) return false;
+    // Mã 129 đã đủ để kết luận; mã 79 không nằm trong bảng loại nên xét thêm tên phường.
+    return code.startsWith('84VN129') || !excludedExactNames.has(exactName(a.ward));
+  }
+  if (!(a.district ?? '').trim()) return false;
+  if (/c[oô]n [dđ][aả]o/i.test(`${a.district} ${a.ward ?? ''}`.normalize('NFC'))) return false;
+  return isHcmAddress({ province: a.province, ward: a.ward });
+}
 
 export type ZoneCheckStatus = 'ok' | 'blocked';
 

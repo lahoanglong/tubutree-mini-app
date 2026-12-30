@@ -173,6 +173,8 @@ export async function ensureChatClaim(
       select: { id: true, source: true, phone: true, claim: { select: { orderPhone: true } } },
     });
     if (!head || head.source !== 'CHAT' || !head.phone) return 'SKIPPED';
+    // Đơn app tới trước khi có id thì dòng ngoài còn lại: điểm của nó đi theo đơn Tubu.
+    if (!head.claim && (await prisma.order.findFirst({ where: { pancakeOrderId }, select: { id: true } }))) return 'SKIPPED';
     const phone = head.phone;
     const staffMap = await loadStaffMap(deps.config);
     const verify: PhoneVerify = { now, maxDays: cfg.phoneVerifiedMaxDays };

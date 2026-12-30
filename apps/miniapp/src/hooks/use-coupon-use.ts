@@ -51,6 +51,7 @@ export function useCouponUse() {
     }
     if (couponUseTarget(before.itemCount) === 'products') {
       onBeforeNavigate?.();
+      notify({ text: 'Giỏ đang trống. Chọn món xong rồi dùng mã nhé.', type: 'info' });
       goSmart('/browse');
       return;
     }

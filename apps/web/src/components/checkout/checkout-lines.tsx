@@ -107,7 +107,7 @@ function LineRow({ item, lines, fix }: { item: CheckoutLineView; lines: readonly
     <>
       <div data-testid="checkout-line" className="flex justify-between gap-2">
         <span className="min-w-0 text-[color:var(--color-text-secondary)]">
-          <span className="line-clamp-2">{item.productName}</span>
+          <span className="block break-words">{item.productName}</span>
           <span className="block text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
             {lineVariation && <span>{lineVariation}</span>}
             {lineVariation ? ' · ' : ''}×{item.quantity}
@@ -199,7 +199,7 @@ export function MobileItems({
                 <div key={it.id} className="flex items-center gap-2.5">
                   <ProductThumb src={it.thumbnail} alt={it.productName} size={48} />
                   <div className="min-w-0 flex-1">
-                    <div className="line-clamp-2 text-sm">{it.productName}</div>
+                    <div className="break-words text-sm">{it.productName}</div>
                     {/* Phân loại và đơn giá × số lượng chung một dòng chú thích (cùng Mini App). */}
                     <div className="text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
                       {lineMeta(it, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}

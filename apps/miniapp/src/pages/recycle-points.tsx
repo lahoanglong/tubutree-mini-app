@@ -70,6 +70,7 @@ export default function RecyclePointsPage() {
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [noLocation, setNoLocation] = useState(false);
   const locationBusy = useRef(false);
 
   // Tab theo cặp mã + tên: nhiều tỉnh cũ chung một mã (xem geo-option.ts).
@@ -90,10 +91,12 @@ export default function RecyclePointsPage() {
     if (locationBusy.current) return;
     locationBusy.current = true;
     setLocating(true);
+    setNoLocation(false);
     try {
       const loc = await requestZaloLocation();
       if (!loc) {
         trackRecycleStep('geo_denied');
+        setNoLocation(true);
         return;
       }
       trackRecycleStep('geo_granted');
@@ -103,9 +106,9 @@ export default function RecyclePointsPage() {
       if (r.some((p) => p.distanceKm != null)) {
         setNearby(r);
         setTab(NEAR_TAB);
-      }
+      } else setNoLocation(true);
     } catch {
-      // Location only adds a group; a failure shows nothing (spec 4.4, 14.8, 16.1).
+      setNoLocation(true);
     } finally {
       locationBusy.current = false;
       setLocating(false);
@@ -203,6 +206,11 @@ export default function RecyclePointsPage() {
         <Button variant="secondary" icon={MapPin} loading={locating} onPress={() => void takeLocation()}>
           Dùng vị trí của tôi
         </Button>
+      )}
+      {noLocation && (
+        <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 0 }}>
+          Chưa lấy được vị trí. Bạn chọn tỉnh hoặc gõ tên đường ở ô tìm kiếm nhé.
+        </Text>
       )}
       {tabItems.length > 0 && <SegmentedTabs scroll value={tab} onChange={setTab} items={tabItems} />}
       {list.length > 0 ? (

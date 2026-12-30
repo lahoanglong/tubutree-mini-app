@@ -572,6 +572,8 @@ export const SHOP_COPY: Record<string, string> = {
     'Số nhận hàng khác số tài khoản. Tin xác nhận đơn gửi về Zalo số {phone}.',
   'checkout.orderZalo.recipientToggle':
     'Gửi thêm thông báo giao hàng (không kèm giá) cho số người nhận',
+  'checkout.orderZalo.recipientOff':
+    'Số người nhận đã đổi. Muốn báo cho họ, bạn tick lại nhé.',
   'settings.orderZalo': 'Hành trình đơn hàng qua Zalo',
   // Lời mời kết bạn Zalo Tubu Tree ở màn đặt xong, chi tiết đơn và trang theo dõi đơn vãng lai /don (chỉ đơn có đồng ý, khách chưa là bạn Zalo).
   'order.zaloFriend.body': 'Nhận tin và theo dõi đơn {code} miễn phí qua Zalo Tubu Tree',

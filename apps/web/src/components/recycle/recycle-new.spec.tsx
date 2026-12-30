@@ -567,7 +567,7 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
       selectValue(select, '84_VN129|Hồ Chí Minh');
       await flush(10);
       expect(previewCalls()).toContainEqual(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '84_VN129' }));
-      expect(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!.selectedOptions[0]!.textContent).toBe('Hồ Chí Minh');
+      expect(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!.selectedOptions[0]!.textContent).toBe('Hồ Chí Minh (gồm Bà Rịa-Vũng Tàu, Bình Dương)');
       expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính từ Hồ Chí Minh:');
       expect(loadDraft()).toMatchObject({ provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' });
     });
@@ -576,9 +576,8 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
       state.preview = (b) => preview((b as WastePreviewRequest).method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Bà Rịa-Vũng Tàu' } } : {});
       atStep2({ ...DRAFT, method: 'MAIL_IN', provinceCode: '84_VN129' });
       const c = await mount();
-      expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính: ');
-      expect(method(c, 'MAIL_IN').textContent).not.toContain('Bà Rịa-Vũng Tàu');
-      expect(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!.value).toBe('');
+      expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính từ Hồ Chí Minh:');
+      expect(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!.value).toBe('84_VN129|Hồ Chí Minh');
     });
     it('chưa chọn tỉnh, máy chủ lấy tỉnh từ địa chỉ mặc định Hồ Chí Minh: dòng phí ghi "từ Hồ Chí Minh", không phải dòng đầu cùng mã', async () => {
       state.provinces = MERGED;

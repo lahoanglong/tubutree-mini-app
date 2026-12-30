@@ -18,8 +18,8 @@ const TRACKING_CODE_MAX = 64;
 
 /** Bill (năng lực `order_events.bill_v1`): tối đa 15 món theo `OrderItem.id` tăng dần, phần còn lại báo bằng `items_more`. MSS nhận tới 30. */
 export const BILL_MAX_ITEMS = 15;
-export const BILL_ITEM_NAME_MAX = 60;
-export const BILL_VARIANT_MAX = 30;
+export const BILL_ITEM_NAME_MAX = 120;
+export const BILL_VARIANT_MAX = 60;
 const BILL_QTY_MAX = 9_999;
 /** Link xem đơn tối đa (khớp `MSS_DETAIL_URL_MAX` của mss-order-link.ts; khai lại ở đây để file này không import gì của checkout). */
 const BILL_LINK_MAX = 120;
@@ -104,10 +104,10 @@ export function billMoneyConsistent(total: number, bill: Pick<MssBillInput, 'sub
 
 /** Một món của bill theo hợp đồng bill_v1, hoặc null khi món không hợp lệ (cả danh sách món bị bỏ: MSS trả 422 cho cả sự kiện nếu gửi món sai). */
 function billItem(it: MssBillItemInput): Record<string, string | number | boolean> | null {
-  const name = clip(it.name ?? '', BILL_ITEM_NAME_MAX);
+  const name = clipUnits(it.name ?? '', BILL_ITEM_NAME_MAX);
   if (!name || !Number.isInteger(it.qty) || it.qty < 1 || it.qty > BILL_QTY_MAX || !isMoney(it.unitPrice) || !isMoney(it.lineTotal)) return null;
   const out: Record<string, string | number | boolean> = { name };
-  const variant = it.variant ? clip(it.variant, BILL_VARIANT_MAX) : '';
+  const variant = it.variant ? clipUnits(it.variant, BILL_VARIANT_MAX) : '';
   if (variant) out.variant = variant;
   out.qty = it.qty;
   out.unit_vnd = it.unitPrice;
@@ -149,7 +149,17 @@ function clip(text: string, max: number): string {
   return chars.length <= max ? chars.join('') : chars.slice(0, max).join('').trimEnd();
 }
 
-/** Tên gọi để chào: chữ cuối của họ tên ("Nguyễn Thị Lan" → "Lan"); tên mặc định của khách vãng lai thì bỏ. */
+/** MSS kiểm trần tên món bằng đơn vị UTF-16 (zod `.max`): quá là 4xx và mất cả tin. */
+function clipUnits(text: string, max: number): string {
+  let out = '';
+  for (const c of text.replace(/\s+/g, ' ').trim()) {
+    if (out.length + c.length > max) break;
+    out += c;
+  }
+  return out.trimEnd();
+}
+
+/** Tên gọi để chào:chữ cuối của họ tên ("Nguyễn Thị Lan" → "Lan"); tên mặc định của khách vãng lai thì bỏ. */
 export function greetingName(fullName: string | null | undefined): string | null {
   const name = (fullName ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
   if (!name || name === 'Khách') return null;

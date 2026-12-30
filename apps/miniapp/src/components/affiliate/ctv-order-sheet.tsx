@@ -192,11 +192,15 @@ export function CtvOrderSheet({ onClose }: { onClose: () => void }) {
   // Báo giá đang tính: gửi đơn lúc này sẽ không kèm tổng đã báo cho khách nên máy chủ không bắt được giá đổi. Báo giá lỗi hẳn thì vẫn cho đặt như trước.
   const quotePending = itemsOk && !quote && !quoteFailed;
   // Trần COD mỗi đơn (máy chủ trả lý do trong báo giá, cùng câu nó từ chối lúc tạo đơn): khoá COD, tự chuyển sang chuyển khoản.
+  const [transferDropped, setTransferDropped] = useState(false);
   const codBlocked = quote?.blockedPaymentMethods?.COD ?? null;
   const transferPaused = usePublicConfig().bankTransferPaused === true || !!quote?.blockedPaymentMethods?.BANK_TRANSFER;
   useEffect(() => {
     if (codBlocked && !transferPaused && payment === 'COD') setPayment('BANK_TRANSFER');
-    if (transferPaused && payment === 'BANK_TRANSFER') setPayment('COD');
+    if (transferPaused && payment === 'BANK_TRANSFER') {
+      setPayment('COD');
+      setTransferDropped(true);
+    }
   }, [codBlocked, transferPaused, payment]);
 
   const body: CtvOrderInput = {
@@ -458,6 +462,13 @@ export function CtvOrderSheet({ onClose }: { onClose: () => void }) {
         <div id="ctv-cod-blocked" style={{ marginTop: 6 }}>
           <Text variant="caption" tone="secondary" as="div">
             {codBlocked}
+          </Text>
+        </div>
+      )}
+      {transferDropped && transferPaused && !codBlocked && (
+        <div role="status" style={{ marginTop: 'var(--space-stack-xs)' }}>
+          <Text variant="caption" tone="secondary" as="div">
+            Tubu đang tạm dừng nhận chuyển khoản. Đơn đổi sang thu tiền khi nhận.
           </Text>
         </div>
       )}

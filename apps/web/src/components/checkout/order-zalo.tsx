@@ -51,7 +51,7 @@ export function useOrderZaloFriendKnown(): boolean {
   return q.data?.friendKnown === true;
 }
 
-export type OrderZaloRecipientToggle = { buyerPhoneMasked: string; on: boolean; onChange: (v: boolean) => void };
+export type OrderZaloRecipientToggle = { buyerPhoneMasked: string; on: boolean; turnedOff: boolean; onChange: (v: boolean) => void };
 
 /**
  * `checked` là giá trị gửi kèm đơn; undefined khi ô không hiện (máy chủ dùng lựa chọn đã nhớ). `address` là địa chỉ đang chọn: tài khoản chưa có
@@ -63,10 +63,13 @@ export function useOrderZaloConsent(address?: { id: string; phone?: string | nul
   const view = orderZaloConsentView(status, address?.phone);
   const [picked, setPickedState] = useState<boolean | null>(null);
   const [toggleOn, setToggleOn] = useState(false);
-  const addressId = address?.id ?? null;
-  const [toggleAddress, setToggleAddress] = useState(addressId);
-  if (toggleAddress !== addressId) {
-    setToggleAddress(addressId);
+  // "Sửa" địa chỉ giữ nguyên id: phải so cả số, không thì công tắc còn bật cho người nhận mới.
+  const addressKey = `${address?.id ?? ''}|${address?.phone ?? ''}`;
+  const [toggleAddress, setToggleAddress] = useState(addressKey);
+  const [turnedOff, setTurnedOff] = useState(false);
+  if (toggleAddress !== addressKey) {
+    setToggleAddress(addressKey);
+    if (toggleOn) setTurnedOff(true);
     setToggleOn(false);
   }
   const checked = view ? picked ?? view.checked : undefined;
@@ -74,9 +77,16 @@ export function useOrderZaloConsent(address?: { id: string; phone?: string | nul
   const notifyRecipientZalo = recipientView !== null && toggleOn;
   const setPicked = (v: boolean) => {
     setPickedState(v);
-    if (!v) setToggleOn(false);
+    if (!v) {
+      setToggleOn(false);
+      setTurnedOff(false);
+    }
   };
-  const recipient: OrderZaloRecipientToggle | undefined = recipientView ? { buyerPhoneMasked: recipientView.buyerPhoneMasked, on: notifyRecipientZalo, onChange: setToggleOn } : undefined;
+  const onToggle = (v: boolean) => {
+    setTurnedOff(false);
+    setToggleOn(v);
+  };
+  const recipient: OrderZaloRecipientToggle | undefined = recipientView ? { buyerPhoneMasked: recipientView.buyerPhoneMasked, on: notifyRecipientZalo, turnedOff, onChange: onToggle } : undefined;
   return { view, checked, setPicked, recipient, notifyRecipientZalo };
 }
 
@@ -114,6 +124,11 @@ function RecipientToggle({ recipient }: { recipient: OrderZaloRecipientToggle })
         </span>
         <span className="text-sm text-[color:var(--color-text-primary)]">{fillCopy('checkout.orderZalo.recipientToggle')}</span>
       </label>
+      {recipient.turnedOff && (
+        <p role="status" className="text-caption text-[color:var(--color-text-secondary)]">
+          {fillCopy('checkout.orderZalo.recipientOff')}
+        </p>
+      )}
     </div>
   );
 }

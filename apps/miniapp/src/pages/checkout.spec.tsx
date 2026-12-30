@@ -1062,7 +1062,7 @@ describe('CheckoutPage — dòng hàng và chip mã (K2)', () => {
     mocks.getCart.mockResolvedValue({ ...CART, items: [{ ...CART.items[0]!, productName: LONG, variationName: 'Can 5 lít hương chanh' }] });
     renderPage();
     const name = await screen.findByText(LONG);
-    expect(name.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(name.style.getPropertyValue('-webkit-line-clamp')).toBe('');
     expect(name.style.whiteSpace).not.toBe('nowrap');
     const variation = screen.getByText('Can 5 lít hương chanh · 50.000đ × 1');
     expect(variation).not.toBe(name);

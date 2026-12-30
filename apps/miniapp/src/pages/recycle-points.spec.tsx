@@ -90,6 +90,8 @@ beforeEach(() => {
   mocks.requestZaloLocation.mockResolvedValue(null);
 });
 
+const NO_LOCATION = 'Chưa lấy được vị trí. Bạn chọn tỉnh hoặc gõ tên đường ở ô tìm kiếm nhé.';
+
 describe('/recycle/points (§4.4)', () => {
   it('không có state điều hướng → về /recycle/new', async () => {
     mocks.location.state = null;
@@ -175,6 +177,7 @@ describe('/recycle/points (§4.4)', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Dùng vị trí của tôi' }));
     await waitFor(() => expect(mocks.getNearbyWastePoints).toHaveBeenCalled());
+    expect(await screen.findByText(NO_LOCATION)).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Gần tôi' })).toBeNull();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['TP.HCM', 'Hà Nội']);
   });

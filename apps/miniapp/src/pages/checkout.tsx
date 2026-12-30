@@ -919,7 +919,7 @@ export default function CheckoutPage() {
   const shipRow = quote.data ? shippingRowView(quote.data) : null;
   // Cùng điều kiện với màn thành công: chưa có cấu hình thì không hứa ngày giao; giỏ chỉ có hàng gian hàng tự giao thì cũng không.
   const etaLabel = publicConfig.isLoaded
-    ? checkoutEtaLabel(publicConfig.shippingEta, shipments.map((sh) => sh.fulfiller.kind), undefined, etaSchedule(publicConfig), addresses.data?.find((a) => a.id === addressId)?.province)
+    ? checkoutEtaLabel(publicConfig.shippingEta, shipments.map((sh) => sh.fulfiller.kind), undefined, etaSchedule(publicConfig), addresses.data?.find((a) => a.id === addressId))
     : null;
 
   const shownItems = itemIds
@@ -1049,7 +1049,7 @@ export default function CheckoutPage() {
               <Box key={it.id} flex alignItems="center" style={{ gap: 10 }}>
                 <ProductThumb src={it.thumbnail} alt={it.productName} size={48} />
                 <Box style={{ flex: 1, minWidth: 0 }}>
-                  <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{it.productName}</Text>
+                  <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, overflowWrap: 'anywhere' }}>{it.productName}</Text>
                   {/* Phân loại và đơn giá × số lượng chung một dòng chú thích. */}
                   <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13, fontVariantNumeric: 'tabular-nums' }}>
                     {lineMeta(it.variationName, it.productName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}

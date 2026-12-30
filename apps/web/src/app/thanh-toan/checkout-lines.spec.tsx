@@ -111,12 +111,12 @@ describe('/thanh-toan: danh sách hàng ở khung Đơn hàng (web, từ md)', (
     expect(name.contains(variation)).toBe(false);
   });
 
-  it('tên dài tiếng Việt có dấu: tối đa hai dòng (line-clamp-2), không cắt một dòng', async () => {
+  it('tên dài tiếng Việt có dấu: hiện đủ, không cắt dòng', async () => {
     mocks.count = 2;
     mocks.longName = true;
     const c = await mount();
     const name = Array.from(list(c).querySelectorAll('span')).find((s) => s.children.length === 0 && s.textContent?.startsWith('Nước rửa chén'))!;
-    expect(name.className).toMatch(/\bline-clamp-2\b/);
+    expect(name.className).not.toMatch(/line-clamp/);
     expect(name.className).not.toMatch(/\btruncate\b/);
   });
 });

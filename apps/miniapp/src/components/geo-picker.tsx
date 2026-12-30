@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { getProvinces, getCommunes, type GeoOption } from '../services/geo-api';
-import { includesFolded } from '../utils/vn-fold';
+import { filterProvinces, mergeProvinces, provinceLabel } from '@tubutree/app-core/geo-provinces';
 import { vi } from '../i18n/vi';
 import { BottomSheet } from './ui/bottom-sheet';
 import { Icon } from './ui/icon';
@@ -22,7 +22,7 @@ export const EMPTY_GEO: GeoValue = { province: '', provinceCode: '', ward: '', w
 
 /** Lọc không dấu, không phân biệt hoa/thường; ô tìm trống giữ nguyên toàn bộ danh sách. */
 export function filterGeoOptions(options: readonly GeoOption[], query: string): GeoOption[] {
-  return query.trim() ? options.filter((o) => includesFolded(o.name, query)) : [...options];
+  return filterProvinces(options, query);
 }
 
 const RETRY_STYLE: CSSProperties = {
@@ -59,7 +59,7 @@ export function GeoPicker({
   provinceLocked?: boolean;
 }) {
   const errId = useId();
-  const provincesQ = useQuery({ queryKey: ['geo-provinces'], queryFn: getProvinces, staleTime: Infinity, enabled: !provinceLocked });
+  const provincesQ = useQuery({ queryKey: ['geo-provinces'], queryFn: getProvinces, staleTime: Infinity, enabled: !provinceLocked, select: mergeProvinces });
   const communesQ = useQuery({
     queryKey: ['geo-communes', value.provinceCode],
     queryFn: () => getCommunes(value.provinceCode),
@@ -157,7 +157,8 @@ function GeoSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const shown = filterGeoOptions(options, query);
-  const text = selected?.name ?? saved;
+  // Tên đang lưu là tên sẽ gửi đi; danh sách tỉnh đã gộp nên dòng được tick có thể mang tên khác.
+  const text = saved || selected?.name;
 
   const close = () => {
     setOpen(false);
@@ -246,7 +247,7 @@ function GeoSelect({
               }}
             >
               <Text variant="body-md" style={o === selected ? { fontWeight: 600 } : undefined}>
-                {o.name}
+                {provinceLabel(o)}
               </Text>
             </button>
           ))}

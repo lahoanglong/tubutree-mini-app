@@ -46,6 +46,9 @@ export const FLOWER_PROOF_COPY = {
   /** Khi hoa đã rời gian hàng, ≤ 60 ký tự. */
   closed: 'Bó hoa đã đi giao nên không chỉnh được nữa.',
   error: 'Chưa gửi được, bạn thử lại nhé.',
+  /** Không đọc được ảnh: đơn gian hàng nào cũng gọi API nên câu không khẳng định đã có ảnh. */
+  loadError: 'Chưa kiểm tra được ảnh chờ bạn duyệt.',
+  retry: 'Thử lại',
   earlier: 'Ảnh trước đó',
 } as const;
 
