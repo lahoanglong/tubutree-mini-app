@@ -1,6 +1,7 @@
 'use client';
 
 import type { QueryClient } from '@tanstack/react-query';
+import { guestToken, isUnpicked, markUnpicked, readUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { addToCart, getCart, getProductStock } from '../shop-client';
 import { clearAccountSelection, clearGuestSelection, recallGuestPick, recallGuestSelection, rememberCheckoutSelection } from '../checkout-selection';
 import { cartKey } from '../cart-key';
@@ -84,7 +85,13 @@ async function carrySelection(qc: QueryClient): Promise<void> {
   rememberCheckoutSelection(wholeCart ? null : ids);
 }
 
-const waitingToMerge = (picked: readonly string[]) => readGuestCart().some((l) => picked.includes(l.variationId));
+/** Món đã bỏ chọn ở giỏ khách vẫn bỏ ở giỏ tài khoản: ghi lại theo dòng giỏ vừa gộp. */
+async function carryUnpicked(variationIds: readonly string[]): Promise<void> {
+  const cart = await getCart().catch(() => null);
+  for (const it of cart?.items ?? []) if (variationIds.includes(it.variationId)) markUnpicked(it.id, it.quantity);
+}
+
+const waitingToMerge =(picked: readonly string[]) => readGuestCart().some((l) => picked.includes(l.variationId));
 
 /** Xong khi mọi món đã chọn rời giỏ khách, tức đã sang giỏ tài khoản hoặc bị từ chối hẳn. */
 function pickedLinesMerged(picked: readonly string[]): Promise<void> {
@@ -114,8 +121,13 @@ export async function carrySelectionFromOtherTab(qc: QueryClient): Promise<void>
 export function runGuestMerge(qc: QueryClient): Promise<GuestMergeResult | null> {
   // Khách đã chọn lại lúc chưa đăng nhập thì lựa chọn cũ của tài khoản hết nghĩa. Xoá trước khi gộp: xoá sau thì mất món khách vừa chọn ở trang giỏ trong lúc chờ.
   if (recallGuestSelection() !== undefined) clearAccountSelection();
+  // Đọc trước khi gộp: gộp xong thì dòng khách (và khoá nhớ theo nó) không còn.
+  const map = readUnpicked();
+  const unticked = readGuestCart().filter((l) => isUnpicked(map, guestToken(l), l.quantity)).map((l) => l.variationId);
   return mergeGuestCart({ getCart, addToCart, getStock: getProductStock }).then(async (r) => {
     if (r) {
+      // Ghi trước khi tải lại giỏ để giỏ không hiện món đã bỏ là đang chọn.
+      if (unticked.length > 0) await carryUnpicked(unticked);
       saveNote(r, Date.now());
       // `invalidateQueries` không huỷ lệnh hỏi giỏ mà không còn trang nào đọc: giỏ hỏi từ trước khi gộp về sau sẽ được coi là giỏ hiện tại.
       await qc.cancelQueries({ queryKey: ['cart'] });

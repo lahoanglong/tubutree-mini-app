@@ -520,7 +520,10 @@ export class EventWheelService {
         : await this.prisma.variation.findMany({ where: { id: { in: [...new Set(claims.map((c) => c.variationId))] } }, select: { id: true, productId: true } });
     const productOf = new Map(variations.map((v) => [v.id, v.productId]));
     const products = await this.giftProducts([...productOf.values()]);
-    return claims.map((c) => ({ ...giftOf(c, nowMs), imageUrl: products.get(productOf.get(c.variationId) ?? '')?.imageUrl ?? null }));
+    return claims.map((c) => {
+      const product = products.get(productOf.get(c.variationId) ?? '');
+      return { ...giftOf(c, nowMs), imageUrl: product?.imageUrl ?? null, slug: product?.slug ?? null };
+    });
   }
 
   private async stateOf(event: EventRow, userId: string | null) {

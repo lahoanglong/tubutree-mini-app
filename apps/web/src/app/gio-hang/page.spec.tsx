@@ -75,6 +75,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   state.updates = [];
   state.removed = [];
   state.cart = cartOf([line({})]);

@@ -108,6 +108,7 @@ import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notic
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
 import { useStorefrontContext } from '../store/storefront-context';
 import { rememberCheckoutSelection } from '../utils/checkout-selection';
+import { useDeselected } from '../utils/use-deselected';
 import { subtotalBucket } from '@tubutree/shared-types';
 import { setCheckoutEntry, trackEvent } from '../services/analytics';
 import { isTransientError } from '../services/query-client';
@@ -374,7 +375,7 @@ export default function CartPage() {
   );
   // Chọn từng món: lưu tập ĐÃ BỎ CHỌN (deselected) → món mới auto-chọn, món xoá tự biến mất
   // (không cần đồng bộ tay). checkout chỉ thanh toán các món đang chọn.
-  const [deselected, setDeselected] = useState<Set<string>>(new Set());
+  const { deselected, setDeselected, setAside, keepUnpicked } = useDeselected(cart.data?.items ?? []);
   const toggleSelect = (id: string) =>
     setDeselected((prev) => {
       const next = new Set(prev);
@@ -655,6 +656,8 @@ export default function CartPage() {
   // Mỗi nơi giao thành một đơn riêng khi đặt (D4): chia giỏ theo nơi giao để khách thấy trước.
   const groups = groupByFulfiller(summary.items);
   const withHeaders = showFulfillerHeaders(groups);
+  // "N kiện giao riêng" đếm theo món đang mua; đầu kiện vẫn chia mọi món trong giỏ.
+  const pickedParcels = groupByFulfiller(pricingLines).length;
   // Món đang chọn (không nằm trong deselected). Toàn-chọn → checkout gửi itemIds=undefined (toàn giỏ).
   const selectedItems = summary.items.filter((l) => !deselected.has(l.id));
   // "Chỉ phần Tubu giao" theo phần ĐANG CHỌN (như web): món gian hàng tự giao đã bỏ chọn không làm tiến độ miễn phí giao tính lại theo kiện Tubu.
@@ -775,7 +778,7 @@ export default function CartPage() {
       if (countEdits(queryClient, 0) > 0 || queryClient.isMutating() > 0) return;
       // Món hết chỉ bỏ chọn, không xoá: quay lại giỏ vẫn thấy chúng (bỏ chọn) để mua khi có hàng lại.
       const drop = new Set(recovery.soldOutIds);
-      setDeselected((prev) => new Set([...prev, ...drop]));
+      setAside([...drop]);
       startCheckout(selectedItems.filter((l) => !drop.has(l.id)));
       return;
     }
@@ -919,9 +922,9 @@ export default function CartPage() {
             style={{ gap: 8 }}
           >
             <Checkbox checked={allSelected} onChange={toggleAll} label="Chọn tất cả" />
-            {withHeaders && parcelSummary(groups.length) && (
+            {withHeaders && parcelSummary(pickedParcels) && (
               <Text variant="caption" tone="secondary" as="span" data-testid="parcel-summary">
-                {parcelSummary(groups.length)}
+                {parcelSummary(pickedParcels)}
               </Text>
             )}
           </Box>
@@ -975,7 +978,11 @@ export default function CartPage() {
                   note={<ParcelLineNote line={line} lines={g.items} />}
                   selected={!deselected.has(line.id)}
                   onToggleSelect={() => !isPendingAddonLine(line) && toggleSelect(line.id)}
-                  onQty={(qty) => !isPendingAddonLine(line) && update.mutate({ id: line.id, qty })}
+                  onQty={(qty) => {
+                    if (isPendingAddonLine(line)) return;
+                    keepUnpicked(line.id, qty);
+                    update.mutate({ id: line.id, qty });
+                  }}
                   onRemove={() => !isPendingAddonLine(line) && requestRemove(line)}
                   onOpen={() => navigate(`/product/${line.slug}`)}
                   onFlashEnd={() => void queryClient.invalidateQueries({ queryKey: ['cart'] })}

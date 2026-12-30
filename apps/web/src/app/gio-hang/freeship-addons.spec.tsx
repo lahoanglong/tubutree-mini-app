@@ -140,6 +140,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   state.cart = cartOf([line()]);
   state.best = BEST;
   state.bestError = false;

@@ -141,4 +141,15 @@ describe('QuantitySelector — nhập nhanh (editable, quickSteps)', () => {
       expect(screen.getByLabelText(name)).toBeInTheDocument();
     }
   });
+
+  it('dừng ở trần 99 thì nói "Tối đa 99 sản phẩm" (như web); dưới trần hay trần theo tồn thì không', () => {
+    const { rerender } = render(<QuantitySelector capNote value={98} max={99} onChange={() => {}} />);
+    expect(screen.queryByText('Tối đa 99 sản phẩm')).toBeNull();
+    rerender(<QuantitySelector capNote value={99} max={99} onChange={() => {}} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Tối đa 99 sản phẩm');
+    rerender(<QuantitySelector capNote value={20} max={20} onChange={() => {}} />);
+    expect(screen.queryByRole('status')).toBeNull();
+    rerender(<QuantitySelector value={99} max={99} onChange={() => {}} />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });

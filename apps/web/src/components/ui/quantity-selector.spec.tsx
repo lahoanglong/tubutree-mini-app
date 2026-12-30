@@ -99,4 +99,14 @@ describe('QuantitySelector', () => {
     click(btn(r.container, 'Thêm 5'));
     expect(onChange2).not.toHaveBeenCalled();
   });
+
+  it('dừng ở trần 99 thì nói "Tối đa 99 sản phẩm"; dưới trần, trần theo tồn hay dòng khoá thì không', () => {
+    const text = (value: number, max: number, disabled?: boolean) =>
+      mount(<QuantitySelector capNote value={value} max={max} disabled={disabled} onChange={() => {}} />).container.textContent;
+    expect(mount(<QuantitySelector value={99} max={99} onChange={() => {}} />).container.textContent).not.toContain('Tối đa');
+    expect(text(99, 99)).toContain('Tối đa 99 sản phẩm');
+    expect(text(98, 99)).not.toContain('Tối đa');
+    expect(text(20, 20)).not.toContain('Tối đa');
+    expect(text(99, 99, true)).not.toContain('Tối đa');
+  });
 });

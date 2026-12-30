@@ -389,6 +389,23 @@ describe('lựa chọn của khách khi mạng chậm hay có hai tab', () => {
   });
 });
 
+describe('món bỏ chọn ở giỏ khách sang giỏ tài khoản', () => {
+  it('đăng nhập từ đầu trang (không qua Đặt hàng): món đã bỏ chọn vẫn bỏ ở giỏ tài khoản', async () => {
+    addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 2 }, 5);
+    addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 }, 6);
+    localStorage.setItem('tubu_cart_unpicked', JSON.stringify({ 'v2@6': 1 }));
+    m.getCart.mockResolvedValueOnce({ items: [] }).mockResolvedValue({
+      items: [{ id: 'i1', variationId: 'v1', quantity: 2 }, { id: 'i2', variationId: 'v2', quantity: 1 }],
+    });
+
+    await runGuestMerge(clientWith({ webGuestCartEnabled: true }));
+
+    const kept = JSON.parse(localStorage.getItem('tubu_cart_unpicked')!) as Record<string, number>;
+    expect(kept.i2).toBe(1);
+    expect(kept.i1).toBeUndefined();
+  });
+});
+
 describe('takeGuestMergeNote', () => {
   const put = (v: unknown) => sessionStorage.setItem(GUEST_MERGE_NOTE_KEY, typeof v === 'string' ? v : JSON.stringify(v));
   const NOW = 1_800_000_000_000;

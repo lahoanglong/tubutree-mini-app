@@ -98,6 +98,7 @@ import {
   rememberCheckoutSelection,
   type RememberedSelection,
 } from '../utils/checkout-selection';
+import { pickedIds, readUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { convertedPointsNote } from '../utils/points-lots';
 import { vi } from '../i18n/vi';
 import { viCheckout, viSuccess } from '../i18n/vi-checkout';
@@ -293,14 +294,19 @@ export default function CheckoutPage() {
   // chọn. Nay lựa chọn được ghi nhớ theo phiên; state (nếu có) luôn thắng bộ nhớ.
   const location = useLocation();
   const navSelection = (location.state as { itemIds?: RememberedSelection } | null)?.itemIds;
-  const rawSelection: RememberedSelection | undefined =
+  // Vào thẳng đây (không qua giỏ, chưa nhớ lựa chọn nào): món đã bỏ chọn ở giỏ không được tính.
+  const [unpicked] = useState(() => readUnpicked());
+  const remembered: RememberedSelection | undefined =
     navSelection !== undefined ? navSelection : recallCheckoutSelection();
+  // `null` (cả giỏ) cũng lọc: khách có thể quay ra bỏ chọn rồi quay tới.
+  const rawSelection = remembered == null ? (pickedIds(cart.data?.items ?? [], unpicked) ?? remembered) : remembered;
   useEffect(() => {
     if (navSelection !== undefined) rememberCheckoutSelection(navSelection);
   }, [navSelection]);
 
   // Dòng đã nhớ có thể không còn trong giỏ → đối chiếu với giỏ thật trước khi quote.
-  const cartReady = rawSelection == null || cart.isSuccess;
+  // Còn món bỏ chọn trong bộ nhớ thì phải thấy giỏ rồi mới biết tính dòng nào.
+  const cartReady = cart.isSuccess || (rawSelection == null && Object.keys(unpicked).length === 0);
   // Chỉ đối chiếu khi giỏ đã về: trước đó danh sách dòng còn rỗng nên lựa chọn nào cũng thành "chết". Lựa chọn chết là mảng rỗng,
   // không bao giờ rơi về cả giỏ (xem màn báo bên dưới).
   // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.

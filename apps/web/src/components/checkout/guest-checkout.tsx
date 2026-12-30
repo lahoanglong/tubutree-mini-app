@@ -48,6 +48,7 @@ import { useGuestCartProducts } from '@/lib/guest-cart/products';
 import { trackReminderOrder } from '@/lib/guest-cart/reminder';
 import { removeGuestLine } from '@/lib/guest-cart/store';
 import { clearGuestSelection, PICK_ONE, recallGuestSelection, reconcileSelection, rememberGuestSelection } from '@/lib/checkout-selection';
+import { guestToken, isUnpicked, readUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { groupByFulfiller } from '@/lib/shipments';
 import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
@@ -137,10 +138,13 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const cartLines = useGuestCartLines();
   // Đọc một lần lúc mở trang: đặt xong thì lựa chọn bị xoá, đọc lại mỗi lượt vẽ sẽ biến đơn đang chờ chuyển trang thành cả giỏ.
   const [picked] = useState(() => recallGuestSelection());
+  // Vào thẳng đây (không qua nút của giỏ): món đã bỏ chọn ở giỏ không được tính.
+  const [unpicked] = useState(() => readUnpicked());
   const lines = useMemo(() => {
+    if (picked == null) return cartLines.filter((l) => !isUnpicked(unpicked, guestToken(l), l.quantity));
     const ids = reconcileSelection(picked, cartLines.map((l) => l.variationId));
     return ids ? cartLines.filter((l) => ids.includes(l.variationId)) : cartLines;
-  }, [picked, cartLines]);
+  }, [picked, unpicked, cartLines]);
   const slugs = useMemo(() => [...new Set(lines.map((l) => l.slug))], [lines]);
   const products = useGuestCartProducts(slugs);
   const { flash } = useRunningFlash();
@@ -202,8 +206,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   // tab kia đang gộp, không phải khách bỏ món.
   useEffect(() => {
     if (picked || placed.current || cartLines.length === 0 || hasSessionMarker()) return;
-    rememberGuestSelection(null, cartLines.map((l) => l.variationId));
-  }, [picked, cartLines]);
+    const ids = lines.map((l) => l.variationId);
+    // Có món đã bỏ chọn thì đây là một phần giỏ: ghi "cả giỏ" là tải lại trang sẽ tính luôn món đó.
+    if (lines.length < cartLines.length) rememberGuestSelection(ids);
+    else rememberGuestSelection(null, ids);
+  }, [picked, cartLines, lines]);
   useEffect(() => {
     // Máy đã nhớ thì bản nhớ tự nói lên lựa chọn; nháp giữ thêm sẽ chọn lại ô sau khi tab khác đã xoá.
     if (!placed.current) saveGuestDraft({ name, phone, geo, street, note, remember: remember && saved === null });
@@ -638,7 +645,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }
 
   if (view.settled && buyable.length === 0) {
-    const reasons = lines.length > 0 ? unbuyableReasons(view.rows) : [picked?.length === 0 ? PICK_ONE : fillCopy('checkout.selectionLostBody')];
+    const reasons = lines.length > 0 ? unbuyableReasons(view.rows) : [picked?.length === 0 || (picked == null && cartLines.length > 0) ? PICK_ONE :fillCopy('checkout.selectionLostBody')];
     return (
       <div className="py-16 text-center">
         {reasons.map((text) => (

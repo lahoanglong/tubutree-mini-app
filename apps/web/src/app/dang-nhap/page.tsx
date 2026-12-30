@@ -19,6 +19,7 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { clearGuestSelection, recallGuestPick, recallGuestSelection, rememberGuestSelection } from '@/lib/checkout-selection';
 import { guestCartOn } from '@/lib/guest-cart/flag';
 import { readGuestCart } from '@/lib/guest-cart/store';
+import { guestToken, isUnpicked, readUnpicked } from '@tubutree/app-core/commerce/cart-unpicked';
 import { openLoginIntent,type LoginIntentKind } from '@/lib/login-intent';
 import { loginHref, rememberReturnTo, safeReturnPath } from '@/lib/return-to';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
@@ -160,8 +161,12 @@ function LoginInner() {
     if (phase !== 'guest' || !toCheckout || recallGuestSelection()) return;
     // Giỏ khách đang tắt thì không món nào được chuyển sang tài khoản.
     if (cfgQ.data && !guestCartOn(cfgQ.data)) return clearGuestSelection();
-    const seen = readGuestCart().map((l) => l.variationId);
-    if (seen.length > 0) rememberGuestSelection(null, seen);
+    const all = readGuestCart();
+    const map = readUnpicked();
+    const seen = all.filter((l) => !isUnpicked(map, guestToken(l), l.quantity)).map((l) => l.variationId);
+    // Có món đã bỏ chọn ở giỏ thì chỉ phần còn lại đi theo khách sang tài khoản.
+    if (seen.length < all.length) rememberGuestSelection(seen);
+    else if (seen.length > 0) rememberGuestSelection(null, seen);
   }, [phase, toCheckout, cfgQ.data]);
 
   const noteUnfinished = useCallback(() => {

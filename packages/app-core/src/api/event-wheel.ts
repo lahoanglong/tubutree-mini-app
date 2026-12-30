@@ -29,6 +29,8 @@ export interface WheelGift {
   sub: string;
   /** Ảnh món. API cũ chưa trả → vẽ hộp quà. */
   imageUrl?: string | null;
+  /** Trang món; null khi món đang ẩn hay chưa duyệt. */
+  slug?: string | null;
 }
 
 export interface WheelState {
@@ -109,6 +111,7 @@ export interface EventGift {
   label: string;
   productName: string;
   imageUrl: string | null;
+  slug?: string | null;
   /** Giá đang bán của món, chỉ để gạch ngang trước "0đ"; không vào phép tính nào. API cũ chưa trả → chỉ ghi 0đ. */
   listPrice?: number | null;
   expiresAt: string;

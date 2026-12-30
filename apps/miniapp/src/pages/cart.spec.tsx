@@ -124,6 +124,9 @@ function renderPage() {
   );
 }
 
+// Giỏ nhớ món đã bỏ chọn trên máy: ca trước không được dính sang ca sau.
+beforeEach(() => localStorage.clear());
+
 describe('CartPage — SP đã ngừng bán (C-007)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -627,6 +630,20 @@ describe('CartPage — chia theo nơi giao (D4)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Mật ong rừng' }));
     expect(await screen.findByText(/Mua thêm .* để được Miễn phí giao hàng/)).toBeInTheDocument();
     expect(screen.queryByText(/cho phần hàng Tubu Tree giao/)).toBeNull();
+  });
+
+  it('mở lại giỏ thì món đã bỏ chọn vẫn bỏ, và một gian không còn món đang chọn thì hết "2 kiện giao riêng"', async () => {
+    localStorage.clear();
+    mocks.getCart.mockResolvedValue(summary({ items: [HONEY, { ...OK_LINE, fulfiller: TUBU }], subtotal: 200_000 }));
+    const first = renderPage();
+    await screen.findByText('Mật ong rừng');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Mật ong rừng' }));
+    expect(screen.queryByTestId('parcel-summary')).toBeNull();
+    first.unmount();
+    renderPage();
+    await screen.findByText('Mật ong rừng');
+    expect(screen.getByRole('checkbox', { name: 'Chọn Mật ong rừng' })).not.toBeChecked();
+    localStorage.clear();
   });
 
   it('chỉ có hàng gian hàng tự giao: không mời mua thêm để được miễn phí giao hàng', async () => {

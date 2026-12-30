@@ -2,6 +2,7 @@
 
 // Nguồn: apps/miniapp/src/components/ui/quantity-selector.tsx
 import { Plus, Minus } from 'lucide-react';
+import { qtyCapNote } from '@tubutree/app-core/commerce/stock-text';
 import { Text } from './text';
 
 /**
@@ -21,9 +22,12 @@ interface QuantitySelectorProps {
   disabled?: boolean;
   /** Tên món: bộ chọn lặp theo danh sách thì tên nút phải khác nhau, như bản ui/quantity-selector. */
   itemLabel?: string;
+  /** Dòng "Tối đa 99 sản phẩm" dưới bộ chọn: chỉ nơi mua hàng bật. */
+  capNote?: boolean;
 }
 
-export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, disabled, itemLabel }: QuantitySelectorProps) {
+export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, disabled, itemLabel, capNote }: QuantitySelectorProps) {
+  const note = capNote && !disabled ? qtyCapNote(value, max) : null;
   const named = (base: string) => (itemLabel ? `${base} ${itemLabel}` : base);
   const side = size === 'md' ? 44 : 36;
   const btn = (disabled: boolean): React.CSSProperties => ({
@@ -43,7 +47,7 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, d
     cursor: disabled ? 'default' : 'pointer',
   });
 
-  return (
+  const row = (
     <div style={{ display: 'flex', alignItems: 'center', gap: size === 'md' ? 12 : 8 }}>
       <button
         type="button"
@@ -68,6 +72,13 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, d
       >
         <Plus size={size === 'md' ? 18 : 15} strokeWidth={2.2} />
       </button>
+    </div>
+  );
+  if (!capNote) return row;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-sm)' }}>
+      {row}
+      {note && <span role="status" className="text-center text-caption text-[color:var(--color-text-secondary)]">{note}</span>}
     </div>
   );
 }

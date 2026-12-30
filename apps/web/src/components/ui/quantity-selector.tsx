@@ -2,6 +2,7 @@
 
 import { Minus, Plus } from 'lucide-react';
 import { parseQtyInput } from '@tubutree/app-core/qty-input';
+import { qtyCapNote } from '@tubutree/app-core/commerce/stock-text';
 
 interface QuantitySelectorProps {
   value: number;
@@ -17,6 +18,8 @@ interface QuantitySelectorProps {
   quickSteps?: readonly number[];
   /** Tên món: bộ chọn lặp theo danh sách thì tên nút phải khác nhau ("Giảm số lượng Sữa tắm"), không thì trình đọc màn hình đọc chục nút "Giảm số lượng" y hệt. */
   itemLabel?: string;
+  /** Dòng "Tối đa 99 sản phẩm" dưới bộ chọn: chỉ nơi mua hàng bật. */
+  capNote?: boolean;
 }
 
 /**
@@ -24,7 +27,16 @@ interface QuantitySelectorProps {
  * `disabled` để nút vẫn focus được). `sm` 36px nhưng vùng chạm vẫn 44px nhờ `.tubu-hit-44-square` (lớp phủ tuyệt đối tính từ mép đệm, trong viền 1px,
  * nên `after:-inset-1` chỉ ra 42px); nút cộng nhanh rộng theo chữ nhưng không dưới 44px (`min-w-11`).
  */
-export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, editable, quickSteps, disabled, itemLabel }: QuantitySelectorProps) {
+export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, editable, quickSteps, disabled, itemLabel, capNote }: QuantitySelectorProps) {
+  const note = capNote && !disabled ? qtyCapNote(value, max) : null;
+  // Khung bọc có sẵn khi bật `capNote` để dòng chữ hiện ra không dựng lại hai nút (mất focus).
+  const withNote = (node: React.ReactElement) =>
+    capNote ? (
+      <div className="flex flex-col gap-1">
+        {node}
+        {note && <span role="status" className="text-center text-caption text-[color:var(--color-text-secondary)]">{note}</span>}
+      </div>
+    ) : node;
   const named = (base: string) => (itemLabel ? `${base} ${itemLabel}` : base);
   const side = size === 'md' ? 'h-11 w-11' : 'h-9 w-9 tubu-hit-44-square';
   const icon = size === 'md' ? 'h-[18px] w-[18px]' : 'h-[15px] w-[15px]';
@@ -70,8 +82,8 @@ export function QuantitySelector({ value, max, min = 1, size = 'md', onChange, e
       </button>
     </div>
   );
-  if (!quickSteps || quickSteps.length === 0) return row;
-  return (
+  if (!quickSteps || quickSteps.length === 0) return withNote(row);
+  return withNote(
     <div className="flex flex-wrap items-center gap-2">
       {row}
       <div className="flex gap-2">

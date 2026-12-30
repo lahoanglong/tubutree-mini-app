@@ -206,7 +206,7 @@ export function VariationSheet({
         <Text variant="body-sm" style={{ fontWeight: 600 }}>
           Số lượng
         </Text>
-        <QuantitySelector value={qty} max={qtyPickMax(selected?.stock ?? 0)} disabled={!available || busy} onChange={setQty} />
+        <QuantitySelector capNote value={qty} max={qtyPickMax(selected?.stock ?? 0)} disabled={!available || busy} onChange={setQty} />
       </div>
       {reserveNote && (
         // Vùng thông báo có chỗ giữ cố định (2 dòng chữ caption, đủ cho cả câu mất giá lẫn câu giỏ có sẵn; `--type-caption-lh` là số không đơn vị nên nhân với cỡ chữ) từ lúc mở: chữ hiện ra không làm bảng cao thêm và đẩy ô Số lượng dưới ngón tay đang bấm "+".

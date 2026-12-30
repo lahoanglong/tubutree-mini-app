@@ -1,5 +1,6 @@
 import type { WheelGift } from '@tubutree/app-core/api/event-wheel';
 import { Button } from '../ui/button';
+import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { Heading, Text } from '../ui/text';
 import { bareButton } from './prize-grid';
 import { plainList, taskCard } from './task-row';
@@ -27,7 +28,7 @@ export function GiftBag({
       {note && <p role="status" style={{ marginTop: '.25rem', color: 'var(--color-text-secondary)' }}>{note}</p>}
       <ul style={plainList}>
         {gifts.map((g) => {
-          const slug = slugOf?.(g);
+          const slug = (g.live ? g.slug : null) ?? slugOf?.(g);
           const item = (
             <span className="flex items-center" style={row}>
               <span style={{ flexShrink: 0, width: '3.5rem', height: '3.5rem', ...(g.live ? undefined : { opacity: 0.5, filter: 'grayscale(1)' }) }}>
@@ -40,6 +41,11 @@ export function GiftBag({
                 <Text variant="caption" tone="secondary" style={{ display: 'block' }}>
                   {g.sub}
                 </Text>
+                {g.live && (
+                  <Text variant="caption" tone="secondary" style={{ display: 'block' }}>
+                    {wheelTaskCopy.giftWithOrder}
+                  </Text>
+                )}
               </span>
             </span>
           );

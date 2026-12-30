@@ -209,3 +209,25 @@ describe('Giỏ khách: hàng của nhiều nơi giao', () => {
     expect(c.querySelector('[data-testid="parcel-head"]')).toBeNull();
   });
 });
+
+describe('Giỏ khách: nhớ món đã bỏ chọn và đếm kiện theo món đang chọn', () => {
+  it('mở lại giỏ (kể cả tab mới) thì món đã bỏ chọn vẫn bỏ, tăng số lượng ngay tại giỏ cũng vậy', async () => {
+    const first = await open(['dau-goi', 'xa-bong']);
+    click(box(first, 'Chọn Xà bông để thanh toán'));
+    click(first.querySelector('button[aria-label="Tăng số lượng Xà bông"]'));
+    expect(box(first, 'Chọn Xà bông để thanh toán')!.checked).toBe(false);
+    mounted.pop()!.unmount();
+    sessionStorage.clear();
+    const again = await open(['dau-goi', 'xa-bong']);
+    expect(box(again, 'Chọn Xà bông để thanh toán')!.checked).toBe(false);
+    expect(box(again, 'Chọn Dầu gội để thanh toán')!.checked).toBe(true);
+    expect(text(again, 'cart-total-value')).toBe('150.000đ');
+  });
+
+  it('bỏ chọn hết món của một gian thì không còn ghi "2 kiện giao riêng"', async () => {
+    const c = await open(['ga-ta', 'xa-bong']);
+    expect(text(c, 'parcel-summary')).toBe('2 kiện giao riêng');
+    click(box(c, 'Chọn Gà ta để thanh toán'));
+    expect(text(c, 'parcel-summary')).toBeNull();
+  });
+});

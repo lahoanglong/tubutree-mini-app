@@ -41,5 +41,11 @@ export function qtyPickMax(stock: number): number {
  */
 export function cartStockNote(quantity: number, stock: number): string | null {
   if (isLowStock(stock)) return quantity >= stock ? stockText(stock) : null;
-  return stock > 0 && quantity > stock ? fillTileCopy('stock.over') : null;
+  if (!(stock > 0)) return null;
+  return quantity > stock ? fillTileCopy('stock.over') : qtyCapNote(quantity, QTY_PICK_CAP);
+}
+
+/** Nút + đứng ở trần cố định (không phải ở tồn): nói ra để khách không tưởng nút hỏng. Con số là trần, không lộ tồn thật. */
+export function qtyCapNote(value: number, max: number): string | null {
+  return max === QTY_PICK_CAP && value >= max ? fillTileCopy('stock.max', { n: QTY_PICK_CAP }) : null;
 }

@@ -59,8 +59,9 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
           badge: wheelTaskCopy.giftBadge,
           qty: fillCopy('giftTrial.qty'),
           action: wheelTaskCopy.dropGift,
-          sub: null,
+          sub: wheelTaskCopy.giftWithOrder,
         }}
+        href={cart && gift.slug ? `/san-pham/${encodeURIComponent(gift.slug)}` : undefined}
         onChange={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}
       />
       <div className={inGroup ? 'px-3' : undefined}>

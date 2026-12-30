@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import type { WheelGift } from '@tubutree/app-core/api/event-wheel';
+import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { ui } from '@/lib/guest-ui';
 import { PrizeThumb } from './wheel-face';
@@ -11,13 +13,27 @@ export function GiftBag({ gifts, note, busy, onTake }: { gifts: WheelGift[]; not
       {note && <p role="status" className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{note}</p>}
       {gifts.map((g) => (
         <div key={g.id} className="mt-3 flex min-h-14 items-center gap-3">
-          <span className={`h-14 w-14 shrink-0 ${g.live ? '' : 'opacity-50 grayscale'}`}>
-            <PrizeThumb url={g.imageUrl} px={56} />
-          </span>
-          <span className="min-w-0 flex-1 break-words">
-            {g.label}
-            <small className="block text-caption text-[color:var(--color-text-secondary)]">{g.sub}</small>
-          </span>
+          {(() => {
+            const item = (
+              <>
+                <span className={`h-14 w-14 shrink-0 ${g.live ? '' : 'opacity-50 grayscale'}`}>
+                  <PrizeThumb url={g.imageUrl} px={56} />
+                </span>
+                <span className="min-w-0 flex-1 break-words">
+                  {g.label}
+                  <small className="block text-caption text-[color:var(--color-text-secondary)]">{g.sub}</small>
+                  {g.live && <small className="block text-caption text-[color:var(--color-text-secondary)]">{wheelTaskCopy.giftWithOrder}</small>}
+                </span>
+              </>
+            );
+            return g.live && g.slug ? (
+              <Link href={`/san-pham/${encodeURIComponent(g.slug)}`} className="flex min-w-0 flex-1 items-center gap-3 active:opacity-70">
+                {item}
+              </Link>
+            ) : (
+              item
+            );
+          })()}
           {g.live && (
             <button type="button" className={ui.btnPrimary} disabled={busy} onClick={() => onTake(g)}>
               {busy ? wheelCopy.working : g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}

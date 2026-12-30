@@ -335,3 +335,28 @@ describe('/gio-hang — đầu nhóm combo giống Mini App (K5)', () => {
     expect(container.querySelector('[data-testid="cart-combo-hint"]')!.textContent).toBe(unapplied!.hint);
   });
 });
+
+describe('/gio-hang: nhớ món đã bỏ chọn và đếm kiện theo món đang chọn', () => {
+  const two = () =>
+    cartOf([
+      line({ fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' } }),
+      line({ id: 'i2', variationId: 'v2', productName: 'Gà ta', slug: 'ga-ta', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf1', name: 'Chợ Deli' } }),
+    ]);
+  const box = (c: HTMLElement, name: string) => c.querySelector<HTMLInputElement>(`input[type="checkbox"][aria-label="Chọn ${name} để thanh toán"]`)!;
+
+  beforeEach(() => {
+    localStorage.clear();
+    state.cart = two();
+  });
+
+  it('mở lại giỏ thì món đã bỏ chọn vẫn bỏ; "2 kiện giao riêng" chỉ còn khi cả hai gian có món đang chọn', async () => {
+    const first = await mount();
+    expect(first.container.querySelector('[data-testid="parcel-summary"]')!.textContent).toBe('2 kiện giao riêng');
+    click(box(first.container, 'Gà ta'));
+    expect(first.container.querySelector('[data-testid="parcel-summary"]')).toBeNull();
+    mounted.pop()!.unmount();
+    const again = await mount();
+    expect(box(again.container, 'Gà ta').checked).toBe(false);
+    expect(box(again.container, 'Dầu gội bồ kết').checked).toBe(true);
+  });
+});
