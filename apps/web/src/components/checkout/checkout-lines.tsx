@@ -107,7 +107,7 @@ function LineRow({ item, lines, fix }: { item: CheckoutLineView; lines: readonly
     <>
       <div data-testid="checkout-line" className="flex justify-between gap-2">
         <span className="min-w-0 text-[color:var(--color-text-secondary)]">
-          <span className="block break-words">{item.productName}</span>
+          <span className="break-words">{item.productName}</span>
           <span className="block text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
             {lineVariation && <span>{lineVariation}</span>}
             {lineVariation ? ' · ' : ''}×{item.quantity}
