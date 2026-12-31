@@ -89,6 +89,11 @@ export const MSS_REFILL_ZALO_KEY = 'mss.refill_zalo_enabled';
  */
 export const MSS_STAFF_ORDER_ZALO_KEY = 'mss.staff_order_zalo_enabled';
 export const MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY = 'mss.staff_order_zalo_recipient';
+/**
+ * Báo đơn quá 24 giờ chưa rời kho và đơn lệch tổng tiền Pancake vào cùng nơi nhận `mss.staff_order_zalo_recipient`. Mặc định TẮT, độc lập với cờ
+ * báo đơn mới.
+ */
+export const MSS_STAFF_ORDER_LATE_ZALO_KEY = 'mss.staff_order_late_zalo_enabled';
 export const STAFF_ZALO_GROUP_RE = /^\d{15,25}$/;
 export const STAFF_ZALO_PHONE_RE = /^0[35789]\d{8}$/;
 
@@ -123,6 +128,7 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_REFILL_ZALO_KEY]: booleanOnly,
   [MSS_STAFF_SIGNIN_KEY]: booleanOnly,
   [MSS_STAFF_ORDER_ZALO_KEY]: booleanOnly,
+  [MSS_STAFF_ORDER_LATE_ZALO_KEY]: booleanOnly,
   [MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY]: (value) =>
     typeof value === 'string' && (value === '' || STAFF_ZALO_GROUP_RE.test(value) || STAFF_ZALO_PHONE_RE.test(value))
       ? null

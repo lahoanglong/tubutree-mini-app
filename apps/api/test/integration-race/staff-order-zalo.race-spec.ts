@@ -254,4 +254,96 @@ describe('Báo đơn mới qua Zalo cho người phụ trách (real Postgres)', 
     }
     expect(byCode.get(real.code)!.text.split('\n')[0]).toBe(`Đơn mới ${real.code}`);
   });
+
+  describe('đơn quá 24 giờ chưa rời kho và đơn lệch tiền', () => {
+    const LATE_FLAG = 'mss.staff_order_late_zalo_enabled';
+    const MISMATCH = 'Tổng tiền Pancake lệch với Tubu: thử';
+    const hours = (h: number) => later(h * 60);
+    const ago = (h: number) => hours(-h);
+    let restoreLate: () => Promise<void>;
+    /** Đơn lệch tiền của spec khác trong DB dùng chung không tính giờ đặt: chỉ xét tin của đơn do ca này tạo. */
+    let codes: string[] = [];
+
+    beforeAll(async () => {
+      restoreLate = await pinConfig(prisma, LATE_FLAG, true);
+    });
+    afterAll(async () => {
+      await restoreLate();
+    });
+    beforeEach(async () => {
+      codes = [];
+      await prisma.systemConfig.update({ where: { key: LATE_FLAG }, data: { value: true } });
+      await setConfig(false, GROUP);
+    });
+
+    async function lateOrder(data: Partial<Prisma.OrderUncheckedCreateInput> = {}) {
+      const o = await order({ createdAt: ago(30), ...data });
+      codes.push(o.code);
+      return o;
+    }
+    const mine = () => sent.filter((s) => codes.includes(s.body.order.code));
+    /** Một lượt gửi tối đa 20 dòng: chạy vài lượt cho hết dòng của spec khác. */
+    async function sweep(at: Date) {
+      for (let i = 0; i < 5; i++) await cron().run(at);
+    }
+
+    it('đơn quá 24 giờ: một tin một dòng, không có dữ liệu khách; nhắc lại sau 24 giờ; đơn rời kho thì thôi', async () => {
+      const phone = uniquePhone();
+      const o = await lateOrder({ guestPhone: phone, shippingAddress: { recipient: 'Người Nhận Bí Mật', phone, address: '12 Hẻm Kín' } });
+      await lateOrder({ createdAt: ago(23) });
+      await sweep(NOW);
+      await sweep(hours(1));
+      const first = mine().filter((s) => s.body.order.code === o.code);
+      expect(first).toHaveLength(1);
+      expect(first[0]!.body).toMatchObject({ type: 'staff.order_late', order: { code: o.code, is_test: false } });
+      expect(first[0]!.body.text).toContain(`Đơn chưa xử lý ${o.code} · đặt `);
+      expect(first[0]!.body.text).not.toContain('\n');
+      const raw = JSON.stringify(first[0]!.body);
+      for (const secret of [phone, phone.slice(1), 'Bí Mật', 'Hẻm Kín', customerId, o.id]) expect(raw).not.toContain(secret);
+
+      await sweep(hours(24));
+      expect(mine().filter((s) => s.body.order.code === o.code)).toHaveLength(2);
+      expect(new Set(mine().map((s) => s.key)).size).toBe(mine().length);
+
+      await prisma.order.updateMany({ where: { id: { in: orderIds } }, data: { status: 'SHIPPING' } });
+      const count = mine().length;
+      await sweep(hours(72));
+      expect(mine()).toHaveLength(count);
+    });
+
+    it('ban đêm không nhắn, 8 giờ sáng mới gửi', async () => {
+      const o = await lateOrder();
+      await sweep(vn('1970-12-26T23:00'));
+      await sweep(vn('1970-12-27T07:59'));
+      expect(mine()).toEqual([]);
+      await sweep(vn('1970-12-27T08:00'));
+      expect(mine().map((s) => s.body.order.code)).toEqual([o.code]);
+    });
+
+    it('lệch tổng tiền chưa rời kho: báo ngay; đã rời kho thì không', async () => {
+      const o = await lateOrder({ createdAt: ago(1), pancakeAttention: MISMATCH, pancakeAttentionAt: ago(1) });
+      await lateOrder({ status: 'SHIPPING', pancakeAttention: MISMATCH, pancakeAttentionAt: ago(1) });
+      await sweep(NOW);
+      expect(mine().map((s) => s.body.order.code)).toEqual([o.code]);
+      expect(mine()[0]!.body.text).toContain('Đơn lệch tiền');
+    });
+
+    it('đơn thử, đơn hẹn giao sau, đơn chờ tiền, đơn gian đối tác còn trong hạn: không báo', async () => {
+      await lateOrder({ userId: adminId });
+      await lateOrder({ guestPhone: staffPhone });
+      await lateOrder({ note: 'thử [PILOT]' });
+      await lateOrder({ shippingAddress: { food: { date: '1970-12-31' } } });
+      await lateOrder({ status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' });
+      await lateOrder({ fulfiller: 'MERCHANT', merchantAcceptedAt: ago(29) });
+      await sweep(NOW);
+      expect(mine()).toEqual([]);
+    });
+
+    it('cờ tắt thì không xếp tin', async () => {
+      await prisma.systemConfig.update({ where: { key: LATE_FLAG }, data: { value: false } });
+      await lateOrder();
+      expect(await cron().run(NOW)).toBe('DISABLED');
+      expect(await rows()).toEqual([]);
+    });
+  });
 });
