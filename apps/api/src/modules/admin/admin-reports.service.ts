@@ -161,6 +161,10 @@ export class AdminReportsService {
         SELECT "eventName", COUNT(DISTINCT COALESCE("userId", "anonymousId"))::int AS actors, COUNT(*)::int AS events
         FROM analytics_events
         WHERE "eventName" IN (${events}) AND "occurredAt" >= ${range.start} AND "occurredAt" < ${range.end}
+          AND NOT EXISTS (
+            SELECT 1 FROM orders d
+            WHERE "eventName" = 'order_placed' AND d.id = analytics_events.props->>'orderId' AND d."deletedAt" IS NOT NULL
+          )
         GROUP BY "eventName"`),
       this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
         SELECT COUNT(*)::int AS n FROM (
