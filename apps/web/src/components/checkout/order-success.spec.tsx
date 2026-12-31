@@ -385,6 +385,18 @@ describe('OrderSuccess gợi ý Đặt định kỳ', () => {
     expect(sheet?.getAttribute('data-qty')).toBe('2');
   });
 
+  it('quà tặng 0đ của sự kiện: đơn chỉ có quà thì ẩn, quà trùng món thì gợi ý theo dòng hàng mua', async () => {
+    apiFetch.mockResolvedValue(product());
+    const gift = { ...item('a'), productName: 'Quà tặng sự kiện: SP a', quantity: 1, isGift: true };
+    const only = mount(withItems([gift]));
+    await flush();
+    expect(only.textContent).not.toContain('Đặt định kỳ');
+    const both = mount(withItems([gift, item('a')]));
+    await flush();
+    expect(both.textContent).toContain('Đặt định kỳ SP a');
+    expect(both.textContent).not.toContain('Đặt định kỳ Quà tặng');
+  });
+
   it('hàng chỉ bán lẻ thì ẩn', async () => {
     apiFetch.mockResolvedValue(product({ partnerOwned: true }));
     const m = mount(withItems([item('a')]));

@@ -65,19 +65,21 @@ export function wheelRechecked(prev: WheelState, next: WheelState): WheelState {
   return prev.me && !next.me ? { ...prev, event: next.event } : next;
 }
 
-/** setTimeout lớn hơn 2^31-1 ms chạy ngay. */
-const MAX_DELAY = 2_147_483_647;
 const RECHECK_MS = 60_000;
 
+/** Số ms tới 00:00 giờ VN kế tiếp. */
+const untilTomorrow = (nowMs: number) => 86_400_000 - ((nowMs + 25_200_000) % 86_400_000);
+
 /**
- * Bao lâu nữa thì hỏi lại máy chủ xem sự kiện còn mở không; null khi đã đóng. Trang không tự đóng theo đồng hồ điện thoại (máy chạy nhanh thì khách mất
+ * Bao lâu nữa thì hỏi lại máy chủ; null khi đã đóng. Qua nửa đêm thì hỏi vì việc mỗi ngày (điểm danh) mở lại, màn để qua đêm không giữ nút đã khoá;
+ * trễ 5 giây vì đồng hồ lệch mà hỏi sớm thì phải chờ tới nửa đêm sau. Trang không tự đóng theo đồng hồ điện thoại (máy chạy nhanh thì khách mất
  * lượt oan): tới giờ kết thúc thì hỏi, máy chủ nói còn mở thì hỏi lại mỗi phút.
  */
 export function wheelRecheckDelay(ev: WheelClock, nowMs: number): number | null {
   if (!ev.open) return null;
   const left = Date.parse(ev.endsAt) - nowMs;
   if (!Number.isFinite(left)) return null;
-  return left > 0 ? Math.min(left + 50, MAX_DELAY) : RECHECK_MS;
+  return left > 0 ? Math.min(left + 50, untilTomorrow(nowMs) + 5000) : RECHECK_MS;
 }
 
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,39}$/;

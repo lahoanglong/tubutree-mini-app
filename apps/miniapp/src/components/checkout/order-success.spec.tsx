@@ -208,6 +208,22 @@ describe('OrderSuccess (DS v2, spec 4a.5)', () => {
     expect(screen.queryByRole('button', { name: /^Đặt định kỳ/ })).toBeNull();
   });
 
+  describe('quà tặng 0đ của sự kiện không phải món để đặt định kỳ', () => {
+    const GIFT = { ...ORDER.items[0], id: 'g1', productName: 'Quà tặng sự kiện: Nước rửa chén', unitPrice: 0, quantity: 1, total: 0, isGift: true };
+
+    it('đơn chỉ có quà: không gợi ý, không hỏi sản phẩm', async () => {
+      const { qc } = renderSuccess({ order: { ...ORDER, items: [GIFT] } as unknown as OrderDTO });
+      await waitFor(() => expect(qc.getQueryState(['public-config'])?.status).toBe('success'));
+      expect(mocks.fetchProduct).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /^Đặt định kỳ/ })).toBeNull();
+    });
+
+    it('quà trùng món với hàng mua: gợi ý theo dòng hàng mua', async () => {
+      renderSuccess({ order: { ...ORDER, items: [GIFT, ORDER.items[0]] } as unknown as OrderDTO });
+      expect(await screen.findByRole('button', { name: /^Đặt định kỳ Nước rửa chén/ })).toBeInTheDocument();
+    });
+  });
+
   it('chỉ kiểm tra tối đa 3 slug khác nhau đầu tiên của đơn', async () => {
     const item = (slug: string, i: number) => ({ ...ORDER.items[0], id: `i${i}`, productSlug: slug, variationId: `v-${slug}` });
     const many = { ...ORDER, items: ['a', 'a', 'b', 'c', 'd', 'e'].map(item) } as unknown as OrderDTO;

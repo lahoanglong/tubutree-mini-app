@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { vnDateKey } from '../../common/vn-time';
 import { EventWheelGiftService, redeemEventGiftInTx, releaseEventGiftClaims } from './event-wheel-gift';
 import { missionGrantPlan, revokeOrderMissionTickets } from './event-wheel-tickets';
 import { EventWheelService } from './event-wheel.service';
@@ -7,7 +8,7 @@ import { EventWheelService } from './event-wheel.service';
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; deliveredInWindow?: number; spendInWindow?: number; unverified?: string[]; noZalo?: string[]; zaloIds?: Record<string, string>; extraMissions?: any[]; config?: object; partialReturns?: { orderId: string; subtotal: number; status?: string; fullReturn?: boolean; lines: { id: string; unitPrice: number; quantity: number }[] }[] }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; deliveredInWindow?: number; spendInWindow?: number; unverified?: string[]; noZalo?: string[]; zaloIds?: Record<string, string>; extraMissions?: any[]; checkIns?: { dayKey: string; createdAt: Date }[]; config?: object; partialReturns?: { orderId: string; subtotal: number; status?: string; fullReturn?: boolean; lines: { id: string; unitPrice: number; quantity: number }[] }[] }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -104,7 +105,10 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
       count: async () => 0,
     },
     contentEvent: { count: async () => 0 },
-    loyaltyCheckIn: { count: async () => 0 },
+    loyaltyCheckIn: {
+      count: async ({ where }: any) =>
+        (opts.checkIns ?? []).filter((c) => (where.dayKey ? c.dayKey === where.dayKey : c.createdAt >= where.createdAt.gte && c.createdAt < where.createdAt.lt)).length,
+    },
     order: {
       count: async ({ where }: any) => (where.status === 'DELIVERED' ? (opts.delivered ?? 0) : 99),
       findMany: async ({ where }: any) =>
@@ -1466,6 +1470,41 @@ describe('28/12: quà nào cũng có ảnh, và lối vào trang món', () => {
     w.claims.push({ id: 'c1', eventId: 'e1', userId: 'u1', label: 'Nước giặt', variationId: 'v1', status: 'AVAILABLE', orderId: null, createdAt: new Date(), expiresAt: new Date(Date.now() + 60_000) });
     expect((await w.svc.view(slug, 'u1')).me!.gifts[0]).toMatchObject({ id: 'c1', imageUrl: REF });
     expect((await w.svc.myGifts('u1')).gifts[0]).toMatchObject({ id: 'c1', imageUrl: REF });
+  });
+});
+
+describe('nhiệm vụ Điểm danh mỗi ngày trên màn quay', () => {
+  const HOUR = 3_600_000;
+  const row = (msAgo: number) => {
+    const createdAt = new Date(Date.now() - msAgo);
+    return { dayKey: vnDateKey(createdAt), createdAt };
+  };
+  const DAILY = { code: 'DAILY_CHECKIN', title: 'Điểm danh mỗi ngày', url: null, targetCount: 1, ticketsReward: 1, maxCompletions: 40, sortOrder: 170, isActive: true };
+  const daily = (checkIns: { dayKey: string; createdAt: Date }[]) => world({ prizes: [{ type: 'POINTS' }], users: U, extraMissions: [DAILY], checkIns });
+  const button = (state: any) => state.me.groups.flatMap((g: any) => g.items).find((m: any) => m.code === 'DAILY_CHECKIN');
+
+  // Sự kiện của world mở từ đúng 24 giờ trước. Ghim 12:00 trưa giờ VN để "20 giờ trước" luôn là hôm qua.
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'hrtime', 'performance'], now: new Date('2026-12-28T12:00:00+07:00') });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('điểm danh hôm nay: nhận lượt trước, nhận xong thì khoá nút tới mai', async () => {
+    const w = daily([row(0)]);
+    expect(button(await w.svc.view(slug, 'u1'))).toMatchObject({ kind: 'claim', label: 'Nhận +1 lượt' });
+    expect(button(await w.svc.claimMission(slug, 'DAILY_CHECKIN', 'u1'))).toMatchObject({ kind: 'done', label: 'Đã nhận', done: 1 });
+    expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('chỉ có lần điểm danh hôm qua đã nhận lượt: hôm nay lại mời điểm danh', async () => {
+    const w = daily([row(20 * HOUR)]);
+    expect(button(await w.svc.claimMission(slug, 'DAILY_CHECKIN', 'u1'))).toMatchObject({ kind: 'go', label: 'Điểm danh', done: 1 });
+  });
+
+  it('hôm nay đã điểm danh trước giờ mở sự kiện: không tính lượt, không mời điểm danh lần nữa', async () => {
+    const w = daily([{ dayKey: vnDateKey(new Date(Date.now())), createdAt: new Date(Date.now() - 25 * HOUR) }]);
+    expect(button(await w.svc.view(slug, 'u1'))).toMatchObject({ kind: 'done', label: 'Đã nhận', done: 0 });
+    await expect(w.svc.claimMission(slug, 'DAILY_CHECKIN', 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 

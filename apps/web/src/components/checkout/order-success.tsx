@@ -66,10 +66,10 @@ interface SubscribeCandidate {
   productName: string;
 }
 
-// Sản phẩm đầu tiên của đơn cho phép "Đặt định kỳ": cùng điều kiện Mini App (variation còn hàng và không phải hàng chỉ bán lẻ).
+// Sản phẩm đầu tiên của đơn cho phép "Đặt định kỳ": cùng điều kiện Mini App (variation còn hàng, không phải hàng chỉ bán lẻ, không phải quà 0đ của sự kiện).
 // Gọi thẳng API công khai không cache vì trang chi tiết là bản ISR, tồn kho in sẵn có thể cũ.
 function useSubscribeCandidate(order: OrderDTO): SubscribeCandidate | null {
-  const items = order.items ?? [];
+  const items = (order.items ?? []).filter((it) => !it.isGift);
   const slugs = [...new Set(items.map((it) => it.productSlug).filter((s): s is string => !!s))].slice(0, MAX_SUBSCRIBE_CHECKS);
   const products = useQueries({
     queries: slugs.map((slug) => ({

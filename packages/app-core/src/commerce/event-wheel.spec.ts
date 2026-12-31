@@ -15,12 +15,15 @@ describe('sự kiện hết giờ', () => {
     expect(wheelOver({ ...ev, open: false }, Date.parse(ev.startsAt) - 1)).toBe(false);
   });
 
-  it('hẹn hỏi lại: ngay sau giờ kết thúc, quá giờ mà còn mở thì mỗi phút, đã đóng thì thôi, còn xa thì không vượt giới hạn setTimeout', () => {
+  it('màn để qua đêm: hỏi lại ngay sau 00:00 giờ VN để nút Điểm danh mở lại', () => {
+    expect(wheelRecheckDelay(ev, Date.parse('2026-12-28T22:00:00+07:00'))).toBe(2 * 3_600_000 + 5000);
+    expect(wheelRecheckDelay(ev, Date.parse('2026-12-28T00:00:00+07:00'))).toBe(86_400_000 + 5000);
+  });
+
+  it('hẹn hỏi lại: ngay sau giờ kết thúc, quá giờ mà còn mở thì mỗi phút, đã đóng thì thôi', () => {
     expect(wheelRecheckDelay(ev, end - 1000)).toBe(1050);
     expect(wheelRecheckDelay(ev, end)).toBe(60_000);
-    expect(wheelRecheckDelay({ ...ev, open: false }, end)).toBeNull();
-    expect(wheelRecheckDelay(ev, end - 90 * 86_400_000)).toBe(2_147_483_647);
-  });
+    expect(wheelRecheckDelay({ ...ev, open: false }, end)).toBeNull();  });
 });
 
 describe('vòng quay sự kiện', () => {
