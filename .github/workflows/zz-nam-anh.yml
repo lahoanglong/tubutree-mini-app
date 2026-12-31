@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ten: sau-390, ref: 0440e00e4f6626556bd447e3558f753fda442df7, w: 390, project: Web Customer Mobile }
-          - { ten: sau-1280, ref: 0440e00e4f6626556bd447e3558f753fda442df7, w: 1280, project: Web Customer }
+          - { ten: sau-390, ref: 907b6450b71d36a61daa1ba4e023428b7d41039c, w: 390, project: Web Customer Mobile }
+          - { ten: sau-1280, ref: 907b6450b71d36a61daa1ba4e023428b7d41039c, w: 1280, project: Web Customer }
     steps:
     - uses: actions/checkout@v4
       with:
