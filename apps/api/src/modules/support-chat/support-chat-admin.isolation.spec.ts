@@ -25,7 +25,7 @@ function setup(o: { messages?: Msg[]; listRows?: unknown[] } = {}) {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Lan', phone: RAW_PHONE, tier: null }) },
+    user: { findUnique: jest.fn().mockResolvedValue({ fullName: 'Lan', phone: RAW_PHONE, phoneVerifiedAt: new Date(), tier: null }) },
   };
   const config: any = { get: jest.fn() };
   const bridge: any = { send: jest.fn().mockResolvedValue({ ok: true, msgId: 'zm1' }) };
