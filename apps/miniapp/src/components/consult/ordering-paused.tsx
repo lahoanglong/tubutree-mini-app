@@ -11,6 +11,7 @@ export const OrderingPausedContext = createContext(false);
 export const useOrderingPaused = () => useContext(OrderingPausedContext);
 
 export const ORDERING_PAUSED_FALLBACK_MS = 4_000;
+const ORDERING_PAUSED_FALLBACK_TRIES = 5;
 
 /**
  * Chỉ đọc bộ đệm, không đặt observer ở gốc app: observer thường trực ở gốc làm đổi nhịp tải của màn đầu
@@ -23,12 +24,21 @@ export function OrderingPausedProvider({ children }: { children: ReactNode }) {
     () => client.getQueryData<PublicConfig>(['public-config']),
   );
   // Đường lùi cho màn không tự đọc cấu hình. Chờ để màn đầu tự hỏi trước: tải sớm ở gốc làm đổi nhịp tải của nó.
-  // Đăng xuất xoá cả bộ đệm nên xét lại mỗi khi cấu hình vắng mặt; lỗi mạng không đổi `config` nên không lặp.
+  // Đăng xuất xoá cả bộ đệm nên xét lại mỗi khi cấu hình vắng mặt. Xét theo dữ liệu, không theo mục bộ đệm: observer đang tắt
+  // (cổng nhận mã ở gốc app) cũng tạo mục rỗng. Lỗi mạng thì thử lại giãn dần, có trần.
   useEffect(() => {
     if (config) return undefined;
-    const timer = setTimeout(() => {
-      if (!client.getQueryState(['public-config'])) void client.prefetchQuery({ queryKey: ['public-config'], queryFn: () => getPublicConfig() });
-    }, ORDERING_PAUSED_FALLBACK_MS);
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const attempt = () => {
+      const state = client.getQueryState(['public-config']);
+      if (state?.data === undefined && state?.fetchStatus !== 'fetching') {
+        void client.prefetchQuery({ queryKey: ['public-config'], queryFn: () => getPublicConfig() });
+      }
+      tries += 1;
+      if (tries < ORDERING_PAUSED_FALLBACK_TRIES) timer = setTimeout(attempt, ORDERING_PAUSED_FALLBACK_MS * 2 ** tries);
+    };
+    timer = setTimeout(attempt, ORDERING_PAUSED_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [client, config]);
   return <OrderingPausedContext.Provider value={config?.orderingPaused === true}>{children}</OrderingPausedContext.Provider>;

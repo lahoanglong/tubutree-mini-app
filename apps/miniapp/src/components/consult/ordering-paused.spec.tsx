@@ -52,6 +52,24 @@ describe('OrderingPausedProvider', () => {
     expect(getPublicConfig).not.toHaveBeenCalled();
   });
 
+  it('observer đang tắt ở gốc đã tạo mục rỗng vẫn tự tải', async () => {
+    getPublicConfig.mockResolvedValue({ orderingPaused: true });
+    const client = new QueryClient();
+    client.getQueryCache().build(client, { queryKey: ['public-config'] });
+    mount(client);
+    await wait(ORDERING_PAUSED_FALLBACK_MS + 50);
+    expect(screen.getByText('paused')).toBeTruthy();
+  });
+
+  it('lần tải đầu lỗi thì thử lại sau đó', async () => {
+    getPublicConfig.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ orderingPaused: true });
+    mount(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await wait(ORDERING_PAUSED_FALLBACK_MS + 50);
+    expect(screen.getByText('open')).toBeTruthy();
+    await wait(ORDERING_PAUSED_FALLBACK_MS * 2 + 50);
+    expect(screen.getByText('paused')).toBeTruthy();
+  });
+
   it('cờ tắt thì đang bán bình thường', async () => {
     getPublicConfig.mockResolvedValue({});
     mount();
