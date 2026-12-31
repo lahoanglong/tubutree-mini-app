@@ -133,11 +133,12 @@ describe('/tai-khoan/vi-tubu — thẻ số dư và nguồn tiền', () => {
     expect(spans).toContain('—');
   });
 
-  it('lịch sử Ví hiện giờ dạng dd/MM HH:mm theo giờ Việt Nam như Mini App, không có năm', async () => {
+  it('lịch sử Ví hiện giờ theo giờ Việt Nam như Mini App, giao dịch khác năm nay thì có năm', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-02T00:00:00.000Z'));
     const c = await mount();
-    expect(c.textContent).toContain('05/10 14:04');
-    expect(c.textContent).toContain('04/10 17:00');
-    expect(c.textContent).not.toContain('14:04 05/10/2026');
+    expect(c.textContent).toContain('05/10/2026 14:04');
+    expect(c.textContent).toContain('04/10/2026 17:00');
+    clock.mockRestore();
   });
 
   it('Ví âm sau khi thu hồi hoa hồng đơn trả hàng: số dư hiện đúng dấu "-", chú thích nói vì sao âm, dòng sổ có nhãn tiếng Việt', async () => {
