@@ -25,7 +25,7 @@ interface Row {
   createdAt: Date;
 }
 
-function setup(opts: { flag?: unknown; recipient?: unknown; configured?: boolean } = {}) {
+function setup(opts: { flag?: unknown; recipient?: unknown; configured?: boolean; lateQueryFails?: boolean } = {}) {
   const rows: Row[] = [];
   const orders = new Map<string, StaffOrderFacts>([['o1', facts()]]);
   const candidates: StaffOrderZaloCandidate[] = [{ orderId: 'o1', kind: 'staff.order_new' }];
@@ -36,9 +36,11 @@ function setup(opts: { flag?: unknown; recipient?: unknown; configured?: boolean
       findMany: async () => [
         { key: MSS_STAFF_ORDER_ZALO_KEY, value: 'flag' in opts ? opts.flag : true, updatedAt: NOW },
         { key: MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY, value: 'recipient' in opts ? opts.recipient : GROUP, updatedAt: NOW },
+        ...(opts.lateQueryFails ? [{ key: 'mss.staff_order_late_zalo_enabled', value: true, updatedAt: NOW }] : []),
       ],
     },
     $queryRaw: async (sql: { sql: string; values: unknown[] }) => {
+      if (opts.lateQueryFails && sql.sql.includes('LATERAL') && !sql.sql.includes('UNION ALL')) throw new Error('late query failed');
       if (sql.sql.includes('UNION ALL')) return candidates.filter((c) => !rows.some((r) => r.orderId === c.orderId && r.kind === c.kind));
       const order = orders.get(String(sql.values.at(-1)));
       return order ? [order] : [];
@@ -53,8 +55,11 @@ function setup(opts: { flag?: unknown; recipient?: unknown; configured?: boolean
         for (const r of old) r.status = 'DEAD';
         return { count: old.length };
       },
-      findMany: async ({ where }: { where: { nextAttemptAt: { lte: Date } } }) =>
-        rows.filter((r) => r.status === 'PENDING' && r.nextAttemptAt <= where.nextAttemptAt.lte).map((r) => ({ ...r })),
+      findMany: async ({ where }: { where: { nextAttemptAt: { lte: Date }; kind: { in?: string[]; startsWith?: string } } }) =>
+        rows
+          .filter((r) => r.status === 'PENDING' && r.nextAttemptAt <= where.nextAttemptAt.lte)
+          .filter((r) => where.kind.in?.includes(r.kind) ?? r.kind.startsWith(where.kind.startsWith!))
+          .map((r) => ({ ...r })),
       update: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) => Object.assign(rows.find((r) => r.id === where.id)!, data),
     },
   };
@@ -194,6 +199,12 @@ describe('gửi, thử lại, chống trùng', () => {
     t.net.status = 202;
     await t.cron.run(later(5));
     expect(t.rows.map((r) => r.status)).toEqual(['SENT', 'SENT']);
+  });
+
+  it('lỗi tìm đơn trễ không làm dừng tin đơn mới', async () => {
+    const t = setup({ lateQueryFails: true });
+    expect(await t.cron.run(NOW)).toMatchObject({ queued: 1, sent: 1, failed: 0 });
+    expect(t.calls.map((c) => c.body.type)).toEqual(['staff.order_new']);
   });
 
   it('đơn đã huỷ trước khi tin đơn mới đi được: bỏ tin đơn mới, vẫn gửi tin huỷ', async () => {

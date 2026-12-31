@@ -77,7 +77,14 @@ export class StaffOrderZaloCron {
     const settings = await readStaffZaloSettings(this.prisma, now);
     if (!settings || !this.client.isConfigured()) return 'DISABLED';
     const late = settings.lateOrders && isLateSendHour(now);
-    const queued = (settings.newOrders ? await this.enqueue(settings.since, now) : 0) + (late ? await this.enqueueLate(now) : 0);
+    let queued = settings.newOrders ? await this.enqueue(settings.since, now) : 0;
+    if (late) {
+      try {
+        queued += await this.enqueueLate(now);
+      } catch (err) {
+        this.logger.error(`Xếp tin đơn trễ lỗi, tin đơn mới và đơn huỷ vẫn gửi: ${safeErrorText(err)}`);
+      }
+    }
     const expired = await this.expire(now);
     const stats: StaffOrderZaloStats = { queued, sent: 0, skipped: 0, failed: 0, expired };
     // Đơn mới và đơn huỷ đi trước: một đợt báo trễ lớn không được làm chúng phải xếp hàng sau.
