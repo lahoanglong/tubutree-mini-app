@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { safeErrorText } from '../../common/prisma-log-safe';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { maskVnPhonesInText } from '../../common/mask-pii';
 import { mergedFamilies } from '../../common/merged-family';
 import { assertBankRefUnusedByOrder } from '../../common/bank-ref';
@@ -899,7 +900,7 @@ export class OrderStatusService {
     },
   ): Promise<{ outcome: MarkPaidOutcome; order: Order }> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const order = await this.prisma.order.findFirst({ where: { OR: [{ id: orderIdOrCode }, { code: orderIdOrCode }] } });
+      const order = await this.prisma.order.findFirst({ where: { OR: [{ id: orderIdOrCode }, { code: orderIdOrCode }], ...INCLUDE_DELETED } });
       if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
       if (order.paymentStatus === 'PAID') return { outcome: 'ALREADY_PAID', order };
       if (order.paymentStatus !== 'UNPAID') return { outcome: 'NOT_PAYABLE', order };

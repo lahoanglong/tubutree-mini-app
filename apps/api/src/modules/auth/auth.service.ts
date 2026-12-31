@@ -1,4 +1,5 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { ConflictException, ForbiddenException, Injectable, Logger, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -131,7 +132,7 @@ export class AuthService {
   async claimGuestOrders(targetUserId: string, deviceId: string): Promise<number> {
     const guest = await this.prisma.user.findUnique({ where: { zaloId: guestZaloId(deviceId) } });
     if (!guest || guest.phone || guest.mergedIntoId || guest.id === targetUserId) return 0;
-    if ((await this.prisma.order.count({ where: { userId: guest.id, guestPhone: { not: null } } })) === 0) return 0;
+    if ((await this.prisma.order.count({ where: { userId: guest.id, guestPhone: { not: null }, ...INCLUDE_DELETED } })) === 0) return 0;
     const target = await this.prisma.user.findUnique({ where: { id: targetUserId } });
     const targetZaloId = target?.zaloId;
     if (!target || !targetZaloId || targetZaloId.startsWith('guest_') || target.isBlocked) return 0;
@@ -142,7 +143,7 @@ export class AuthService {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`guest-claim:${guest.id}`}))`;
         const fresh = await tx.user.findUnique({ where: { id: guest.id }, select: { zaloId: true, phone: true, mergedIntoId: true } });
         if (!fresh || fresh.phone || fresh.mergedIntoId || fresh.zaloId !== guest.zaloId) return 0;
-        const moving = await tx.order.count({ where: { userId: guest.id, guestPhone: { not: null } } });
+        const moving = await tx.order.count({ where: { userId: guest.id, guestPhone: { not: null }, ...INCLUDE_DELETED } });
         if (moving === 0) return 0;
         await this.prisma.cartItem.deleteMany({ where: { cart: { userId: guest.id } } });
         await this.mergeGuestInto(guest, target, { zaloId: targetZaloId }, null);

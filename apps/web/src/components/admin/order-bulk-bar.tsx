@@ -89,7 +89,20 @@ export function OrderSelectBox({ order, selection }: { order: BulkPick; selectio
  * đơn bị giữ lại hiện lý do và không chặn đơn hợp lệ. `targets` là các trạng thái người đang đăng nhập được phép đặt (KHO: đóng gói, CSKH: huỷ).
  * Ai được đánh dấu «Đã đóng gói» (ADMIN, KHO) thì có thêm nút in phiếu soạn hàng cho các đơn đang chọn, cùng quyền với `GET /admin/orders/pick-list`.
  */
-export function OrderBulkBar({ selection, targets, pageOrders }: { selection: OrderBulkSelection; targets: readonly BulkStatusTarget[]; pageOrders: readonly BulkPick[] }) {
+export function OrderBulkBar({
+  selection,
+  targets,
+  pageOrders,
+  onDelete,
+  deletableCount = 0,
+}: {
+  selection: OrderBulkSelection;
+  targets: readonly BulkStatusTarget[];
+  pageOrders: readonly BulkPick[];
+  /** Vắng = chức năng xoá đơn đang tắt. `deletableCount`: số đơn đang chọn xoá được. */
+  onDelete?: () => void;
+  deletableCount?: number;
+}) {
   const qc = useQueryClient();
   const [target, setTarget] = useState<BulkStatusTarget>(targets[0] ?? 'PACKED');
   const [preview, setPreview] = useState<{ target: BulkStatusTarget; res: BulkStatusResponse } | null>(null);
@@ -135,6 +148,11 @@ export function OrderBulkBar({ selection, targets, pageOrders }: { selection: Or
         <button type="button" onClick={selection.clear} className={BAR_BTN}>
           Bỏ chọn
         </button>
+        {onDelete && (
+          <button type="button" data-bulk-delete onClick={onDelete} disabled={deletableCount === 0} className={`${BAR_BTN} text-danger-fg`}>
+            Xoá{deletableCount > 0 ? ` (${deletableCount})` : ''}
+          </button>
+        )}
         {canPrint && (
           <button type="button" data-bulk-print onClick={() => setPrintIds([...selection.picked.keys()])} className={BAR_BTN}>
             In phiếu soạn

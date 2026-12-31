@@ -66,7 +66,7 @@ export class AdminReportsService {
           FROM return_requests r
           WHERE r."orderId" = o.id AND r.status = 'APPROVED'
         ) pr ON true
-        WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}
+        WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end} AND o."deletedAt" IS NULL
         GROUP BY 1, 2, 3`),
       this.prisma
         .$queryRaw<{ n: number }[]>(
@@ -222,7 +222,7 @@ export class AdminReportsService {
       LEFT JOIN order_items oi ON oi."orderId" = o.id
       LEFT JOIN variations v ON v.id = oi."variationId"
       WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}
-        AND o.type = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL}
+        AND o.type = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL} AND o."deletedAt" IS NULL
       GROUP BY o.id`);
     return { range: { from: range.from, to: range.to, days: range.days }, verticals: foldVerticalFunnel(rows) };
   }

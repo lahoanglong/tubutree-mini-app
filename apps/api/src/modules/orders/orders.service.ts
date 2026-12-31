@@ -350,7 +350,7 @@ export class OrdersService {
       where: { code },
       include: { items: true },
     });
-    if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
+    if (!order || order.userId !== userId || order.deletedAt) throw new NotFoundException('Không tìm thấy đơn hàng.');
     return order;
   }
 
@@ -449,9 +449,9 @@ export class OrdersService {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { code },
-        select: { id: true, userId: true, status: true, type: true, platform: true, placedForCustomer: true, orderZaloConsent: true, shippingAddress: true, guestPhone: true },
+        select: { id: true, userId: true, status: true, type: true, platform: true, placedForCustomer: true, orderZaloConsent: true, shippingAddress: true, guestPhone: true, deletedAt: true },
       });
-      if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
+      if (!order || order.userId !== userId || order.deletedAt) throw new NotFoundException('Không tìm thấy đơn hàng.');
       const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true } });
       const block = lateConsentBlock({ order, gate, user });
       if (block === 'already') return { orderZaloConsent: true as const };

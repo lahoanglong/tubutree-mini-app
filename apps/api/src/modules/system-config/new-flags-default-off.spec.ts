@@ -24,6 +24,7 @@ const FLAG_KEYS = [
   'config.cross_process_invalidate_enabled',
   'catalog.qa_customer_answers_enabled',
   'admin.orders_flash_filter_enabled',
+  'orders.admin_delete_enabled',
   'notify.flash_starting_group_enabled',
   'referral.order2_guard_enabled',
   'remarketing.cart_abandon_daily_cap_enabled',

@@ -5,13 +5,13 @@ import { toHomePickupDto } from '../home-pickup/waste-home-pickup-text';
 
 export const WASTE_REQUEST_SUMMARY_INCLUDE = {
   point: { select: { name: true } },
-  order: { select: { code: true } },
+  order: { select: { code: true, deletedAt: true } },
   lines: { orderBy: { id: 'asc' } },
 } satisfies Prisma.WasteRequestInclude;
 
 export const WASTE_REQUEST_FULL_INCLUDE = {
   point: { select: { id: true, kind: true, name: true, addressLine: true, communeName: true, provinceName: true, phone: true, openingHours: true } },
-  order: { select: { code: true } },
+  order: { select: { code: true, deletedAt: true } },
   lines: { orderBy: { id: 'asc' } },
 } satisfies Prisma.WasteRequestInclude;
 
@@ -32,7 +32,7 @@ export function toRequestSummary(row: WasteRequestWithPoint): WasteRequestSummar
     estimatedPoints: row.estimatedPoints,
     pointsAwarded: row.pointsAwarded,
     pointName: row.point.name,
-    orderCode: row.order?.code ?? null,
+    orderCode: row.order && !row.order.deletedAt ? row.order.code : null,
     lines: row.lines.map((l) => ({ itemName: l.itemName, unitLabel: l.unitLabel, declaredQty: l.declaredQty })),
     ...(row.method === 'HOME_PICKUP' ? { homePickup: toHomePickupDto(row) } : {}),
   };
@@ -51,7 +51,7 @@ export function toRequestDetail(row: WasteRequestFull, pointAvailable: boolean):
     estimatedPoints: row.estimatedPoints,
     pointsAwarded: row.pointsAwarded,
     pointName: row.point.name,
-    orderCode: row.order?.code ?? null,
+    orderCode: row.order && !row.order.deletedAt ? row.order.code : null,
     lines: row.lines.map((l) => ({
       itemId: l.itemId,
       itemName: l.itemName,

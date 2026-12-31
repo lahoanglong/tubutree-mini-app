@@ -1,4 +1,5 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
@@ -455,7 +456,7 @@ export class SubscriptionBoxesService {
         if (!members.some((m) => m.status === 'ACTIVE')) throw new BadRequestException(RUN_NOW_INACTIVE);
         if (members.some((m) => m.paymentMethod === 'BANK_TRANSFER')) await this.subs.assertTransferOpen('BANK_TRANSFER');
         const today = await tx.order.findFirst({
-          where: { idempotencyKey: { startsWith: `subscription-box:${boxId}:` }, createdAt: { gte: cycleAt } },
+          where: { idempotencyKey: { startsWith: `subscription-box:${boxId}:` }, createdAt: { gte: cycleAt }, ...INCLUDE_DELETED },
           select: { id: true },
         });
         if (today) throw new ConflictException(RUN_NOW_TODAY);
@@ -495,7 +496,7 @@ export class SubscriptionBoxesService {
     if (members.length === 0) return { placed: null, notices };
     if (a.orderedSince) {
       const dup = await tx.order.findFirst({
-        where: { idempotencyKey: { startsWith: `subscription-box:${a.boxId}:` }, createdAt: { gte: a.orderedSince } },
+        where: { idempotencyKey: { startsWith: `subscription-box:${a.boxId}:` }, createdAt: { gte: a.orderedSince }, ...INCLUDE_DELETED },
         select: { id: true },
       });
       if (dup) return { placed: null, notices };

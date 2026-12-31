@@ -214,8 +214,8 @@ export class MssAdminCommandsService {
    * (lệch 409), và đơn đã huỷ/trả bị từ chối (khoản hoàn tiền về muộn là việc của người ở Tubu).
    */
   private async runConfirmPayment(cmd: Extract<ParsedMssAdminCommand, { command: 'order.confirm_payment' }>, user: Mapped): Promise<MssCommandReply> {
-    const order = await this.prisma.order.findUnique({ where: { code: cmd.orderCode }, select: { id: true, total: true, status: true } });
-    if (!order) throw err(404, 'order_not_found');
+    const order = await this.prisma.order.findUnique({ where: { code: cmd.orderCode }, select: { id: true, total: true, status: true, deletedAt: true } });
+    if (!order || order.deletedAt) throw err(404, 'order_not_found');
     if (order.status === 'CANCELLED' || order.status === 'RETURNED') throw err(400, 'order_closed', 'Đơn đã huỷ/trả: ghi nhận tiền về muộn làm ở Tubu.');
     if (order.total !== cmd.amount) throw err(409, 'amount_mismatch', `Số tiền ${cmd.amount} khác tổng đơn ${order.total}.`);
     // Dấu vết ai bấm bên MSS nằm trong lịch sử đơn (order_status_history), cạnh mã GD.

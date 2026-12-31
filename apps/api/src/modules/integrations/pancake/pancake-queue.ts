@@ -17,6 +17,11 @@ export const PANCAKE_JOB_CANCEL = 'cancel';
 export const PANCAKE_JOB_COD_SWITCH = 'cod-switch';
 export const PANCAKE_JOB_CUSTOMER_EDIT = 'customer-edit';
 export const PANCAKE_JOB_STAFF_NOTE = 'staff-note';
+export const PANCAKE_JOB_DELETE = 'delete';
+
+export function enqueuePancakeDelete(queue: Queue, orderId: string): Promise<void> {
+  return addPancakeJob(queue, PANCAKE_JOB_DELETE, orderId, `delete-${orderId}`);
+}
 
 /** jobId KHÔNG được chứa ':' (BullMQ 5). */
 export const pancakePushJobId = (orderId: string) => orderId;

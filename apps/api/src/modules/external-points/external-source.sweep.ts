@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import type { Prisma } from '@prisma/client';
 import { notifyAdmins } from '../../common/notify-admins';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -124,7 +125,7 @@ export async function closeUnmatchedExternalEvents(prisma: PrismaService, now: D
       const pids = candidates.map((c) => c.pid);
       const [stored, linked] = await Promise.all([
         prisma.externalOrder.findMany({ where: { pancakeOrderId: { in: pids } }, select: { pancakeOrderId: true } }),
-        prisma.order.findMany({ where: { pancakeOrderId: { in: pids } }, select: { pancakeOrderId: true } }),
+        prisma.order.findMany({ where: { pancakeOrderId: { in: pids }, ...INCLUDE_DELETED }, select: { pancakeOrderId: true } }),
       ]);
       const app = new Set(linked.map((o) => o.pancakeOrderId));
       const external = new Set(stored.map((o) => o.pancakeOrderId).filter((p) => !app.has(p)));

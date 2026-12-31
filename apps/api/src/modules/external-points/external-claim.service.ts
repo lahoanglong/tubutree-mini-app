@@ -1,4 +1,5 @@
 import { claimNoticeKey } from './claim-notice-key';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ExternalOrderStatus, Prisma } from '@prisma/client';
 import type {
@@ -812,7 +813,7 @@ export class ExternalClaimService {
         : tx.externalClaimAttempt.findMany({ where: { userId, result: { in: [...LOCK_COUNTED_RESULTS] }, createdAt: { gte: sinceNotFound } }, select: { createdAt: true } }),
       opts.skipAttemptLimits ? Promise.resolve(0) : tx.externalClaimAttempt.count({ where: { userId, dayKey: vnDateKey(now) } }),
       tx.order.findFirst({
-        where: { OR: [{ shippingCode: { equals: code, mode: 'insensitive' } }, { gomdonPartnerCode: { equals: code, mode: 'insensitive' } }] },
+        where: { OR: [{ shippingCode: { equals: code, mode: 'insensitive' } }, { gomdonPartnerCode: { equals: code, mode: 'insensitive' } }], ...INCLUDE_DELETED },
         select: { id: true },
       }),
       opts.orderId ? tx.externalOrder.findUnique({ where: { id: opts.orderId } }) : findExternalOrderByCode(tx, code),

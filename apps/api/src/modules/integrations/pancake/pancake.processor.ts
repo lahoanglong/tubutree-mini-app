@@ -1,3 +1,4 @@
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger, Optional } from '@nestjs/common';
@@ -497,12 +498,12 @@ export class PancakeProcessor extends WorkerHost {
   ): Promise<{ order: Order | null; foreign?: Order; pancakeId: string | null }> {
     const pancakeId = pancakeEventId(data);
     if (pancakeId) {
-      const byId = await this.prisma.order.findFirst({ where: { pancakeOrderId: pancakeId } });
+      const byId = await this.prisma.order.findFirst({ where: { pancakeOrderId: pancakeId, ...INCLUDE_DELETED } });
       if (byId) return { order: byId, pancakeId };
     }
     const code = this.extractOrderCode(data);
     if (!code) return { order: null, pancakeId };
-    const byCode = await this.prisma.order.findFirst({ where: { code } });
+    const byCode = await this.prisma.order.findFirst({ where: { code, ...INCLUDE_DELETED } });
     if (!byCode) return { order: null, pancakeId };
     if (pancakeId && byCode.pancakeOrderId && byCode.pancakeOrderId !== pancakeId) {
       return { order: null, foreign: byCode, pancakeId };

@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { loadPromoRequireConfirmed } from '../../notifications/notification-categories';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -116,7 +117,7 @@ export class MssCartEventRecorder {
     });
     if (!cart) return 'empty';
     if (cartTouchedSince(cart.updatedAt, input.abandonedAt, input.remindedAt)) return 'cart_changed';
-    const ordered = await this.prisma.order.findFirst({ where: { userId: input.userId, createdAt: { gt: input.abandonedAt } }, select: { id: true } });
+    const ordered = await this.prisma.order.findFirst({ where: { userId: input.userId, createdAt: { gt: input.abandonedAt }, ...INCLUDE_DELETED }, select: { id: true } });
     if (ordered) return 'ordered';
     const itemCount = cart.items.reduce((s, l) => s + Math.max(0, l.quantity), 0);
     if (itemCount < 1) return 'empty';

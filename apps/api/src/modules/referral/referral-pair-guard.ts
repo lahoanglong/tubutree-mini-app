@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { firstOrderBlockReason, type FirstOrderBlockReason } from './first-order-guard';
 
 /**
@@ -45,7 +46,7 @@ export async function referralPairBlockReason(
       select: { phone: true, street: true, ward: true, wardCode: true, district: true, province: true },
     }),
     db.order.findMany({
-      where: { userId: referrer.id },
+      where: { userId: referrer.id, ...INCLUDE_DELETED },
       orderBy: { createdAt: 'desc' },
       take: REFERRER_ORDER_SAMPLE,
       select: { createdAt: true, shippingAddress: true, placedIpHash: true, guestIpHash: true },

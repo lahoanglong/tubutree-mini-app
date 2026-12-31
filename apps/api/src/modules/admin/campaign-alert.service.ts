@@ -94,13 +94,13 @@ export class CampaignAlertService {
           FROM orders o
          WHERE o."createdAt" >= ${since} AND o."createdAt" < ${now}
            AND o."paymentMethod" IN ('ZALOPAY', 'VNPAY')
-           AND (${NOT_PILOT_CLEANED_SQL})`,
+           AND (${NOT_PILOT_CLEANED_SQL}) AND o."deletedAt" IS NULL`,
       this.prisma.$queryRaw<{ current: number; baseline: number }[]>`
         SELECT (COUNT(*) FILTER (WHERE o."createdAt" >= ${since} AND o."createdAt" < ${now}))::int AS current,
                (COUNT(*) FILTER (WHERE o."createdAt" >= ${prevSince} AND o."createdAt" < ${prevUntil}))::int AS baseline
           FROM orders o
          WHERE o."createdAt" >= ${prevSince} AND o."createdAt" < ${now}
-           AND (${NOT_PILOT_CLEANED_SQL})`,
+           AND (${NOT_PILOT_CLEANED_SQL}) AND o."deletedAt" IS NULL`,
     ]);
     return {
       payment: { attempts: pay[0]?.attempts ?? 0, failed: pay[0]?.failed ?? 0 },

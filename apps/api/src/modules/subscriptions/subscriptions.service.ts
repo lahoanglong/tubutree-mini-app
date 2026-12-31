@@ -1,4 +1,5 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Address, Order, Prisma } from '@prisma/client';
@@ -924,7 +925,7 @@ export class SubscriptionsService {
       }),
       this.discountTierStatus(userId, this.prisma, { floorCount: hasActive ? 1 : 0 }),
       lastOrderIds.length > 0
-        ? this.prisma.order.findMany({ where: { id: { in: lastOrderIds } }, select: { id: true, createdAt: true } })
+        ? this.prisma.order.findMany({ where: { id: { in: lastOrderIds }, ...INCLUDE_DELETED }, select: { id: true, createdAt: true } })
         : Promise.resolve([]),
       hasProgram
         ? this.config.get<number>('merchant.default_shipping_fee', DEFAULT_MERCHANT_SHIPPING_FEE)
@@ -1216,7 +1217,7 @@ export class SubscriptionsService {
         if (sub.status !== 'ACTIVE') throw new BadRequestException(RUN_NOW_INACTIVE_MESSAGE);
         await this.assertTransferOpen(sub.paymentMethod);
         const today = await tx.order.findFirst({
-          where: this.orderedSinceWhere(sub, cycleAt),
+          where: { ...this.orderedSinceWhere(sub, cycleAt), ...INCLUDE_DELETED },
           select: { id: true },
         });
         if (today) throw new ConflictException(RUN_NOW_TODAY_MESSAGE);
@@ -1451,7 +1452,7 @@ export class SubscriptionsService {
       }
       if (
         await tx.order.findFirst({
-          where: this.orderedSinceWhere(sub, orderedSince),
+          where: { ...this.orderedSinceWhere(sub, orderedSince), ...INCLUDE_DELETED },
           select: { id: true },
         })
       )
@@ -1820,7 +1821,7 @@ export class SubscriptionsService {
     if (
       orderedSince &&
       (await tx.order.findFirst({
-        where: this.orderedSinceWhere(sub, orderedSince),
+        where: { ...this.orderedSinceWhere(sub, orderedSince), ...INCLUDE_DELETED },
         select: { id: true },
       }))
     )

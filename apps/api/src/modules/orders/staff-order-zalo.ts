@@ -84,7 +84,7 @@ export async function findUnqueuedStaffOrderNotices(prisma: Pick<PrismaService, 
     UNION ALL
     (SELECT DISTINCT h."orderId" AS "orderId", 'staff.order_cancelled' AS kind
        FROM order_status_history h
-       JOIN orders o ON o.id = h."orderId" AND o.status = 'CANCELLED'
+       JOIN orders o ON o.id = h."orderId" AND o.status = 'CANCELLED' AND o."deletedAt" IS NULL
       WHERE h."toStatus" = 'CANCELLED' AND h."actorType" = 'CUSTOMER' AND h."fromStatus" <> 'CANCELLED'
         AND h."createdAt" >= ${from}::timestamp AND h."createdAt" <= ${to}::timestamp
         AND NOT EXISTS (SELECT 1 FROM staff_order_zalo_notices n WHERE n."orderId" = h."orderId" AND n.kind = 'staff.order_cancelled')
@@ -110,7 +110,7 @@ export async function readStaffOrderFacts(prisma: Pick<PrismaService, '$queryRaw
            ((NOT o."placedForCustomer" AND (NOT (${NOT_INTERNAL_ACCOUNT_SQL}) OR position(${PILOT_NOTE_MARKER} IN upper(COALESCE(o.note, ''))) > 0))
              OR ${STAFF_GUEST_PHONE_SQL}) AS "isTest"
       FROM orders o JOIN users u ON u.id = o."userId"
-     WHERE o.id = ${orderId}`);
+     WHERE o.id = ${orderId} AND o."deletedAt" IS NULL`);
   return rows[0] ?? null;
 }
 

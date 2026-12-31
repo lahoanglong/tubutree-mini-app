@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { Prisma } from '@prisma/client';
 import { formatPoints } from '../../common/format-points';
 import { startOfNextVnMonth, startOfVnMonth, vnDateKey } from '../../common/vn-time';
@@ -174,7 +175,7 @@ export async function ensureChatClaim(
     });
     if (!head || head.source !== 'CHAT' || !head.phone) return 'SKIPPED';
     // Đơn app tới trước khi có id thì dòng ngoài còn lại: điểm của nó đi theo đơn Tubu.
-    if (!head.claim && (await prisma.order.findFirst({ where: { pancakeOrderId }, select: { id: true } }))) return 'SKIPPED';
+    if (!head.claim && (await prisma.order.findFirst({ where: { pancakeOrderId, ...INCLUDE_DELETED }, select: { id: true } }))) return 'SKIPPED';
     const phone = head.phone;
     const staffMap = await loadStaffMap(deps.config);
     const verify: PhoneVerify = { now, maxDays: cfg.phoneVerifiedMaxDays };

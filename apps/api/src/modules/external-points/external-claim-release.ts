@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import type { Prisma } from '@prisma/client';
 import { formatPoints } from '../../common/format-points';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -101,7 +102,7 @@ export async function releaseClaim(
       select: { pancakeOrderId: true, source: true, status: true, deliveredAt: true, goodsValue: true, trackingCode: true, phone: true, phoneMask: true, channel: true, lastPayload: true },
     });
     // Đơn app gắn pancakeOrderId sau khi claim chat đã lập (đẩy đơn timeout): cộng nữa là hai lần, kể cả claim đã có người duyệt.
-    if (chat && (await tx.order.findFirst({ where: { pancakeOrderId: order.pancakeOrderId }, select: { id: true } }))) {
+    if (chat && (await tx.order.findFirst({ where: { pancakeOrderId: order.pancakeOrderId, ...INCLUDE_DELETED }, select: { id: true } }))) {
       const reason = 'Đơn này là đơn đặt trên Tubu Tree, điểm tính theo đơn đó';
       const voided = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING' }, data: { state: 'VOIDED', voidReason: reason } });
       if (voided.count === 1) {

@@ -81,7 +81,7 @@ export async function loadCampaignWatch(
         FROM orders o
        WHERE o."createdAt" >= ${dayStart} AND o."createdAt" < ${dayEnd}
          AND o."paymentMethod" IN ('ZALOPAY', 'VNPAY')
-         AND (${NOT_PILOT_CLEANED_SQL})`,
+         AND (${NOT_PILOT_CLEANED_SQL}) AND o."deletedAt" IS NULL`,
     db.$queryRaw<{ name: string; qty: bigint; n: number }[]>`
       SELECT oi."productName" AS name, SUM(oi.quantity)::bigint AS qty, COUNT(DISTINCT o.id)::int AS n
         FROM order_items oi

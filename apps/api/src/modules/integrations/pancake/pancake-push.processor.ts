@@ -5,7 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { clearAttentionAfterBothCancelled } from './pancake-attention';
 import { PANCAKE_CANCEL, PancakeOrderService } from './pancake-order.service';
 import { QUEUE_PANCAKE_PUSH } from '../../../jobs/queues';
-import { PANCAKE_JOB_CANCEL, PANCAKE_JOB_COD_SWITCH, PANCAKE_JOB_CUSTOMER_EDIT, PANCAKE_JOB_PAYMENT, PANCAKE_JOB_STAFF_NOTE } from './pancake-queue';
+import { PANCAKE_JOB_CANCEL, PANCAKE_JOB_COD_SWITCH, PANCAKE_JOB_CUSTOMER_EDIT, PANCAKE_JOB_DELETE, PANCAKE_JOB_PAYMENT,PANCAKE_JOB_STAFF_NOTE } from './pancake-queue';
 import { PancakeCancelRefusedError, pancakeErrorText } from './pancake-outbound';
 import { classifyPushError, isPermanentPushError, PUSH_ERROR_KIND } from './pancake-push-error';
 
@@ -49,6 +49,10 @@ export class PancakePushProcessor extends WorkerHost {
     const final = job.attemptsMade + 1 >= attempts;
     const { orderId } = job.data;
 
+    if (job.name === PANCAKE_JOB_DELETE) {
+      await this.pancakeOrder.deleteOnPancake(orderId, final);
+      return;
+    }
     if (job.name === PANCAKE_JOB_CANCEL) {
       try {
         await this.pancakeOrder.cancelOnPancake(orderId, final);

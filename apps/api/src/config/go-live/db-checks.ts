@@ -259,6 +259,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261230100000_refund_bank_since_note',
   // Chỉ UPDATE chữ trang Thanh toán và Bảo mật (bỏ ZaloPay); không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
   '20261230200000_bo_zalopay_chinh_sach',
+  // Thêm 4 cột rỗng ở orders và một trigger chỉ chạy trên đơn có deletedAt; image cũ không đọc, không ghi cột nào trong đó.
+  '20261231100000_order_soft_delete',
 ];
 
 /**

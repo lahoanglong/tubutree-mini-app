@@ -116,8 +116,8 @@ export class GoodwillCreditService {
       if (target.mergedIntoId) throw new BadRequestException('Tài khoản này đã gộp vào tài khoản khác. Mở hồ sơ tài khoản chính để tặng.');
       if (target.isBlocked) throw new BadRequestException('Tài khoản đang bị khoá hoặc đã xoá, không tặng được.');
 
-      const order = orderCode ? await tx.order.findUnique({ where: { code: orderCode }, select: { id: true, code: true, userId: true } }) : null;
-      if (orderCode && (!order || order.userId !== userId)) throw new BadRequestException(`Không thấy đơn ${orderCode} của khách này.`);
+      const order = orderCode ? await tx.order.findUnique({ where: { code: orderCode }, select: { id: true, code: true, userId: true, deletedAt: true } }) : null;
+      if (orderCode && (!order || order.userId !== userId || order.deletedAt)) throw new BadRequestException(`Không thấy đơn ${orderCode} của khách này.`);
 
       const used = await this.usedToday(tx, actorId, now);
       if (used + input.amount > GOODWILL_DAILY_CAP_PER_ADMIN) {
