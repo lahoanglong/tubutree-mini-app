@@ -325,7 +325,7 @@ describe('Báo đơn mới qua Zalo cho người phụ trách (real Postgres)', 
       await lateOrder({ status: 'SHIPPING', pancakeAttention: MISMATCH, pancakeAttentionAt: ago(1) });
       await sweep(NOW);
       expect(mine().map((s) => s.body.order.code)).toEqual([o.code]);
-      expect(mine()[0]!.body.text).toContain('Đơn lệch tiền');
+      expect(mine()[0]!.body.text).toContain('Đơn cần kiểm tiền');
     });
 
     it('đơn thử, đơn hẹn giao sau, đơn chờ tiền, đơn gian đối tác còn trong hạn: không báo', async () => {

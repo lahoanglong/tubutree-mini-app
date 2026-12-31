@@ -16,7 +16,8 @@ export const LATE_KIND_PREFIX = 'staff.order_late:';
 
 /** Giờ thật tính từ lúc đặt (đơn trả trước: từ lúc nhận tiền), không trừ đêm hay ngày kho nghỉ. */
 const LATE_AFTER_MS = 24 * 3_600_000;
-const REPEAT_EVERY_MS = 24 * 3_600_000;
+/** Hụt 5 phút: lượt quét hôm sau chạy sớm vài mili giây không đẩy lời nhắc 19:59 qua 20:00 rồi mất cả đêm. */
+const REPEAT_EVERY_MS = 24 * 3_600_000 - 5 * 60_000;
 /** Giờ Việt Nam được phép nhắn: từ 08:00 tới trước 20:00. */
 const SEND_FROM_HOUR = 8;
 const SEND_UNTIL_HOUR = 20;
@@ -41,9 +42,13 @@ export interface LateOrder {
   paymentHoldUntil: Date | null;
   merchantAcceptedAt: Date | null;
   mismatch: boolean;
+  attentionAt: Date | null;
+  /** Lượt gần nhất đã gửi hoặc đang chờ gửi; lượt bỏ qua (chưa nhắn gì) không tính. */
   lastKind: string | null;
   lastAt: Date | null;
+  /** Mọi lượt đã xếp, kể cả lượt bỏ qua: để `kind` không trùng. */
   rounds: number;
+  pending: boolean;
 }
 
 /** Mốc tính trễ: đơn trả trước là lúc nhận tiền, đơn khác là lúc đặt. */
@@ -87,17 +92,22 @@ export function isOrderLate(o: LateOrder, rules: LateRules, now: Date): boolean 
  */
 export async function findLateOrders(prisma: Pick<PrismaService, '$queryRaw'>, rules: LateRules, now: Date, orderId?: string): Promise<LateOrder[]> {
   const cutoff = new Date(now.getTime() - LATE_AFTER_MS).toISOString();
-  const rows = await prisma.$queryRaw<(Omit<LateOrder, 'rounds'> & { rounds: number | null })[]>(Prisma.sql`
+  const rows = await prisma.$queryRaw<LateOrder[]>(Prisma.sql`
     SELECT o.id AS "orderId", o.code, o.status::text AS status, o.fulfiller::text AS fulfiller, o."createdAt", o."paymentMethod"::text AS "paymentMethod",
            o."paidAt", o."paymentHoldUntil", o."merchantAcceptedAt",
            COALESCE(position(${ATTENTION_TOTAL_MISMATCH} IN o."pancakeAttention"), 0) > 0 AS mismatch,
-           n.kind AS "lastKind", n."createdAt" AS "lastAt", n.rounds
+           o."pancakeAttentionAt" AS "attentionAt", n.kind AS "lastKind", n.at AS "lastAt", c.rounds, c.pending
       FROM orders o
       JOIN users u ON u.id = o."userId"
-      LEFT JOIN LATERAL (
-        SELECT z.kind, z."createdAt", (count(*) OVER ())::int AS rounds
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int AS rounds, COALESCE(bool_or(z.status = 'PENDING'), false) AS pending
           FROM staff_order_zalo_notices z
          WHERE z."orderId" = o.id AND starts_with(z.kind, ${LATE_KIND_PREFIX})
+      ) c
+      LEFT JOIN LATERAL (
+        SELECT z.kind, COALESCE(z."sentAt", z."createdAt") AS at
+          FROM staff_order_zalo_notices z
+         WHERE z."orderId" = o.id AND starts_with(z.kind, ${LATE_KIND_PREFIX}) AND z.status <> 'SKIPPED'
          ORDER BY z."createdAt" DESC, z.id DESC
          LIMIT 1
       ) n ON true
@@ -106,18 +116,29 @@ export async function findLateOrders(prisma: Pick<PrismaService, '$queryRaw'>, r
        AND (o."createdAt" <= ${cutoff}::timestamp OR o.fulfiller = 'MERCHANT' OR position(${ATTENTION_TOTAL_MISMATCH} IN o."pancakeAttention") > 0)
        AND NOT (o.fulfiller = 'MERCHANT' AND o."paymentMethod" = 'BANK_TRANSFER' AND o."paymentHoldUntil" IS NOT NULL AND o."paidAt" IS NULL)
        AND COALESCE(o."shippingAddress" #>> '{flower,delivery,date}', o."shippingAddress" #>> '{food,date}', '') < ${vnDateKey(now)}
+       -- Đơn đại lý đặt trước đang chờ hàng về: kho chưa soạn được, không ai xử lý được.
+       AND NOT (o.type = 'DEALER' AND EXISTS (SELECT 1 FROM order_items i WHERE i."orderId" = o.id AND i."backorderedQty" > 0))
        AND ${NOT_PILOT_CLEANED_SQL}
        AND (o."placedForCustomer" OR (${NOT_INTERNAL_ACCOUNT_SQL} AND position(${PILOT_NOTE_MARKER} IN upper(COALESCE(o.note, ''))) = 0))
        AND NOT ${STAFF_GUEST_PHONE_SQL}
      ORDER BY o."createdAt" ASC, o.id ASC
      LIMIT ${MAX_ORDERS}`);
-  return rows.map((r) => ({ ...r, rounds: r.rounds ?? 0 })).filter((r) => r.mismatch || isOrderLate(r, rules, now));
+  return rows.filter((r) => r.mismatch || isOrderLate(r, rules, now));
 }
 
-/** Cột `kind` của lượt nhắn tới hạn; null khi chưa tới lượt. Lệch tiền mà lượt trước chưa nêu thì báo ngay, không đợi đủ 24 giờ. */
-export function dueLateKind(o: Pick<LateOrder, 'mismatch' | 'lastKind' | 'lastAt' | 'rounds'>, now: Date): string | null {
-  const newMismatch = o.mismatch && !o.lastKind?.endsWith('m');
-  if (o.lastAt && !newMismatch && now.getTime() - o.lastAt.getTime() < REPEAT_EVERY_MS) return null;
+/**
+ * Cột `kind` của lượt nhắn tới hạn; null khi chưa tới lượt. Còn lượt chờ gửi thì không xếp thêm: nội dung dựng lúc gửi đã nêu tình trạng mới.
+ * Không đợi đủ 24 giờ khi: lệch tiền phát sinh sau lượt trước mà lượt đó chưa nêu, hoặc lượt trước chỉ báo lệch tiền (nay đã sửa) từ khi đơn
+ * chưa quá hạn.
+ */
+export function dueLateKind(o: LateOrder, now: Date): string | null {
+  if (o.pending) return null;
+  if (o.lastAt) {
+    const saidMismatch = o.lastKind?.endsWith('m') ?? false;
+    const newMismatch = o.mismatch && !saidMismatch && (!o.attentionAt || o.attentionAt > o.lastAt);
+    const firstLate = !o.mismatch && saidMismatch && o.fulfiller !== 'MERCHANT' && o.lastAt.getTime() < startOf(o).getTime() + LATE_AFTER_MS;
+    if (!newMismatch && !firstLate && now.getTime() - o.lastAt.getTime() < REPEAT_EVERY_MS) return null;
+  }
   return `${LATE_KIND_PREFIX}${o.rounds}${o.mismatch ? 'm' : ''}`;
 }
 
@@ -153,11 +174,11 @@ export function lateOrderText(o: LateOrder, rules: LateRules, now: Date): string
   if (merchant) step = o.status === 'CONFIRMED' && !o.merchantAcceptedAt ? 'gian hàng chưa xác nhận' : 'gian hàng chưa gửi hàng';
   const reopens = merchant ? null : warehouseReopens(now, rules.calendar);
   return [
-    `${isOrderLate(o, rules, now) ? 'Đơn chưa xử lý' : 'Đơn lệch tiền'} ${o.code}`,
+    `${isOrderLate(o, rules, now) ? 'Đơn chưa xử lý' : 'Đơn cần kiểm tiền'} ${o.code}`,
     `đặt ${timeDayMonth(o.createdAt)}${start.getTime() === o.createdAt.getTime() ? '' : `, nhận tiền ${timeDayMonth(start)}`}`,
     step,
     `đã chờ ${waited(now.getTime() - start.getTime())}`,
-    ...(o.mismatch ? ['tổng tiền lệch Pancake, sửa trước khi gửi'] : []),
+    ...(o.mismatch ? ['kiểm lại tổng tiền với Pancake trước khi gửi'] : []),
     ...(reopens ? [`kho mở lại ${dayMonth(reopens)}`] : []),
     `Mở đơn: ${staffOrderAdminUrl(o.code)}`,
   ].join(' · ');

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import type { StaffOrderZaloNotice } from '@prisma/client';
+import type { Prisma, StaffOrderZaloNotice } from '@prisma/client';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -80,19 +80,10 @@ export class StaffOrderZaloCron {
     const queued = (settings.newOrders ? await this.enqueue(settings.since, now) : 0) + (late ? await this.enqueueLate(now) : 0);
     const expired = await this.expire(now);
     const stats: StaffOrderZaloStats = { queued, sent: 0, skipped: 0, failed: 0, expired };
-    const due = await this.prisma.staffOrderZaloNotice.findMany({
-      where: {
-        status: 'PENDING',
-        nextAttemptAt: { lte: now },
-        OR: [
-          ...(settings.newOrders ? [{ kind: { in: ['staff.order_new', 'staff.order_cancelled'] } }] : []),
-          // Tin báo trễ còn chờ gửi lại thì để tới sáng, không nhắn đêm.
-          ...(late ? [{ kind: { startsWith: LATE_KIND_PREFIX } }] : []),
-        ],
-      },
-      orderBy: [{ nextAttemptAt: 'asc' }, { id: 'asc' }],
-      take: SEND_BATCH,
-    });
+    // Đơn mới và đơn huỷ đi trước: một đợt báo trễ lớn không được làm chúng phải xếp hàng sau.
+    const due = settings.newOrders ? await this.due(now, { in: ['staff.order_new', 'staff.order_cancelled'] }, SEND_BATCH) : [];
+    // Tin báo trễ còn chờ gửi lại thì để tới sáng, không nhắn đêm.
+    if (late && due.length < SEND_BATCH) due.push(...(await this.due(now, { startsWith: LATE_KIND_PREFIX }, SEND_BATCH - due.length)));
     for (const row of due) {
       const outcome = await this.deliver(row, settings.recipient, now);
       if (outcome === 'SENT') stats.sent++;
@@ -112,6 +103,14 @@ export class StaffOrderZaloCron {
       skipDuplicates: true,
     });
     return created.count;
+  }
+
+  private due(now: Date, kind: Prisma.StringFilter, take: number): Promise<StaffOrderZaloNotice[]> {
+    return this.prisma.staffOrderZaloNotice.findMany({
+      where: { status: 'PENDING', nextAttemptAt: { lte: now }, kind },
+      orderBy: [{ nextAttemptAt: 'asc' }, { id: 'asc' }],
+      take,
+    });
   }
 
   private async enqueueLate(now: Date): Promise<number> {

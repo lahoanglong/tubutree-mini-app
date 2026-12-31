@@ -19,9 +19,11 @@ const order = (over: Partial<LateOrder> = {}): LateOrder => ({
   paymentHoldUntil: null,
   merchantAcceptedAt: null,
   mismatch: false,
+  attentionAt: null,
   lastKind: null,
   lastAt: null,
   rounds: 0,
+  pending: false,
   ...over,
 });
 
@@ -68,6 +70,17 @@ describe('lượt nhắn', () => {
   it('lệch tiền xuất hiện sau lượt trước thì báo ngay, đã báo rồi thì chờ 24 giờ', () => {
     expect(dueLateKind(order({ mismatch: true, lastKind: 'staff.order_late:0', lastAt: ago(1), rounds: 1 }), NOW)).toBe('staff.order_late:1m');
     expect(dueLateKind(order({ mismatch: true, lastKind: 'staff.order_late:1m', lastAt: ago(1), rounds: 2 }), NOW)).toBeNull();
+    // Lượt trước gửi sau khi đã lệch: tin đó đã nêu rồi.
+    expect(dueLateKind(order({ mismatch: true, attentionAt: ago(2), lastKind: 'staff.order_late:0', lastAt: ago(1), rounds: 1 }), NOW)).toBeNull();
+  });
+
+  it('còn lượt chờ gửi thì không xếp thêm', () => {
+    expect(dueLateKind(order({ mismatch: true, pending: true, rounds: 1 }), NOW)).toBeNull();
+  });
+
+  it('chỉ mới báo lệch tiền, đã sửa, rồi đơn quá 24 giờ: báo ngay', () => {
+    const o = order({ createdAt: ago(25), lastKind: 'staff.order_late:0m', lastAt: ago(2), rounds: 1 });
+    expect(dueLateKind(o, NOW)).toBe('staff.order_late:1');
   });
 });
 
@@ -88,7 +101,7 @@ describe('chữ của tin', () => {
   it('lệch tiền chưa quá 24 giờ', () => {
     const fresh = order({ mismatch: true, createdAt: vn('2026-12-29T07:00') });
     expect(lateOrderText(fresh, EVERY_DAY, NOW)).toBe(
-      `Đơn lệch tiền TB123 · đặt 07:00 29/12 · chưa đóng gói · đã chờ 2 giờ · tổng tiền lệch Pancake, sửa trước khi gửi · ${link}`,
+      `Đơn cần kiểm tiền TB123 · đặt 07:00 29/12 · chưa đóng gói · đã chờ 2 giờ · kiểm lại tổng tiền với Pancake trước khi gửi · ${link}`,
     );
   });
 
