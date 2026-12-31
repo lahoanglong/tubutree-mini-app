@@ -17,6 +17,22 @@ function setup(values: Record<string, unknown>) {
 
 const ON = { 'remarketing.cart_recovery_safe_enabled': true };
 
+describe('CartRecoveryService: đơn đã đặt sau khi bỏ giỏ', () => {
+  it('đơn đã bị quản trị xoá vẫn được tính, để không nhắc giỏ cho người đã đặt', async () => {
+    const placedAt = vn('2026-12-02T10:00:00');
+    // Giả lập middleware xoá mềm: đơn đã xoá chỉ hiện khi câu truy vấn tự nêu `deletedAt`.
+    const db = {
+      cart: { findMany: jest.fn().mockResolvedValue([{ id: 'c1', userId: 'u1' }]) },
+      user: { findMany: jest.fn().mockResolvedValue([{ id: 'u1' }]) },
+      order: { groupBy: jest.fn(({ where }: { where: object }) => Promise.resolve('deletedAt' in where ? [{ userId: 'u1', _max: { createdAt: placedAt } }] : [])) },
+    };
+    const { svc } = setup(ON);
+    const ctx = await (svc as unknown as { loadDispatchContext(d: unknown, r: unknown[]): Promise<{ lastOrderAt: Map<string, Date> }> })
+      .loadDispatchContext(db, [{ cartId: 'c1', abandonedAt: vn('2026-12-01T10:00:00') }]);
+    expect(ctx.lastOrderAt.get('u1')).toEqual(placedAt);
+  });
+});
+
 describe('CartRecoveryService.runOnce: cờ và cấu hình', () => {
   it('cờ chưa đặt (mặc định tắt) hoặc chuỗi "true": không chạm DB', async () => {
     for (const values of [{}, { 'remarketing.cart_recovery_safe_enabled': 'true' }]) {

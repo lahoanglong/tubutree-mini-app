@@ -11,13 +11,16 @@ const SF = 'sf-chodeli';
 /** Mỗi đơn một dòng, biến thể `v-<mã>`; SKU dòng lấy từ `skus[mã]`, mặc định hàng tươi. */
 const order = (code: string) => ({ code, createdAt: new Date('2026-12-17T01:00:00Z'), shippingAddress: FOOD, items: [{ variationId: `v-${code}` }] });
 
-function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?: string[]; storefront?: string; skus?: Record<string, string>; alerted?: string[]; jobs?: Record<string, unknown>; failed?: unknown[]; live?: unknown[]; rows?: Parameters<typeof fakePushStore>[0] } = {}) {
+function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?: string[]; deleted?: string[]; storefront?: string; skus?: Record<string, string>; alerted?: string[]; jobs?: Record<string, unknown>; failed?: unknown[]; live?: unknown[]; rows?: Parameters<typeof fakePushStore>[0] } = {}) {
   const prisma = {
     partnerOrderPush: fakePushStore(opts.rows),
     systemConfig: { findUnique: jest.fn().mockResolvedValue({ value: opts.storefront ?? SF }) },
     order: {
+      // Giả lập middleware xoá mềm: đơn đã xoá chỉ hiện khi câu truy vấn tự nêu `deletedAt`.
       findMany: jest.fn().mockImplementation(({ where }: { where: { status: { in: string[] } } }) =>
-        Promise.resolve((where.status.in[0] === 'CANCELLED' ? (opts.cancelled ?? []) : (opts.push ?? ['TB1', 'TB2'])).map(order))),
+        Promise.resolve((where.status.in[0] === 'CANCELLED' ? (opts.cancelled ?? []) : (opts.push ?? ['TB1', 'TB2']))
+          .filter((code) => 'deletedAt' in where || !opts.deleted?.includes(code))
+          .map(order))),
     },
     variation: {
       findMany: jest.fn().mockImplementation(({ where }: { where: { id: { in: string[] } } }) =>
@@ -39,6 +42,19 @@ function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?
 }
 
 describe('ChodeliPartnerOrderSweeper', () => {
+  it('đơn huỷ rồi bị xoá trước lượt quét: ERP vẫn được báo huỷ và KAM vẫn được báo huỷ Mua hộ', async () => {
+    const { queue, alerts, sweeper } = setup({ push: [], cancelled: ['TB9'], deleted: ['TB9'], skus: { TB9: 'CDL-MH-cm5x' }, alerted: ['TB9:muaho_manual'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED' }] });
+    await sweeper.sweep(NOW);
+    expect(queue.add).toHaveBeenCalledWith('cancel', expect.objectContaining({ code: 'TB9' }), expect.anything());
+    expect(alerts.alert).toHaveBeenCalledWith('TB9', 'muaho_cancel', '1 món (MH-cm5x)');
+  });
+
+  it('cầu tắt: đơn huỷ rồi xoá vẫn báo huỷ Mua hộ', async () => {
+    const { alerts, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' }, push: [], cancelled: ['TB9'], deleted: ['TB9'], skus: { TB9: 'CDL-MH-cm5x' }, alerted: ['TB9:muaho_manual'] });
+    await sweeper.sweep(NOW);
+    expect(alerts.alert).toHaveBeenCalledWith('TB9', 'muaho_cancel', '1 món (MH-cm5x)');
+  });
+
   it('cờ tắt: không xếp job, không ghi partner_order_pushes, không gửi ERP', async () => {
     const { prisma, queue, alerts, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' } });
     expect(await sweeper.sweep(NOW)).toBe(0);

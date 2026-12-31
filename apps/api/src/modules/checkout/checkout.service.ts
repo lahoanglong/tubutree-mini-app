@@ -34,6 +34,7 @@ import {
   type OldAreaAddress,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { orderFirstTouchColumns, orderSellerLink } from '../../common/attribution';
 import { generateUniqueOrderCode } from '../../common/order-code';
 import { safeErrorText } from '../../common/prisma-log-safe';
@@ -1343,7 +1344,7 @@ export class CheckoutService {
     // Kiện hoa lưu thêm khoá `flower` trong shippingAddress: so địa chỉ không kèm nó, rồi so riêng phần hoa với `dto.flower` (người nhận/ngày/khung khác là yêu cầu khác).
     // Đơn tách kiện: `existing` là đơn đầu nhóm, thường là kiện Tubu không mang phần hoa, nên so trên mọi đơn của nhóm.
     const parcels = existing.checkoutGroup
-      ? await this.prisma.order.findMany({ where: { checkoutGroup: existing.checkoutGroup, userId: existing.userId }, select: { shippingAddress: true } })
+      ? await this.prisma.order.findMany({ where: { checkoutGroup: existing.checkoutGroup, userId: existing.userId, ...INCLUDE_DELETED }, select: { shippingAddress: true } })
       : [existing];
     if (!parcels.every((o) => flowerMatchesPlaced(o.shippingAddress, dto.flower))) return false;
     const placedAddress = withoutFlower(existing.shippingAddress);
@@ -1381,8 +1382,9 @@ export class CheckoutService {
       paymentMethod: true,
       total: true,
       shippingAddress: true,
+      deletedAt: true,
     } as const;
-    const latest = await this.prisma.order.findFirst({
+    const latest =await this.prisma.order.findFirst({
       where: {
         userId,
         type: 'RETAIL',
@@ -1397,10 +1399,11 @@ export class CheckoutService {
     if (!latest) return null;
     const primary =
       latest.checkoutGroup && latest.checkoutGroup !== latest.code
-        ? await this.prisma.order.findFirst({ where: { userId, code: latest.checkoutGroup }, select })
+        ? await this.prisma.order.findFirst({ where: { userId, code: latest.checkoutGroup, ...INCLUDE_DELETED }, select })
         : latest;
     if (!primary || !(await this.isSameRequest(primary, dto))) return null;
-    return this.findOrderResponse(primary.id);
+    // Đơn đầu nhóm đã bị xoá thì khách không xem được nó: trả kiện còn sống.
+    return this.findOrderResponse(primary.deletedAt ? latest.id : primary.id);
   }
 
   /** Lỗi vi phạm ràng buộc unique của Prisma (P2002). */

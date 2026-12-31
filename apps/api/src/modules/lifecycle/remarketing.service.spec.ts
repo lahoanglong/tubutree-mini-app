@@ -73,6 +73,14 @@ describe('RemarketingService.sendCartAbandonReminders', () => {
     });
   });
 
+  it('đơn đặt sau lần đổi giỏ cuối rồi bị quản trị xoá: vẫn không nhắc giỏ', async () => {
+    // Giả lập middleware xoá mềm: đơn đã xoá chỉ hiện khi câu truy vấn tự nêu `deletedAt`.
+    NO_ORDER.findFirst.mockImplementationOnce(({ where }: { where: object }) => Promise.resolve('deletedAt' in where ? { id: 'o-xoa' } : null));
+    const { svc, notify } = setupCart([cartRow()]);
+    await svc.sendCartAbandonReminders();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('đã nhắc CHO LẦN bỏ quên này (abandonRemindedAt >= updatedAt) → KHÔNG nhắc lại', async () => {
     const { svc, notify, updateMany } = setupCart([
       cartRow({

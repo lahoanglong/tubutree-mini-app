@@ -60,6 +60,36 @@ function service(opts: { savedAddressId?: string | null } = {}) {
 
 const META = { deviceId: 'dev1234567890abcd', ip: '203.0.113.7' };
 
+describe('gửi lại đơn vãng lai tách kiện khi một kiện đã bị quản trị xoá', () => {
+  it('vẫn nhận ra là gửi lại, không nạp lại giỏ để đặt trùng kiện còn sống', async () => {
+    const parcel = (variationId: string) => ({ shippingAddress: ADDRESS, items: [{ variationId, quantity: 1, isGift: false }] });
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      order: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue({ id: 'b', checkoutGroup: 'TUBU1', paymentMethod: 'COD', shippingAddress: ADDRESS }),
+        // Giả lập middleware xoá mềm: kiện đã xoá chỉ hiện khi câu truy vấn tự nêu `deletedAt`.
+        findMany: jest.fn(async ({ where }: { where: object }) => ('deletedAt' in where ? [parcel('v1'), parcel('v2')] : [parcel('v2')])),
+      },
+      cartItem: { deleteMany: jest.fn(), upsert: jest.fn() },
+      cart: { update: jest.fn() },
+    };
+    const prisma = {
+      variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1' }, { id: 'v2' }]) },
+      cart: { upsert: jest.fn().mockResolvedValue({ id: 'c1' }) },
+      $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    };
+    const none = {} as never;
+    const svc = new GuestCheckoutService(prisma as never, none, none, none, none, none, none, none);
+    await (svc as unknown as { syncCart(u: string, l: object[], g: object): Promise<void> }).syncCart(
+      'u-guest',
+      [{ variationId: 'v1', quantity: 1 }, { variationId: 'v2', quantity: 1 }],
+      { idempotencyKey: 'k-moi', address: ADDRESS, paymentMethod: 'COD', flower: undefined },
+    );
+    expect(tx.cartItem.upsert).not.toHaveBeenCalled();
+  });
+});
+
 describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)', () => {
   it('đã từng nhập địa chỉ trên thiết bị này: báo giá đầy đủ theo địa chỉ gần nhất, cùng số với trang thanh toán', async () => {
     const { svc, prisma, checkout, internals } = service({ savedAddressId: 'addr-last' });
