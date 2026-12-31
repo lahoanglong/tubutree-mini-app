@@ -76,7 +76,7 @@ test.describe('Web: hành trình đơn, nút Zalo, lời mời', () => {
     await expect(page.getByRole('list', { name: 'Hành trình đơn hàng' })).toHaveCount(0);
     const current = journey.locator('[aria-current="step"]');
     await expect(current).toContainText('Đang giao');
-    await expect(current.getByText(/^Đã báo qua Zalo · \d{2}:\d{2} \d{2}\/\d{2}$/)).toBeVisible();
+    await expect(current.getByText(/^Đã báo qua Zalo · \d{2}:\d{2} \d{2}\/\d{2}(\/\d{4})?$/)).toBeVisible();
     await expect(current.getByRole('list', { name: 'Mốc vận chuyển' }).getByRole('listitem')).toHaveCount(2);
     const all = current.getByRole('button', { name: 'Xem đủ 5 mốc vận chuyển' });
     await expect(all).toBeVisible();

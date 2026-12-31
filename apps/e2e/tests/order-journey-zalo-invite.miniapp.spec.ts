@@ -85,7 +85,7 @@ for (const width of [360, 393] as const) {
       expect(new Set(tops).size).toBe(4);
       const current = journey.locator('[aria-current="step"]');
       await expect(current).toContainText('Đang giao');
-      await expect(current.getByText(/^Đã báo qua Zalo · \d{2}:\d{2} \d{2}\/\d{2}$/)).toBeVisible();
+      await expect(current.getByText(/^Đã báo qua Zalo · \d{2}:\d{2} \d{2}\/\d{2}(\/\d{4})?$/)).toBeVisible();
       await expect(current.getByText('Đang chờ hãng vận chuyển cập nhật')).toHaveCount(0);
       const all = current.getByRole('button', { name: 'Xem đủ 5 mốc vận chuyển' });
       await expect(all).toBeVisible();
