@@ -24,10 +24,24 @@ export function serviceWriters(prisma: PrismaService): SwapWriters {
         await products.update(adminId, row.productId, { images });
         return;
       }
+      // Duyệt ghi cả tên và mô tả, nên bản sửa của đối tác chưa ai xem không được đi ké theo lượt đổi ảnh.
+      const pending = () => prisma.productEditDraft.findUnique({ where: { productId: row.productId } });
+      if (await pending()) throw new Error('món đang có bản sửa chờ duyệt, xử lý bản đó trước');
       await merchant.updateProduct(row.partnerOwnerId, row.productId, { images, thumbnail: images[0] ?? '' });
-      const draft = await prisma.productEditDraft.findUnique({ where: { productId: row.productId }, select: { updatedAt: true } });
+      const draft = await pending();
       // Không có bản sửa: ảnh yêu cầu trùng ảnh đang bán.
-      if (draft) await review.reviewMerchantProduct(adminId, row.productId, true, undefined, false, draft.updatedAt.toISOString());
+      if (!draft) return;
+      try {
+        const live = await prisma.product.findUniqueOrThrow({ where: { id: row.productId }, select: { name: true, description: true, shortDesc: true } });
+        if (draft.name !== live.name || draft.description !== live.description || draft.shortDesc !== live.shortDesc) {
+          throw new Error('bản sửa vừa tạo lệch tên hoặc mô tả đang bán, không duyệt');
+        }
+        await review.reviewMerchantProduct(adminId, row.productId, true, undefined, false, draft.updatedAt.toISOString());
+      } catch (err) {
+        // Gỡ đúng bản vừa tạo: để lại thì một lượt duyệt sau sẽ đưa ảnh này lên dù đã lùi.
+        await prisma.productEditDraft.deleteMany({ where: { id: draft.id, updatedAt: draft.updatedAt } });
+        throw err;
+      }
     },
     async setActive(adminId, row, isActive) {
       if (row.partnerOwnerId) await merchant.updateProduct(row.partnerOwnerId, row.productId, { isActive });

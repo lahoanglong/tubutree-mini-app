@@ -78,7 +78,9 @@ async function readState(db: PrismaClient, id: string) {
       approvalStatus: true,
       storefrontId: true,
       storefront: { select: { ownerUserId: true, owner: { select: { role: true } } } },
-      variations: { orderBy: { id: 'asc' }, select: { sku: true, isActive: true } },
+      basePrice: true,
+      salePrice: true,
+      variations: { orderBy: { id: 'asc' }, select: { sku: true, isActive: true, retailPrice: true, salePrice: true } },
     },
   });
 }
@@ -127,6 +129,12 @@ export async function planSwap(db: PrismaClient, items: SwapItem[]): Promise<Pla
       continue;
     }
     const partner = product.storefrontId !== null;
+    // Lớp đối tác chép giá của sản phẩm đè lên biến thể đầu khi lưu: đang lệch thì đổi ảnh sẽ đổi luôn giá bán, và không lùi được.
+    const first = product.variations[0];
+    if (partner && product.fulfilment !== 'TUBU' && first && (first.retailPrice !== product.basePrice || first.salePrice !== product.salePrice)) {
+      rows.push(skipped('giá biến thể đang lệch giá sản phẩm, lưu qua đường đối tác sẽ đổi giá bán'));
+      continue;
+    }
     const partnerOwnerId = partner ? (product.storefront?.ownerUserId ?? null) : null;
     const hide = !!item.hide;
     if (next.length === 0 && !hide) {
@@ -188,6 +196,12 @@ export interface Outcome {
   error: string | null;
 }
 
+/** Đường của đối tác không ghi nhật ký quản trị, nên mỗi món đã đụng tới có một dòng ở đây. */
+async function logSwap(db: PrismaClient, actorId: string, action: string, result: Outcome): Promise<void> {
+  if (result.done.length === 0) return;
+  await db.adminAuditLog.create({ data: { actorId, action, targetType: 'Product', targetIds: [result.id], payload: { done: result.done, error: result.error } } });
+}
+
 /** Chỉ gọi sau khi tệp lùi (`backupOf`) đã nằm trên đĩa. Một món lỗi không chặn các món sau. */
 export async function applySwap(db: PrismaClient, writers: SwapWriters, adminId: string, entries: BackupEntry[]): Promise<Outcome[]> {
   const out: Outcome[] = [];
@@ -196,6 +210,7 @@ export async function applySwap(db: PrismaClient, writers: SwapWriters, adminId:
     try {
       const now = await readState(db, e.id);
       if (!now || !sameList(now.images, e.before.images)) throw new Error('ảnh vừa đổi ở nơi khác sau lúc lập kế hoạch');
+      if (now.editDraft) throw new Error('món vừa có bản sửa chờ duyệt, xử lý bản đó trước');
       // Ẩn trước: hỏng giữa chừng thì món đang ẩn, không phải đang bán với trạng thái nửa vời.
       if (e.before.isActive && !e.after.isActive) {
         await writers.setActive(adminId, { productId: e.id, partnerOwnerId: e.partnerOwnerId }, false);
@@ -212,6 +227,7 @@ export async function applySwap(db: PrismaClient, writers: SwapWriters, adminId:
     } catch (err) {
       result.error = safeErrorText(err);
     }
+    await logSwap(db, adminId, 'PRODUCT_IMAGE_SWAP', result);
     out.push(result);
   }
   return out;
@@ -232,6 +248,7 @@ export async function restoreSwap(db: PrismaClient, writers: SwapWriters, adminI
         now.slug === e.before.slug || now.slug === e.after.slug ? null : 'đường dẫn',
       ].filter(Boolean);
       if (foreign.length > 0) throw new Error(`đã đổi ở nơi khác (${foreign.join(', ')}), không lùi`);
+      if (product.editDraft) throw new Error('món đang có bản sửa chờ duyệt, xử lý bản đó trước rồi lùi');
       if (now.slug !== e.before.slug) {
         if (apply) await writeSlug(db, adminId, e.id, now.slug, e.before.slug);
         result.done.push('đường dẫn');
@@ -261,6 +278,7 @@ export async function restoreSwap(db: PrismaClient, writers: SwapWriters, adminI
     } catch (err) {
       result.error = safeErrorText(err);
     }
+    if (apply) await logSwap(db, adminId, 'PRODUCT_IMAGE_SWAP_RESTORE', result);
   }
   return out;
 }

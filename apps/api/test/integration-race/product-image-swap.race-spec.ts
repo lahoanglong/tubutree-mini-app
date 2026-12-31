@@ -120,6 +120,40 @@ describe('Đổi ảnh món một lượt (real Postgres)', () => {
       expect(await state(p.id)).toEqual(before);
     });
 
+    const draftOf = (productId: string, name: string) =>
+      prisma.productEditDraft.create({ data: { productId, name, description: 'IT', images: [url('cua-doi-tac')] } });
+
+    it('đối tác gửi bản sửa sau lúc lập kế hoạch: không ghi, không duyệt hộ', async () => {
+      const p = await partnerProduct(4, [url('cu-4')]);
+      const entries = backupOf(await planSwap(prisma, [{ id: p.id, oldImages: [url('cu-4')], newImages: [url('moi-4')] }]));
+      await draftOf(p.id, 'tên chưa ai duyệt');
+      const [outcome] = await applySwap(prisma, serviceWriters(prisma), adminId, entries);
+      expect(outcome!.error).toMatch(/bản sửa chờ duyệt/);
+      expect((await state(p.id)).images).toEqual([url('cu-4')]);
+      expect(await prisma.productEditDraft.count({ where: { productId: p.id } })).toBe(1);
+      await expect(serviceWriters(prisma).setImages(adminId, { productId: p.id, partnerOwnerId: ownerId }, [url('moi-4')])).rejects.toThrow(/bản sửa chờ duyệt/);
+    });
+
+    it('lùi khi đối tác đang có bản sửa: bỏ qua, tên đang bán và bản sửa giữ nguyên', async () => {
+      const p = await partnerProduct(5, [url('cu-5')]);
+      const entries = await run([{ id: p.id, oldImages: [url('cu-5')], newImages: [url('moi-5')] }]);
+      const name = (await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).name;
+      await draftOf(p.id, 'tên chưa ai duyệt');
+      const [outcome] = await restoreSwap(prisma, serviceWriters(prisma), adminId, entries, true);
+      expect(outcome!.error).toMatch(/bản sửa chờ duyệt/);
+      expect((await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).name).toBe(name);
+      expect(await prisma.productEditDraft.count({ where: { productId: p.id } })).toBe(1);
+    });
+
+    it('mỗi món đã ghi có dòng nhật ký quản trị; giá biến thể lệch thì bỏ qua', async () => {
+      const p = await partnerProduct(6, [url('cu-6')]);
+      await run([{ id: p.id, oldImages: [url('cu-6')], newImages: [url('moi-6')] }]);
+      expect(await prisma.adminAuditLog.count({ where: { action: 'PRODUCT_IMAGE_SWAP', targetIds: { has: p.id } } })).toBe(1);
+      await prisma.variation.updateMany({ where: { productId: p.id }, data: { salePrice: 40_000 } });
+      const [row] = await planSwap(prisma, [{ id: p.id, oldImages: [url('moi-6')], newImages: [url('cu-6')] }]);
+      expect(row!.skip).toMatch(/giá biến thể/);
+    });
+
     it('gỡ hết ảnh mà vẫn bán thì từ chối, vì lượt 19:50 sẽ lấp lại', async () => {
       const p = await partnerProduct(3, [url('x')]);
       const [row] = await planSwap(prisma, [{ id: p.id, oldImages: [url('x')], newImages: [] }]);

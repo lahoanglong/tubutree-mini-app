@@ -1,4 +1,5 @@
 import { baseSlug, isBlankHtmlText } from './catalog-text';
+import { otherProductSlug } from './product-slug-renames';
 import { FUWA3E_SKUS, type FuwaRow } from './fuwa3e-skus';
 
 /**
@@ -254,7 +255,9 @@ const has = (table: Record<string, unknown>, key: string): boolean => Object.pro
 /** Chữ dự phòng của một slug, hoặc undefined nếu catalog chưa có. Dùng cho spec; mã gọi dùng `resolveProductCopyFallback` hay `withProductCopyFallback`. */
 export function findProductCopyFallback(slug: string): ProductCopyFallback | undefined {
   const key = baseSlug(slug);
-  return has(CATALOG, key) ? CATALOG[key] : undefined;
+  if (has(CATALOG, key)) return CATALOG[key];
+  const old = otherProductSlug(slug);
+  return old && has(CATALOG, baseSlug(old)) ? CATALOG[baseSlug(old)] : undefined;
 }
 
 const blankText = isBlankHtmlText;
