@@ -19,8 +19,18 @@ jobs:
         node-version-file: .nvmrc
         cache: pnpm
     - run: pnpm install --frozen-lockfile
+    - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
     - run: |
+        cat > apps/api/.env <<EOF
+        NODE_ENV=test
+        PORT=3111
+        DATABASE_URL=postgresql://tubu:tubu@localhost:5434/tubutree
+        REDIS_URL=redis://localhost:6381
+        JWT_ACCESS_SECRET=ci-access-secret-$(openssl rand -hex 16)
+        JWT_REFRESH_SECRET=ci-refresh-secret-$(openssl rand -hex 16)
+        EOF
         pnpm --filter @tubutree/api exec prisma generate
+        pnpm --filter @tubutree/api exec prisma migrate deploy
         VITE_API_BASE_URL=https://api.tubutree.com/api pnpm build --filter='!@tubutree/web'
     - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
     - run: pnpm --filter @tubutree/e2e exec playwright test --project="Web Customer Mobile" --no-deps --retries=0 zz-anh-a7
