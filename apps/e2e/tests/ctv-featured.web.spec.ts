@@ -62,7 +62,7 @@ for (const size of W43B_SIZES) {
     test('tab Chia sẻ: hai dòng xếp theo tiền hoa hồng, nút Chép link đủ 44px', async ({ page, api }) => {
       mockCtv(api);
       await page.goto('/ctv');
-      await page.getByRole('tab', { name: 'Chia sẻ', exact: true }).click();
+      await page.getByRole('tab', { name: 'Giới thiệu', exact: true }).click();
       const block = await expectFeaturedBlock(page);
       expect(await probeTapTargets(page, { scope: '[data-testid="ctv-featured"]' })).toEqual([]);
       await expectPressFeedback(page, block.getByTestId('ctv-featured-row').nth(0).getByRole('button', { name: /^Chép link giới thiệu / }), 'nút Chép link giới thiệu');
@@ -72,7 +72,7 @@ for (const size of W43B_SIZES) {
       await stubClipboard(page);
       mockCtv(api);
       await page.goto('/ctv');
-      await page.getByRole('tab', { name: 'Chia sẻ', exact: true }).click();
+      await page.getByRole('tab', { name: 'Giới thiệu', exact: true }).click();
       const block = await expectFeaturedBlock(page);
       await expectFeaturedCopy(page, block);
     });
@@ -81,7 +81,7 @@ for (const size of W43B_SIZES) {
       let failing = true;
       mockCtv(api, () => (failing ? reply(500, { message: 'Lỗi máy chủ', statusCode: 500 }) : FEATURED_PICKER));
       await page.goto('/ctv');
-      await page.getByRole('tab', { name: 'Chia sẻ', exact: true }).click();
+      await page.getByRole('tab', { name: 'Giới thiệu', exact: true }).click();
       const block = page.getByTestId('ctv-featured');
       await expect(block.getByRole('alert')).toContainText('Chưa tải được danh sách sản phẩm.', { timeout: 30_000 });
       failing = false;
