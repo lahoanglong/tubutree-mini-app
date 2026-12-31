@@ -12,7 +12,6 @@ import { safeEqualStrings } from '../../../common/safe-equal';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { AnalyticsEventsService } from '../../analytics/analytics-events.service';
 import { AuthService } from '../../auth/auth.service';
-import { guestZaloId } from '../../auth/device-id';
 import { BankTransferService } from '../../integrations/payment/bank-transfer.service';
 import { CheckoutService, type GuestCheckoutContext } from '../checkout.service';
 import type { PlaceOrderDto, QuoteDto } from '../dto/checkout.dto';
