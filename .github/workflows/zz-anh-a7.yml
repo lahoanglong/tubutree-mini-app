@@ -1,0 +1,38 @@
+# Chụp ảnh hai màn của chuyến a7; nhánh tạm, không gộp.
+name: Anh a7
+on:
+  push:
+    branches: [tmp/a7-anh]
+permissions:
+  contents: read
+jobs:
+  anh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 9.15.9
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+    - run: |
+        pnpm --filter @tubutree/api exec prisma generate
+        VITE_API_BASE_URL=https://api.tubutree.com/api pnpm build --filter='!@tubutree/web'
+    - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
+    - run: pnpm --filter @tubutree/e2e exec playwright test --project="Web Customer Mobile" --no-deps --retries=0 zz-anh-a7
+      env:
+        ANH_DIR: ${{ github.workspace }}/anh
+        E2E_SCOPE: web
+        E2E_WEB_PROD: '1'
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: anh-a7
+        path: |
+          anh/
+          apps/e2e/test-results/
+        retention-days: 3
