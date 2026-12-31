@@ -14,8 +14,8 @@ export const wheelCopy = {
   needZalo: 'Vòng quay này dành cho tài khoản Zalo. Bạn đăng nhập bằng Zalo để quay nhé.',
   loginZalo: 'Đăng nhập bằng Zalo',
   linkZaloFailed: 'Chưa nối được Zalo. Bạn thử lại nhé.',
-  outOfTickets: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) =>
-    `Bạn đã dùng hết ${turns(ev)} quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.`,
+  outOfTickets: (ev: Pick<WheelState['event'], 'welcomeTickets' | 'dailyCheckin' | 'endsAt'>, nowMs: number) =>
+    `Bạn đã dùng hết ${ev.dailyCheckin && nowMs + untilTomorrow(nowMs) < Date.parse(ev.endsAt) ? 'lượt hôm nay. Mai điểm danh để có thêm 1 lượt nhé' : `${turns(ev)} quay. Cảm ơn bạn đã tham gia`}! Quà và mã của bạn nằm trong Túi quà.`,
   chestReady: (at: number, name: string) => `Bạn đã quay đủ ${at} lượt! Mở ${name} để nhận thêm một món quà nhỏ.`,
   ended: (ev: WheelEventFacts) => {
     // endsAt là 00:00 ngày sau; ngày cuối là ngày liền trước theo giờ VN.

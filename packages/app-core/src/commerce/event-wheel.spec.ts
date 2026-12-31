@@ -71,8 +71,16 @@ describe('chữ trang quay (bản nháp 20/12 phần 2f)', () => {
     expect(wheelCopy.addPhone).toBe('Thêm số điện thoại');
   });
 
+  it('hết lượt mà mai còn điểm danh được: mời mai quay lại, không chào tạm biệt; ngày cuối thì cảm ơn', () => {
+    const daily = { ...ev, dailyCheckin: true };
+    expect(wheelCopy.outOfTickets(daily, Date.parse('2026-12-30T23:59:00+07:00'))).toBe(
+      'Bạn đã dùng hết lượt hôm nay. Mai điểm danh để có thêm 1 lượt nhé! Quà và mã của bạn nằm trong Túi quà.',
+    );
+    expect(wheelCopy.outOfTickets(daily, Date.parse('2026-12-31T00:00:00+07:00'))).toContain('Cảm ơn bạn đã tham gia!');
+  });
+
   it('hết lượt, mở rương, kết thúc (ngày cuối theo giờ VN)', () => {
-    expect(wheelCopy.outOfTickets(ev)).toBe('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.');
+    expect(wheelCopy.outOfTickets(ev, Date.parse('2026-12-25T10:00:00+07:00'))).toBe('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.');
     expect(wheelCopy.chestReady(3, 'Rương Bạc')).toBe('Bạn đã quay đủ 3 lượt! Mở Rương Bạc để nhận thêm một món quà nhỏ.');
     expect(wheelCopy.ended(ev)).toBe(
       'Vòng quay Giáng sinh Xanh 2026 đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày, mã giảm giá vẫn dùng được tới hạn ghi trên mã.',
