@@ -6,6 +6,7 @@ import { PURCHASED_RAIL_LIMIT, usePurchasedItems } from '../../hooks/use-purchas
 import { isChunkError } from '../../utils/chunk-error';
 import { browserStorage } from '../../utils/browser-storage';
 import { trackEvent } from '../../services/analytics';
+import { reloadApp } from '../../services/net-activity';
 import { hashMessage } from '../error-boundary';
 import { PurchasedRailSkeleton } from '../reorder/purchased-rail-skeleton';
 import { BestSellerRail } from './best-seller-rail';
@@ -50,7 +51,7 @@ export function loadHomeBelow(): Promise<Below> {
 /** Thử tải lại chunk sau lỗi (trình duyệt có thể nhớ import hỏng: lỗi kiểu chunk thì tải lại cả app, như RouteBoundary). */
 export function retryHomeBelow(): void {
   if (state.failed && isChunkError(state.error)) {
-    window.location.reload();
+    reloadApp();
     return;
   }
   setState({ ready: false, failed: false, error: undefined });

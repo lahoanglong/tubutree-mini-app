@@ -50,6 +50,11 @@ describe('createQueryClient — mất mạng khi bấm Đặt hàng (R4-BUYER-1)
     expect(retry(0, new HttpError('x', 'ERR_NETWORK'))).toBe(true);
     expect(retry(1, new HttpError('x', 'ERR_NETWORK'))).toBe(false);
   });
+
+  it('đã chờ hết 15 giây thì báo lỗi luôn, không bắt khách chờ thêm một lượt 15 giây nữa', () => {
+    const retry = createQueryClient().getDefaultOptions().queries?.retry as (n: number, e: unknown) => boolean;
+    expect(retry(0, new HttpError('x', 'ECONNABORTED'))).toBe(false);
+  });
 });
 
 describe('createQueryClient — truy vấn lúc mất mạng (R5-BUYER-1)', () => {

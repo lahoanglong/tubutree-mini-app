@@ -541,18 +541,18 @@ export default function CartPage() {
 
   // Khoá đồng bộ theo dòng ngừng bán: chạm đúp "Xoá" không gọi xoá hai lần (lần hai nhận 404). Máy chủ từ chối (400/404/409: dòng đã bị gỡ ở máy khác) thì giữ khoá tới khi giỏ đọc lại về (tối đa `settleWithin`), lỗi khác nhả ngay.
   const discontinuedInFlight = useRef(new Set<string>());
-  const handleRemoveDiscontinued = (id: string) => {
+  const handleRemoveDiscontinued = async (id: string) => {
     if (discontinuedInFlight.current.has(id)) return;
     discontinuedInFlight.current.add(id);
-    removeCartItem(id)
-      .then((c) => queryClient.setQueryData(cartKey(), c))
-      .catch((e: unknown) => {
-        openSnackbar({ text: getErrorMessage(e), type: 'error' });
-        if (isStaleStateError(e))
-          return settleWithin(queryClient.invalidateQueries({ queryKey: ['cart'] }));
-        return undefined;
-      })
-      .finally(() => discontinuedInFlight.current.delete(id));
+    try {
+      const c = await removeCartItem(id);
+      queryClient.setQueryData(cartKey(), c);
+    } catch (e) {
+      openSnackbar({ text: getErrorMessage(e), type: 'error' });
+      if (isStaleStateError(e)) await settleWithin(queryClient.invalidateQueries({ queryKey: ['cart'] }));
+    } finally {
+      discontinuedInFlight.current.delete(id);
+    }
   };
 
   const handleRemove = (line: CartLine) => {
@@ -1212,7 +1212,8 @@ function DiscontinuedNotice({
   onRemove,
 }: {
   lines: UnavailableCartLine[];
-  onRemove: (id: string) => void;
+  /** Trả Promise để nút Xoá tự quay tới khi máy chủ trả lời. */
+  onRemove: (id: string) => Promise<void>;
 }) {
   if (lines.length === 0) return null;
   return (

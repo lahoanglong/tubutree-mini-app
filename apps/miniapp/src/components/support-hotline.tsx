@@ -43,7 +43,7 @@ function HotlineLine() {
         variant="ghost"
         icon={Phone}
         style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
-        onPress={() => void call()}
+        onPress={() => call()}
       >
         {vi.errors.callHotline(formatPhoneDisplay(hotline))}
       </Button>

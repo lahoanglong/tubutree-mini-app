@@ -157,6 +157,30 @@ describe('Button', () => {
       fireEvent.click(screen.getByText('+'));
       expect(onPress).toHaveBeenCalledTimes(2);
     });
+
+    it('onPress trả Promise mà nơi gọi không truyền loading: nút tự quay trong 0,2 giây, giữ tên, xong thì tắt; việc xong nhanh không nháy', async () => {
+      vi.useFakeTimers();
+      try {
+        let resolve!: () => void;
+        const onPress = vi.fn(() => new Promise<void>((r) => { resolve = r; }));
+        render(<Button onPress={onPress}>Tiếp tục với Zalo</Button>);
+        const btn = screen.getByRole('button', { name: 'Tiếp tục với Zalo' });
+        fireEvent.click(btn);
+        expect(btn).not.toHaveAttribute('aria-busy');
+        act(() => void vi.advanceTimersByTime(200));
+        expect(btn).toHaveAttribute('aria-busy', 'true');
+        expect(btn).toHaveAccessibleName('Tiếp tục với Zalo');
+        await act(async () => { resolve(); });
+        expect(btn).not.toHaveAttribute('aria-busy');
+
+        fireEvent.click(btn);
+        await act(async () => { resolve(); });
+        act(() => void vi.advanceTimersByTime(1000));
+        expect(btn).not.toHaveAttribute('aria-busy');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('size md is minHeight 44, lg is 48', () => {

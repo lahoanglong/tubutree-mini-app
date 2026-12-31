@@ -1,17 +1,35 @@
-import { Component, Suspense, useCallback, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { trackEvent } from '../services/analytics';
+import { beginWork, isOffline, reloadApp } from '../services/net-activity';
 import { vi } from '../i18n/vi';
 import { hashMessage } from './error-boundary';
 import { ErrorState } from './ui/empty-state';
 import { isChunkError } from '../utils/chunk-error';
 import { LineItemSkeleton, ProductGridSkeleton, Skeleton } from './ui/skeleton';
 
+/** Bằng hạn chờ của request API (services/api.ts). */
+const ROUTE_TIMEOUT_MS = 15_000;
+
 export type RouteSkeletonKind = 'grid' | 'detail' | 'list' | 'recycle';
 
 /** Khung chờ theo hình màn: lưới SP (Danh mục), ảnh + chữ (Chi tiết SP), danh sách dòng (Giỏ, Đơn, ...), tiêu đề + khối (Đổi rác). */
 export function RouteSkeleton({ kind = 'list' }: { kind?: RouteSkeletonKind }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const end = beginWork();
+    const timer = setTimeout(() => {
+      end();
+      setLate(true);
+    }, ROUTE_TIMEOUT_MS);
+    return () => {
+      clearTimeout(timer);
+      end();
+    };
+  }, []);
+  // Tải mã màn không có hạn chờ như request API: quá hạn thì cho khách lối ra, mã về sau đó thì màn vẫn tự hiện.
+  if (late) return <ErrorState message={vi.errors.loadTimeout} onRetry={reloadApp} />;
   return (
     <div role="status" aria-busy="true" aria-label={vi.common.loading} style={{ minHeight: '100vh', background: 'var(--color-bg-canvas)' }}>
       {kind === 'grid' && (
@@ -89,7 +107,8 @@ class RouteBoundary extends Component<BoundaryProps, { failedKey: string | null;
   override render(): ReactNode {
     if (this.state.failedKey !== null) {
       // React.lazy giữ lời hứa tải mã đã hỏng: dựng lại màn không bao giờ tải lại được, chỉ tải lại app mới lấy lại mã.
-      return <ErrorState message={vi.errors.generic} onRetry={this.state.chunk ? () => window.location.reload() : this.props.onRetry} />;
+      const { chunk } = this.state;
+      return <ErrorState message={chunk && isOffline() ? vi.errors.offline : vi.errors.generic} onRetry={chunk ? reloadApp : this.props.onRetry} />;
     }
     return this.props.children;
   }

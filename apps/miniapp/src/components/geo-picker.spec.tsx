@@ -171,6 +171,11 @@ describe('GeoPicker: "Thử lại" khi tải tỉnh/phường lỗi (kiểm hồ
     });
     expect(mocks.getProvinces).toHaveBeenCalledTimes(2);
     expect(mocks.getCommunes).toHaveBeenCalledTimes(2);
+    // Phản hồi của cú chạm: dòng lỗi nhường chỗ cho "Đang tải…" trong lúc chờ (api-feedback-guard.spec.ts dựa vào điều này).
+    await waitFor(() => {
+      expect(screen.queryAllByRole('button', { name: /Thử lại/ })).toHaveLength(0);
+      expect(screen.getAllByText('Đang tải…')).not.toHaveLength(0);
+    });
     await act(async () => {
       provincesReady([{ code: 'p1', name: 'Hà Nội' }]);
       communesReady(WARDS);

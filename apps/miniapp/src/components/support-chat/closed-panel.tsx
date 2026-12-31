@@ -72,7 +72,7 @@ export function ChatClosedPanel({ support, compact = false }: { support: Support
     <Button
       variant="ghost"
       aria-label={support.email}
-      onPress={() => void copyWith(support.email!, 'Đã sao chép email hỗ trợ')}
+      onPress={() => copyWith(support.email!, 'Đã sao chép email hỗ trợ')}
     >
       <WithIcon icon={Copy} tone="brand">{support.email}</WithIcon>
     </Button>

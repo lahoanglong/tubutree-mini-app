@@ -22,10 +22,10 @@ export function SessionUnavailable({ variant }: { variant?: 'page' | 'inline' })
   // Không nói "bạn vẫn đang đăng nhập": 429 cũng đến lúc mở app lần đầu hay bấm đăng nhập quá nhanh, khi chưa có phiên.
   if (error === vi.errors.sessionRateLimited) {
     return (
-      <ErrorState icon={Clock} title={RATE_LIMITED_TITLE} message={RATE_LIMITED_BODY} onRetry={() => void restore()} variant={variant} />
+      <ErrorState icon={Clock} title={RATE_LIMITED_TITLE} message={RATE_LIMITED_BODY} onRetry={() => restore()} variant={variant} />
     );
   }
-  return <ErrorState message={error ?? vi.errors.sessionUnavailable} onRetry={() => void restore()} variant={variant} />;
+  return <ErrorState message={error ?? vi.errors.sessionUnavailable} onRetry={() => restore()} variant={variant} />;
 }
 
 /**
@@ -46,7 +46,7 @@ export function GuestPrompt() {
       heading={vi.auth.guestHeading}
       body={blocked ?? vi.auth.loginHint}
       ctaLabel={vi.auth.loginCta}
-      onCta={() => void login()}
+      onCta={() => login()}
     />
   );
 }
