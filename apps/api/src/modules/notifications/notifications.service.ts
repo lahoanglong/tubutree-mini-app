@@ -23,6 +23,8 @@ import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
 import { isAllowedByPrefs, isSuppressedWhileDeletionPending, loadPromoRequireConfirmed, notificationCategory, promoAllowed, type NotificationPrefs } from './notification-categories';
 import { hasPendingDeletionRequest } from './pending-deletion';
+import { BUY_INVITE_CODES } from './buy-invite-codes';
+import { orderingPaused } from '../checkout/ordering-pause';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
 import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
@@ -290,6 +292,10 @@ export class NotificationsService {
     const userId = await canonicalUserId(this.prisma, toUserId);
     if (silencesNotice([toUserId, userId], templateCode)) {
       this.logger.log(`Bỏ qua ${templateCode} cho ${userId}: trạng thái Pancake tới muộn của đơn cũ.`);
+      return 'SKIPPED';
+    }
+    if (BUY_INVITE_CODES.has(templateCode) && (await orderingPaused(this.config))) {
+      this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đang tạm ngưng đặt hàng.`);
       return 'SKIPPED';
     }
     const dedupeKey = opts.dedupeKey;
@@ -965,6 +971,9 @@ export class NotificationsService {
     const NO_PHONE = 'Không còn số điện thoại của khách để gửi ZNS';
     const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true } });
     if (!log) return { phone: null, reason: NO_PHONE };
+    if (BUY_INVITE_CODES.has(log.templateCode) && (await orderingPaused(this.config))) {
+      return { phone: null, reason: 'Đang tạm ngưng đặt hàng: tin mời mua không gửi', declined: true };
+    }
     if (await this.suppressedByPendingDeletion(log.userId, log.templateCode)) {
       return { phone: null, reason: 'Khách có yêu cầu xoá tài khoản đang chờ xử lý: tin tiếp thị không gửi' };
     }

@@ -119,6 +119,7 @@ vi.mock('../services/geo-api', () => ({
 
 import { describeNested, findNestedInteractive } from '../components/ui/nested-interactive';
 import CheckoutPage from './checkout';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
 import { recallCheckoutSelection, rememberCheckoutSelection } from '../utils/checkout-selection';
 import { createQueryClient } from '../services/query-client';
 import { COUPON_CHANGE_KEY } from '../components/checkout/use-coupon-hint';
@@ -2408,6 +2409,24 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     await click(2);
     expect(mocks.placeOrder.mock.calls[1]![0]).toEqual(mocks.placeOrder.mock.calls[0]![0]);
     expect(await screen.findByTestId('order-success')).toBeInTheDocument();
+  });
+
+  it('đang tạm ngưng mà lần đặt trước mất phản hồi: vẫn có "Kiểm tra lại", gửi đúng key cũ', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
+    const first = mount();
+    await click(1);
+    first.unmount();
+    cartData = { ...CART, items: [], itemCount: 0, subtotal: 0 };
+    render(
+      <QueryClientProvider client={qc}>
+        <OrderingPausedContext.Provider value={true}>
+          <CheckoutPage />
+        </OrderingPausedContext.Provider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByText('Kiểm tra lại'));
+    await waitFor(() => expect(mocks.placeOrder).toHaveBeenCalledTimes(2));
+    expect(mocks.placeOrder.mock.calls[1]![1]).toBe(mocks.placeOrder.mock.calls[0]![1]);
   });
 
   it('vào lại sau lỗi mạng khi giỏ đã rỗng (đơn đã tạo ở máy chủ): hiện "Đơn của bạn có thể đã được tạo", Kiểm tra lại gửi đúng key cũ', async () => {

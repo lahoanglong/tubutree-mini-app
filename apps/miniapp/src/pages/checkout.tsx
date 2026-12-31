@@ -800,16 +800,16 @@ export default function CheckoutPage() {
     );
   }
 
-  if (orderingPaused) {
-    return (
-      <Shell>
-        <Box p={4}>
-          <OrderingNotice />
-          <ConsultButton fullWidth style={{ marginTop: 'var(--space-stack-md)' }} />
-        </Box>
-      </Shell>
-    );
-  }
+  const pausedView = (
+    <Shell>
+      <Box p={4}>
+        <OrderingNotice />
+        <ConsultButton fullWidth style={{ marginTop: 'var(--space-stack-md)' }} />
+      </Box>
+    </Shell>
+  );
+  // Lần đặt trước mất phản hồi thì đi tiếp tới màn "Kiểm tra lại": đơn có thể đã được tạo trước khi tạm ngưng.
+  if (orderingPaused && !maybePlaced) return pausedView;
 
   // Chưa vào được phiên: không được rơi xuống "Giỏ còn trống" (giỏ có thật, chỉ là chưa tải được).
   if (phase === 'loading') return <CheckoutSkeleton />;
@@ -855,6 +855,8 @@ export default function CheckoutPage() {
       </Shell>
     );
   }
+
+  if (orderingPaused) return pausedView;
 
   // Khách đã chọn một phần giỏ mà các món đó không còn (xoá ở nơi khác): không tính tiền phần khác, báo và đưa về giỏ.
   if (checkoutItems.length === 0 && (cart.data?.items.length ?? 0) > 0) {
