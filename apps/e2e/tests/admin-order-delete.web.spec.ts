@@ -66,7 +66,7 @@ function mockAdmin(api: MockApi) {
     deleted = true;
     return { deleted: ORDERS.slice(0, 2).map((o) => ({ id: o.id, code: o.code })), skipped: [] };
   });
-  api.allowUnmocked('GET /admin/ops/inbox', 'GET /me/loyalty/member-card', 'GET /admin/customer-refunds', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts');
+  api.allowUnmocked('GET /admin/orders/status-counts', 'GET /admin/ops/inbox','GET /me/loyalty/member-card', 'GET /admin/customer-refunds', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts');
   return sent;
 }
 
