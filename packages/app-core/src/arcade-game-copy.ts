@@ -32,7 +32,7 @@ export const ARCADE_COPY: Record<string, string> = {
   'arcade.station.compost.sub': 'Bã bồ hòn, vỏ cam chanh, lá khô',
   'arcade.window.SUONG_SOM': 'Khung Giờ Sương Sớm',
   'arcade.window.MUA_RAO': 'Mưa Rào Tối',
-  'arcade.badge.label': '🌤️ Khung Giờ Sương Sớm (06:30–09:00) & 🌧️ Mưa Rào Tối (20:00–22:00): +1 lượt thưởng Game',
+  'arcade.badge.label': 'Khung Giờ Sương Sớm (06:30–09:00) & Mưa Rào Tối (20:00–22:00): +1 lượt thưởng Game',
   'arcade.badge.active.SUONG_SOM': 'Đang là Khung Giờ Sương Sớm: hôm nay có thêm 1 lượt thưởng Game',
   'arcade.badge.active.MUA_RAO': 'Đang là Mưa Rào Tối: hôm nay có thêm 1 lượt thưởng Game',
   'arcade.badge.next.SUONG_SOM': 'Khung tiếp theo: Khung Giờ Sương Sớm từ 06:30',

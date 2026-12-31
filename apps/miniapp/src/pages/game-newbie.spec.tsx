@@ -163,7 +163,7 @@ describe('Vườn Xanh người mới — nút chính và không ngõ cụt', ()
     const buttons = await (await todayPanel()).findAllByRole('button');
     expect(buttons[0]).toHaveTextContent('Tưới cây');
     expect(buttons[1]).toHaveTextContent('Điểm danh');
-    expect(streakPill()).toHaveTextContent('🔥 Bắt đầu chuỗi · +65💧');
+    expect(streakPill()).toHaveTextContent('Bắt đầu chuỗi · +65💧');
     fireEvent.click(buttons[1]!);
     await waitFor(() => expect(mocks.api.checkIn).toHaveBeenCalledTimes(1));
     expect(mocks.api.waterTree).not.toHaveBeenCalled();
@@ -175,7 +175,7 @@ describe('Vườn Xanh người mới — nút chính và không ngõ cụt', ()
     mocks.api.getGameProfile.mockResolvedValue({ ...NEW_PLAYER, firstCheckinBonus: 0, lastCheckInAt: yesterdayIso(), streakDays: 1 });
     renderPage();
     const btn = await screen.findByRole('button', { name: 'Điểm danh' });
-    expect(streakPill()).toHaveTextContent('🔥 Chuỗi 1 ngày · +30💧');
+    expect(streakPill()).toHaveTextContent('Chuỗi 1 ngày · +30💧');
     fireEvent.click(btn);
     await waitFor(() => expect(mocks.api.checkIn).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(mocks.api.collectDew).toHaveBeenCalledTimes(1));
@@ -333,14 +333,14 @@ describe('Vườn Xanh người mới — số hiện trước khi bấm lấy t
     mocks.api.getGameProfile.mockResolvedValue({ ...NEW_PLAYER, firstCheckinBonus: 0, lastCheckInAt: yesterdayIso(), lastDewAt: null, streakDays: 1, totalSeeds: 500, tankCapacity: 500 });
     renderPage();
     expect(await screen.findByRole('button', { name: 'Điểm danh' })).toBeInTheDocument();
-    expect(streakPill()).toHaveTextContent(/^🔥 Chuỗi 1 ngày$/);
+    expect(streakPill()).toHaveTextContent(/^Chuỗi 1 ngày$/);
   });
 
   it('bình gần đầy: viên chuỗi ghi số chỗ trống', async () => {
     mocks.api.getGameProfile.mockResolvedValue({ ...NEW_PLAYER, firstCheckinBonus: 0, lastCheckInAt: yesterdayIso(), lastDewAt: null, streakDays: 1, totalSeeds: 495, tankCapacity: 500 });
     renderPage();
     await screen.findByRole('button', { name: 'Điểm danh' });
-    expect(streakPill()).toHaveTextContent('🔥 Chuỗi 1 ngày · +5💧');
+    expect(streakPill()).toHaveTextContent('Chuỗi 1 ngày · +5💧');
   });
 
   it('lần đầu: dòng phụ (sheet ⓘ) nói lần đầu nhận gồm quà người mới', async () => {

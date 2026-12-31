@@ -98,7 +98,7 @@ test.describe('Web khách: Vườn Xanh', () => {
     await page.goto('/vuon-xanh');
     await expect(page.getByRole('heading', { name: 'Vườn Xanh', level: 1 })).toBeVisible();
     await expect(page.locator('.tubu-hero-chip', { hasText: '600/1.000💧' })).toBeVisible();
-    await expect(page.locator('.tubu-hero-chip', { hasText: '🌳 Đã thu hoạch 2 cây' })).toBeVisible();
+    await expect(page.locator('.tubu-hero-chip', { hasText: 'Đã thu hoạch 2 cây' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Chăm vườn' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('button', { name: 'Điểm danh', exact: true })).toBeVisible();
     await expect(page.getByTestId('garden-streak-pill')).toContainText('Chuỗi 3 ngày');

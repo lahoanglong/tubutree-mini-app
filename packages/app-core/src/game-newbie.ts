@@ -44,7 +44,7 @@ export const gameNewbieCopy = {
     ready: 'Cây đã đủ nước, thu hoạch ngay',
     wilted: 'Cây đang khát, tưới để cây tươi lại',
     streak: (days: number) => `🔥 Chuỗi ${n(days)} ngày`,
-    harvested: (trees: number) => `🌳 Đã thu hoạch ${n(trees)} cây`,
+    harvested: (trees: number) => `Đã thu hoạch ${n(trees)} cây`,
     pour: (spent: number) => `−${drops(spent)}`,
     gain: (v: number) => `+${drops(v)}`,
   },

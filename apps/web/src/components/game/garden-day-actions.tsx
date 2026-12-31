@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, Info, ShowerHead, TreePine } from 'lucide-react';
+import { CalendarCheck, Check, Flame, Info,ShowerHead, TreePine } from 'lucide-react';
 import { WATER_STEP, missingDrops } from '@tubutree/app-core/game-newbie';
 import { gardenDayActions, gardenDayCopy, type PrimaryWaterAction } from '@tubutree/app-core/game-primary-action';
 import { gameMoreCopy } from '@tubutree/app-core/game-more-copy';
@@ -117,6 +117,7 @@ export function GardenDayActions({
       </div>
       <div className="tubu-day-meta">
         <span className="tubu-day-streak tabular-nums" data-testid="garden-streak-pill">
+          <Flame className="h-4 w-4 flex-none" aria-hidden="true" />
           {gardenDayCopy.streak(streakDays ?? 0, gain)}
         </span>
         <button

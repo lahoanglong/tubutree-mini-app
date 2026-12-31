@@ -340,7 +340,7 @@ describe('Vườn Xanh: khung, tab và thẻ vườn', () => {
     const c = await mount();
     expect(c.textContent).toContain('Cây Sưa');
     const hero = c.querySelector('[data-testid="garden-hero"]')!;
-    expect(Array.from(hero.querySelectorAll('.tubu-hero-chip')).map((x) => x.textContent)).toEqual(['600/1.000💧', '🌳 Đã thu hoạch 2 cây']);
+    expect(Array.from(hero.querySelectorAll('.tubu-hero-chip')).map((x) => x.textContent)).toEqual(['600/1.000💧', 'Đã thu hoạch 2 cây']);
     expect(c.querySelector('[role="progressbar"][aria-label="Tiến độ cây"]')!.getAttribute('aria-valuenow')).toBe('60');
   });
 
@@ -349,7 +349,7 @@ describe('Vườn Xanh: khung, tab và thẻ vườn', () => {
     const c = await mount();
     expect(c.textContent).toContain('Vườn của bạn');
     expect(c.textContent).toContain('0/0💧');
-    expect(c.textContent).toContain('🌳 Đã thu hoạch 0 cây');
+    expect(c.textContent).toContain('Đã thu hoạch 0 cây');
   });
 
   it('giai đoạn cây (hình vector như Mini): dưới 25% mầm non, từ 25% cây con, từ 60% cây lớn, 100% ra quả; tên đọc theo giai đoạn', async () => {
@@ -542,7 +542,7 @@ describe('Vườn Xanh: điểm danh, sương, vé giữ lửa, hồi sinh chu�
     state.data['/game/profile'] = PROFILE({ lastCheckInAt: new Date(Date.now() - 864e5).toISOString(), streakDays: 2, dailyLoginSeeds: 10, dewSeeds: 15 });
     state.data['/me/daily-check-in'] = { checkedInToday: false, pointsDone: false, waterDone: false, streakDays: 2, streakDay: 3, currentCycleDay: 3, todayPoints: 1000, todayWater: 15, rewards: [] };
     const c = await mount();
-    expect(pill(c)).toBe('🔥 Chuỗi 2 ngày · +30💧');
+    expect(pill(c)).toBe('Chuỗi 2 ngày · +30💧');
   });
 
   it('chuỗi chẵn bội 7: tiêu đề chuỗi 7 ngày và vẫn đúng một dải bảy ô', async () => {

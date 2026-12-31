@@ -15,7 +15,7 @@ afterEach(() => {
 describe('arcadeWindowBadge', () => {
   it('label cố định, nêu cả hai khung và giờ theo đúng hợp đồng', () => {
     const { label } = arcadeWindowBadge(vn('12:00:00'));
-    expect(label).toBe('🌤️ Khung Giờ Sương Sớm (06:30–09:00) & 🌧️ Mưa Rào Tối (20:00–22:00): +1 lượt thưởng Game');
+    expect(label).toBe('Khung Giờ Sương Sớm (06:30–09:00) & Mưa Rào Tối (20:00–22:00): +1 lượt thưởng Game');
     expect(label).toBe(fillArc('arcade.badge.label'));
   });
 

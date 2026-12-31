@@ -91,9 +91,10 @@ describe('chữ dùng chung', () => {
   });
   it('nhãn hai nút và viên chuỗi ngày của Chăm vườn', () => {
     expect([gardenDayCopy.water, gardenDayCopy.checkIn]).toEqual(['Tưới cây', 'Điểm danh']);
-    expect(gardenDayCopy.streak(12, 15)).toBe('🔥 Chuỗi 12 ngày · +15💧');
-    expect(gardenDayCopy.streak(1250, null)).toBe('🔥 Chuỗi 1.250 ngày');
-    expect(gardenDayCopy.streak(0, 65)).toBe('🔥 Bắt đầu chuỗi · +65💧');
+    // Biểu tượng của viên là icon nét do component vẽ, chữ không kèm emoji.
+    expect(gardenDayCopy.streak(12, 15)).toBe('Chuỗi 12 ngày · +15💧');
+    expect(gardenDayCopy.streak(1250, null)).toBe('Chuỗi 1.250 ngày');
+    expect(gardenDayCopy.streak(0, 65)).toBe('Bắt đầu chuỗi · +65💧');
   });
   it('báo trần mã tắt không hứa "mai/sang tháng có mã" (B-108)', () => {
     expect(gameNewbieCopy.harvest.capped.OFF).not.toMatch(/mai|sang tháng|tiếp/);

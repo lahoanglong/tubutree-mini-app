@@ -251,7 +251,7 @@ describe('GamePage — vườn và lối tắt', () => {
     expect(await screen.findByText('Sồi')).toBeInTheDocument();
     expect(screen.getByTestId('water-tank')).toHaveTextContent('1.250');
     expect(within(screen.getByTestId('garden-hero')).getByText('10/50💧')).toBeInTheDocument();
-    expect(within(screen.getByTestId('garden-hero')).getByText('🌳 Đã thu hoạch 3 cây')).toBeInTheDocument();
+    expect(within(screen.getByTestId('garden-hero')).getByText('Đã thu hoạch 3 cây')).toBeInTheDocument();
   });
 
   it('chưa có ecoImpact: tên mặc định "Vườn của bạn" và số 0', async () => {

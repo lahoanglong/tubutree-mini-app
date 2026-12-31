@@ -73,7 +73,7 @@ export const gardenDayCopy = {
   checkInDone: 'Đã điểm danh',
   /** Chưa có chuỗi (khách mới, hoặc chuỗi vừa đứt) thì mời bắt đầu thay vì "Chuỗi 0 ngày". */
   streak: (days: number, gain: number | null) => {
-    const head = days > 0 ? `🔥 Chuỗi ${formatVnNumber(days)} ngày` : '🔥 Bắt đầu chuỗi';
+    const head = days > 0 ? `Chuỗi ${formatVnNumber(days)} ngày` : 'Bắt đầu chuỗi';
     return gain == null ? head : `${head} · +${drops(gain)}`;
   },
   rules: 'Luật chăm vườn',

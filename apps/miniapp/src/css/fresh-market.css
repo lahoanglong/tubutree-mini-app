@@ -1,12 +1,11 @@
-/* Khu Thực phẩm B2C (Giao bởi Chợ Deli): giao diện chợ tươi riêng, khác Homecare (xanh lá nền trắng) và khu hoa.
-   Bảng màu ấm kiểu chợ: nền kem, chữ xanh rêu đậm (tương phản trên kem ≥ 7:1), nhấn cam cà rốt cho nhãn. Chỉ áp trong [data-zone-theme="fresh-market"]. */
+/* Khu Thực phẩm B2C (Giao bởi Chợ Deli): bố cục riêng nhưng cùng bảng màu với cả cửa hàng. Chỉ áp trong [data-zone-theme="fresh-market"]. */
 
 [data-zone-theme='fresh-market'] {
-  --fm-cream: #fbf5e6;
-  --fm-leaf: #2f4a1f;
-  --fm-leaf-soft: #e4ecd2;
-  --fm-carrot: #c4501b;
-  --fm-carrot-soft: #fde6d6;
+  --fm-cream: var(--color-bg-canvas);
+  --fm-leaf: var(--forest-700);
+  --fm-leaf-soft: var(--forest-100);
+  --fm-carrot: var(--forest-700);
+  --fm-carrot-soft: var(--forest-50);
   background: var(--fm-cream);
   padding-bottom: 16px;
 }

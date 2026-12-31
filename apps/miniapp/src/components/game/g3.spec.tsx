@@ -105,7 +105,7 @@ describe('GardenHero', () => {
   it('hai chip thành tích, không có viên chuỗi trên thẻ cây (viên chuỗi ở dưới hai nút, w62-01), dải có bảy ô', () => {
     const { container } = render(hero({ eco: { progress: 10, target: 60, treeType: 'Sồi', treesPlanted: 2 }, totalSeeds: 10, streakDays: 5 }));
     expect(screen.getByText('10/60💧')).toBeInTheDocument();
-    expect(screen.getByText('🌳 Đã thu hoạch 2 cây')).toBeInTheDocument();
+    expect(screen.getByText('Đã thu hoạch 2 cây')).toBeInTheDocument();
     expect(screen.queryByTestId('hero-streak')).toBeNull();
     expect(container.textContent).not.toMatch(/5 ngày/);
     expect(screen.getByTestId('week-rhythm').querySelectorAll('li')).toHaveLength(7);

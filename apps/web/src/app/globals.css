@@ -347,11 +347,11 @@ body.has-sticky-bar [data-bottom-nav] {
   }
 }
 
-/* Khu Thực phẩm B2C (/thuc-pham, Giao bởi Chợ Deli): bảng màu chợ tươi, trùng với apps/miniapp/src/css/fresh-market.css. Chữ xanh rêu trên kem tương phản ≥ 7:1. */
+/* Khu Thực phẩm B2C (/thuc-pham, Giao bởi Chợ Deli): cùng bảng màu với cả cửa hàng, trùng với apps/miniapp/src/css/fresh-market.css. */
 [data-zone-theme='fresh-market'] {
-  --fm-cream: #fbf5e6;
-  --fm-leaf: #2f4a1f;
-  --fm-leaf-soft: #e4ecd2;
-  --fm-carrot: #c4501b;
-  --fm-carrot-soft: #fde6d6;
+  --fm-cream: var(--color-bg-canvas);
+  --fm-leaf: var(--forest-700);
+  --fm-leaf-soft: var(--forest-100);
+  --fm-carrot: var(--forest-700);
+  --fm-carrot-soft: var(--forest-50);
 }
