@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException, Optional } 
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { assertOrderingOpen } from '../checkout/ordering-pause';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isRealUser, realUserRequiredMsgFor } from '../../common/real-user';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
@@ -87,6 +88,7 @@ export class GroupBuyService {
   }
 
   async create(userId: string, productId: string) {
+    await assertOrderingOpen(this.config);
     const product = await this.prisma.product.findUnique({ where: { id: productId } });
     if (!product || !product.isActive || product.approvalStatus !== 'APPROVED') {
       throw new NotFoundException('Sản phẩm không khả dụng.');
@@ -158,6 +160,7 @@ export class GroupBuyService {
   }
 
   async join(userId: string, groupBuyId: string) {
+    await assertOrderingOpen(this.config);
     const group = (await this.prisma.groupBuy.findUnique({ where: { id: groupBuyId } })) as GroupRow | null;
     if (!group) throw new NotFoundException('Không tìm thấy nhóm mua chung.');
     if (group.status !== 'OPEN') throw new BadRequestException('Nhóm đã đóng.');

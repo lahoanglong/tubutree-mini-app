@@ -5,6 +5,7 @@ import type { CardBadge, CardVariant, ProductCardView } from '@tubutree/app-core
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
 import { haptic } from '../../utils/haptic';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Badge, type BadgeTone } from './badge';
 import { Button } from './button';
 import { PriceTag } from './price-tag';
@@ -387,6 +388,7 @@ function LineAction({ children }: { children: ReactNode }) {
  * `block`: `.zaui-btn` có min-width 120px nên không vừa thẻ 148px → full width và bỏ min-width.
  */
 function AddButton({ block = false, label, onAdd }: { block?: boolean; label: string; onAdd: () => void }) {
+  if (useOrderingPaused()) return null;
   return (
     <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative', zIndex: 1, marginTop: block ? 8 : undefined, flex: block ? undefined : '0 0 auto' }}>
       <Button size="md" variant="secondary" fullWidth={block} style={block ? { minWidth: 0 } : undefined} onPress={() => onAdd()}>

@@ -5,6 +5,7 @@ import { Cron } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { assertOrderingOpen, orderingPaused } from '../checkout/ordering-pause';
 import { PricingService } from '../pricing/pricing.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -163,6 +164,7 @@ export class SubscriptionBoxesService {
 
   async create(userId: string, dto: CreateBoxInput) {
     await this.assertEnabled();
+    await assertOrderingOpen(this.config);
     this.subs.assertIntervalWeeks(dto.intervalWeeks);
     const paymentMethod = this.subs.parsePaymentMethod(dto.paymentMethod);
     await this.subs.assertTransferOpen(paymentMethod);
@@ -338,6 +340,7 @@ export class SubscriptionBoxesService {
 
   async addItem(userId: string, boxId: string, item: BoxItemInput) {
     await this.assertEnabled();
+    await assertOrderingOpen(this.config);
     this.subs.assertQuantity(item.quantity);
     const head = await this.prisma.subscription.findFirst({ where: { boxId, userId, status: { in: OPEN_STATUSES } }, orderBy: { id: 'asc' } });
     if (!head) throw new NotFoundException(BOX_NOT_FOUND);
@@ -447,6 +450,7 @@ export class SubscriptionBoxesService {
   /** "Đặt kỳ này ngay" cho cả hộp: một đơn, kỳ sau tính từ hôm nay. Một ngày một đơn mỗi hộp (khoá mọi món nên chạm đúp xếp hàng). */
   async runNow(userId: string, boxId: string) {
     await this.assertEnabled();
+    await assertOrderingOpen(this.config);
     const cycleAt = startOfVnDay(new Date());
     const code = await generateUniqueOrderCode(this.prisma, 'SUBSCRIPTION');
     let placed: PlacedCycleOrder & { nextRunAt: Date };
@@ -674,7 +678,7 @@ export class SubscriptionBoxesService {
   @TrackCron()
   async processDueBoxes(): Promise<void> {
     try {
-      if (!(await this.isEnabled())) return;
+      if (!(await this.isEnabled()) || (await orderingPaused(this.config))) return;
       const now = new Date();
       const dueBefore = new Date(startOfVnDay(now).getTime() + 864e5);
       const claimBase = startOfVnDay(now);

@@ -4,6 +4,7 @@
 import { Check, Plus } from 'lucide-react';
 import { vnd } from '@tubutree/app-core/commerce/money';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { PriceTag } from './price-tag';
 import { ProductThumb } from './product-thumb';
 
@@ -53,6 +54,7 @@ export function AddOnRow<T extends AddOnRowItem>({
   id,
   hidden,
 }: AddOnRowProps<T>) {
+  const paused = useOrderingPaused();
   if (items.length === 0) return null;
   const busySlugs = typeof busySlug === 'string' ? [busySlug] : (busySlug ?? []);
   return (
@@ -73,6 +75,11 @@ export function AddOnRow<T extends AddOnRowItem>({
           >
             <div className="tubu-addon-media">
               <ProductThumb src={item.thumbnail} alt="" size={64} />
+              {paused ? (
+                <span className="tubu-addon-plus">
+                  <ConsultButton variant="icon" />
+                </span>
+              ) : (
               <button
                 type="button"
                 data-testid={addTestId}
@@ -91,6 +98,7 @@ export function AddOnRow<T extends AddOnRowItem>({
               >
                 {added ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
               </button>
+              )}
             </div>
             <span className="tubu-addon-tile-name">{item.name}</span>
             <PriceTag value={item.price} compareAt={item.compareAt} size="sm" tone={deal ? 'deal' : 'default'} />

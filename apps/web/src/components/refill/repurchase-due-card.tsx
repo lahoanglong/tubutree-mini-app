@@ -16,6 +16,7 @@ import {
   type RepurchaseDueSurface,
 } from '@tubutree/app-core/refill/repurchase-due-card';
 import { Button, Card, IconButton, Text } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { cartKey, cartStorefrontSlug } from '@/lib/cart-key';
@@ -55,6 +56,7 @@ export interface RepurchaseDueCardProps {
  */
 export default function RepurchaseDueCard({ surface }: RepurchaseDueCardProps) {
   const authed = useAuthPhase() === 'authenticated';
+  const paused = useOrderingPaused();
   const qc = useQueryClient();
   const q = useQuery({ ...repurchaseDueQuery(coreHttp), enabled: authed });
   // Trang Refill là công khai và đã có ở trang Tiết kiệm: chỉ tải khi giỏ trống có mốc đơn sàn mà không có món theo đơn trực tiếp.
@@ -129,9 +131,13 @@ export default function RepurchaseDueCard({ surface }: RepurchaseDueCardProps) {
                 </Text>
                 <div className="mt-1">
                   <span ref={ctaRef} className="inline-flex">
-                    <Button variant="secondary" size="md" loading={mutation.isPending} onPress={() => add(view.variationId)}>
-                      {view.cta}
-                    </Button>
+                    {paused ? (
+                      <ConsultButton />
+                    ) : (
+                      <Button variant="secondary" size="md" loading={mutation.isPending} onPress={() => add(view.variationId)}>
+                        {view.cta}
+                      </Button>
+                    )}
                   </span>
                 </div>
               </div>

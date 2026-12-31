@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import type { RefillSwapView } from '@tubutree/app-core/refill/refill-swap';
 import { Badge } from '@/components/mini/badge';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { trackWebEvent } from '@/lib/analytics';
 
 export interface RefillSwapLinkProps {
@@ -17,7 +18,11 @@ export interface RefillSwapLinkProps {
  */
 export function RefillSwapLink({ view, disabled, onPress }: RefillSwapLinkProps) {
   const id = view.refill.productId;
-  useEffect(() => trackWebEvent('refill_swap_shown', { surface: 'cart' }), [id]);
+  const paused = useOrderingPaused();
+  useEffect(() => {
+    if (!paused) trackWebEvent('refill_swap_shown', { surface: 'cart' });
+  }, [id, paused]);
+  if (paused) return null;
   return (
     <button
       type="button"

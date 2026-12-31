@@ -258,6 +258,8 @@ export interface PublicConfig {
   giftWrapEnabled?: boolean;
   /** Cờ `checkout.bank_transfer_paused`: đang tạm dừng nhận chuyển khoản. Chỉ có khoá khi bật. */
   bankTransferPaused?: true;
+  /** Khoá `checkout.ordering_paused`: không nhận đặt hàng, chỉ mời nhận tư vấn. Chỉ có khoá khi bật. */
+  orderingPaused?: true;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
   flowerZoneEnabled?: boolean;
   /** Ngày nghỉ giao của từng khu, cùng hàm đọc với đặt đơn. Thiếu → giao mọi ngày. */

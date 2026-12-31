@@ -7,6 +7,8 @@ import { flashCardProduct, soldPercent } from '../../utils/flash-display';
 import { haptic } from '../../utils/haptic';
 import { serverNow } from '../../utils/server-clock';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { FlashSoldBar } from '../ui/flash-sold-bar';
 import { ProductTile } from '../ui/product-tile';
 
@@ -43,6 +45,7 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
   const view = productCardView({ product: flashCardProduct(item), flash: item, variant: 'line', now: serverNow() });
   const upcoming = slotStatus === 'UPCOMING';
   const outOfStockId = useId();
+  const paused = useOrderingPaused();
   // Món hết hàng thật ở khung sắp mở: không đặt nhắc mới (tới giờ khách nhận thông báo cho món không mua được). Đã nhắc từ trước thì vẫn bỏ nhắc được.
   const remindLocked = item.soldOut && !reminded;
   const action = upcoming ? (
@@ -63,6 +66,8 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
     >
       {fillCopy(reminded ? 'flash.reminded' : 'flash.remind')}
     </Button>
+  ) : paused ? (
+    <ConsultButton size="md" variant="secondary" style={ACTION_STYLE} />
   ) : (
     <Button
       size="md"

@@ -43,6 +43,8 @@ import { viOrderStatus } from '../i18n/vi-orders';
 import { Badge } from '../components/ui/badge';
 import { BottomSheet, SheetLayer } from '../components/ui/bottom-sheet';
 import { Button } from '../components/ui/button';
+import { ConsultButton } from '../components/consult/consult-button';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Card } from '../components/ui/card';
 import { Checkbox } from '../components/ui/form';
 import { Icon } from '../components/ui/icon';
@@ -335,6 +337,7 @@ function Dashboard() {
   const navigate = useNavigate();
   const goSmart = useSmartNavigate();
   const qc = useQueryClient();
+  const orderingPaused = useOrderingPaused();
   const meQ = useQuery({ queryKey: ['affiliate-me'], queryFn: getAffiliateMe });
   const dashQ = useQuery({ queryKey: ['affiliate-dashboard'], queryFn: getAffiliateDashboard });
   // Mỗi tab chỉ tải dữ liệu của tab đó: mở trang CTV không còn gọi cả 15 request.
@@ -527,7 +530,7 @@ function Dashboard() {
             ...(meQ.data?.canOpenStorefront !== false
               ? [{ key: 'store', label: 'Gian hàng', ariaLabel: 'Gian hàng của tôi', icon: Store, onPress: () => navigate('/storefront') }]
               : []),
-            ...(meQ.data?.canOrderForCustomer !== false
+            ...(meQ.data?.canOrderForCustomer !== false && !orderingPaused
               ? [
                   {
                     key: 'order',
@@ -543,6 +546,7 @@ function Dashboard() {
               : []),
           ]}
         />
+        {orderingPaused && meQ.data?.canOrderForCustomer !== false && <ConsultButton variant="secondary" fullWidth style={{ marginTop: 'var(--space-stack-sm)' }} />}
       </div>
       {(d?.withdrawingCommission ?? 0) > 0 && (
         <Text variant="caption" tone="secondary" as="p" style={{ ...BLOCK_GAP, marginTop: -4 }}>

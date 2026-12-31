@@ -31,6 +31,8 @@ import { viSubscriptions } from '../i18n/vi-subscriptions';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { BottomSheet } from './ui/bottom-sheet';
 import { Button } from './ui/button';
+import { ConsultButton } from './consult/consult-button';
+import { useOrderingPaused } from './consult/ordering-paused';
 import { Chip } from './ui/chip';
 import { Field } from './ui/form';
 import { LineItemSkeleton } from './ui/skeleton';
@@ -70,6 +72,7 @@ export function SubscribeSheet({
   unitPrice?: number;
   shipping?: ProgramShipping | null;
 }) {
+  const paused = useOrderingPaused();
   const t = viSubscriptions;
   const L = offer ? t.partner : t;
   const { openSnackbar } = useSnackbar();
@@ -184,7 +187,7 @@ export function SubscribeSheet({
       description={t.sheetBody}
       size="full"
       footer={
-        noAddress || addrFailed || addrWaiting ? undefined : (
+        paused ? <ConsultButton fullWidth /> : noAddress || addrFailed || addrWaiting ? undefined : (
           <Button
             fullWidth
             loading={create.isPending}

@@ -23,6 +23,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Badge } from '@/components/mini/badge';
 import { Button } from '@/components/mini/button';
 import { ComboCard } from '@/components/mini/combo-card';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { PriceTag } from '@/components/mini/price-tag';
 import { ProductThumb } from '@/components/mini/product-thumb';
 import { CheckMark, miniCheckbox, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
@@ -121,6 +122,7 @@ export function PdpBundles({
   /** Lúc server lấy `initialBundles` (ms): trang ISR sống tới 5 phút, quá `STALE_MS` thì trình duyệt tải lại ngay sau khi hiển thị, bộ vừa tắt không treo ở trang. */
   initialFetchedAt?: number;
 }) {
+  const paused = useOrderingPaused();
   const { add, busyId, result } = useBundleAdd([bundleKeys.product(slug)]);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [justAdded, setJustAdded] = useState(false);
@@ -236,19 +238,23 @@ export function PdpBundles({
                 {summary.count > 0 ? fillCopy('combo.save', { save: vnd(summary.save) }) : null}
               </div>
               <div>
-                <Button
-                  data-testid="addon-add"
-                  fullWidth
-                  variant={justAdded ? 'secondary' : 'primary'}
-                  loading={busyId === 'addons'}
-                  disabled={addonsHeld !== null || (summary.count === 0 && !justAdded)}
-                  onPress={() => {
-                    if (addonsHeld !== null || summary.count === 0) return;
-                    addAddons();
-                  }}
-                >
-                  {justAdded ? fillCopy('addon.added') : summary.count > 0 ? fillCopy('addon.add', { n: summary.count }) : fillCopy('addon.pickHint')}
-                </Button>
+                {paused ? (
+                  <ConsultButton fullWidth />
+                ) : (
+                  <Button
+                    data-testid="addon-add"
+                    fullWidth
+                    variant={justAdded ? 'secondary' : 'primary'}
+                    loading={busyId === 'addons'}
+                    disabled={addonsHeld !== null || (summary.count === 0 && !justAdded)}
+                    onPress={() => {
+                      if (addonsHeld !== null || summary.count === 0) return;
+                      addAddons();
+                    }}
+                  >
+                    {justAdded ? fillCopy('addon.added') : summary.count > 0 ? fillCopy('addon.add', { n: summary.count }) : fillCopy('addon.pickHint')}
+                  </Button>
+                )}
               </div>
             </EndedBody>
             <Status result={result?.id === 'addons' ? result : null} quiet />

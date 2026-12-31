@@ -11,6 +11,8 @@ import { fetchProducts } from '../../services/shop-api';
 import { haptic } from '../../utils/haptic';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { EmptyState, ErrorState } from '../ui/empty-state';
 import { ProductCard } from '../ui/product-card';
 import { ProductTileSkeleton } from '../ui/skeleton';
@@ -41,6 +43,7 @@ export interface HomeQuizSheetProps {
  * đăng nhập xong thì quà tự được ghi.
  */
 export function HomeQuizSheet({ open, real, onClose, onClaimed }: HomeQuizSheetProps) {
+  const paused = useOrderingPaused();
   const navigate = useSmartNavigate();
   const queryClient = useQueryClient();
   const login = useLoginWithNotice();
@@ -218,9 +221,13 @@ export function HomeQuizSheet({ open, real, onClose, onClaimed }: HomeQuizSheetP
                 {picks.map((product) => (
                   <li key={product.id} className="tubu-hqz-pick">
                     <ProductCard product={product} variant="line" showWishlist={false} listSource="home_quiz" />
-                    <Button variant="secondary" fullWidth onPress={() => add(product)}>
-                      {fillCopy('homeQuiz.result.addAll')}
-                    </Button>
+                    {paused ? (
+                      <ConsultButton variant="secondary" fullWidth />
+                    ) : (
+                      <Button variant="secondary" fullWidth onPress={() => add(product)}>
+                        {fillCopy('homeQuiz.result.addAll')}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>

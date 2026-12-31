@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { trackWebEvent } from '@/lib/analytics';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { Button } from './button';
 import { ThumbLine } from './product-thumb';
 
@@ -40,6 +41,7 @@ export interface PdpRefillOfferProps {
  * vào giỏ một chạm. Số đo dưới md cùng Mini App (mini.css).
  */
 export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', trackShown = true, compactLine, thumbnail }: PdpRefillOfferProps) {
+  const paused = useOrderingPaused();
   const id = view.productId;
   useEffect(() => {
     if (trackShown && surface !== 'landing') trackWebEvent('refill_swap_shown', { surface });
@@ -68,7 +70,7 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', tr
       ) : null}
     </Link>
   );
-  const add = (
+  const add = paused ? <ConsultButton variant="icon" /> : (
     <Button
       variant="secondary"
       className="tubu-refill-offer-add"
