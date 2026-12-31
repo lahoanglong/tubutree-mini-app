@@ -371,6 +371,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'groupBuy.subtitle': 32,
   'groupBuy.starterTitle': 16,
   'groupBuy.starterBody': 40,
+  'groupBuy.starterRule': 48,
   'offers.tabsLabel': 20,
   'offers.tabDeals': 12,
   'offers.tabWallet': 12,

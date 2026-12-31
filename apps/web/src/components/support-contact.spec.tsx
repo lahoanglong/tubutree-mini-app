@@ -232,3 +232,32 @@ describe('SupportContact — kênh hỗ trợ', () => {
     });
   });
 });
+
+describe('SupportContact zaloOnly — nút nhắn Zalo ở Trang chủ', () => {
+  const mountZalo = async () => {
+    const r = render(<SupportContact zaloOnly />);
+    mounted.push(r);
+    await flush(5);
+    return r.container;
+  };
+
+  it('chỉ một nút Zalo, kể cả khi chat trong web đang bật; chạm thì mở chat OA', async () => {
+    mocks.oa = { available: true, openChat: vi.fn() };
+    mocks.chatEnabled = true;
+    const c = await mountZalo();
+    const controls = Array.from(c.querySelectorAll<HTMLElement>('button, a'));
+    expect(controls.map((b) => b.textContent)).toEqual(['Nhắn Zalo']);
+    expect(c.textContent).toBe('Nhắn Zalo');
+    click(controls[0]!);
+    await flush(2);
+    expect(mocks.oa.openChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('chưa có OA: liên kết mở số Zalo của Tubu ở thẻ mới', async () => {
+    const c = await mountZalo();
+    const link = c.querySelector('a')!;
+    expect(link.textContent).toBe('Nhắn Zalo');
+    expect(link.getAttribute('href')).toBe('https://zalo.me/0899149229');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+});

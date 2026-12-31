@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { MessageCircle, MessageSquare, Phone, Mail, type LucideIcon } from 'lucide-react';
 import { supportContactQuery } from '@tubutree/app-core/queries/config';
+import { tubuZaloUrl } from '@tubutree/app-core/order-zalo';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GuestSupportLink } from '@/app/don/guest-support-link';
 import { Icon, Text } from '@/components/mini';
@@ -55,8 +56,9 @@ function mailtoHref(email: string, orderCode?: string): string {
  * chat bật và đã đăng nhập → vào chat (kèm mã đơn); chưa đăng nhập → giữ OA/hotline và mời đăng nhập; đang khôi phục phiên → chỉ OA/hotline.
  * Email là liên kết mailto: (web không có snackbar "đã sao chép").
  */
-export function SupportContact({ orderCode }: { orderCode?: string }) {
-  const chatOn = usePublicConfig().chat?.enabled === true;
+export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: string; zaloOnly?: boolean }) {
+  const cfg = usePublicConfig();
+  const chatOn = cfg.chat?.enabled === true;
   const phase = useAuthPhase();
   const chatReady = chatOn && phase === 'authenticated';
   const titleId = useId();
@@ -64,12 +66,12 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
   // `openChat` trên web xong ngay trong microtask, nên hai cú bấm cách nhau một tác vụ vẫn là hai lần mở như trước.
   const openingOaRef = useRef(false);
   const [openingOa, setOpeningOa] = useState(false);
-  const supportQ = useQuery({ ...supportContactQuery(coreHttp), staleTime: 10 * 60_000 });
+  const supportQ = useQuery({ ...supportContactQuery(coreHttp), staleTime: 10 * 60_000, enabled: !zaloOnly });
   const support = supportQ.isError ? DEFAULT_SUPPORT : supportQ.data;
   const hasOA = platformBridge.oa.available;
   const hotline = support?.hotline ?? null;
   const email = support?.email ?? null;
-  if (!orderCode && !hasOA && !hotline && !email && !chatReady) return null;
+  if (!zaloOnly && !orderCode && !hasOA && !hotline && !email && !chatReady) return null;
 
   const openOa = async () => {
     if (openingOaRef.current) return;
@@ -83,6 +85,26 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
     }
   };
 
+  const oaButton = (label: 'support.oa' | 'support.zalo') => (
+    <button type="button" className={BTN} style={BTN_STYLE} aria-busy={openingOa || undefined} onClick={() => void openOa()}>
+      <Inner icon={MessageSquare}>{fillCopy(label)}</Inner>
+    </button>
+  );
+  // Trang chủ: bản dựng chưa gắn OA thì mở số Zalo của Tubu, để nút không biến mất.
+  if (zaloOnly) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--space-stack-sm)' }}>
+        {hasOA ? (
+          oaButton('support.zalo')
+        ) : (
+          <a href={tubuZaloUrl(cfg.tubuZaloPhone)} target="_blank" rel="noopener noreferrer" className={BTN} style={BTN_STYLE}>
+            <Inner icon={MessageSquare}>{fillCopy('support.zalo')}</Inner>
+          </a>
+        )}
+      </div>
+    );
+  }
+
   const chatPath = orderCode ? `/ho-tro/chat?order=${encodeURIComponent(orderCode)}` : '/ho-tro/chat';
   return (
     <div role="region" aria-labelledby={titleId} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
@@ -95,11 +117,7 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
           {fillCopy('support.chat')}
         </GhostLink>
       )}
-      {!chatReady && hasOA && (
-        <button type="button" className={BTN} style={BTN_STYLE} aria-busy={openingOa || undefined} onClick={() => void openOa()}>
-          <Inner icon={MessageSquare}>{fillCopy('support.oa')}</Inner>
-        </button>
-      )}
+      {!chatReady && hasOA && oaButton('support.oa')}
       {orderCode && (chatReady || !hasOA) && <GuestSupportLink code={orderCode} className="w-full" />}
       {chatOn && phase === 'guest' && (
         <GhostLink href={loginHref(chatPath)} icon={MessageCircle}>

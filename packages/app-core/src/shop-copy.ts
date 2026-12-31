@@ -313,6 +313,7 @@ export const SHOP_COPY: Record<string, string> = {
   'groupBuy.subtitle': 'Đủ nhóm, ai cũng có mã giảm giá',
   'groupBuy.starterTitle': 'Mở nhóm mới',
   'groupBuy.starterBody': 'Chọn món, mở nhóm rồi gửi bạn bè.',
+  'groupBuy.starterRule': 'Đủ {n} người, mỗi người nhận mã giảm giá {pct}%.',
   // Trung tâm Ưu đãi: ba phân mục đổi tại chỗ (commerce/offers-hub.ts).
   'offers.tabsLabel': 'Các mục Ưu đãi',
   // Dải điểm danh mỏng ở Săn mã: điểm danh làm ở Vườn Xanh, đây chỉ báo trạng thái hôm nay.

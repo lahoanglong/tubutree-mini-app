@@ -43,6 +43,7 @@ import { FlashSale } from './flash-sale';
 import { homeKeptOrder, homeRenderOrder, refreshHomeQueries } from './home-blocks';
 import { HomeBrandRails, useRailSlugs } from './home-brand-rails';
 import { HomeRefillRail } from './home-refill-rail';
+import { SupportContact } from '@/components/support-contact';
 import { refillShelfItems, refillShelfQuery } from '@tubutree/app-core/merch/refill-shelf';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { useFlashExpiry } from '@/lib/use-flash-expiry';
@@ -343,7 +344,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         </>
       }
     >
-      {rest.flatMap((id) => (id === 'suggest' ? [wrap(id), moreShelves] : [wrap(id)]))}
+      {rest.flatMap((id) => (id === 'suggest' ? [wrap(id), moreShelves, <SupportContact key="zalo" zaloOnly />] : [wrap(id)]))}
     </HubLayout>
   );
 

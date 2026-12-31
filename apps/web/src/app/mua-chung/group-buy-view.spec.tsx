@@ -944,6 +944,19 @@ describe('/mua-chung — kệ Mở nhóm Mua chung mới (W173)', () => {
     expect(mocks.post).toHaveBeenCalledWith('/group-buy', { productId: 'p-fuwa' });
     expect(mocks.push).toHaveBeenCalledWith('/mua-chung/gb-99?moi=1');
   });
+
+  it('kệ nói số người và % lấy từ cấu hình', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/group-buy') return [];
+      if (path === '/config/public') return { groupBuy: { targetSize: 4, discountPct: 12 } };
+      if (path === '/products') {
+        return { data: [{ id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true }], meta: {} };
+      }
+      return null;
+    });
+    const c = await mount();
+    expect(c.querySelector('[data-testid="group-buy-starter-shelf"]')!.textContent).toContain('Đủ 4 người, mỗi người nhận mã giảm giá 12%.');
+  });
 });
 
 describe('/mua-chung — đồng hồ sống dưới 24 giờ, dòng suất và khung tin mời ở trang mời (w24-03)', () => {
