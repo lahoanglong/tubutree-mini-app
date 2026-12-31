@@ -29,9 +29,12 @@ type Props = {
   empty?: boolean;
   /** Nằm trong nhóm hàng Tubu Tree của giỏ, như một dòng hàng. */
   inGroup?: boolean;
+  /** Đơn không có món mua nào ngoài quà; `shippingFee` là phí theo báo giá, giỏ chưa có báo giá thì lấy phí phẳng của máy chủ. */
+  giftOnly?: boolean;
+  shippingFee?: number;
 };
 
-export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, giftOnly = empty, shippingFee }: Props) {
   if (free) subtotal = 1 / 0;
   const place = inGroup ? undefined : { margin: box.margin };
   const navigate = useNavigate();
@@ -73,7 +76,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
           void run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false })).finally(() => setDropping(false));
         }}
       />
-      <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftShipLine(subtotal, gift, formatVnd)}</p>
+      <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftOnly && !free ? fillCopy('gift.onlyShip', { fee: formatVnd(shippingFee ?? gift.flatFee), amount: formatVnd(gift.freeshipThresholdVnd) }) : giftShipLine(subtotal, gift, formatVnd)}</p>
       {cart &&
         subtotal < gift.freeshipThresholdVnd &&
         data.suggestions.map((s) => (

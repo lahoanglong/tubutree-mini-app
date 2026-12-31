@@ -104,6 +104,8 @@ describe('/gio-hang: quà vòng quay khi cờ vòng quay tắt', () => {
     const c = await mount();
     const go = [...c.querySelectorAll('a')].find((a) => a.textContent === 'Đặt đơn nhận quà');
     expect(go?.getAttribute('href')).toBe('/thanh-toan');
+    const line = c.querySelector('[aria-label="Quà tặng sự kiện"] [role=status]')?.textContent?.replace(/\s/g, ' ');
+    expect(line).toBe('Đơn chỉ có quà tính phí giao 19.000đ. Mua thêm đủ 199.000đ để được miễn phí giao.');
   });
 
   it.each([['giỏ có hàng', [LINE]], ['giỏ chỉ có quà', []]])('%s, quà tạm hết hàng: nói rõ, không mời đặt đơn nhận quà', async (_name, items) => {

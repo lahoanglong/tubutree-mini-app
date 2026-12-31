@@ -1874,6 +1874,16 @@ describe('CheckoutPage — không báo giá khi chưa có hàng (R5-BUYER-5)', (
     mocks.coreGet.mockReset();
   });
 
+  it('đơn chỉ có quà: thẻ quà nói phí giao theo báo giá trước khi đặt', async () => {
+    const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre', imageUrl: null, expiresAt: '2027-01-05T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'a', moreLine: 'b {0}' };
+    mocks.getCart.mockResolvedValue({ ...CART, items: [], itemCount: 0, subtotal: 0 });
+    mocks.coreGet.mockImplementation(async (url: string) => (url === '/event-wheel/cart-gift' ? { gift, suggestions: [] } : null));
+    mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, subtotal: 0, total: 25_000, shippingFee: 25_000, shipments: undefined, eventGift: gift });
+    renderPage();
+    expect(await screen.findByText(/Đơn chỉ có quà tính phí giao 25\.000/)).toBeInTheDocument();
+    mocks.coreGet.mockReset();
+  });
+
   it('địa chỉ về trước giỏ: chưa báo giá cho tới khi giỏ tải xong và có hàng', async () => {
     let resolveCart!: (v: typeof CART) => void;
     mocks.getCart.mockReturnValue(new Promise((r) => (resolveCart = r)));

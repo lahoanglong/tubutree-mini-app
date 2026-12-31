@@ -25,9 +25,12 @@ type Props = {
   empty?: boolean;
   /** Nằm trong nhóm hàng Tubu Tree của giỏ, như một dòng hàng. */
   inGroup?: boolean;
+  /** Đơn không có món mua nào ngoài quà; `shippingFee` là phí theo báo giá, giỏ chưa có báo giá thì lấy phí phẳng của máy chủ. */
+  giftOnly?: boolean;
+  shippingFee?: number;
 };
 
-export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, giftOnly = empty, shippingFee }: Props) {
   if (free) subtotal = Infinity;
   const qc = useQueryClient();
   const [error, setError] = useState('');
@@ -65,7 +68,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
         onChange={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}
       />
       <div className={inGroup ? 'px-3' : undefined}>
-        <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftShipLine(subtotal, gift, formatVnd)}</p>
+        <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftOnly && !free ? fillCopy('gift.onlyShip', { fee: formatVnd(shippingFee ?? gift.flatFee), amount: formatVnd(gift.freeshipThresholdVnd) }) : giftShipLine(subtotal, gift, formatVnd)}</p>
         {cart &&
           subtotal < gift.freeshipThresholdVnd &&
           data.suggestions.map((s) => (

@@ -605,6 +605,8 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.gift.blockedPhone': 'Xác minh số điện thoại để nhận quà',
   // Mini App: lối xác minh SĐT nằm ngay trên dòng quà (không mở sheet lúc bấm Đặt hàng).
   'checkout.gift.verifyPhone': 'Xác minh ngay',
+  // Đơn chỉ có quà vòng quay (không món mua): báo phí giao trước khi đặt, ở giỏ và Thanh toán.
+  'gift.onlyShip': 'Đơn chỉ có quà tính phí giao {fee}. Mua thêm đủ {amount} để được miễn phí giao.',
   'checkout.useZaloPhone': 'Dùng số Zalo của tôi',
   // Trang đăng nhập web trên điện thoại: chế độ ẩn danh mất nút mở app ở trang Zalo mà web không nhận ra được.
   'login.zaloPrivate': 'Đang ẩn danh? Mở cửa sổ thường để đăng nhập qua app Zalo.',

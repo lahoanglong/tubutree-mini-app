@@ -623,6 +623,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'order.journey.eventsAll': 28,
   'order.journey.inviteLead': 18,
   'checkout.gift.line': null,
+  'gift.onlyShip': null,
   'checkout.gift.defer': 14,
   'checkout.gift.merged': 40,
   'checkout.gift.sheetTitle': 28,
