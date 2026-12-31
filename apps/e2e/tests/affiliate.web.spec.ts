@@ -110,7 +110,7 @@ test.describe('Web khách: CTV', () => {
     await page.getByRole('tab', { name: 'Hoa hồng' }).click();
     await expect(page.getByText('+50.000đ')).toBeVisible();
     await expect(page.getByText('Giao thành công')).toBeVisible();
-    await page.getByRole('tab', { name: 'Chia sẻ' }).click();
+    await page.getByRole('tab', { name: 'Giới thiệu' }).click();
     await expect(page.getByText('Chưa có link')).toBeVisible();
     // w21-03: "+ Tạo link" mở bộ tạo link (mặc định Sản phẩm); chọn "Trang chủ" rồi bấm đúp "Tạo link" vẫn chỉ tạo một link.
     await page.getByRole('button', { name: '+ Tạo link' }).click();

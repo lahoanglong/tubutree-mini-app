@@ -102,8 +102,8 @@ const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name
 
 /** Mở bộ tạo link ở tab Chia sẻ, chọn đích, trả về nút "Tạo link" trong sheet. */
 async function openLinkBuilder(target = 'Trang chủ') {
-  await screen.findByRole('tab', { name: 'Chia sẻ' });
-  openTab('Chia sẻ');
+  await screen.findByRole('tab', { name: 'Giới thiệu' });
+  openTab('Giới thiệu');
   fireEvent.click(await screen.findByRole('button', { name: '+ Tạo link' }));
   fireEvent.click(await screen.findByRole('tab', { name: target }));
   return screen.findByRole('button', { name: 'Tạo link' });
@@ -168,8 +168,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
       tier: { name: 'Hạt Giống', emoji: '🌱', nextName: null, nextThreshold: null, toNext: 0 },
     } as Awaited<ReturnType<typeof getAffiliateDashboard>>);
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     const card = await screen.findByTestId('ctv-share-card');
     expect(within(card).getByTestId('ctv-share-code')).toHaveTextContent('TUBU88');
     expect(within(card).getByTestId('ctv-share-offer')).toHaveTextContent('30.000đ');
@@ -184,8 +184,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
   it('tab Chia sẻ: "Chia sẻ Zalo" gửi link Trang chủ kèm mã, thẻ mở bằng dòng ưu đãi', async () => {
     mocks.shareLink.mockResolvedValue(undefined);
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     fireEvent.click(await screen.findByRole('button', { name: 'Chia sẻ Zalo' }));
     await waitFor(() => expect(mocks.shareLink).toHaveBeenCalledTimes(1));
     const arg = mocks.shareLink.mock.calls[0]![0] as { path: string; description: string };
@@ -197,8 +197,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
 
   it('tab Chia sẻ: "Sao chép link" chép link Mini App kèm mã (không chép riêng mã), có thông báo', async () => {
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     fireEvent.click(await screen.findByRole('button', { name: 'Sao chép link' }));
     await waitFor(() => expect(mocks.copyText).toHaveBeenCalledWith('https://zalo.me/s/2070857098114207963/?ref=TUBU88'));
     expect(mocks.copyText).toHaveBeenCalledTimes(1);
@@ -208,8 +208,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
   it('tab Chia sẻ: shareLink bị từ chối thì chép link kèm mã và báo, không im lặng', async () => {
     mocks.shareLink.mockRejectedValue(new Error('zalo từ chối'));
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     fireEvent.click(await screen.findByRole('button', { name: 'Chia sẻ Zalo' }));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledTimes(1));
     expect(mocks.copyText).toHaveBeenCalledWith('https://zalo.me/s/2070857098114207963/?ref=TUBU88');
@@ -218,8 +218,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
   it('tab Chia sẻ: chưa có mã giới thiệu thì không có nút chia sẻ nào (link thiếu mã không tính hoa hồng)', async () => {
     mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, referralCode: '', walletBalance: 0 });
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     await screen.findByTestId('ctv-share-card');
     expect(screen.queryByRole('button', { name: 'Chia sẻ Zalo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sao chép link' })).toBeNull();
@@ -228,8 +228,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
   it('tab Chia sẻ: sao chép link đã tạo dùng link Mini App kèm mã và mã link', async () => {
     vi.mocked(getAffiliateLinks).mockResolvedValue([{ id: 'l1', targetType: 'HOMEPAGE', shortCode: 'abc123', clicks: 3 }] as Awaited<ReturnType<typeof getAffiliateLinks>>);
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     fireEvent.click(await screen.findByRole('button', { name: 'Sao chép' }));
     await waitFor(() => expect(mocks.copyText).toHaveBeenCalledWith('https://zalo.me/s/2070857098114207963/?ref=TUBU88&l=abc123'));
   });
@@ -242,8 +242,8 @@ describe('Dashboard CTV — chia sẻ mã giới thiệu (C-067)', () => {
       { id: 'd', targetType: 'PRODUCT', targetId: 'p9', targetSlug: 'da-an', targetLabel: 'Hàng đã ẩn', targetAvailable: false, shortCode: 'gone01', clicks: 0 },
     ] as Awaited<ReturnType<typeof getAffiliateLinks>>);
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     expect(await screen.findByText('Sản phẩm · Nước rửa chén')).toBeInTheDocument();
     expect(screen.getByText('Danh mục · Bếp')).toBeInTheDocument();
     expect(screen.getByText('Giờ vàng')).toBeInTheDocument();
@@ -998,7 +998,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     expect(before(group, screen.getByRole('tablist'))).toBe(true);
     expect(before(group, await screen.findByRole('button', { name: /Bảng 5 bậc CTV/ }))).toBe(true);
     expect(before(group, await screen.findByText('Thưởng mốc doanh số tháng'))).toBe(true);
-    openTab('Chia sẻ');
+    openTab('Giới thiệu');
     expect(before(group, await screen.findByRole('heading', { level: 2, name: 'Mã giới thiệu của bạn' }))).toBe(true);
   });
 
@@ -1247,7 +1247,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     openTab('Hoa hồng');
     await waitFor(() => expect(getCommissions).toHaveBeenCalledTimes(1));
     expect(getAffiliateLinks).not.toHaveBeenCalled();
-    openTab('Chia sẻ');
+    openTab('Giới thiệu');
     await waitFor(() => expect(getAffiliateLinks).toHaveBeenCalledTimes(1));
   });
 
@@ -1269,8 +1269,8 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
       { id: 'L2', shortCode: 'prod01', targetType: 'PRODUCT', targetId: 'p1', targetSlug: 'nuoc-rua-chen', targetLabel: 'Nước rửa chén', targetAvailable: true, clicks: 12, conversions: 3, revenue: 1_250_000, createdAt: '2026-10-21T00:00:00Z' },
     ]);
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     expect(await screen.findByText('1 lượt bấm · 0 đơn')).toBeInTheDocument();
     expect(screen.getByText('12 lượt bấm · 3 đơn (25%) · 1.250.000đ')).toBeInTheDocument();
   });
@@ -1280,8 +1280,8 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
       { id: 'L2', shortCode: 'prod01', targetType: 'PRODUCT', targetId: 'p1', targetSlug: 'nuoc-rua-chen', targetLabel: 'Nước rửa chén', targetAvailable: true, clicks: 12, conversions: 3, revenue: 1_250_000, createdAt: '2026-10-21T00:00:00Z' },
     ]);
     renderPage();
-    await screen.findByRole('tab', { name: 'Chia sẻ' });
-    openTab('Chia sẻ');
+    await screen.findByRole('tab', { name: 'Giới thiệu' });
+    openTab('Giới thiệu');
     fireEvent.click(await screen.findByRole('button', { name: 'Ảnh QR của link' }));
     const poster = await screen.findByTestId('poster');
     expect(JSON.parse(poster.textContent ?? '{}')).toMatchObject({ kind: 'product', slug: 'nuoc-rua-chen', name: 'Nước rửa chén', referralCode: 'TUBU88', linkCode: 'prod01' });

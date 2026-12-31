@@ -605,8 +605,8 @@ export function CouponBox({
             className="tubu-press flex min-h-11 w-full items-center justify-between gap-3 text-left md:hidden"
           >
             <span className="inline-flex min-w-0 flex-1 items-center gap-2">
-              <span className="grid h-9 w-9 flex-none place-items-center rounded-control bg-promo-bg">
-                <Ticket className="h-5 w-5 text-promo-fg" aria-hidden="true" />
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-control bg-[var(--color-bg-subtle)]">
+                <Ticket className="h-5 w-5 text-[color:var(--color-text-brand)]" aria-hidden="true" />
               </span>
               <span className="flex min-w-0 flex-col text-sm font-semibold text-[color:var(--color-text-primary)]">
                 <span data-testid="coupon-label">Mã giảm giá</span>
@@ -641,9 +641,9 @@ export function CouponBox({
             className={`tubu-press flex min-h-11 items-center justify-between gap-2 text-left text-sm font-semibold text-[color:var(--color-text-primary)] ${quick ? 'min-w-0 flex-1' : 'w-full'}`}
           >
             <span className="inline-flex items-center gap-2 max-md:gap-2.5">
-              <span className="max-md:grid max-md:h-9 max-md:w-9 max-md:flex-none max-md:place-items-center max-md:rounded-control max-md:bg-promo-bg">
+              <span className="max-md:grid max-md:h-9 max-md:w-9 max-md:flex-none max-md:place-items-center max-md:rounded-control max-md:bg-[var(--color-bg-subtle)]">
                 <Ticket
-                  className="h-4 w-4 text-promo-fg max-md:h-5 max-md:w-5 max-md:text-promo-fg"
+                  className="h-4 w-4 text-[color:var(--color-text-brand)] max-md:h-5 max-md:w-5"
                   aria-hidden="true"
                 />
               </span>

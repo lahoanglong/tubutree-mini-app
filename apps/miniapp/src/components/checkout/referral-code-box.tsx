@@ -37,13 +37,13 @@ function Tile() {
         width: 36,
         height: 36,
         borderRadius: 'var(--radius-control)',
-        background: 'var(--color-promo-bg)',
+        background: 'var(--color-bg-subtle)',
         display: 'grid',
         placeItems: 'center',
         flex: '0 0 auto',
       }}
     >
-      <Users size={20} color="var(--color-promo-fg)" aria-hidden />
+      <Users size={20} color="var(--color-text-brand)" aria-hidden />
     </div>
   );
 }

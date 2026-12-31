@@ -93,7 +93,7 @@ export function AddressPicker({
             setEditingId(selected.id);
           }}
           aria-label={`Sửa địa chỉ của ${selected.recipient}`}
-          className={`${ui.btnText} -my-3 -mr-2 shrink-0`}
+          className="-my-3 -mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2 text-sm font-semibold text-[color:var(--color-text-brand)] transition active:scale-[0.97] motion-reduce:active:scale-100"
         >
           Sửa
         </button>

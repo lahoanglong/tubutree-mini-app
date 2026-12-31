@@ -12,7 +12,7 @@ const ERROR_ID = 'referral-code-error';
 
 function Tile() {
   return (
-    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-control bg-promo-bg text-promo-fg">
+    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-control bg-[var(--color-bg-subtle)] text-[color:var(--color-text-brand)]">
       <Users className="h-5 w-5" aria-hidden="true" />
     </span>
   );

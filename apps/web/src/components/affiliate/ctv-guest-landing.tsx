@@ -21,24 +21,6 @@ const CTV_GUEST_PILLARS = [
   },
 ] as const;
 
-const CTV_GUEST_STEPS = [
-  {
-    step: '01',
-    title: 'Đăng nhập & mở tài khoản CTV 1 chạm',
-    body: 'Không phí tham gia, không ràng buộc doanh số tối thiểu và không cần nhập hàng trữ kho.',
-  },
-  {
-    step: '02',
-    title: 'Chọn sản phẩm & chia sẻ trải nghiệm thật',
-    body: 'Lấy link chia sẻ nhanh hoặc ghim bộ sản phẩm tâm đắc lên Gian hàng CTV cá nhân của bạn.',
-  },
-  {
-    step: '03',
-    title: 'Tubu giao đơn — bạn nhận hoa hồng',
-    body: 'Tubu đảm nhận đóng gói, vận chuyển và đổi trả; hoa hồng tự động cộng khi đơn hoàn tất.',
-  },
-] as const;
-
 /**
  * Màn giới thiệu Cộng tác viên cho khách chưa đăng nhập. Không hook, không 'use client': trang `/ctv` dựng nó ở máy chủ nên HTML đầu có nội dung
  * thật. `storeHref`: một gian hàng đã đăng (danh sách công khai, không gồm gian hàng mẫu) để khách xem gian hàng CTV trông thế nào; chưa có thì bỏ nút.
@@ -89,24 +71,6 @@ export function CtvGuestLanding({ storeHref = null, ratePct }: { storeHref?: str
               </span>
               <h3 className="mt-3 font-display text-base font-semibold text-[var(--color-text-primary)]">{title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-secondary)]">{body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section aria-label="Quy trình bắt đầu CTV">
-        <h2 className={`${ui.sectionTitle} mb-3`}>Bắt đầu trong 3 bước đơn giản</h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          {CTV_GUEST_STEPS.map((s) => (
-            <div
-              key={s.step}
-              className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 [box-shadow:var(--elevation-1)]"
-            >
-              <span className="font-display text-xs font-semibold tracking-widest text-[var(--color-text-brand)]">
-                BƯỚC {s.step}
-              </span>
-              <h3 className="mt-1.5 text-sm font-semibold text-[var(--color-text-primary)]">{s.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">{s.body}</p>
             </div>
           ))}
         </div>

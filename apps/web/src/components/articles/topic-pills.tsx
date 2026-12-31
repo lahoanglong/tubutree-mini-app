@@ -21,7 +21,7 @@ export function TopicPills({ topics, hasVideo }: { topics: readonly ArticleTopic
   if (shown.length === 0 && !hasVideo) return null;
   return (
     <nav aria-label="Chủ đề Cẩm nang" data-testid="guide-topics">
-      <ul {...hints} role="list" className="tubu-scroll-fade m-0 flex list-none snap-x gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:none]">
+      <ul {...hints} role="list" className="tubu-scroll-fade m-0 flex list-none snap-x gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
         <li className="flex-none snap-start">
           <span aria-current="page" className={`${PILL} border-[var(--color-text-brand)] bg-[var(--color-text-brand)] text-white`}>
             {fillCopy('guide.latestTitle')}

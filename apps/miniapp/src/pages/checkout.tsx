@@ -1161,13 +1161,13 @@ export default function CheckoutPage() {
                 width: 36,
                 height: 36,
                 borderRadius: 'var(--radius-control)',
-                background: 'var(--color-promo-bg)',
+                background: 'var(--color-bg-subtle)',
                 display: 'grid',
                 placeItems: 'center',
                 flex: '0 0 auto',
               }}
             >
-              <Ticket size={20} color="var(--color-promo-fg)" />
+              <Ticket size={20} color="var(--color-text-brand)" />
             </Box>
             <Box style={{ minWidth: 0 }}>
               <Text variant="body-sm" as="div" data-testid="coupon-label" style={{ lineHeight: 18 / 14, fontWeight: 500 }}>

@@ -3,7 +3,7 @@ import { payoutTax } from './affiliate-rules';
 export const CTV_TABS = [
   { key: 'overview', label: 'Tổng quan' },
   { key: 'commission', label: 'Hoa hồng' },
-  { key: 'share', label: 'Chia sẻ' },
+  { key: 'share', label: 'Giới thiệu' },
   { key: 'rank', label: 'Xếp hạng' },
 ] as const;
 export type CtvTabKey = (typeof CTV_TABS)[number]['key'];

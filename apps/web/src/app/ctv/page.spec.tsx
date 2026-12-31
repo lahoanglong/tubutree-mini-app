@@ -407,7 +407,7 @@ describe('/ctv — bảng điều khiển', () => {
     await flush();
     expect(got()).toContain('/affiliate/commissions');
     expect(got()).not.toContain('/affiliate/links');
-    click(byText(container, '[role="tab"]', 'Chia sẻ'));
+    click(byText(container, '[role="tab"]', 'Giới thiệu'));
     await flush();
     expect(got()).toContain('/affiliate/links');
   });
