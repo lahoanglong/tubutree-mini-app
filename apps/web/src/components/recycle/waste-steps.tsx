@@ -7,6 +7,7 @@ import { wasteCollectCopy, wasteGuestCopy, wasteRulesSheetCopy, wasteStepStrip, 
 import type { WasteCollectGuide } from '@tubutree/app-core/waste-collect-guide';
 import { Sheet } from '@/components/ui/sheet';
 import { miniBtnSecondary } from '@/components/loyalty/mini-surface';
+import { WastePointAddresses } from './waste-point-addresses';
 
 const STEP_ICON: Record<WasteStepKind, LucideIcon> = { pick: ListChecks, deliver: Package, points: Leaf };
 
@@ -81,6 +82,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
             </ul>
           </section>
         )}
+        {methods.length > 0 && <WastePointAddresses />}
         {guide && (guide.accepted.length > 0 || guide.comingSoon.length > 0 || guide.pickupWeightText) && (
           <section className="tubu-waste-rules-section" data-testid="waste-collect-guide">
             <h3 className="text-base font-semibold text-stone-900">{wasteCollectCopy.title}</h3>

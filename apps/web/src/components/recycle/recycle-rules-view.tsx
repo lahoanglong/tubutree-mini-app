@@ -9,6 +9,7 @@ import { coreHttp } from '@/lib/core-http';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
+import { WastePointAddresses } from './waste-point-addresses';
 
 /**
  * Thể lệ do admin soạn (100% công khai khớp `route-map.json` `private: false`).
@@ -43,6 +44,7 @@ export function RecycleRulesView({ initialText }: { initialText?: string | null 
           ))}
         </div>
       )}
+      {q.isSuccess && <WastePointAddresses />}
     </main>
   );
 }

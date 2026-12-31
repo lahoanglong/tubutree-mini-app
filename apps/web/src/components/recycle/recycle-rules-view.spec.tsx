@@ -35,7 +35,29 @@ describe('/doi-rac/quy-dinh (§14.2)', () => {
     const body = byText(c, 'div', 'Điểm Xanh là ưu đãi cho khách.')!;
     expect(body.className).toContain('whitespace-pre-line');
     expect(c.querySelectorAll('h1')).toHaveLength(1);
+    expect(state.get).not.toHaveBeenCalledWith('/waste/rules');
+  });
+
+  const POINTS = [
+    { id: 'p1', name: 'Kho thử', addressLine: '1 Đường Mẫu', communeName: 'Phường A', provinceName: 'TP.HCM' },
+    { id: 'p2', name: 'Điểm thử', addressLine: '2 Đường Mẫu', communeName: 'Phường B', provinceName: 'TP.HCM' },
+  ];
+
+  it('nêu địa chỉ từng điểm nhận lấy từ /waste/points', async () => {
+    state.get.mockImplementation(async (path: string) => (path === '/waste/points' ? POINTS : { text: 'Thể lệ.' }));
+    const c = await mount('Thể lệ.');
+    const box = c.querySelector('[data-testid="waste-point-addresses"]')!;
+    expect(box.textContent).toContain('Kho thử');
+    expect(box.textContent).toContain('1 Đường Mẫu, Phường A, TP.HCM');
+    expect(box.textContent).toContain('2 Đường Mẫu, Phường B, TP.HCM');
+  });
+
+  it('khách chưa đăng nhập hoặc không đọc được điểm nhận: không có khối địa chỉ', async () => {
+    state.phase = 'guest';
+    state.get.mockResolvedValue(POINTS);
+    const c = await mount('Thể lệ.');
     expect(state.get).not.toHaveBeenCalled();
+    expect(c.querySelector('[data-testid="waste-point-addresses"]')).toBeNull();
   });
 
   it('chưa có thể lệ (null) → dòng "Thể lệ đang được cập nhật"', async () => {

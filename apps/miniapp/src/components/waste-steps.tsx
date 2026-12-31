@@ -5,6 +5,7 @@ import { BottomSheet } from './ui/bottom-sheet';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Heading, Text } from './ui/text';
+import { WastePointAddresses } from './waste-point-addresses';
 import '../css/waste-steps.css';
 
 const STEP_ICON: Record<WasteStepKind, LucideIcon> = { pick: ListChecks, deliver: Package, points: Leaf };
@@ -94,6 +95,7 @@ export function WasteRulesSheet({ open, onClose, steps = [], methods = [], items
             </ul>
           </section>
         )}
+        {methods.length > 0 && <WastePointAddresses />}
         {items.length > 0 && (
           <section className="tubu-waste-rules-section" data-testid="waste-rules-items">
             <Heading variant="title-sm" as="h3">

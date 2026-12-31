@@ -8,6 +8,7 @@ import { ErrorState } from '../components/ui/empty-state';
 import { Skeleton } from '../components/ui/skeleton';
 import { PageHeader } from '../components/ui/page-header';
 import { Text } from '../components/ui/text';
+import { WastePointAddresses } from '../components/waste-point-addresses';
 
 export default function RecycleRulesPage() {
   const rulesQ = useQuery({ queryKey: [...WASTE_QUERY_KEYS.all, 'rules'], queryFn: getWasteRules });
@@ -15,7 +16,7 @@ export default function RecycleRulesPage() {
   return (
     <Page style={{ background: 'var(--color-bg-canvas)' }}>
       <PageHeader title="Thể lệ Đổi rác lấy quà" />
-      <div style={{ padding: 16 }}>
+      <div className="tubu-waste-rules" style={{ padding: 16 }}>
         {rulesQ.isPending ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <Skeleton height={16} />
@@ -34,6 +35,7 @@ export default function RecycleRulesPage() {
             ))}
           </Text>
         )}
+        {rulesQ.isSuccess && <WastePointAddresses />}
       </div>
     </Page>
   );
