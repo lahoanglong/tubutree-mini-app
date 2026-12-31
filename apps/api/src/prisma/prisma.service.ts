@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { buildDatasourceUrl } from './db-session-options';
+import { hideDeletedOrders } from './soft-delete';
 
 /**
  * maxWait là hạn chờ lấy kết nối từ pool cho `$transaction`; mặc định của Prisma (2 giây) quá ngắn khi nhiều tab admin hay
@@ -25,6 +26,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       // Chỉ để đo tải trên máy dev (scripts/loadtest): bật bằng PRISMA_QUERY_LOG=1, mặc định tắt nên PROD không đổi.
       ...(process.env.PRISMA_QUERY_LOG === '1' ? { log: [{ emit: 'event' as const, level: 'query' as const }] } : {}),
     });
+    this.$use(hideDeletedOrders);
     if (process.env.PRISMA_QUERY_LOG === '1') {
       (this as unknown as { $on: (e: 'query', cb: (q: { query: string; duration: number }) => void) => void }).$on('query', (q) => {
         console.log(`prisma:query ${q.duration}ms ${q.query.replace(/\s+/g, ' ').slice(0, 160)}`);

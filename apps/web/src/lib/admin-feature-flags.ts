@@ -1071,6 +1071,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ô chọn và nút trả lời hàng loạt biến mất; trả lời từng đánh giá vẫn dùng được. Câu đã đăng vẫn giữ nguyên.',
   },
   {
+    key: 'orders.admin_delete_enabled',
+    group: 'ops',
+    label: 'Xoá đơn đã huỷ trong tab Đơn hàng',
+    description: 'Quản trị viên xoá đơn đã huỷ, chưa thu tiền, chưa giao khỏi mọi danh sách và trên Pancake. Khôi phục được trong 30 ngày ở mục Đã xoá. Nhân viên không có nút này.',
+    fallback: false,
+    onWarning: 'Tab Đơn hàng của quản trị viên có nút Xoá. Bấm xác nhận là đơn bị xoá cả trên Pancake; khôi phục ở Tubu không đưa đơn trở lại Pancake.',
+    offWarning: 'Nút Xoá và mục Đã xoá biến mất. Đơn đã xoá vẫn ẩn.',
+  },
+  {
     key: 'admin.orders_flash_filter_enabled',
     group: 'events',
     label: 'Bộ lọc "Chỉ đơn Giờ vàng" ở tab Đơn hàng',

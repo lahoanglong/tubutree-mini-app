@@ -1430,6 +1430,13 @@ model Order {
   /// Huỷ đơn bên Pancake khi đơn huỷ ở Tubu: PENDING | CANCELLED | NOT_FOUND | TOO_LATE (Pancake đã gửi hàng) |
   /// FAILED (hết lượt thử). Null = không cần (chưa từng lên Pancake, Pancake tự huỷ) hoặc đơn cũ.
   pancakeCancelStatus     String?
+  /// Xoá mềm (chỉ đơn đã huỷ, chưa thu tiền). Đơn đã xoá bị ẩn mặc định khỏi findMany/findFirst/count (prisma/soft-delete.ts);
+  /// SQL thô phải tự lọc. Trigger orders_undelete_on_activity bỏ dấu khi đơn có biến động tiền/trạng thái.
+  deletedAt               DateTime?
+  deletedById             String?
+  /// PENDING | DELETED | FAILED. Null = đơn chưa từng lên Pancake hoặc chưa xoá.
+  pancakeDeleteStatus     String?
+  pancakeDeleteError      String?
   /// Nội dung Cẩm nang khách chạm gần nhất (trong 7 ngày) trước khi đặt: bài viết hoặc video. Đóng dấu lúc tạo đơn, kể cả đơn khách vãng lai; không bao giờ đổi.
   contentSourceType       ContentType?
   contentSourceId         String?

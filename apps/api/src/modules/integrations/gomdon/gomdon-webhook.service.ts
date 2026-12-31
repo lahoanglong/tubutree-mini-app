@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import type { Queue } from 'bullmq';
 import { createHash } from 'node:crypto';
 import type { Order, Prisma } from '@prisma/client';
@@ -286,7 +287,7 @@ export class GomdonWebhookService {
       const or: Prisma.OrderWhereInput[] = [];
       if (p.gomdonOrderId) or.push({ gomdonOrderId: p.gomdonOrderId });
       if (p.partnerCode) or.push({ gomdonPartnerCode: p.partnerCode });
-      const order = await this.prisma.order.findFirst({ where: { hasRecyclingPickup: true, OR: or } });
+      const order = await this.prisma.order.findFirst({ where: { hasRecyclingPickup: true, OR: or, ...INCLUDE_DELETED } });
       if (order) return { order, backfill: false };
     }
     // Tự lành: lần tạo vận đơn bị timeout/mất response nhưng Gomdon ĐÃ tạo → đơn chưa có mã. Khớp theo
@@ -297,7 +298,7 @@ export class GomdonWebhookService {
     if (p.orderCode && (p.gomdonOrderId || p.partnerCode) && p.status !== 2) {
       const { code, attempt } = parseGomdonCustomerId(p.orderCode);
       const order = await this.prisma.order.findFirst({
-        where: { code, gomdonAttempt: attempt, hasRecyclingPickup: true, gomdonOrderId: null, gomdonPartnerCode: null },
+        where: { code, gomdonAttempt: attempt, hasRecyclingPickup: true, gomdonOrderId: null, gomdonPartnerCode: null, ...INCLUDE_DELETED },
       });
       if (order) return { order, backfill: true };
     }

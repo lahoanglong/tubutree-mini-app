@@ -194,7 +194,7 @@ export class DailyDigestService {
             FROM return_requests r
            WHERE r."orderId" = o.id AND r.status = 'APPROVED'
         ) pr ON true
-       WHERE o."createdAt" >= ${ts(start)}::timestamp AND o."createdAt" < ${ts(end)}::timestamp`);
+       WHERE o."createdAt" >= ${ts(start)}::timestamp AND o."createdAt" < ${ts(end)}::timestamp AND o."deletedAt" IS NULL`);
     const gross = Number(r?.gross ?? 0);
     return {
       placed: r?.placed ?? 0,

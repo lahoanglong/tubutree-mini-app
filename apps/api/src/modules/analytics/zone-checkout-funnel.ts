@@ -215,6 +215,7 @@ export async function countZoneCheckoutFunnel(
          AND o."occurredAt" < ${ts(until)}::timestamp + make_interval(hours => ${SESSION_LOOKAHEAD_HOURS}::int, mins => ${ORDER_MATCH_GRACE_MINUTES}::int)
          AND o."occurredAt" >= s.started_at
          AND o."occurredAt" <= s.ended_at + make_interval(mins => ${ORDER_MATCH_GRACE_MINUTES}::int)
+        JOIN "orders" od ON od."id" = o.props->>'orderId' AND od."deletedAt" IS NULL
         JOIN "order_items" oi ON oi."orderId" = o.props->>'orderId' AND NOT oi."isGift"
         LEFT JOIN zv ON zv.vid = oi."variationId"
        WHERE s.poc

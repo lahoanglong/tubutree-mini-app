@@ -3179,7 +3179,7 @@ describe('AffiliateService.listCommissions / listMyPayouts: phân trang con tr�
   it('listCommissions không tham số: 100 dòng mới nhất như cũ, sắp theo (createdAt, id)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await new AffiliateService({ commission: { findMany } } as unknown as PrismaService, config, pricing, pancakeOrder, coins, analytics).listCommissions('u1');
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { affiliateUserId: 'u1' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 }));
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { affiliateUserId: 'u1', order: { deletedAt: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 }));
     expect(findMany.mock.calls[0][0]).not.toHaveProperty('cursor');
   });
 

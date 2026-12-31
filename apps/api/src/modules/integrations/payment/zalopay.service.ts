@@ -8,6 +8,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { safeErrorText } from '../../../common/prisma-log-safe';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
@@ -244,7 +245,7 @@ export class ZalopayService {
     const order =
       attempt?.order ??
       (await this.prisma.order.findFirst({
-        where: { paymentTxnId: appTransId },
+        where: { paymentTxnId: appTransId, ...INCLUDE_DELETED },
       }));
     if (!order) {
       this.logger.error(`ZaloPay (${source}) báo đã thanh toán ${appTransId} nhưng không khớp đơn nào — cần đối soát tay.`);

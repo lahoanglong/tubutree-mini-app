@@ -1,11 +1,13 @@
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { createHash } from 'node:crypto';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { BadRequestException, ConflictException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import type { Order, OrderItem, PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PancakeClient } from './pancake.client';
+import { pancakePaidAmount } from './pancake-payment.util';
 import type { PancakeCreateOrderResponse, PancakeOrderDTO, PancakeOrderTagRef, PancakeUpdateOrderBody } from './pancake.types';
 import { QUEUE_PANCAKE_PUSH } from '../../../jobs/queues';
 import { SystemConfigService } from '../../system-config/system-config.service';
@@ -42,6 +44,7 @@ import {
   pancakeOrderIdOf,
 } from './pancake-outbound';
 import { CRON_TZ } from '../../../common/cron-tz';
+import { PANCAKE_DELETE } from '../../orders/order-delete';
 import {
   enqueuePancakeCancel,
   enqueuePancakeCodSwitch,
@@ -877,7 +880,7 @@ export class PancakeOrderService {
   async retryManyByAdmin(adminId: string, ids: readonly string[]): Promise<BulkRetryResult> {
     const results: BulkRetryResult['results'] = [];
     // Cùng một đơn gửi lên hai lần (id và mã đơn) chỉ xét một lần, để câu tổng không đếm "2/2".
-    const known = await this.prisma.order.findMany({ where: { OR: [{ id: { in: [...ids] } }, { code: { in: [...ids] } }] }, select: { id: true, code: true } });
+    const known = await this.prisma.order.findMany({ where: { OR: [{ id: { in: [...ids] } }, { code: { in: [...ids] } }], ...INCLUDE_DELETED }, select: { id: true, code: true } });
     const resolve = (ref: string) => known.find((o) => o.id === ref || o.code === ref)?.id ?? ref;
     const seen = new Set<string>();
     const startedAt = Date.now();
@@ -1273,6 +1276,7 @@ export class PancakeOrderService {
   async cancelOnPancake(orderId: string, final = false): Promise<void> {
     const order = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
     if (order.status !== 'CANCELLED') return;
+    if (order.deletedAt) return; // đã có lệnh xoá trên Pancake; gửi "huỷ" sau đó sẽ kéo đơn xoá về trạng thái huỷ
     if (isMerchantFulfilledOrder(order)) return; // D4: chưa từng lên Pancake, không gọi Pancake
     const settled: string[] = [PANCAKE_CANCEL.CANCELLED, PANCAKE_CANCEL.NOT_FOUND, PANCAKE_CANCEL.TOO_LATE];
     if (order.pancakeCancelStatus && settled.includes(order.pancakeCancelStatus)) return;
@@ -1336,6 +1340,46 @@ export class PancakeOrderService {
           this.logger,
         );
       }
+      throw err;
+    }
+  }
+
+  /**
+   * Xoá đơn trên Pancake cho đơn đã xoá ở Tubu (job 'delete'). Tài liệu Open API không có lệnh DELETE; chỉ liệt kê trạng thái
+   * 7 (đã xoá) là giá trị ghi được của PUT — CHƯA thử với Pancake thật, nên đọc lại đơn sau PUT rồi mới ghi "đã xoá".
+   * Đọc trước khi ghi: đơn đã xoá thì không gửi lần hai, đơn Pancake đã giao vận chuyển thì không xoá.
+   */
+  async deleteOnPancake(orderId: string, final = false): Promise<void> {
+    const order = await this.prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    if (!order.deletedAt || order.pancakeDeleteStatus === PANCAKE_DELETE.DELETED) return; // đã khôi phục, hay đã xoá xong
+    const mark = (pancakeDeleteStatus: string, pancakeDeleteError: string | null) =>
+      this.prisma.order.updateMany({ where: { id: orderId, deletedAt: { not: null } }, data: { pancakeDeleteStatus, pancakeDeleteError } });
+    if (!this.client.isConfigured()) {
+      await mark(PANCAKE_DELETE.FAILED, 'Chưa cấu hình Pancake.');
+      return;
+    }
+    try {
+      const pancakeId = order.pancakeOrderId ?? pancakeOrderIdOf(await this.findOnPancake(order, true));
+      const before = pancakeId ? await this.client.getOrder(pancakeId) : null;
+      if (pancakeId && before && Number(before.status) !== PANCAKE_ORDER_STATUS.DELETED) {
+        if (isPancakeHandedOver(before.status)) {
+          await mark(PANCAKE_DELETE.FAILED, 'Pancake báo đơn đã giao vận chuyển.');
+          return;
+        }
+        if (pancakePaidAmount({ ...before }) > 0) {
+          await mark(PANCAKE_DELETE.FAILED, 'Đơn trên Pancake đã ghi nhận tiền khách trả.');
+          return;
+        }
+        await this.client.updateOrder(pancakeId, { status: PANCAKE_ORDER_STATUS.DELETED });
+        const after = await this.client.getOrder(pancakeId);
+        if (after && Number(after.status) !== PANCAKE_ORDER_STATUS.DELETED) {
+          await mark(PANCAKE_DELETE.FAILED, `Pancake không nhận lệnh xoá (đơn còn trạng thái ${String(after.status)}).`);
+          return;
+        }
+      }
+      await mark(PANCAKE_DELETE.DELETED, null);
+    } catch (err) {
+      await mark(final ? PANCAKE_DELETE.FAILED : PANCAKE_DELETE.PENDING, pancakeErrorText(err));
       throw err;
     }
   }

@@ -363,8 +363,10 @@ describe('evaluateDb', () => {
       };
       // Đã chạy trên PROD từ trước khi bộ quét xét notification_logs; INSERT ... SELECT chỉ thêm dòng nên không cần cửa sổ deploy riêng.
       const preDatedNotificationLogs = ['20261012160000_pd3_xu_converted_notice'];
+      // UPDATE "orders" nằm trong thân trigger, không chạy lúc migrate; migrate chỉ thêm cột rỗng và tạo trigger.
+      const triggerBodyOnly = ['20261231100000_order_soft_delete'];
       const scanned = readdirSync(dir)
-        .filter((n) => /^\d/.test(n) && n > inProd && !preDatedNotificationLogs.includes(n))
+        .filter((n) => /^\d/.test(n) && n > inProd && !preDatedNotificationLogs.includes(n) && !triggerBodyOnly.includes(n))
         .map((n) => ({ n, ...scan(n) }));
       const listed = new Map(HEAVY_MIGRATIONS.map((h) => [h.name, h.ordersLock]));
 

@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { startOfVnMonth, vnDateKey } from '../../common/vn-time';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { PancakeClient } from '../integrations/pancake/pancake.client';
@@ -79,7 +80,7 @@ export async function selectMissingChatOrders(
   const ids = orders.map(idOf);
   const [stored, linked] = await Promise.all([
     prisma.externalOrder.findMany({ where: { pancakeOrderId: { in: ids } }, select: { pancakeOrderId: true } }),
-    prisma.order.findMany({ where: { pancakeOrderId: { in: ids } }, select: { pancakeOrderId: true } }),
+    prisma.order.findMany({ where: { pancakeOrderId: { in: ids }, ...INCLUDE_DELETED }, select: { pancakeOrderId: true } }),
   ]);
   const have = new Set(stored.map((r) => r.pancakeOrderId));
   const app = new Set(linked.map((r) => r.pancakeOrderId));
@@ -227,7 +228,7 @@ export async function storeMissingChatOrders(
     const pancakeOrderId = idOf(o);
     try {
       await prisma.$transaction(async (tx) => {
-        if (await tx.order.findFirst({ where: { pancakeOrderId }, select: { id: true } })) throw new AlreadyStored();
+        if (await tx.order.findFirst({ where: { pancakeOrderId, ...INCLUDE_DELETED }, select: { id: true } })) throw new AlreadyStored();
         const createOnly = {
           externalOrder: {
             createMany: async (args: Prisma.ExternalOrderCreateManyArgs) => {

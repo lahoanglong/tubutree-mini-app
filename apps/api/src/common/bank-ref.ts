@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../prisma/soft-delete';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -40,11 +41,11 @@ export async function findOrderUsingBankRef(db: Db, bankRef: string, exceptOrder
   const lateIds = lateRefunds.filter((r) => noteHasBankRef(r.adminNote, ref)).map((r) => r.orderId);
   // `late`: mã chỉ nằm ở khoản hoàn tiền về muộn của đơn đã đóng, đơn đó chưa từng được xác nhận thanh toán bằng mã này; ưu tiên báo đơn đã xác nhận.
   if (historyIds.length) {
-    const confirmed = await db.order.findFirst({ where: { id: { in: historyIds } }, select: { code: true } });
+    const confirmed = await db.order.findFirst({ where: { id: { in: historyIds }, ...INCLUDE_DELETED }, select: { code: true } });
     if (confirmed) return { code: confirmed.code, late: false };
   }
   if (!lateIds.length) return null;
-  const closed = await db.order.findFirst({ where: { id: { in: lateIds } }, select: { code: true } });
+  const closed = await db.order.findFirst({ where: { id: { in: lateIds }, ...INCLUDE_DELETED }, select: { code: true } });
   return closed ? { code: closed.code, late: true } : null;
 }
 

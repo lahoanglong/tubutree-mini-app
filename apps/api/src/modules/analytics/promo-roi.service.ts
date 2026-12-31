@@ -169,7 +169,7 @@ export function queryGiftDays(db: Db, eventId: string, span: PromoRoiSpan, thr: 
       JOIN "variations" v ON v."id" = c."variationId"
      WHERE c."eventId" = ${eventId}
        AND o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp
-       AND o."type" = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL}
+       AND o."type" = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL} AND o."deletedAt" IS NULL
        AND (
          (c."status" = 'REDEEMED' AND o."status" IN ('CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED', 'RETURNED'))
          OR c."status" = 'CANCELLED'

@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import { Prisma } from '@prisma/client';
 import { exposedStock, overStockTarget, parcelOfShippingAddress, type OrderStatus, type ParcelDelivery } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { decodeKeysetCursor, encodeKeysetCursor, KEYSET_ORDER, keysetAfter } from '../../common/keyset-cursor';
 import { paginated, skipTake } from '../../common/pagination';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -350,7 +351,7 @@ export class OrdersService {
       where: { code },
       include: { items: true },
     });
-    if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
+    if (!order || order.userId !== userId || order.deletedAt) throw new NotFoundException('Không tìm thấy đơn hàng.');
     return order;
   }
 
@@ -449,9 +450,9 @@ export class OrdersService {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { code },
-        select: { id: true, userId: true, status: true, type: true, platform: true, placedForCustomer: true, orderZaloConsent: true, shippingAddress: true, guestPhone: true },
+        select: { id: true, userId: true, status: true, type: true, platform: true, placedForCustomer: true, orderZaloConsent: true, shippingAddress: true, guestPhone: true, deletedAt: true },
       });
-      if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
+      if (!order || order.userId !== userId || order.deletedAt) throw new NotFoundException('Không tìm thấy đơn hàng.');
       const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true } });
       const block = lateConsentBlock({ order, gate, user });
       if (block === 'already') return { orderZaloConsent: true as const };
@@ -517,7 +518,7 @@ export class OrdersService {
     const parcel = parcelOfShippingAddress(order.shippingAddress);
     if (!order.checkoutGroup) return { fulfilment, parcel, siblings: [], groupCouponCode: null };
     const rows = await this.prisma.order.findMany({
-      where: { checkoutGroup: order.checkoutGroup, userId: order.userId, code: { not: order.code } },
+      where: { checkoutGroup: order.checkoutGroup, userId: order.userId, code: { not: order.code }, ...INCLUDE_DELETED },
       select: {
         code: true,
         status: true,
@@ -525,6 +526,7 @@ export class OrdersService {
         fulfiller: true,
         fulfillerStorefront: { select: { title: true } },
         couponCode: true,
+        deletedAt: true,
         shippingAddress: true,
       },
       orderBy: [{ fulfiller: 'asc' }, { code: 'asc' }],
@@ -533,7 +535,7 @@ export class OrdersService {
       fulfilment,
       parcel,
       groupCouponCode: order.couponCode ? null : (rows.find((r) => r.couponCode)?.couponCode ?? null),
-      siblings: rows.map((r) => ({
+      siblings: rows.filter((r) => !r.deletedAt).map((r) => ({
         code: r.code,
         status: r.status,
         total: r.total,

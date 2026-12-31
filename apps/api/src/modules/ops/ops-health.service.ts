@@ -645,9 +645,9 @@ export class OpsHealthService {
         take: STUCK_LIST,
         select: { id: true, gomdonStatus: true, orderCode: true, status: true, attempts: true, error: true, receivedAt: true },
       }),
-      this.prisma.gomdonAlert.count({ where: { resolvedAt: null } }),
+      this.prisma.gomdonAlert.count({ where: { resolvedAt: null, order: { deletedAt: null } } }),
       this.prisma.gomdonAlert.findMany({
-        where: { resolvedAt: null },
+        where: { resolvedAt: null, order: { deletedAt: null } },
         orderBy: { createdAt: 'asc' },
         take: STUCK_LIST,
         select: { id: true, message: true, createdAt: true, order: { select: { code: true } } },

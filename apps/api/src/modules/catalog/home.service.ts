@@ -180,10 +180,10 @@ export class HomeService {
    */
   private async userFacts(userId: string): Promise<UserFacts> {
     const rows = await this.prisma.$queryRaw<{ kind: string; key: string; n: number }[]>(Prisma.sql`
-      SELECT 'order' AS kind, o.status::text AS key, COUNT(*)::int AS n FROM orders o WHERE o."userId" = ${userId} GROUP BY o.status
+      SELECT 'order' AS kind, o.status::text AS key, COUNT(*)::int AS n FROM orders o WHERE o."userId" = ${userId} AND o."deletedAt" IS NULL GROUP BY o.status
       UNION ALL
       SELECT 'giftonly', o.status::text, COUNT(*)::int FROM orders o
-       WHERE o."userId" = ${userId} AND o.subtotal = 0 AND EXISTS (SELECT 1 FROM order_items i WHERE i."orderId" = o.id AND i."isGift")
+       WHERE o."userId" = ${userId} AND o."deletedAt" IS NULL AND o.subtotal = 0 AND EXISTS (SELECT 1 FROM order_items i WHERE i."orderId" = o.id AND i."isGift")
        GROUP BY o.status
       UNION ALL
       SELECT 'waste', 'open', COUNT(*)::int FROM waste_requests w WHERE w."userId" = ${userId} AND w.status::text IN (${Prisma.join([...WASTE_OPEN_STATUSES])})`);

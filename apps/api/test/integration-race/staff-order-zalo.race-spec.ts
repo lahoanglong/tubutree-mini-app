@@ -335,6 +335,7 @@ describe('Báo đơn mới qua Zalo cho người phụ trách (real Postgres)', 
       await lateOrder({ shippingAddress: { food: { date: '1970-12-31' } } });
       await lateOrder({ status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER' });
       await lateOrder({ fulfiller: 'MERCHANT', merchantAcceptedAt: ago(29) });
+      await lateOrder({ deletedAt: ago(1) });
       await sweep(NOW);
       expect(mine()).toEqual([]);
     });

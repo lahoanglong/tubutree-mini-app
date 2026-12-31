@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { formatPoints } from '../../common/format-points';
@@ -320,7 +321,7 @@ export class AccountDeletionService {
     const [orders, payouts, returns, refunds, subs, commissions, cashbackTxns, dealerCredit, wasteOpen, wasteFlags, deliveredInWindow] = await Promise.all([
       db.order.groupBy({
         by: ['userId'],
-        where: { userId: { in: ids }, status: { in: [...OPEN_ORDER_STATUSES] } },
+        where: { userId: { in: ids }, status: { in: [...OPEN_ORDER_STATUSES] }, ...INCLUDE_DELETED },
         _count: { _all: true },
       }),
       db.payout.groupBy({
@@ -374,6 +375,7 @@ export class AccountDeletionService {
           userId: { in: ids },
           status: 'DELIVERED',
           OR: [{ deliveredAt: { gt: windowCutoff } }, { deliveredAt: null, updatedAt: { gt: windowCutoff } }],
+          ...INCLUDE_DELETED,
         },
         select: { userId: true, deliveredAt: true, updatedAt: true },
       }),

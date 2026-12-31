@@ -1607,7 +1607,7 @@ export class CatalogService {
       known.hasOrders === false
         ? []
         : await this.prisma.orderItem.findMany({
-            where: { order: { userId } },
+            where: { order: { userId, deletedAt: null } },
             orderBy: { order: { createdAt: 'desc' } },
             take: RECENT_ITEMS,
             select: { variationId: true },

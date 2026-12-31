@@ -2119,7 +2119,7 @@ describe('ORDER_LIST_SELECT', () => {
     // Số tin MSS đã nhắc chuyển khoản và lúc nhắc gần nhất là số liệu vận hành của admin, danh sách đơn của khách không đọc.
     // Mã link CTV của đơn chỉ phần ghi số đơn/doanh số theo link (affiliate-link-stats) đọc: không trả cho khách mã link của CTV.
     // Nguồn chạm đầu (firstTouch*) là số liệu kênh bán của admin.
-    const notListed = new Set(['shippingHistory', 'invoiceRequest', 'mssEventSeq', 'orderZaloConsent', 'orderZaloConsentAt', 'orderZaloConsentSource', 'notifyRecipientZalo', 'guestPhone', 'guestTokenHash', 'guestIpHash', 'placedIpHash', 'flashLimitKeys', 'paymentRemindersSent', 'paymentLastRemindedAt', 'affiliateLinkCode', 'contentSourceType', 'contentSourceId', 'firstTouchSource', 'firstTouchCampaign', 'firstTouchAt']);
+    const notListed = new Set(['shippingHistory', 'invoiceRequest', 'mssEventSeq', 'orderZaloConsent', 'orderZaloConsentAt', 'orderZaloConsentSource', 'notifyRecipientZalo', 'guestPhone', 'guestTokenHash', 'guestIpHash', 'placedIpHash', 'flashLimitKeys', 'paymentRemindersSent', 'paymentLastRemindedAt', 'affiliateLinkCode', 'contentSourceType', 'contentSourceId', 'firstTouchSource', 'firstTouchCampaign', 'firstTouchAt', 'deletedAt', 'deletedById', 'pancakeDeleteStatus', 'pancakeDeleteError']);
     const expected = Object.keys(Prisma.OrderScalarFieldEnum).filter((k) => !notListed.has(k));
     expect(Object.keys(ORDER_LIST_SELECT).sort()).toEqual([...expected, 'items'].sort());
   });

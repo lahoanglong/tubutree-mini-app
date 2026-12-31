@@ -95,7 +95,7 @@ export async function countFunnelBySellerLink(
     purchases AS (
       SELECT p.props->>'sellerLink' AS link, COALESCE(o."checkoutGroup", o.id) AS purchase, bool_or(${REVENUE_ORDER_SQL}) AS paid
         FROM "analytics_events" p
-        JOIN "orders" o ON o.id = p.props->>'orderId'
+        JOIN "orders" o ON o.id = p.props->>'orderId' AND o."deletedAt" IS NULL
         JOIN "users" u ON u.id = o."userId"
        WHERE p."eventName" = 'order_placed'
          AND p."occurredAt" >= ${from}::timestamp

@@ -575,6 +575,7 @@ export class EventWheelAdminService {
         JOIN "seasonal_event_gift_claims" c ON c."id" = cl."props"->>'claimId' AND c."eventId" = ${event.id}
         LEFT JOIN "analytics_events" o ON o."eventName" = 'event_wheel_order' AND o."occurredAt" >= ${event.startsAt}
           AND o."props"->>'claimId' = cl."props"->>'claimId'
+          AND NOT EXISTS (SELECT 1 FROM "orders" d WHERE d."id" = o."props"->>'orderId' AND d."deletedAt" IS NOT NULL)
         WHERE cl."eventName" = 'event_wheel_claim' AND cl."occurredAt" >= ${event.startsAt}
         GROUP BY 1, 2`,
     ]);

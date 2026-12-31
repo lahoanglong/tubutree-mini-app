@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
@@ -74,7 +75,7 @@ export class DataExportService {
           select: { id: true, recipient: true, phone: true, province: true, district: true, ward: true, street: true, isDefault: true },
         });
         const orders = await tx.order.findMany({
-          where: { userId },
+          where: { userId, ...INCLUDE_DELETED },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: cap.orders + 1,
           select: {

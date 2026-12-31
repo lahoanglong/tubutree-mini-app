@@ -19,7 +19,7 @@ export async function findOverdueCancelledIds(
   const lt = range?.lt instanceof Date ? range.lt.toISOString() : null;
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT o.id FROM orders o
-    WHERE o.status = 'CANCELLED' AND o."paymentMethod" = 'BANK_TRANSFER' AND o.type = 'RETAIL'
+    WHERE o.status = 'CANCELLED' AND o."paymentMethod" = 'BANK_TRANSFER' AND o.type = 'RETAIL' AND o."deletedAt" IS NULL
       ${gte ? Prisma.sql`AND o."createdAt" >= (${gte}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
       ${lt ? Prisma.sql`AND o."createdAt" < (${lt}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty}
       AND EXISTS (

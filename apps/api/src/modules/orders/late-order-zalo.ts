@@ -112,6 +112,7 @@ export async function findLateOrders(prisma: Pick<PrismaService, '$queryRaw'>, r
          LIMIT 1
       ) n ON true
      WHERE o.status IN ('CONFIRMED', 'PACKED')
+       AND o."deletedAt" IS NULL
        ${orderId ? Prisma.sql`AND o.id = ${orderId}` : Prisma.empty}
        AND (o."createdAt" <= ${cutoff}::timestamp OR o.fulfiller = 'MERCHANT' OR position(${ATTENTION_TOTAL_MISMATCH} IN o."pancakeAttention") > 0)
        AND NOT (o.fulfiller = 'MERCHANT' AND o."paymentMethod" = 'BANK_TRANSFER' AND o."paymentHoldUntil" IS NOT NULL AND o."paidAt" IS NULL)

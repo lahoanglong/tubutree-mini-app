@@ -66,7 +66,7 @@ export class AdminReportsService {
           FROM return_requests r
           WHERE r."orderId" = o.id AND r.status = 'APPROVED'
         ) pr ON true
-        WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}
+        WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end} AND o."deletedAt" IS NULL
         GROUP BY 1, 2, 3`),
       this.prisma
         .$queryRaw<{ n: number }[]>(
@@ -161,6 +161,10 @@ export class AdminReportsService {
         SELECT "eventName", COUNT(DISTINCT COALESCE("userId", "anonymousId"))::int AS actors, COUNT(*)::int AS events
         FROM analytics_events
         WHERE "eventName" IN (${events}) AND "occurredAt" >= ${range.start} AND "occurredAt" < ${range.end}
+          AND NOT EXISTS (
+            SELECT 1 FROM orders d
+            WHERE "eventName" = 'order_placed' AND d.id = analytics_events.props->>'orderId' AND d."deletedAt" IS NOT NULL
+          )
         GROUP BY "eventName"`),
       this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
         SELECT COUNT(*)::int AS n FROM (
@@ -171,6 +175,7 @@ export class AdminReportsService {
         WHERE NOT EXISTS (
           SELECT 1 FROM analytics_events p
           WHERE p."eventName" = 'order_placed' AND p."occurredAt" >= ${range.start} AND p."occurredAt" < ${range.end}
+            AND NOT EXISTS (SELECT 1 FROM orders d WHERE d.id = p.props->>'orderId' AND d."deletedAt" IS NOT NULL)
             AND COALESCE(p."userId", p."anonymousId") = a.actor
         )`),
       this.prisma.$queryRaw<{ step: string | null; events: number }[]>(Prisma.sql`
@@ -222,7 +227,7 @@ export class AdminReportsService {
       LEFT JOIN order_items oi ON oi."orderId" = o.id
       LEFT JOIN variations v ON v.id = oi."variationId"
       WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}
-        AND o.type = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL}
+        AND o.type = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL} AND o."deletedAt" IS NULL
       GROUP BY o.id`);
     return { range: { from: range.from, to: range.to, days: range.days }, verticals: foldVerticalFunnel(rows) };
   }

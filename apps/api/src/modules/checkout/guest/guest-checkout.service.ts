@@ -441,8 +441,9 @@ export class GuestCheckoutService {
   }
 
   /** Chỉ dòng đơn, không kèm món: mã có thật hay không phải tốn cùng một truy vấn trước khi khoá hay SĐT được so, món tải sau khi khớp. */
-  private findGuestOrder(code: string) {
-    return this.prisma.order.findUnique({ where: { code } });
+  private async findGuestOrder(code: string) {
+    const order = await this.prisma.order.findUnique({ where: { code } });
+    return order?.deletedAt ? null : order;
   }
 
   /**

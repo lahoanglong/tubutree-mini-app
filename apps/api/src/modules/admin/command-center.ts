@@ -84,7 +84,7 @@ export async function loadCommandCenter(db: Db, config: Config, now: Date = new 
                    ELSE 'other'
                  END AS bucket
             FROM orders o
-           WHERE o."createdAt" >= ${dayStart} AND o."createdAt" < ${dayEnd}
+           WHERE o."createdAt" >= ${dayStart} AND o."createdAt" < ${dayEnd} AND o."deletedAt" IS NULL
         ) t
        GROUP BY t.bucket`,
     db.$queryRaw<{ n: number; out: number }[]>`

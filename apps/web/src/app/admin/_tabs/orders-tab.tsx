@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { OrderDeleteButton, useOrderDelete } from '@/components/admin/order-delete';
 import { rememberSearch } from '@/lib/admin-url-filters';
 import { formatVnd } from '@/lib/shop-client';
 import { variationLabel } from '@/lib/variation-label';
@@ -181,6 +182,12 @@ export function OrdersTab({
     if (narrow || !expandedId) return;
     detailRowRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [expandedId, narrow]);
+  const qc = useQueryClient();
+  // Xoá hay khôi phục đổi cả danh sách lẫn các ô đếm của tab khác: tải lại mọi truy vấn đang hiện.
+  const del = useOrderDelete(isAdmin, () => {
+    bulk.clear();
+    void qc.invalidateQueries();
+  });
   const badRange = !!fromQ && !!toQ && (fromQ.length > 10 ? fromQ : `${fromQ}T00:00`) > (toQ.length > 10 ? toQ : `${toQ}T23:59`);
   const bulkTargets: BulkStatusTarget[] = [...(isAdmin || canWarehouse ? (['PACKED'] as const) : []), ...(isAdmin || canCancel ? (['CANCELLED'] as const) : [])];
   const bulk = useOrderBulkSelection(JSON.stringify([page, status, search, recycling, invoice, pancake, fromQ, toQ, extra]));
@@ -579,6 +586,7 @@ export function OrdersTab({
         </p>
       )}
       {print.view}
+      {del.view}
       {paidNote && <PaidNote note={paidNote} onDismiss={() => setPaidNote(null)} />}
 
       {/* Orders Table */}
@@ -597,9 +605,9 @@ export function OrdersTab({
             <li className="py-8 text-center text-sm text-stone-500">{ordersEmptyText(search, filtered)}</li>
           ) : (
             q.data.data.map((o) => (
-              <li key={o.id || o.code} className="flex items-start">
+              <li key={o.id || o.code} className="flex flex-wrap items-start sm:flex-nowrap">
                 {bulkTargets.length > 0 && <OrderSelectBox order={{ id: o.id || o.code, code: o.code }} selection={bulk} />}
-                <button type="button" aria-haspopup="dialog" onClick={() => setExpandedId(o.id || o.code)} className="block min-h-[44px] w-full min-w-0 px-3 py-3 text-left">
+                <button type="button" aria-haspopup="dialog" onClick={() => setExpandedId(o.id || o.code)} className="block min-h-[44px] min-w-0 flex-1 px-3 py-3 text-left">
                   <span className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words font-semibold text-forest-700">{o.code}</span>
                     <span className="shrink-0 font-semibold text-forest-700">{formatVnd(o.total)}</span>
@@ -627,6 +635,11 @@ export function OrdersTab({
                   <OrderRecipientLine order={o} />
                   <OrderNoteLine order={o} />
                 </button>
+                {o.deleteBlock !== undefined && (
+                  <span className="flex w-full justify-end px-3 pb-2 sm:w-auto sm:shrink-0 sm:pt-2">
+                    <OrderDeleteButton order={{ id: o.id || o.code, code: o.code, deleteBlock: o.deleteBlock, recentTransfer: o.recentTransfer }} onDelete={(list) => void del.ask(list)} busy={del.busy} />
+                  </span>
+                )}
               </li>
             ))
           )}
@@ -734,6 +747,11 @@ export function OrdersTab({
                             {isExpanded ? 'Đóng' : 'Xem & Sửa'}
                             {isExpanded ? <ChevronUp className="h-3 w-3" aria-hidden /> : <ChevronDown className="h-3 w-3" aria-hidden />}
                           </button>
+                          {o.deleteBlock !== undefined && (
+                            <div className="mt-1 flex justify-end">
+                              <OrderDeleteButton order={{ id: o.id || o.code, code: o.code, deleteBlock: o.deleteBlock, recentTransfer: o.recentTransfer }} onDelete={(list) => void del.ask(list)} busy={del.busy} />
+                            </div>
+                          )}
                         </td>
                       </tr>
 
@@ -857,7 +875,25 @@ export function OrdersTab({
         onPageChange={setPage}
         scrollTargetRef={narrow ? cardsTopRef : tableTopRef}
       />
-      {bulkTargets.length > 0 && <OrderBulkBar selection={bulk} targets={bulkTargets} pageOrders={(q.data?.data ?? []).map((o) => ({ id: o.id || o.code, code: o.code }))} />}
+      {bulkTargets.length > 0 && (
+        <OrderBulkBar
+          selection={bulk}
+          targets={bulkTargets}
+          pageOrders={(q.data?.data ?? []).map((o) => ({ id: o.id || o.code, code: o.code }))}
+          onDelete={
+            del.enabled
+              ? () => {
+                  const ready = (q.data?.data ?? []).filter((o) => o.deleteBlock === null && bulk.has(o.id || o.code));
+                  void del.ask(
+                    ready.map((o) => ({ id: o.id || o.code, code: o.code, recentTransfer: o.recentTransfer })),
+                    bulk.size - ready.length,
+                  );
+                }
+              : undefined
+          }
+          deletableCount={(q.data?.data ?? []).filter((o) => o.deleteBlock === null && bulk.has(o.id || o.code)).length}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { loadPromoRequireConfirmed } from '../../notifications/notification-categories';
 import { Cron } from '@nestjs/schedule';
@@ -274,7 +275,7 @@ export class MssCartEventSender {
     });
     if (!cart || cart.items.length === 0) return 'cart_changed';
     if (cartTouchedSince(cart.updatedAt, row.cartUpdatedAt, row.cartRemindedAt)) return 'cart_changed';
-    const ordered = await this.prisma.order.findFirst({ where: { userId: row.userId, createdAt: { gt: row.cartUpdatedAt } }, select: { id: true } });
+    const ordered = await this.prisma.order.findFirst({ where: { userId: row.userId, createdAt: { gt: row.cartUpdatedAt }, ...INCLUDE_DELETED }, select: { id: true } });
     if (ordered) return 'recovered';
     const user = await this.prisma.user.findUnique({
       where: { id: row.userId },

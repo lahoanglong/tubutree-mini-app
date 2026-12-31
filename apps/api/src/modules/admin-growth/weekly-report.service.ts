@@ -95,6 +95,7 @@ export class WeeklyReportService {
        WHERE h."toStatus" = 'CANCELLED' AND h."fromStatus" <> 'CANCELLED'
          AND h."createdAt" >= ${start.toISOString()}::timestamp AND h."createdAt" < ${end.toISOString()}::timestamp
          AND o.status = 'CANCELLED'
+         AND o."deletedAt" IS NULL
          AND ${NOT_INTERNAL_ACCOUNT_SQL}
          AND ${NOT_PILOT_CLEANED_SQL}
        GROUP BY 1

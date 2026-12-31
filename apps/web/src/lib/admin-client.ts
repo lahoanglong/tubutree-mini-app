@@ -254,6 +254,10 @@ export interface AdminOrder {
   cancellation?: AdminOrderCancellation | null;
   /** Số ngày đứng yên ở "đã xác nhận" hoặc "đã đóng gói"; null = chưa quá mốc `orders.stuck_days`. */
   stuckDays?: number | null;
+  /** Nút Xoá (chỉ ADMIN, cờ `orders.admin_delete_enabled`): vắng = không có nút, chuỗi = lý do không xoá được, null = xoá được. */
+  deleteBlock?: string | null;
+  /** Đơn chuyển khoản huỷ chưa đủ 7 ngày: hộp xác nhận xoá nhắc tiền có thể về trễ. */
+  recentTransfer?: boolean;
   /** Số tin MSS đã nhắc khách chuyển khoản (webhook payment_rescue, hợp đồng W4-02); null/vắng = MSS chưa báo. */
   paymentRemindersSent?: number | null;
   /** Lúc MSS nhắc chuyển khoản gần nhất (ISO); null/vắng = MSS chưa báo. */
