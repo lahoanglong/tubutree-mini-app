@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   openOAChat: vi.fn(),
   openExternal: vi.fn(),
   callPhone: vi.fn(),
-  openExternal: vi.fn(),
   fetchSupportContact: vi.fn(),
   copyText: vi.fn(),
   openSnackbar: vi.fn(),
