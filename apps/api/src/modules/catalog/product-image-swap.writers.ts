@@ -31,11 +31,12 @@ export function serviceWriters(prisma: PrismaService): SwapWriters {
       const draft = await pending();
       // Không có bản sửa: ảnh yêu cầu trùng ảnh đang bán.
       if (!draft) return;
+      const live = await prisma.product.findUniqueOrThrow({ where: { id: row.productId }, select: { name: true, description: true, shortDesc: true } });
+      // Lệch chữ nghĩa là đối tác vừa gửi bản của họ và ảnh bị gộp vào đó: giữ nguyên bản, để người xem và quyết.
+      if (draft.name !== live.name || draft.description !== live.description || draft.shortDesc !== live.shortDesc) {
+        throw new Error('đối tác vừa gửi bản sửa, ảnh mới nằm trong bản đó, chưa duyệt: xem bản sửa trước khi làm tiếp');
+      }
       try {
-        const live = await prisma.product.findUniqueOrThrow({ where: { id: row.productId }, select: { name: true, description: true, shortDesc: true } });
-        if (draft.name !== live.name || draft.description !== live.description || draft.shortDesc !== live.shortDesc) {
-          throw new Error('bản sửa vừa tạo lệch tên hoặc mô tả đang bán, không duyệt');
-        }
         await review.reviewMerchantProduct(adminId, row.productId, true, undefined, false, draft.updatedAt.toISOString());
       } catch (err) {
         // Gỡ đúng bản vừa tạo: để lại thì một lượt duyệt sau sẽ đưa ảnh này lên dù đã lùi.

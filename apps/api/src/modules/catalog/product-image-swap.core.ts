@@ -185,7 +185,7 @@ export function backupOf(rows: PlanRow[]): BackupEntry[] {
 async function writeSlug(db: PrismaClient, actorId: string, productId: string, from: string, to: string): Promise<void> {
   await db.$transaction([
     db.product.update({ where: { id: productId }, data: { slug: to } }),
-    db.adminAuditLog.create({ data: { actorId, action: 'PRODUCT_SLUG_RENAME', targetType: 'Product', targetIds: [productId], payload: { from, to } } }),
+    db.adminAuditLog.create({ data: { actorId, action: 'PRODUCT_SLUG_RENAME', targetType: 'PRODUCT', targetIds: [productId], payload: { from, to } } }),
   ]);
 }
 
@@ -199,7 +199,12 @@ export interface Outcome {
 /** Đường của đối tác không ghi nhật ký quản trị, nên mỗi món đã đụng tới có một dòng ở đây. */
 async function logSwap(db: PrismaClient, actorId: string, action: string, result: Outcome): Promise<void> {
   if (result.done.length === 0) return;
-  await db.adminAuditLog.create({ data: { actorId, action, targetType: 'Product', targetIds: [result.id], payload: { done: result.done, error: result.error } } });
+  try {
+    await db.adminAuditLog.create({ data: { actorId, action, targetType: 'PRODUCT', targetIds: [result.id], payload: { done: result.done, error: result.error } } });
+  } catch (err) {
+    // Món đã đổi rồi: ghi hụt nhật ký chỉ báo ở dòng của món, không dừng các món sau.
+    result.error = result.error ?? `đã đổi nhưng không ghi được nhật ký: ${safeErrorText(err)}`;
+  }
 }
 
 /** Chỉ gọi sau khi tệp lùi (`backupOf`) đã nằm trên đĩa. Một món lỗi không chặn các món sau. */
