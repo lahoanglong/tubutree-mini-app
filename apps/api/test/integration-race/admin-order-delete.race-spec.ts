@@ -67,7 +67,8 @@ describe('Admin xoá đơn đã huỷ (real Postgres)', () => {
     // Tra theo khoá duy nhất (idempotency, webhook) vẫn thấy.
     expect(await prisma.order.findUnique({ where: { code: dead.code } })).not.toBeNull();
     const grouped = await prisma.order.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } });
-    expect(grouped.find((g) => g.status === 'CANCELLED')).toBeUndefined();
+    // Còn đúng đơn "đã huỷ nhưng đã thu tiền".
+    expect(grouped.find((g) => g.status === 'CANCELLED')?._count._all).toBe(1);
     expect(await prisma.adminAuditLog.count({ where: { action: 'ORDER_DELETE', targetIds: { has: dead.id } } })).toBe(1);
   });
 
