@@ -48,8 +48,12 @@ function ContactOptions() {
         </Button>
       ) : (
         <a href={tubuZaloUrl(zaloPhone)} target="_blank" rel="noopener noreferrer" className="zaui-btn zaui-btn-primary zaui-btn-full-width zaui-btn-prefix-icon tubu-btn min-h-11 rounded-control font-semibold">
-          <MessageSquare className="h-5 w-5" aria-hidden="true" />
-          {fillCopy('support.oa')}
+          <div className="zaui-btn-container">
+            <span className="zaui-btn-icon">
+              <MessageSquare size={16} aria-hidden />
+            </span>
+            <span>{fillCopy('support.oa')}</span>
+          </div>
         </a>
       )}
       {hotline && (

@@ -32,6 +32,7 @@ function mockShop(api: MockApi, d: Detail, paused: boolean): void {
     freeshipThreshold: 199000,
     webGuestCartEnabled: true,
     webGuestCheckoutEnabled: true,
+    support: { hotline: '0984 606 774', email: null, zaloOaName: null },
     ...(paused ? { orderingPaused: true } : {}),
   });
   api.get('/flash-sales/active', []);
@@ -54,7 +55,7 @@ function mockShop(api: MockApi, d: Detail, paused: boolean): void {
     total: unit + 19000,
     items: [{ id: v.id, variationId: v.id, productName: d.name, variationName: v.name, slug: d.slug, thumbnail: d.thumbnail, unitPrice: unit, quantity: 1, total: unit }],
   });
-  api.allowUnmocked('GET /affiliate/me', 'GET /products/:slug/reviews/can-review', 'POST /coupons/preview', 'GET /coupons/available', 'POST /affiliate/touch', 'GET /me/wishlist/ids', 'GET /products', 'GET /dang-nhap');
+  api.allowUnmocked('GET /affiliate/me', 'GET /products/:slug/reviews/can-review', 'POST /coupons/preview', 'GET /coupons/available', 'POST /affiliate/touch', 'GET /me/wishlist/ids', 'GET /products', 'GET /dang-nhap', 'GET /checkout/shipping-estimate');
 }
 
 async function seedGuestCart(page: Page, d: Detail): Promise<void> {
