@@ -47,7 +47,7 @@ import { GOMDON_RECYCLING_TOGGLE_KEY } from '../integrations/gomdon/gomdon-confi
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { findOverdueCancelledIds, latestCancellations, orderGuestSource } from './admin-order-ops';
 import { pendingPaymentDeadlines, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
-import { ORDER_DELETE_FLAG, orderDeleteBlocks } from '../orders/order-delete';
+import { ORDER_DELETE_FLAG, orderDeleteBlocks, recentTransferCancels } from '../orders/order-delete';
 import { findStuckOrderIds, readStuckOrderDays, stuckDaysByOrder } from '../orders/stuck-orders';
 import { isPartnerPrepaid, partnerAutoCancelAt } from '../orders/partner-prepaid';
 import { paymentUnlinkedHoldOverWhere } from '../orders/pending-payment-hold';
@@ -1612,6 +1612,7 @@ export class AdminService {
       viewer.role === 'ADMIN' && (await this.config.get<boolean>(ORDER_DELETE_FLAG, false)) === true
         ? await orderDeleteBlocks(this.prisma, items.map((o) => o.id))
         : null;
+    const recentTransfers = deleteBlocks ? await recentTransferCancels(this.prisma, items.map((o) => o.id)) : null;
     // allowedTransitions/canConfirmPayment: web admin chỉ hiện nút API sẽ nhận (C-024) — cùng luật với
     // OrderStatusService.setStatus và confirmOrderPayment, không để UI tự đoán theo điều kiện cứng.
     const data = items.map(({ guestTokenHash: _token, guestIpHash: _ip, placedIpHash: _placedIp, user, ...o }) => {
@@ -1631,6 +1632,7 @@ export class AdminService {
         // Ghi chú nội bộ CSKH cho kho (bảng order_staff_notes): tên người lưu kèm theo, chữ của người mua vẫn ở `note`.
         staffNote: staffNotes.get(o.id) ?? null,
         ...(deleteBlocks ? { deleteBlock: deleteBlocks.get(o.id) ?? null } : {}),
+        ...(recentTransfers?.has(o.id) ? { recentTransfer: true } : {}),
         ...(o.type === 'DEALER' ? { dealerOnCredit } : {}),
         allowedTransitions: actorAllowedTransitions(viewer, o, allowedNextStatuses({ ...o, onCredit: dealerOnCredit === true })),
         canConfirmPayment: canAdminConfirmRetailPayment(o, codSwitched.has(o.id)),

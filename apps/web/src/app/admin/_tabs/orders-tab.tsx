@@ -637,7 +637,7 @@ export function OrdersTab({
                 </button>
                 {o.deleteBlock !== undefined && (
                   <span className="flex w-full justify-end px-3 pb-2 sm:w-auto sm:shrink-0 sm:pt-2">
-                    <OrderDeleteButton order={{ id: o.id || o.code, code: o.code, deleteBlock: o.deleteBlock }} onDelete={(list) => void del.ask(list)} busy={del.busy} />
+                    <OrderDeleteButton order={{ id: o.id || o.code, code: o.code, deleteBlock: o.deleteBlock, recentTransfer: o.recentTransfer }} onDelete={(list) => void del.ask(list)} busy={del.busy} />
                   </span>
                 )}
               </li>
@@ -749,7 +749,7 @@ export function OrdersTab({
                           </button>
                           {o.deleteBlock !== undefined && (
                             <div className="mt-1 flex justify-end">
-                              <OrderDeleteButton order={{ id: o.id || o.code, code: o.code, deleteBlock: o.deleteBlock }} onDelete={(list) => void del.ask(list)} busy={del.busy} />
+                              <OrderDeleteButton order={{ id: o.id || o.code, code: o.code, deleteBlock: o.deleteBlock, recentTransfer: o.recentTransfer }} onDelete={(list) => void del.ask(list)} busy={del.busy} />
                             </div>
                           )}
                         </td>
@@ -885,7 +885,7 @@ export function OrdersTab({
               ? () => {
                   const ready = (q.data?.data ?? []).filter((o) => o.deleteBlock === null && bulk.has(o.id || o.code));
                   void del.ask(
-                    ready.map((o) => ({ id: o.id || o.code, code: o.code })),
+                    ready.map((o) => ({ id: o.id || o.code, code: o.code, recentTransfer: o.recentTransfer })),
                     bulk.size - ready.length,
                   );
                 }

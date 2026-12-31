@@ -20,6 +20,7 @@ import { BTN_SMALL, Notice } from './ui';
 export interface OrderPick {
   id: string;
   code: string;
+  recentTransfer?: boolean;
 }
 
 /** `deleteBlock` vắng (cờ tắt, không phải ADMIN) thì không có nút; chuỗi = lý do không xoá được; null = xoá được. */
@@ -37,7 +38,7 @@ export function OrderDeleteButton({ order, onDelete, busy }: { order: Deletable;
         data-order-delete={order.code}
         disabled={reason !== null || busy}
         aria-label={`Xoá đơn ${order.code}`}
-        onClick={() => onDelete([{ id: order.id, code: order.code }])}
+        onClick={() => onDelete([{ id: order.id, code: order.code, recentTransfer: order.recentTransfer }])}
         className={`${BTN_SMALL} min-h-[44px] min-w-[44px] text-danger-fg disabled:text-stone-400`}
       >
         Xoá
@@ -84,6 +85,7 @@ export function useOrderDelete(active: boolean, onChanged: () => void) {
       message: [
         list.map((o) => o.code).join(', '),
         'Xoá cả trên Pancake. Khôi phục được trong 30 ngày ở mục Đã xoá.',
+        ...(list.some((o) => o.recentTransfer) ? ['Đơn chuyển khoản mới huỷ, tiền có thể về trễ.'] : []),
         ...(blocked > 0 ? [`${blocked} đơn đang chọn không xoá được.`] : []),
       ].join('\n'),
       confirmLabel: 'Xoá',

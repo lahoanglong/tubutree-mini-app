@@ -41,6 +41,34 @@ export const ORDER_DELETE_CHECK_SELECT = {
 
 export type OrderDeleteCheck = Prisma.OrderGetPayload<{ select: typeof ORDER_DELETE_CHECK_SELECT }>;
 
+export const RECENT_TRANSFER_DAYS = 7;
+
+/**
+ * Đơn chuyển khoản huỷ chưa đủ 7 ngày: tiền còn có thể về trễ, nên "xoá một lượt" bỏ qua và xoá lẻ thì nhắc. Mốc huỷ lấy từ lịch sử
+ * đơn; đơn không có lịch sử dùng updatedAt (không sớm hơn lúc huỷ, nên chỉ lệch về phía giữ lại).
+ */
+export async function recentTransferCancels(
+  db: Pick<Prisma.TransactionClient, 'order' | 'orderStatusHistory'>,
+  ids: readonly string[],
+  now = new Date(),
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const [rows, history] = await Promise.all([
+    db.order.findMany({
+      where: { id: { in: [...ids] }, status: 'CANCELLED', paymentMethod: 'BANK_TRANSFER' },
+      select: { id: true, updatedAt: true },
+    }),
+    db.orderStatusHistory.findMany({
+      where: { orderId: { in: [...ids] }, toStatus: 'CANCELLED', fromStatus: { not: 'CANCELLED' } },
+      select: { orderId: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+  const cancelledAt = new Map(history.map((h) => [h.orderId, h.createdAt]));
+  const since = now.getTime() - RECENT_TRANSFER_DAYS * 86_400_000;
+  return new Set(rows.filter((o) => (cancelledAt.get(o.id) ?? o.updatedAt).getTime() > since).map((o) => o.id));
+}
+
 /** Lý do chặn xoá của một trang đơn, cho nút mờ trên màn danh sách. */
 export async function orderDeleteBlocks(
   db: Pick<Prisma.TransactionClient, 'order' | 'returnRequest'>,
