@@ -265,6 +265,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261231100000_staff_order_late_zalo_flag',
   // Chỉ UPDATE chữ mục tóm tắt trang đổi trả; không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
   '20270101090000_doi_tra_tom_tat',
+  // Hai bảng mới rỗng guest_referral_invites, referral_reward_holds, không khoá ngoại, và một dòng system_configs (referral.guest_invite_enabled tắt).
+  // Image cũ không đọc: khách đã nhận link mời sẽ theo luật thưởng cũ, không cần SĐT đã xác minh; dòng chờ nằm yên tới khi image mới chạy lại.
+  '20261224110000_guest_referral_invites',
 ];
 
 /**

@@ -4,6 +4,7 @@ import { GreenCardController } from './green-card.controller';
 import { GreenCardService } from './green-card.service';
 import { OrderEcoImpactController } from './order-eco-impact.controller';
 import { OrderEcoImpactService } from './order-eco-impact.service';
+import { ReferralHoldReleaseCron } from './referral-hold-release.cron';
 
 /**
  * Vòng giới thiệu bạn bè: thẻ thành tích Sổ tay Xanh kèm link mời. Thưởng đơn đầu nằm cạnh thưởng đơn thứ 2 ở
@@ -12,6 +13,6 @@ import { OrderEcoImpactService } from './order-eco-impact.service';
 @Module({
   imports: [GameModule],
   controllers: [GreenCardController, OrderEcoImpactController],
-  providers: [GreenCardService, OrderEcoImpactService],
+  providers: [GreenCardService, OrderEcoImpactService, ReferralHoldReleaseCron],
 })
 export class ReferralModule {}

@@ -60,6 +60,8 @@ export interface GuestOrderTrackDTO {
    * bật và đơn còn của khách chưa đăng nhập; không có = không hiện mục đánh giá.
    */
   reviews?: GuestOrderReviewItemDTO[];
+  /** Mời bạn khi chưa đăng nhập (cờ referral.guest_invite_enabled): mức thưởng đơn đầu mỗi bên. Không mời được thì không có khoá. */
+  inviteOffer?: { points: number; minOrderAmount: number };
 }
 
 /** OPEN = viết được; PENDING = đã gửi, ảnh đang chờ duyệt; DONE = đã đánh giá. */

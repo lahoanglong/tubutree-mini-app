@@ -39,7 +39,7 @@ export interface FirstOrderFraudInput {
     /** Sổ địa chỉ của người mời. */
     addresses: AddressLike[];
     /** Đơn gần đây của người mời (địa chỉ giao + IP + giờ đặt). */
-    orders: (OrderTrace & { shippingAddress: unknown })[];
+    orders: (OrderTrace & { shippingAddress: unknown; guestPhone?: string | null })[];
   };
   referee: FirstOrderParty & {
     /** SĐT khách gõ ở đơn web vãng lai (`orders.guestPhone`). */
@@ -89,7 +89,9 @@ export function firstOrderBlockReason(input: FirstOrderFraudInput): FirstOrderBl
   const { referrer, referee, order } = input;
   if (referrer.id === referee.id) return 'SELF';
 
-  const referrerPhones = new Set(nonEmpty([phoneKey(referrer.phone), ...referrer.addresses.map((a) => phoneKey(a.phone))]));
+  const referrerPhones = new Set(
+    nonEmpty([phoneKey(referrer.phone), ...referrer.addresses.map((a) => phoneKey(a.phone)), ...referrer.orders.map((o) => phoneKey(o.guestPhone))]),
+  );
   const refereePhones = nonEmpty([
     phoneKey(referee.phone),
     phoneKey(referee.guestPhone),

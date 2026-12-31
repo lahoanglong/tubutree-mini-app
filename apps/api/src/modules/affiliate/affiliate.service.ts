@@ -93,6 +93,7 @@ import { plainOrderNote } from '@tubutree/shared-types';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { SessionStateService } from '../auth/session-state.service';
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
+import { holdForUnverifiedGuestInviter } from '../referral/guest-invite';
 export { CTV_MONTHLY_MILESTONES, type CtvMilestone } from './ctv-milestones';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -1238,12 +1239,15 @@ export class AffiliateService {
    * 50k+50k: voucher đó cộng thêm cho CTV ngoài hoa hồng và không bị thu hồi khi đơn bị trả. Voucher
    * đã cấp trước đây giữ nguyên.
    */
-  async grantReferralReward(orderId: string): Promise<void> {
+  async grantReferralReward(orderId: string): Promise<{ held: boolean }> {
     const order = await this.prisma.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { userId: true, type: true, placedForCustomer: true },
+      select: { userId: true, type: true, placedForCustomer: true, user: { select: { referredById: true } } },
     });
-    if (order.type !== 'RETAIL' || order.placedForCustomer) return;
+    if (order.type !== 'RETAIL' || order.placedForCustomer) return { held: false };
+    // Người mời từng mời khi là khách vãng lai mà chưa xác minh SĐT: chưa xét khoản nào, ReferralHoldReleaseCron xét lại sau khi họ xác minh.
+    const referredById = order.user?.referredById;
+    if (referredById && (await holdForUnverifiedGuestInviter(this.prisma, orderId, referredById))) return { held: true };
     // Hai thưởng độc lập: lỗi của thưởng đơn thứ 2 không được chặn thưởng đơn đầu (và ngược lại); lỗi vẫn ném để cron chạy lại.
     let failure: unknown = null;
     await this.rewards.grantReferralOrderReward(order.userId).catch((e: unknown) => {
@@ -1254,6 +1258,7 @@ export class AffiliateService {
       failure ??= e;
     });
     if (failure) throw failure;
+    return { held: false };
   }
 
   /**
