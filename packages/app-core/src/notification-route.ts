@@ -156,13 +156,13 @@ export function notificationReorderOrder(templateCode: string, data: Record<stri
 /** Tin tiến trình đơn và tin huỷ: chạm là vào đơn. Tin khác (hết hạn, hoàn tiền, thiếu tiền, mời đánh giá) giữ màn chi tiết vì thân tin hay nút riêng chỉ có ở đó. */
 const DIRECT_ORDER_CODES = new Set(['ORDER_CONFIRMED', 'ORDER_SHIPPING', 'ORDER_DELIVERED', 'ORDER_CANCELLED']);
 
-/**
- * Tin đơn hàng chạm là vào thẳng đơn; null thì mở chi tiết tin. `hasCard`: danh sách vẽ thẻ THAY thân tin, nên tin huỷ có thẻ vẫn mở chi tiết,
- * nơi duy nhất còn câu nói số tiền và nơi hoàn.
- */
-export function notificationDirectOrder(templateCode: string, data: Record<string, string> | undefined, hasCard = false): string | null {
+/** Thẻ thay thân tin ở danh sách, trừ tin huỷ: chạm là vào đơn luôn nên câu nói số tiền và nơi hoàn phải đọc được ngay ở danh sách. */
+export const notificationKeepsBody = (templateCode: string): boolean => templateCode === 'ORDER_CANCELLED';
+
+/** Tin đơn hàng chạm là vào thẳng đơn; null thì mở chi tiết tin. */
+export function notificationDirectOrder(templateCode: string, data: Record<string, string> | undefined): string | null {
   const code = data?.order_code ?? data?.orderCode;
-  if (!code || !DIRECT_ORDER_CODES.has(templateCode) || (hasCard && templateCode === 'ORDER_CANCELLED')) return null;
+  if (!code || !DIRECT_ORDER_CODES.has(templateCode)) return null;
   return `/order/${enc(code)}`;
 }
 

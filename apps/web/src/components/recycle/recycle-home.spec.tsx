@@ -33,6 +33,7 @@ vi.mock('@/lib/core-http', () => ({
       if (path === '/waste/me') return state.me;
       if (path === '/me/loyalty/rewards') return state.rewards;
       if (path === '/waste/catalogue') return state.catalogue;
+      if (path === '/waste/points') return [{ id: 'p1', name: 'Kho thử', addressLine: '1 Đường Mẫu', communeName: 'Phường A', provinceName: 'TP.HCM' }];
       if (path === '/me/addresses') return [{ id: 'addr-1', phone: '0987654321', isDefault: true }];
       throw new Error(`chưa mock ${path}`);
     },
@@ -86,6 +87,15 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   document.body.innerHTML = '';
+});
+
+describe('địa chỉ điểm nhận trong sheet Thể lệ', () => {
+  it('nêu địa chỉ lấy từ /waste/points', async () => {
+    const c = await mount();
+    const rules = await openRules(c);
+    await flush(6);
+    expect(rules.querySelector('[data-testid="waste-point-addresses"]')?.textContent).toContain('1 Đường Mẫu, Phường A, TP.HCM');
+  });
 });
 
 describe('hướng dẫn thu gom "Tubu thu gom những loại này" (W376, cờ waste.collect_guide_enabled)', () => {

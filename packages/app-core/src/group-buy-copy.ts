@@ -40,6 +40,13 @@ export function groupRewardLine(g: Pick<GroupBuy, 'discountPct' | 'unitPrice' | 
   return `Đủ nhóm: mỗi người nhận mã giảm giá ${g.discountPct}% cho đơn từ ${formatVnd(g.minOrder ?? g.unitPrice)}`;
 }
 
+/** Mô tả kệ mở nhóm: số người và % từ cấu hình công khai; chưa có số thì không hứa. */
+export function groupStarterBody(cfg?: { targetSize: number; discountPct: number } | null): string {
+  return cfg && cfg.targetSize > 0 && cfg.discountPct > 0
+    ? fillCopy('groupBuy.starterRule', { n: cfg.targetSize, pct: cfg.discountPct })
+    : fillCopy('groupBuy.starterBody');
+}
+
 /** Số người còn thiếu để đủ nhóm, không âm. */
 export function groupMissing(g: Pick<GroupBuy, 'targetSize' | 'currentSize'>): number {
   return Math.max(0, g.targetSize - g.currentSize);

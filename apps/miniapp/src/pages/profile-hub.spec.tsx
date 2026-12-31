@@ -766,6 +766,12 @@ describe('Cá nhân: hàng đơn, chat trong Hỗ trợ, Học viện theo vai, 
     expect(await screen.findByRole('button', { name: /^Học viện Tubu/ })).toBeInTheDocument();
   });
 
+  it('bấm ảnh đại diện mở trang Sửa hồ sơ', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa hồ sơ' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/edit-profile');
+  });
+
   it('không còn nút Đăng xuất ở cuối trang Cá nhân', async () => {
     renderPage();
     await screen.findByText('Cài đặt');
@@ -1130,11 +1136,10 @@ describe('Cá nhân: thẻ danh tính không bấm được', () => {
     mocks.chatSummary.mockResolvedValue({ unreadCount: 0 });
   });
 
-  it('không nút nào mang tên Lan, không "Sửa hồ sơ", bấm vào tên không điều hướng; chat bật mà Hỗ trợ đóng thì không có nút Chat', async () => {
+  it('không nút nào mang tên Lan, bấm vào tên không điều hướng (chỉ ảnh đại diện mở hồ sơ); chat bật mà Hỗ trợ đóng thì không có nút Chat', async () => {
     renderPage();
     const name = await screen.findByText('Lan');
     expect(screen.queryByRole('button', { name: /Lan/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Sửa hồ sơ/ })).toBeNull();
     expect(name.closest('button, [role="button"], a')).toBeNull();
     fireEvent.click(name);
     expect(mocks.navigate).not.toHaveBeenCalled();

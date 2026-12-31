@@ -4,8 +4,8 @@ import type { AuthUser } from '@tubutree/shared-types';
 
 /**
  * Zalo Mini App, Cá nhân: số phần tử tương tác nhìn thấy trong nội dung trang ở hai màn đầu (mép trên < 2 × chiều cao khung nhìn), không tính
- * thanh tab dưới. Khách thường (đổi rác bật, chat bật, Trợ lý AI bật, huy hiệu tắt, mọi dòng mở tại chỗ đóng): ≤ 14, tức 2 ô số dư + "Xem tất cả"
- * + 4 ô đơn + 7 dòng. Tài khoản có vai trò đối tác thêm đúng một dòng "Dành cho đối tác"; khách thường không có dòng này.
+ * thanh tab dưới. Khách thường (đổi rác bật, chat bật, Trợ lý AI bật, huy hiệu tắt, mọi dòng mở tại chỗ đóng): ≤ 15, tức ảnh đại diện (mở Sửa hồ sơ) + 2 ô số dư
+ * + "Xem tất cả" + 4 ô đơn + 7 dòng. Tài khoản có vai trò đối tác thêm đúng một dòng "Dành cho đối tác"; khách thường không có dòng này.
  */
 
 const SIZES = [
@@ -66,7 +66,7 @@ async function openProfile(page: Page) {
 
 test.describe('Zalo Mini App E2E — Cá nhân: số điểm chạm hai màn đầu', () => {
   for (const size of SIZES) {
-    test(`khách thường ${size.width}×${size.height}: ≤ 14 điểm chạm, không có dòng "Dành cho đối tác"`, async ({ page, api }) => {
+    test(`khách thường ${size.width}×${size.height}: ≤ 15 điểm chạm, không có dòng "Dành cho đối tác"`, async ({ page, api }) => {
       await page.setViewportSize(size);
       mockProfile(api, 'CUSTOMER');
       await openProfile(page);
@@ -74,7 +74,7 @@ test.describe('Zalo Mini App E2E — Cá nhân: số điểm chạm hai màn đ�
       await expect(page.getByRole('button', { name: /^Dành cho đối tác/ })).toHaveCount(0);
       const touches = await countTouches(page);
       console.log(`PROFILE_TOUCH_MINI ${size.width}x${size.height} ${touches.length}\n${touches.join('\n')}`);
-      expect(touches.length, touches.join('\n')).toBeLessThanOrEqual(14);
+      expect(touches.length, touches.join('\n')).toBeLessThanOrEqual(15);
     });
   }
 
@@ -88,7 +88,7 @@ test.describe('Zalo Mini App E2E — Cá nhân: số điểm chạm hai màn đ�
     await expect(page.getByRole('button', { name: /^Cộng tác viên/ })).toHaveCount(0);
     const touches = await countTouches(page);
     console.log(`PROFILE_TOUCH_MINI_PARTNER 360x640 ${touches.length}\n${touches.join('\n')}`);
-    expect(touches.length, touches.join('\n')).toBeLessThanOrEqual(15);
+    expect(touches.length, touches.join('\n')).toBeLessThanOrEqual(16);
     await partner.click();
     await expect(partner).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('button', { name: /^Cộng tác viên/ })).toBeVisible();

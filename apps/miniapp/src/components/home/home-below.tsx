@@ -14,6 +14,8 @@ export { RecentlyViewedRail } from '../catalog/recently-viewed-rail';
 export { Sale1212Block } from './sale-1212-block';
 // Chỗ gắn khối mùa lễ (Noel Xanh): chỉ đọc cấu hình, mã của mùa ở chunk riêng tải khi `theme.seasonal` bật.
 export { HomeSeasonSlot } from './home-season-slot';
+// Nút nhắn Zalo cuối Trang chủ.
+export { SupportContact } from '../support-contact';
 
 import { useScrollRestoration } from '../../hooks/use-scroll-restoration';
 

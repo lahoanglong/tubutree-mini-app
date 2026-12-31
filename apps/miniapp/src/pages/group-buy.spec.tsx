@@ -1042,6 +1042,16 @@ describe('GroupBuyPage — kệ Mở nhóm Mua chung mới (W173)', () => {
     await waitFor(() => expect(mocks.createGroupBuy).toHaveBeenCalledWith('p-fuwa'));
     expect(mocks.navigate).toHaveBeenCalledWith('/group-buy/gb-new-1');
   });
+
+  it('kệ nói số người và % lấy từ cấu hình', async () => {
+    mocks.listGroupBuys.mockResolvedValue([]);
+    mocks.getPublicConfig.mockResolvedValue({ groupBuy: { targetSize: 4, discountPct: 12 } });
+    mocks.fetchGroupBuyStarterProducts.mockResolvedValue([
+      { id: 'p1', slug: 'p1', name: 'Món một', thumbnail: null, basePrice: 10_000, salePrice: null, inStock: true },
+    ]);
+    renderPage();
+    expect(await screen.findByText('Đủ 4 người, mỗi người nhận mã giảm giá 12%.')).toBeInTheDocument();
+  });
 });
 
 describe('GroupBuyPage — đồng hồ sống dưới 24 giờ, dòng suất và khung tin mời ở trang mời (w24-03)', () => {

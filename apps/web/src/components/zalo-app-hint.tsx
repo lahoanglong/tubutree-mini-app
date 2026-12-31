@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ZaloOpenVia } from '@tubutree/shared-types';
+import { SHOP_COPY } from '@tubutree/app-core/shop-copy';
 import { copyText } from '@/lib/copy-text';
 import { ui } from '@/lib/guest-ui';
 import { currentZaloOpenVia, isEmbeddedBrowser } from '@/lib/zalo-app-button';
@@ -16,13 +17,14 @@ export function useZaloOpenVia(): ZaloOpenVia | null {
 const browserOfPhone = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Safari' : 'Chrome');
 
 /** Lời chỉ dẫn dưới nút Zalo: trang của Zalo không tự mở app, khách phải bấm thêm một nút ở đó. `retry`: khách vừa thử mà chưa xong. */
-export function ZaloAppHint({ via, retry = false }: { via: ZaloOpenVia | null; retry?: boolean }) {
+export function ZaloAppHint({ via, retry = false, privateNote = false }: { via: ZaloOpenVia | null; retry?: boolean; privateNote?: boolean }) {
   if (via === 'zalo') return <p className="text-xs text-stone-600">Ở trang Zalo, bạn bấm “Cho phép” một lần rồi chờ vài giây.</p>;
   if (via !== 'app') return null;
   return (
     <p className="text-xs text-stone-600">
       Ở trang Zalo, bấm “Đăng nhập qua ứng dụng Zalo” để mở app.
       {retry && ` Không thấy nút đó? Bạn tắt chế độ ẩn danh hoặc mở bằng ${browserOfPhone()}.`}
+      {privateNote && !retry && ` ${SHOP_COPY['login.zaloPrivate']}`}
     </p>
   );
 }

@@ -13,6 +13,7 @@ import {
   groupRewardLine,
   groupShareContent,
   groupSlotsLine,
+  groupStarterBody,
 } from '@tubutree/app-core/group-buy-copy';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { createGroupBuy, getGroupBuy, listGroupBuys, joinGroupBuy, type GroupBuy } from '../services/groupbuy-api';
@@ -327,6 +328,7 @@ function MiniStarterShelf({
   onOpen: (slug: string) => void;
   onStart: (productId: string) => void;
 }) {
+  const { groupBuy } = usePublicConfig();
   return (
     <section aria-label={fillCopy('groupBuy.starterTitle')} data-testid="group-buy-starter-shelf">
       <Card>
@@ -334,7 +336,7 @@ function MiniStarterShelf({
           {fillCopy('groupBuy.starterTitle')}
         </Heading>
         <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-xs)' }}>
-          {fillCopy('groupBuy.starterBody')}
+          {groupStarterBody(groupBuy)}
         </Text>
         <div style={{ marginTop: 'var(--space-stack-sm)', display: 'flex', flexDirection: 'column', gap: 'var(--space-inline-sm)' }}>
           {items.map((p) => {

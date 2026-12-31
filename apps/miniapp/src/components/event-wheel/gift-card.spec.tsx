@@ -80,6 +80,11 @@ describe('Quà 0đ ở giỏ và thanh toán (Mini App)', () => {
     expect(m.navigate).toHaveBeenCalledWith('/checkout');
   });
 
+  it('đơn chỉ có quà: nói phí giao và mức được miễn phí', async () => {
+    show({ cart: true, empty: true, subtotal: 0 });
+    expect((await screen.findByRole('status')).textContent?.replace(/\s/g, ' ')).toBe('Đơn chỉ có quà tính phí giao 19.000đ. Mua thêm đủ 199.000đ để được miễn phí giao.');
+  });
+
   it('bỏ quà khỏi giỏ', async () => {
     show({ cart: true, subtotal: 0 });
     const remove = await screen.findByRole('button', { name: 'Bỏ quà' });

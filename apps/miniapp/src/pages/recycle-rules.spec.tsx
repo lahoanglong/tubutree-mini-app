@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   ensurePhone: vi.fn(),
   publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: true } },
   getWasteRules: vi.fn(),
+  getWastePoints: vi.fn(),
 }));
 
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -38,7 +39,7 @@ vi.mock('../store/auth', () => ({
 }));
 vi.mock('../utils/idempotency', () => ({ newIdempotencyKey: () => `key-${++mocks.keySeq}` }));
 vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => mocks.publicConfig }));
-vi.mock('../services/waste-api', async (orig) => ({ ...(await orig<object>()), getWasteRules: mocks.getWasteRules }));
+vi.mock('../services/waste-api', async (orig) => ({ ...(await orig<object>()), getWasteRules: mocks.getWasteRules, getWastePoints: mocks.getWastePoints }));
 
 import RecycleRulesPage from './recycle-rules';
 
@@ -55,6 +56,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.getWastePoints.mockResolvedValue([]);
 });
 
 describe('/recycle/rules (§14.2)', () => {
@@ -64,6 +66,13 @@ describe('/recycle/rules (§14.2)', () => {
     const body = await screen.findByText(/Điểm Xanh là ưu đãi cho khách\./);
     expect(body).toHaveStyle({ whiteSpace: 'pre-line' });
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+  it('nêu địa chỉ từng điểm nhận', async () => {
+    mocks.getWasteRules.mockResolvedValue({ text: 'Thể lệ.' });
+    mocks.getWastePoints.mockResolvedValue([{ id: 'p1', name: 'Kho thử', addressLine: '1 Đường Mẫu', communeName: 'Phường A', provinceName: 'TP.HCM' }]);
+    renderPage();
+    expect(await screen.findByText('1 Đường Mẫu, Phường A, TP.HCM')).toBeInTheDocument();
+    expect(screen.getByText('Kho thử')).toBeInTheDocument();
   });
   it('chưa có thể lệ → dòng "Thể lệ đang được cập nhật"', async () => {
     mocks.getWasteRules.mockResolvedValue({ text: null });

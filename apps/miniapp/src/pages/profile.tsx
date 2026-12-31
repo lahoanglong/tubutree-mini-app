@@ -323,7 +323,18 @@ export default function ProfilePage() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }}>
-          <ProfileAvatar size={56} name={user.fullName} src={user.avatarUrl} />
+          <button
+            type="button"
+            aria-label="Sửa hồ sơ"
+            className="tubu-press"
+            onClick={() => {
+              haptic('light');
+              navigate('/edit-profile');
+            }}
+            style={{ flexShrink: 0, padding: 0, border: 'none', background: 'transparent', borderRadius: '50%', cursor: 'pointer' }}
+          >
+            <ProfileAvatar size={56} name={user.fullName} src={user.avatarUrl} />
+          </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <Heading variant="title-md" as="div" tone="inverse" style={{ lineHeight: 1.2 }}>
               {user.fullName ?? 'Khách Tubu'}

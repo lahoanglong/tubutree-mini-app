@@ -19,6 +19,7 @@ import { AvatarCropModal } from '../components/avatar-crop-modal';
 import { Button } from '../components/ui/button';
 import { ErrorState } from '../components/ui/empty-state';
 import { Field } from '../components/ui/form';
+import { isGuestUser } from '../utils/guest-user';
 import { Icon } from '../components/ui/icon';
 import { PageHeader } from '../components/ui/page-header';
 import { Skeleton } from '../components/ui/skeleton';
@@ -36,6 +37,20 @@ const PROFILE_EMPTY: ProfileForm = { fullName: '', email: '', avatarUrl: null };
 
 export default function EditProfilePage() {
   const navigate = useNavigate();
+  const { logout, user } = useAuthStore();
+  // Khách tạm không có cách đăng nhập lại: đăng xuất là mất đơn và điểm (cùng luật với Cài đặt).
+  const canLogout = !!user && !isGuestUser(user);
+  const loggingOutRef = useRef(false);
+  const handleLogout = async () => {
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
+    try {
+      await logout();
+      navigate('/profile', { replace: true });
+    } finally {
+      loggingOutRef.current = false;
+    }
+  };
   const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const meQ = useQuery({ queryKey: ['me'], queryFn: getMe });
@@ -376,6 +391,11 @@ export default function EditProfilePage() {
               style={{ marginTop: 4 }}
             >
               Lưu thay đổi
+            </Button>
+          )}
+          {canLogout && (
+            <Button fullWidth variant="secondary" onPress={() => void handleLogout()}>
+              Đăng xuất
             </Button>
           )}
         </div>

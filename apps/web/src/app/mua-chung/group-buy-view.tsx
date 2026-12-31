@@ -16,7 +16,9 @@ import {
   groupRewardLine,
   groupShareContent,
   groupSlotsLine,
+  groupStarterBody,
 } from '@tubutree/app-core/group-buy-copy';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { groupBuyListQuery, groupBuyOneQuery } from '@tubutree/app-core/queries/groupbuy';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -362,10 +364,11 @@ const STARTER_GRID = 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'
 const STARTER_ITEM = 'flex flex-col justify-between gap-3 rounded-control border border-[var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-3';
 
 function StarterShelfHead() {
+  const { groupBuy } = usePublicConfig();
   return (
     <div>
       <h2 className={ui.sectionTitle}>{fillCopy('groupBuy.starterTitle')}</h2>
-      <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{fillCopy('groupBuy.starterBody')}</p>
+      <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{groupStarterBody(groupBuy)}</p>
     </div>
   );
 }

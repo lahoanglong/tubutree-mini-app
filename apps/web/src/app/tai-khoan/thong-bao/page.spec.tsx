@@ -220,6 +220,18 @@ describe('/tai-khoan/thong-bao: chi tiết', () => {
     expect(mocks.get.mock.calls.every(([p]) => typeof p === 'string' && !/image|cloudinary/i.test(p))).toBe(true);
   });
 
+  it('tin huỷ có thẻ (cờ notify.cards_enabled bật): chạm một lần là tới đơn, câu hoàn tiền vẫn đọc được ở danh sách', async () => {
+    const body = 'Đơn TB1 đã huỷ. Tubu hoàn 50.000đ vào Ví Tubu.';
+    mocks.get.mockResolvedValue([
+      { id: 'n9', templateCode: 'ORDER_CANCELLED', payload: { body, data: { order_code: 'TB1' }, card: { kind: 'order', state: 'cancelled', title: 'Đơn đã huỷ', orderCode: 'TB1' } }, status: 'SENT', sentAt: SENT_AT },
+    ]);
+    const { container } = await mount();
+    expect(container.textContent).toContain(body);
+    click(byText(container, 'span', 'Đơn đã huỷ')!.closest('button')!);
+    await flush(3);
+    expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('TB1'));
+  });
+
   it('card hỏng (sai khuôn): dòng vẽ câu chữ như cũ', async () => {
     mocks.get.mockResolvedValue([
       { id: 'n8', templateCode: 'EXTERNAL_POINTS_PENDING', payload: { body: 'Bạn có 300 điểm đang chờ cộng', data: {}, card: { kind: 'points', state: 'pending', title: 'T', points: '<b>' } }, status: 'SENT', sentAt: SENT_AT },

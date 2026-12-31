@@ -99,6 +99,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('/dang-nhap — dòng nhắc cửa sổ ẩn danh', () => {
+  const NOTE = 'Đang ẩn danh? Mở cửa sổ thường để đăng nhập qua app Zalo.';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  const DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+
+  it.each([
+    ['điện thoại', IPHONE, true],
+    ['máy tính', DESKTOP, false],
+  ])('%s: hiện dòng nhắc = %s', async (_name, ua, shown) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua as string);
+    const { container } = mount(
+      <QueryClientProvider client={new QueryClient()}>
+        <LoginPage />
+      </QueryClientProvider>,
+    );
+    await flush(6);
+    expect(container.textContent?.includes(NOTE)).toBe(shown);
+  });
+});
+
 describe('/dang-nhap — returnTo', () => {
   it('bấm đăng nhập ghi nhớ returnTo hợp lệ trước khi rời sang Zalo', async () => {
     mocks.search = new URLSearchParams({ returnTo: '/san-pham/dau-goi' });

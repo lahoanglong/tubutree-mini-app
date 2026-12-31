@@ -43,6 +43,7 @@ import { FlashSale } from './flash-sale';
 import { homeKeptOrder, homeRenderOrder, refreshHomeQueries } from './home-blocks';
 import { HomeBrandRails, useRailSlugs } from './home-brand-rails';
 import { HomeRefillRail } from './home-refill-rail';
+import { SupportContact } from '@/components/support-contact';
 import { refillShelfItems, refillShelfQuery } from '@tubutree/app-core/merch/refill-shelf';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { useFlashExpiry } from '@/lib/use-flash-expiry';
@@ -315,6 +316,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         {brandRails && wrap('stories')}
         <HomeVerticalShelves />
         <HomeGuides />
+        {/* Trong khối hoãn: không làm trang lúc mới mở dài thêm (trần 4,5 khung nhìn). */}
+        <SupportContact zaloOnly />
       </DeferUntilNear>
     </div>
   );

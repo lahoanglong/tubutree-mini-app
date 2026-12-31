@@ -375,3 +375,32 @@ describe('SupportContact — kênh hỗ trợ trên chi tiết đơn', () => {
     });
   });
 });
+
+describe('SupportContact zaloOnly — nút nhắn Zalo ở Trang chủ', () => {
+  const mountZalo = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SupportContact zaloOnly />
+      </QueryClientProvider>,
+    );
+
+  it('chỉ một nút Zalo, kể cả khi chat trong app đang bật; chạm thì mở chat OA', () => {
+    mocks.hasOA = true;
+    mocks.chatEnabled = true;
+    mocks.openOAChat.mockReset();
+    const { container } = mountZalo();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(container.textContent).toBe('Nhắn Zalo');
+    fireEvent.click(screen.getByRole('button', { name: 'Nhắn Zalo' }));
+    expect(mocks.openOAChat).toHaveBeenCalledTimes(1);
+    mocks.hasOA = false;
+    mocks.chatEnabled = false;
+  });
+
+  it('chưa có OA: chạm thì mở số Zalo của Tubu', () => {
+    mocks.hasOA = false;
+    mountZalo();
+    fireEvent.click(screen.getByRole('button', { name: 'Nhắn Zalo' }));
+    expect(mocks.openExternal).toHaveBeenCalledWith('https://zalo.me/0899149229');
+  });
+});

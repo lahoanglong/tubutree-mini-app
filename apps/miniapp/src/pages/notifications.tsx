@@ -24,6 +24,7 @@ import {
   NOTIFICATION_GROUP_TABS,
   NOTIFICATION_REORDER_LABEL,
   notificationDirectOrder,
+  notificationKeepsBody,
 } from '@tubutree/app-core/notification-route';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
@@ -401,7 +402,7 @@ export default function NotificationsPage() {
     haptic('light');
     if (n.status !== 'READ') readMut.mutate(n.id);
     // Chi tiết của tin trả lời chỉ lặp lại một đoạn của câu trả lời; khách bấm vào là để đọc và nhắn tiếp.
-    const to = n.templateCode === 'SUPPORT_CHAT_REPLY' ? '/chat' : notificationDirectOrder(n.templateCode, n.payload.data, !!notificationCardView(n.payload.card));
+    const to = n.templateCode === 'SUPPORT_CHAT_REPLY' ? '/chat' : notificationDirectOrder(n.templateCode, n.payload.data);
     if (to) navigate(to);
     else setSelectedNotif(n);
   };
@@ -522,14 +523,11 @@ export default function NotificationsPage() {
                         />
                       )}
                     </div>
-                    {card ? (
-                      <NotificationCardView card={card} />
-                    ) : (
-                      n.payload.body && (
-                        <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 2 }}>
-                          {n.payload.body}
-                        </Text>
-                      )
+                    {card && <NotificationCardView card={card} />}
+                    {(!card || notificationKeepsBody(n.templateCode)) && n.payload.body && (
+                      <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 2 }}>
+                        {n.payload.body}
+                      </Text>
                     )}
                     <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 4 }}>
                       {relativeTime(n.sentAt)}
