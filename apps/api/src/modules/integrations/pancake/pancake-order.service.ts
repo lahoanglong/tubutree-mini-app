@@ -1366,7 +1366,7 @@ export class PancakeOrderService {
           await mark(PANCAKE_DELETE.FAILED, 'Pancake báo đơn đã giao vận chuyển.');
           return;
         }
-        if (pancakePaidAmount(before) > 0) {
+        if (pancakePaidAmount({ ...before }) > 0) {
           await mark(PANCAKE_DELETE.FAILED, 'Đơn trên Pancake đã ghi nhận tiền khách trả.');
           return;
         }
