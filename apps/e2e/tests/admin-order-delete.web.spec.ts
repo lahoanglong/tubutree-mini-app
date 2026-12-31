@@ -56,7 +56,7 @@ function mockAdmin(api: MockApi) {
         }))
       : [],
   }));
-  api.on('POST', '/admin/order-deletions', (call) => {
+  api.on('POST', '/admin/order-deletions', ({ call }) => {
     sent.push(call.body);
     deleted = true;
     return { deleted: ORDERS.slice(0, 2).map((o) => ({ id: o.id, code: o.code })), skipped: [] };
