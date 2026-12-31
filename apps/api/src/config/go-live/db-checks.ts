@@ -263,6 +263,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261231100000_order_soft_delete',
   // Chỉ INSERT khoá cấu hình `mss.staff_order_late_zalo_enabled` (tắt), ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
   '20261231100000_staff_order_late_zalo_flag',
+  // Chỉ UPDATE chữ mục tóm tắt trang đổi trả; không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
+  '20270101090000_doi_tra_tom_tat',
 ];
 
 /**

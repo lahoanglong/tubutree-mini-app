@@ -1,12 +1,14 @@
 GHI CHÚ (không dán dòng này): bản đang chạy trên web mới hơn tệp nháp này, đừng dán đè.
 Hiệu lực từ ngày 31/10/2026.
 
-## 1. Tóm tắt nhanh
+## 1. Đổi trả trong 7 ngày kể từ khi nhận hàng
 
-- Bạn có 7 ngày kể từ khi nhận hàng để yêu cầu đổi trả.
-- Chúng tôi nhận đổi trả khi sản phẩm lỗi, hỏng, giao sai, bể vỡ, hết hạn hoặc không đúng mô tả.
-- Bạn gửi yêu cầu ngay trong ứng dụng, kèm ảnh. Tubu Tree phản hồi trong 24 giờ.
-- Tiền hoàn về Ví Tubu ngay khi yêu cầu được duyệt, hoặc về tài khoản ngân hàng của bạn trong 7 ngày làm việc, miễn phí.
+- Nhận khi: hàng lỗi, bể vỡ, giao sai, hết hạn, không đúng mô tả. Lý do khác: Tubu Tree xem từng trường hợp.
+- Không nhận khi: quá 7 ngày, hỏng do dùng hoặc bảo quản sai, đã mở nắp hoặc đã dùng mà không do lỗi sản xuất hay vận chuyển, mất tem, nhãn hoặc bao bì đến mức không xác định được là hàng của Tubu Tree, quà tặng kèm hoặc hàng ghi rõ "không đổi trả" từ trước khi bạn mua. Đơn đại lý trả cả đơn.
+- Cách gửi: mở đơn đã giao, bấm "Yêu cầu đổi/trả", chọn món và lý do, kèm ảnh. Tubu Tree trả lời trong 24 giờ.
+- Phí gửi trả: lỗi của Tubu Tree, nhà sản xuất hoặc vận chuyển thì Tubu Tree trả. Trường hợp khác bạn được báo chi phí trước khi gửi. Trả một phần đơn vì lý do khác thì phí giao đã trả không được hoàn.
+- Hoàn tiền: hoàn số bạn thực trả cho phần hàng được trả. Về Ví Tubu ngay khi duyệt, hoặc về tài khoản ngân hàng trong 7 ngày làm việc kể từ khi nhận lại và kiểm hàng, miễn phí. Đơn trả bằng Ví chỉ hoàn về Ví.
+- Điểm Xanh: điểm đã dùng cho hàng trả được hoàn, điểm đã tích từ hàng trả bị thu lại (tối đa bằng số điểm bạn đang có).
 
 Chính sách này do CÔNG TY TNHH TUBU TREE (MST 0319585995) áp dụng cho hàng mua trên website app.tubutree.com và Mini App Zalo Tubu Tree, kể cả hàng do gian hàng đối tác giao.
 

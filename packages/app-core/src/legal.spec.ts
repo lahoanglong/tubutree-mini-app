@@ -640,6 +640,25 @@ describe('legal — căn cứ Luật TMĐT 122/2025 và NĐ 248/2026 (W107)', ()
     }
   });
 
+  it('bản đổi trả: mục tóm tắt giữ đủ điều kiện của bản đầy đủ, migration ghi đúng khối đó vào bản đã lưu', () => {
+    const SUMMARY = [
+      '## 1. Đổi trả trong 7 ngày kể từ khi nhận hàng',
+      '',
+      '- Nhận khi: hàng lỗi, bể vỡ, giao sai, hết hạn, không đúng mô tả. Lý do khác: Tubu Tree xem từng trường hợp.',
+      '- Không nhận khi: quá 7 ngày, hỏng do dùng hoặc bảo quản sai, đã mở nắp hoặc đã dùng mà không do lỗi sản xuất hay vận chuyển, mất tem, nhãn hoặc bao bì đến mức không xác định được là hàng của Tubu Tree, quà tặng kèm hoặc hàng ghi rõ "không đổi trả" từ trước khi bạn mua. Đơn đại lý trả cả đơn.',
+      '- Cách gửi: mở đơn đã giao, bấm "Yêu cầu đổi/trả", chọn món và lý do, kèm ảnh. Tubu Tree trả lời trong 24 giờ.',
+      '- Phí gửi trả: lỗi của Tubu Tree, nhà sản xuất hoặc vận chuyển thì Tubu Tree trả. Trường hợp khác bạn được báo chi phí trước khi gửi. Trả một phần đơn vì lý do khác thì phí giao đã trả không được hoàn.',
+      '- Hoàn tiền: hoàn số bạn thực trả cho phần hàng được trả. Về Ví Tubu ngay khi duyệt, hoặc về tài khoản ngân hàng trong 7 ngày làm việc kể từ khi nhận lại và kiểm hàng, miễn phí. Đơn trả bằng Ví chỉ hoàn về Ví.',
+      '- Điểm Xanh: điểm đã dùng cho hàng trả được hoàn, điểm đã tích từ hàng trả bị thu lại (tối đa bằng số điểm bạn đang có).',
+    ].join('\n');
+    const root = resolve(__dirname, '../../..');
+    const draft = readFileSync(resolve(root, 'docs/legal-drafts/doi-tra.md'), 'utf8');
+    expect(draft).toContain(`${SUMMARY}\n\nChính sách này do`);
+    expect(draft).not.toContain('Tóm tắt nhanh');
+    const sql = readFileSync(resolve(root, 'apps/api/prisma/migrations/20270101090000_doi_tra_tom_tat/migration.sql'), 'utf8');
+    expect(sql).toContain(SUMMARY.replace('## 1. ', ''));
+  });
+
   it('điều khoản mặc định không khẳng định giá đã/chưa gồm thuế, nêu tổng tiền ở bước thanh toán và có mục Khiếu nại', () => {
     const dk = defaultLegalContent('dieu-khoan', VARS, SUPPORT);
     expect(dk).not.toMatch(/đã gồm thuế|đã bao gồm thuế|chưa gồm thuế/i);
