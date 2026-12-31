@@ -32,6 +32,7 @@ jobs:
         pnpm --filter @tubutree/api exec prisma generate
         pnpm --filter @tubutree/api exec prisma migrate deploy
         VITE_API_BASE_URL=https://api.tubutree.com/api pnpm build --filter='!@tubutree/web'
+    - run: pnpm --filter @tubutree/api --filter @tubutree/web --filter @tubutree/e2e --no-bail run typecheck
     - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
     - run: pnpm --filter @tubutree/e2e exec playwright test --project="Web Customer Mobile" --no-deps --retries=0 admin-order-delete
       env:
