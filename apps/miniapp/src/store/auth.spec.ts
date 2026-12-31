@@ -421,6 +421,20 @@ describe('useAuthStore.restore — refresh dedup', () => {
   });
 });
 
+describe('làm mới phiên im lặng (màn vòng quay tự hỏi lại, khách không bấm gì)', () => {
+  it.each([429, 401])('refresh trả %i: không đổi trạng thái đăng nhập, không xoá token', async (status) => {
+    mockedGetStorage.mockResolvedValue({ tubu_refresh_token: 'stored-refresh' });
+    mockedRefresh.mockRejectedValue(httpFail(status));
+    useAuthStore.setState({ user: loginResponse('u1').user, status: 'authenticated', error: undefined });
+
+    expect(await unauthorizedHandler!(true)).toBeNull();
+
+    expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', user: { id: 'u1' } });
+    expect(useAuthStore.getState().error).toBeUndefined();
+    expect(mockedRemoveStorage).not.toHaveBeenCalled();
+  });
+});
+
 describe('useAuthStore — mất mạng lúc khôi phục phiên', () => {
   function offlineEverything(): void {
     mockedGetStorage.mockResolvedValue({ tubu_refresh_token: 'stored-refresh' });

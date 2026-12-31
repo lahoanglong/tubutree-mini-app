@@ -84,17 +84,13 @@ VIDEO_PUBLIC_BASE=https://video.tubutree.com
 
 `R2_ENDPOINT` để trống hoặc không có.
 
-Kiểm trước khi nạp. Sai định dạng mà nạp luôn thì API không khởi động được:
+Kiểm rồi nạp trong một lệnh. Sai định dạng mà nạp thì API không khởi động được, nên phần kiểm đứng trước `&&`: kiểm hỏng thì không nạp.
 
 ```bash
-$DC run --rm --no-deps -T api node dist/config/check-env.js
+$DC run --rm --no-deps -T api node dist/config/check-env.js && bash tools/deploy/doi-ban.sh api
 ```
 
-Báo lỗi ở biến `R2_...` hoặc `VIDEO_PUBLIC_BASE` thì sửa `.env` và chạy lại lệnh này. Hết lỗi mới nạp:
-
-```bash
-bash tools/deploy/doi-ban.sh api
-```
+Báo lỗi ở biến `R2_...` hoặc `VIDEO_PUBLIC_BASE` thì sửa `.env` và chạy lại cả lệnh trên.
 
 Lệnh này tạo lại API để đọc `.env` mới. Đã bật "cửa" đổi bản thì khách không bị ngắt (cần khoảng 600 MB RAM trống). Chưa bật thì ngắt vài giây, nên chạy giờ vắng.
 
@@ -104,7 +100,7 @@ Kiểm đã nhận đủ (chỉ in tên, không lộ khoá), phải ra đúng 5 
 $DC exec -T api sh -c 'env | grep -E "^(R2_(ACCOUNT_ID|ACCESS_KEY_ID|SECRET_ACCESS_KEY|BUCKET)|VIDEO_PUBLIC_BASE)=." | cut -d= -f1'
 ```
 
-Hỏng ngay sau bước này thì quay lại: `cp -p "$SAO_LUU" .env && bash tools/deploy/doi-ban.sh api`. Cách này chỉ trả lại `.env`, không đổi bản đang chạy. Để qua ngày khác thì đừng chép đè cả tệp (mất các thay đổi sau đó), chỉ xoá năm dòng vừa thêm.
+Hỏng ngay sau bước này thì quay lại: `cp -p "$SAO_LUU" .env && $DC run --rm --no-deps -T api node dist/config/check-env.js && bash tools/deploy/doi-ban.sh api`. Cách này chỉ trả lại `.env`, không đổi bản đang chạy. Để qua ngày khác thì đừng chép đè cả tệp (mất các thay đổi sau đó), chỉ xoá năm dòng vừa thêm.
 
 ## Bước 6. Thêm tên miền vào Zalo (cho Mini App)
 

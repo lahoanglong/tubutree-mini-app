@@ -22,7 +22,10 @@ import { WinArt } from '../components/event-wheel/win-art';
 import { PrizeGlyph, PrizeMedallion, WheelFace } from '../components/event-wheel/wheel-face';
 import { copyText } from '../utils/clipboard';
 import { getSessionAttribution } from '../utils/entry-source';
-import { getErrorMessage } from '../services/api';
+import { getErrorMessage, refreshAccessToken } from '../services/api';
+import { CLOCK_AFTER_MS, watchWheelClock } from'@tubutree/app-core/commerce/wheel-day-watch';
+import { ensureServerClock } from '@tubutree/app-core/server-clock-sync';
+import { getServerTime } from '@tubutree/app-core/api/config';
 import { useNotify } from '../hooks/use-notify';
 import { useAuthPhase } from '../hooks/use-auth-phase';
 import { AuthPhaseView } from '../components/ui/auth-gate';
@@ -185,33 +188,38 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     return () => clearInterval(t);
   }, [waiting]);
 
-  // Sự kiện hết giờ khi màn đang mở: hỏi lại máy chủ để thôi mời quay. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
-  const [recheck, setRecheck] = useState(0);
+  // Đo giờ máy chủ sau khi màn đã vẽ xong, để lượt đo không tranh đường truyền với lượt tải vòng quay.
+  const signedIn = !!st?.me;
   useEffect(() => {
-    const wait = st ? W.wheelRecheckDelay(st.event, serverNow()) : null;
-    if (!st || wait === null) return;
-    let alive = true;
-    const again = () => alive && setRecheck((n) => n + 1);
-    const t = setTimeout(() => {
-      if (spinning.current || working.current) return again();
-      coreHttp.get<WheelState>(`/event-wheel/${at(st.event.slug)}`).then((next) => {
-        if (!alive) return;
-        if (spinning.current || working.current) return again();
-        const merged = W.wheelRechecked(st, next);
-        if (merged === next) loadedAt.current = Date.now();
-        setSt(merged);
-      }, (e: unknown) => {
-        if (!alive || errorStatus(e) !== 404 || spinning.current || working.current) return again();
-        // Sự kiện bị tắt hẳn: đi lại đường mở màn để ra màn đã đóng (còn quà thì hiện Túi quà).
+    if (!signedIn) return;
+    const t = setTimeout(() => void ensureServerClock(() => getServerTime(coreHttp)), CLOCK_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [signedIn]);
+  // Màn đang mở mà sự kiện hết giờ hay sang ngày mới: hỏi lại máy chủ. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
+  const [day, setDay] = useState(0);
+  const latest = useRef(st);
+  latest.current = st;
+  const watching = st?.event.open ? st.event.slug : null;
+  useEffect(() => {
+    if (!watching) return;
+    return watchWheelClock({
+      current: () => latest.current,
+      load: () => coreHttp.get<WheelState>(`/event-wheel/${at(watching)}`),
+      refresh: () => refreshAccessToken(true).then(Boolean),
+      busy: () => spinning.current || working.current,
+      apply: (next, fresh) => {
+        if (fresh) loadedAt.current = Date.now();
+        latest.current = next;
+        setSt(next);
+      },
+      newDay: () => setDay((n) => n + 1),
+      // Sự kiện bị tắt hẳn: đi lại đường mở màn để ra màn đã đóng (còn quà thì hiện Túi quà).
+      gone: () => {
         setSt(null);
         setAttempt((n) => n + 1);
-      });
-    }, wait);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [st, recheck]);
+      },
+    });
+  }, [watching]);
 
   if (phase !== 'authenticated' || !st?.me) {
     return (
@@ -425,7 +433,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       {!me.needsZalo && (
         <div ref={missions}>
           <MissionList groups={me.groups} elapsedMs={Date.now() - loadedAt.current} pending={pending} disabled={!event.open || busy} onAct={(m, kind) => act(m, { kind })} />
-          {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
+          {!ended && <EventQuestsPanel slug={slug} day={day} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
         </div>
       )}
       {top > 0 && (

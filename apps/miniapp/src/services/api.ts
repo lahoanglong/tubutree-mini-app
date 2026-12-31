@@ -22,7 +22,7 @@ export function apiMediaUrl(src: string): string {
 }
 
 let accessToken: string | null = null;
-let onUnauthorized: (() => Promise<string | null>) | null = null;
+let onUnauthorized: ((quiet?: boolean) => Promise<string | null>) | null = null;
 let deviceIdProvider: (() => Promise<string>) | null = null;
 /**
  * Phiên đang được khôi phục lúc mở app. Mọi request (trừ lệnh đăng nhập/refresh công khai, xem isAnonAuthCall)
@@ -84,7 +84,7 @@ export function setAuthReady(promise: Promise<unknown> | null): void {
 }
 
 /** Đăng ký callback refresh khi gặp 401 (set bởi auth store). */
-export function setUnauthorizedHandler(handler: (() => Promise<string | null>) | null): void {
+export function setUnauthorizedHandler(handler: ((quiet?: boolean) => Promise<string | null>) | null): void {
   onUnauthorized = handler;
 }
 
@@ -92,9 +92,10 @@ export function setUnauthorizedHandler(handler: (() => Promise<string | null>) |
  * Làm mới access token ngay, gộp chung lượt refresh với interceptor 401. Dùng cho route @Public + OptionalJwtAuthGuard (game mini): ở đó
  * token hết hạn bị coi là khách chứ không trả 401, nên interceptor không bao giờ tự làm mới. Trả token mới, hoặc null khi không làm mới được.
  */
-export function refreshAccessToken(): Promise<string | null> {
+export function refreshAccessToken(quiet?: boolean): Promise<string | null> {
   if (!onUnauthorized) return Promise.resolve(null);
-  refreshInFlight ??= onUnauthorized().finally(() => {
+  // `quiet`: việc nền khách không bấm gì; hỏng thì không đăng xuất, không đổi màn. Lượt gọi API kế gặp 401 sẽ xử lý như thường.
+  refreshInFlight ??= onUnauthorized(quiet).finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;
