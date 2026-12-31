@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   cloudinary: true,
   readAndCompressImage: vi.fn(),
   uploadToCloudinary: vi.fn(),
+  logout: vi.fn(),
+  user: { zaloId: 'z1' } as { zaloId: string } | null,
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -28,7 +30,7 @@ vi.mock('../services/api', async (importOriginal) => ({
   getLoadErrorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }));
 vi.mock('../store/auth', () => ({
-  useAuthStore: Object.assign(() => ({}), {
+  useAuthStore: Object.assign(() => ({ logout: mocks.logout, user: mocks.user }), {
     getState: () => ({ user: { fullName: 'Lan', avatarUrl: null } }),
     setState: mocks.setAuthState,
   }),
@@ -329,6 +331,22 @@ describe('Sửa hồ sơ theo DS v2 (C-076, C-114)', () => {
     expect(save).not.toBeDisabled();
     fireEvent.click(save);
     expect(mocks.updateMe).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['tài khoản thật', 'z1', true],
+    ['khách tạm', 'guest_1', false],
+  ])('nút Đăng xuất: %s', async (_name, zaloId, shown) => {
+    mocks.user = { zaloId: zaloId as string };
+    mocks.logout.mockResolvedValue(undefined);
+    renderPage();
+    await screen.findByRole('button', { name: 'Lưu thay đổi' });
+    const button = screen.queryByRole('button', { name: 'Đăng xuất' });
+    expect(!!button).toBe(shown);
+    if (!button) return;
+    await act(async () => void fireEvent.click(button));
+    expect(mocks.logout).toHaveBeenCalledTimes(1);
+    expect(mocks.navigate).toHaveBeenCalledWith('/profile', { replace: true });
   });
 
   it('vùng chọn ảnh đại diện là nút thật cao >= 44px', async () => {
