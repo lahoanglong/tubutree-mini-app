@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { GOMDON_CANCEL, GOMDON_STATE } from '../integrations/gomdon/gomdon-status';
 
 export const ORDER_DELETE_FLAG = 'orders.admin_delete_enabled';
 export const ORDER_DELETE_MAX = 100;
@@ -20,6 +21,7 @@ export const ORDER_DELETE_CHECK_SELECT = {
   gomdonOrderId: true,
   gomdonPartnerCode: true,
   gomdonCancelStatus: true,
+  gomdonStatus: true,
   pancakeOrderId: true,
   pancakePushClaimedAt: true,
   pancakeCancelStatus: true,
@@ -91,7 +93,17 @@ export function orderDeleteBlock(o: OrderDeleteCheck, returns: number): string |
     return 'Đơn đã có tiền';
   }
   if (o._count.customerRefunds > 0) return 'Đơn có hoàn tiền';
-  const waybillOpen = (o.gomdonOrderId || o.gomdonPartnerCode) && o.gomdonCancelStatus !== 'CANCELLED' && o.gomdonCancelStatus !== 'NOT_NEEDED';
+  // Người giao vẫn có thể tới: đơn phải còn trong hàng đợi thu gom tới khi có người kiểm trên Gomdon.
+  const creationUnsure = o.gomdonStatus === GOMDON_STATE.CREATING || o.gomdonStatus === GOMDON_STATE.NEEDS_MANUAL_CHECK;
+  const handledByHand = o.gomdonCancelStatus === GOMDON_CANCEL.MANUAL_HANDLED;
+  if (
+    o.gomdonCancelStatus === GOMDON_CANCEL.FAILED ||
+    (creationUnsure && !handledByHand) ||
+    (o.gomdonStatus === GOMDON_STATE.MANUAL_HANDLED && !o.gomdonCancelStatus)
+  ) {
+    return 'Vận đơn chưa rõ, kiểm tra Gomdon trước';
+  }
+  const waybillOpen =(o.gomdonOrderId || o.gomdonPartnerCode) && o.gomdonCancelStatus !== 'CANCELLED' && o.gomdonCancelStatus !== 'NOT_NEEDED';
   if (o.shippedAt || o.deliveredAt || o.shippingCode || waybillOpen || o.pancakeCancelStatus === 'TOO_LATE') return 'Đã bàn giao vận chuyển';
   if (returns > 0) return 'Đơn có đổi trả';
   if (o._count.commissions > 0) return 'Đơn có hoa hồng';

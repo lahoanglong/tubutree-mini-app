@@ -8,6 +8,7 @@ import { CRON_TZ } from '../../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { isPushableOrderCode } from './chodeli-partner-order.body';
 import {
@@ -222,6 +223,8 @@ export class ChodeliPartnerOrderSweeper {
           fulfillerStorefrontId: storefrontId,
           createdAt: { gte: since },
           status: { in: [...status] },
+          // Đơn huỷ rồi bị xoá trong một phút vẫn phải tới ERP và KAM, không thì đơn có thể vẫn được duyệt và giao.
+          ...(status.includes('CANCELLED') ? INCLUDE_DELETED : {}),
         },
         orderBy: { createdAt: 'asc' },
         skip: page * CHODELI_PARTNER_ORDER_SWEEP_LIMIT,

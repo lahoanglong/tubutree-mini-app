@@ -4,6 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { QUEUE_GOMDON_EVENTS } from '../../../jobs/queues';
 import { GomdonOrderService } from './gomdon-order.service';
 import { GOMDON_JOB_EVENT, addGomdonJob } from './gomdon-queue';
@@ -159,6 +160,8 @@ export class GomdonReconcileService {
       where: {
         hasRecyclingPickup: true,
         status: 'CANCELLED',
+        // Đơn huỷ rồi bị xoá vẫn có thể còn người tới lấy.
+        ...INCLUDE_DELETED,
         gomdonCancelStatus: null,
         updatedAt: { lt: this.minutesAgo(GomdonReconcileService.CANCEL_STALE_MINUTES) },
         // CÓ vận đơn = id số HOẶC chỉ mã BestExpress (vận đơn chỉ-có-mã vẫn là vận đơn sống).
@@ -178,6 +181,7 @@ export class GomdonReconcileService {
       where: {
         hasRecyclingPickup: true,
         status: 'CANCELLED',
+        ...INCLUDE_DELETED,
         gomdonCancelStatus: GOMDON_CANCEL.FAILED,
         gomdonCancelRetrySince: { gt: this.minutesAgo(GomdonReconcileService.CANCEL_RETRY_WINDOW_HOURS * 60) },
         // Lần thử trước (job 8 lần) đã kết thúc ít nhất một khoảng — không dồn gọi Gomdon liên tục.

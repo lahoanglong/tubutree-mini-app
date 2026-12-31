@@ -3,7 +3,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import { readMssEnv } from '../integrations/mss/mss-config';
 import { MSS_JSON_RULES, MSS_STAFF_ORDER_ZALO_KEY, MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY } from '../integrations/mss/mss-flag-keys';
 import { MssClient, type MssFetch } from '../integrations/mss/mss.client';
-import { parseStaffZaloRecipient, readStaffZaloSettings, staffOrderZaloText, type StaffOrderFacts, type StaffOrderZaloCandidate } from './staff-order-zalo';
+import { findUnqueuedStaffOrderNotices, parseStaffZaloRecipient, readStaffOrderFacts, readStaffZaloSettings,staffOrderZaloText, type StaffOrderFacts, type StaffOrderZaloCandidate } from './staff-order-zalo';
 import { StaffOrderZaloCron } from './staff-order-zalo.cron';
 
 /** Phần không cần DB: chữ tin, thử lại, chống trùng, cờ. Câu SQL chọn đơn và nhãn đơn thử nằm ở test/integration-race/staff-order-zalo.race-spec.ts. */
@@ -88,6 +88,17 @@ beforeEach(() => {
   jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
+
+describe('đơn khách tự huỷ rồi bị quản trị xoá', () => {
+  it('hai câu truy vấn không lọc đơn đã xoá: nhóm đã nhận đơn mới vẫn phải nhận tin huỷ', async () => {
+    const seen: string[] = [];
+    const prisma = { $queryRaw: async (sql: { sql: string }) => (seen.push(sql.sql), []) } as never;
+    await findUnqueuedStaffOrderNotices(prisma, new Date(0), new Date());
+    await readStaffOrderFacts(prisma, 'o1');
+    expect(seen).toHaveLength(2);
+    for (const sql of seen) expect(sql).not.toContain('deletedAt');
+  });
+});
 
 describe('chữ của tin', () => {
   it('đơn mới: mã, tổng tiền, cách trả, đường dẫn', () => {

@@ -73,6 +73,13 @@ describe('GomdonReconcileService', () => {
     expect(gomdonOrder.enqueueCancel).toHaveBeenCalledWith('o3');
   });
 
+  it('đơn huỷ bị quản trị xoá trước lượt đối soát vẫn được đẩy lại lệnh huỷ vận đơn', async () => {
+    const { svc, prisma } = build();
+    await svc.redriveCancels();
+    expect(prisma.order.findMany.mock.calls).toHaveLength(2);
+    for (const [args] of prisma.order.findMany.mock.calls) expect(args.where).toHaveProperty('deletedAt', undefined);
+  });
+
   it('huỷ còn treo: vận đơn chỉ có mã BestExpress (thiếu id số) cũng tính là CÓ vận đơn', async () => {
     const { svc, prisma } = build();
     await svc.redriveCancels();
