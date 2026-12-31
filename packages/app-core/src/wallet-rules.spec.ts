@@ -54,8 +54,16 @@ describe('walletTxLabel (sao kê Ví)', () => {
 
 describe('formatWalletTxTime', () => {
   it('dd/MM HH:mm theo giờ Việt Nam, không theo múi giờ máy', () => {
-    expect(formatWalletTxTime('2026-10-05T01:07:00.000Z')).toBe('05/10 08:07');
-    expect(formatWalletTxTime('2026-10-05T17:30:00.000Z')).toBe('06/10 00:30');
+    const now = Date.parse('2026-11-01T00:00:00.000Z');
+    expect(formatWalletTxTime('2026-10-05T01:07:00.000Z', now)).toBe('05/10 08:07');
+    expect(formatWalletTxTime('2026-10-05T17:30:00.000Z', now)).toBe('06/10 00:30');
+  });
+
+  it('khác năm hiện tại (giờ VN) thì thêm năm', () => {
+    const now = Date.parse('2027-01-01T03:00:00.000Z');
+    expect(formatWalletTxTime('2026-10-05T01:07:00.000Z', now)).toBe('05/10/2026 08:07');
+    expect(formatWalletTxTime('2026-12-31T16:59:00.000Z', now)).toBe('31/12/2026 23:59');
+    expect(formatWalletTxTime('2026-12-31T17:00:00.000Z', now)).toBe('01/01 00:00');
   });
 });
 

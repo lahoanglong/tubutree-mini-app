@@ -28,8 +28,9 @@ describe.each(['America/New_York', 'UTC', 'Pacific/Auckland'])('giờ khách đ�
   });
 
   it('giờ ví', () => {
-    expect(formatWalletTxTime('2026-10-05T01:07:00.000Z')).toBe('05/10 08:07');
-    expect(formatWalletTxTime('2026-10-05T17:30:00.000Z')).toBe('06/10 00:30');
+    const now = Date.parse('2026-11-01T00:00:00.000Z');
+    expect(formatWalletTxTime('2026-10-05T01:07:00.000Z', now)).toBe('05/10 08:07');
+    expect(formatWalletTxTime('2026-10-05T17:30:00.000Z', now)).toBe('06/10 00:30');
   });
 
   it('ngày giao dự kiến lấy ngày lịch Việt Nam của "bây giờ"', () => {

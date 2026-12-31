@@ -49,9 +49,11 @@ export function walletNegativeCheckoutReason(owed: string): string {
   return `Số dư Ví Tubu đang âm ${owed} do thu hồi hoa hồng đơn trả hàng. Hãy chọn cách thanh toán khác, hoa hồng mới sẽ bù vào số âm.`;
 }
 
-/** dd/MM HH:mm theo giờ Việt Nam (UTC+7 quanh năm), không theo múi giờ máy. Không dùng toLocale* vì ICU mới đổi định dạng ngày "vi-VN". */
-export function formatWalletTxTime(iso: string): string {
-  const d = new Date(new Date(iso).getTime() + 7 * 3_600_000);
+/** dd/MM HH:mm theo giờ Việt Nam (UTC+7 quanh năm), khác năm với `now` thì dd/MM/yyyy HH:mm. Không dùng toLocale* vì ICU mới đổi định dạng ngày "vi-VN". */
+export function formatWalletTxTime(iso: string, now: number = Date.now()): string {
+  const vn = (ms: number) => new Date(ms + 7 * 3_600_000);
+  const d = vn(new Date(iso).getTime());
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  const year = d.getUTCFullYear() === vn(now).getUTCFullYear() ? '' : `/${d.getUTCFullYear()}`;
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}${year} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
