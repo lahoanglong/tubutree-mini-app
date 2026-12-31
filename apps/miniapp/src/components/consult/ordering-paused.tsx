@@ -1,5 +1,6 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { usePublicConfig } from '../../hooks/use-public-config';
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { getPublicConfig, type PublicConfig } from '../../services/shop-api';
 
 /**
  * Context chứ không đọc cấu hình tại chỗ: thành phần dùng chung (thẻ sản phẩm, hàng mua kèm) không cần QueryClient,
@@ -9,7 +10,26 @@ export const OrderingPausedContext = createContext(false);
 
 export const useOrderingPaused = () => useContext(OrderingPausedContext);
 
+export const ORDERING_PAUSED_FALLBACK_MS = 4_000;
+
+/**
+ * Chỉ đọc bộ đệm, không đặt observer ở gốc app: observer thường trực ở gốc làm đổi nhịp tải của màn đầu
+ * (trang gian hàng đọc lại giỏ sau khi đã hiện nút).
+ */
 export function OrderingPausedProvider({ children }: { children: ReactNode }) {
-  const paused = usePublicConfig().orderingPaused === true;
-  return <OrderingPausedContext.Provider value={paused}>{children}</OrderingPausedContext.Provider>;
+  const client = useQueryClient();
+  const config = useSyncExternalStore(
+    (notify) => client.getQueryCache().subscribe(notify),
+    () => client.getQueryData<PublicConfig>(['public-config']),
+  );
+  // Đường lùi cho màn không tự đọc cấu hình. Chờ để màn đầu tự hỏi trước: tải sớm ở gốc làm đổi nhịp tải của nó.
+  // Đăng xuất xoá cả bộ đệm nên xét lại mỗi khi cấu hình vắng mặt; lỗi mạng không đổi `config` nên không lặp.
+  useEffect(() => {
+    if (config) return undefined;
+    const timer = setTimeout(() => {
+      if (!client.getQueryState(['public-config'])) void client.prefetchQuery({ queryKey: ['public-config'], queryFn: () => getPublicConfig() });
+    }, ORDERING_PAUSED_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [client, config]);
+  return <OrderingPausedContext.Provider value={config?.orderingPaused === true}>{children}</OrderingPausedContext.Provider>;
 }
