@@ -360,7 +360,7 @@ function LoginInner() {
               {zaloFirst && !zaloRetry && (
                 <>
                   {zaloButton('Đăng nhập với Zalo', `${zaloNoApp && emailOn ? ui.btnSecondary : ui.btnPrimary} w-full`)}
-                  <ZaloAppHint via={via} />
+                  <ZaloAppHint via={via} privateNote />
                 </>
               )}
               {phoneOn && (
@@ -404,7 +404,7 @@ function LoginInner() {
                 {zaloShown && (
                   <>
                     {zaloButton('Đăng nhập với Zalo', `${zaloClass} w-full`)}
-                    <ZaloAppHint via={via} />
+                    <ZaloAppHint via={via} privateNote />
                   </>
                 )}
                 {googleOn && (

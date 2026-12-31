@@ -606,6 +606,8 @@ export const SHOP_COPY: Record<string, string> = {
   // Mini App: lối xác minh SĐT nằm ngay trên dòng quà (không mở sheet lúc bấm Đặt hàng).
   'checkout.gift.verifyPhone': 'Xác minh ngay',
   'checkout.useZaloPhone': 'Dùng số Zalo của tôi',
+  // Trang đăng nhập web trên điện thoại: chế độ ẩn danh mất nút mở app ở trang Zalo mà web không nhận ra được.
+  'login.zaloPrivate': 'Đang ẩn danh? Mở cửa sổ thường để đăng nhập qua app Zalo.',
   // Form địa chỉ (Mini App + web): đọc qua aria-live và hiện dưới ô Phường/Xã sau khi dán một khối địa chỉ (address-paste.ts).
   'checkout.addressPasteFilled': 'Đã điền từ nội dung bạn dán. Bạn kiểm lại Phường/Xã nhé.',
   'cart.giftNote': '🎁 Quà đổi điểm sẽ tự thêm ở bước thanh toán · 0đ',
