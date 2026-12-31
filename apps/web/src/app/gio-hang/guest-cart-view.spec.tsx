@@ -857,6 +857,20 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     expect(c.querySelector('[data-testid="cart-zone-hint"]')).toBeNull();
   });
 
+  it('tạm ngưng đặt hàng: giỏ không còn "Giao tới" hay "Đổi địa chỉ" dẫn sang màn tạm ngưng', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shipTo: { ward: 'Phường Cầu Giấy', province: 'Thành phố Hà Nội' }, zoneHint: { code: 'ZONE_HCM_ONLY', zones: ['food'], message: 'Chỉ giao TP.HCM.' } } as never);
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const qc = qcOn();
+    qc.setQueryData(['public-config'], { ...PUBLIC_CONFIG_FALLBACK, webGuestCartEnabled: true, webGuestCheckoutEnabled: true, orderingPaused: true });
+    const r = render(<GuestCartView empty={<p>Giỏ trống</p>} gridClassName="grid" />, qc);
+    mounted.push(r);
+    await waitUntil(() => !!r.container.querySelector('[data-testid="cart-total-value"]'));
+    await flush(10);
+    expect(r.container.querySelector('[data-testid="cart-ship-to"]')).toBeNull();
+    expect(r.container.querySelector('[data-testid="cart-zone-hint"]')).toBeNull();
+    expect(r.container.querySelector('a[href="/thanh-toan"]')).toBeNull();
+  });
+
   it('dòng "Giao tới …": máy chưa có địa chỉ (shipTo null) thì mời chọn địa chỉ', async () => {
     quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shipTo: null });
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);

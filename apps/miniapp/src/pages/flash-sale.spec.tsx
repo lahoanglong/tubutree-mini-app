@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
     addToCart: vi.fn(),
     getCart: vi.fn(),
     fetchCategories: vi.fn(),
+    getPublicConfig: vi.fn(async () => ({})),
   };
   m.setStatus = (status) => {
     m.status = status;
@@ -43,6 +44,7 @@ vi.mock('../services/shop-api', async (importOriginal) => ({
   addToCart: mocks.addToCart,
   getCart: mocks.getCart,
   fetchCategories: mocks.fetchCategories,
+  getPublicConfig: mocks.getPublicConfig,
 }));
 vi.mock('../store/auth', async () => {
   const { useSyncExternalStore } = await import('react');
@@ -154,6 +156,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Trang Giờ vàng: khung giờ và danh sách', () => {
+  it('mở thẳng trang là tự đọc cấu hình, không chờ đường lùi ở gốc app để biết đang tạm ngưng', () => {
+    renderPage();
+    expect(mocks.getPublicConfig).toHaveBeenCalled();
+  });
+
   it('có tiêu đề, dải tab khung giờ, chọn sẵn khung đang diễn ra và hiện món của nó', async () => {
     serve({ items: { s12: itemsOf(S12, [item('a'), item('b')]) } });
     renderPage();

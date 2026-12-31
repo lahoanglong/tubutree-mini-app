@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   fetchPurchasedItems: vi.fn(),
   fetchOrder: vi.fn(),
   repurchaseOrder: vi.fn(),
+  getPublicConfig: vi.fn(async () => ({})),
   openSnackbar: vi.fn(),
   authStatus: 'authenticated' as string,
   reminder: null as unknown,
@@ -61,6 +62,7 @@ vi.mock('../services/shop-api', () => ({
   fetchPurchasedItems: mocks.fetchPurchasedItems,
   fetchOrder: mocks.fetchOrder,
   repurchaseOrder: mocks.repurchaseOrder,
+  getPublicConfig: mocks.getPublicConfig,
   addToCart: vi.fn(),
 }));
 vi.mock('../services/buy-flow-events', () => ({ trackReorderReminderCta: vi.fn(), trackReorderClicked: vi.fn(), trackReorderCompleted: vi.fn() }));
@@ -115,6 +117,11 @@ describe('Trang Thông báo: khung DS v2 (C-076, C-114)', () => {
     mocks.authStatus = 'authenticated';
     mocks.getNotifications.mockResolvedValue([ORDER_UNREAD, POINTS_READ]);
     mocks.markNotificationRead.mockResolvedValue({ ok: true });
+  });
+
+  it('mở thẳng trang là tự đọc cấu hình, không chờ đường lùi ở gốc app để biết đang tạm ngưng', () => {
+    renderPage();
+    expect(mocks.getPublicConfig).toHaveBeenCalled();
   });
 
   it('đúng một h1 "Thông báo" ở mọi trạng thái: đang tải, có tin, trống, lỗi', async () => {

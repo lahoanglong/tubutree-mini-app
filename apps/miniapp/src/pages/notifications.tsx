@@ -45,6 +45,7 @@ import { useHasSubscription } from '../hooks/use-has-subscription';
 import { useMeSummary } from '../hooks/use-me-summary';
 import { AuthGate } from '../components/ui/auth-gate';
 import { useAuthPhase } from '../hooks/use-auth-phase';
+import { usePublicConfig } from '../hooks/use-public-config';
 import { vi } from '../i18n/vi';
 import { fetchOrder, fetchPurchasedItems } from '../services/shop-api';
 import { trackReorderClicked, trackReorderReminderCta } from '../services/buy-flow-events';
@@ -150,6 +151,8 @@ export default function NotificationsPage() {
   const [group, setGroup] = useState<(typeof NOTIFICATION_GROUP_TABS)[number]['key']>('all');
   const [selectedNotif, setSelectedNotif] = useState<NotificationDTO | null>(null);
   const orderingPaused = useOrderingPaused();
+  // Trang mở thẳng từ thông báo đẩy: tự đọc cấu hình, không chờ đường lùi ở gốc app.
+  usePublicConfig();
   const [reorderTarget, setReorderTarget] = useState<ReorderTarget | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
   const reminderBusyRef = useRef(false); // chặn double-tap đồng bộ (state chỉ cập nhật sau render)
