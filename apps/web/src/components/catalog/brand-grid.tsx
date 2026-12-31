@@ -14,7 +14,7 @@ const AVATAR = 48;
 /** Chip tên cho thương hiệu chưa có logo: chiếm cả ô, cao tối thiểu 44px, tên dài xuống tối đa hai dòng như nhãn dưới logo. */
 const CHIP_MIN_HEIGHT = 44;
 const CHIP_STYLE = {
-  width: '100%', minHeight: CHIP_MIN_HEIGHT, boxSizing: 'border-box', padding: 'var(--space-stack-xs) var(--space-stack-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+  width: '100%', minHeight: CHIP_MIN_HEIGHT, boxSizing: 'border-box', padding: 'var(--space-stack-xs)', display: 'flex', alignItems: 'center', justifyContent: 'center',
   textAlign: 'center', borderRadius: 'var(--radius-card)', background: 'var(--color-bg-subtle)', color: 'var(--color-text-primary)',
 } as const;
 
@@ -60,7 +60,8 @@ export function BrandGrid({ brands, onSelect }: BrandGridProps) {
               onSelect(b.brand);
             }}
             style={{
-              minHeight: 44, minWidth: 0, padding: '8px 4px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center',
+              // Chip chữ cần cả bề ngang ô (84px ở 390); ô có logo giữ lề để nhãn dưới ảnh không chạm nhau.
+              minHeight: 44, minWidth: 0, padding: b.logoUrl ? '8px 4px' : 'var(--space-stack-sm) 0', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center',
               gap: 6, fontFamily: 'inherit', background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', textDecoration: 'none',
             }}
           >

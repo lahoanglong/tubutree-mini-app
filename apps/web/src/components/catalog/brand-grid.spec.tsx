@@ -83,6 +83,14 @@ describe('BrandGrid', () => {
     expect(label.style.whiteSpace).not.toBe('nowrap');
   });
 
+  it('chip chưa có logo dùng gần hết bề ngang ô (tên dài như "Le Plateau Coffee" bớt xuống dòng); ô có logo giữ lề', () => {
+    const { c } = mount([{ brand: 'Tubu', count: 9, logoUrl: 'https://img.test/tubu.png' }, ...brands(3)]);
+    const chip = c.querySelector<HTMLElement>('[data-testid="brand-chip"]')!;
+    expect(chip.style.padding).toBe('var(--space-stack-xs)');
+    expect(chip.closest('a')!.style.padding).toBe('var(--space-stack-sm) 0');
+    expect(c.querySelector('img')!.closest('a')!.style.padding).toBe('8px 4px');
+  });
+
   it('4 cột ở điện thoại như Mini, một hàng 12 ô ở lg', () => {
     const { c } = mount(brands(5));
     const grid = c.querySelector('a')!.parentElement!;
