@@ -14,6 +14,7 @@ const base: OrderDeleteCheck = {
   gomdonOrderId: null,
   gomdonPartnerCode: null,
   gomdonCancelStatus: null,
+  gomdonStatus: null,
   pancakeOrderId: '1',
   pancakePushClaimedAt: null,
   pancakeCancelStatus: 'CANCELLED',
@@ -52,6 +53,10 @@ describe('orderDeleteBlock', () => {
     ['Đang đồng bộ Pancake', { pancakeCancelStatus: 'PENDING' }],
     ['Đang đồng bộ Pancake', { pancakeOrderId: null, pancakePushClaimedAt: new Date(), pancakeCancelStatus: null }],
     ['Còn việc Pancake cần xử lý', { pancakeAttentionAt: new Date() }],
+    ['Vận đơn chưa rõ, kiểm tra Gomdon trước', { gomdonStatus: 'CREATING' }],
+    ['Vận đơn chưa rõ, kiểm tra Gomdon trước', { gomdonStatus: 'NEEDS_MANUAL_CHECK' }],
+    ['Vận đơn chưa rõ, kiểm tra Gomdon trước', { gomdonCancelStatus: 'FAILED' }],
+    ['Vận đơn chưa rõ, kiểm tra Gomdon trước', { gomdonOrderId: 'G1', gomdonCancelStatus: 'FAILED' }],
   ])('%s: %o', (reason, patch) => {
     expect(orderDeleteBlock({ ...base, ...patch }, 0)).toBe(reason);
   });

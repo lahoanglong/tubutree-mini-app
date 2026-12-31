@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { CartRecoveryStatus, type Prisma } from '@prisma/client';
 import type { ReminderExcludeReason } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { emptySample, PREVIEW_ROW_CAP, type ReadDb, type ReminderSample } from '../notifications/reminder-sample';
@@ -336,6 +337,7 @@ export class CartRecoveryService {
             where: {
               userId: { in: userIds },
               createdAt: { gt: earliest, ...(until ? { lte: until } : {}) },
+              ...INCLUDE_DELETED,
             },
             _max: { createdAt: true },
           }),

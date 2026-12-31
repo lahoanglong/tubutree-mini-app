@@ -3,6 +3,7 @@ import { canonicalIds } from '../../common/merged-family';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -155,7 +156,7 @@ export class RemarketingService {
         if (cart.abandonRemindedAt && cart.abandonRemindedAt >= cart.updatedAt) continue;
 
         // Đã đặt đơn sau lần đổi giỏ cuối: món còn lại là phần khách chưa mua, không phải giỏ bỏ quên (dọn giỏ sau đơn mua một phần giữ nguyên giờ).
-        const ordered = await this.prisma.order.findFirst({ where: { userId: cart.userId, createdAt: { gt: cart.updatedAt } }, select: { id: true } });
+        const ordered = await this.prisma.order.findFirst({ where: { userId: cart.userId, createdAt: { gt: cart.updatedAt }, ...INCLUDE_DELETED }, select: { id: true } });
         if (ordered) continue;
 
         // Atomic guard chống double-send khi cron chạy chồng: chỉ set nếu vẫn
