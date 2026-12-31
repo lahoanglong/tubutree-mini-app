@@ -34,4 +34,33 @@ describe('tileSize: dung tích trong tên món, để thẻ hiện lại khi tê
   it('tên gõ bằng dấu tổ hợp (NFD) cho cùng kết quả với tên dựng sẵn', () => {
     expect(tileSize('Mật hoa dừa tươi Organic Sokfarm 1 lít'.normalize('NFD'))).toBe('1 lít');
   });
+
+  it('hai dung tích khác nhau trong một tên: không hiện, một số đứng riêng là sai', () => {
+    for (const name of ['Bộ đôi dầu gội 500ml + dầu xả 300ml', 'Combo nước giặt 3,8L & nước xả 2L', 'Tinh dầu sả chanh 10ml, 50ml']) {
+      expect(tileSize(name), name).toBeNull();
+    }
+    expect(tileSize('Combo dầu gội 500ml + dầu xả 500ml')).toBe('500ml');
+  });
+
+  it('dung sai "±" không phải dung tích của món', () => {
+    expect(tileSize('Cá hồi phi lê cắt khúc 600g (±50g)')).toBe('600g');
+    expect(tileSize('Thịt ba rọi khay 500g +/- 20g')).toBe('500g');
+  });
+
+  it('khoảng viết bằng chữ "đến": không hiện', () => {
+    for (const name of ['Gà ta thả vườn nguyên con từ 1,3kg đến 1,5kg', 'Gà ta thả vườn 1.3 đến 1.5kg']) {
+      expect(tileSize(name), name).toBeNull();
+    }
+  });
+
+  it('số gói đứng trước ("10 gói x 25g"): không hiện số của một gói', () => {
+    for (const name of ['Cà phê hoà tan sầu riêng 10 gói x 25g', 'Sữa hạt óc chó thùng 48 hộp x 180ml']) {
+      expect(tileSize(name), name).toBeNull();
+    }
+  });
+
+  it('số lượng đứng sau viết bằng "×" hay "*" giữ nguyên như "x2", không rụng còn một chai', () => {
+    expect(tileSize('Nước rửa chén Fuwa3e hương sả 500ml×2')).toBe('500ml×2');
+    expect(tileSize('Nước rửa chén Fuwa3e hương sả 500ml*2')).toBe('500ml*2');
+  });
 });
