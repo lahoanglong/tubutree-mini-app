@@ -339,6 +339,7 @@ export class SubscriptionBoxesService {
 
   async addItem(userId: string, boxId: string, item: BoxItemInput) {
     await this.assertEnabled();
+    await assertOrderingOpen(this.config);
     this.subs.assertQuantity(item.quantity);
     const head = await this.prisma.subscription.findFirst({ where: { boxId, userId, status: { in: OPEN_STATUSES } }, orderBy: { id: 'asc' } });
     if (!head) throw new NotFoundException(BOX_NOT_FOUND);

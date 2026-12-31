@@ -12,6 +12,7 @@ import { cartKey } from '@/lib/cart-key';
 import { formatVnd } from '@/lib/format-vnd';
 import { loginHref } from '@/lib/return-to';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 
 type ErrorKind = 'signIn' | 'error' | 'add';
 
@@ -35,6 +36,7 @@ function MealKitError({ kind }: { kind: ErrorKind }) {
 export function MealKitConcierge() {
   // Đọc ngữ cảnh trực tiếp thay vì useQueryClient: trang này dựng ở máy chủ và spec trang không có provider; thiếu provider thì chỉ bỏ bước cập nhật giỏ trong cache.
   const qc = useContext(QueryClientContext);
+  const paused = useOrderingPaused();
   const [budget, setBudget] = useState<number>(MEALKIT_BUDGETS[1]);
   const [result, setResult] = useState<MealKitResult | null>(null);
   const [busy, setBusy] = useState<'suggest' | number | null>(null);
@@ -111,9 +113,13 @@ export function MealKitConcierge() {
               {b.freeship ? fillLazyCopy('concierge.mealFree') : fillLazyCopy('concierge.mealGap', { gap: formatVnd(b.freeshipGap) })}
             </p>
           )}
-          <button type="button" disabled={busy !== null} onClick={() => onAdd(i)} className="mt-2 min-h-11 rounded-md bg-[var(--fm-carrot)] px-4 text-sm font-bold text-white disabled:opacity-60">
-            {busy === i ? '…' : fillLazyCopy('concierge.mealAdd')}
-          </button>
+          {paused ? (
+            <ConsultButton className="mt-2" />
+          ) : (
+            <button type="button" disabled={busy !== null} onClick={() => onAdd(i)} className="mt-2 min-h-11 rounded-md bg-[var(--fm-carrot)] px-4 text-sm font-bold text-white disabled:opacity-60">
+              {busy === i ? '…' : fillLazyCopy('concierge.mealAdd')}
+            </button>
+          )}
           {added === i && <p role="status" className="mt-1 text-xs">{fillLazyCopy('concierge.mealAdded')} <Link href="/gio-hang" className="underline">Xem giỏ</Link></p>}
           {error?.at === i && <MealKitError kind={error.kind} />}
         </article>

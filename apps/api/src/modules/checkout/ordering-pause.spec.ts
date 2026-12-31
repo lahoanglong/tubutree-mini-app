@@ -51,7 +51,10 @@ const PATHS: Path[] = [
   ['tạo hộp định kỳ', (p, prisma) =>
     build(SubscriptionBoxesService, { config: configOf(p), prisma, assertEnabled: async () => {}, subs: {} })
       .create('u1', { items: [] })],
-  ['giao hộp ngay', (p, prisma) =>
+  ['thêm món vào hộp định kỳ', (p, prisma) =>
+    build(SubscriptionBoxesService, { config: configOf(p), prisma, assertEnabled: async () => {}, subs: { assertQuantity() {} } })
+      .addItem('u1', 'b1', { variationId: 'v', quantity: 1 })],
+  ['giao hộp ngay',(p, prisma) =>
     build(SubscriptionBoxesService, { config: configOf(p), prisma, assertEnabled: async () => {} }).runNow('u1', 'b1')],
   ['mở nhóm mua chung', (p, prisma) => build(GroupBuyService, { config: configOf(p), prisma }).create('u1', 'p1')],
   ['tham gia nhóm mua chung', (p, prisma) => build(GroupBuyService, { config: configOf(p), prisma }).join('u1', 'g1')],

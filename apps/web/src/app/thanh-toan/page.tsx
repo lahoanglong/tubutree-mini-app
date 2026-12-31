@@ -776,16 +776,14 @@ export default function CheckoutPage() {
     if (button && !button.disabled && focusIsFree) button.focus({ preventScroll: true });
   }, [placeSettled, place.isPending, placeFailure, place.submittedAt]);
 
-  if (orderingPaused) {
-    return (
-      <Shell>
-        <div className="flex flex-col items-center gap-4 py-12 text-center">
-          <OrderingPausedNotice />
-          <ConsultButton size="lg" />
-        </div>
-      </Shell>
-    );
-  }
+  const pausedScreen = (
+    <Shell>
+      <div className="flex flex-col items-center gap-4 py-12 text-center">
+        <OrderingPausedNotice />
+        <ConsultButton size="lg" />
+      </div>
+    </Shell>
+  );
 
   if (phase === 'loading') {
     return (
@@ -822,6 +820,7 @@ export default function CheckoutPage() {
         </Shell>
       );
     }
+    if (orderingPaused) return pausedScreen;
     return (
       <Shell>
         <LoginRequired message="Đăng nhập để thanh toán đơn hàng." returnTo="/thanh-toan" />
@@ -883,6 +882,8 @@ export default function CheckoutPage() {
       </Shell>
     );
   }
+
+  if (orderingPaused) return pausedScreen;
 
   // Khách đã chọn một phần giỏ mà các món đó không còn (xoá ở nơi khác) hay chưa chuyển sang giỏ tài khoản xong: không tính tiền phần khác, báo và đưa về giỏ.
   if (cartEmpty && ((cartQ.data?.items.length ?? 0) > 0 || guestPick)) {

@@ -134,6 +134,8 @@ export function ReorderSheet({ target, source, onClose, onDone, navigateToCart }
     else setFrozenCart(null);
   };
 
+  if (paused) return <ConsultSheet open={target !== null} onClose={onClose} />;
+
   return (
     <>
       <Sheet

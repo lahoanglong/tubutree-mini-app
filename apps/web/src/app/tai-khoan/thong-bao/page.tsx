@@ -12,6 +12,7 @@ import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems, type OrderItemView } from '@tubutree/app-core/api/orders';
 import { fetchOrder } from '@/lib/shop-client';
 import { useReorder } from '@/components/reorder/use-reorder';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
@@ -479,6 +480,7 @@ function Detail({
   const m = notificationMeta(n.templateCode);
   const action = notificationAction(n.templateCode, n.payload.data);
   const reorderCode = notificationReorderOrder(n.templateCode, n.payload.data);
+  const paused = useOrderingPaused();
   return (
     <div className="flex flex-col gap-4 tabular-nums">
       <div className="flex items-center gap-3">
@@ -494,7 +496,8 @@ function Detail({
       </div>
       <hr className="border-[color:var(--color-border-subtle)]" />
       <p className="whitespace-pre-line text-sm leading-relaxed text-[color:var(--color-text-primary)]">{n.payload.body || ''}</p>
-      {action?.kind === 'reorder' && (
+      {paused && (action?.kind === 'reorder' || reorderCode) && <ConsultButton fullWidth />}
+      {!paused && action?.kind === 'reorder' && (
         <button type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={() => onReorder(action.to)} className={`${ui.btnPrimary} w-full`}>
           {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}
           {action.label}
@@ -505,7 +508,7 @@ function Detail({
           {action.label}
         </Link>
       )}
-      {reorderCode && (
+      {!paused && reorderCode && (
         <button
           type="button"
           aria-busy={orderReorderBusy || undefined}

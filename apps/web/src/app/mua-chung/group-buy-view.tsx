@@ -551,9 +551,13 @@ function GroupCard({
               Mã của bạn: <span className="font-bold text-forest-700">{g.couponCode}</span> · chọn trong “Chọn mã” ở giỏ hàng, dùng trong 30 ngày.
             </p>
           )}
-          <Link href={g.couponCode ? `${productHref}?ma=${encodeURIComponent(g.couponCode)}` : productHref} className={`${ui.btnPrimary} mt-3 w-full`}>
-            {`Mua ngay với mã giảm giá ${g.discountPct}%`}
-          </Link>
+          {paused ? (
+            <ConsultButton fullWidth className="mt-3" />
+          ) : (
+            <Link href={g.couponCode ? `${productHref}?ma=${encodeURIComponent(g.couponCode)}` : productHref} className={`${ui.btnPrimary} mt-3 w-full`}>
+              {`Mua ngay với mã giảm giá ${g.discountPct}%`}
+            </Link>
+          )}
         </>
       ) : inOpenGroup ? (
         <>
