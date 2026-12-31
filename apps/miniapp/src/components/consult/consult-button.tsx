@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
-import { ORDERING_PAUSED_CTA, ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
+import { ORDERING_PAUSED_CTA, ORDERING_PAUSED_NOTICE_MINI } from'@tubutree/app-core/commerce/ordering-pause';
 import { Button, type ButtonProps } from '../ui/button';
 import { Text } from '../ui/text';
 
@@ -34,7 +34,7 @@ export function ConsultButton(props: ConsultButtonProps) {
 export function OrderingNotice() {
   return (
     <Text variant="caption" tone="secondary" as="p" data-testid="ordering-paused-notice">
-      {ORDERING_PAUSED_NOTICE}
+      {ORDERING_PAUSED_NOTICE_MINI}
     </Text>
   );
 }

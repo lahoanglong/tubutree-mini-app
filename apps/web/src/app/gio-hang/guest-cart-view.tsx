@@ -275,7 +275,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
           {/* Địa chỉ tính phí là địa chỉ khách nhập gần nhất ở /thanh-toan trên máy này: đổi ở đó (giỏ báo giá lại khi quay về). */}
           {/* Cấu hình chưa về: giữ chỗ 44px để dòng không chen vào đẩy danh sách khi cờ bật. Không còn dòng mua được (hết hàng, đã gỡ) thì không có
               báo giá nào để chờ: mời chọn địa chỉ thay vì khung chờ mãi. */}
-          {canPick && (
+          {canPick && !cfg.orderingPaused && (
             // Dòng "Giao tới" và "Đổi địa chỉ" cũng mở trang thanh toán: phải mang theo lựa chọn, không thì trang đó tính cả giỏ hay lựa chọn cũ.
             <div onClick={rememberPicked}>
               <CartShipTo
@@ -289,7 +289,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
             </div>
           )}
           {/* Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất của máy ngoài TP.HCM: không có phí giao, nói rõ vì sao và mời đổi địa chỉ (không để giỏ im lặng mất dòng phí). */}
-          {sq?.zoneHint && (
+          {sq?.zoneHint && !cfg.orderingPaused && (
             <p data-testid="cart-zone-hint" role="status" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-caption text-warning-fg">
               {sq.zoneHint.message}{' '}
               <Link href="/thanh-toan" onClick={rememberPicked} className="font-medium underline">
