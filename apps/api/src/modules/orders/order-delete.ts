@@ -94,7 +94,13 @@ export function orderDeleteBlock(o: OrderDeleteCheck, returns: number): string |
   }
   if (o._count.customerRefunds > 0) return 'Đơn có hoàn tiền';
   // Người giao vẫn có thể tới: đơn phải còn trong hàng đợi thu gom tới khi có người kiểm trên Gomdon.
-  if (o.gomdonStatus === GOMDON_STATE.CREATING || o.gomdonStatus === GOMDON_STATE.NEEDS_MANUAL_CHECK || o.gomdonCancelStatus === GOMDON_CANCEL.FAILED) {
+  const creationUnsure = o.gomdonStatus === GOMDON_STATE.CREATING || o.gomdonStatus === GOMDON_STATE.NEEDS_MANUAL_CHECK;
+  const handledByHand = o.gomdonCancelStatus === GOMDON_CANCEL.MANUAL_HANDLED;
+  if (
+    o.gomdonCancelStatus === GOMDON_CANCEL.FAILED ||
+    (creationUnsure && !handledByHand) ||
+    (o.gomdonStatus === GOMDON_STATE.MANUAL_HANDLED && !o.gomdonCancelStatus)
+  ) {
     return 'Vận đơn chưa rõ, kiểm tra Gomdon trước';
   }
   const waybillOpen =(o.gomdonOrderId || o.gomdonPartnerCode) && o.gomdonCancelStatus !== 'CANCELLED' && o.gomdonCancelStatus !== 'NOT_NEEDED';

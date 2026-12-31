@@ -913,18 +913,18 @@ describe('CheckoutService.placeOrder — giỏ đổi khi chờ khoá giỏ (R2-
     expect(orderCreate).not.toHaveBeenCalled();
   });
 
-  it('đơn đầu nhóm đã bị quản trị xoá: lần gửi lại vẫn tìm ra, không báo giỏ đổi', async () => {
+  it('đơn đầu nhóm đã bị quản trị xoá: lần gửi lại nhận ra và trả kiện còn sống, không trả đơn đã xoá', async () => {
     const { svc, cart, prisma, orderCreate } = build({ cartData: CART_I1 });
     (cart.lockForCheckout as jest.Mock).mockResolvedValueOnce([]);
     const { id: _id, userId: _u, ...snapshot } = ADDRESS;
     const row = { paymentMethod: 'COD', total: 100, shippingAddress: snapshot, hasRecyclingPickup: false };
     // Giả lập middleware xoá mềm: đơn đã xoá chỉ hiện khi câu truy vấn tự nêu `deletedAt`.
     (prisma.order as unknown as { findFirst: jest.Mock }).findFirst = jest.fn().mockImplementation(({ where }: { where: { code?: string } }) =>
-      Promise.resolve(where.code ? ('deletedAt' in where ? { ...row, id: 'o-dau', code: 'TUBU1', checkoutGroup: 'TUBU1' } : null) : { ...row, id: 'o-sau', code: 'TUBU2', checkoutGroup: 'TUBU1' }));
+      Promise.resolve(where.code ? ('deletedAt' in where ? { ...row, id: 'o-dau', code: 'TUBU1', checkoutGroup: 'TUBU1', deletedAt: new Date() } : null) : { ...row, id: 'o-sau', code: 'TUBU2', checkoutGroup: 'TUBU1' }));
     (prisma.order as unknown as { findMany: jest.Mock }).findMany = jest.fn().mockResolvedValue([{ shippingAddress: snapshot }]);
-    (prisma.order.findUniqueOrThrow as jest.Mock).mockResolvedValue({ id: 'o-dau', items: [] });
+    (prisma.order.findUniqueOrThrow as jest.Mock).mockImplementation(({ where }: { where: { id: string } }) => Promise.resolve({ id: where.id, items: [] }));
     const res = await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never, 'idem-key-k4');
-    expect(res.id).toBe('o-dau');
+    expect(res.id).toBe('o-sau');
     expect(orderCreate).not.toHaveBeenCalled();
   });
 

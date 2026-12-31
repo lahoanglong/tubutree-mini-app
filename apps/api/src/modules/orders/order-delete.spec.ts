@@ -61,6 +61,12 @@ describe('orderDeleteBlock', () => {
     expect(orderDeleteBlock({ ...base, ...patch }, 0)).toBe(reason);
   });
 
+  it('"Đã xử lý tay": chặn khi lệnh huỷ vận đơn chưa chạy, mở khi người đã kiểm xong lệnh huỷ', () => {
+    expect(orderDeleteBlock({ ...base, gomdonStatus: 'MANUAL_HANDLED' }, 0)).toBe('Vận đơn chưa rõ, kiểm tra Gomdon trước');
+    expect(orderDeleteBlock({ ...base, gomdonStatus: 'MANUAL_HANDLED', gomdonCancelStatus: 'MANUAL_HANDLED' }, 0)).toBeNull();
+    expect(orderDeleteBlock({ ...base, gomdonStatus: 'NEEDS_MANUAL_CHECK', gomdonCancelStatus: 'MANUAL_HANDLED' }, 0)).toBeNull();
+  });
+
   it('có yêu cầu đổi trả thì không xoá', () => {
     expect(orderDeleteBlock(base, 1)).toBe('Đơn có đổi trả');
   });

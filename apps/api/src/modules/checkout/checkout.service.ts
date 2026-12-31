@@ -1382,8 +1382,9 @@ export class CheckoutService {
       paymentMethod: true,
       total: true,
       shippingAddress: true,
+      deletedAt: true,
     } as const;
-    const latest = await this.prisma.order.findFirst({
+    const latest =await this.prisma.order.findFirst({
       where: {
         userId,
         type: 'RETAIL',
@@ -1401,7 +1402,8 @@ export class CheckoutService {
         ? await this.prisma.order.findFirst({ where: { userId, code: latest.checkoutGroup, ...INCLUDE_DELETED }, select })
         : latest;
     if (!primary || !(await this.isSameRequest(primary, dto))) return null;
-    return this.findOrderResponse(primary.id);
+    // Đơn đầu nhóm đã bị xoá thì khách không xem được nó: trả kiện còn sống.
+    return this.findOrderResponse(primary.deletedAt ? latest.id : primary.id);
   }
 
   /** Lỗi vi phạm ràng buộc unique của Prisma (P2002). */

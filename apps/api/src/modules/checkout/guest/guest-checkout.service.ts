@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma, type User } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import type { Env } from '../../../config/env.validation';
 import { isRealUser } from '../../../common/real-user';
 import { buyerFlashLimitKeys, flashIpHash } from '../../flash-sale/flash-buyer-keys';
@@ -197,7 +198,7 @@ export class GuestCheckoutService {
         if (recent && recent.paymentMethod === replayGuard.paymentMethod && sameAddress(recent.shippingAddress, replayGuard.address)) {
           // Đơn tách kiện: phần hoa nằm ở kiện hoa, có thể không phải đơn vừa đọc, nên so trên cả nhóm.
           const placed = await tx.order.findMany({
-            where: recent.checkoutGroup ? { checkoutGroup: recent.checkoutGroup, userId } : { id: recent.id },
+            where: recent.checkoutGroup ? { checkoutGroup: recent.checkoutGroup, userId, ...INCLUDE_DELETED } : { id: recent.id },
             select: { shippingAddress: true, items: { select: { variationId: true, quantity: true, isGift: true } } },
           });
           const items = placed.flatMap((o) => o.items).filter((i) => !i.isGift);
