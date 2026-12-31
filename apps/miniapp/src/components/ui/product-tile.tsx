@@ -2,6 +2,7 @@ import { useId, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'zmp-ui';
 import { Zap } from 'lucide-react';
 import type { CardBadge, CardVariant, ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
+import { vnd } from '@tubutree/app-core/commerce/money';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
 import { haptic } from '../../utils/haptic';
@@ -73,6 +74,9 @@ function rankBackground(rank: number, plain: boolean): { background: string; col
   if (!plain && rank >= 1 && rank <= 3) return { background: `var(--color-rank-${rank}-bg)`, color: 'var(--color-rank-fg)' };
   return { background: 'var(--color-rank-n-bg)', color: 'var(--color-rank-n-fg)' };
 }
+
+/** Nhãn đứng đầu dòng tên; bản sao tên trong TileSize dùng đúng kiểu này để xuống dòng như nhau. */
+const NAME_LABEL_STYLE: CSSProperties = { display: 'inline-block', verticalAlign: 'top', margin: '1px 4px 0 0', lineHeight: '16px' };
 
 /** Ảnh 64px của thẻ dòng không chứa được nhãn có lề: chú thích thành dải chữ ngang đáy ảnh. */
 const LINE_CAPTION_BADGE: CSSProperties = { display: 'block', textAlign: 'center', borderRadius: 0, padding: '1px 0' };
@@ -158,6 +162,20 @@ export function ProductTile({
       size={isLine ? 'sm' : 'tile'}
       tone={view.isDeal ? 'deal' : 'default'}
       layout={STACKED.has(variant) ? 'stack' : 'inline'}
+    />
+  );
+
+  // Thẻ xếp chồng có dòng giá gạch còn chỗ bên phải; thẻ lưới để giá và giá gạch chung dòng nên dung tích sang dòng "Đã bán".
+  const sizeBeside = view.size && STACKED.has(variant) ? view.size : null;
+  const sizeInMeta = view.size && variant === 'grid' ? view.size : null;
+  const sizeNode = (size: string) => (
+    <TileSize
+      size={size}
+      name={view.name}
+      label={label}
+      textVariant={caption ? 'caption' : 'body-sm'}
+      lineHeight={nameLine}
+      cut={variant === 'flash' ? TILE_METRICS.nameFlash : caption ? TILE_METRICS.nameCaption : TILE_METRICS.name}
     />
   );
 
@@ -301,7 +319,7 @@ export function ProductTile({
             }}
           >
             {label && (
-              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 4px 0 0', lineHeight: '16px' }}>
+              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={NAME_LABEL_STYLE}>
                 {label.text}
               </Badge>
             )}
@@ -331,8 +349,13 @@ export function ProductTile({
         <div data-ds-part={isLine ? 'foot' : undefined} style={{ marginTop: 'auto', paddingTop: TILE_METRICS.gap, minWidth: 0, ...(isLine ? LINE_FOOT : null) }}>
           <div style={isLine ? LINE_FOOT_TEXT : { display: 'contents' }}>
           {/* Thẻ xếp chồng luôn giữ chỗ dòng giá gạch ngay dưới giá: thẻ giá thường đứng cạnh thẻ đang giảm vẫn có số giá cùng độ cao. */}
-          <div data-ds-part="price" aria-hidden style={{ display: 'flex', minHeight: hidePrice || STACKED.has(variant) ? TILE_METRICS.price + (STACKED.has(variant) ? TILE_METRICS.compare : 0) : undefined }}>
+          <div data-ds-part="price" data-sized={sizeBeside ? '' : undefined} aria-hidden style={{ display: 'flex', minHeight: hidePrice || STACKED.has(variant) ? TILE_METRICS.price + (STACKED.has(variant) ? TILE_METRICS.compare : 0) : undefined }}>
             {price}
+            {sizeBeside && (
+              <span className="tubu-tile-size-row" data-compare={!hidePrice && view.compareAt && view.compareAt > view.price ? vnd(view.compareAt) : undefined}>
+                {sizeNode(sizeBeside)}
+              </span>
+            )}
           </div>
           {hasNote && (
             <Text data-ds-part="note" aria-hidden={noteSpoken !== undefined || undefined} variant="label" tone="tertiary" as="div" style={{ height: TILE_METRICS.note, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...FIXED_LINE(TILE_METRICS.note) }}>
@@ -348,6 +371,7 @@ export function ProductTile({
               as="div"
               numeric
               aria-hidden
+              data-sized={sizeInMeta ? '' : undefined}
               style={{ height: TILE_METRICS.meta, marginTop: TILE_METRICS.metaGap, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...FIXED_LINE(TILE_METRICS.meta) }}
             >
               {view.metaCompact && view.metaCompact !== view.meta ? (
@@ -357,6 +381,7 @@ export function ProductTile({
               ) : (
                 view.meta
               )}
+              {sizeInMeta && sizeNode(sizeInMeta)}
             </Text>
           )}
           </div>
@@ -366,6 +391,34 @@ export function ProductTile({
         {onAdd && !isLine && <AddButton block label={addLabel} onAdd={onAdd} />}
       </div>
     </div>
+  );
+}
+
+/**
+ * Dung tích chỉ hiện khi tên bị cắt, CSS thuần: bản sao vô hình của tên (cùng bề rộng, cùng kiểu chữ, không kẹp dòng) đặt cao hơn ô đúng
+ * `cut` px; phần bản sao cao quá `cut` mới là chỗ cho chữ, tên vừa chỗ thì phần đó cao 0. Chữ đi qua `content` nên không thêm chữ vào trang.
+ */
+function TileSize({ size, name, label, textVariant, lineHeight, cut }: { size: string; name: string; label: CardBadge | null; textVariant: 'caption' | 'body-sm'; lineHeight: number; cut: number }) {
+  return (
+    <span className="tubu-tile-size" data-size={size}>
+      <Text
+        variant={textVariant}
+        as="span"
+        className="tubu-tile-size-name"
+        data-size={size}
+        data-name={label ? undefined : name}
+        style={{ '--tile-size-cut': `${cut}px`, ...FIXED_LINE(lineHeight) } as CSSProperties}
+      >
+        {label && (
+          <>
+            <Badge tone={BADGE_TONE[label.kind]} size="sm" style={NAME_LABEL_STYLE}>
+              <span className="tubu-tile-size-text" data-text={label.text} />
+            </Badge>
+            <span className="tubu-tile-size-text" data-text={name} />
+          </>
+        )}
+      </Text>
+    </span>
   );
 }
 

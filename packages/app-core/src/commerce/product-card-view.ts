@@ -5,6 +5,7 @@ import { ecoCardBadge } from '../eco/facts';
 import { cardMetaCompact, cardMetaLine, cardMetaSpoken } from './card-meta';
 import { vnd } from './money';
 import { fillTileCopy, type TileCopyKey } from './tile-copy';
+import { tileSize } from './tile-name';
 
 export type CardVariant = 'grid' | 'rail-sm' | 'rail-md' | 'flash' | 'rank' | 'line';
 export type CardBadgeKind =
@@ -66,6 +67,8 @@ export interface ProductCardView {
   meta: string | null;
   /** Bản gọn của `meta` (chỉ "Đã bán 8,2k+") cho thẻ quá hẹp; thẻ chọn bản vừa chỗ theo bề rộng ô meta. Optional để fixture của gói khác vẫn biên dịch. */
   metaCompact?: string | null;
+  /** Dung tích trong tên (`tileSize`), thẻ hiện lại khi tên bị cắt; null ở thẻ dòng (tên chiếm cả bề ngang). Optional để fixture của gói khác vẫn biên dịch. */
+  size?: string | null;
   stock: 'in' | 'out';
   stockText: string | null;
   rank: number | null;
@@ -173,6 +176,7 @@ export function productCardView(input: ProductCardInput): ProductCardView {
         : null,
     meta: cardMetaLine(p),
     metaCompact: cardMetaCompact(p),
+    size: variant === 'line' || typeof p.name !== 'string' ? null : tileSize(p.name),
     stock: inStock ? 'in' : 'out',
     stockText,
     rank: input.rank ?? null,
