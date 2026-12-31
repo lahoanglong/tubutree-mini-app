@@ -10,6 +10,7 @@ import { ONBOARDING_SURVEY_ENABLED } from './onboarding-flag';
 import { OpenAppRouter } from './open-app-router';
 import { SiteSnowGate } from './season/site-snow-gate';
 import { MainLandmark } from './ui/main-landmark';
+import { OrderingPausedProvider } from './consult/ordering-paused';
 import { NotifyRegion } from './notify-region';
 import { RouteShell, RouteSkeleton, SilentBoundary } from './route-shell';
 import ErrorBoundary, { hashMessage } from './error-boundary';
@@ -218,6 +219,7 @@ export default function MyApp() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <FlashSalesPoller />
+        <OrderingPausedProvider>
         <App>
           <SnackbarProvider>
             <NotifyRegion />
@@ -332,6 +334,7 @@ export default function MyApp() {
             </ZMPRouter>
           </SnackbarProvider>
         </App>
+        </OrderingPausedProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

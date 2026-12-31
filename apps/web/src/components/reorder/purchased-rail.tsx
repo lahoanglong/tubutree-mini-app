@@ -29,6 +29,7 @@ import { joinDetailParts, joinVariationLine, variationLabel } from '@/lib/variat
 import { Badge } from '@/components/ui/badge';
 import { Button, Card, PriceTag, ProductThumb, SectionHeader, Skeleton, Text } from '@/components/mini';
 import { homeErrorMessage, HomeBlockErrorSuppressed } from '@/components/home/home-block-error';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { isEndpointMissing } from '@/components/home/home-blocks';
 import { useBlockQuery } from '@/components/home/use-block-query';
 import { QuickReorderBlock } from './quick-reorder-block';
@@ -102,6 +103,7 @@ function CompactRebuyCard({
   const router = useRouter();
   const discountPct = Math.round(usePublicConfig().subscribeDiscountPct * 100);
   const available = item.inStock !== false && item.stock > 0;
+  const paused = useOrderingPaused();
   // Chỉ mời "Định kỳ" khi API xác nhận hàng không chỉ bán lẻ; API cũ chưa trả `retailOnly` thì không mời (máy chủ có thể từ chối).
   const subscribable = item.retailOnly === false;
   const variation = variationLabel(item.variationName, 1, item.productName);
@@ -133,7 +135,11 @@ function CompactRebuyCard({
           </span>
         </span>
       </button>
-      {available ? (
+      {paused ? (
+        <div className="mt-2.5">
+          <ConsultButton fullWidth />
+        </div>
+      ) : available ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <Button variant="secondary" onPress={onRebuy} style={ACTION_STYLE}>
             {homeCopy.reorder.buy}
@@ -174,6 +180,7 @@ function RebuyLine({
   const router = useRouter();
   const available = item.inStock !== false && item.stock > 0;
   const notifiable = !available && onNotify !== undefined;
+  const paused = useOrderingPaused();
   const waiting = item.restockWaiting === true;
   const caption = joinDetailParts([
     variationLabel(item.variationName, 1, item.productName),
@@ -209,7 +216,9 @@ function RebuyLine({
               </span>
             </span>
           </button>
-          {available ? (
+          {paused ? (
+            <ConsultButton variant="icon" />
+          ) : available ? (
             <Button variant="secondary" onPress={onRebuy} style={LINE_BUTTON}>
               {homeCopy.reorder.buy}
             </Button>

@@ -1,5 +1,6 @@
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import '../../css/declutter.css';
+import { useOrderingPaused } from '../consult/ordering-paused';
 
 export interface PdpRebuyRowProps {
   /** "dd/mm" của lần mua (đơn đã giao) gần nhất, từ `pdpRebuy`. */
@@ -17,6 +18,8 @@ export interface PdpRebuyRowProps {
  * nút mua ở thanh dưới; gói Refill và Đặt định kỳ nằm ở dải chọn cách mua ngay sau dòng này (`PdpBuyModes`).
  */
 export function PdpRebuyRow({ dateLabel, variationName, busy, blocked, onRebuy }: PdpRebuyRowProps) {
+  // Thanh đáy của trang đã có "Nhận tư vấn": dòng mua lại chỉ ẩn.
+  if (useOrderingPaused()) return null;
   return (
     <div data-pdp-block="rebuy" className="tubu-rebuy">
       <p className="tubu-rebuy-text">{fillCopy('pdp.rebuyLine', { date: dateLabel })}</p>

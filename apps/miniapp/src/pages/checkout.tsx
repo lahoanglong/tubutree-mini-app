@@ -112,6 +112,8 @@ import { Radio, Checkbox, Field } from '../components/ui/form';
 import { rowKeyboardProps } from '../components/ui/row-keyboard';
 import { KeyValueRow } from '../components/ui/key-value-row';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
+import { ConsultButton, OrderingNotice } from '../components/consult/consult-button';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Button } from '../components/ui/button';
 import { Text } from '../components/ui/text';
 import { Input } from '../components/ui/input';
@@ -140,6 +142,7 @@ function tabStorage(): Storage | null {
 }
 
 export default function CheckoutPage() {
+  const orderingPaused = useOrderingPaused();
   const navigate = useNavigate();
   const goSmart = useSmartNavigate();
   const [policy, setPolicy] = useState<WebPolicySlug | null>(null);
@@ -794,6 +797,17 @@ export default function CheckoutPage() {
           tierOverview={loyaltyQ.data}
         />
       </Page>
+    );
+  }
+
+  if (orderingPaused) {
+    return (
+      <Shell>
+        <Box p={4}>
+          <OrderingNotice />
+          <ConsultButton fullWidth style={{ marginTop: 'var(--space-stack-md)' }} />
+        </Box>
+      </Shell>
     );
   }
 

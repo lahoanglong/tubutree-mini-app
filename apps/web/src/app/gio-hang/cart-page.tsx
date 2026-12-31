@@ -93,6 +93,7 @@ import {
 } from '@/components/coupon-box';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
+import { ConsultButton, OrderingPausedNotice } from '@/components/ordering-pause';
 import { ui, uiBar } from '@/lib/guest-ui';
 import {
   fulfillerLabel,
@@ -608,6 +609,7 @@ export default function CartPage() {
   // Mốc kiện khu mà dải vừa báo không đủ món (`aovZoneKey`): bỏ mốc đó, dải nhắm Tubu Tree hay quà như khi không có kiện khu.
   const [aovZoneEmptyKey, setAovZoneEmptyKey] = useState<string | null>(null);
   const publicConfig = usePublicConfig();
+  const paused = publicConfig.orderingPaused === true;
   const hasLines = (cartQ.data?.items.length ?? 0) > 0;
   useEffect(() => (hasLines ? preloadConfirmSheet() : undefined), [hasLines]);
 
@@ -1475,13 +1477,16 @@ export default function CartPage() {
               <span>{totalLabel}</span>
               <span>{formatVnd(shownTotal)}</span>
             </div>
+            {paused && <OrderingPausedNotice className="mt-3" />}
             {/* Dưới lg nút và lời giải thích nằm ở thanh dính đáy (cuối trang); từ lg giữ ở khung tóm tắt dính bên phải. */}
             <div className="hidden lg:sticky lg:bottom-0 lg:block lg:bg-[var(--color-bg-surface)] lg:py-4">
               <div className="mb-3 flex justify-between border-t border-[color:var(--color-border-subtle)] pt-3 font-bold tabular-nums text-[color:var(--color-text-primary)]">
                 <span>{totalLabel}</span>
                 <span>{formatVnd(shownTotal)}</span>
               </div>
-              {selectedItems.length === 0 ? (
+              {paused ? (
+                <ConsultButton fullWidth size="lg" />
+              ) : selectedItems.length === 0 ? (
                 <>
                   <button type="button" disabled className={`${ui.btnPrimary} w-full`}>
                     Thanh toán (0)
@@ -1731,7 +1736,11 @@ export default function CartPage() {
                   </span>
                 </button>
               </div>
-              {recovery ? (
+              {paused ? (
+                <div className="flex-[1_0_9.25rem]">
+                  <ConsultButton fullWidth size="lg" />
+                </div>
+              ) : recovery ? (
                 // Nhãn một chạm dài hơn "Thanh toán (n)": nút xuống hàng riêng dưới tổng và giãn hết bề ngang (như Mini App), không bị cắt chữ.
                 <button
                   type="button"

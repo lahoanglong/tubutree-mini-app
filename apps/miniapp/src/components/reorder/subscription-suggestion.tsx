@@ -15,6 +15,7 @@ import { coreHttp } from '../../services/core-http';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../../utils/features';
 import { Icon } from '../ui/icon';
 import { Text } from '../ui/text';
+import { useOrderingPaused } from '../consult/ordering-paused';
 
 // Sheet Đặt định kỳ chỉ cần khi khách chạm gợi ý: tải lười để sheet Mua lại và tab Định kỳ không gánh nó.
 const SubscribeSheet = lazy(() => import('../subscribe-sheet').then((m) => ({ default: m.SubscribeSheet })));
@@ -44,7 +45,8 @@ const ROW_STYLE = {
  */
 export function useSubscriptionSuggestion(open: boolean, variationIds?: readonly string[]): { suggestion: SubscriptionSuggestion | null; discountFraction: number } {
   const authed = useAuthPhase() === 'authenticated';
-  const on = open && SUBSCRIPTIONS_IN_MINIAPP && authed;
+  const paused = useOrderingPaused();
+  const on = open && SUBSCRIPTIONS_IN_MINIAPP && authed && !paused;
   const q = useQuery({
     // Dưới khoá ['subscriptions']: tạo, sửa, huỷ gói làm mới khoá đó nên gợi ý cho món vừa có gói biến mất ngay.
     queryKey: ['subscriptions', 'suggestions'],

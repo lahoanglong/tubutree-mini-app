@@ -93,6 +93,8 @@ export interface PublicConfig {
   webGuestCartEnabled?: boolean;
   /** Cờ `checkout.bank_transfer_paused`: đang tạm dừng nhận chuyển khoản, ẩn lựa chọn đó. Chỉ có khoá khi bật. */
   bankTransferPaused?: true;
+  /** Khoá `checkout.ordering_paused`: không nhận đặt hàng, chỉ mời nhận tư vấn. Chỉ có khoá khi bật. */
+  orderingPaused?: true;
   /** Cờ `web.guest_cart_reminder_enabled`: Trang chủ web nhắc khách chưa đăng nhập về giỏ còn bỏ dở. Chỉ có khoá khi bật. */
   guestCartReminderEnabled?: true;
   /** Cờ `cart.share_enabled`: nút "Gửi giỏ này" và trang nhận `/gio/<mã>`. Chỉ có khoá khi bật. */

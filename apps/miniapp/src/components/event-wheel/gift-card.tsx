@@ -11,6 +11,8 @@ import { addToCart } from '../../services/shop-api';
 import { useNotify } from '../../hooks/use-notify';
 import { formatVnd } from '../../utils/format';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { GiftCard } from '../ui/gift-card';
 import '../../css/checkout-pickup.css';
 
@@ -32,6 +34,7 @@ type Props = {
 };
 
 export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: Props) {
+  const paused = useOrderingPaused();
   if (free) subtotal = 1 / 0;
   const place = inGroup ? undefined : { margin: box.margin };
   const navigate = useNavigate();
@@ -75,6 +78,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
       />
       <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftShipLine(subtotal, gift, formatVnd)}</p>
       {cart &&
+        !paused &&
         subtotal < gift.freeshipThresholdVnd &&
         data.suggestions.map((s) => (
           <div key={s.variationId} className={row} style={{ ...top3, padding: inGroup ? '0 .75rem' : 0 }}>
@@ -85,11 +89,14 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
             <Button variant="secondary" onPress={() => run(addToCart(s.variationId, 1))}>Thêm</Button>
           </div>
         ))}
-      {cart && empty && (
-        <Button fullWidth style={top3} onPress={() => navigate('/checkout')}>
-          Đặt đơn nhận quà
-        </Button>
-      )}
+      {cart && empty &&
+        (paused ? (
+          <ConsultButton fullWidth style={top3} />
+        ) : (
+          <Button fullWidth style={top3} onPress={() => navigate('/checkout')}>
+            Đặt đơn nhận quà
+          </Button>
+        ))}
     </section>
   );
 }

@@ -11,6 +11,7 @@ import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { Button, GiftCard } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { addToCart, formatVnd } from '@/lib/shop-client';
 
 const row = 'mt-3 flex items-center gap-3';
@@ -33,6 +34,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
   const [error, setError] = useState('');
   const { data } = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp) });
   const gift = data?.gift;
+  const paused = useOrderingPaused();
   if (!gift)
     return data?.outOfStock ? (
       <section aria-label="Quà tặng sự kiện" className="my-3 rounded-2xl bg-[var(--color-bg-surface)] p-3 mx-4 md:mx-0">
@@ -74,13 +76,16 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
                 {s.name}
                 <small className={sub}>{formatVnd(s.price)}</small>
               </span>
+              {paused ? <ConsultButton variant="icon" /> : (
               <Button variant="secondary" onPress={() => run(addToCart(s.variationId, 1))}>
                 Thêm
               </Button>
+              )}
             </div>
           ))}
         {error && <p role="alert" className="mt-2 text-caption text-danger-fg">{error}</p>}
-        {cart && empty && (
+        {cart && empty && paused && <ConsultButton fullWidth className="mt-3" />}
+        {cart && empty && !paused && (
           <Link href="/thanh-toan" className={`${ui.btnPrimary} mt-3 flex w-full justify-center`}>
             Đặt đơn nhận quà
           </Link>

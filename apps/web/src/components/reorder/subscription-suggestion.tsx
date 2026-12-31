@@ -17,6 +17,7 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { SubscribeSheetLazy as SubscribeSheet } from './reorder-sheets-lazy';
+import { useOrderingPaused } from '@/components/ordering-pause';
 
 const NOTICE_MS = 6000;
 
@@ -53,6 +54,7 @@ export function SubscriptionSuggestionRow({
   useEffect(() => {
     trackWebEvent('subscription_suggestion_shown', {});
   }, [suggestion.variationId]);
+  if (useOrderingPaused()) return null;
   return (
     <button
       type="button"

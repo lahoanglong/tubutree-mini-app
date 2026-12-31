@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShoppingCart } from 'lucide-react';
 import { addToCart, getCart, type AddToCartSource } from '@tubutree/app-core/api/cart';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { fetchProduct, type ProductCard, type VariationDetail } from '@tubutree/app-core/api/catalog';
 import { QUICK_ADD_SOLD_OUT, quickAddPlan } from '@tubutree/app-core/quick-add';
 import { productQuery } from '@tubutree/app-core/queries/catalog';
@@ -249,9 +250,12 @@ export function guestQuickAddLogin(router: { push: (href: string) => void }): (p
 /** Nút giỏ nhanh nổi ở góc dưới ảnh thẻ: vùng chạm 44px bọc vòng trắng 32px, cùng kiểu nút tim ở góc trên. */
 export function useWishlistQuickAdd(): { buttonFor: (p: ProductCard) => ReactNode; feedback: ReactNode; notify: QuickAdd['notify'] } {
   const { quickAdd, busyId, feedback, notify } = useQuickAdd('wishlist', wishlistQuery(coreHttp).queryKey);
+  const paused = useOrderingPaused();
   // Khoá chung cả trang: một thẻ đang bay thì chạm giỏ ở thẻ khác bị nuốt, nên mọi nút báo aria-disabled (chỉ thẻ đang bay báo thêm aria-busy), không `disabled` kẻo rớt focus.
   const buttonFor = (p: ProductCard) =>
-    p.inStock === false ? null : (
+    p.inStock === false ? null : paused ? (
+      <ConsultButton variant="icon" />
+    ) : (
       <button
         type="button"
         aria-label={`Thêm ${p.name} vào giỏ`}

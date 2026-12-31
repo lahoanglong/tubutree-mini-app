@@ -399,6 +399,8 @@ export interface PublicConfig {
   homePersonalFeedEnabled?: true;
   /** Cờ `checkout.bank_transfer_paused`: cùng nghĩa với `PublicConfig.bankTransferPaused` ở app-core. Chỉ có khoá khi bật. */
   bankTransferPaused?: true;
+  /** Khoá `checkout.ordering_paused`: không nhận đặt hàng, chỉ mời nhận tư vấn. Chỉ có khoá khi bật. */
+  orderingPaused?: true;
   eventWheelEnabled?: boolean;
   /** Cờ `event_wheel.entry_enabled`: cùng nghĩa với `PublicConfig.eventWheelEntryEnabled` ở app-core. Chỉ có khoá khi bật. */
   eventWheelEntryEnabled?: true;

@@ -31,6 +31,8 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { LineItemSkeleton } from '../components/ui/skeleton';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import { ConsultButton } from '../components/consult/consult-button';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Card } from '../components/ui/card';
 import { PageHeader } from '../components/ui/page-header';
 import { CartButton } from '../components/cart-button';
@@ -327,6 +329,7 @@ function MiniStarterShelf({
   onOpen: (slug: string) => void;
   onStart: (productId: string) => void;
 }) {
+  const paused = useOrderingPaused();
   return (
     <section aria-label={fillCopy('groupBuy.starterTitle')} data-testid="group-buy-starter-shelf">
       <Card>
@@ -379,9 +382,13 @@ function MiniStarterShelf({
                     </Text>
                   </span>
                 </button>
-                <Button size="md" variant="secondary" fullWidth loading={creatingId === p.id} onPress={() => onStart(p.id)}>
-                  Mở nhóm ngay
-                </Button>
+                {paused ? (
+                  <ConsultButton size="md" variant="secondary" fullWidth />
+                ) : (
+                  <Button size="md" variant="secondary" fullWidth loading={creatingId === p.id} onPress={() => onStart(p.id)}>
+                    Mở nhóm ngay
+                  </Button>
+                )}
               </div>
             );
           })}
@@ -415,6 +422,7 @@ function GroupCard({
   onShare: () => void;
   joining: boolean;
 }) {
+  const paused = useOrderingPaused();
   const pct = g.targetSize > 0 ? Math.min(100, Math.round((g.currentSize / g.targetSize) * 100)) : 0;
   // Đồng hồ tới giờ thì vẽ lại thẻ: hạn tính lại theo giờ máy chủ, nút Tham gia khoá và chữ đổi sang "đã hết hạn" ngay, không chờ lần tải sau.
   const [tick, rerender] = useReducer((n: number) => n + 1, 0);
@@ -512,9 +520,13 @@ function GroupCard({
               {' '}· chọn trong “Chọn mã” ở giỏ hàng, dùng trong 30 ngày.
             </Text>
           )}
-          <Button fullWidth onPress={onBuy} style={{ marginTop: 10 }}>
-            {`Mua ngay với mã giảm giá ${g.discountPct}%`}
-          </Button>
+          {paused ? (
+            <ConsultButton fullWidth style={{ marginTop: 'var(--space-inline-sm)' }} />
+          ) : (
+            <Button fullWidth onPress={onBuy} style={{ marginTop: 10 }}>
+              {`Mua ngay với mã giảm giá ${g.discountPct}%`}
+            </Button>
+          )}
         </>
       ) : inOpenGroup ? (
         <>
@@ -539,9 +551,13 @@ function GroupCard({
       ) : (
         <>
           {landing && shareContent && <SharePreview content={shareContent} productName={g.product.name} onShare={onShare} />}
-          <Button fullWidth disabled={member} loading={joining} onPress={onJoin} style={{ marginTop: 10 }}>
-            {label}
-          </Button>
+          {paused ? (
+            <ConsultButton fullWidth style={{ marginTop: 'var(--space-inline-sm)' }} />
+          ) : (
+            <Button fullWidth disabled={member} loading={joining} onPress={onJoin} style={{ marginTop: 10 }}>
+              {label}
+            </Button>
+          )}
         </>
       )}
     </Card>

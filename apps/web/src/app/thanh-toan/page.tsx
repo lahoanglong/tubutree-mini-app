@@ -22,6 +22,7 @@ import { OrderConsent } from '@/components/order-consent';
 import { CheckoutTrust } from '@/components/checkout/trust-strip';
 import { OrderZaloConsentRow, useOrderZaloConsent } from '@/components/checkout/order-zalo';
 import { AddressPicker } from '@/components/checkout/address-picker';
+import { ConsultButton, OrderingPausedNotice, useOrderingPaused } from '@/components/ordering-pause';
 import { OrderSuccessLazy, TransferPreviewLazy, preloadCheckoutPanels, warmBankPayment } from '@/components/checkout/checkout-panels-lazy';
 import { loadCheckoutPanels } from '@/components/checkout/checkout-panels-load';
 import {
@@ -178,6 +179,7 @@ export default function CheckoutPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const router = useRouter();
+  const orderingPaused = useOrderingPaused();
   const [addressId, setAddressId] = useState<string | null>(null);
   const [payment, setPayment] = useState('COD');
   const [note, setNote] = useState('');
@@ -773,6 +775,17 @@ export default function CheckoutPage() {
     const focusIsFree = !active || active === document.body || active === button;
     if (button && !button.disabled && focusIsFree) button.focus({ preventScroll: true });
   }, [placeSettled, place.isPending, placeFailure, place.submittedAt]);
+
+  if (orderingPaused) {
+    return (
+      <Shell>
+        <div className="flex flex-col items-center gap-4 py-12 text-center">
+          <OrderingPausedNotice />
+          <ConsultButton size="lg" />
+        </div>
+      </Shell>
+    );
+  }
 
   if (phase === 'loading') {
     return (

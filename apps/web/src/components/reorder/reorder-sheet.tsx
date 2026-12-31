@@ -16,6 +16,7 @@ import {
 } from './reorder-types';
 import { useCartUnits } from './use-cart-units';
 import { useReorder } from './use-reorder';
+import { ConsultSheet, useOrderingPaused } from '@/components/ordering-pause';
 import { ProductThumb } from '@/components/mini';
 import { variationLabel } from '@/lib/variation-label';
 import { reorderSavingsNote, reorderSkippedNote, type ReorderLineNotice } from '@tubutree/app-core/commerce/reorder-notice';
@@ -44,6 +45,7 @@ export function ReorderSheet({ target, source, onClose, onDone, navigateToCart }
   const [notice, setNotice] = useState<{ kind: 'error' | 'problem'; text: string } | null>(null);
   // Đã có dòng vào giỏ mà còn dòng chưa đủ: gửi lại cùng lựa chọn sẽ cộng thêm lần nữa vào dòng đã thêm.
   const [partiallyAdded, setPartiallyAdded] = useState(false);
+  const paused = useOrderingPaused();
   const reorder = useReorder({ navigateToCart, source });
   // Giỏ gộp số lượng cùng biến thể rồi mới so với suất Giờ vàng: giá hiện ở sheet phải tính cả phần đã có sẵn trong giỏ. Số liệu đóng
   // băng từ lúc bấm thêm, vì giỏ tải lại sau khi thêm sẽ đếm phần vừa thêm hai lần và làm giá trên sheet nhảy.

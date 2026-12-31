@@ -24,6 +24,8 @@ import { formatVnd } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
 import { settleWithin } from '../../utils/settle-within';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Card } from '../ui/card';
 import { IconButton } from '../ui/icon-button';
 import { Text } from '../ui/text';
@@ -57,6 +59,7 @@ export interface RepurchaseDueCardProps {
  */
 export default function RepurchaseDueCard({ surface }: RepurchaseDueCardProps) {
   const authed = useAuthStore((s) => s.status === 'authenticated');
+  const paused = useOrderingPaused();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
@@ -137,9 +140,13 @@ export default function RepurchaseDueCard({ surface }: RepurchaseDueCardProps) {
             </Text>
             <div style={{ marginTop: 'var(--space-stack-xs)' }}>
               <span ref={ctaRef} style={{ display: 'inline-flex' }}>
-                <Button variant="secondary" size="md" loading={mutation.isPending} onPress={() => add(ctaRef.current)}>
-                  {view.cta}
-                </Button>
+                {paused ? (
+                  <ConsultButton size="md" variant="secondary" />
+                ) : (
+                  <Button variant="secondary" size="md" loading={mutation.isPending} onPress={() => add(ctaRef.current)}>
+                    {view.cta}
+                  </Button>
+                )}
               </span>
             </div>
           </div>

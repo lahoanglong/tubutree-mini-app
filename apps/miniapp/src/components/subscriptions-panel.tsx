@@ -36,6 +36,8 @@ import { viSubscriptions } from '../i18n/vi-subscriptions';
 import { Badge, type BadgeTone } from './ui/badge';
 import { BottomSheet } from './ui/bottom-sheet';
 import { Button } from './ui/button';
+import { ConsultButton } from './consult/consult-button';
+import { useOrderingPaused } from './consult/ordering-paused';
 import { Card } from './ui/card';
 import { ConfirmSheet } from './ui/confirm-sheet';
 import { EmptyState, ErrorState } from './ui/empty-state';
@@ -336,6 +338,7 @@ function SubscriptionCard({
   onToggle: () => void;
   onCancel: () => void;
 }) {
+  const orderingPaused = useOrderingPaused();
   const cycle = subscriptionCycleView(s);
   const stage = programStageText(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
@@ -415,9 +418,13 @@ function SubscriptionCard({
           <Button variant="ghost" loading={skipping} disabled={(busy || refreshing) && !skipping} onPress={onSkip}>
             {selfServeCopy('skip')}
           </Button>
-          <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
-            {selfServeCopy('runNow')}
-          </Button>
+          {orderingPaused ? (
+            <ConsultButton variant="ghost" />
+          ) : (
+            <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
+              {selfServeCopy('runNow')}
+            </Button>
+          )}
           <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onReschedule}>
             {viSubscriptions.reschedule}
           </Button>

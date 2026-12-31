@@ -21,6 +21,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { groupBuyListQuery, groupBuyOneQuery } from '@tubutree/app-core/queries/groupbuy';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { EmptyState } from '@/components/empty-state';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { GuestLinkCard } from '@/components/mini/guest-link-card';
 import { PhoneCartButton } from '@/components/phone-cart-button';
 import { GameNoticeBar, useGameNotice } from '@/components/game/game-notice';
@@ -402,6 +403,7 @@ function StarterShelf({
   startingIds: readonly string[];
   onStart: (productId: string) => void;
 }) {
+  const paused = useOrderingPaused();
   return (
     <section aria-label={fillCopy('groupBuy.starterTitle')} data-testid="group-buy-starter-shelf" className={STARTER_SHELF}>
       <StarterShelfHead />
@@ -423,6 +425,7 @@ function StarterShelf({
                   </span>
                 </span>
               </Link>
+              {paused ? <ConsultButton fullWidth /> : (
               <button
                 type="button"
                 aria-busy={starting || undefined}
@@ -436,6 +439,7 @@ function StarterShelf({
               >
                 Mở nhóm ngay
               </button>
+              )}
             </article>
           );
         })}
@@ -470,6 +474,7 @@ function GroupCard({
   joining: boolean;
   sharing: boolean;
 }) {
+  const paused = useOrderingPaused();
   // Đồng hồ tới giờ thì vẽ lại thẻ: hạn tính lại theo giờ máy chủ, nút Tham gia khoá và chữ đổi sang "đã hết hạn" ngay, không chờ lần tải sau.
   const [tick, rerender] = useReducer((n: number) => n + 1, 0);
   const now = serverNow();
@@ -579,6 +584,7 @@ function GroupCard({
       ) : (
         <>
           {shareContent && <SharePreview content={shareContent} productName={g.product.name} sharing={sharing} onShare={onShare} />}
+          {paused ? <ConsultButton fullWidth className="mt-3" /> : (
           <button
             type="button"
             aria-busy={joining || undefined}
@@ -591,6 +597,7 @@ function GroupCard({
           >
             {label}
           </button>
+          )}
         </>
       )}
     </article>

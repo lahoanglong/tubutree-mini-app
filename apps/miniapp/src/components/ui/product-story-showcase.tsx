@@ -7,6 +7,8 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductStoryConfig } from '@tubutree/shared-types';
 import { servedImageUrl, useSizedImage } from '../../utils/image-src';
 import { Button } from './button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Icon } from './icon';
 import { ProductImageFallback } from './product-image';
 import { SectionTitle } from './section-title';
@@ -64,6 +66,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tab
 
 function Fullscreen({ props, body }: { props: ProductStoryShowcaseProps; body: JSX.Element }) {
   const { product, onClose, onAddToCart, onBuyNow, buyDisabled = false, reel = false, addPrice, onNext, position } = props;
+  const paused = useOrderingPaused();
   const root = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -124,7 +127,16 @@ function Fullscreen({ props, body }: { props: ProductStoryShowcaseProps; body: J
         <p className="tubu-story-product-name">{product.name}</p>
         {body}
       </div>
-      {reel ? (
+      {paused ? (
+        <div className="tubu-story-bar">
+          {onNext && (
+            <Button variant="secondary" size="lg" data-testid="story-next" aria-label={fillCopy('reel.nextAria')} onPress={onNext}>
+              {fillCopy('reel.next')}
+            </Button>
+          )}
+          <ConsultButton size="lg" />
+        </div>
+      ) : reel ? (
         <div className="tubu-story-bar" data-reel="true">
           {onNext && (
             <Button variant="secondary" size="lg" className="tubu-reel-next-btn" data-testid="story-next" aria-label={fillCopy('reel.nextAria')} onPress={onNext}>

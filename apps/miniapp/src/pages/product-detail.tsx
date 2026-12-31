@@ -162,6 +162,8 @@ import { playCartFeedback } from '../utils/cart-feedback';
 import { copyText } from '../utils/clipboard';
 import { Button } from '../components/ui/button';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
+import { ConsultButton, OrderingNotice } from '../components/consult/consult-button';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { SectionTitle } from '../components/ui/section-title';
 import { PdpHighlights } from '../components/product/pdp-highlights';
 import { EcoSwapCard } from '../components/product/eco-swap-card';
@@ -274,6 +276,7 @@ export default function ProductDetailPage() {
   });
   // Ngưỡng freeship (public config) cho badge "Miễn phí giao hàng" — tín hiệu tin cậy ở PDP.
   const config = usePublicConfig();
+  const orderingPaused = useOrderingPaused();
   const chatOn = config.chat?.enabled === true;
   const chatReady = chatOn && status === 'authenticated';
 
@@ -1718,7 +1721,7 @@ export default function ProductDetailPage() {
               onOpen={(refillSlug) => navigate(`/product/${encodeURIComponent(refillSlug)}`)}
             />
           )}
-          {activeMode === 'subscribe' && (
+          {activeMode === 'subscribe' && !orderingPaused && (
             <button
               type="button"
               data-testid="pdp-subscribe-open"
@@ -1925,7 +1928,7 @@ export default function ProductDetailPage() {
         )}
 
         {/* ── Mua chung (§6.14.8) ── */}
-        {!retailOnly && (
+        {!retailOnly && !orderingPaused && (
           <Box
             className="tubu-press"
             role="button"
@@ -2135,8 +2138,11 @@ export default function ProductDetailPage() {
             <CartBadge count={cartCount} />
           </Box>
         }
+        summary={orderingPaused ? <OrderingNotice /> : undefined}
         primary={
-          refillActive && refillChip ? (
+          orderingPaused ? (
+            <ConsultButton size="lg" fullWidth />
+          ) : refillActive && refillChip ? (
             // Chip Refill đang chọn: MỘT nút thêm GÓI (đúng phân loại gói, qua `handleRefillAdd` và khoá ghi giỏ chung); không "Mua ngay" (gói chỉ thêm giỏ).
             <Button
               variant="primary"

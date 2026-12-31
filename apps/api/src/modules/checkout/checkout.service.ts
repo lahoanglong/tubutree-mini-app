@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
 import { bankTransferPaused } from './bank-transfer-pause';
+import { assertOrderingOpen } from './ordering-pause';
 import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf, type ZoneHcmHint } from './zone-delivery-rules';
@@ -624,6 +625,7 @@ export class CheckoutService {
       const existing = await this.prisma.order.findUnique({ where: { idempotencyKey } });
       if (existing) return this.replayIdempotentOrder(existing, userId, dto);
     }
+    await assertOrderingOpen(this.config);
 
     // PD-3 (Q-03): TubuXu đã gộp vào Điểm Xanh. DTO đã từ chối XU; chặn thêm ở đây cho mọi lối gọi
     // service trực tiếp, vì không còn đường trừ xu nào và đơn XU mới sẽ là đơn PAID không ai trả tiền.

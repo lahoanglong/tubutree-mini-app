@@ -5,6 +5,7 @@ import { FLASH_HOLD_MINUTES_KEY, MAX_FLASH_HOLD_MINUTES, MIN_FLASH_HOLD_MINUTES 
 import { FLASH_ADMISSION_CAP_KEY, FLASH_ADMISSION_ENABLED_KEY, MAX_FLASH_ADMISSION_CAP } from '../flash-sale/flash-admission';
 import { PARTNER_TRANSFER_ENABLED_KEY, PARTNER_TRANSFER_SLUGS_KEY, PARTNER_TRANSFER_SUPPORTED_SLUGS } from '../checkout/partner-transfer';
 import { BANK_TRANSFER_PAUSED_KEY } from '../checkout/bank-transfer-pause';
+import { ORDERING_PAUSED_KEY } from '../checkout/ordering-pause';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
@@ -373,6 +374,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
   [BANK_TRANSFER_PAUSED_KEY]: assertBoolean,
+  [ORDERING_PAUSED_KEY]: assertBoolean,
   [PARTNER_TRANSFER_ENABLED_KEY]: assertBoolean,
   [PARTNER_TRANSFER_SLUGS_KEY]: assertPartnerTransferSlugs,
   'catalog.pdp_compare_enabled': assertBoolean,
