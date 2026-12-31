@@ -83,7 +83,7 @@ describe('BrandGrid', () => {
     expect(label.style.whiteSpace).not.toBe('nowrap');
   });
 
-  it('chip chưa có logo dùng gần hết bề ngang ô, để "Le Plateau Coffee" chỉ xuống hai dòng ở 360px; ô có logo giữ lề', () => {
+  it('chip chưa có logo dùng gần hết bề ngang ô (tên dài như "Le Plateau Coffee" bớt xuống dòng); ô có logo giữ lề', () => {
     const { c } = mount([{ brand: 'Tubu', count: 9, logoUrl: 'https://img.test/tubu.png' }, ...brands(3)]);
     const chip = c.querySelector<HTMLElement>('[data-testid="brand-chip"]')!;
     expect(chip.style.padding).toBe('var(--space-stack-xs)');
