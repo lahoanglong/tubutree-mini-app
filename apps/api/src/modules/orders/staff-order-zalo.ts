@@ -3,7 +3,7 @@ import { Prisma, type PaymentMethod, type PaymentStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { NOT_INTERNAL_ACCOUNT_SQL } from '../admin/admin-source-report';
 import { PILOT_NOTE_MARKER } from '../admin/golive/golive-pilot';
-import { MSS_STAFF_ORDER_ZALO_KEY, MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY, STAFF_ZALO_GROUP_RE, STAFF_ZALO_PHONE_RE } from '../integrations/mss/mss-flag-keys';
+import { MSS_STAFF_ORDER_LATE_ZALO_KEY, MSS_STAFF_ORDER_ZALO_KEY,MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY, STAFF_ZALO_GROUP_RE, STAFF_ZALO_PHONE_RE } from '../integrations/mss/mss-flag-keys';
 import { vnIso } from '../integrations/mss/mss-order-event-body';
 import { MSS_SENDER } from '../integrations/mss/mss-order-event-types';
 import { MSS_ORDER_LINK_ORIGIN } from '../integrations/mss/mss-order-link';
@@ -13,6 +13,8 @@ import { STAFF_GUEST_PHONE_SQL } from './waybill-reminder';
 export const MSS_STAFF_EVENTS_PATH = '/staff-events';
 
 export type StaffOrderZaloKind = 'staff.order_new' | 'staff.order_cancelled';
+/** Loại tin gửi sang MSS. Cột `kind` của dòng báo trễ còn mang số lượt (`late-order-zalo.ts`). */
+export type StaffZaloEventType = StaffOrderZaloKind | 'staff.order_late';
 
 export type StaffZaloRecipient = { kind: 'group'; group_id: string } | { kind: 'person'; phone: string };
 
@@ -30,22 +32,23 @@ const SINCE_GRACE_MS = 10 * 60_000;
 const MAX_BACKLOG_MS = 24 * 3_600_000;
 
 /**
- * Đọc thẳng DB, không qua cache. `since` tính từ lúc cả cờ lẫn người nhận đều đã khai, để khai muộn hay khai lại không dồn tin đơn cũ. Null: cờ tắt
- * hoặc chưa khai người nhận.
+ * Đọc thẳng DB, không qua cache. `since` (chỉ cho tin đơn mới và đơn huỷ) tính từ lúc cả cờ lẫn người nhận đều đã khai, để khai muộn hay khai lại
+ * không dồn tin đơn cũ; bật hay tắt cờ báo trễ không dời mốc này. Null: chưa khai người nhận hoặc cả hai cờ tắt.
  */
 export async function readStaffZaloSettings(
   prisma: Pick<PrismaService, 'systemConfig'>,
   now: Date,
-): Promise<{ recipient: StaffZaloRecipient; since: Date } | null> {
+): Promise<{ recipient: StaffZaloRecipient; since: Date; newOrders: boolean; lateOrders: boolean } | null> {
   const rows = await prisma.systemConfig.findMany({
-    where: { key: { in: [MSS_STAFF_ORDER_ZALO_KEY, MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY] } },
+    where: { key: { in: [MSS_STAFF_ORDER_ZALO_KEY, MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY, MSS_STAFF_ORDER_LATE_ZALO_KEY] } },
     select: { key: true, value: true, updatedAt: true },
   });
-  const flag = rows.find((r) => r.key === MSS_STAFF_ORDER_ZALO_KEY);
   const recipient = parseStaffZaloRecipient(rows.find((r) => r.key === MSS_STAFF_ORDER_ZALO_RECIPIENT_KEY)?.value);
-  if (flag?.value !== true || !recipient) return null;
-  const readyAt = Math.max(...rows.map((r) => r.updatedAt.getTime()));
-  return { recipient, since: new Date(Math.max(readyAt - SINCE_GRACE_MS, now.getTime() - MAX_BACKLOG_MS)) };
+  const newOrders = rows.find((r) => r.key === MSS_STAFF_ORDER_ZALO_KEY)?.value === true;
+  const lateOrders = rows.find((r) => r.key === MSS_STAFF_ORDER_LATE_ZALO_KEY)?.value === true;
+  if (!recipient || (!newOrders && !lateOrders)) return null;
+  const readyAt = Math.max(...rows.filter((r) => r.key !== MSS_STAFF_ORDER_LATE_ZALO_KEY).map((r) => r.updatedAt.getTime()));
+  return { recipient, since: new Date(Math.max(readyAt - SINCE_GRACE_MS, now.getTime() - MAX_BACKLOG_MS)), newOrders, lateOrders };
 }
 
 /** Dài hơn mọi hạn chờ tiền; chỉ để lượt quét mỗi phút không đọc lại toàn bộ đơn cũ. */
@@ -140,12 +143,19 @@ export function staffOrderZaloText(kind: StaffOrderZaloKind, order: StaffOrderFa
 }
 
 /** Cố định theo đơn và loại tin: mọi lần gửi lại mang cùng khoá nên MSS nhận ra và không nhắn lần hai. */
-export function staffOrderIdempotencyKey(kind: StaffOrderZaloKind, orderId: string): string {
+export function staffOrderIdempotencyKey(kind: string, orderId: string): string {
   return `stf-${createHash('sha256').update(`${kind}:${orderId}`, 'utf8').digest('hex').slice(0, 40)}`;
 }
 
 /** Thân `POST /staff-events` (docs/integrations/mss-staff-events-v1.md). */
-export function buildStaffOrderEventBody(input: { kind: StaffOrderZaloKind; eventId: string; occurredAt: Date; recipient: StaffZaloRecipient; order: StaffOrderFacts }): string {
+export function buildStaffOrderEventBody(input: {
+  kind: StaffZaloEventType;
+  eventId: string;
+  occurredAt: Date;
+  recipient: StaffZaloRecipient;
+  order: { code: string; isTest: boolean };
+  text: string;
+}): string {
   return JSON.stringify({
     event_id: input.eventId,
     type: input.kind,
@@ -153,6 +163,6 @@ export function buildStaffOrderEventBody(input: { kind: StaffOrderZaloKind; even
     occurred_at: vnIso(input.occurredAt),
     recipient: input.recipient,
     order: { code: input.order.code, url: staffOrderAdminUrl(input.order.code), is_test: input.order.isTest },
-    text: staffOrderZaloText(input.kind, input.order),
+    text: input.text,
   });
 }

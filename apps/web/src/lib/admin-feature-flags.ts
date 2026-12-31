@@ -535,6 +535,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Ngừng báo đơn qua Zalo. Quản trị và kho vẫn nhận tin trong app.',
   },
   {
+    key: 'mss.staff_order_late_zalo_enabled',
+    group: 'pancake',
+    label: 'Báo đơn quá 24 giờ qua Zalo',
+    description: 'Đơn đặt quá 24 giờ mà chưa rời kho, hoặc lệch tổng tiền với Pancake, có một tin Zalo kèm đường dẫn mở đơn. Nhắc lại mỗi ngày tới khi xử lý, chỉ 8 giờ tới 20 giờ.',
+    relatedKeys: 'Nơi nhận tin: cùng thẻ Báo đơn mới qua Zalo (mss.staff_order_zalo_recipient). Để trống thì không gửi.',
+    fallback: false,
+    onWarning: 'Mọi đơn đang trễ sẽ được báo ngay, kể cả đơn đặt trước khi bật. Chỉ bật khi MSS đã nhận loại tin đơn trễ và đã khai nơi nhận.',
+    offWarning: 'Ngừng báo đơn trễ qua Zalo. Lời nhắc trong trang quản trị vẫn như cũ.',
+  },
+  {
     key: 'mss.order_mirror_enabled',
     group: 'pancake',
     label: 'Phản chiếu đơn Tubu sang MSS',

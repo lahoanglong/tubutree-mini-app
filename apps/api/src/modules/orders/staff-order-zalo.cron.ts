@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import type { StaffOrderZaloNotice } from '@prisma/client';
+import type { Prisma, StaffOrderZaloNotice } from '@prisma/client';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { newEventId } from '../integrations/mss/mss-order-event-body';
 import { MSS_MAX_ATTEMPTS, nextRetryAt } from '../integrations/mss/mss-order-event-types';
 import { MssClient, MssRequestError } from '../integrations/mss/mss.client';
+import { dueLateKind, findLateOrders, isLateSendHour, LATE_KIND_PREFIX, lateOrderText, readLateRules } from './late-order-zalo';
 import {
   buildStaffOrderEventBody,
   findUnqueuedStaffOrderNotices,
@@ -17,6 +18,7 @@ import {
   readStaffOrderFacts,
   readStaffZaloSettings,
   staffOrderIdempotencyKey,
+  staffOrderZaloText,
   type StaffOrderZaloKind,
   type StaffZaloRecipient,
 } from './staff-order-zalo';
@@ -39,6 +41,8 @@ type Outcome = 'SENT' | 'SKIPPED' | 'FAILED' | 'UNREACHABLE';
  * Báo đơn mới và đơn khách tự huỷ tới một nhóm hoặc một người qua Zalo (MSS nhắn), sau cờ `mss.staff_order_zalo_enabled`. Quét đơn đã ghi trong DB
  * mỗi phút thay vì gọi từ luồng đặt hàng: MSS chậm hay hỏng không chạm được tới đơn của khách, và mọi đường tạo đơn đều được phủ. Mỗi đơn một dòng
  * cho mỗi loại tin (khoá duy nhất), gửi lại dùng cùng Idempotency-Key.
+ *
+ * Cờ `mss.staff_order_late_zalo_enabled`: thêm tin đơn quá 24 giờ chưa rời kho và đơn lệch tiền, mỗi lượt nhắc một dòng, chỉ 08:00 tới 20:00.
  */
 @Injectable()
 export class StaffOrderZaloCron {
@@ -72,14 +76,21 @@ export class StaffOrderZaloCron {
   async run(now: Date): Promise<StaffOrderZaloStats | 'DISABLED'> {
     const settings = await readStaffZaloSettings(this.prisma, now);
     if (!settings || !this.client.isConfigured()) return 'DISABLED';
-    const queued = await this.enqueue(settings.since, now);
+    const late = settings.lateOrders && isLateSendHour(now);
+    let queued = settings.newOrders ? await this.enqueue(settings.since, now) : 0;
+    if (late) {
+      try {
+        queued += await this.enqueueLate(now);
+      } catch (err) {
+        this.logger.error(`Xếp tin đơn trễ lỗi, tin đơn mới và đơn huỷ vẫn gửi: ${safeErrorText(err)}`);
+      }
+    }
     const expired = await this.expire(now);
     const stats: StaffOrderZaloStats = { queued, sent: 0, skipped: 0, failed: 0, expired };
-    const due = await this.prisma.staffOrderZaloNotice.findMany({
-      where: { status: 'PENDING', nextAttemptAt: { lte: now } },
-      orderBy: [{ nextAttemptAt: 'asc' }, { id: 'asc' }],
-      take: SEND_BATCH,
-    });
+    // Đơn mới và đơn huỷ đi trước: một đợt báo trễ lớn không được làm chúng phải xếp hàng sau.
+    const due = settings.newOrders ? await this.due(now, { in: ['staff.order_new', 'staff.order_cancelled'] }, SEND_BATCH) : [];
+    // Tin báo trễ còn chờ gửi lại thì để tới sáng, không nhắn đêm.
+    if (late && due.length < SEND_BATCH) due.push(...(await this.due(now, { startsWith: LATE_KIND_PREFIX }, SEND_BATCH - due.length)));
     for (const row of due) {
       const outcome = await this.deliver(row, settings.recipient, now);
       if (outcome === 'SENT') stats.sent++;
@@ -101,6 +112,39 @@ export class StaffOrderZaloCron {
     return created.count;
   }
 
+  private due(now: Date, kind: Prisma.StringFilter, take: number): Promise<StaffOrderZaloNotice[]> {
+    return this.prisma.staffOrderZaloNotice.findMany({
+      where: { status: 'PENDING', nextAttemptAt: { lte: now }, kind },
+      orderBy: [{ nextAttemptAt: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
+  private async enqueueLate(now: Date): Promise<number> {
+    const orders = await findLateOrders(this.prisma, await readLateRules(this.prisma), now);
+    const data = orders.flatMap((o) => {
+      const kind = dueLateKind(o, now);
+      return kind ? [{ orderId: o.orderId, kind, eventId: newEventId(now.getTime()), nextAttemptAt: now, createdAt: now }] : [];
+    });
+    if (data.length === 0) return 0;
+    return (await this.prisma.staffOrderZaloNotice.createMany({ data, skipDuplicates: true })).count;
+  }
+
+  /** Thân tin dựng lại từ đơn lúc gửi; null khi đơn đã được xử lý nên không còn gì để báo. */
+  private async body(row: StaffOrderZaloNotice, recipient: StaffZaloRecipient, now: Date): Promise<string | null> {
+    const common = { eventId: row.eventId, occurredAt: row.createdAt, recipient };
+    if (row.kind.startsWith(LATE_KIND_PREFIX)) {
+      const rules = await readLateRules(this.prisma);
+      const [order] = await findLateOrders(this.prisma, rules, now, row.orderId);
+      if (!order) return null;
+      return buildStaffOrderEventBody({ ...common, kind: 'staff.order_late', order: { code: order.code, isTest: false }, text: lateOrderText(order, rules, now) });
+    }
+    const kind = row.kind as StaffOrderZaloKind;
+    const order = await readStaffOrderFacts(this.prisma, row.orderId);
+    if (!order || isStaffNoticeStale(kind, order)) return null;
+    return buildStaffOrderEventBody({ ...common, kind, order, text: staffOrderZaloText(kind, order) });
+  }
+
   private async expire(now: Date): Promise<number> {
     const { count } = await this.prisma.staffOrderZaloNotice.updateMany({
       where: { status: 'PENDING', createdAt: { lt: new Date(now.getTime() - GIVE_UP_MS) } },
@@ -111,16 +155,16 @@ export class StaffOrderZaloCron {
   }
 
   private async deliver(row: StaffOrderZaloNotice, recipient: StaffZaloRecipient, now: Date): Promise<Outcome> {
-    const kind = row.kind as StaffOrderZaloKind;
+    const kind = row.kind;
     const attempts = row.attempts + 1;
     try {
-      const order = await readStaffOrderFacts(this.prisma, row.orderId);
-      if (!order || isStaffNoticeStale(kind, order)) {
+      const body = await this.body(row, recipient, now);
+      if (!body) {
         await this.prisma.staffOrderZaloNotice.update({ where: { id: row.id }, data: { status: 'SKIPPED' } });
         return 'SKIPPED';
       }
       await this.client.request('POST', MSS_STAFF_EVENTS_PATH, {
-        body: buildStaffOrderEventBody({ kind, eventId: row.eventId, occurredAt: row.createdAt, recipient, order }),
+        body,
         idempotencyKey: staffOrderIdempotencyKey(kind, row.orderId),
         eventId: row.eventId,
         op: 'POST staff-events',
