@@ -30,6 +30,8 @@ jobs:
       matrix:
         include:
           - { ten: mang-sau, ref: 01a90ba3bef65175b8f1bf224e6bc6c6fa568068, spec: zz-mang, project: Zalo Mini App, w: 390, scope: miniapp, tag: sau }
+          - { ten: quay-390, ref: 95df6150a8ebdc5f04f003a870eb9be2900aa405, spec: zz-quay, project: Web Customer Mobile, w: 390, scope: web }
+          - { ten: quay-1440, ref: 95df6150a8ebdc5f04f003a870eb9be2900aa405, spec: zz-quay, project: Web Customer, w: 1440, scope: web }
     steps:
     - uses: actions/checkout@v4
       with:

@@ -22,11 +22,17 @@ async function shot(page: Page, name: string) {
 async function say(page: Page, text: string) {
   if (tag !== 'sau') return;
   const found = await page.getByText(text).first().waitFor({ state: 'visible', timeout: 9_000 }).then(() => true, () => false);
+  await page.waitForTimeout(1200);
   const html = await page.evaluate((t) => {
     const el = [...document.querySelectorAll('body *')].find((n) => n.children.length === 0 && n.textContent === t);
     if (!el) return 'khong co trong DOM';
     const r = el.getBoundingClientRect();
-    return `${el.parentElement?.className} x=${r.x} y=${r.y} w=${r.width} h=${r.height}`;
+    const chain: string[] = [];
+    for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      chain.push(`${String(p.className)}[${s.position} bottom=${s.bottom} tf=${s.transform} top=${Math.round(p.getBoundingClientRect().top)}]`);
+    }
+    return `y=${r.y} h=${r.height} vh=${innerHeight} scrollY=${scrollY} ${chain.join(' < ')}`;
   }, text);
   console.log(`ZZCHU "${text}" visible=${found} ${html}`);
 }
@@ -35,7 +41,7 @@ test('ZZANH mat mang', async ({ page, context, api }) => {
   await orders(page, api);
   await context.setOffline(true);
   await say(page, 'Đang mất mạng');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(tag === 'sau' ? 100 : 900);
   await shot(page, 'mang-mat');
 });
 
@@ -50,6 +56,6 @@ test('ZZANH mang cham', async ({ page, api }) => {
   );
   await page.getByRole('tab', { name: 'Đã giao' }).click();
   await say(page, 'Mạng chậm, vẫn đang tải…');
-  await page.waitForTimeout(tag === 'sau' ? 600 : 5800);
+  await page.waitForTimeout(tag === 'sau' ? 100 : 5800);
   await shot(page, 'mang-cham');
 });
