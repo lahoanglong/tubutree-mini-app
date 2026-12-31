@@ -35,7 +35,7 @@ jobs:
     - run: pnpm --filter @tubutree/api --filter @tubutree/web --filter @tubutree/e2e --no-bail run typecheck
     - name: Race spec xoá đơn
       run: |
-        docker compose -f docker-compose.dev.yml exec -T postgres psql -U tubu -d tubutree -c 'CREATE DATABASE tubutree_it'
+        docker compose -f ../../docker-compose.dev.yml exec -T postgres psql -U tubu -d tubutree -c 'CREATE DATABASE tubutree_it'
         pnpm exec prisma migrate deploy
         npx jest -c test/integration-race/jest.config.js --runInBand admin-order-delete
       working-directory: apps/api
