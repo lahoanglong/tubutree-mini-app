@@ -37,7 +37,6 @@ vi.mock('../services/zmp-bridge', () => ({
   openOAChat: mocks.openOAChat,
   openExternal: mocks.openExternal,
   callPhone: mocks.callPhone,
-  openExternal: mocks.openExternal,
 }));
 vi.mock('../pages/about-data', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

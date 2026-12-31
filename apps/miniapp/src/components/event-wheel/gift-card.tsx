@@ -32,9 +32,11 @@ type Props = {
   /** Đơn không có món mua nào ngoài quà; `shippingFee` là phí theo báo giá, giỏ chưa có báo giá thì lấy phí phẳng của máy chủ. */
   giftOnly?: boolean;
   shippingFee?: number;
+  /** Ngưỡng miễn phí giao của chính khách này, máy chủ trả trong giỏ. */
+  minFreeship?: number;
 };
 
-export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, giftOnly = empty, shippingFee }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, giftOnly = empty, shippingFee, minFreeship }: Props) {
   if (free) subtotal = 1 / 0;
   const place = inGroup ? undefined : { margin: box.margin };
   const navigate = useNavigate();
@@ -42,7 +44,8 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, gi
   const { notify } = useNotify();
   const [dropping, setDropping] = useState(false);
   const { data } = useQuery<CartEventGift>({ queryKey: ['event-wheel', 'cart-gift'], queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift') });
-  const gift = data?.gift;
+  // Máy chủ miễn phí giao khi đạt bất kỳ ngưỡng nào: ngưỡng của khách (hạng, đơn đầu) có thể thấp hơn ngưỡng sự kiện.
+  const gift = data?.gift && { ...data.gift, freeshipThresholdVnd: Math.min(data.gift.freeshipThresholdVnd, minFreeship ?? Infinity) };
   if (!gift)
     return data?.outOfStock ? (
       <section aria-label="Quà tặng sự kiện" className="p-3" style={{ ...box, ...(inGroup && { margin: 0 }) }}>
@@ -76,7 +79,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, gi
           void run(coreHttp.post(`/event-wheel/gifts/${gift.claimId}/cart`, { on: false })).finally(() => setDropping(false));
         }}
       />
-      <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftOnly && !free ? fillCopy('gift.onlyShip', { fee: formatVnd(shippingFee ?? gift.flatFee), amount: formatVnd(gift.freeshipThresholdVnd) }) : giftShipLine(subtotal, gift, formatVnd)}</p>
+      <p role="status" style={{ marginTop: '.5rem', padding: inGroup ? '0 .75rem' : 0, fontSize: 'var(--type-body-sm-size)' }}>{giftOnly && !free && subtotal < gift.freeshipThresholdVnd ?fillCopy('gift.onlyShip', { fee: formatVnd(shippingFee ?? gift.flatFee), amount: formatVnd(gift.freeshipThresholdVnd) }) : giftShipLine(subtotal, gift, formatVnd)}</p>
       {cart &&
         subtotal < gift.freeshipThresholdVnd &&
         data.suggestions.map((s) => (

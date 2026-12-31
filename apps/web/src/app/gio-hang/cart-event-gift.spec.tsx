@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { flush, render, type Rendered } from '@/test-utils/dom';
 
 /** Quà vòng quay đang trong giỏ phải còn thấy khi admin tắt cờ `event_wheel.enabled` (cấu hình công khai trả `eventWheelEnabled: false`). */
-const state = vi.hoisted(() => ({ items: [] as unknown[], gift: null as unknown, outOfStock: undefined as unknown, asked: 0 }));
+const state = vi.hoisted(() => ({ items: [] as unknown[], gift: null as unknown, outOfStock: undefined as unknown, asked: 0, threshold: 199_000 }));
 vi.mock('next/navigation', async (orig) => ({
   ...(await orig<typeof import('next/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
@@ -11,7 +11,7 @@ vi.mock('next/navigation', async (orig) => ({
 vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
 vi.mock('@/lib/shop-client', async (orig) => ({
   ...(await orig<typeof import('@/lib/shop-client')>()),
-  getCart: async () => ({ items: state.items, couponCode: null, subtotal: 150_000, discount: 0, freeship: false, freeshipThreshold: 199_000, itemCount: state.items.length }),
+  getCart: async () => ({ items: state.items, couponCode: null, subtotal: 150_000, discount: 0, freeship: false, freeshipThreshold: state.threshold, itemCount: state.items.length }),
   getPublicConfig: async () => ({ freeshipThreshold: 199_000, eventWheelEnabled: false }),
   getMyCoupons: async () => [],
   getCouponPreviews: async () => [],
@@ -51,6 +51,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   state.asked = 0;
+  state.threshold = 199_000;
   state.gift = GIFT;
   state.outOfStock = undefined;
   state.items = [LINE];
@@ -106,6 +107,17 @@ describe('/gio-hang: quà vòng quay khi cờ vòng quay tắt', () => {
     expect(go?.getAttribute('href')).toBe('/thanh-toan');
     const line = c.querySelector('[aria-label="Quà tặng sự kiện"] [role=status]')?.textContent?.replace(/\s/g, ' ');
     expect(line).toBe('Đơn chỉ có quà tính phí giao 19.000đ. Mua thêm đủ 199.000đ để được miễn phí giao.');
+  });
+
+  it.each([
+    [0, 'Đơn đã được miễn phí giao'],
+    [99_000, 'Đơn chỉ có quà tính phí giao 19.000đ. Mua thêm đủ 99.000đ để được miễn phí giao.'],
+  ])('giỏ chỉ có quà, ngưỡng miễn phí của khách là %i: nói theo ngưỡng đó', async (threshold, expected) => {
+    state.items = [];
+    state.threshold = threshold;
+    const c = await mount();
+    const line = c.querySelector('[aria-label="Quà tặng sự kiện"] [role=status]')?.textContent?.replace(/\s/g, ' ');
+    expect(line).toBe(expected);
   });
 
   it.each([['giỏ có hàng', [LINE]], ['giỏ chỉ có quà', []]])('%s, quà tạm hết hàng: nói rõ, không mời đặt đơn nhận quà', async (_name, items) => {

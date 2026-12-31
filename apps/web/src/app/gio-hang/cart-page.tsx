@@ -1171,7 +1171,7 @@ export default function CartPage() {
     </>
   );
   const eventGift = (inGroup: boolean) =>
-    eventGiftOn && showFreeship && <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship?.reached} />;
+    eventGiftOn && showFreeship && <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship?.reached} minFreeship={cart?.freeshipThreshold} />;
   return (
     <Shell lines={allItems}>
       {mergeNote && (
@@ -1226,7 +1226,7 @@ export default function CartPage() {
         <ErrorState message={loadErrorText(cartQ.error)} onRetry={() => cartQ.refetch()} />
       ) : !cart || cart.items.length === 0 ? (
         <>
-          {eventGiftOn && <EventGiftCard cart empty subtotal={0} />}
+          {eventGiftOn && <EventGiftCard cart empty subtotal={0} minFreeship={cart?.freeshipThreshold} />}
           <EmptyCart />
         </>
       ) : (
