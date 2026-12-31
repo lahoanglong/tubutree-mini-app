@@ -1,0 +1,41 @@
+import { mkdirSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { test, makeUser, makeOrder, mockSession, type MockApi } from './support/mock-api';
+
+const tag = process.env.SHOT_TAG!;
+
+async function orders(page: Page, api: MockApi) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  mockSession(api, makeUser({ id: 'u-thu', fullName: 'Khách thử' }));
+  api.allowUnmocked();
+  api.get('/orders', { data: [makeOrder({ code: 'TT-THU-1', status: 'CONFIRMED' })], meta: { page: 1, limit: 20, total: 1 } });
+  await page.goto('/orders');
+  await page.getByText(/TT-THU-1/).first().waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+}
+
+async function shot(page: Page, name: string) {
+  mkdirSync(process.env.VISUAL_DIR!, { recursive: true });
+  await page.screenshot({ path: `${process.env.VISUAL_DIR}/${name}-${tag}-390.jpg`, type: 'jpeg', quality: 70, scale: 'css' });
+}
+
+test('ZZANH mat mang', async ({ page, context, api }) => {
+  await orders(page, api);
+  await context.setOffline(true);
+  await page.waitForTimeout(900);
+  await shot(page, 'mang-mat');
+});
+
+test('ZZANH mang cham', async ({ page, api }) => {
+  await orders(page, api);
+  await page.route(
+    (u) => u.pathname.startsWith('/api/orders'),
+    async (route) => {
+      await new Promise((r) => setTimeout(r, 12_000));
+      await route.fallback();
+    },
+  );
+  await page.getByRole('tab', { name: 'Đã giao' }).click();
+  await page.waitForTimeout(5800);
+  await shot(page, 'mang-cham');
+});
