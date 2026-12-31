@@ -33,6 +33,15 @@ jobs:
         pnpm --filter @tubutree/api exec prisma migrate deploy
         VITE_API_BASE_URL=https://api.tubutree.com/api pnpm build --filter='!@tubutree/web'
     - run: pnpm --filter @tubutree/api --filter @tubutree/web --filter @tubutree/e2e --no-bail run typecheck
+    - name: Race spec xoá đơn
+      run: |
+        docker compose -f docker-compose.dev.yml exec -T postgres psql -U tubu -d tubutree -c 'CREATE DATABASE tubutree_it'
+        pnpm exec prisma migrate deploy
+        npx jest -c test/integration-race/jest.config.js --runInBand admin-order-delete
+      working-directory: apps/api
+      env:
+        DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree_it?schema=public&connection_limit=20&pool_timeout=30
+        TEST_REDIS_URL: redis://localhost:6381
     - run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
     - run: pnpm --filter @tubutree/e2e exec playwright test --project="Web Customer Mobile" --no-deps --retries=0 admin-order-delete
       env:
