@@ -28,7 +28,8 @@ for (const width of WIDTHS) {
       me: { ...state.me, groups: [{ title: 'Nhiệm vụ', collapsed: false, items: [checkin] }] },
     });
     await page.goto('/quay-qua');
-    await expect(page.getByText('Điểm danh mỗi ngày')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Bạn đã làm hết nhiệm vụ.')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: /Điểm danh/ })).toHaveCount(0);
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${DIR}/vong-quay-${width}.png`, fullPage: true });
   });
