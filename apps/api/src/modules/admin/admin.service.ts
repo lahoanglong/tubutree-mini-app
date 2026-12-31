@@ -1609,7 +1609,7 @@ export class AdminService {
     const partnerTtl = items.some(partnerWaiting) ? await readPendingPaymentTtlHours(this.config) : 0;
     // Nút Xoá: chỉ ADMIN và khi cờ bật; vắng trường `deleteBlock` thì web không vẽ nút.
     const deleteBlocks =
-      viewer.role === 'ADMIN' && (await this.config.get<boolean>(ORDER_DELETE_FLAG, false)) === true
+      viewer.role === 'ADMIN' && (await this.config.get<boolean>(ORDER_DELETE_FLAG, false).catch(() => false)) === true
         ? await orderDeleteBlocks(this.prisma, items.map((o) => o.id))
         : null;
     const recentTransfers = deleteBlocks ? await recentTransferCancels(this.prisma, items.map((o) => o.id)) : null;
