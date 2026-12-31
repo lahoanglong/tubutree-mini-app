@@ -90,6 +90,7 @@ for (const paused of [false, true]) {
         await expect(consult.first()).toBeVisible({ timeout: 30_000 });
         await expect(page.getByText(NOTICE).first()).toBeVisible();
         await expect(add).toHaveCount(0);
+        await expect(page.getByText(/Mua ngay|Định kỳ/).filter({ visible: true })).toHaveCount(0);
       } else {
         await expect(add.first()).toBeEnabled({ timeout: 30_000 });
         await expect(consult).toHaveCount(0);

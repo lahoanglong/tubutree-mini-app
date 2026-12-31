@@ -759,7 +759,7 @@ export default function ProductDetailPage() {
       : line;
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
   // Mất giá Giờ vàng (của "Mua ngay" hay "Thêm vào giỏ") nói trước câu thanh toán gộp.
-  const overLimitText =
+  const overLimitText = orderingPaused ? null :
     lineNote(buyLine, quantity, false) ?? lineNote(line, quantity, false) ?? lineNote(buyLine, quantity, true);
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng: câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
   // Khách chưa đăng nhập hoặc sản phẩm không có Giờ vàng thì không có số theo khách để chờ, không giữ dải trống.
@@ -1052,7 +1052,7 @@ export default function ProductDetailPage() {
     refillChip !== null && selected !== undefined && refillPickedFor === selected.id;
   // Chip Refill đang chọn: giá và nút mua là của gói, còn số còn thiếu tính theo chai nên không nêu (giống web).
   const gapText = refillActive ? null : bottleGapText;
-  const buyModes = pdpBuyModes({
+  const buyModes = orderingPaused ? null : pdpBuyModes({
     refill: refillOffer,
     hideRefill: refillAsChip,
     subscribe:
