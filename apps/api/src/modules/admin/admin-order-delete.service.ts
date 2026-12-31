@@ -92,16 +92,20 @@ export class AdminOrderDeleteService {
       });
       return found;
     });
-    return { code: order.code, pancakeDeleted: order.pancakeDeleteStatus === PANCAKE_DELETE.DELETED };
+    // Job xoá có thể đang gửi dở: chỉ FAILED mới chắc là đơn còn trên Pancake.
+    return { code: order.code, pancakeDeleted: order.pancakeDeleteStatus !== null && order.pancakeDeleteStatus !== PANCAKE_DELETE.FAILED };
   }
 
-  async retryPancake(id: string) {
+  async retryPancake(actorId: string, id: string) {
     const order = await this.prisma.order.findFirst({
       where: { id, deletedAt: { not: null }, pancakeDeleteStatus: { in: [PANCAKE_DELETE.PENDING, PANCAKE_DELETE.FAILED] } },
       select: { code: true },
     });
     if (!order) throw new BadRequestException('Đơn này không còn chờ xoá trên Pancake.');
     await this.prisma.order.update({ where: { id }, data: { pancakeDeleteStatus: PANCAKE_DELETE.PENDING, pancakeDeleteError: null } });
+    await this.prisma.adminAuditLog.create({
+      data: { actorId, action: 'ORDER_DELETE_PANCAKE_RETRY', targetType: 'ORDER', targetIds: [id], payload: { code: order.code } },
+    });
     await this.queue(id, order.code);
     return { code: order.code };
   }

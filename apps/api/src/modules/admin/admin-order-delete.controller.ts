@@ -38,7 +38,7 @@ export class AdminOrderDeleteController {
   }
 
   @Post(':id/pancake-retry')
-  retryPancake(@Param('id') id: string) {
-    return this.deletion.retryPancake(id);
+  retryPancake(@CurrentUser('sub') adminId: string, @Param('id') id: string) {
+    return this.deletion.retryPancake(adminId, id);
   }
 }

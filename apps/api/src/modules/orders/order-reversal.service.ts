@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common'
 import { ModuleRef } from '@nestjs/core';
 import { Prisma, type Order, type OrderItem } from '@prisma/client';
 import { FlashSaleService } from '../flash-sale/flash-sale.service';
+import { INCLUDE_DELETED } from '../../prisma/soft-delete';
 import { CouponsService } from '../coupons/coupons.service';
 import { DealerService } from '../dealer/dealer.service';
 import { lockVariationsInIdOrder, releaseVariationStock, restockReturnedVariationStock } from '../catalog/variation-stock';
@@ -832,7 +833,7 @@ export class OrderReversalService {
     }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`checkout-group-coupon:${order.checkoutGroup}`}))`;
     const group = await tx.order.findMany({
-      where: { checkoutGroup: order.checkoutGroup },
+      where: { checkoutGroup: order.checkoutGroup, ...INCLUDE_DELETED },
       select: { id: true, status: true, couponCode: true },
     });
     const live = group.some((o) => o.id !== order.id && o.status !== 'CANCELLED' && o.status !== 'RETURNED');

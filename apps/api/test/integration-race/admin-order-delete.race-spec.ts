@@ -2,6 +2,10 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { AdminOrderDeleteService } from '../../src/modules/admin/admin-order-delete.service';
 import { ORDER_DELETE_FLAG } from '../../src/modules/orders/order-delete';
+import { OrderStatusService } from '../../src/modules/orders/order-status.service';
+import { recordCumulativeLatePayment } from '../../src/modules/orders/refund-queue';
+import { InvalidOrderTransitionError } from '../../src/modules/orders/order-transition';
+import { INCLUDE_DELETED } from '../../src/prisma/soft-delete';
 import { createOrder, createUser, setConfig, warmPool } from './helpers';
 
 /**
@@ -84,6 +88,41 @@ describe('Admin xoá đơn đã huỷ (real Postgres)', () => {
     await prisma.order.update({ where: { id: dead.id }, data: { paymentUnlinkedAt: new Date() } });
 
     expect((await prisma.order.findUniqueOrThrow({ where: { id: dead.id } })).deletedAt).toBeNull();
+  });
+
+  it('chuyển khoản trễ tạo khoản hoàn thì đơn hiện lại cho khách', async () => {
+    const dead = await order({ paymentMethod: 'BANK_TRANSFER' });
+    await service.remove(adminId, [dead.id]);
+
+    const row = await prisma.order.findUniqueOrThrow({ where: { id: dead.id } });
+    const amount = await recordCumulativeLatePayment(
+      { prisma, logger: { warn: () => undefined, log: () => undefined } },
+      row,
+      { reportedTotal: row.total, source: 'PANCAKE' },
+    );
+
+    expect(amount).toBe(row.total);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: dead.id } })).deletedAt).toBeNull();
+    await prisma.orderCustomerRefund.deleteMany({ where: { orderId: dead.id } });
+  });
+
+  it('webhook đổi trạng thái tới đơn đã xoá không báo "không tìm thấy"', async () => {
+    const dead = await order();
+    await service.remove(adminId, [dead.id]);
+    const n = {} as never;
+    const status = new OrderStatusService(prisma, n, n, n, n);
+
+    await expect(status.setStatus(dead.id, 'SHIPPING', { actorType: 'PANCAKE' })).rejects.toThrow(InvalidOrderTransitionError);
+  });
+
+  it('đếm đơn cùng lượt đặt khi trả mã vẫn thấy đơn đã xoá', async () => {
+    const group = `grp-${Date.now()}`;
+    const dead = await order({ checkoutGroup: group });
+    await order({ checkoutGroup: group });
+    await service.remove(adminId, [dead.id]);
+
+    expect(await prisma.order.count({ where: { checkoutGroup: group } })).toBe(1);
+    expect(await prisma.order.count({ where: { checkoutGroup: group, ...INCLUDE_DELETED } })).toBe(2);
   });
 
   it('ghi cột không liên quan tiền/trạng thái thì vẫn ẩn', async () => {
