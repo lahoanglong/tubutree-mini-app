@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, Flame, Info,ShowerHead, TreePine } from 'lucide-react';
+import { CalendarCheck, Check, Flame, Info, ShowerHead, TreePine } from 'lucide-react';
 import { WATER_STEP, missingDrops } from '@tubutree/app-core/game-newbie';
 import { gardenDayActions, gardenDayCopy, type PrimaryWaterAction } from '@tubutree/app-core/game-primary-action';
 import { gameMoreCopy } from '@tubutree/app-core/game-more-copy';

@@ -15,7 +15,7 @@ describe('một bộ màu cho cả cửa hàng', () => {
 
   it.each(['apps/web/src/components/game/game-hub.css', 'apps/miniapp/src/css/game-hub.css'])('viên chuỗi ngày cùng màu với hai nút chăm vườn: %s', (file) => {
     const body = rule(read(file), '.tubu-day-streak');
-    expect(body).toContain('background: var(--forest-50);');
+    expect(body).toContain('background: var(--forest-100);');
     expect(body).toContain('color: var(--forest-700);');
   });
 });

@@ -546,7 +546,7 @@
   gap: var(--space-stack-xs);
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--forest-50);
+  background: var(--forest-100);
   color: var(--forest-700);
   font-size: var(--type-label-size);
   font-weight: 700;
