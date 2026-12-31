@@ -292,6 +292,15 @@ describe('Trang quay quà (web)', () => {
     expect(shopLinks(root)).toEqual(['/san-pham']);
   });
 
+  it('hết lượt khi còn ngày điểm danh: mời mai quay lại', async () => {
+    const s = state({ tickets: 0, spins: 3, groups: [] });
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, dailyCheckin: true }, welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('Mai điểm danh để có thêm 1 lượt nhé!');
+  });
+
   it('đủ lượt mở rương: câu mời mở rương', async () => {
     m.post.mockResolvedValue({ ...state({ tickets: 0, spins: 3, groups: [] }), welcomeText: '' });
     const root = render(<EventWheelView />);
