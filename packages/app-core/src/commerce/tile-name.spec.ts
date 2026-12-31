@@ -8,9 +8,18 @@ describe('tileSize: dung tích trong tên món, để thẻ hiện lại khi tê
     ['Mật hoa dừa tươi Organic Sokfarm (1 lít)', '1 lít'],
     ['Đường hoa dừa Organic Sokfarm 160g- Cho bé', '160g'],
     ['Mật hoa dừa tươi Organic Sokfarm 1 lít - Dòng thanh trùng', '1 lít'],
-    ['Bột Mì Táo Đỏ 500g, 20 gói/thùng (Thùng)', '500g'],
   ])('%s', (name, size) => {
     expect(tileSize(name)).toBe(size);
+  });
+
+  it('món bán theo thùng: không hiện, số đó là của một gói còn giá là giá cả thùng', () => {
+    for (const name of ['Bột Mì Táo Đỏ 500g, 20 gói/thùng (Thùng)', 'Trà Mật Ong BONCHA (Chanh, Đào) 450ml, 24 chai/thùng', 'Mì Hảo Hảo 75g (Thùng)']) {
+      expect(tileSize(name), name).toBeNull();
+    }
+  });
+
+  it('vế đầu của khoảng viết liền ("1kg-1kg2"): không hiện', () => {
+    expect(tileSize('Cá ngừ LS, 1kg-1kg2/c')).toBeNull();
   });
 
   it('không có dung tích, hoặc dung tích đứng đầu tên (không bao giờ bị cắt): không có gì để hiện', () => {
