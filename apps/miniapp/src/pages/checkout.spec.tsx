@@ -2411,6 +2411,22 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     expect(await screen.findByTestId('order-success')).toBeInTheDocument();
   });
 
+  it('đang đứng ở trang khi công tắc bật sau lần đặt mất phản hồi: tải lại giỏ rồi hiện "Kiểm tra lại"', async () => {
+    mocks.placeOrder.mockRejectedValueOnce(networkError());
+    const tree = (paused: boolean) => (
+      <QueryClientProvider client={qc}>
+        <OrderingPausedContext.Provider value={paused}>
+          <CheckoutPage />
+        </OrderingPausedContext.Provider>
+      </QueryClientProvider>
+    );
+    const view = render(tree(false));
+    await click(1);
+    cartData = { ...CART, items: [], itemCount: 0, subtotal: 0 };
+    view.rerender(tree(true));
+    expect(await screen.findByText('Kiểm tra lại')).toBeInTheDocument();
+  });
+
   it('đang tạm ngưng mà lần đặt trước mất phản hồi: vẫn có "Kiểm tra lại", gửi đúng key cũ', async () => {
     mocks.placeOrder.mockRejectedValueOnce(networkError()).mockResolvedValueOnce({ id: 'o1', code: 'TT001' });
     const first = mount();

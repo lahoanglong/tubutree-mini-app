@@ -1,6 +1,7 @@
 import { NotificationsService } from './notifications.service';
 import { BUY_INVITE_CODES } from './buy-invite-codes';
 import { PROMO_CODES } from './notification-categories';
+import { invalidateTemplateCache } from './notification-template-cache';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { ZnsClient } from '../integrations/zns/zns.client';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -8,13 +9,13 @@ import type { SystemConfigService } from '../system-config/system-config.service
 
 const INVITES = [
   'CART_ABANDONED', 'VOUCHER_EXPIRING', 'REORDER_REMINDER', 'REORDER_REMINDER_REFILL', 'PRICE_DROP_ALERT', 'VIEWED_PRICE_NOTICE',
-  'BRAND_FOLLOW_DIGEST', 'FLASH_STARTING', 'RESTOCK_AVAILABLE', 'POINTS_EXPIRING', 'TIER_DROP_NOTICE', 'GAME_CHECKIN_REMINDER',
+  'BRAND_FOLLOW_DIGEST', 'FLASH_STARTING', 'RESTOCK_AVAILABLE','TIER_DROP_NOTICE', 'GAME_CHECKIN_REMINDER',
   'GAME_TREE_THIRSTY', 'WELCOME_VOUCHER', 'BIRTHDAY_VOUCHER', 'BIRTHDAY_VOUCHER_FREESHIP', 'WINBACK_VOUCHER', 'MILESTONE_VOUCHER',
   'SECOND_ORDER_VOUCHER', 'TIER_UPGRADE_GIFT', 'STOREFRONT_TRENDING_PRODUCTS',
 ];
 const ABOUT_AN_ORDER = [
   'ORDER_CONFIRMED', 'ORDER_AWAITING_PAYMENT', 'ORDER_CANCELLED', 'ORDER_DELIVERED', 'REFUND_COMPLETED', 'REVIEW_REQUEST',
-  'SUBSCRIPTION_ORDER', 'GROUP_BUY_SUCCESS', 'GROUP_BUY_FAILED', 'CASHBACK_PAID',
+  'SUBSCRIPTION_ORDER', 'GROUP_BUY_SUCCESS', 'GROUP_BUY_FAILED', 'CASHBACK_PAID', 'POINTS_EXPIRING',
 ];
 
 const config = (paused: boolean) =>
@@ -73,6 +74,17 @@ describe('tạm ngưng đặt hàng: tin mời mua tự dừng', () => {
     expect(await off.svc.deliverZns(job, false)).toBe('SENT');
     const order = build(true, 'ORDER_CONFIRMED');
     expect(await order.svc.deliverZns(job, false)).toBe('SENT');
+  });
+
+  it('nhóm mua chung đóng lúc tạm ngưng: vẫn báo kết quả, bỏ câu mời mua', async () => {
+    const tpl = { code: 'GROUP_BUY_FAILED', channel: 'INAPP', zaloTemplateId: null, bodyTemplate: 'Nhóm "{{product}}" đã đóng. Mở nhóm mới nhé' };
+    for (const [paused, body] of [[true, 'Nhóm mua chung "Gạo" chưa đủ người trước hạn nên đã đóng.'], [false, 'Nhóm "Gạo" đã đóng. Mở nhóm mới nhé']] as const) {
+      const { svc, create } = build(paused);
+      invalidateTemplateCache((svc as unknown as { prisma: object }).prisma);
+      (svc as unknown as { prisma: { notificationTemplate: { findUnique: jest.Mock } } }).prisma.notificationTemplate.findUnique.mockResolvedValue(tpl);
+      await svc.notify('u1', 'GROUP_BUY_FAILED', { product: 'Gạo' });
+      expect(create.mock.calls[0][0].data.payload.body).toBe(body);
+    }
   });
 
   it('danh sách đủ, và mọi tin khuyến mãi theo phân nhóm đều nằm trong đó', () => {

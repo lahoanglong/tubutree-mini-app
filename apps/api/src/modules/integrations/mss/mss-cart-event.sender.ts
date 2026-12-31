@@ -173,7 +173,8 @@ export class MssCartEventSender {
     const staleBefore = new Date(now.getTime() - MSS_CLAIM_STALE_MS);
     const since = new Date(now.getTime() - MSS_CART_RECOVERY_WINDOW_MS);
     const requireConfirmed = await loadPromoRequireConfirmed(this.config);
-    const due = await this.prisma.$queryRaw<CartRecoveredRowInput[]>`
+    const paused = await orderingPaused(this.config);
+    const due =await this.prisma.$queryRaw<CartRecoveredRowInput[]>`
       SELECT e."userId", e."cartRef", e."cartId", e."cartUpdatedAt"
         FROM "mss_cart_events" e
        WHERE e."type" = 'cart.abandoned'
@@ -205,6 +206,8 @@ export class MssCartEventSender {
                      OR (${requireConfirmed}::boolean AND u."notifyPromoAt" IS NULL))
            )
            OR EXISTS (SELECT 1 FROM "account_deletion_requests" d WHERE d."userId" = e."userId" AND d."status" = 'PENDING')
+           -- Tạm ngưng đặt hàng: rút mọi lần nhắc MSS còn giữ.
+           OR ${paused}::boolean
          )
        ORDER BY e."createdAt" ASC
        LIMIT ${RECOVERY_BATCH}`;

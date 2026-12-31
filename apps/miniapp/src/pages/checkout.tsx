@@ -213,6 +213,10 @@ export default function CheckoutPage() {
   const sentMethod = useRef('');
   // Bản sao của cờ đóng băng trong state: giỏ nạp lại thành rỗng thì form và nút Đặt hàng biến mất, màn giỏ trống phải còn lối gửi lại.
   const [maybePlaced, setMaybePlaced] = useState(false);
+  // Màn "Kiểm tra lại" dựa vào giỏ rỗng: đang đứng ở trang lúc tạm ngưng bật thì phải tải lại giỏ.
+  useEffect(() => {
+    if (orderingPaused && maybePlaced) void queryClient.invalidateQueries({ queryKey: ['cart'] });
+  }, [orderingPaused, maybePlaced, queryClient]);
   const [placeNotice, setPlaceNotice] = useState<'unknown' | 'previous' | null>(null);
   // Lần đặt chưa rõ kết quả còn nhớ từ lần dựng màn trước (Back, WebView dựng lại): chỉ dùng khi giỏ đã rỗng, tức đơn có thể đã tạo.
   const restoredPending = useRef(false);

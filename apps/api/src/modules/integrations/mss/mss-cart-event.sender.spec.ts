@@ -195,6 +195,16 @@ describe('MssCartEventSender.detectRecoveries: huỷ lần nhắc MSS đang gi�
 
   const sqlOf = (call: unknown[]) => (call[0] as unknown as readonly string[]).join('?').replace(/\s+/g, ' ');
 
+  it.each([true, false])('tạm ngưng = %s: chỉ khi ngưng mới huỷ mọi lần nhắc MSS còn giữ', async (paused) => {
+    const queryRaw = jest.fn(async (..._args: unknown[]) => [] as unknown[]);
+    const prisma = { $queryRaw: queryRaw, mssCartEvent: { createMany: jest.fn(async () => ({ count: 0 })) } };
+    const config = { get: async (k: string, fb?: unknown) => (k === 'checkout.ordering_paused' ? paused : fb) };
+    const sender = new MssCartEventSender(prisma as unknown as PrismaService, {} as unknown as MssClient, {} as unknown as MssHealthService, config as never);
+    await sender.detectRecoveries(NOW);
+    expect(sqlOf(queryRaw.mock.calls[0]!)).toContain('OR ?::boolean )');
+    expect(queryRaw.mock.calls[0]!.slice(1).includes(true)).toBe(paused);
+  });
+
   it('truy vấn dò coi khách có yêu cầu xoá PENDING là lý do huỷ, cùng bảng và cột với hàm kiểm chung', async () => {
     const queryRaw = jest.fn(async (..._args: unknown[]) => [] as unknown[]);
     const prisma = { $queryRaw: queryRaw, mssCartEvent: { createMany: jest.fn(async () => ({ count: 0 })) } };
