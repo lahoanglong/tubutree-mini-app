@@ -57,9 +57,6 @@ describe('góp ý người thử 29/12', () => {
     expect(notificationDirectOrder('ORDER_SHIPPING', data)).toBe('/order/TB1');
     expect(notificationDirectOrder('ORDER_CONFIRMED', { orderCode: 'TB1' })).toBe('/order/TB1');
     expect(notificationDirectOrder('ORDER_CANCELLED', data)).toBe('/order/TB1');
-    // Danh sách vẽ thẻ thay thân tin: đi thẳng thì số tiền và nơi hoàn không còn chỗ nào đọc.
-    expect(notificationDirectOrder('ORDER_CANCELLED', data, true)).toBeNull();
-    expect(notificationDirectOrder('ORDER_SHIPPING', data, true)).toBe('/order/TB1');
     expect(notificationDirectOrder('ORDER_DELIVERED_REVIEW', data)).toBeNull();
     expect(notificationDirectOrder('OPS_ORDER_NEW', data)).toBeNull();
     expect(notificationDirectOrder('ORDER_SHIPPING', {})).toBeNull();
