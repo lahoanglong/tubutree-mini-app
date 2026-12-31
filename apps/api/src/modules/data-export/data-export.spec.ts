@@ -324,7 +324,8 @@ describe('DataExportService — đường chưa phủ (P-T-TG-DATAEXPORT)', () =
     await svc(f).export('a', NOW);
     for (const m of [f.tx.address, f.tx.order, f.tx.review, f.tx.pointsTransaction, f.tx.walletTransaction]) {
       const where = m.findMany.mock.calls[0]![0].where as Record<string, unknown>;
-      expect(Object.keys(where).filter((k) => k !== 'userId' && k !== 'NOT')).toEqual([]);
+      // Giá trị undefined không lọc gì (đơn đã xoá vẫn nằm trong dữ liệu xuất cho khách).
+      expect(Object.keys(where).filter((k) => k !== 'userId' && k !== 'NOT' && where[k] !== undefined)).toEqual([]);
     }
   });
 });
