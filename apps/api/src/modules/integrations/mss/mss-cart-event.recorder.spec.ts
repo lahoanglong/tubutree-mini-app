@@ -99,6 +99,13 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
     });
   });
 
+  it('nguồn đồng ý lấy từ đơn gần nhất kể cả đơn đã bị quản trị xoá', async () => {
+    const { recorder, prisma } = setup({ user: { ...okUser, notifyOrderZaloSource: 'checkout' } });
+    await recorder.onCartAbandonReminded(input(), NOW);
+    const latest = prisma.order.findFirst.mock.calls.map(([a]) => a.where).find((w) => !w.createdAt);
+    expect(latest).toHaveProperty('deletedAt', undefined);
+  });
+
   it('cờ tắt hoặc MSS chưa công bố cart.abandoned_zalo: gate_closed, không đọc khách', async () => {
     const { recorder, prisma } = setup({ capability: false });
     await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('gate_closed');

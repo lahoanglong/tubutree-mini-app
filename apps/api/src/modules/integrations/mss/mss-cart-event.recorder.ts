@@ -101,7 +101,7 @@ export class MssCartEventRecorder {
 
     const lastOrder =
       user.notifyOrderZaloSource === 'checkout'
-        ? await this.prisma.order.findFirst({ where: { userId: input.userId }, orderBy: { createdAt: 'desc' }, select: { platform: true } })
+        ? await this.prisma.order.findFirst({ where: { userId: input.userId, ...INCLUDE_DELETED }, orderBy: { createdAt: 'desc' }, select: { platform: true } })
         : null;
     // Đọc lại giỏ ngay trước khi ghi: số món và tên trong tin là của giỏ lúc này, không phải lúc job nhắc đọc.
     const cart = await this.prisma.cart.findUnique({
