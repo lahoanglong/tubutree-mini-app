@@ -10,7 +10,7 @@ import {
   isZoneCategory,
   zoneGroupOf,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
-  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback } from '@tubutree/shared-types';
+  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation, withProductCopyFallback, otherProductSlug } from '@tubutree/shared-types';
 import {
   MERCHANT_FEED_ENABLED_KEY,
   MERCHANT_FEED_FLASH_AHEAD_MS,
@@ -1243,7 +1243,15 @@ export class CatalogService {
    * `opts.viewer`: người xem đã đăng nhập (nếu có). Hàng của khu Thực phẩm/Hoa đang đóng công khai ra 404 cho mọi người, trừ người có quyền thử nghiệm nội bộ
    * (`canSeeInternalPreview`); khi đó kết quả mang `internalPreviewOnly: true` để controller KHÔNG gắn cache công khai (CDN giữ bản 200 sẽ lộ cho khách).
    */
-  async getBySlug(slug: string, opts: { enrichment?: MssEnrichmentPayload; viewer?: Pick<JwtPayload, 'sub' | 'role'> | null } = {}) {
+  /** Đường dẫn cũ đã đổi (liên kết đã chia sẻ, Mini App bản đang mở) vẫn mở được; chưa đổi trong DB thì giữ nguyên. */
+  private async currentSlug(slug: string): Promise<string> {
+    const other = otherProductSlug(slug);
+    if (!other) return slug;
+    return (await this.prisma.product.findUnique({ where: { slug }, select: { id: true } })) ? slug : other;
+  }
+
+  async getBySlug(requested: string, opts: { enrichment?: MssEnrichmentPayload; viewer?: Pick<JwtPayload, 'sub' | 'role'> | null } = {}) {
+    const slug = await this.currentSlug(requested);
     const product = await this.prisma.product.findUnique({
       where: { slug },
       select: {
@@ -1408,7 +1416,8 @@ export class CatalogService {
    * Không dùng `rankCache`: khoá theo từng slug sẽ đẩy khoá Bán chạy ra khỏi bộ nhớ có trần.
    * Món khu đối tác đã phân loại: cùng nhóm lên trước. Mỗi gian là một nhãn vài trăm món, nên chỉ theo nhãn thì tôm sú gợi ý cà chua.
    */
-  async related(slug: string) {
+  async related(requested: string) {
+    const slug = await this.currentSlug(requested);
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true, categoryIds: true, storefront: { select: { id: true, slug: true } } } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     await this.assertPubliclyOpen(product.storefront);
@@ -1441,7 +1450,8 @@ export class CatalogService {
    * của trang chi tiết: món Tubu giao cùng danh mục khi món đang xem do Tubu giao, hàng của chính gian hàng khi món đang xem do gian hàng tự giao
    * (`storeFillers`). Không `fill` thì chỉ có món thật sự được mua chung.
    */
-  async boughtTogether(slug: string, fill = false) {
+  async boughtTogether(requested: string, fill = false) {
+    const slug = await this.currentSlug(requested);
     const product = await this.prisma.product.findUnique({
       where: { slug },
       select: {

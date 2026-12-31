@@ -8,6 +8,7 @@ import { OCCASION_KEYS, occasionRedirectTarget, soleOccasionOf } from './lib/flo
 import { HOME_HINT_COOKIE, SESSION_COOKIE, parseHintSlug } from './lib/home-restore-hint';
 import { GUEST_PREBUILT_ORIGINS, GUEST_PREBUILT_ROUTES, guestPrebuiltTarget } from './lib/guest-prebuilt';
 import { isLegalSlug } from './lib/legal';
+import { productSlugRedirect } from './lib/product-slug-redirect';
 import { carryLegacyParams, resolveLegacyWpPath, type LegacyResolution } from './lib/legacy-wp-redirects';
 import { isLegacyAppHost, isLegacyAppRedirectOn, legacyAppRedirectTarget, tenantSubdomain } from './lib/tenant-subdomain';
 import { BROWSE_PATH, browseUrl, categoryOnlyId } from './lib/search-state';
@@ -116,6 +117,8 @@ async function lookupRedirect(request: NextRequest, event?: NextFetchEvent): Pro
     return to ? redirectTo(request, 301, to, { 'cache-control': REVERSIBLE_CACHE_CONTROL }) : null;
   }
   const reads = request.method === 'GET' || request.method === 'HEAD';
+  const renamed = reads ? await productSlugRedirect(pathname) : null;
+  if (renamed) return redirectTo(request, 301, `${renamed}${search}`, { 'cache-control': REVERSIBLE_CACHE_CONTROL });
   const id = reads && pathname === BROWSE_PATH ? categoryOnlyId(searchParams) : null;
   const slug = id ? await resolveCategorySlug(id) : null;
   return slug ? redirectTo(request, 301, browseUrl(searchParams, () => slug), { 'cache-control': CATEGORY_CACHE_CONTROL }) : null;
