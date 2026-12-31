@@ -17,6 +17,7 @@ import { vi } from '../i18n/vi';
 import { haptic } from '../utils/haptic';
 import { playCartFeedback } from '../utils/cart-feedback';
 import { VariationSheet } from '../components/variation-sheet';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { useFlashAllowance } from '../hooks/use-flash-allowance';
 import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { AuthGate } from '../components/ui/auth-gate';
@@ -31,6 +32,7 @@ import { RestockBellButton, useMyRestockAlerts, useRestockToggle } from './wishl
 
 /** Nút giỏ nhanh nổi ở góc dưới ảnh thẻ (ProductTile đặt vị trí): vùng chạm 44px bọc vòng trắng 32px, cùng kiểu với nút tim ở góc trên. */
 function QuickAddButton({ name, busy, onPress }: { name: string; busy: boolean; onPress: (source: Element) => void }) {
+  if (useOrderingPaused()) return null;
   return (
     <button
       type="button"

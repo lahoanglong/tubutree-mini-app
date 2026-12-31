@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BackAwareLink } from '@/components/back-aware-link';
+import { ORDERING_PAUSED_CTA } from '@tubutree/app-core/commerce/ordering-pause';
+import { ConsultSheet, useOrderingPaused } from '@/components/ordering-pause';
 import dynamic from 'next/dynamic';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgePercent, ChevronRight, GraduationCap, Handshake, Landmark, Link2, QrCode, Receipt, Store, TrendingUp } from 'lucide-react';
@@ -406,6 +408,7 @@ function Dashboard() {
   // Cờ ở app-core: nút khoá tới khi lần làm mới dashboard sau lúc chuyển xong đã về, để không mở form với số dư đã cũ.
   const transferRefreshing = useSyncExternalStore(subscribeTransferRefreshing, isTransferRefreshing, () => false);
   const [ctvOrdering, setCtvOrdering] = useState(false);
+  const orderingPaused = useOrderingPaused();
   const [sharing, setSharing] = useState(false);
 
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -475,7 +478,7 @@ function Dashboard() {
       ? [{ key: 'store', label: 'Gian hàng', ariaLabel: 'Gian hàng của tôi', icon: Store, href: '/ctv/gian-hang' }]
       : []),
     ...(me?.canOrderForCustomer !== false
-      ? [{ key: 'order', label: 'Lên đơn hộ', ariaLabel: 'Lên đơn hộ khách', icon: Receipt, onPress: () => setCtvOrdering(true) }]
+      ? [{ key: 'order', label: orderingPaused ? ORDERING_PAUSED_CTA : 'Lên đơn hộ', ariaLabel: orderingPaused ? ORDERING_PAUSED_CTA : 'Lên đơn hộ khách', icon: Receipt, onPress: () => setCtvOrdering(true) }]
       : []),
   ];
 
@@ -837,7 +840,11 @@ function Dashboard() {
         )}
       </div>
       </div>
-      <CtvOrderSheet open={ctvOrdering} onClose={() => setCtvOrdering(false)} />
+      {orderingPaused ? (
+        <ConsultSheet open={ctvOrdering} onClose={() => setCtvOrdering(false)} />
+      ) : (
+        <CtvOrderSheet open={ctvOrdering} onClose={() => setCtvOrdering(false)} />
+      )}
       <StorefrontShareSheet
         open={sharing}
         onClose={() => setSharing(false)}

@@ -6,6 +6,7 @@ import type { DealerRewardClaim, DealerRewardClaimStatus } from '@prisma/client'
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { BANK_TRANSFER_PAUSED_DEALER_MESSAGE, bankTransferPaused } from '../checkout/bank-transfer-pause';
+import { assertOrderingOpen } from '../checkout/ordering-pause';
 import { NotificationsService } from '../notifications/notifications.service';
 import { orderConfirmedData } from '../notifications/order-confirmed-data';
 import { PancakeOrderService } from '../integrations/pancake/pancake-order.service';
@@ -302,6 +303,7 @@ export class DealerService {
       if (existing && existing.userId === userId) return this.orderForDealer(existing.id);
       if (existing) throw new BadRequestException(KEY_IN_USE_MESSAGE);
     }
+    await assertOrderingOpen(this.config);
     if (dto.items.length === 0) throw new BadRequestException('Đơn trống.');
 
     const variations = await this.prisma.variation.findMany({

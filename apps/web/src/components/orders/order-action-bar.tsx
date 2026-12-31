@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { CreditCard, MoreHorizontal, Phone, RotateCcw, ShoppingBag, Star, XCircle, type LucideIcon } from 'lucide-react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { orderActionLabel, type OrderActionKind, type OrderActionPlan } from '@tubutree/app-core/commerce/order-tracking';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { Button } from '@/components/mini/button';
 import { Icon } from '@/components/mini/icon';
@@ -71,7 +72,10 @@ export function OrderActionBar({ plan, returnMore, note, busy, onAction, focusRe
       document.body.classList.remove('has-sticky-bar');
     };
   }, []);
-  const { primary, more } = plan;
+  const paused = useOrderingPaused();
+  const { primary } = plan;
+  // "Mua lại" nằm trong "Thêm thao tác" thì bỏ hẳn: đã có đơn khác làm nút chính, trang không cần thêm lời mời.
+  const more = paused ? plan.more.filter((k) => k !== 'reorder') : plan.more;
   if (!primary) return null;
   const labelOf = (k: OrderActionKind) => orderActionLabel(k, { returnMore });
   return (
@@ -91,6 +95,7 @@ export function OrderActionBar({ plan, returnMore, note, busy, onAction, focusRe
         <div className="flex gap-2.5">
           {more.length > 0 && <IconButton icon={MoreHorizontal} label={fillCopy('order.action.more')} onPress={() => setMenu(true)} />}
           <div ref={primaryWrap} className="min-w-0 flex-1">
+            {paused && primary === 'reorder' ? <ConsultButton fullWidth /> : (
             <Button
               fullWidth
               disabled={busy}
@@ -100,6 +105,7 @@ export function OrderActionBar({ plan, returnMore, note, busy, onAction, focusRe
             >
               {labelOf(primary)}
             </Button>
+            )}
           </div>
         </div>
       </div>

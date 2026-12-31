@@ -21,6 +21,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { Badge, FreeShippingProgressBar, IconButton, ProductTile, QuantitySelector } from '@/components/mini';
 import { StickyActionBar } from '@/components/sticky-action-bar';
+import { ConsultButton, OrderingPausedNotice } from '@/components/ordering-pause';
 import { LineItemSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { trackPurchase } from '@/lib/analytics';
 import { formatVnd } from '@/lib/format-vnd';
@@ -253,7 +254,11 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
   const totalText = view.rows.some((r) => r.state === 'error') ? fillCopy('checkout.totalPending') : formatVnd(total);
   const totalValue = view.settled ? totalText : <Skeleton width={96} height="calc(var(--type-title-md-size) * var(--type-title-md-lh))" />;
   const ctaButton = (className: string) =>
-    nonePicked ? (
+    cfg.orderingPaused ? (
+      <span className="flex flex-[1_0_auto]">
+        <ConsultButton fullWidth size="lg" />
+      </span>
+    ) : nonePicked ? (
       <button type="button" disabled data-testid="guest-cart-login" className={className}>
         {cta}
       </button>
@@ -292,6 +297,7 @@ export function GuestCartView({ empty, gridClassName, paid }: { empty: ReactNode
               </Link>
             </p>
           )}
+          {cfg.orderingPaused && <OrderingPausedNotice className="mb-3" />}
           {guestCheckout && payRule.notice && (
             <p data-testid="cart-payment-notice" role="status" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-caption text-warning-fg">
               {payRule.notice}

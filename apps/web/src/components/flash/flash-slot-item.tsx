@@ -10,6 +10,7 @@ import { serverNow } from '@tubutree/app-core/server-clock';
 import { flashCardProduct, soldPercent } from '@/lib/flash-display';
 import { productHref } from '@/lib/product-href';
 import { Button } from '@/components/mini/button';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { FlashSoldBar } from '@/components/mini/flash-sold-bar';
 import { ProductTile } from '@/components/mini/product-tile';
 
@@ -48,6 +49,7 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
   const view = productCardView({ product: flashCardProduct(item), flash: item, variant: 'line', now: serverNow() });
   const upcoming = slotStatus === 'UPCOMING';
   const outOfStockId = useId();
+  const paused = useOrderingPaused();
   // Món hết hàng thật ở khung sắp mở: không đặt nhắc mới (tới giờ khách nhận thông báo cho món không mua được). Đã nhắc từ trước thì vẫn bỏ nhắc được.
   const remindLocked = item.soldOut && !reminded;
   const action = upcoming ? (
@@ -68,6 +70,7 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
       {fillCopy(reminded ? 'flash.reminded' : 'flash.remind')}
     </Button>
   ) : (
+    paused ? <ConsultButton /> :
     <Button
       size="md"
       variant="flash"

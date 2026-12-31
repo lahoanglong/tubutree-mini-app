@@ -10,6 +10,8 @@ import { canPayOrderNow, showsPaymentDeadline } from '../../utils/refund-rules';
 import { STATUS_TONE, buyerStatusLabel, isReorderable, orderUnitCount } from '../../utils/order-status';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { PriceTag } from '../ui/price-tag';
 import { STRETCHED_LINK_CLASS, STRETCHED_LINK_RESET, stretchedLinkHit44 } from '../ui/stretched-link';
 import { Text } from '../ui/text';
@@ -34,6 +36,7 @@ export interface OrderCardProps {
  * ProductTile), "Mua lại" là anh em của nó nổi lên bằng z-index. Trước đây vỏ là `role="button"` chứa nút
  * "Mua lại" nên trình đọc màn hình không tới được nút con (axe nested-interactive). */
 export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: OrderCardProps) {
+  const paused = useOrderingPaused();
   const { lines, more } = orderCardItems(o.items);
   const canReorder = onReorder !== undefined && isReorderable(o.status);
   const review = onReview !== undefined ? orderReviewCta(o) : null;
@@ -135,9 +138,13 @@ export function OrderCard({ order: o, onOpen, onReorder, onPay, onReview }: Orde
           {/* Nổi trên lớp phủ của nút mở đơn; chỉ bọc đúng nút nên vùng trống cạnh nút vẫn mở chi tiết đơn. */}
           {canReorder && (
             <div style={{ position: 'relative', zIndex: 1 }}>
-              <Button size="md" variant="secondary" onPress={onReorder} style={{ minWidth: 0 }}>
-                {vi.reorder.cardCta}
-              </Button>
+              {paused ? (
+                <ConsultButton size="md" variant="secondary" style={{ minWidth: 0 }} />
+              ) : (
+                <Button size="md" variant="secondary" onPress={onReorder} style={{ minWidth: 0 }}>
+                  {vi.reorder.cardCta}
+                </Button>
+              )}
             </div>
           )}
         </div>

@@ -8,6 +8,8 @@ import { useSheetSeq } from '../../hooks/use-sheet-seq';
 import { trackReorderClicked } from '../../services/buy-flow-events';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Checkbox } from '../ui/form';
 import { KeyValueRow } from '../ui/key-value-row';
 import { PriceTag } from '../ui/price-tag';
@@ -44,6 +46,7 @@ export function ReorderSheet({ target, source, onClose, navigateToCart }: Reorde
   const [shown, setShown] = useState<ReorderTarget | null>(target);
   const [sel, setSel] = useState<Record<string, LineSelection>>(() => (target ? initialSelection(target) : {}));
   const [seenTarget, setSeenTarget] = useState<ReorderTarget | null>(target);
+  const paused = useOrderingPaused();
   const reorder = useReorder(source, { navigateToCart });
   // Giỏ gộp số lượng cùng biến thể rồi mới so với suất Giờ vàng: giá hiện ở sheet phải tính cả phần đã có sẵn trong giỏ. Số liệu đóng
   // băng từ lúc bấm thêm, vì giỏ tải lại sau khi thêm sẽ đếm phần vừa thêm hai lần và làm giá nhảy trong lúc sheet trượt xuống.
@@ -131,9 +134,13 @@ export function ReorderSheet({ target, source, onClose, navigateToCart }: Reorde
             <Text variant="caption" tone="tertiary" as="div">
               {vi.reorder.priceNote}
             </Text>
-            <Button fullWidth size="lg" loading={reorder.isPending || !cartReady} disabled={units === 0} onPress={() => void submit()}>
-              {vi.reorder.addCta(units)}
-            </Button>
+            {paused ? (
+              <ConsultButton size="lg" fullWidth />
+            ) : (
+              <Button fullWidth size="lg" loading={reorder.isPending || !cartReady} disabled={units === 0} onPress={() => void submit()}>
+                {vi.reorder.addCta(units)}
+              </Button>
+            )}
           </div>
         }
       >

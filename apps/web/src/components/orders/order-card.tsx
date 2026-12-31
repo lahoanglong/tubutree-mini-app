@@ -14,6 +14,7 @@ import { ui } from '@/lib/guest-ui';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { canPayNow, orderUnitCount, showsPaymentDeadline } from './order-rules';
 import { ProductThumb } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 
 const STATUS_TONE: Record<string, BadgeTone> = {
   PENDING_PAYMENT: 'warning',
@@ -42,6 +43,7 @@ export function OrderCard({ order: o, onReorder }: OrderCardProps) {
   const canPay = canPayNow(o);
   const review = orderReviewCta(o);
   const summaryId = useId();
+  const paused = useOrderingPaused();
   return (
     <li data-testid="order-card" className={`tubu-press-card relative isolate flex flex-col gap-2.5 p-3 ${ui.card} ${mini.card}`}>
       <div className="flex items-center justify-between gap-2">
@@ -110,7 +112,12 @@ export function OrderCard({ order: o, onReorder }: OrderCardProps) {
               {review.label}
             </Link>
           )}
-          {canReorder && (
+          {canReorder && paused && (
+            <span className="relative z-10">
+              <ConsultButton />
+            </span>
+          )}
+          {canReorder && !paused && (
             <button type="button" onClick={onReorder} className={`${ui.btnSecondary} ${mini.secondary} relative z-10 max-md:text-base`}>
               Mua lại
             </button>

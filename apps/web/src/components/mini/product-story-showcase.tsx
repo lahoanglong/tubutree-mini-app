@@ -9,6 +9,7 @@ import { photoStyle, photoWidth, storyParts, type StoryPartView } from '@tubutre
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { servedImageUrl, useSizedImage } from '@/lib/image-src';
 import { usePressLock } from '@/lib/use-press-lock';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { ProductImageFallback } from './product-image';
 import { SectionTitle } from './section-title';
 
@@ -73,6 +74,7 @@ function StoryPhoto({ part, brand, onError }: { part: StoryPartView; brand: stri
 
 export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabled = false, config, onPhotoError, fullscreen = false, onClose, reel = false, addPrice, onNext, position }: ProductStoryShowcaseProps) {
   const parts = useMemo(() => storyParts(config), [config]);
+  const paused = useOrderingPaused();
   const addPress = usePressLock(onAddToCart);
   const buyPress = usePressLock(onBuyNow);
   const rootRef = useRef<HTMLElement>(null);
@@ -167,18 +169,24 @@ export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabl
               <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
+          {paused ? <ConsultButton fullWidth /> : (
           <button type="button" data-testid="story-add-to-cart" disabled={buyDisabled} aria-busy={addPress.busy || undefined} aria-disabled={addPress.busy || undefined} className="tubu-story-btn tubu-story-btn-primary" onClick={addPress.press}>
             {buyDisabled ? fillCopy('story.soldOut') : addPrice ? fillCopy('reel.addPrice', { price: addPrice }) : fillCopy('story.addToCart')}
           </button>
+          )}
         </div>
       ) : (
         <div className="tubu-story-bar">
+          {paused ? <ConsultButton fullWidth /> : (
+          <>
           <button type="button" data-testid="story-add-to-cart" disabled={buyDisabled} aria-busy={addPress.busy || undefined} aria-disabled={addPress.busy || undefined} className="tubu-story-btn tubu-story-btn-secondary" onClick={addPress.press}>
             {fillCopy('story.addToCart')}
           </button>
           <button type="button" data-testid="story-buy-now" disabled={buyDisabled} aria-busy={buyPress.busy || undefined} aria-disabled={buyPress.busy || undefined} className="tubu-story-btn tubu-story-btn-primary" onClick={buyPress.press}>
             {fillCopy(buyDisabled ? 'story.soldOut' : 'story.buyNow')}
           </button>
+          </>
+          )}
         </div>
       )}
     </section>

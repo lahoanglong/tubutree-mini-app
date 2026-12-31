@@ -56,6 +56,7 @@ import {
 } from '@tubutree/shared-types';
 import { fulfillerOf } from '../checkout/checkout-split';
 import { BANK_TRANSFER_PAUSED_MESSAGE, bankTransferPaused } from '../checkout/bank-transfer-pause';
+import { assertOrderingOpen, orderingPaused } from '../checkout/ordering-pause';
 import {
   assertZoneHcmOnly,
   loadZoneHcmPolicy,
@@ -442,6 +443,7 @@ export class SubscriptionsService {
   ) {}
 
   async create(userId: string, dto: CreateSubInput) {
+    await assertOrderingOpen(this.config);
     const paymentMethod = this.parsePaymentMethod(dto.paymentMethod);
     this.assertQuantity(dto.quantity);
     await this.assertTransferOpen(paymentMethod);
@@ -1205,6 +1207,7 @@ export class SubscriptionsService {
    * mà chưa kịp ghi đơn thì chỉ một bên ghi được, bên kia gặp P2002 (cron coi là đã ghi, khách nhận 409).
    */
   async runNow(userId: string, id: string) {
+    await assertOrderingOpen(this.config);
     const now = new Date();
     const cycleAt = startOfVnDay(now);
     const code = await generateUniqueOrderCode(this.prisma, 'SUBSCRIPTION');
@@ -1254,6 +1257,8 @@ export class SubscriptionsService {
   @TrackCron()
   async processDue(): Promise<void> {
     try {
+      // Dừng trước khi nhận kỳ: kỳ đến hạn giữ nguyên ngày, không bị tính là lỗi hay bị bỏ qua.
+      if (await orderingPaused(this.config)) return;
       const now = new Date();
       // Đến hạn theo NGÀY VN: cron 03:00 phải lấy cả gói hẹn 14:23 của cùng ngày (gói cũ còn lưu giờ lẻ), nên mốc cắt là 0h VN ngày mai.
       const dueBefore = new Date(startOfVnDay(now).getTime() + 864e5);

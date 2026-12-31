@@ -35,6 +35,7 @@ import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
 import { priceFlashLine } from '../flash-sale/flash-line-price';
 import { COD_MAX_PER_ORDER, PAYMENT_METHOD_NOT_ALLOWED } from '../checkout/checkout-split';
 import { BANK_TRANSFER_PAUSED_MESSAGE, bankTransferPaused } from '../checkout/bank-transfer-pause';
+import { assertOrderingOpen } from '../checkout/ordering-pause';
 import { lockVariationsInIdOrder, reserveVariationStock } from '../catalog/variation-stock';
 import { assertVariationsSellable, isSellableVariation, productDiscontinuedError } from '../cart/sellable';
 import { RewardPointsService } from '../wallet/reward-points.service';
@@ -956,6 +957,7 @@ export class AffiliateService {
       if (existing && existing.userId === ctvId) return this.orderForCtv(existing.id);
       if (existing) throw new BadRequestException('Idempotency-Key đã được sử dụng, bạn thử lại nhé.');
     }
+    await assertOrderingOpen(this.config);
     if (!dto.items || dto.items.length === 0) {
       throw new BadRequestException('Chưa chọn sản phẩm để lên đơn.');
     }

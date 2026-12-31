@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import type { RefillVariantChip } from '@tubutree/app-core/refill/refill-variant-chip';
 import { useRefillOfferAdd } from '@/components/refill/use-refill-offer-add';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 
 /**
  * Nút "Thêm vào giỏ" của khối mua khi chip "Túi/Can Refill" đang chọn (W301/R2, cờ `catalog.refill_variant_ui_enabled`). Thêm GÓI qua đường giỏ nhanh dùng chung
@@ -28,8 +29,10 @@ export function RefillChipBuy({
   busyLabel: string;
 }) {
   const router = useRouter();
+  const paused = useOrderingPaused();
   const refill = useRefillOfferAdd('pdp', ['refill-pairs', 'public', productId], { onRejected: () => router.refresh() });
   const busy = refill.busyVariationId === chip.variationId;
+  if (paused) return <ConsultButton />;
   return (
     <>
       <button

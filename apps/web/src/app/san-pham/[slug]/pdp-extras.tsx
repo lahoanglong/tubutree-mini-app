@@ -29,6 +29,7 @@ import { QuantityTierStrip } from '@/components/mini/quantity-tier-strip';
 import type { QuantityTier } from '@tubutree/app-core/commerce/quantity-tier';
 import { ListRow } from '@/components/mini/list-row';
 import { VoucherTicket } from '@/components/mini/voucher-ticket';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { usePdpSelection } from '@/components/pdp-selection';
 import { LOW_STOCK_NOTICE, useProductStock } from '@/components/pdp-stock';
 import { tierEarnOf } from '@tubutree/app-core/points-earn-tier';
@@ -447,6 +448,7 @@ export function PdpSubscribeRow({
   const router = useRouter();
   const phase = useAuthPhase();
   const { pct, offer, selected, stock, quantity } = usePdpSubscribeOffer(slug, variations, initialConfig, subscribeProgram);
+  const paused = useOrderingPaused();
   const [open, setOpen] = useState(false);
   const everOpen = useEverOpen(open);
   const [notice, setNotice] = useState<string | null>(null);
@@ -461,7 +463,7 @@ export function PdpSubscribeRow({
     setOpen(true);
   }, [phase]);
 
-  if (!selected) return null;
+  if (!selected || paused) return null;
 
   const onClick = () => {
     setNotice(null);
@@ -531,6 +533,7 @@ export function PdpGroupBuyRow({ productId, slug }: { productId: string; slug: s
   const phase = useAuthPhase();
   const cfg = usePublicConfig();
   const [error, setError] = useState<string | null>(null);
+  const paused = useOrderingPaused();
   // Hai cú bấm trong cùng khung hình tạo hai nhóm: `isPending` chỉ đúng sau lần dựng kế tiếp, khoá ref của `useLockedMutation` chặn ngay.
   // Tạo xong là rời trang nhưng `router.push` còn chờ máy chủ; khoá của mutation đã nhả nên giữ khoá `leaving` tới khi trang đi (như `add-to-cart`).
   const leaving = useRef(false);
@@ -579,6 +582,7 @@ export function PdpGroupBuyRow({ productId, slug }: { productId: string; slug: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, slug]);
 
+  if (paused) return null;
   return (
     <div className={bandRow}>
       <button

@@ -52,6 +52,8 @@ import { trackReorderClicked, trackReorderReminderCta } from '../services/buy-fl
 import { useReorder } from '../hooks/use-reorder';
 import { formatDate, formatDateTime } from '../utils/format';
 import { Button as DsButton } from '../components/ui/button';
+import { ConsultButton } from '../components/consult/consult-button';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Box } from '../components/ui/box';
 import { Card } from '../components/ui/card';
 import { Chip } from '../components/ui/chip';
@@ -148,6 +150,7 @@ export default function NotificationsPage() {
   // Nhóm đang lọc (Đơn hàng, Ưu đãi, Điểm & thưởng): lọc trên các tin đã nạp, không thêm lời gọi máy chủ.
   const [group, setGroup] = useState<(typeof NOTIFICATION_GROUP_TABS)[number]['key']>('all');
   const [selectedNotif, setSelectedNotif] = useState<NotificationDTO | null>(null);
+  const orderingPaused = useOrderingPaused();
   const [reorderTarget, setReorderTarget] = useState<ReorderTarget | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
   const reminderBusyRef = useRef(false); // chặn double-tap đồng bộ (state chỉ cập nhật sau render)
@@ -649,7 +652,8 @@ export default function NotificationsPage() {
                       </Text>
                     )}
 
-                    {action?.kind === 'reorder' && (
+                    {orderingPaused && (action?.kind === 'reorder' || reorderCode) && <ConsultButton fullWidth size="lg" style={{ marginTop: 'var(--space-inline-sm)' }} />}
+                    {!orderingPaused && action?.kind === 'reorder' && (
                       <DsButton
                         fullWidth
                         size="lg"
@@ -673,7 +677,7 @@ export default function NotificationsPage() {
                         {action.label}
                       </DsButton>
                     )}
-                    {reorderCode && (
+                    {!orderingPaused && reorderCode && (
                       <DsButton
                         variant="secondary"
                         fullWidth

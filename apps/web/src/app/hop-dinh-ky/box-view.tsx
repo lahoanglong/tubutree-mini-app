@@ -13,6 +13,7 @@ import {
   type SubscriptionPaymentMethod,
 } from '@tubutree/app-core/api/subscriptions';
 import { AuthLoading, LoginRequired } from '@/components/login-required';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { useAuth } from '@/lib/auth-context';
 import { actionErrorText } from '@/lib/error-text';
 import { coreHttp } from '@/lib/core-http';
@@ -143,6 +144,7 @@ function BoxCard({ box, walletBalance, onChanged }: { box: SubscriptionBoxDTO; w
 }
 
 function BoxForm({ discountPct, walletBalance, onCreated }: { discountPct: number; walletBalance: number | undefined; onCreated: () => void }) {
+  const orderingPaused = useOrderingPaused();
   const cartQ = useQuery({ queryKey: ['cart', 'box-pick'], queryFn: getCart });
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses });
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -271,9 +273,11 @@ function BoxForm({ discountPct, walletBalance, onCreated }: { discountPct: numbe
           {done === 'later' ? BOX_COPY.createdLater : BOX_COPY.created}
         </p>
       )}
+      {orderingPaused ? <ConsultButton fullWidth className="mt-3" /> : (
       <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} disabled={create.isPending || problem !== null || !address} onClick={() => { setDone(null); create.mutate(); }}>
         {create.isPending ? BOX_COPY.creating : BOX_COPY.submit}
       </button>
+      )}
     </section>
   );
 }
