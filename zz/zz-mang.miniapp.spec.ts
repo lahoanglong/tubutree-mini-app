@@ -16,7 +16,8 @@ async function orders(page: Page, api: MockApi) {
     const css = readFileSync('../miniapp/node_modules/zmp-ui/zaui.css', 'utf8');
     await page.evaluate((text) => {
       const style = document.createElement('style');
-      style.textContent = text;
+      // Phông biểu tượng không tải ở máy chủ thử: ẩn biểu tượng để tên của nó không đè lên chữ.
+      style.textContent = `${text}\n.zaui-snackbar .zaui-icon{display:none!important}`;
       document.head.prepend(style);
     }, css);
   }
