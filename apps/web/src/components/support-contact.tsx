@@ -85,9 +85,9 @@ export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: st
     }
   };
 
-  const oaButton = (label: 'support.oa' | 'support.zalo') => (
+  const oaButton = (label: string) => (
     <button type="button" className={BTN} style={BTN_STYLE} aria-busy={openingOa || undefined} onClick={() => void openOa()}>
-      <Inner icon={MessageSquare}>{fillCopy(label)}</Inner>
+      <Inner icon={MessageSquare}>{label}</Inner>
     </button>
   );
   // Trang chủ: bản dựng chưa gắn OA thì mở số Zalo của Tubu, để nút không biến mất.
@@ -95,7 +95,7 @@ export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: st
     return (
       <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--space-stack-sm)' }}>
         {hasOA ? (
-          oaButton('support.zalo')
+          oaButton(fillCopy('support.zalo'))
         ) : (
           <a href={tubuZaloUrl(cfg.tubuZaloPhone)} target="_blank" rel="noopener noreferrer" className={BTN} style={BTN_STYLE}>
             <Inner icon={MessageSquare}>{fillCopy('support.zalo')}</Inner>
@@ -117,7 +117,7 @@ export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: st
           {fillCopy('support.chat')}
         </GhostLink>
       )}
-      {!chatReady && hasOA && oaButton('support.oa')}
+      {!chatReady && hasOA && oaButton(fillCopy('support.oa'))}
       {orderCode && (chatReady || !hasOA) && <GuestSupportLink code={orderCode} className="w-full" />}
       {chatOn && phase === 'guest' && (
         <GhostLink href={loginHref(chatPath)} icon={MessageCircle}>
