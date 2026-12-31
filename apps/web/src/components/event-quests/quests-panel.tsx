@@ -27,7 +27,7 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
  * Cờ tắt hay khách chưa đăng nhập thì không vẽ gì. `onTickets` báo vòng quay tải lại số lượt sau khi nhận; `onMore` báo hôm nay ở đây còn lượt để
  * nhận không, để nút quay lúc hết lượt chỉ khách xuống.
  */
-export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; onTickets?: () => void; onMore?: (more: boolean) => void }) {
+export function EventQuestsPanel({ slug, day = 0, onTickets, onMore }: { slug: string; day?: number; onTickets?: () => void; onMore?: (more: boolean) => void }) {
   const referralCode = useOptionalAuth()?.user?.referralCode;
   const [st, setSt] = useState<EventQuestsState | null>(null);
   const [notice, setNotice] = useState('');
@@ -48,7 +48,7 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
     return () => {
       alive = false;
     };
-  }, [slug, apply]);
+  }, [slug, apply, day]);
 
   const live = st?.enabled ? st : null;
   const waiting = !!live?.quests.some((q) => questAction(q, Date.now() - loadedAt.current).kind === 'wait');

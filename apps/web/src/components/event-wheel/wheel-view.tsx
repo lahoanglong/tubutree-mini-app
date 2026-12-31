@@ -29,7 +29,10 @@ import { runSpin, spinFailure } from '@tubutree/app-core/commerce/wheel-spin';
 import { WHEEL_CTA, wheelFacePalette, wheelSpinButton, wheelStageBackground, wheelSubline } from '@tubutree/app-core/commerce/wheel-face';
 import { isMapsMission, mapsStoreUrl, wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { Gift, Volume2, VolumeX } from 'lucide-react';
-import { hasSessionMarker } from '@/lib/client-api';
+import { hasSessionMarker, refreshSession } from '@/lib/client-api';
+import { CLOCK_AFTER_MS, watchWheelClock } from'@tubutree/app-core/commerce/wheel-day-watch';
+import { ensureServerClock } from '@tubutree/app-core/server-clock-sync';
+import { getServerTime } from '@tubutree/app-core/api/config';
 import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { prepareSfx, sfx, useSfxMuted } from '@/lib/sfx';
@@ -266,33 +269,38 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
     return () => clearInterval(t);
   }, [waiting]);
 
-  // Sự kiện hết giờ khi trang đang mở: hỏi lại máy chủ để thôi mời quay, mời đăng nhập. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
-  const [recheck, setRecheck] = useState(0);
+  // Đo giờ máy chủ sau khi trang đã vẽ xong, để lượt đo không tranh đường truyền với lượt tải vòng quay.
+  const signedIn = !!st?.me;
   useEffect(() => {
-    const wait = st ? W.wheelRecheckDelay(st.event, serverNow()) : null;
-    if (!st || wait === null) return;
-    let alive = true;
-    const again = () => alive && setRecheck((n) => n + 1);
-    const t = setTimeout(() => {
-      if (spinning.current || working.current) return again();
-      fetchWheel(coreHttp, st.event.slug).then((next) => {
-        if (!alive) return;
-        if (spinning.current || working.current) return again();
-        const merged = W.wheelRechecked(st, next);
-        if (merged === next) loadedAt.current = Date.now();
-        setSt(merged);
-      }, (e: unknown) => {
-        if (!alive || errorStatus(e) !== 404 || spinning.current || working.current) return again();
-        // Sự kiện bị tắt hẳn: đi lại đường mở trang để ra màn đã đóng (còn quà thì hiện Túi quà).
+    if (!signedIn) return;
+    const t = setTimeout(() => void ensureServerClock(() => getServerTime(coreHttp)), CLOCK_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [signedIn]);
+  // Trang đang mở mà sự kiện hết giờ hay sang ngày mới: hỏi lại máy chủ. Đang quay thì chờ, kết quả lượt quay mang trạng thái mới.
+  const [day, setDay] = useState(0);
+  const latest = useRef(st);
+  latest.current = st;
+  const watching = st?.event.open ? st.event.slug : null;
+  useEffect(() => {
+    if (!watching) return;
+    return watchWheelClock({
+      current: () => latest.current,
+      load: () => fetchWheel(coreHttp, watching),
+      refresh: () => refreshSession().then((o) => o.kind === 'ok'),
+      busy: () => spinning.current || working.current,
+      apply: (next, fresh) => {
+        if (fresh) loadedAt.current = Date.now();
+        latest.current = next;
+        setSt(next);
+      },
+      newDay: () => setDay((n) => n + 1),
+      // Sự kiện bị tắt hẳn: đi lại đường mở trang để ra màn đã đóng (còn quà thì hiện Túi quà).
+      gone: () => {
         setSt(null);
         setAttempt((n) => n + 1);
-      });
-    }, wait);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [st, recheck]);
+      },
+    });
+  }, [watching]);
 
   const header = <PageHeader title="Quay quà" parentHref="/" />;
   const returnTo = named ? `/su-kien/${named}` : '/quay-qua';
@@ -537,7 +545,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
               note={note}
               onAct={(m, kind) => act(m, { kind })}
             />
-            {!ended && <EventQuestsPanel slug={slug} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
+            {!ended && <EventQuestsPanel slug={slug} day={day} onMore={setQuestsMore} onTickets={() => void reload().catch(() => undefined)} />}
           </div>
         )}
         {guest && <PrizeGrid state={st} />}

@@ -22,7 +22,7 @@ const at = (slug: string) => `/event-quests/${encodeURIComponent(slug)}`;
  * Khối "Thêm lượt quay" dưới vòng quay Mini App (cờ event_quests.enabled): nhiệm vụ kênh, chia sẻ, mời bạn. Đố vui và Phân loại rác chỉ có trên web.
  * Cờ tắt thì không vẽ gì. `onTickets` báo trang quay tải lại số lượt; `onMore` báo hôm nay ở đây còn lượt để nhận không.
  */
-export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; onTickets: () => void; onMore?: (more: boolean) => void }) {
+export function EventQuestsPanel({ slug, day = 0, onTickets, onMore }: { slug: string; day?: number; onTickets: () => void; onMore?: (more: boolean) => void }) {
   const { notify } = useNotify();
   const referralCode = useAuthStore((s) => s.user?.referralCode);
   const [st, setSt] = useState<EventQuestsState | null>(null);
@@ -44,7 +44,7 @@ export function EventQuestsPanel({ slug, onTickets, onMore }: { slug: string; on
     return () => {
       alive = false;
     };
-  }, [slug, apply]);
+  }, [slug, apply, day]);
 
   const live = st?.enabled ? st : null;
   const waiting = !!live?.quests.some((q) => questAction(q, Date.now() - loadedAt.current).kind === 'wait');

@@ -90,7 +90,13 @@ export class StaffOrderZaloCron {
     // Đơn mới và đơn huỷ đi trước: một đợt báo trễ lớn không được làm chúng phải xếp hàng sau.
     const due = settings.newOrders ? await this.due(now, { in: ['staff.order_new', 'staff.order_cancelled'] }, SEND_BATCH) : [];
     // Tin báo trễ còn chờ gửi lại thì để tới sáng, không nhắn đêm.
-    if (late && due.length < SEND_BATCH) due.push(...(await this.due(now, { startsWith: LATE_KIND_PREFIX }, SEND_BATCH - due.length)));
+    if (late && due.length < SEND_BATCH) {
+      try {
+        due.push(...(await this.due(now, { startsWith: LATE_KIND_PREFIX }, SEND_BATCH - due.length)));
+      } catch (err) {
+        this.logger.error(`Đọc tin đơn trễ chờ gửi lỗi, tin đơn mới và đơn huỷ vẫn gửi: ${safeErrorText(err)}`);
+      }
+    }
     for (const row of due) {
       const outcome = await this.deliver(row, settings.recipient, now);
       if (outcome === 'SENT') stats.sent++;
