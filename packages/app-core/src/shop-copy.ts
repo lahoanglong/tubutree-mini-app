@@ -313,6 +313,7 @@ export const SHOP_COPY: Record<string, string> = {
   'groupBuy.subtitle': 'Đủ nhóm, ai cũng có mã giảm giá',
   'groupBuy.starterTitle': 'Mở nhóm mới',
   'groupBuy.starterBody': 'Chọn món, mở nhóm rồi gửi bạn bè.',
+  'groupBuy.starterRule': 'Đủ {n} người, mỗi người nhận mã giảm giá {pct}%.',
   // Trung tâm Ưu đãi: ba phân mục đổi tại chỗ (commerce/offers-hub.ts).
   'offers.tabsLabel': 'Các mục Ưu đãi',
   // Dải điểm danh mỏng ở Săn mã: điểm danh làm ở Vườn Xanh, đây chỉ báo trạng thái hôm nay.
@@ -604,7 +605,11 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.gift.blockedPhone': 'Xác minh số điện thoại để nhận quà',
   // Mini App: lối xác minh SĐT nằm ngay trên dòng quà (không mở sheet lúc bấm Đặt hàng).
   'checkout.gift.verifyPhone': 'Xác minh ngay',
+  // Đơn chỉ có quà vòng quay (không món mua): báo phí giao trước khi đặt, ở giỏ và Thanh toán.
+  'gift.onlyShip': 'Đơn chỉ có quà tính phí giao {fee}. Mua thêm đủ {amount} để được miễn phí giao.',
   'checkout.useZaloPhone': 'Dùng số Zalo của tôi',
+  // Trang đăng nhập web trên điện thoại: chế độ ẩn danh mất nút mở app ở trang Zalo mà web không nhận ra được.
+  'login.zaloPrivate': 'Đang ẩn danh? Mở cửa sổ thường để đăng nhập qua app Zalo.',
   // Form địa chỉ (Mini App + web): đọc qua aria-live và hiện dưới ô Phường/Xã sau khi dán một khối địa chỉ (address-paste.ts).
   'checkout.addressPasteFilled': 'Đã điền từ nội dung bạn dán. Bạn kiểm lại Phường/Xã nhé.',
   'cart.giftNote': '🎁 Quà đổi điểm sẽ tự thêm ở bước thanh toán · 0đ',

@@ -1307,7 +1307,7 @@ export default function CheckoutPage() {
             shortfallVnd={quote?.giftShortfallVnd ?? 0}
             disabled={place.isPending}
           />
-          {quote?.eventGift && <EventGiftCard subtotal={quote.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.subtotal ?? quote.subtotal} free={quote.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.shippingFee === 0} />}
+          {quote?.eventGift && <EventGiftCard subtotal={quote.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.subtotal ?? quote.subtotal} free={quote.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.shippingFee === 0} giftOnly={giftOnly} shippingFee={tubuShippingFee} minFreeship={cartQ.data?.freeshipThreshold} />}
           <GiftTrialRow
             summary={quote?.giftTrial}
             showLocked={false}

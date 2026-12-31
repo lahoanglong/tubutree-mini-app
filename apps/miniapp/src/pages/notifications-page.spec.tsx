@@ -215,6 +215,17 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     expect(screen.queryByText('Bạn có 300 điểm đang chờ cộng')).toBeNull();
   });
 
+  it('tin huỷ có thẻ (cờ notify.cards_enabled bật): chạm một lần là tới đơn, câu hoàn tiền vẫn đọc được ở danh sách', async () => {
+    const body = 'Đơn TB1 đã huỷ. Tubu hoàn 50.000đ vào Ví Tubu.';
+    mocks.getNotifications.mockResolvedValue([
+      { id: 'n9', templateCode: 'ORDER_CANCELLED', payload: { body, data: { order_code: 'TB1' }, card: { kind: 'order', state: 'cancelled', title: 'Đơn đã huỷ', orderCode: 'TB1' } }, status: 'SENT', sentAt: SENT_AT },
+    ]);
+    renderPage();
+    expect(await screen.findByText(body)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Đơn đã huỷ'));
+    expect(mocks.navigate).toHaveBeenCalledWith('/order/TB1');
+  });
+
   it('card hỏng (sai khuôn): dòng vẽ câu chữ như cũ', async () => {
     mocks.getNotifications.mockResolvedValue([
       { id: 'n8', templateCode: 'EXTERNAL_POINTS_PENDING', payload: { body: 'Bạn có 300 điểm đang chờ cộng', data: {}, card: { kind: 'points', state: 'pending', title: 'T', points: '<b>' } }, status: 'SENT', sentAt: SENT_AT },

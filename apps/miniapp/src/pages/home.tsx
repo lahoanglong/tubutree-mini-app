@@ -21,6 +21,7 @@ import {
   HomeSeason,
   HomeStories,
   HomeSuggestFeed,
+  HomeZaloButton,
   HomeScrollRestoration,
   loadHomeBelow,
   useHomeBelow,
@@ -229,6 +230,7 @@ export default function HomePage() {
       <>
         <HomeRefillRail />
         <HomeSuggestFeed exclude={shelves.seen} interleave={interleave} kind={kind} />
+        <HomeZaloButton />
       </>
     ),
     }), [

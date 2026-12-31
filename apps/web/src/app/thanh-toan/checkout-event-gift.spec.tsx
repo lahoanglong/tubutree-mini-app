@@ -70,6 +70,17 @@ describe('/thanh-toan: đơn chỉ có quà vòng quay khi cờ tắt', () => {
     expect(c.textContent).toContain('Phương thức thanh toán');
   });
 
+  it('nói phí giao theo báo giá trước khi đặt, một câu duy nhất', async () => {
+    m.gift = GIFT;
+    m.quote.mockResolvedValue({
+      subtotal: 0, discount: 0, pointsUsed: 0, pointsDiscount: 0, shippingFee: 25_000, total: 25_000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0, eventGift: GIFT,
+    });
+    const c = await mount();
+    await flush(10);
+    const text = c.querySelector('[aria-label="Quà tặng sự kiện"] [role=status]')?.textContent?.replace(/\s/g, ' ');
+    expect(text).toBe('Đơn chỉ có quà tính phí giao 25.000đ. Mua thêm đủ 199.000đ để được miễn phí giao.');
+  });
+
   it('món khách chọn lúc chưa đăng nhập chưa sang giỏ tài khoản: không báo giá đơn chỉ có quà (máy chủ sẽ tính cả giỏ), mời về giỏ', async () => {
     m.gift = GIFT;
     rememberGuestSelection(['v-A']);

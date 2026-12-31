@@ -18,6 +18,9 @@ vi.mock('@/lib/core-http', () => ({
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase, useAuthRestoring: () => mocks.restoring }));
 vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: mocks.phase === 'authenticated' ? mocks.user : null }) }));
 vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
+vi.mock('@/components/support-contact', () => ({
+  SupportContact: ({ zaloOnly }: { zaloOnly?: boolean }) => (zaloOnly ? <button type="button" data-testid="home-zalo">Nhắn Zalo OA</button> : null),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/' }));
 const routeState = vi.hoisted(() => ({ pending: new Set<string>() }));
 vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/route-map')>()), isWebRouteReady: (p: string) => !routeState.pending.has(p) }));
@@ -162,6 +165,10 @@ describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', ()
     expect(block(c, 'member')).toBeNull();
     expect(region(c, 'Bán chạy nhất')).not.toBeNull();
     expect(calls('/me/purchased-items')[0]![1]).toEqual({ query: { limit: 10 } });
+    // Nút Zalo đứng sau cùng, dưới cả các kệ nằm sau lưới Gợi ý.
+    const zalo = c.querySelector('[data-testid="home-zalo"]')!;
+    const more = c.querySelector('[data-testid="home-more-shelves"]')!;
+    expect(more.compareDocumentPosition(zalo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('khách cũ: thứ tự "returning" sau khi purchased-items có hàng; thẻ thành viên có mặt, Quà khách mới không', async () => {

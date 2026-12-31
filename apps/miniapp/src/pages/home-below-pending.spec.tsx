@@ -58,7 +58,7 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 vi.mock('../components/home/home-below', async () => {
   await chunk.gate;
-  return { RefillRail: () => null, FlashSale: () => null,UpcomingFlashSales: () => null, PurchasedRail: () => null, BestSellerRail: () => null, HomeQuiz: () => null, CommunityPreview: () => null, NewCustomerGift: () => null, SuggestFeed: () => null, HomeStories: () => null, HomeScrollRestoration: () => null, HomeSeasonSlot: () => null };
+  return { SupportContact: () => null, RefillRail: () => null,FlashSale: () => null,UpcomingFlashSales: () => null, PurchasedRail: () => null, BestSellerRail: () => null, HomeQuiz: () => null, CommunityPreview: () => null, NewCustomerGift: () => null, SuggestFeed: () => null, HomeStories: () => null, HomeScrollRestoration: () => null, HomeSeasonSlot: () => null };
 });
 
 import HomePage from './home';

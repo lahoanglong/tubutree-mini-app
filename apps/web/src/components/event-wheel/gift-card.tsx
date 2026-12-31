@@ -25,14 +25,20 @@ type Props = {
   empty?: boolean;
   /** Nằm trong nhóm hàng Tubu Tree của giỏ, như một dòng hàng. */
   inGroup?: boolean;
+  /** Đơn không có món mua nào ngoài quà; `shippingFee` là phí theo báo giá, giỏ chưa có báo giá thì lấy phí phẳng của máy chủ. */
+  giftOnly?: boolean;
+  shippingFee?: number;
+  /** Ngưỡng miễn phí giao của chính khách này, máy chủ trả trong giỏ. */
+  minFreeship?: number;
 };
 
-export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty, inGroup, giftOnly = empty, shippingFee, minFreeship }: Props) {
   if (free) subtotal = Infinity;
   const qc = useQueryClient();
   const [error, setError] = useState('');
   const { data } = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp) });
-  const gift = data?.gift;
+  // Máy chủ miễn phí giao khi đạt bất kỳ ngưỡng nào: ngưỡng của khách (hạng, đơn đầu) có thể thấp hơn ngưỡng sự kiện.
+  const gift = data?.gift && { ...data.gift, freeshipThresholdVnd: Math.min(data.gift.freeshipThresholdVnd, minFreeship ?? Infinity) };
   if (!gift)
     return data?.outOfStock ? (
       <section aria-label="Quà tặng sự kiện" className="my-3 rounded-2xl bg-[var(--color-bg-surface)] p-3 mx-4 md:mx-0">
@@ -65,7 +71,7 @@ export default function EventGiftCard({ subtotal, free, cart, empty, inGroup }: 
         onChange={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}
       />
       <div className={inGroup ? 'px-3' : undefined}>
-        <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftShipLine(subtotal, gift, formatVnd)}</p>
+        <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftOnly && !free && subtotal < gift.freeshipThresholdVnd ?fillCopy('gift.onlyShip', { fee: formatVnd(shippingFee ?? gift.flatFee), amount: formatVnd(gift.freeshipThresholdVnd) }) : giftShipLine(subtotal, gift, formatVnd)}</p>
         {cart &&
           subtotal < gift.freeshipThresholdVnd &&
           data.suggestions.map((s) => (

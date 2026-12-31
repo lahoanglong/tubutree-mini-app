@@ -1135,7 +1135,7 @@ export default function CheckoutPage() {
 
       {quote.data?.eventGift && (
         <Suspense fallback={null}>
-          <EventGiftCard subtotal={quote.data.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.subtotal ?? quote.data.subtotal} free={quote.data.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.shippingFee === 0} />
+          <EventGiftCard subtotal={quote.data.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.subtotal ?? quote.data.subtotal} free={quote.data.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.shippingFee === 0} giftOnly={giftOnly} shippingFee={quote.data.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.shippingFee ?? quote.data.shippingFee} minFreeship={cart.data?.freeshipThreshold} />
         </Suspense>
       )}
 

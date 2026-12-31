@@ -31,7 +31,7 @@ export async function once(lock: { current: boolean }, run: () => unknown) {
  * mà OA chưa gắn thì không bấm được, lỗi API cũng chỉ chỉ về Zalo OA. Hotline/email đọc từ cấu hình công khai để admin
  * đổi không cần phát hành lại; kênh nào trống thì ẩn, không có kênh nào thì ẩn cả khối.
  */
-export function SupportContact({ orderCode }: { orderCode?: string }) {
+export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: string; zaloOnly?: boolean }) {
   const { openSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const { chat, tubuZaloPhone } = usePublicConfig();
@@ -45,14 +45,8 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
   const openingOaRef = useRef(false);
   const loggingInRef = useRef(false);
   const chatReady = chatOn && loggedIn;
-  const supportQ = useQuery({ queryKey: ['support-contact'], queryFn: fetchSupportContact, staleTime: 10 * 60_000 });
+  const supportQ = useQuery({ queryKey: ['support-contact'], queryFn: fetchSupportContact, staleTime: 10 * 60_000, enabled: !zaloOnly });
   const support = supportQ.isError ? DEFAULT_SUPPORT : supportQ.data;
-  if (!support && !hasOA && !chatReady) return null;
-  const hotline = support?.hotline ?? null;
-  const email = support?.email ?? null;
-  if (!orderCode && !hasOA && !hotline && !email && !chatReady) return null;
-  const oaButton = !chatReady && hasOA;
-
   // OA chưa gắn thì không điền sẵn được tin nhắn: chép mã đơn rồi mở Zalo của Tubu để khách dán.
   const openZalo = async () => {
     const message = orderCode ? fillCopy('support.orderContext', { code: orderCode }) : undefined;
@@ -60,6 +54,22 @@ export function SupportContact({ orderCode }: { orderCode?: string }) {
     if (message && (await copyText(message))) openSnackbar({ text: `Đã sao chép "${message}"`, type: 'success' });
     await openExternal(tubuZaloUrl(tubuZaloPhone));
   };
+
+  if (zaloOnly) {
+    return (
+      // Cuối Trang chủ: chừa trên dưới để vùng chạm không bị khối trên và phần nhô của thanh đáy lấn vào.
+      <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-stack-sm) 0 var(--space-stack-xl)' }}>
+        <Button variant="ghost" icon={MessageSquare} onPress={() => void once(openingOaRef, openZalo)}>
+          {fillCopy('support.zalo')}
+        </Button>
+      </div>
+    );
+  }
+  if (!support && !hasOA && !chatReady) return null;
+  const hotline = support?.hotline ?? null;
+  const email = support?.email ?? null;
+  if (!orderCode && !hasOA && !hotline && !email && !chatReady) return null;
+  const oaButton = !chatReady && hasOA;
 
   const copyEmail = async (value: string) => {
     haptic('light');

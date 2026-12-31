@@ -90,6 +90,9 @@ vi.mock('../components/pull-to-refresh', () => ({
 }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
+vi.mock('../components/support-contact', () => ({
+  SupportContact: ({ zaloOnly }: { zaloOnly?: boolean }) => (zaloOnly ? <button type="button">Nhắn Zalo OA</button> : null),
+}));
 
 import HomePage from './home';
 import { TubuQueryClient } from '../services/query-client';
@@ -157,6 +160,8 @@ describe('HomePage (phương án A, 9 khối)', () => {
     expect(block('member')).toBeNull();
     expect(NEW).not.toContain('purchased');
     expect(blockOrder()[blockOrder().length - 1]).toBe('suggest');
+    const zalo = await screen.findByRole('button', { name: 'Nhắn Zalo OA' });
+    expect(block('suggest')!.contains(zalo)).toBe(true);
   });
 
   it('khách cũ: Home truyền mọi phân loại đang Giờ vàng (kể cả phân loại thứ hai của cùng sản phẩm) cho kệ Mua lại để bỏ (H3 #2)', async () => {

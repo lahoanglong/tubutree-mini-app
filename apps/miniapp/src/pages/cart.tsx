@@ -809,7 +809,7 @@ export default function CartPage() {
     hasEventGift &&
     showFreeship && (
       <Suspense fallback={null}>
-        <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship.reached} />
+        <EventGiftCard cart inGroup={inGroup} subtotal={freeshipBase} free={freeship.reached} minFreeship={summary?.freeshipThreshold} />
       </Suspense>
     );
 
@@ -830,7 +830,7 @@ export default function CartPage() {
         <>
           {hasEventGift && (
             <Suspense fallback={null}>
-              <EventGiftCard cart empty subtotal={0} />
+              <EventGiftCard cart empty subtotal={0} minFreeship={summary?.freeshipThreshold} />
             </Suspense>
           )}
           <EmptyState

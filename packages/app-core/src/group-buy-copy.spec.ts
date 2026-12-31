@@ -11,9 +11,21 @@ import {
   groupSaving,
   groupShareContent,
   groupSlotsLine,
+  groupStarterBody,
 } from './group-buy-copy';
 
 const fmt = (n: number) => `${n}đ`;
+
+describe('groupStarterBody — luật nhóm ở kệ mở nhóm', () => {
+  it('nói số người và % từ cấu hình', () => {
+    expect(groupStarterBody({ targetSize: 4, discountPct: 12 })).toBe('Đủ 4 người, mỗi người nhận mã giảm giá 12%.');
+  });
+  it('chưa có cấu hình hay số bằng 0: không hứa số', () => {
+    for (const cfg of [undefined, null, { targetSize: 0, discountPct: 12 }, { targetSize: 3, discountPct: 0 }]) {
+      expect(groupStarterBody(cfg)).toBe('Chọn món, mở nhóm rồi gửi bạn bè.');
+    }
+  });
+});
 
 describe('group-buy-copy', () => {
   it('ghi giá nhóm và giá mua một mình, không dùng chữ gạch giá', () => {

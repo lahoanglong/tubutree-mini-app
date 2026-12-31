@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { clearReadNotifications, deleteNotification, markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
-import { NOTIFICATION_GROUP_TABS, NOTIFICATION_REORDER_LABEL, notificationDirectOrder, notificationGroup,notificationReorderOrder } from '@tubutree/app-core/notification-route';
+import { NOTIFICATION_GROUP_TABS, NOTIFICATION_REORDER_LABEL, notificationDirectOrder, notificationGroup, notificationKeepsBody, notificationReorderOrder } from '@tubutree/app-core/notification-route';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import { fetchPurchasedItems, type OrderItemView } from '@tubutree/app-core/api/orders';
 import { fetchOrder } from '@/lib/shop-client';
@@ -208,7 +208,7 @@ export default function NotificationsPage() {
     if (n.status !== 'READ') readMut.mutate(n.id);
     // Chi tiết của tin trả lời chỉ lặp lại một đoạn của câu trả lời; khách bấm vào là để đọc và nhắn tiếp.
     const chat = n.templateCode === 'SUPPORT_CHAT_REPLY' ? notificationAction(n.templateCode, n.payload.data) : null;
-    const order = notificationDirectOrder(n.templateCode, n.payload.data, !!notificationCardView(n.payload.card));
+    const order = notificationDirectOrder(n.templateCode, n.payload.data);
     const to = chat?.to ?? (order ? resolveWebRoute(order) : null);
     if (to) router.push(to);
     else setSelected(n);
@@ -418,10 +418,9 @@ export default function NotificationsPage() {
                     <span className="text-sm font-semibold text-[color:var(--color-text-primary)]">{card ? card.title : m.title}</span>
                     {unread && <span role="img" aria-label="chưa đọc" className="h-2 w-2 rounded-full bg-[var(--color-action-primary-bg)]" />}
                   </span>
-                  {card ? (
-                    <NotificationCardView card={card} />
-                  ) : (
-                    n.payload.body && <span className="mt-0.5 block text-sm text-[color:var(--color-text-primary)] max-md:text-[color:var(--color-text-secondary)]">{n.payload.body}</span>
+                  {card && <NotificationCardView card={card} />}
+                  {(!card || notificationKeepsBody(n.templateCode)) && n.payload.body && (
+                    <span className="mt-0.5 block text-sm text-[color:var(--color-text-primary)] max-md:text-[color:var(--color-text-secondary)]">{n.payload.body}</span>
                   )}
                   <span className="mt-1 block text-xs text-[color:var(--color-text-secondary)]">{relativeTime(n.sentAt)}</span>
                 </span>
