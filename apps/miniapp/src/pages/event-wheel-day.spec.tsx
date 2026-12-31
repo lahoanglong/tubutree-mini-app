@@ -98,6 +98,7 @@ describe('Vòng quay để mở qua nửa đêm (Mini App)', () => {
     await pass(150_000);
     expect(canCheckin()).toBe(true);
     expect(m.refresh).toHaveBeenCalledTimes(1);
+    expect(m.refresh).toHaveBeenCalledWith(true);
     expect(asks()).toBe(2);
   });
 

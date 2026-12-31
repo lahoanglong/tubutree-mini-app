@@ -205,7 +205,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
     return watchWheelClock({
       current: () => latest.current,
       load: () => coreHttp.get<WheelState>(`/event-wheel/${at(watching)}`),
-      refresh: () => refreshAccessToken().then(Boolean),
+      refresh: () => refreshAccessToken(true).then(Boolean),
       busy: () => spinning.current || working.current,
       apply: (next, fresh) => {
         if (fresh) loadedAt.current = Date.now();

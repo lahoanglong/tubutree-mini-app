@@ -1,7 +1,7 @@
 import type { WheelState } from '../api/event-wheel';
 import { errorStatus } from '../api/error-status';
 import { serverNow } from '../server-clock';
-import { onServerClockSync } from '../server-clock-sync';
+import { onServerClockSync, serverClockMeasured } from '../server-clock-sync';
 import { wheelRechecked, wheelRecheckDelay } from './event-wheel';
 
 export const CLOCK_AFTER_MS = 3_000;
@@ -9,6 +9,8 @@ const RETRY_MS = 60_000;
 const MAX_RETRIES = 5;
 const EARLY_MS = 3 * 60_000;
 const MAX_EARLY = 3;
+/** Màn vừa đổi trong lúc chờ trả lời: trả lời đó cũ, hỏi lại ngay sau đó. */
+const STALE_MS = 2_000;
 /** Rải lượt hỏi nửa đêm để mọi máy đang mở trang không gọi cùng một giây. */
 const JITTER_MS = 20_000;
 
@@ -47,10 +49,18 @@ export function watchWheelClock(o: WheelClockWatch): () => void {
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asking = false;
-  let seenDay = vnDay(serverNow());
+  // Lưu giờ điện thoại rồi mới quy ra ngày: đo giờ máy chủ xong thì ngày của dữ liệu đang hiện tự đúng theo.
+  let seenAt = Date.now();
+  const seenDay = () => vnDay(seenAt + serverNow() - Date.now());
+  let gaveUpDay: number | null = null;
   let retries = 0;
   let early = 0;
   let wait: number | null = null;
+
+  const newDayDue = () => {
+    const day = vnDay(serverNow());
+    return day !== seenDay() && day !== gaveUpDay;
+  };
 
   const schedule = () => {
     clearTimeout(timer);
@@ -62,8 +72,10 @@ export function watchWheelClock(o: WheelClockWatch): () => void {
     if (wait !== null) delay = Math.min(wait, base);
     else {
       const midnight = untilMidnight(serverNow()) + 5000;
-      const atMidnight = Date.parse(st.event.endsAt) > serverNow() && base === midnight;
-      if (atMidnight) delay = base + Math.random() * JITTER_MS;
+      const running = Date.parse(st.event.endsAt) > serverNow();
+      // Đo giờ xong mới biết đã qua ngày: hỏi ngay, không chờ nửa đêm sau.
+      if (running && newDayDue()) delay = Math.min(base, Math.random() * JITTER_MS);
+      else if (running && base === midnight) delay = base + Math.random() * JITTER_MS;
     }
     timer = setTimeout(() => void ask(), delay);
   };
@@ -74,9 +86,8 @@ export function watchWheelClock(o: WheelClockWatch): () => void {
   };
 
   const failed = () => {
-    const newDayDue = vnDay(serverNow()) !== seenDay;
-    if (newDayDue && ++retries > MAX_RETRIES) {
-      seenDay = vnDay(serverNow());
+    if (newDayDue() && ++retries > MAX_RETRIES) {
+      gaveUpDay = vnDay(serverNow());
       retries = 0;
       wait = null;
       return schedule();
@@ -96,6 +107,7 @@ export function watchWheelClock(o: WheelClockWatch): () => void {
     if (o.busy()) return failed();
     asking = true;
     const day = vnDay(serverNow());
+    const askedAt = Date.now();
     let next: WheelState;
     try {
       next = await fetchFresh(!!st.me);
@@ -110,22 +122,24 @@ export function watchWheelClock(o: WheelClockWatch): () => void {
     const cur = o.current();
     if (!cur) return;
     if (o.busy()) return failed();
+    if (cur !== st) return later(STALE_MS);
     const merged = wheelRechecked(cur, next);
     const stale = merged !== next;
     o.apply(merged, !stale);
-    if (day === seenDay) {
+    if (day === seenDay()) {
       wait = null;
       return schedule();
     }
     if (stale) return failed();
     o.newDay();
     retries = 0;
-    if (stillYesterday(merged) && early < MAX_EARLY) {
+    // Chưa đo được giờ thì "đã làm hôm nay" là dấu hiệu duy nhất cho biết máy chủ chưa sang ngày.
+    if (!serverClockMeasured() && stillYesterday(merged) && early < MAX_EARLY) {
       early++;
       return later(EARLY_MS);
     }
     early = 0;
-    seenDay = day;
+    seenAt = askedAt;
     wait = null;
     schedule();
   };
@@ -133,8 +147,9 @@ export function watchWheelClock(o: WheelClockWatch): () => void {
   const { document: doc } = globalThis as unknown as { document?: PageDocument };
   const onVisible = () => {
     if (doc?.visibilityState !== 'visible') return;
-    if (vnDay(serverNow()) === seenDay) return schedule();
+    if (vnDay(serverNow()) === seenDay()) return schedule();
     retries = 0;
+    gaveUpDay = null;
     clearTimeout(timer);
     void ask();
   };

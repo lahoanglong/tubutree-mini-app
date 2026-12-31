@@ -593,7 +593,7 @@ export function setLogoutCleanup(fn: () => void): void {
 setDeviceIdProvider?.(getDeviceId);
 
 // Khi API gặp 401 → tự refresh bằng token đã lưu, trả access token mới cho interceptor.
-setUnauthorizedHandler(async () => {
+setUnauthorizedHandler(async (quiet) => {
   const epoch = sessionEpoch;
   try {
     const res = await refreshSession();
@@ -602,7 +602,7 @@ setUnauthorizedHandler(async () => {
     useAuthStore.setState({ user: res.user, status: 'authenticated' });
     return res.accessToken;
   } catch (err) {
-    if (epoch !== sessionEpoch) return null;
+    if (epoch !== sessionEpoch || quiet) return null;
     if (isRefreshRejected(err)) {
       await clearRefresh();
       useAuthStore.setState({

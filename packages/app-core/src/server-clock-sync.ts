@@ -17,6 +17,11 @@ observeServerClock((measured, deltaMs) => {
   if (deltaMs >= NOTIFY_MIN_CHANGE_MS) for (const fn of listeners) fn();
 });
 
+/** Đã có ít nhất một lượt đo tin được. */
+export function serverClockMeasured(): boolean {
+  return syncedAtMs !== null;
+}
+
 /** Theo dõi lúc độ lệch đổi (màn đếm ngược vẽ lại ngay thay vì chờ nhịp kế). Trả hàm bỏ theo dõi. */
 export function onServerClockSync(fn: () => void): () => void {
   listeners.add(fn);
