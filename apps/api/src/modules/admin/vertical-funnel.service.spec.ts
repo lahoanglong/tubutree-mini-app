@@ -22,7 +22,7 @@ describe('AdminReportsService.verticalFunnelReport', () => {
     const text = sqlText(prisma.$queryRaw.mock.calls[0]!);
     expect(text).toMatch(/FROM orders/i);
     expect(text).not.toMatch(/phone|address|fullName|email|shippingAddress/i);
-    expect(text).not.toMatch(/INSERT|UPDATE|DELETE/i);
+    expect(text).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
     expect(r.range).toMatchObject({ from: '2026-12-01', to: '2026-12-08' });
     expect(r.verticals.map((v) => v.vertical)).toEqual(['household', 'food', 'flower', 'mixed']);
     expect(r.verticals.find((v) => v.vertical === 'food')).toMatchObject({ placed: 1, delivered: 1, gmv: 120000 });
