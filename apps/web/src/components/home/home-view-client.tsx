@@ -316,6 +316,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         {brandRails && wrap('stories')}
         <HomeVerticalShelves />
         <HomeGuides />
+        {/* Trong khối hoãn: không làm trang lúc mới mở dài thêm (trần 4,5 khung nhìn). */}
+        <SupportContact zaloOnly />
       </DeferUntilNear>
     </div>
   );
@@ -344,7 +346,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         </>
       }
     >
-      {rest.flatMap((id) => (id === 'suggest' ? [wrap(id), moreShelves, <SupportContact key="zalo" zaloOnly />] : [wrap(id)]))}
+      {rest.flatMap((id) => (id === 'suggest' ? [wrap(id), moreShelves] : [wrap(id)]))}
     </HubLayout>
   );
 

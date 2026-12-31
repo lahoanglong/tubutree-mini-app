@@ -57,7 +57,8 @@ export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: st
 
   if (zaloOnly) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--space-stack-sm)' }}>
+      // Cuối Trang chủ: chừa trên dưới để vùng chạm không bị khối trên và phần nhô của thanh đáy lấn vào.
+      <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-stack-sm) 0 var(--space-stack-xl)' }}>
         <Button variant="ghost" icon={MessageSquare} onPress={() => void once(openingOaRef, openZalo)}>
           {fillCopy('support.zalo')}
         </Button>
