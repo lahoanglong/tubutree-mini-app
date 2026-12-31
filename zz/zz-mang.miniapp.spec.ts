@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, makeUser, makeOrder, mockSession, type MockApi } from './support/mock-api';
 
@@ -11,6 +11,15 @@ async function orders(page: Page, api: MockApi) {
   api.get('/orders', { data: [makeOrder({ code: 'TT-THU-1', status: 'CONFIRMED' })], meta: { page: 1, limit: 20, total: 1 } });
   await page.goto('/orders');
   await page.getByText(/TT-THU-1/).first().waitFor({ timeout: 20_000 });
+  // Máy chủ thử đã cắt kiểu hộp thông báo (bản dựng thật vẽ hộp riêng): nạp lại kiểu gốc ở đầu trang để chụp được.
+  if (tag === 'sau') {
+    const css = readFileSync('../miniapp/node_modules/zmp-ui/zaui.css', 'utf8');
+    await page.evaluate((text) => {
+      const style = document.createElement('style');
+      style.textContent = text;
+      document.head.prepend(style);
+    }, css);
+  }
   await page.waitForTimeout(1500);
 }
 

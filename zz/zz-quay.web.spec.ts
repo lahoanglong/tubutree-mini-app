@@ -12,9 +12,10 @@ test('ZZANH quay het luot', async ({ page, api }) => {
   mockBuyer(api);
   const state = wheelState(0, 3);
   state.event.endsAt = '2027-02-01T00:00:00Z';
-  // Đường dẫn khai trước thắng: khai trạng thái hết lượt trước mockWheel.
-  api.post('/event-wheel/events/christmas-2026/enter', state);
+  for (const g of state.me.groups) for (const m of g.items) m.kind = 'done';
   mockWheel(api);
+  // Cùng đường dẫn thì mock khai sau thắng.
+  api.post('/event-wheel/events/christmas-2026/enter', state);
   test.setTimeout(120_000);
   await page.goto('/quay-qua');
   const line = page.getByText(/dùng hết 3 lượt quay/).first();
