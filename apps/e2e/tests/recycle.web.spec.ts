@@ -76,6 +76,7 @@ function mockRecycle(api: MockApi, meBody: Record<string, unknown> = me()) {
     summary({ id: 'req-4', code: 'TR-CCCCC', status: 'EXPIRED', closeReason: 'HOLD_EXPIRED' }),
   ]);
   api.get('/waste/rules', { text: RULES_TEXT });
+  api.get('/waste/points', []);
 }
 
 test.describe('Web khách: Đổi rác lấy quà', () => {
