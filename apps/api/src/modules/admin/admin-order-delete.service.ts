@@ -15,6 +15,7 @@ import {
   PANCAKE_DELETE,
   orderDeleteBlock,
   orderDeleteBlocks,
+  recentTransferCancels,
 } from '../orders/order-delete';
 
 export const ORDER_DELETE_AUDIT_ACTION = 'ORDER_DELETE';
@@ -120,11 +121,9 @@ export class AdminOrderDeleteService {
       take: 500,
       select: { id: true, code: true },
     });
-    const blocks = await orderDeleteBlocks(
-      this.prisma,
-      cancelled.map((o) => o.id),
-    );
-    const deletable = cancelled.filter((o) => blocks.get(o.id) === null).slice(0, ORDER_DELETE_MAX);
+    const ids = cancelled.map((o) => o.id);
+    const [blocks, recent] = await Promise.all([orderDeleteBlocks(this.prisma, ids), recentTransferCancels(this.prisma, ids)]);
+    const deletable = cancelled.filter((o) => blocks.get(o.id) === null && !recent.has(o.id)).slice(0, ORDER_DELETE_MAX);
     return { enabled, deletable, deleted: await this.listDeleted() };
   }
 

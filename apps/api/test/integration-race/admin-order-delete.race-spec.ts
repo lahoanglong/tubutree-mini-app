@@ -4,9 +4,16 @@ import { AdminOrderDeleteService } from '../../src/modules/admin/admin-order-del
 import { ORDER_DELETE_FLAG } from '../../src/modules/orders/order-delete';
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import { recordCumulativeLatePayment } from '../../src/modules/orders/refund-queue';
-import { InvalidOrderTransitionError } from '../../src/modules/orders/order-transition';
-import { INCLUDE_DELETED } from '../../src/prisma/soft-delete';
-import { createOrder, createUser, setConfig, warmPool } from './helpers';
+import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
+import { CouponsService } from '../../src/modules/coupons/coupons.service';
+import { AnalyticsEventsService } from '../../src/modules/analytics/analytics-events.service';
+import { PancakeProcessor } from '../../src/modules/integrations/pancake/pancake.processor';
+import { pancakeDedupeKey } from '../../src/modules/integrations/pancake/pancake-webhook-dedupe';
+import type { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
+import type { AffiliateService } from '../../src/modules/affiliate/affiliate.service';
+import type { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import type { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
+import { createOrder, createUser, randCode, setConfig, warmPool } from './helpers';
 
 /**
  * Xoá mềm đơn đã huỷ trên Postgres THẬT: middleware ẩn đơn khỏi danh sách/đếm nhưng tra theo khoá duy nhất vẫn thấy, trigger hiện lại
@@ -106,23 +113,94 @@ describe('Admin xoá đơn đã huỷ (real Postgres)', () => {
     await prisma.orderCustomerRefund.deleteMany({ where: { orderId: dead.id } });
   });
 
-  it('webhook đổi trạng thái tới đơn đã xoá không báo "không tìm thấy"', async () => {
-    const dead = await order();
-    await service.remove(adminId, [dead.id]);
-    const n = {} as never;
-    const status = new OrderStatusService(prisma, n, n, n, n);
+  const statusService = () => {
+    const done = jest.fn().mockResolvedValue(undefined);
+    const notifications = { notify: done, notifySafe: done } as unknown as NotificationsService;
+    const loyalty = { creditOrderPoints: done, reverseOrderPoints: done, refundRedeemedPoints: done } as unknown as LoyaltyService;
+    const affiliate = { lockCommissionsForOrder: done, grantReferralReward: done, reverseCommissionsForOrder: done } as unknown as AffiliateService;
+    const reversal = new OrderReversalService({ restore: done } as unknown as FlashSaleService, new CouponsService(prisma));
+    return {
+      notifications,
+      status: new OrderStatusService(prisma, loyalty, affiliate, notifications, reversal, undefined, new AnalyticsEventsService(prisma)),
+    };
+  };
 
-    await expect(status.setStatus(dead.id, 'SHIPPING', { actorType: 'PANCAKE' })).rejects.toThrow(InvalidOrderTransitionError);
+  async function webhook(body: Record<string, unknown>) {
+    const { notifications, status } = statusService();
+    const proc = new PancakeProcessor(prisma, notifications, status, { alert: jest.fn().mockResolvedValue(undefined) } as never);
+    const event = await prisma.pancakeWebhookEvent.create({
+      data: { eventType: 'orders', dedupeKey: pancakeDedupeKey('orders', body), rawPayload: body as object, status: 'RECEIVED' },
+    });
+    await proc.process({ data: { eventId: event.id } } as never);
+    return prisma.pancakeWebhookEvent.findUniqueOrThrow({ where: { id: event.id } });
+  }
+
+  const deletedPushed = async (data: Record<string, unknown> = {}) => {
+    const pancakeOrderId = `it-del-${randCode(8)}`;
+    const dead = await order({ pancakeOrderId, ...data });
+    expect((await service.remove(adminId, [dead.id])).deleted).toHaveLength(1);
+    return { ...dead, pancakeOrderId };
+  };
+  const reload = (id: string) => prisma.order.findUniqueOrThrow({ where: { id } });
+
+  it('webhook Pancake "đã huỷ" hay "đã xoá" tới đơn đã xoá: xử lý xong, đơn vẫn ẩn', async () => {
+    const dead = await deletedPushed();
+    for (const s of [6, 7]) {
+      const event = await webhook({ type: 'orders', id: dead.pancakeOrderId, status: s, note: `Order code: ${dead.code}` });
+      expect(event.status).not.toBe('FAILED');
+    }
+    expect((await reload(dead.id)).deletedAt).not.toBeNull();
   });
 
-  it('đếm đơn cùng lượt đặt khi trả mã vẫn thấy đơn đã xoá', async () => {
-    const group = `grp-${Date.now()}`;
-    const dead = await order({ checkoutGroup: group });
-    await order({ checkoutGroup: group });
-    await service.remove(adminId, [dead.id]);
+  it('webhook Pancake "đã gửi hàng" tới đơn đã xoá: không lỗi, đơn hiện lại để xử lý', async () => {
+    const dead = await deletedPushed();
+    const event = await webhook({ type: 'orders', id: dead.pancakeOrderId, status: 2, note: `Order code: ${dead.code}` });
 
-    expect(await prisma.order.count({ where: { checkoutGroup: group } })).toBe(1);
-    expect(await prisma.order.count({ where: { checkoutGroup: group, ...INCLUDE_DELETED } })).toBe(2);
+    expect(event.status).not.toBe('FAILED');
+    const after = await reload(dead.id);
+    expect(after.deletedAt).toBeNull();
+    expect(after.pancakeAttention).not.toBeNull();
+  });
+
+  it('webhook mang tiền chuyển khoản tới đơn đã xoá: ghi khoản hoàn, đơn hiện lại', async () => {
+    const dead = await deletedPushed({ paymentMethod: 'BANK_TRANSFER' });
+    const event = await webhook({ type: 'orders', id: dead.pancakeOrderId, status: 6, bank_payment: dead.total, note: `Order code: ${dead.code}` });
+
+    expect(event.status).not.toBe('FAILED');
+    expect((await reload(dead.id)).deletedAt).toBeNull();
+    expect(await prisma.orderCustomerRefund.count({ where: { orderId: dead.id } })).toBe(1);
+    await prisma.orderCustomerRefund.deleteMany({ where: { orderId: dead.id } });
+  });
+
+  it('huỷ đơn còn lại của lượt tách kiện vẫn trả mã giảm giá nằm ở đơn đã xoá', async () => {
+    const group = `grp-${randCode(8)}`;
+    const coupon = await prisma.coupon.create({
+      data: { code: `ITDEL${randCode(6)}`.toUpperCase(), type: 'AMOUNT', value: 10_000, startAt: new Date(), endAt: new Date(Date.now() + 864e5), usageLimit: 5, usedCount: 1, scope: 'PUBLIC' },
+    });
+    const holder = await order({ checkoutGroup: group, couponCode: coupon.code });
+    const sibling = await order({ checkoutGroup: group, status: 'CONFIRMED' });
+    await prisma.couponRedemption.create({ data: { couponId: coupon.id, userId, orderId: holder.id } });
+    expect((await service.remove(adminId, [holder.id])).deleted).toHaveLength(1);
+
+    await statusService().status.setStatus(sibling.id, 'CANCELLED', { actorType: 'ADMIN' });
+
+    expect(await prisma.couponRedemption.count({ where: { couponId: coupon.id } })).toBe(0);
+    expect((await prisma.coupon.findUniqueOrThrow({ where: { id: coupon.id } })).usedCount).toBe(0);
+    await prisma.coupon.delete({ where: { id: coupon.id } });
+  });
+
+  it('đơn chuyển khoản huỷ chưa đủ 7 ngày không nằm trong lượt xoá hết; đủ 7 ngày thì có', async () => {
+    const fresh = await order({ paymentMethod: 'BANK_TRANSFER' });
+    const old = await order({ paymentMethod: 'BANK_TRANSFER' });
+    await prisma.orderStatusHistory.create({
+      data: { orderId: old.id, fromStatus: 'PENDING_PAYMENT', toStatus: 'CANCELLED', actorType: 'SYSTEM', createdAt: new Date(Date.now() - 8 * 864e5) },
+    });
+
+    const ids = (await service.overview()).deletable.map((o) => o.id);
+
+    expect(ids).toContain(old.id);
+    expect(ids).not.toContain(fresh.id);
+    expect((await service.remove(adminId, [fresh.id])).deleted).toHaveLength(1);
   });
 
   it('ghi cột không liên quan tiền/trạng thái thì vẫn ẩn', async () => {

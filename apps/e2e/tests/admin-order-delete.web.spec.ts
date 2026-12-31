@@ -29,7 +29,12 @@ const order = (id: string, status: string, deleteBlock: string | null) => ({
   deleteBlock,
 });
 
-const ORDERS = [order('a1', 'CANCELLED', null), order('a2', 'CANCELLED', null), order('a3', 'CONFIRMED', 'Chỉ xoá đơn đã huỷ')];
+const ORDERS = [
+  order('a1', 'CANCELLED', null),
+  order('a2', 'CANCELLED', null),
+  order('a3', 'CONFIRMED', 'Chỉ xoá đơn đã huỷ'),
+  { ...order('a4', 'CANCELLED', null), paymentMethod: 'BANK_TRANSFER', recentTransfer: true },
+];
 
 function mockAdmin(api: MockApi) {
   const sent: unknown[] = [];
@@ -65,7 +70,7 @@ function mockAdmin(api: MockApi) {
   return sent;
 }
 
-for (const width of [390, 1280] as const) {
+for (const width of [390, 1440] as const) {
   test(`admin xoá đơn đã huỷ ${width}px`, async ({ page, api }, testInfo) => {
     test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Một project đủ: khổ do spec tự đặt');
     const shot = async (name: string) => {
@@ -80,8 +85,15 @@ for (const width of [390, 1280] as const) {
     await expect(page.getByText('Chỉ xoá đơn đã huỷ')).toBeVisible();
     await shot('1-danh-sach');
 
-    await page.getByRole('button', { name: 'Xoá đơn đã huỷ (2)' }).click();
     const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
+    await page.getByRole('button', { name: 'Xoá đơn TBTHUA4' }).click();
+    await expect(dialog).toContainText('Đơn chuyển khoản mới huỷ, tiền có thể về trễ.');
+    await shot('2-nhac-chuyen-khoan');
+    await dialog.getByRole('button', { name: /^(Huỷ|Hủy|Không|Đóng|Thôi)/ }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: 'Xoá đơn đã huỷ (2)' }).click();
+    await expect(dialog).not.toContainText('tiền có thể về trễ');
     await expect(dialog).toContainText('TBTHUA1, TBTHUA2');
     await expect(dialog).toContainText('Xoá cả trên Pancake');
     await shot('2-xac-nhan');
