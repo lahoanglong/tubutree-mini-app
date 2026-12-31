@@ -159,6 +159,25 @@ describe('ErrorState: "Thử lại" khoá khi onRetry trả Promise (W74A)', () 
     expect(onRetry).toHaveBeenCalledTimes(2);
   });
 
+  it('onRetry trả Promise: nút tự báo đang tải trong 0,2 giây dù màn không truyền retrying', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolve!: (v: unknown) => void;
+      render(withClient(<ErrorState message="Lỗi" onRetry={() => new Promise((r) => { resolve = r; })} />));
+      const btn = screen.getByText('Thử lại').closest('button')!;
+      fireEvent.click(btn);
+      act(() => void vi.advanceTimersByTime(200));
+      expect(btn).toHaveAttribute('aria-busy', 'true');
+      // zmp-ui ẩn nhãn lúc quay (visibility: hidden) nên tên phải nằm ở aria-label.
+      expect(btn).toHaveAttribute('aria-label', 'Thử lại');
+      expect(btn).toHaveAttribute('aria-disabled', 'true');
+      await act(async () => resolve(undefined));
+      expect(btn).not.toHaveAttribute('aria-busy');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('onRetry trả Promise bị từ chối vẫn nhả khoá', async () => {
     const onRetry = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(undefined);
     render(withClient(<ErrorState message="Lỗi" onRetry={onRetry} />));

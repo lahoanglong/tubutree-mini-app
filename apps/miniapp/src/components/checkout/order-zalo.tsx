@@ -151,9 +151,10 @@ export function OrderZaloFriend({ code, from }: { code: string; from: OrderZaloF
   const [blocked, setBlocked] = useState(false);
   const { notify } = useNotify();
   const press = () => {
-    if (blocked) return void copyText(phone).then((ok) => ok && notify({ text: fillCopy('order.zaloFriend.copied'), type: 'success' }));
+    if (blocked) return copyText(phone).then((ok) => ok && notify({ text: fillCopy('order.zaloFriend.copied'), type: 'success' }));
     void trackEvent('order_zalo_friend_click', 'miniapp', { from });
     openWebview({ url: `https://zalo.me/${phone}` }).catch(() => setBlocked(true));
+    return undefined;
   };
   return (
     <div>

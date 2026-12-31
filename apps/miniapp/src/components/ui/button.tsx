@@ -1,8 +1,8 @@
-import { useRef } from 'react';
 import type { AriaAttributes, CSSProperties, ReactNode } from 'react';
 import { Button as ZButton } from 'zmp-ui';
 import type { LucideIcon } from 'lucide-react';
 import { Icon } from './icon';
+import { usePressWait } from './use-press-wait';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'flash';
 
@@ -25,7 +25,7 @@ export interface ButtonProps extends AriaAttributes {
   disabled?: boolean;
   icon?: LucideIcon;
   fullWidth?: boolean;
-  /** Kiểu `() => void` để nhận cả handler trả giá trị bất kỳ; nếu trả Promise thì Button khoá bấm lại tới khi Promise xong.
+  /** Kiểu `() => void` để nhận cả handler trả giá trị bất kỳ; nếu trả Promise thì Button khoá bấm lại và tự quay tới khi Promise xong.
    * Khoá chỉ thấy được Promise mà handler TRẢ VỀ: `() => submit()` được khoá, còn `() => { void submit(); }`
    * trả `undefined` nên chỉ còn prop `loading` chặn bấm lại. Handler bất đồng bộ nên trả Promise (hoặc tự giữ ref khoá). */
   onPress?: () => void;
@@ -56,30 +56,28 @@ export function Button({
   ...aria
 }: ButtonProps) {
   const toneStyle = variant === 'flash' ? FLASH_STYLE : variant === 'danger' && !disabled ? DANGER_STYLE : undefined;
-  const inFlight = useRef(false);
+  const { waiting, locked, hold } = usePressWait();
+  const busy = loading || waiting;
   const handlePress = () => {
     // `loading` chỉ đúng sau khi caller re-render; hai cú chạm sát nhau trước đó vẫn thấy loading=false,
     // nên khoá đồng bộ bằng ref cho các onPress async. onPress đồng bộ không khoá (nút +/- phải bấm dồn được).
-    if (loading || inFlight.current) return;
+    if (loading || locked()) return;
     const result: unknown = onPress?.();
     if (isThenable(result)) {
-      inFlight.current = true;
+      const release = hold();
       // Ném lại lỗi để unhandledrejection toàn cục (app.tsx) vẫn thấy đúng như trước khi có khoá.
-      result.then(
-        () => { inFlight.current = false; },
-        (err: unknown) => { inFlight.current = false; throw err; },
-      );
+      result.then(release, (err: unknown) => { release(); throw err; });
     }
   };
-  const label = aria['aria-label'] ?? (loading ? textOf(children) : undefined);
+  const label = aria['aria-label'] ?? (busy ? textOf(children) : undefined);
   return (
     <ZButton
-      aria-busy={loading || undefined}
-      aria-disabled={loading || disabled || undefined}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || disabled || undefined}
       {...aria}
       aria-label={label}
       variant={ZAUI_VARIANT[variant]}
-      loading={loading}
+      loading={busy}
       disabled={disabled}
       fullWidth={fullWidth}
       onClick={handlePress}

@@ -24,7 +24,8 @@ const QUIZ_FETCH_LIMIT = 40;
 const PRODUCTS_STALE_MS = 60_000;
 const SKELETON_ROWS = [0, 1, 2];
 
-type Claim = { status: 'idle' | 'saving' | 'saved' | 'error'; result?: HomeQuizResult };
+/** `again`: đang gửi lại sau lỗi, khối lỗi giữ nguyên để nút Thử lại quay tại chỗ. */
+type Claim = { status: 'idle' | 'saving' | 'saved' | 'error'; result?: HomeQuizResult; again?: boolean };
 
 export interface HomeQuizSheetProps {
   open: boolean;
@@ -66,9 +67,9 @@ export function HomeQuizSheet({ open, real, onClose, onClaimed }: HomeQuizSheetP
   const picks = useMemo(() => (complete && productsQ.data ? pickKitProducts(complete, productsQ.data.data) : []), [complete, productsQ.data]);
 
   const claimGift = useCallback(
-    (a: HomeQuizAnswers) => {
-      setClaim({ status: 'saving' });
-      completeHomeQuiz(coreHttp, a).then(
+    (a: HomeQuizAnswers, again = false) => {
+      setClaim({ status: 'saving', again });
+      return completeHomeQuiz(coreHttp, a).then(
         (result) => {
           setClaim({ status: 'saved', result });
           onClaimed?.();
@@ -86,7 +87,7 @@ export function HomeQuizSheet({ open, real, onClose, onClaimed }: HomeQuizSheetP
   useEffect(() => {
     if (!complete || !real || claimStarted.current) return;
     claimStarted.current = true;
-    claimGift(complete);
+    void claimGift(complete);
   }, [complete, real, claimGift]);
 
   // Sang câu kế thì đưa focus về tiêu đề câu hỏi: nút vừa bấm đã biến mất, trình đọc màn hình cần nghe câu mới.
@@ -178,12 +179,12 @@ export function HomeQuizSheet({ open, real, onClose, onClaimed }: HomeQuizSheetP
                   {fillCopy('homeQuiz.result.claimed')}
                 </Text>
               )}
-              {claim.status === 'error' && (
+              {(claim.status === 'error' || claim.again) && (
                 <>
                   <Text variant="body-sm" tone="danger" as="p">
                     {fillCopy('homeQuiz.result.error')}
                   </Text>
-                  <Button variant="secondary" onPress={() => complete && claimGift(complete)}>
+                  <Button variant="secondary" onPress={() => complete && claimGift(complete, true)}>
                     {vi.common.retry}
                   </Button>
                 </>

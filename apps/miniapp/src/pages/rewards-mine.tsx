@@ -118,7 +118,7 @@ function WheelGifts({ gifts }: { gifts: WheelGift[] }) {
       working.current = false;
     }
   };
-  return <GiftBag gifts={gifts} onTake={(g) => void take(g)} />;
+  return <GiftBag gifts={gifts} onTake={take} />;
 }
 
 /** Chờ túi quà tối đa chừng này rồi hiện mã đổi quà trước. */

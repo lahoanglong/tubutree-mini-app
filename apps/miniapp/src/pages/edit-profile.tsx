@@ -394,7 +394,7 @@ export default function EditProfilePage() {
             </Button>
           )}
           {canLogout && (
-            <Button fullWidth variant="secondary" onPress={() => void handleLogout()}>
+            <Button fullWidth variant="secondary" onPress={() => handleLogout()}>
               Đăng xuất
             </Button>
           )}

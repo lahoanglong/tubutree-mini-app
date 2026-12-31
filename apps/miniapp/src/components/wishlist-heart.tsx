@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useSnackbar } from 'zmp-ui';
 import { Heart } from 'lucide-react';
+import { getErrorMessage, isHttpError } from '../services/api';
 import { getWishlistIds, addWishlist, removeWishlist } from '../services/wishlist-api';
 import { useAuthStore } from '../store/auth';
 import { useLoginWithNotice } from '../hooks/use-login-notice';
@@ -12,19 +14,35 @@ const IDS_KEY = ['wishlist-ids'];
 const tails = new Map<string, Promise<void>>();
 let inFlight = 0;
 
-function sendToggle(qc: QueryClient, productId: string, want: boolean) {
+/** Trạng thái máy chủ đã xác nhận của sản phẩm đang có lệnh chờ. */
+const saved = new Map<string, boolean>();
+
+const withId = (ids: string[], id: string, on: boolean) => (on ? [...ids.filter((x) => x !== id), id] : ids.filter((x) => x !== id));
+
+function sendToggle(qc: QueryClient, productId: string, want: boolean, onFail: (e: unknown) => void) {
   inFlight += 1;
+  if (!tails.has(productId)) saved.set(productId, !want);
   const tail: Promise<void> = (tails.get(productId) ?? Promise.resolve())
     .then(async () => {
       try {
         await (want ? addWishlist(productId) : removeWishlist(productId));
-      } catch {
-        // Không hoàn tác từng bước: hết lệnh chờ thì tải lại từ máy chủ, tim về đúng trạng thái thật.
+        saved.set(productId, want);
+      } catch (e) {
+        // Không hoàn tác từng bước: hết lệnh chờ mới đưa tim về trạng thái máy chủ đã xác nhận.
+        // 409 = đã thích từ trước, đúng ý khách.
+        if (isHttpError(e) && e.response?.status === 409) saved.set(productId, want);
+        else onFail(e);
       }
     })
     .then(() => {
       inFlight -= 1;
-      if (tails.get(productId) === tail) tails.delete(productId);
+      if (tails.get(productId) === tail) {
+        // Mất mạng thì lần tải lại bên dưới cũng hỏng, nên phải tự đưa tim về ở đây.
+        const on = saved.get(productId) ?? false;
+        qc.setQueryData<string[]>(IDS_KEY, (ids) => (ids && ids.includes(productId) !== on ? withId(ids, productId, on) : ids));
+        tails.delete(productId);
+        saved.delete(productId);
+      }
       if (inFlight === 0) {
         void qc.invalidateQueries({ queryKey: IDS_KEY });
         void qc.invalidateQueries({ queryKey: ['wishlist'] });
@@ -56,6 +74,7 @@ export function WishlistHeart({
 }) {
   const status = useAuthStore((s) => s.status);
   const login = useLoginWithNotice();
+  const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   const authed = status === 'authenticated';
 
@@ -79,7 +98,7 @@ export function WishlistHeart({
     setPopping(want);
     if (want) onLike?.();
     qc.setQueryData<string[]>(IDS_KEY, want ? [...current, productId] : current.filter((id) => id !== productId));
-    sendToggle(qc, productId, want);
+    sendToggle(qc, productId, want, (e) => openSnackbar({ text: getErrorMessage(e), type: 'error' }));
   };
 
   const handle = (e: React.MouseEvent) => {

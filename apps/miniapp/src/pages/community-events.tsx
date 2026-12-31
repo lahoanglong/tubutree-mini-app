@@ -119,7 +119,7 @@ export default function CommunityEventsPage() {
     return (
       <Page style={PAGE_BG}>
         <PageHeader title={viCommunity.events} />
-        <EmptyState art="sprout" heading={viCommunity.loginToView} body={blocked ?? undefined} ctaLabel={vi.auth.loginCta} onCta={() => void login()} />
+        <EmptyState art="sprout" heading={viCommunity.loginToView} body={blocked ?? undefined} ctaLabel={vi.auth.loginCta} onCta={() => login()} />
       </Page>
     );
   }

@@ -76,7 +76,7 @@ export function Sale1212Block({ combosShownAbove, shell }: { combosShownAbove: b
               {coupon.minOrder ? `${SALE_1212_COPY.couponMinOrder(formatVnd(coupon.minOrder))}. ` : ''}
               {SALE_1212_COPY.couponValidUntil(formatDate(coupon.endAt))}
             </Text>
-            <DsButton fullWidth onPress={() => void doCopy()}>
+            <DsButton fullWidth onPress={() => doCopy()}>
               {copy === 'copied' ? SALE_1212_COPY.couponCopied : SALE_1212_COPY.couponCopy}
             </DsButton>
             <div role="status">

@@ -59,7 +59,7 @@ export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: st
     return (
       // Cuối Trang chủ: chừa trên dưới để vùng chạm không bị khối trên và phần nhô của thanh đáy lấn vào.
       <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-stack-sm) 0 var(--space-stack-xl)' }}>
-        <Button variant="ghost" icon={MessageSquare} onPress={() => void once(openingOaRef, openZalo)}>
+        <Button variant="ghost" icon={MessageSquare} onPress={() => once(openingOaRef, openZalo)}>
           {fillCopy('support.zalo')}
         </Button>
       </div>
@@ -97,22 +97,22 @@ export function SupportContact({ orderCode, zaloOnly = false }: { orderCode?: st
         </Button>
       )}
       {(orderCode || oaButton) && (
-        <Button variant="ghost" icon={MessageSquare} onPress={() => void once(openingOaRef, openZalo)}>
+        <Button variant="ghost" icon={MessageSquare} onPress={() => once(openingOaRef, openZalo)}>
           {oaButton ? fillCopy('support.oa') : fillCopy('support.zalo')}
         </Button>
       )}
       {chatOn && phase === 'guest' && (
-        <Button variant="ghost" icon={MessageCircle} onPress={() => void once(loggingInRef, login)}>
+        <Button variant="ghost" icon={MessageCircle} onPress={() => once(loggingInRef, login)}>
           {fillCopy('support.chatLogin')}
         </Button>
       )}
       {hotline && (
-        <Button variant="ghost" icon={Phone} style={{ fontVariantNumeric: 'tabular-nums' }} onPress={() => void once(callingRef, () => callPhone(hotline))}>
+        <Button variant="ghost" icon={Phone} style={{ fontVariantNumeric: 'tabular-nums' }} onPress={() => once(callingRef, () => callPhone(hotline))}>
           {fillCopy('support.hotline', { phone: formatPhoneDisplay(hotline) })}
         </Button>
       )}
       {email && (
-        <Button variant="ghost" icon={Copy} onPress={() => void once(copyingRef, () => copyEmail(email))}>
+        <Button variant="ghost" icon={Copy} onPress={() => once(copyingRef, () => copyEmail(email))}>
           {email}
         </Button>
       )}

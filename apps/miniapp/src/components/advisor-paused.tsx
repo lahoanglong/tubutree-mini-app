@@ -34,7 +34,7 @@ export function AdvisorPaused() {
             style={{ marginTop: 8 }}
             onPress={() => {
               haptic('light');
-              void callPhone(hotline);
+              return callPhone(hotline);
             }}
           >
             {copy.call(formatPhoneDisplay(hotline))}
