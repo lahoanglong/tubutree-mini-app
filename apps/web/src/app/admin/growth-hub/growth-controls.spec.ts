@@ -81,11 +81,6 @@ describe('danh sách điều khiển', () => {
     expect([num('growth.referral_monthly_cap').min, num('growth.referral_monthly_cap').max, num('growth.referral_monthly_cap').fallback]).toEqual([0, 1_000, 10]);
   });
 
-  it('mời bạn cho khách không đăng nhập: tắt sẵn, cần cờ thưởng đơn đầu', () => {
-    const invite = sw('referral.guest_invite_enabled');
-    expect([invite.fallback, invite.needsRow, invite.requires]).toEqual([false, true, 'growth.referral_viral_enabled']);
-  });
-
   it('thưởng đơn thứ hai: trần tháng 0 là không giới hạn, cùng biên máy chủ (referral/order2-config.ts)', () => {
     const cap = num('referral.order2_monthly_cap');
     expect([cap.min, cap.max, cap.fallback, cap.needsRow]).toEqual([0, 1_000, 0, true]);
@@ -127,6 +122,12 @@ describe('chung tab với danh sách cờ (lib/admin-feature-flags.ts)', () => {
     expect(SWITCH_GROUPS.map((g) => g.id)).toEqual(['games', 'season', 'growth']);
     expect(POINT_GROUPS.map((g) => g.id)).toEqual(['caps', 'economy']);
     expect(SWITCH_GROUPS.length + POINT_GROUPS.length).toBe(GROWTH_GROUPS.length);
+  });
+
+  it('mời bạn cho khách không đăng nhập: chỉ ở danh sách cờ, mặc định TẮT, mô tả nói rõ cần cờ thưởng đơn đầu', () => {
+    const f = flag('referral.guest_invite_enabled')!;
+    expect(f.fallback).toBe(false);
+    expect(f.description).toContain(flag('growth.referral_viral_enabled')?.label ?? 'thưởng đơn đầu');
   });
 
   it('eco.product_badges_enabled mặc định TẮT; cảnh báo bật nói rõ chỉ bật khi khối lượng bao bì đã được cân trên hàng thật', () => {
