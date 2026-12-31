@@ -532,7 +532,7 @@ export class AffiliateService {
   /** Mới nhất trước; mặc định 100 như trước khi có phân trang (client cũ không gửi tham số), tối đa 200 mỗi lần. */
   async listCommissions(userId: string, opts: { take?: number; cursor?: string } = {}) {
     const rows = await this.prisma.commission.findMany({
-      where: { affiliateUserId: userId, order: { deletedAt: null } },
+      where: { affiliateUserId: userId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: Math.min(Math.max(opts.take ?? 100, 1), 200),
       ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),

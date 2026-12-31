@@ -171,6 +171,7 @@ export class AdminReportsService {
         WHERE NOT EXISTS (
           SELECT 1 FROM analytics_events p
           WHERE p."eventName" = 'order_placed' AND p."occurredAt" >= ${range.start} AND p."occurredAt" < ${range.end}
+            AND NOT EXISTS (SELECT 1 FROM orders d WHERE d.id = p.props->>'orderId' AND d."deletedAt" IS NOT NULL)
             AND COALESCE(p."userId", p."anonymousId") = a.actor
         )`),
       this.prisma.$queryRaw<{ step: string | null; events: number }[]>(Prisma.sql`

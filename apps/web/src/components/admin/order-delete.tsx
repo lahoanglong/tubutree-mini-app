@@ -102,7 +102,7 @@ export function useOrderDelete(active: boolean, onChanged: () => void) {
   const restore = (o: DeletedOrder) =>
     run(async () => {
       const res = await restoreOrder(o.id);
-      return { tone: 'success', text: res.pancakeDeleted ? `Đã khôi phục ${res.code}. Trên Pancake đơn vẫn đã xoá.` : `Đã khôi phục ${res.code}.` };
+      return { tone: 'success', text: res.pancakeDeleted ? `Đã khôi phục ${res.code}. Kiểm tra lại đơn trên Pancake, có thể đã bị xoá.` : `Đã khôi phục ${res.code}.` };
     });
 
   const retry = (o: DeletedOrder) =>

@@ -87,6 +87,7 @@ export async function countFunnelBySource(
                  SELECT 1 FROM "analytics_events" o
                   WHERE o."eventName" = 'order_placed'
                     AND o."userId" = s.user_id
+                    AND NOT EXISTS (SELECT 1 FROM "orders" d WHERE d.id = o.props->>'orderId' AND d."deletedAt" IS NOT NULL)
                     AND o.platform = s.platform
                     AND o."receivedAt" >= s.started_at
                     AND o."receivedAt" <= s.ended_at + make_interval(mins => ${ORDER_MATCH_GRACE_MINUTES}::int)

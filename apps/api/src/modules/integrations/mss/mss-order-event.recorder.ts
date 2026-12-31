@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { variationLabel } from '@tubutree/shared-types';
 import type { Env } from '../../../config/env.validation';
 import { MssFlagsService } from './mss-flags';
+import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { MssHealthService } from './mss-health.service';
 import { MssClient } from './mss.client';
 import { billMoneyConsistent, buildMssEventBody, greetingName, MssEventBodyError, newEventId, type MssBillInput } from './mss-order-event-body';
@@ -362,7 +363,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
 
     const groupSize =
       order.checkoutGroup && (eventType === 'order.created' || eventType === 'order.payment_confirmed')
-        ? await tx.order.count({ where: { checkoutGroup: order.checkoutGroup } })
+        ? await tx.order.count({ where: { checkoutGroup: order.checkoutGroup, ...INCLUDE_DELETED } })
         : null;
     const occurredAt = new Date();
     const eventId = newEventId(occurredAt.getTime());

@@ -298,7 +298,8 @@ export class OrderStatusService {
   ) {
     if (opts.outcome) opts.outcome.changed = false;
     const order = await this.prisma.order.findFirst({
-      where: { OR: [{ id: orderId }, { code: orderId }] },
+      // Webhook Pancake/Gomdon tới đơn đã xoá vẫn phải xử lý được; đường admin tự lọc trước khi gọi vào đây.
+      where: { OR: [{ id: orderId }, { code: orderId }], ...INCLUDE_DELETED },
       include: { items: true },
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');
@@ -705,7 +706,7 @@ export class OrderStatusService {
    */
   async resyncReversalEffects(orderIdOrCode: string): Promise<ReversalEffectsResult> {
     const order = await this.prisma.order.findFirst({
-      where: { OR: [{ id: orderIdOrCode }, { code: orderIdOrCode }] },
+      where: { OR: [{ id: orderIdOrCode }, { code: orderIdOrCode }], ...INCLUDE_DELETED },
       select: REVERSAL_RESYNC_SELECT,
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng.');

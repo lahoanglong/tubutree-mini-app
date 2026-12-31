@@ -58,7 +58,8 @@ export async function orderDeleteBlocks(
 /** Lý do (chữ hiện trên màn) đơn không xoá được; null = xoá được. `returns` đếm riêng vì ReturnRequest không có quan hệ từ Order. */
 export function orderDeleteBlock(o: OrderDeleteCheck, returns: number): string | null {
   if (o.status !== 'CANCELLED') return 'Chỉ xoá đơn đã huỷ';
-  if (o.paymentStatus !== 'UNPAID' || o.paymentTxnId || o.pancakePaidReported || o.paymentUnlinkedAt || o._count.paymentAttempts > 0) {
+  if (o.paymentTxnId && o.paymentStatus === 'UNPAID') return 'Đơn đã mở thanh toán online';
+  if (o.paymentStatus !== 'UNPAID' || o.pancakePaidReported || o.paymentUnlinkedAt || o._count.paymentAttempts > 0) {
     return 'Đơn đã có tiền';
   }
   if (o._count.customerRefunds > 0) return 'Đơn có hoàn tiền';

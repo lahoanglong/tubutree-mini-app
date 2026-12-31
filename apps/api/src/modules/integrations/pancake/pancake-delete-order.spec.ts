@@ -49,6 +49,13 @@ describe('deleteOnPancake', () => {
     expect(t.writes[0]).toMatchObject({ pancakeDeleteStatus: 'FAILED' });
   });
 
+  it('đơn Pancake đã ghi nhận tiền: không xoá, giữ lại dấu tiền', async () => {
+    const t = setup({ reads: [{ status: 6, bank_payment: 50000 }] });
+    await t.run();
+    expect(t.client.updateOrder).not.toHaveBeenCalled();
+    expect(t.writes[0]).toMatchObject({ pancakeDeleteStatus: 'FAILED' });
+  });
+
   it('PUT êm mà đơn không đổi: ghi chưa xoá', async () => {
     const t = setup({ reads: [{ status: 6 }, { status: 6 }] });
     await t.run();

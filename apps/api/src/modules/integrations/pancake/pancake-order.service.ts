@@ -7,6 +7,7 @@ import type { Queue } from 'bullmq';
 import type { Order, OrderItem, PaymentMethod, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PancakeClient } from './pancake.client';
+import { pancakePaidAmount } from './pancake-payment.util';
 import type { PancakeCreateOrderResponse, PancakeOrderDTO, PancakeOrderTagRef, PancakeUpdateOrderBody } from './pancake.types';
 import { QUEUE_PANCAKE_PUSH } from '../../../jobs/queues';
 import { SystemConfigService } from '../../system-config/system-config.service';
@@ -1363,6 +1364,10 @@ export class PancakeOrderService {
       if (pancakeId && before && Number(before.status) !== PANCAKE_ORDER_STATUS.DELETED) {
         if (isPancakeHandedOver(before.status)) {
           await mark(PANCAKE_DELETE.FAILED, 'Pancake báo đơn đã giao vận chuyển.');
+          return;
+        }
+        if (pancakePaidAmount(before) > 0) {
+          await mark(PANCAKE_DELETE.FAILED, 'Đơn trên Pancake đã ghi nhận tiền khách trả.');
           return;
         }
         await this.client.updateOrder(pancakeId, { status: PANCAKE_ORDER_STATUS.DELETED });

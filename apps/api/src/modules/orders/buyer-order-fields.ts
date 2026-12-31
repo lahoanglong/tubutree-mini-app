@@ -5,6 +5,10 @@
  */
 export const BUYER_HIDDEN_ORDER_FIELDS = [
   'idempotencyKey',
+  'deletedAt',
+  'deletedById',
+  'pancakeDeleteStatus',
+  'pancakeDeleteError',
   'pancakeOrderId',
   'merchantCommissionPct',
   'commission',

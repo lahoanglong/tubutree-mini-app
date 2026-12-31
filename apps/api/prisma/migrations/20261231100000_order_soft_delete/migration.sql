@@ -27,3 +27,14 @@ CREATE TRIGGER orders_undelete_on_activity
   FOR EACH ROW
   WHEN (OLD."deletedAt" IS NOT NULL)
   EXECUTE FUNCTION orders_undelete_on_activity();
+
+-- Chuyển khoản trễ chỉ ghi một dòng hoàn tiền, không đụng cột nào của orders: khách phải thấy lại đơn để chọn nơi nhận tiền.
+CREATE FUNCTION orders_undelete_on_refund() RETURNS trigger AS $$
+BEGIN
+  UPDATE "orders" SET "deletedAt" = NULL, "deletedById" = NULL WHERE "id" = NEW."orderId" AND "deletedAt" IS NOT NULL;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER order_customer_refunds_undelete AFTER INSERT ON "order_customer_refunds"
+  FOR EACH ROW EXECUTE FUNCTION orders_undelete_on_refund();
