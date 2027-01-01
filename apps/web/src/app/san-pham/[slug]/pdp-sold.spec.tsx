@@ -25,10 +25,10 @@ const show = (total: number, variations: ReturnType<typeof variation>[]) =>
 
 describe('PdpSold theo phân loại đang chọn', () => {
   it('đổi dung tích thì đổi số; phân loại chưa bán (0) thì ẩn cả cụm', () => {
-    const r = show(0, [variation('nho', 212), variation('to', 2), variation('moi', 0)]);
+    const r = show(0, [variation('nho', 212), variation('to', 27), variation('moi', 0)]);
     expect(r.container.textContent).toContain('Đã bán 212');
     click(byText(r.container, 'button', 'chọn to'));
-    expect(r.container.textContent).toContain('Đã bán 2');
+    expect(r.container.textContent).toContain('Đã bán 27');
     expect(r.container.textContent).not.toContain('212');
     click(byText(r.container, 'button', 'chọn moi'));
     expect(r.container.textContent).not.toContain('Đã bán');

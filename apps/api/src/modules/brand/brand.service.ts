@@ -174,6 +174,7 @@ export class BrandService {
         ...cardPrices(p, variations),
         thumbnail: publicImage('product', p.id, 'thumb', p.thumbnail),
         sold: noSold.has(p.id) ? 0 : soldExternal + soldApp,
+        ...(noSold.has(p.id) ? { soldRank: soldExternal + soldApp } : {}),
         inStock: (variations ?? []).some((v) => v.stock > 0),
         createdAt: p.createdAt?.toISOString(),
       })),

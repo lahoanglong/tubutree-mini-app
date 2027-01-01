@@ -32,6 +32,8 @@ export interface ProductCard {
   ratingAvg?: number;
   reviewCount?: number;
   sold?: number;
+  /** Tổng để xếp hạng khi thẻ không được nói số (món trộn dung tích): `sold` là 0. */
+  soldRank?: number;
   inStock: boolean;
   /** Ngày tạo (ISO) để dán nhãn "Mới"; thiếu khi API cũ hoặc nguồn không trả → không nhãn. */
   createdAt?: string;

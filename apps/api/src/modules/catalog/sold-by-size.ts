@@ -6,7 +6,6 @@
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { volumesOf } from '../reviews/review-filter-logic';
-import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 
 export const SOLD_BY_SIZE_KEY = 'catalog.sold_by_size_enabled';
 
@@ -20,7 +19,10 @@ export function isMixedSize(variations: readonly { name: string }[]): boolean {
   return sizes.size >= 2;
 }
 
-/** Id các món trong `productIds` mà thẻ không được nói số. Cờ tắt thì rỗng và không đọc phân loại. */
+/**
+ * Id các món trong `productIds` mà thẻ không được nói số. Cờ tắt thì rỗng và không đọc phân loại.
+ * Xét cả phân loại đã tắt: gỡ một cỡ khỏi kệ không biến số gộp cũ thành số của cỡ còn lại.
+ */
 export async function cardsWithoutSold(
   prisma: PrismaService,
   config: SystemConfigService | undefined,
@@ -28,7 +30,7 @@ export async function cardsWithoutSold(
 ): Promise<Set<string>> {
   if (productIds.length === 0 || !(await soldBySizeOn(config))) return new Set();
   const rows = await prisma.variation.findMany({
-    where: { ...PUBLIC_VARIATION_WHERE, productId: { in: [...productIds] } },
+    where: { productId: { in: [...productIds] } },
     select: { productId: true, name: true },
   });
   const byProduct = new Map<string, { name: string }[]>();
@@ -36,6 +38,7 @@ export async function cardsWithoutSold(
   return new Set([...byProduct].filter(([, list]) => isMixedSize(list)).map(([id]) => id));
 }
 
-export function hideCardSold<T extends { id: string; sold: number }>(cards: readonly T[], hidden: ReadonlySet<string>): T[] {
-  return hidden.size === 0 ? [...cards] : cards.map((c) => (hidden.has(c.id) ? { ...c, sold: 0 } : c));
+/** `sold` là số thẻ nói; món bị ẩn giữ tổng ở `soldRank` để web và Mini App còn xếp hạng, cộng số gian hàng. */
+export function hideCardSold<T extends { id: string; sold: number }>(cards: readonly T[], hidden: ReadonlySet<string>): (T & { soldRank?: number })[] {
+  return hidden.size === 0 ? [...cards] : cards.map((c) => (hidden.has(c.id) ? { ...c, sold: 0, soldRank: c.sold } : c));
 }

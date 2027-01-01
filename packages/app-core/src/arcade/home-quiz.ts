@@ -25,7 +25,7 @@ const KEYWORDS: Record<string, string[]> = {
 };
 const fold = (s: string) => ` ${s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
-export interface KitProduct { id: string; name: string; category?: string | null; tags?: readonly string[] | null; shortDesc?: string | null; description?: string | null; inStock?: boolean; isActive?: boolean; basePrice?: number; isFeatured?: boolean; sold?: number }
+export interface KitProduct { id: string; name: string; category?: string | null; tags?: readonly string[] | null; shortDesc?: string | null; description?: string | null; inStock?: boolean; isActive?: boolean; basePrice?: number; isFeatured?: boolean; sold?: number; soldRank?: number }
 
 function matchScore(p: KitProduct, a: HomeQuizAnswers): number {
   const [name, meta, desc] = [fold(p.name), fold([p.category, ...(p.tags ?? [])].join(' ')), fold(`${p.shortDesc ?? ''} ${p.description ?? ''}`)];
@@ -41,7 +41,7 @@ export function pickKitProducts<T extends KitProduct>(answers: HomeQuizAnswers, 
   const rows = products
     .map((p, i) => ({ p, i, score: p.isActive !== false && p.inStock !== false && (p.basePrice ?? 1) > 0 ? matchScore(p, answers) : -1 }))
     .filter((r) => r.score >= 0);
-  const rank = (a: (typeof rows)[number], b: (typeof rows)[number]) => Number(!!b.p.isFeatured) - Number(!!a.p.isFeatured) || (b.p.sold ?? 0) - (a.p.sold ?? 0) || a.i - b.i;
+  const rank = (a: (typeof rows)[number], b: (typeof rows)[number]) => Number(!!b.p.isFeatured) - Number(!!a.p.isFeatured) || (b.p.soldRank ?? b.p.sold ?? 0) - (a.p.soldRank ?? a.p.sold ?? 0) || a.i - b.i;
   const picked = rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || rank(a, b)).slice(0, max);
   if (picked.length < Math.min(2, max)) picked.push(...rows.filter((r) => r.score === 0).sort(rank).slice(0, Math.min(2, max) - picked.length));
   return picked.map((r) => r.p);

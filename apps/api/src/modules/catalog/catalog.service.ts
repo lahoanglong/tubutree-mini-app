@@ -1313,12 +1313,10 @@ export class CatalogService {
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
     const categoryTrail = internalPreviewOnly ? [] : await this.categoryTrailOf(publicProduct.categoryIds, storefront?.id);
-    const sizeSold =
-      (await soldBySizeOn(this.config)) && isMixedSize(publicProduct.variations ?? [])
-        ? new Map(
-            (await this.prisma.variation.findMany({ where: { productId: product.id }, select: { id: true, soldApp: true, soldExternal: true } })).map((v) => [v.id, v.soldApp + v.soldExternal]),
-          )
-        : null;
+    const allVariations = (await soldBySizeOn(this.config))
+      ? await this.prisma.variation.findMany({ where: { productId: product.id }, select: { id: true, name: true, soldApp: true, soldExternal: true } })
+      : [];
+    const sizeSold = isMixedSize(allVariations) ? new Map(allVariations.map((v) => [v.id, v.soldApp + v.soldExternal])) : null;
     return {
       ...publicProduct,
       ...(categoryTrail.length > 0 ? { categoryTrail } : {}),
@@ -2395,6 +2393,8 @@ export class CatalogService {
     const ids = [...new Set([...total.keys(), ...recent.keys()])];
     const current = await this.prisma.variation.findMany({
       where: { OR: [{ id: { in: ids } }, { soldApp: { not: 0 } }] },
+      // Khoá theo thứ tự id như đường giữ kho (`lockVariationsInIdOrder`): khác thứ tự thì chờ chéo với thanh toán (40P01).
+      orderBy: { id: 'asc' },
       select: { id: true, soldApp: true },
     });
     const stale = current.flatMap((v) => {
@@ -2459,7 +2459,10 @@ export class CatalogService {
       actorId: string;
       confirmJump?: boolean;
       expectHeld?: { productId: string; from: number; to: number }[];
-      /** Số của MỘT gian trên sàn, lấy ngày `takenAt`: lưu riêng theo gian, `soldExternal` = tổng các gian. Nhập lại cùng gian là thay, không cộng. */
+      /**
+       * Số của MỘT gian trên sàn, lấy ngày `takenAt`: lưu riêng theo gian và phân loại, `soldExternal` = tổng. Nhập lại cùng gian là thay số
+       * của phân loại có trong tệp, không cộng; phân loại vắng trong tệp (dán làm hai lượt, gõ sai SKU) giữ số đã lấy trước.
+       */
       shop?: { source: string; shopName: string; takenAt: Date };
     },
   ): Promise<{ updated: number; unchanged: number; held: HeldSoldChange[]; unknownSkus: string[]; staleSkus?: string[] }> {
@@ -2513,12 +2516,16 @@ export class CatalogService {
       select: { id: true, name: true, soldExternal: true },
     });
     const currentById = new Map(current.map((p) => [p.id, p]));
-    const shopRows = (
-      await this.prisma.productShopSold.findMany({
-        where: { variation: { productId: { in: [...totalByProduct.keys()] } } },
-        include: { variation: { select: { productId: true } } },
-      })
-    ).map((r) => ({ ...r, productId: r.variation.productId }));
+    const ofProducts = [...totalByProduct.keys()];
+    const [sizeRows, legacyRows] = await Promise.all([
+      this.prisma.variationShopSold.findMany({ where: { variation: { productId: { in: ofProducts } } }, include: { variation: { select: { productId: true } } } }),
+      // Dòng cũ cấp sản phẩm (chưa chia phân loại): vẫn tính vào tổng cho tới khi gian đó nhập lại.
+      this.prisma.productShopSold.findMany({ where: { productId: { in: ofProducts } } }),
+    ]);
+    const shopRows: { productId: string; variationId: string | null; source: string; shopName: string; count: number; takenAt: Date }[] = [
+      ...sizeRows.map((r) => ({ ...r, productId: r.variation.productId })),
+      ...legacyRows.map((r) => ({ ...r, variationId: null })),
+    ];
     const staleSkus: string[] = [];
     const shopWrites = new Map<string, { shopName: string; replaced: string[]; rows: { variationId: string; count: number }[] }>();
     const countBySku = new Map(valid.map((r) => [r.sku, Math.floor(r.count)]));
@@ -2538,12 +2545,16 @@ export class CatalogService {
           totalByProduct.delete(productId);
           continue;
         }
+        const lines = (skusByProduct.get(productId) ?? []).map((sku) => ({ variationId: variationIdBySku.get(sku)!, count: countBySku.get(sku)! }));
+        const inFile = new Set(lines.map((l) => l.variationId));
         shopWrites.set(productId, {
           shopName: mine.find(same)?.shopName ?? shop.shopName,
           replaced: [...new Set(mine.filter(same).map((r) => r.shopName))],
-          rows: (skusByProduct.get(productId) ?? []).map((sku) => ({ variationId: variationIdBySku.get(sku)!, count: countBySku.get(sku)! })),
+          rows: lines,
         });
-        totalByProduct.set(productId, mine.filter((r) => !same(r)).reduce((sum, r) => sum + r.count, count));
+        // Dòng cũ cấp sản phẩm của gian này bị số mới thay hẳn.
+        const replacedByFile = (r: (typeof mine)[number]) => same(r) && (r.variationId === null || inFile.has(r.variationId));
+        totalByProduct.set(productId, mine.filter((r) => !replacedByFile(r)).reduce((sum, r) => sum + r.count, count));
       }
     }
     const changes: { productId: string; name: string; skus: string[]; from: number; to: number; jump: SoldJump | null }[] = [];
@@ -2574,15 +2585,17 @@ export class CatalogService {
       // Trước khi ghi tổng: tổng hỏng giữa chừng thì nhập lại cùng tệp vẫn ra đúng số, vì dòng gian là thay chứ không cộng.
       const productIds = [...shopWrites.keys()];
       await this.prisma.$transaction([
-        ...[...shopWrites].map(([productId, { replaced }]) =>
-          this.prisma.productShopSold.deleteMany({ where: { source: shop.source, shopName: { in: replaced }, variation: { productId } } }),
+        this.prisma.$queryRaw`SELECT "id" FROM "variations" WHERE "productId" = ANY(${productIds}::text[]) ORDER BY "id" FOR NO KEY UPDATE`,
+        ...[...shopWrites.values()].map(({ replaced, rows: lines }) =>
+          this.prisma.variationShopSold.deleteMany({ where: { source: shop.source, shopName: { in: replaced }, variationId: { in: lines.map((l) => l.variationId) } } }),
         ),
-        this.prisma.productShopSold.createMany({
+        ...[...shopWrites].map(([productId, { replaced }]) => this.prisma.productShopSold.deleteMany({ where: { productId, source: shop.source, shopName: { in: replaced } } })),
+        this.prisma.variationShopSold.createMany({
           data: [...shopWrites.values()].flatMap(({ shopName, rows: lines }) => lines.map((l) => ({ ...l, source: shop.source, shopName, takenAt: shop.takenAt }))),
         }),
-        // Tính lại từ bảng, không cộng ở mã: phân loại gian này không còn bán cũng phải giảm theo.
+        // Tính lại từ bảng, không cộng ở mã.
         this.prisma.$executeRaw`
-          UPDATE "variations" v SET "soldExternal" = COALESCE((SELECT SUM(s."count") FROM "product_shop_sold" s WHERE s."variationId" = v."id"), 0)
+          UPDATE "variations" v SET "soldExternal" = COALESCE((SELECT SUM(s."count") FROM "variation_shop_sold" s WHERE s."variationId" = v."id"), 0)
           WHERE v."productId" = ANY(${productIds}::text[])`,
       ]);
     }

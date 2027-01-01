@@ -41,13 +41,13 @@ describe('thẻ trong danh sách', () => {
 
   it('cờ bật: chỉ thẻ của món trộn về 0', async () => {
     const hidden = await cardsWithoutSold(prisma(), config(true), ['tron', 'don']);
-    expect(hideCardSold([{ id: 'tron', sold: 300 }, { id: 'don', sold: 40 }], hidden)).toEqual([{ id: 'tron', sold: 0 }, { id: 'don', sold: 40 }]);
+    expect(hideCardSold([{ id: 'tron', sold: 300 }, { id: 'don', sold: 40 }], hidden)).toEqual([{ id: 'tron', sold: 0, soldRank: 300 }, { id: 'don', sold: 40 }]);
   });
 });
 
 describe('getBySlug: số theo phân loại', () => {
   const variation = (id: string, name: string, stock = 5) => ({ id, sku: id, name, attributes: {}, retailPrice: 100000, salePrice: null, stock, weight: null, imageUrl: null });
-  const load = async (on: boolean, variations: ReturnType<typeof variation>[]) => {
+  const load = async (on: boolean, variations: ReturnType<typeof variation>[], hidden: ReturnType<typeof variation>[] = []) => {
     const product = {
       id: 'p1', slug: 'x', name: 'Nước rửa', brand: 'Tubu', isActive: true, approvalStatus: 'APPROVED', fulfilment: 'TUBU',
       categoryIds: [], images: [], thumbnail: null, basePrice: 100000, salePrice: null, soldExternal: 900, soldApp: 14, variations, storefront: null, brandRef: null,
@@ -55,11 +55,10 @@ describe('getBySlug: số theo phân loại', () => {
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue(product), findFirst: jest.fn().mockResolvedValue(product) },
       variation: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'nho', soldApp: 12, soldExternal: 200 },
-          { id: 'to', soldApp: 2, soldExternal: 0 },
-          { id: 'moi', soldApp: 0, soldExternal: 0 },
-        ]),
+        // Bảng phân loại của món: đúng những phân loại đang có, cộng cỡ đã tắt khỏi kệ khi `hidden`.
+        findMany: jest.fn().mockResolvedValue(
+          [...variations, ...hidden].map((v) => ({ id: v.id, name: v.name, soldApp: v.id === 'nho' ? 12 : v.id === 'to' ? 2 : 0, soldExternal: v.id === 'nho' ? 200 : 0 })),
+        ),
       },
       review: { aggregate: jest.fn().mockResolvedValue({ _avg: { rating: null }, _count: { _all: 0 } }) },
     } as unknown as PrismaService;
@@ -77,6 +76,12 @@ describe('getBySlug: số theo phân loại', () => {
     const r = await load(false, [variation('nho', '500ml'), variation('to', '5L')]);
     expect(r.sold).toBe(914);
     expect(soldOf(r)).toEqual({ nho: undefined, to: undefined });
+  });
+
+  it('gỡ một cỡ khỏi kệ: cỡ còn lại vẫn chỉ nói số của nó, không nhận số gộp', async () => {
+    const r = await load(true, [variation('nho', '500ml')], [variation('to', '5L')]);
+    expect(soldOf(r)).toEqual({ nho: 212 });
+    expect(r.sold).toBe(0);
   });
 
   it('món một dung tích, cờ bật: vẫn là tổng cả món', async () => {

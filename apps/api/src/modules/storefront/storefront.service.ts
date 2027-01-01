@@ -429,6 +429,7 @@ export class StorefrontService {
               brand: i.product.brand, ...pinnedCardPrices(i.product, i.product.variations ?? [], i.variationId),
               ratingAvg: i.product.ratingAvg, reviewCount: i.product.reviewCount,
               sold: noSold.has(i.product.id) ? 0 : i.product.soldExternal + i.product.soldApp,
+              ...(noSold.has(i.product.id) ? { soldRank: i.product.soldExternal + i.product.soldApp } : {}),
               inStock: (i.product.variations ?? []).some((v) => v.stock > 0),
               createdAt: i.product.createdAt?.toISOString(),
               ...(i.product.imageIllustrative === true ? { illustrative: true } : {}),
