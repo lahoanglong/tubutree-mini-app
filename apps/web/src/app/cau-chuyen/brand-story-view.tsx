@@ -5,10 +5,10 @@ import { Suspense, useCallback, useEffect, useState, type CSSProperties } from '
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, ChevronDown, Leaf, MapPin, Recycle, Sparkles } from 'lucide-react';
-import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
+import { fetchBrands, fetchProducts, type BrandCount, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { ProductThumb } from '@/components/mini/product-thumb';
 import { Sheet } from '@/components/ui/sheet';
-import { BRAND_ORIGINS, brandBrowseTarget, originPlace, type BrandOrigin } from '@/lib/brand-origins';
+import { BRAND_ORIGINS, brandStoryCta, originPlace, type BrandOrigin } from '@/lib/brand-origins';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
@@ -141,6 +141,20 @@ export function BrandStoryView() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const active = BRAND_ORIGINS.find((o) => o.id === selectedId) ?? BRAND_ORIGINS[0]!;
   const regionProducts = useRegionProducts(active.searchKeyword);
+  const [brands, setBrands] = useState<BrandCount[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => fetchBrands(coreHttp))
+      .then((list) => {
+        if (!cancelled && Array.isArray(list)) setBrands(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const cta = brandStoryCta(active, brands, '/san-pham');
 
   const pick = useCallback((o: BrandOrigin) => {
     setSelectedId(o.id);
@@ -238,8 +252,8 @@ export function BrandStoryView() {
             </div>
           </div>
           <p className="mt-4 leading-relaxed text-[var(--color-text-primary)]">{active.story}</p>
-          <Link href={brandBrowseTarget(active, '/san-pham')} data-testid="brand-detail-cta" className={`${ui.btnPrimary} mt-4`}>
-            Khám phá sản phẩm {active.brand}
+          <Link href={cta.href} data-testid="brand-detail-cta" className={`${ui.btnPrimary} mt-4`}>
+            {cta.label}
           </Link>
           <RegionProductShelf province={active.province} items={regionProducts} headingLevel="h4" />
         </section>
@@ -254,8 +268,8 @@ export function BrandStoryView() {
           </p>
         </div>
         <p className="mt-4 leading-relaxed text-[var(--color-text-primary)]">{active.story}</p>
-        <Link href={brandBrowseTarget(active, '/san-pham')} onClick={() => setSheetOpen(false)} className={`${ui.btnPrimary} mt-4 w-full`}>
-          Khám phá sản phẩm {active.brand}
+        <Link href={cta.href} onClick={() => setSheetOpen(false)} className={`${ui.btnPrimary} mt-4 w-full`}>
+          {cta.label}
         </Link>
         <RegionProductShelf
           province={active.province}

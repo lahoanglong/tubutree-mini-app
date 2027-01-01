@@ -14,6 +14,7 @@ function makePrisma() {
     coupon: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     product: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
     dealerReward: { findMany: jest.fn().mockResolvedValue([]) },
+    adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) },
   } as any;
 }
 

@@ -125,15 +125,9 @@ describe('/brand/[slug] — theo dõi thương hiệu', () => {
     mocks.follow = { following: true, followerCount: 12 };
     const c = await mount(actions());
     expect(btn(c, 'Đang theo dõi')!.getAttribute('aria-pressed')).toBe('true');
-    // Điện thoại chỉ còn dấu tích: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
-    expect(btn(c, 'Đang theo dõi')!.querySelector('.sr-only')?.className).toContain('md:not-sr-only');
-    // `.zaui-btn` có min-width 120px: không gỡ thì nút dấu tích vẫn rộng như cũ.
-    expect(btn(c, 'Đang theo dõi')!.className).toContain('!min-w-11');
-    // Ô biểu tượng của `.zaui-btn` luôn chừa 8px bên phải, nên chữ ẩn đi thì dấu tích lệch trái: dấu phải nằm chung hộp căn giữa với chữ.
-    expect(btn(c, 'Đang theo dõi')!.querySelector('.zaui-btn-icon')).toBeNull();
-    const box = btn(c, 'Đang theo dõi')!.querySelector('.sr-only')!.parentElement!;
-    expect(box.className.split(/\s+/)).toContain('justify-center');
-    expect(box.querySelector('svg')).not.toBeNull();
+    // Khách không hiểu dấu tích đứng một mình: chữ phải hiện ở mọi khổ.
+    expect(btn(c, 'Đang theo dõi')!.textContent).toContain('Đang theo dõi');
+    expect(btn(c, 'Đang theo dõi')!.querySelector('.sr-only')).toBeNull();
     click(btn(c, 'Đang theo dõi')!);
     await flush(5);
     expect(mocks.del).toHaveBeenCalledWith('/brand/sachi/follow');

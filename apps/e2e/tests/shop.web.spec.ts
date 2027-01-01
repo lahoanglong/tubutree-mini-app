@@ -713,6 +713,8 @@ test.describe('Web khách: Hành trình nguyên liệu /cau-chuyen', () => {
   const MAP_LABEL = 'brand-map-label-leplateau';
   const CARD = 'brand-card-leplateau';
   const CTA_HREF = '/san-pham?q=Le+Plateau';
+  // Chưa thương hiệu nào có trang riêng: nút trong tấm vẫn dẫn về danh sách lọc.
+  test.beforeEach(({ api }) => { api.get('/brands', []); });
 
   test('điện thoại: chạm nhãn trên bản đồ mở tấm câu chuyện, nút dẫn tới /san-pham?q= theo từ khoá nhãn; bảng chi tiết cạnh bản đồ không hiện', async ({ page, api }) => {
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));

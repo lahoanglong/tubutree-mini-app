@@ -595,7 +595,7 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     nav.search = 'brand=Tubu';
     const { container } = mount({ brands: BRANDS });
     await flush();
-    expect(container.querySelector('a[href="/brand/tubu-xanh"]')!.textContent).toContain('Xem trang thương hiệu Tubu');
+    expect(container.querySelector('a[href="/brand/tubu-xanh"]')!.textContent).toContain('Vào trang');
     mounted!.unmount();
     nav.search = 'brand=M%E1%BB%99c+An';
     mount({ brands: BRANDS });

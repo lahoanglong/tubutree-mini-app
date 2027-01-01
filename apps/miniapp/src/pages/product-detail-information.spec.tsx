@@ -163,7 +163,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
   });
 
   describe('Thông số nhanh & cách dùng trong thẻ Chi tiết sản phẩm (w27-03)', () => {
-    it('nhãn vỏ "Tubu Tree": thẻ mở sẵn (không nút gập); ô Đến từ nêu nơi làm ra theo tên kèm lối bản đồ trong chính ô, Bảo quản/Hạn dùng/Giao hàng và Cách dùng theo câu chủ hàng viết', async () => {
+    it('nhãn vỏ "Tubu Tree": thẻ mở sẵn (không nút gập); không có ô Đến từ hay lối bản đồ,Bảo quản/Hạn dùng/Giao hàng và Cách dùng theo câu chủ hàng viết', async () => {
       mocks.fetchProduct.mockResolvedValue(
         product({ brand: 'Tubu Tree', name: 'Nước giặt Fuwa3e 2L', description: '<p><strong>Hướng dẫn sử dụng:</strong> 1 nắp cho 4kg đồ.</p><p>Bảo quản nơi khô ráo.</p>' }),
       );
@@ -174,7 +174,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
       expect(screen.queryByTestId('pdp-origin-toggle')).toBeNull();
       expect(specs.closest('[hidden]')).toBeNull();
       const cell = (key: string) => screen.getByTestId(`pdp-spec-${key}`);
-      expect(cell('origin').textContent).toBe('Đến từFuwa3e · Thanh HóaXem trên bản đồ');
+      expect(screen.queryByTestId('pdp-spec-origin')).toBeNull();
       expect(cell('storage').textContent).toBe('Bảo quảnNơi khô ráo.');
       expect(cell('lot').textContent).toBe('Hạn dùngIn trên bao bì');
       expect(cell('delivery').textContent).toBe('Khung giaoGiao toàn quốc');
@@ -182,19 +182,6 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
       const usage = screen.getByTestId('pdp-usage');
       expect(usage.closest('[hidden]')).toBeNull();
       expect(usage.textContent).toBe('Cách dùng1 nắp cho 4kg đồ.');
-      const map = within(cell('origin')).getByTestId('pdp-origin-map');
-      expect(map.getAttribute('aria-label')).toBe('Xem Fuwa3e ở Thanh Hóa trên bản đồ');
-      expect(screen.getAllByTestId('pdp-origin-map')).toHaveLength(1);
-      fireEvent.click(map);
-      expect(mocks.navigate).toHaveBeenCalledWith('/brand-story?brand=fuwa3e');
-    });
-
-    it('chip xuất xứ đầu trang đã có (Pineboo): ô Đến từ vẫn ghi nhà máy nhưng không thêm lối bản đồ thứ hai', async () => {
-      mocks.fetchProduct.mockResolvedValue(product({ brand: 'Pineboo', name: 'Xịt tràm cho bé Pineboo 150ml' }));
-      renderPdp();
-      await screen.findByTestId('pdp-origin-link');
-      const origin = await screen.findByTestId('pdp-spec-origin');
-      expect(origin.textContent).toBe('Đến từNhà máy Fuwa3e · Thanh Hóa');
       expect(screen.queryByTestId('pdp-origin-map')).toBeNull();
     });
 

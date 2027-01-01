@@ -36,6 +36,7 @@ function makePrisma(overrides: any = {}) {
     variation: { findMany: jest.fn().mockResolvedValue([]) },
     user: { findUniqueOrThrow: jest.fn(), findUnique: jest.fn() },
     brandFollow: { create: jest.fn(), deleteMany: jest.fn().mockResolvedValue({ count: 0 }), findUnique: jest.fn().mockResolvedValue(null) },
+    adminAuditLog: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
     $transaction: jest.fn().mockResolvedValue([]),
     ...overrides,
   } as any;
@@ -84,7 +85,23 @@ describe('BrandService.getPublicBySlug', () => {
     prisma.product.count.mockResolvedValue(57);
     const out = await new BrandService(prisma, brandConfig, noPairs).getPublicBySlug('sachi', NOW);
     expect(out.productCount).toBe(57);
-    const where = { brandId: 'b1', isActive: true, approvalStatus: 'APPROVED' };
+    const where = {
+      isActive: true,
+      approvalStatus: 'APPROVED',
+      AND: [
+        {
+          OR: [
+            { brandId: 'b1' },
+            {
+              storefrontId: null,
+              brand: { in: ['Sachi'], mode: 'insensitive' },
+              id: { notIn: [] },
+              OR: [{ brandId: null }, { brandRef: { name: { in: ['Tubu Tree'], mode: 'insensitive' } } }],
+            },
+          ],
+        },
+      ],
+    };
     expect(prisma.product.count).toHaveBeenCalledWith({ where });
     expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
   });
@@ -98,7 +115,7 @@ describe('BrandService.getPublicBySlug', () => {
     const out = await new BrandService(prisma, brandConfig, pairs).getPublicBySlug('sachi', NOW);
     expect(out).toMatchObject({ hasRefillProducts: true, refillProductSlugs: ['chai-45'] });
     expect(prisma.product.findMany).toHaveBeenCalledWith({
-      where: { AND: [{ brandId: 'b1', isActive: true, approvalStatus: 'APPROVED' }, { id: { in: ['chai-45', 'chai-khac', 'goi-refill'] } }] },
+      where: { AND: [{ isActive: true, approvalStatus: 'APPROVED', AND: [expect.objectContaining({ OR: expect.any(Array) })] }, { id: { in: ['chai-45', 'chai-khac', 'goi-refill'] } }] },
       select: { slug: true },
       orderBy: { slug: 'asc' },
       take: 200,

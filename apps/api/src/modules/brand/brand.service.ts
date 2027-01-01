@@ -13,7 +13,7 @@ import { RefillPairsService } from '../catalog/refill/refill-pairs.service';
 import { refillPairProductIds } from '../catalog/refill/refill-pair-table';
 import { isStorefrontImageValue } from '../../common/uploaded-image';
 import { brandCatalogHealth, type BrandCatalogHealthView } from './brand-catalog-health';
-import { BRAND_DETACH_ACTION } from './brand-link';
+import { BRAND_DETACH_ACTION, brandProductsWhere } from './brand-link';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 import { couponProductIds } from '../coupons/coupons.service';
 
@@ -123,7 +123,7 @@ export class BrandService {
       .map((c) => ({ code: c.code, label: c.label, proofUrl: c.proofUrl ?? null }));
 
     // Cùng điều kiện cho danh sách và đếm, và là điều kiện công khai của catalog (SP chưa duyệt không lộ ra trang nhãn).
-    const productWhere = channelProductWhere({ brandId: brand.id, ...PUBLIC_PRODUCT_WHERE });
+    const productWhere = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [await brandProductsWhere(this.prisma, brand)] });
     const [promotions, products, productCount, dealerRewards, refillProductSlugs] = await Promise.all([
       this.prisma.brandPromotion.findMany({
         where: { brandId: brand.id, isActive: true, startAt: { lte: now }, endAt: { gte: now } },
