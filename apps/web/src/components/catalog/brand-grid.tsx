@@ -41,7 +41,7 @@ function BrandLabel({ name }: { name: string }) {
 export function BrandGrid({ brands, onSelect }: BrandGridProps) {
   const list: HubBrand[] = hasBrandChoice(brands) ? hubBrands(brands) : [];
   if (list.length === 0) return null;
-  const hrefOf = (b: HubBrand) => browseHref({ ...EMPTY_SEARCH_STATE, brands: [b.brand] });
+  const hrefOf = (b: HubBrand) => (b.slug ? `/brand/${encodeURIComponent(b.slug)}` : browseHref({ ...EMPTY_SEARCH_STATE, brands: [b.brand] }));
   const title = fillCopy('browse.brands');
   return (
     <Section id="browse-brands" label={title}>
@@ -55,7 +55,7 @@ export function BrandGrid({ brands, onSelect }: BrandGridProps) {
             className="tubu-press"
             aria-label={fillCopy('browse.brandSpoken', { name: b.brand })}
             onClick={(e) => {
-              if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              if (b.slug || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
               onSelect(b.brand);
             }}

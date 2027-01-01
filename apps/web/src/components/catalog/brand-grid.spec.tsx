@@ -37,6 +37,14 @@ describe('BrandGrid', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('thương hiệu có trang: liên kết tới /brand/:slug, chạm đi theo liên kết chứ không lọc tại chỗ', () => {
+    const { c, onSelect } = mount([{ brand: 'Fuwa3e', count: 9, slug: 'fuwa3e' }, ...brands(4)]);
+    const link = c.querySelector<HTMLAnchorElement>('a[aria-label="Fuwa3e, xem thương hiệu"]')!;
+    expect(link.getAttribute('href')).toBe('/brand/fuwa3e');
+    click(link);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('logo thương hiệu qua bộ đổi cỡ; bộ đổi cỡ lỗi thì lùi về ảnh gốc', () => {
     const orig = 'https://content.pancake.vn/2-26/logo.jpg';
     const { c } = mount([{ brand: 'A', count: 5, logoUrl: orig }, ...brands(4)]);

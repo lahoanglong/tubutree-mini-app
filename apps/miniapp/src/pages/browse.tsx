@@ -400,7 +400,10 @@ export default function BrowsePage() {
           brands={brands.data}
           onPickCategory={pickHubCategory}
           onPickAll={() => navigate(browseHref({ all: true }))}
-          onPickBrand={(brand) => navigate(browseHref({ brands: [brand] }))}
+          onPickBrand={(brand) => {
+            const slug = brands.data?.find((b) => b.brand === brand)?.slug;
+            navigate(slug ? `/brand/${encodeURIComponent(slug)}` : browseHref({ brands: [brand] }));
+          }}
         />
       ) : (
         <>

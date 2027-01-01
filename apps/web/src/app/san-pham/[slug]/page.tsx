@@ -287,7 +287,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <div className="flex items-start justify-between gap-2">
                 {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flex-wrap, min-w-0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn; hàng của khu Thực phẩm, Hoa mở trang khu, khu đóng thì chỉ là chữ. */}
+                {/* Như Mini App (pdpBrandLink): nhãn có trang thì vào trang nhãn, chưa có thì danh mục lọc theo nhãn; hàng của khu Thực phẩm, Hoa mở trang khu, khu đóng thì chỉ là chữ. */}
                 {brandHref ? (
                   <Link
                     href={brandHref}
