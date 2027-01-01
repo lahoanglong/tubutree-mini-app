@@ -163,6 +163,13 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
       expect(mocks.navigate).toHaveBeenCalledWith('/browse?brand=C%E1%BB%8F+M%E1%BB%81m');
     });
 
+    it('thương hiệu đã có trang: chạm ô vào thẳng /brand/:slug', async () => {
+      mocks.fetchBrands.mockResolvedValue([{ brand: 'Tubu', count: 9 }, { brand: 'Cỏ Mềm', count: 5, slug: 'co-mem' }, { brand: 'Xanh', count: 3 }, { brand: 'Lá', count: 2 }]);
+      renderAt('/browse');
+      fireEvent.click(await screen.findByRole('button', { name: 'Cỏ Mềm, xem thương hiệu' }));
+      expect(mocks.navigate).toHaveBeenCalledWith('/brand/co-mem');
+    });
+
     it('"Xem tất cả sản phẩm" → PUSH /browse?all=1 → thanh sắp xếp + lưới, tải 20 món mỗi trang', async () => {
       renderAt('/browse');
       fireEvent.click(await screen.findByRole('button', { name: 'Xem tất cả sản phẩm' }));
