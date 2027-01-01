@@ -54,6 +54,8 @@ import { pointsRulesNote } from '../utils/points-rules-note';
 import { settleWithin } from '../utils/settle-within';
 import { pointAddress } from '../utils/waste-labels';
 import '../css/member-polish.css';
+import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 
 export { REWARD_TABS, openingHoursText };
 
@@ -201,9 +203,10 @@ function RewardCard({ reward, catalog, onRedeem, onDetail, preview = false }: { 
   const freeNote = preview ? null : rewardFreeShipNote(reward, catalog, formatVnd);
   const pill = rewardPill(reward, { covered: freeNote !== null, formatNumber });
   const hasDetail = rewardDetailLines(reward, { freeNote, formatNumber }).length > 0;
+  const paused = useOrderingPaused();
   if (reward.kind === 'VOUCHER') {
     const { view, reason } = rewardVoucherView(reward, s, { price: formatPoints(reward.pointsCost), pill, formatNumber });
-    const primary = preview || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
+    const primary = preview || paused || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
     return (
       <div data-reward style={{ ...COLUMN, gap: 'var(--space-inline-sm)' }}>
         <VoucherTicket
@@ -257,9 +260,17 @@ function RewardList({ rewards, catalog, onRedeem, preview = false }: { rewards: 
   const [detail, setDetail] = useState<RewardItemDTO | null>(null);
   const shown = useLastNonNull(detail);
   const s = shown ? rewardCardState(shown, catalog) : null;
+  const paused = useOrderingPaused();
   const lines = shown ? rewardDetailLines(shown, { freeNote: preview ? null : rewardFreeShipNote(shown, catalog, formatVnd), formatNumber }) : [];
   return (
     <>
+      {paused && rewards.some((r) => r.kind === 'VOUCHER') && (
+        <div role="status">
+          <Text variant="body-sm" tone="secondary" as="p">
+            {ORDERING_PAUSED_NOTICE}
+          </Text>
+        </div>
+      )}
       <div style={{ ...COLUMN, gap: 12 }}>
         {rewards.map((r) => (
           <RewardCard key={r.id} reward={r} catalog={catalog} onRedeem={() => onRedeem(r)} onDetail={() => setDetail(r)} preview={preview} />
@@ -270,7 +281,7 @@ function RewardList({ rewards, catalog, onRedeem, preview = false }: { rewards: 
         onClose={() => setDetail(null)}
         title={shown?.name ?? ''}
         footer={
-          shown && s && !preview && s.kind === 'redeem' ? (
+          shown && s && !preview && s.kind === 'redeem' && !(paused && shown.kind === 'VOUCHER') ? (
             <Button
               fullWidth
               onPress={() => {

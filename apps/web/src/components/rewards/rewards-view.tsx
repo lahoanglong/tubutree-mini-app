@@ -9,6 +9,8 @@ import { ChevronRight, Gift, Info, Leaf, Sprout, Ticket } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { RedeemRewardResultDTO, RewardCatalogDTO, RewardItemDTO } from '@tubutree/shared-types';
 import { redeemLoyaltyReward } from '@tubutree/app-core/api/loyalty';
+import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { errorCode } from '@tubutree/app-core/api/error-status';
 import { buyTree } from '@tubutree/app-core/api/game';
 import { WASTE_QUERY_KEYS, WASTE_REDEEM_INVALIDATE_KEYS } from '@tubutree/app-core/api/waste';
@@ -226,9 +228,10 @@ function RewardCard({ reward, catalog, onRedeem, onDetail, preview = false }: { 
   const pill = rewardPill(reward, { covered: freeNote !== null, formatNumber: formatCount });
   const hasDetail = rewardDetailLines(reward, { freeNote, formatNumber: formatCount }).length > 0;
   const KindIcon = KIND_ICON[reward.kind];
+  const paused = useOrderingPaused();
   if (reward.kind === 'VOUCHER') {
     const { view, reason } = rewardVoucherView(reward, s, { price: points(reward.pointsCost), pill, formatNumber: formatCount });
-    const primary = preview || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
+    const primary = preview || paused || s.kind === 'soldOut' || s.kind === 'need' ? undefined : { label: s.kind === 'locked' ? 'Chờ mở khoá điểm' : 'Đổi', onClick: onRedeem };
     return (
       <div data-reward className="flex flex-col gap-1.5">
         <VoucherTicket
@@ -293,9 +296,15 @@ function RewardList({ rewards, catalog, onRedeem, preview = false }: { rewards: 
   const [detail, setDetail] = useState<RewardItemDTO | null>(null);
   const shown = useLastNonNull(detail);
   const s = shown ? rewardCardState(shown, catalog) : null;
+  const paused = useOrderingPaused();
   const lines = shown ? rewardDetailLines(shown, { freeNote: preview ? null : rewardFreeShipNote(shown, catalog, formatVnd), formatNumber: formatCount }) : [];
   return (
     <>
+      {paused && rewards.some((r) => r.kind === 'VOUCHER') && (
+        <p role="status" className="text-sm text-stone-700">
+          {ORDERING_PAUSED_NOTICE}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rewards.map((r) => (
           <RewardCard key={r.id} reward={r} catalog={catalog} onRedeem={() => onRedeem(r)} onDetail={() => setDetail(r)} preview={preview} />
@@ -306,7 +315,7 @@ function RewardList({ rewards, catalog, onRedeem, preview = false }: { rewards: 
         onClose={() => setDetail(null)}
         title={shown?.name ?? ''}
         footer={
-          shown && s && !preview && s.kind === 'redeem' ? (
+          shown && s && !preview && s.kind === 'redeem' && !(paused && shown.kind === 'VOUCHER') ? (
             <button
               type="button"
               className={`${ui.btnPrimary} w-full`}

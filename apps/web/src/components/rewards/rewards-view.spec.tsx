@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
+import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
 import { makeRewardCatalog, makeRewardItem } from '@/components/loyalty/reward-fixtures';
 
 // RewardsView là thân Kho quà dùng chung cho /kho-qua và tab Đổi quà của /uu-dai: tự đọc phiên, KHÔNG mang theo khung trang (không h1, không main),
@@ -14,6 +15,9 @@ const state = vi.hoisted(() => ({
   search: '',
   miniLive: true,
 }));
+
+const pause = vi.hoisted(() => ({ on: false }));
+vi.mock('@/components/ordering-pause', () => ({ useOrderingPaused: () => pause.on }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -56,7 +60,36 @@ beforeEach(() => {
   state.calls = [];
   state.pathname = '/uu-dai';
   state.search = '';
+  pause.on = false;
 });
+
+describe('RewardsView khi tạm ngưng đặt hàng', () => {
+  const catalog = () =>
+    makeRewardCatalog({
+      rewards: [
+        makeRewardItem({ id: 'v', kind: 'VOUCHER', name: 'Miễn phí vận chuyển', canRedeem: true }),
+        makeRewardItem({ id: 'g', kind: 'GIFT', name: 'Túi vải Tubu', canRedeem: true, voucher: null }),
+      ],
+    });
+  const cardOf = (c: HTMLElement, name: string) =>
+    [...c.querySelectorAll<HTMLElement>('[data-reward]')].find((el) => el.textContent?.includes(name))!;
+
+  it('khoá bật: quà mã giảm giá không còn nút Đổi, có câu tạm ngưng; quà hiện vật vẫn đổi được', async () => {
+    pause.on = true;
+    state.rewards = catalog();
+    const c = await mount();
+    expect(byText(cardOf(c, 'Miễn phí vận chuyển'), 'button', 'Đổi')).toBeNull();
+    expect(c.textContent).toContain(ORDERING_PAUSED_NOTICE);
+  });
+
+  it('khoá tắt: quà mã giảm giá có nút Đổi, không có câu tạm ngưng', async () => {
+    state.rewards = catalog();
+    const c = await mount();
+    expect(byText(cardOf(c, 'Miễn phí vận chuyển'), 'button', 'Đổi')).not.toBeNull();
+    expect(c.textContent).not.toContain(ORDERING_PAUSED_NOTICE);
+  });
+});
+
 afterEach(() => {
   mounted?.unmount();
   mounted = null;
