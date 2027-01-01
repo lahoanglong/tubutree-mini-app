@@ -788,7 +788,7 @@ export default function ProductDetailPage() {
     config.unitPriceEnabled === true
       ? variationUnitPrices(variations, flashList, p.name, selected?.id)
       : null;
-  const decideShip = config.pdpEtaEnabled === true && !unavailable;
+  const decideShip = config.pdpEtaEnabled === true && !unavailable && !orderingPaused;
   const eta = decideShip
     ? pdpEtaParts(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
     : null;
