@@ -158,7 +158,7 @@ describe('matchListing: "cam kết hợp" vẫn là hương cam', () => {
   });
 
   it('chữ giới thiệu công dụng không đẩy tin rõ ràng sang người xem', () => {
-    for (const extra of ['thơm lâu', 'đuổi côn trùng', 'đuổi muỗi, kiến', 'sạch khuẩn', 'enzyme sinh học', 'Tubu Tree']) {
+    for (const extra of ['thơm lâu', 'đuổi côn trùng', 'đuổi muỗi, kiến', 'sạch khuẩn', 'enzyme sinh học', 'Tubu Tree', 'diệt khuẩn', 'khử mùi', 'cam kết hoàn tiền', 'thân thiện môi trường']) {
       const title = `Nước lau sàn Fuwa3e hương Sả Chanh, ${extra}`;
       expect({ title, ...matchListing(title, 'Nước lau sàn,1L', [sa]) }).toMatchObject({ ok: true });
     }

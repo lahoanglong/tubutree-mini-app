@@ -47,7 +47,7 @@ const SCENTS = ['bac ha', 'sa chanh', 'chanh', 'cam', 'que', 'buoi', 'oai huong'
 const VARIANT_FILLER = new Set('chai can mui huong loai phan mau tui hop goi mac dinh dung tich moi'.split(' '));
 
 /** Cụm giới thiệu hay gặp trong tên tin, không phải tên hương. Chữ lạ ngoài tên món và các cụm này thì coi là mùi lạ. */
-const MARKETING_RE = / (?:chinh hang|huu co|organic|sinh hoc|thien nhien|an toan|lanh tinh|diu nhe|da tay|khong doc hai|khong hoa chat|hop quy|hop chuan|hop tieu chuan|hop phap|hop ve sinh|thom lau|duoi con trung|duoi muoi kien|duoi muoi|duoi kien|sach khuan|enzyme|tubu tree|cho be|em be|cho|gia dinh|tiet kiem)(?= )/g;
+const MARKETING_RE = / (?:chinh hang|huu co|organic|sinh hoc|thien nhien|an toan|lanh tinh|diu nhe|da tay|khong doc hai|khong hoa chat|hop quy|hop chuan|hop tieu chuan|hop phap|hop ve sinh|thom lau|duoi con trung|duoi muoi kien|duoi muoi|duoi kien|sach khuan|diet khuan|khu mui|hoan tien|than thien moi truong|enzyme|tubu tree|cho be|em be|cho|gia dinh|tiet kiem)(?= )/g;
 // Bỏ cỡ trước khi tách chữ: "3,8L" tách ra sẽ còn lại chữ "3".
 const withoutMarketing = (text: string): string => ` ${fold(text).replace(VOLUME_RE, ' ').split(/[^a-z0-9]+/).join(' ')} `.replace(MARKETING_RE, '');
 
