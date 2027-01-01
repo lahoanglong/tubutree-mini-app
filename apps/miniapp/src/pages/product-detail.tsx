@@ -1087,6 +1087,7 @@ export default function ProductDetailPage() {
     product: p,
     originView,
     fulfillerKind: p.fulfiller?.kind,
+    paused: orderingPaused,
     foodCutoff: config.zoneCutoff,
     daysOff: config.zoneDaysOff,
     now: new Date(serverNow()),

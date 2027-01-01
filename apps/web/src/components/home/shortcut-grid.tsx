@@ -39,20 +39,20 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
   // Cùng khoá truy vấn với thanh đáy nên không thêm lệnh gọi.
   const gardenDot = useEngagementDots(true, 0).garden;
 
-  const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests });
+  const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests, orderingPaused: cfg.orderingPaused === true });
   const recycleTint = SHORTCUT_TINT_VARS.sage;
   const cells = serviceGridCells(cfg, { gardenDot, flashLive });
 
   return (
     <section aria-label={homeCopy.shortcuts.title} data-testid="shortcut-grid">
-      <Link href={recycle.webHref} data-testid="home-recycle-row" data-pillar="recycle" aria-label={`${recycle.title}. ${recycle.line}`} className="tubu-recycle-row tubu-press">
+      <Link href={recycle.webHref} data-testid="home-recycle-row" data-pillar="recycle" aria-label={recycle.line ? `${recycle.title}. ${recycle.line}` : recycle.title} className="tubu-recycle-row tubu-press">
         <span aria-hidden="true" className="tubu-recycle-row-icon" style={{ background: recycleTint.bg, color: recycleTint.fg }}>
           <Icon icon={Recycle} size="md" tone="current" />
         </span>
         <span className="tubu-recycle-row-text">
           <span className="tubu-recycle-row-title">{recycle.title}</span>
           {' '}
-          <span className="tubu-recycle-row-line">{recycle.line}</span>
+          {recycle.line && <span className="tubu-recycle-row-line">{recycle.line}</span>}
         </span>
         <span aria-hidden="true" className="tubu-recycle-row-chev">
           <Icon icon={ChevronRight} size="sm" tone="current" />

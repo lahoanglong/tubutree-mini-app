@@ -49,6 +49,8 @@ test.describe('Web khi tạm ngưng đặt hàng', () => {
     // Dòng nhắc giỏ chờ báo giá khoảng 600ms rồi mới hiện: đợi quá nhịp đó thì "không có" mới có nghĩa.
     await page.waitForTimeout(1_500);
     await expect(page.getByTestId('guest-cart-reminder')).toHaveCount(0);
+    await expect(page.getByTestId('home-recycle-row')).toBeVisible();
+    await expect(page.getByTestId('home-recycle-row')).not.toContainText(/miễn ship/i);
     await expect(page.getByRole('region', { name: 'Quà khách mới' }).getByText(/miễn phí giao|định kỳ/i)).toHaveCount(0);
     await shoot(page, testInfo, 'web-trang-chu-390');
   });

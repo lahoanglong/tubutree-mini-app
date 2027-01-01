@@ -68,7 +68,7 @@ function ZoneNotesList({ lines, className, initialConfig, lead }: { lines: reado
   const zones = visibleDeliveryZones(lines, cfg);
   if (zones.length === 0) return null;
   if (cfg.orderingPaused) return <ZoneScopeLabel lead={lead} className={className} />;
-  const notes =zoneDeliveryNotes(zones, {
+  const notes = zoneDeliveryNotes(zones, {
     cutoff: cfg.zoneCutoff ?? null,
     preorder: foodScheduleOf(lines) === 'preorder',
     daysOff: cfg.zoneDaysOff,

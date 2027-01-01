@@ -195,7 +195,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     daysOff: publicConfig?.zoneDaysOff,
     hcmNoteShown: visibleDeliveryZones(zoneLines, publicConfig).length > 0,
   };
-  const quickSpecs = pdpQuickSpecs({ product, originView, fulfillerKind: product.fulfiller?.kind, ...foodSchedule, now: new Date() });
+  const quickSpecs = pdpQuickSpecs({ product, originView, fulfillerKind: product.fulfiller?.kind, ...foodSchedule, now: new Date(), paused: publicConfig?.orderingPaused === true });
   const hasDetails = hasIngredients || hasDescription || descriptionLead !== null || quickSpecs.specs.length > 0 || quickSpecs.usage !== null;
   const hasCompare = compareRows(compare) !== null;
   // Hỏi–đáp chỉ từ chữ đang có trên trang: Thành phần, dòng Cách dùng của Chi tiết sản phẩm, thẻ gói Refill. Gian hàng chưa nhận đơn thì

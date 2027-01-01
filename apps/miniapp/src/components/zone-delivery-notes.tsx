@@ -1,4 +1,4 @@
-import { foodScheduleOf, ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart,type DeliveryZone, type ZoneDaysOff } from '@tubutree/shared-types';
+import { foodScheduleOf, ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart, type DeliveryZone, type ZoneDaysOff } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useServerNow } from '../hooks/use-server-now';
 import type { PublicConfig } from '../services/shop-api';

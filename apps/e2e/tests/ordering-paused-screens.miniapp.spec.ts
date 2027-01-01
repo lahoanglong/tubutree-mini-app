@@ -90,7 +90,8 @@ test.describe('Mini App khi tạm ngưng đặt hàng', () => {
     await expect(page.getByRole('button', { name: /^Giỏ hàng/ })).toHaveCount(0);
     // Kệ "Mua lại" vẫn còn (tên kệ, dòng món); chỉ nút mua phải mất.
     await expect(page.getByRole('button', { name: /^(Mua lại|Mua ngay)$|Thêm .*vào giỏ/ })).toHaveCount(0);
-    await expect(page.locator('body')).not.toContainText(/trên web|miễn phí giao|Đặt định kỳ/i);
+    await expect(page.getByTestId('home-recycle-row')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(/trên web|miễn phí giao|miễn ship|Đặt định kỳ/i);
     await shoot(page, testInfo, 'mini-trang-chu-390');
   });
 

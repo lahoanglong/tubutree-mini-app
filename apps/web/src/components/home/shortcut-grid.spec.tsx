@@ -80,6 +80,17 @@ describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + lưới 8 icon dị
     expect(c.querySelectorAll('[data-testid="garden-card-dot"]')).toHaveLength(1);
   });
 
+  it('tạm ngưng đặt hàng: hàng Đổi rác chỉ còn tiêu đề, không hứa miễn ship; mở bán thì giữ dòng phụ', () => {
+    let row = recycleRow(mount());
+    expect(row.getAttribute('aria-label')).toBe('Đổi rác lấy quà. Miễn ship đơn sau, nhận Điểm Xanh');
+    mounted?.unmount();
+    mocks.cfg = { isLoaded: true, waste: { enabled: true }, orderingPaused: true };
+    row = recycleRow(mount());
+    expect(row.getAttribute('aria-label')).toBe('Đổi rác lấy quà');
+    expect(row.textContent?.trim()).toBe('Đổi rác lấy quà');
+    expect(row.querySelector('.tubu-recycle-row-line')).toBeNull();
+  });
+
   it('Đổi rác tạm dừng nhưng khách còn yêu cầu đang mở: hàng ghi "Yêu cầu của tôi", tới /doi-rac/yeu-cau; lưới vẫn 8 ô', () => {
     mocks.cfg = { isLoaded: true, waste: { enabled: false } };
     mocks.recycleOpen = true;

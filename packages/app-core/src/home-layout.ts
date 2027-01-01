@@ -284,6 +284,8 @@ export interface HomePillarOptions {
   subscribeDiscountPct?: number | null;
   /** `false` = đã biết không có suất Giờ vàng nào có món: bỏ ô Giờ vàng, lối tắt kế tiếp lấp chỗ (lưới vẫn đủ hai hàng, không làm trang nhảy). */
   flashLive?: boolean;
+  /** Khoá tạm ngưng đặt hàng: dòng Đổi rác không hứa miễn ship đơn sau. */
+  orderingPaused?: boolean;
 }
 
 /**
@@ -357,7 +359,7 @@ export function homeShortcutGrid(opts: HomeShortcutGridOptions = {}): { cells: H
 export function homeRecycleRow(opts: HomePillarOptions = {}): { title: string; line: string; webHref: string; miniRoute: string; requests: boolean } {
   const p = resolveHomeEcosystemPillars({ ...opts, flashLive: true }).find((x) => x.id === 'recycle')!;
   const requests = opts.wastePausedWithOpenRequests === true;
-  return { title: requests ? p.title : fillBootCopy('home.recycle.title'), line: p.subtitle, webHref: p.webHref, miniRoute: p.miniRoute, requests };
+  return { title: requests ? p.title : fillBootCopy('home.recycle.title'), line: opts.orderingPaused && !requests ? '' : p.subtitle, webHref: p.webHref, miniRoute: p.miniRoute, requests };
 }
 
 // ---- Thanh đáy ----

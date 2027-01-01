@@ -28,6 +28,7 @@ vi.mock('./earn-sheet', () => ({ EarnSheet: ({ open }: { open: boolean }) => (op
 import { recordVisit, resetNavTrail } from '../../lib/smart-nav';
 import { SHORTCUT_ROUTES } from './shortcut-visuals';
 import { ShortcutGrid } from './shortcut-grid';
+import { OrderingPausedContext } from '../consult/ordering-paused';
 
 const MORE = 'Thêm lối tắt';
 const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Đóng');
@@ -78,6 +79,20 @@ describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 
       expect(b.getAttribute('aria-label')!.startsWith(visible), `${b.getAttribute('aria-label')} / ${visible}`).toBe(true);
     }
     expect(container.querySelector('[data-pillar="retail"]')?.getAttribute('aria-label')).toBe('Giờ vàng (Mua lẻ · Giờ vàng). Giá tốt theo giờ');
+    expect(recycleRow().getAttribute('aria-label')).toBe('Đổi rác lấy quà. Miễn ship đơn sau, nhận Điểm Xanh');
+  });
+
+  it('tạm ngưng đặt hàng: hàng Đổi rác chỉ còn tiêu đề, không hứa miễn ship; mở bán thì giữ dòng phụ', () => {
+    const view = (paused: boolean) => (
+      <OrderingPausedContext.Provider value={paused}>
+        <ShortcutGrid />
+      </OrderingPausedContext.Provider>
+    );
+    const { rerender } = render(view(true));
+    expect(recycleRow().getAttribute('aria-label')).toBe('Đổi rác lấy quà');
+    expect(recycleRow().textContent?.trim()).toBe('Đổi rác lấy quà');
+    expect(recycleRow().querySelector('.tubu-recycle-row-line')).toBeNull();
+    rerender(view(false));
     expect(recycleRow().getAttribute('aria-label')).toBe('Đổi rác lấy quà. Miễn ship đơn sau, nhận Điểm Xanh');
   });
 

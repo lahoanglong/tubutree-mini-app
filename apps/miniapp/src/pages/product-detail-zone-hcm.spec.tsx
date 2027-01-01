@@ -56,6 +56,7 @@ vi.mock('../components/ui/cart-badge', () => ({ CartBadge: () => null }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import ProductDetailPage from './product-detail';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 const variation = (sku: string, name: string) => ({ id: `v-${sku}`, sku, name, attributes: {}, retailPrice: 90_000, salePrice: null, stock: 5 });
@@ -63,15 +64,17 @@ const base = { id: 'p1', shortDesc: null, description: '<p>Hàng tươi trong ng
 const FOOD = { ...base, slug: 'ca-chua-bi', brand: 'Chodeli', name: 'Cà chua bi', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' }, variations: [variation('CDL-cm1', 'Hộp 500 g')] };
 const FLOWER = { ...base, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
 
-function renderPdp(slug: string) {
+function renderPdp(slug: string, paused = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/product/${slug}`]} future={FUTURE}>
-        <Routes>
-          <Route path="/product/:slug" element={<ProductDetailPage />} />
-        </Routes>
-      </MemoryRouter>
+      <OrderingPausedContext.Provider value={paused}>
+        <MemoryRouter initialEntries={[`/product/${slug}`]} future={FUTURE}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </OrderingPausedContext.Provider>
     </QueryClientProvider>,
   );
 }
@@ -102,6 +105,15 @@ describe('Trang sản phẩm Mini: "TP.HCM" chỉ nói một lần, ở lịch g
     expect(within(notes).getByText('Chỉ giao TP.HCM')).toBeTruthy();
     expect(within(deliveryCell()).getByText('Hoả tốc từ 2 giờ, 08:00–20:00')).toBeTruthy();
     expect(hcmCount()).toBe(1);
+  });
+
+  it('tạm ngưng đặt hàng: không ô Khung giao, không hứa hoả tốc hay xem ảnh trước khi giao', async () => {
+    mocks.zoneCfg = { flowerZoneEnabled: true };
+    mocks.fetchProduct.mockResolvedValue(FLOWER);
+    renderPdp(FLOWER.slug, true);
+    await screen.findByRole('heading', { level: 1, name: 'Bó hồng pastel' });
+    expect(screen.queryByText('Khung giao')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Hoả tốc|trước khi giao/);
   });
 
   it('gian Hoa tạm nghỉ: trang đã báo "chưa nhận đơn" nên không có lịch giao, không hứa hoả tốc', async () => {

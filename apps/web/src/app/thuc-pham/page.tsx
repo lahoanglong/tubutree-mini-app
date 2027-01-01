@@ -91,7 +91,7 @@ export default async function FoodZonePage({ searchParams }: Props) {
   return (
     <main>
       {ld && <JsonLd data={ld} />}
-      <FoodZoneView zone={zone} paused={config?.orderingPaused === true} products={products}now={new Date()} concierge={zone.aiConcierge ? <MealKitConcierge /> : undefined} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
+      <FoodZoneView zone={zone} paused={config?.orderingPaused === true} products={products} now={new Date()} concierge={zone.aiConcierge ? <MealKitConcierge /> : undefined} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
       {pages > 1 && (
         <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-2 lg:flex-wrap bg-[var(--fm-cream)] pb-5 text-sm font-semibold text-[var(--fm-leaf)]">
           {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev" className="inline-flex min-h-11 items-center px-2">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}

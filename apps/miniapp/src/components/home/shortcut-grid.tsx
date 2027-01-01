@@ -10,6 +10,7 @@ import { useEngagementDots } from '../../hooks/use-engagement-dots';
 import { useAuthStore } from '../../store/auth';
 import { haptic } from '../../utils/haptic';
 import { Icon } from '../ui/icon';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { PILLAR_ICONS, SHORTCUT_ICONS, SHORTCUT_ROUTES } from './shortcut-visuals';
 import '../../css/ecosystem-hub.css';
 
@@ -41,7 +42,8 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
   // Cùng khoá truy vấn với thanh đáy (đang hiện ở Trang chủ) nên không thêm lệnh gọi.
   const gardenDot = useEngagementDots(true, 0).garden;
 
-  const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests });
+  const orderingPaused = useOrderingPaused();
+  const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests, orderingPaused });
   const recycleTint = SHORTCUT_TINT_VARS.sage;
   const { cells, more } = homeShortcutGrid({
     wastePausedWithOpenRequests: wastePaused && recycleOpenRequests,
@@ -79,7 +81,7 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
         type="button"
         data-testid="home-recycle-row"
         data-pillar="recycle"
-        aria-label={`${recycle.title}. ${recycle.line}`}
+        aria-label={recycle.line ? `${recycle.title}. ${recycle.line}` : recycle.title}
         className="tubu-recycle-row tubu-press"
         onClick={() => {
           haptic('light');
@@ -92,7 +94,7 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
         <span className="tubu-recycle-row-text">
           <span className="tubu-recycle-row-title">{recycle.title}</span>
           {' '}
-          <span className="tubu-recycle-row-line">{recycle.line}</span>
+          {recycle.line && <span className="tubu-recycle-row-line">{recycle.line}</span>}
         </span>
         <span aria-hidden="true" className="tubu-recycle-row-chev">
           <Icon icon={ChevronRight} size="sm" tone="current" />

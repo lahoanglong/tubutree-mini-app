@@ -121,6 +121,19 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
     expect(keysOf({ product: product({ name: 'Bình giữ nhiệt', variations: [{ name: '500ml' }] }), originView: null, fulfillerKind: 'TUBU' })).not.toContain('lot');
   });
 
+  it('tạm ngưng đặt hàng: Hoa và Thực phẩm không có ô Khung giao, Hoa không hứa xem ảnh trước khi giao; mở bán thì đủ', () => {
+    for (const [slug, tone] of [['lveb-bo-hong', 'flower'], ['cdl-rau-muong', null]] as const) {
+      const input = { product: product({ slug }), originView: null, fulfillerKind: 'MERCHANT' };
+      const paused = pdpQuickSpecs({ ...input, paused: true });
+      expect(paused.promise, slug).toBeNull();
+      expect(paused.specs.map((s) => s.key), slug).not.toContain('delivery');
+      const open = pdpQuickSpecs({ ...input, paused: false });
+      expect(open.promise?.tone ?? null, slug).toBe(tone);
+      expect(open.specs.map((s) => s.key), slug).toContain('delivery');
+    }
+    expect(pdpQuickSpecs({ product: product(), originView: null, fulfillerKind: 'TUBU', paused: true }).promise?.tone).toBe('green');
+  });
+
   it('gian hàng tạm nghỉ (UNAVAILABLE): hàng Hoa hay Thực phẩm cũng không hứa khung giao hay cam kết vùng', () => {
     for (const slug of ['lveb-bo-hong', 'cdl-rau-muong']) {
       const v = pdpQuickSpecs({ product: product({ slug }), originView: null, fulfillerKind: 'UNAVAILABLE' });

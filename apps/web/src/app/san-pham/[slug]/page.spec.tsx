@@ -346,6 +346,14 @@ describe('/san-pham/[slug] — "TP.HCM" chỉ nói một lần, ở lịch giao'
     expect(hcmCount(c)).toBe(1);
   });
 
+  it('tạm ngưng đặt hàng: không ô Khung giao, không hứa hoả tốc hay xem ảnh trước khi giao', async () => {
+    api.config = { freeshipThreshold: 199000, subscribeDiscountPct: 0.12, flowerZoneEnabled: true, orderingPaused: true };
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(deliveryCell(c)).toBeNull();
+    expect(c.textContent).not.toMatch(/Hoả tốc|trước khi giao/);
+  });
+
   it('gian Hoa tạm nghỉ: trang đã báo chưa nhận đơn nên không có lịch giao, không hứa hoả tốc', async () => {
     api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
     const c = await mount();

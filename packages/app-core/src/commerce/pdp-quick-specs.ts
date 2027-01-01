@@ -142,6 +142,8 @@ export interface PdpQuickSpecsInput {
   originView: PdpOriginView | null;
   /** `fulfiller.kind`; thiếu (API cũ) coi như hàng Tubu. */
   fulfillerKind: string | null | undefined;
+  /** Khoá tạm ngưng đặt hàng: không ô Khung giao, không cam kết Hoa (xem ảnh trước khi giao). */
+  paused?: boolean;
   /** Giờ chốt Thực phẩm từ cấu hình công khai (`zoneCutoff`); thiếu hay sai dạng thì giờ mặc định. */
   foodCutoff?: string | null;
   /** Ngày nghỉ giao (cấu hình công khai `zoneDaysOff`) và giờ hiện tại: ngày giao bị dời thì trang nói đúng ngày thay cho "mai giao". */
@@ -250,7 +252,7 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
   }
 
   const delivery =
-    unavailable || preorder
+    unavailable || preorder || input.paused
       ? null
       : zone.flowerLine
         ? pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFlowerWhen' : 'deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
@@ -260,10 +262,10 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
   add('delivery', delivery);
 
   const promise: PdpPromise | null =
-    unavailable || preorder
+    unavailable || preorder || (input.paused && zone.flowerLine)
       ? null
       : zone.flowerLine
-        ? { tone: 'flower', text: pdpSpecsCopy('promiseFlower') }
+        ? { tone: 'flower',text: pdpSpecsCopy('promiseFlower') }
         : // Thực phẩm không có huy hiệu: ô Khung giao và đếm ngược đã nói ngày giao.
           zone.foodLine || merchant
             ? null
