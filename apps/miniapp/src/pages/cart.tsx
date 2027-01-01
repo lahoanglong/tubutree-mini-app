@@ -1333,12 +1333,14 @@ function CartLineRow({
   // Bấm +/- nhanh 5 lần trước đây gọi 5 PATCH song song → debounce qty cuối cùng
   // (UI cập nhật tức thời qua local state, request chỉ bay sau ~380ms ổn định).
   const [localQty, setLocalQty] = useState(line.quantity);
-  // Không dùng `useDebounced`: khi đồng bộ về số máy chủ phải đặt lại cả số đang chờ gửi, kẻo bấm lại đúng số vừa bị từ chối không phát lệnh.
+  // Không dùng `useDebounced`: sau một lời từ chối phải đặt lại số đã gửi, kẻo bấm lại đúng số vừa bị từ chối không phát lệnh.
+  // Đồng hồ chạy lại theo `refusals` để số đang chờ gửi không bị lần đặt lại đó nuốt mất.
   const [debouncedQty, setDebouncedQty] = useState(line.quantity);
+  const seenRefusals = useRef(refusals);
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQty(localQty), 380);
     return () => clearTimeout(timer);
-  }, [localQty]);
+  }, [localQty, refusals]);
   // Tồn thấp: theo số đang chọn trên màn (localQty) để dòng hiện cùng lúc nút + khoá, không đợi máy chủ. Tồn trên 20: theo số của máy chủ như web,
   // vì báo "vượt" theo số vừa bấm là cho khách đọc ra tồn thật ngay trên máy, không cần máy chủ trả lời.
   const stockNote = cartStockNote(isLowStock(line.stock) ? localQty : line.quantity, line.stock);
@@ -1347,9 +1349,11 @@ function CartLineRow({
   // refetch cart (do mutate line khác) trả về quantity CŨ và snap UI ngược lại khi
   // user đang tap. Sau khi debouncedQty đã đuổi kịp localQty thì server-truth là an toàn.
   useEffect(() => {
-    if (debouncedQty !== localQty) return;
-    setLocalQty(line.quantity);
-    setDebouncedQty(line.quantity);
+    const refused = seenRefusals.current !== refusals;
+    seenRefusals.current = refusals;
+    const idle = debouncedQty === localQty;
+    if (idle) setLocalQty(line.quantity);
+    if (idle || refused) setDebouncedQty(line.quantity);
   }, [line.quantity, refusals]);
   useEffect(() => {
     if (debouncedQty !== line.quantity) onQty(debouncedQty);

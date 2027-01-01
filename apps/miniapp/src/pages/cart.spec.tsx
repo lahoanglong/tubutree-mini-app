@@ -778,6 +778,22 @@ describe('CartPage — máy chủ từ chối số mới: ô số lượng về 
     expect(shown()).toBe('27');
     await waitFor(() => expect(mocks.updateCartItem).toHaveBeenLastCalledWith(line.id, 27), { timeout: 2_000 });
   });
+
+  it('bị từ chối giữa hai lần bấm, bấm − về đúng số vừa bị từ chối: số đó vẫn được gửi lại', async () => {
+    const first = deferred();
+    mocks.updateCartItem.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => undefined));
+    mocks.getCart.mockResolvedValue(summary({ items: [{ ...line, stock: 99 }], subtotal: line.total, itemCount: 25 }));
+    const { plus, shown } = await openLine();
+    fireEvent.click(plus);
+    await sent();
+    fireEvent.click(plus);
+    await act(async () => first.reject(refusal()));
+    await refused();
+    fireEvent.click(screen.getByRole('button', { name: 'Giảm số lượng' }));
+    expect(shown()).toBe('26');
+    await waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalledTimes(2), { timeout: 2_000 });
+    expect(mocks.updateCartItem).toHaveBeenLastCalledWith(line.id, 26);
+  });
 });
 
 describe('CartPage: tham số xem trước mức giảm mã cho VoucherSheet', () => {
