@@ -158,7 +158,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
                         {homeText.newGift.title}
                       </Text>
                       <Icon icon={expanded ? ChevronUp : ChevronDown} size="sm" tone="muted" />
-                    </span>
+                    </span>{' '}
                     {/* Không khoá chiều cao dòng bằng px, không `overflow: hidden`: chân chữ và cỡ chữ lớn phải còn nguyên, dải cao thêm khi cần. */}
                     {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). */}
                     <span data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
