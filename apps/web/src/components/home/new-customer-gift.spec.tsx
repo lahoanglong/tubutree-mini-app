@@ -81,12 +81,13 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(text).not.toMatch(/30\.000|199\.000|10\.000đ|12%/);
   });
 
-  it('thu gọn đúng HOME_GIFT_HEIGHT: icon, tiêu đề, câu lợi ích MỘT dòng cắt "…" và nút hành động cùng một hàng cao cố định 64px (không xuống dòng làm dải cao thêm)', async () => {
+  it('thu gọn đúng HOME_GIFT_HEIGHT: icon, tiêu đề, câu lợi ích tối đa HAI dòng và nút hành động cùng một hàng cao cố định 64px (dải không cao thêm)', async () => {
     const r = region(await mount())!;
-    const headline = Array.from(r.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ' && d.style.whiteSpace === 'nowrap')!;
+    const headline = Array.from(r.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ' && d.style.lineHeight === '14px')!;
     const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Chọn sản phẩm') || a.textContent?.includes('Nhận'))!;
-    expect(headline.style.whiteSpace).toBe('nowrap');
-    expect(headline.style.textOverflow).toBe('ellipsis');
+    // Một dòng cắt "…" làm mất số tiền ở khổ 390, nên không được quay lại nowrap.
+    expect(headline.style.whiteSpace).not.toBe('nowrap');
+    expect(headline.getAttribute('style')).toContain('-webkit-line-clamp: 2');
     const row = cta.parentElement!;
     expect(row.contains(headline)).toBe(true);
     expect(row.style.height).toBe(`${HOME_GIFT_HEIGHT}px`);

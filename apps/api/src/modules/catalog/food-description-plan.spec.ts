@@ -47,7 +47,7 @@ describe('draftFoodDescription: chỉ nói điều đọc được từ tên', (
     expect(s.highlights).toBe('Loại 200g, bán nguyên thùng.');
     expect(s.faq[0]!.a).toBe('10 lốc.');
   });
-  // Mục Hướng dẫn sử dụng làm trang tự thêm ô "Cách dùng" (lặp) và "Hạn dùng: In trên bao bì" (thịt cân ký không có bao bì); đề mục Thành phần có chữ
+  // Mục Hướng dẫn sử dụng làm trang tự thêm khối "Cách dùng" (lặp); đề mục Thành phần có chữ
   // "Chứng nhận an toàn" mà không có chứng nhận nào.
   it('độ đạm, đường và cách dùng ghi trên tên nằm trong Điểm nổi bật, không mở mục riêng', () => {
     expect(sections('Nước Mắm Hồng Hạnh Cốt Nhỉ 40 Độ Đạm 500ml, 12 chai/thùng (Thùng)')!.highlights).toBe('Mỗi chai 500ml, bán nguyên thùng.\nĐộ đạm: 40.');

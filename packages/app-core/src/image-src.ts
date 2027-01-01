@@ -13,6 +13,9 @@ export const WIDE_IMAGE_WIDTHS: readonly number[] = [1280, 1920];
 /** Host ảnh nguồn mà API chịu đổi cỡ; phải khớp PANCAKE_IMAGE_HOSTS, UPLOAD_IMAGE_HOSTS và PARTNER_CATALOG_IMAGE_HOSTS của API. */
 export const RESIZABLE_HOSTS: readonly string[] = ['content.pancake.vn', 'res.cloudinary.com', 'mmpro.vn', 'erp.chodeli.com', 'cdn.lavieestbelle.vn'];
 
+/** Tệp ảnh trên CDN Shopee: API nhận đúng mẫu này, không nhận cả tên miền. Phải khớp `SHOPEE_FILE` của apps/api (image-resize.ts). */
+const SHOPEE_FILE = /^https:\/\/[a-z0-9-]+\.img\.susercontent\.com\/file\/[A-Za-z0-9_-]+$/;
+
 const OWN_IMAGE_PATH = /\/public-image\/[a-z]+\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9]{1,8}(?:\?v=[A-Za-z0-9]{1,32})?$/;
 
 /** Bề rộng nhỏ nhất trong danh sách mà không nhỏ hơn `px` (ảnh to nhất khi `px` vượt danh sách). */
@@ -36,7 +39,7 @@ function resizeSource(src: string, apiBase: string): string | null {
     const path = `${url.pathname.slice(own.pathname.replace(/\/+$/, '').length)}${url.search}`;
     return OWN_IMAGE_PATH.test(path) ? path : null;
   }
-  return url.protocol === 'https:' && RESIZABLE_HOSTS.includes(url.hostname.toLowerCase()) ? src : null;
+  return url.protocol === 'https:' && (RESIZABLE_HOSTS.includes(url.hostname.toLowerCase()) || SHOPEE_FILE.test(src)) ? src : null;
 }
 
 function safeUrl(raw: string): URL | null {

@@ -20,6 +20,12 @@ export const PANCAKE_IMAGE_HOSTS: readonly string[] = ['content.pancake.vn'];
  */
 export const PARTNER_CATALOG_IMAGE_HOSTS: readonly string[] = ['mmpro.vn', 'erp.chodeli.com', 'cdn.lavieestbelle.vn'];
 
+/**
+ * Tệp ảnh trên CDN Shopee (ảnh món nhập từ Shopee, gốc tới hàng trăm KB). So khớp cả chuỗi gốc chứ không theo tên miền: không nhận đường dẫn khác, query,
+ * cổng hay user. Như host đối tác, vẫn phải là URL đã lưu (`isRegistered`). Phải khớp `SHOPEE_FILE` của packages/app-core/src/image-src.ts.
+ */
+const SHOPEE_FILE = /^https:\/\/[a-z0-9-]+\.img\.susercontent\.com\/file\/[A-Za-z0-9_-]+$/;
+
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 export const MAX_SOURCE_PIXELS = 16_000_000;
 /**
@@ -73,7 +79,7 @@ export function parseRemoteSource(raw: unknown, hosts: readonly string[] = allow
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
   const host = url.hostname.toLowerCase();
   if (isIP(host) !== 0 || host.startsWith('[')) return null;
-  if (!hosts.includes(host)) return null;
+  if (!hosts.includes(host) && !SHOPEE_FILE.test(raw)) return null;
   if (host === 'res.cloudinary.com') {
     // Chỉ ảnh đã tải lên (`/<cloud>/image/upload/...`): loại `image/fetch`, `image/url`... vốn bắt Cloudinary đi lấy URL tuỳ ý rồi trả qua API của mình.
     if (!/^\/[A-Za-z0-9_-]+\/image\/upload\//.test(url.pathname)) return null;

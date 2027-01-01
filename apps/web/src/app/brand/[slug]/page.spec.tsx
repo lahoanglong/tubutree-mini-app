@@ -263,11 +263,24 @@ describe('trang thương hiệu /brand/[slug] — khung shop giống Mini App', 
     expect(Array.from(box.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual(['Shop', 'Sản phẩm (1)', 'Câu chuyện']);
   });
 
-  it('có tổng sản phẩm lớn hơn danh sách 30 món: tab và "Tất cả (n)" dùng tổng thật', async () => {
+  it('có tổng sản phẩm lớn hơn danh sách 30 món: tab dùng tổng thật, lối "Tất cả" không lặp số', async () => {
     mocks.brand = { ...BRAND, productCount: 45 };
     const box = await html();
     expect(tabBtn(box, 'Sản phẩm (45)')).toBeDefined();
-    expect(box.querySelector('[data-testid="brand-featured"]')!.textContent).toContain('Tất cả (45)');
+    expect(box.querySelector('[data-testid="brand-featured"]')!.textContent).toContain('Tất cả');
+    expect(box.querySelector('[data-testid="brand-featured"]')!.textContent).not.toContain('(45)');
+  });
+
+  it('nhãn có đoạn kể vùng: không in dòng "Nguyên liệu" lặp ý; đoạn kể riêng của nhãn thì giữ dòng đó', async () => {
+    mocks.brand = { ...BRAND, slug: 'fuwa3e', name: 'Fuwa3e', story: null, origin: null, storyImages: [] };
+    const plain = (await html()).querySelector('[data-testid="brand-origin"]')!.textContent;
+    expect(plain).toContain('vỏ dứa hữu cơ Thanh Hóa');
+    expect(plain).not.toContain('Nguyên liệu:');
+    mocks.brand = { ...BRAND, slug: 'fuwa3e', name: 'Fuwa3e', story: 'Câu chuyện nhà làm.', origin: null };
+    const c = await live();
+    click(tabBtn(c, 'Câu chuyện'));
+    await flush();
+    expect(c.querySelector('[data-testid="brand-origin"]')!.textContent).toContain('Nguyên liệu: Enzyme vỏ dứa & bồ hòn');
   });
 
   it('khung trang rộng như các trang khác (D7-28); ở điện thoại không đệm vì ảnh bìa tràn mép', async () => {

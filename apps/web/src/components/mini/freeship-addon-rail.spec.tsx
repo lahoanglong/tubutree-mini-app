@@ -126,7 +126,7 @@ describe('FreeshipAddonRail (web) `collapsible`: dải gập sau một dòng (w4
     const { container } = mount(<FreeshipAddonRail items={[item('a'), item('b')]} stage="freeship" collapsible onAdd={vi.fn()} />);
     const toggle = container.querySelector<HTMLButtonElement>('[data-testid="freeship-addons-toggle"]')!;
     expect(toggle.parentElement!.tagName).toBe('H3');
-    expect(toggle.textContent).toBe('Gợi ý thêm để được Miễn phí giao hàng');
+    expect(toggle.textContent).toBe('Xem món gợi ý');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     const list = container.querySelector<HTMLElement>(`#${CSS.escape(toggle.getAttribute('aria-controls')!)}`)!;
     expect(list.hidden).toBe(true);

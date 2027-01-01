@@ -30,7 +30,7 @@ export interface FreeshipAddonRailProps {
   busySlug?: string | readonly string[] | null;
   onAdd: (item: FreeshipAddonItem) => void;
   /**
-   * Giỏ (w47-01): dải gập sẵn sau một dòng "Gợi ý thêm để được Miễn phí giao hàng ▾" (mốc quà thì dòng là tiêu đề có số còn thiếu); chạm mới mở thẻ.
+   * Giỏ (w47-01): dải gập sẵn sau một dòng "Xem món gợi ý ▾" (mốc quà thì dòng là tiêu đề có số còn thiếu); chạm mới mở thẻ.
    * Không truyền thì dải mở sẵn có tiêu đề như cũ.
    */
   collapsible?: boolean;

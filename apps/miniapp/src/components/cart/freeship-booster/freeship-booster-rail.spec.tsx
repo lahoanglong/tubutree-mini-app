@@ -113,7 +113,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     mocks.getPublicConfig.mockResolvedValue(CFG(true));
     mount();
     expect(
-      await screen.findByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' }),
+      await screen.findByRole('heading', { name: 'Xem món gợi ý' }),
     ).toBeInTheDocument();
     expect(mocks.get).toHaveBeenCalledWith('/upsell/freeship', {
       query: { gap: 35_000, exclude: 'fuwa3e,xb' },
@@ -141,7 +141,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     mocks.getPublicConfig.mockResolvedValue(CFG(false));
     mount();
     expect(
-      await screen.findByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' }),
+      await screen.findByRole('heading', { name: 'Xem món gợi ý' }),
     ).toBeInTheDocument();
     expect(mocks.get).not.toHaveBeenCalled();
     expect(slugs()).toEqual(['a', 'b', 'c']);
@@ -151,7 +151,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     mocks.getPublicConfig.mockRejectedValue(new Error('mạng'));
     mount();
     expect(
-      await screen.findByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' }),
+      await screen.findByRole('heading', { name: 'Xem món gợi ý' }),
     ).toBeInTheDocument();
     expect(mocks.get).not.toHaveBeenCalled();
   });
@@ -182,7 +182,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     mocks.get.mockRejectedValue(new Error('404'));
     mount();
     expect(
-      await screen.findByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' }),
+      await screen.findByRole('heading', { name: 'Xem món gợi ý' }),
     ).toBeInTheDocument();
     expect(mocks.get).toHaveBeenCalled();
     expect(slugs()).toEqual(['a', 'b', 'c']);

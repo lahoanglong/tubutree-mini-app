@@ -18,7 +18,6 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { ShareSheet } from '../components/share-sheet';
 import { getDealerMe } from '../services/dealer-api';
 import { BadgePercent, Check, ChevronRight, Leaf, MapPin, Plus, Share2, Store } from 'lucide-react';
-import { seeAllLabel } from '@tubutree/app-core/commerce/see-all';
 import { brandStatsInput, followerStat, promotionVoucher, shopTabs, type ShopTabKey } from '@tubutree/app-core/commerce/shop-page';
 import { shopStats } from '@tubutree/app-core/commerce/shop-stats';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -180,13 +179,14 @@ export default function BrandViewPage() {
           </Button>
         )}
       </div>
-      {mapOrigin?.ingredient && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {mapOrigin.ingredient}</Text>}
+      {/* Đoạn kể vùng ở dưới đã nói nguyên liệu; chỉ khi đoạn đó nhường chỗ cho câu chuyện riêng của nhãn mới cần dòng này. */}
+      {mapOrigin?.ingredient && (b.story || !mapOrigin.story) && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {mapOrigin.ingredient}</Text>}
       {mapOrigin?.story && !b.story && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{mapOrigin.story}</Text>}
     </div>
   );
   const productCount = b.productCount ?? b.products.length;
-  // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; số trong nhãn là tổng của tab đó.
-  const featuredSeeAll = productCount > featured.length ? seeAllLabel(productCount) : null;
+  // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; nhãn không kèm số vì tab ngay trên đã ghi.
+  const featuredSeeAll = productCount > featured.length ? fillCopy('section.seeAllBare') : null;
   const stats = [...shopStats(brandStatsInput(b)), ...[followerStat(b.followerCount)].filter((x) => x !== null)];
   const tabs = shopTabs({ productCount, hasStory, hasCategories: false }).map((t) => ({
     key: t.key,

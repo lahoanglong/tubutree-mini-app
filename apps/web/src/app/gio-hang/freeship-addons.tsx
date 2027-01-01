@@ -33,7 +33,7 @@ function NoFreeshipAddonsView({ onShownChange }: FreeshipAddonsViewProps) {
   return null;
 }
 
-/** Dòng gập của dải (`FreeshipAddonRail` `collapsible`): mốc quà thì là tiêu đề có số còn thiếu, còn lại "Gợi ý thêm để được Miễn phí giao hàng". */
+/** Dòng gập của dải (`FreeshipAddonRail` `collapsible`): mốc quà thì là tiêu đề có số còn thiếu, còn lại "Xem món gợi ý" (thanh mốc ngay trên đã nói Miễn phí giao hàng). */
 export function freeshipAddonsToggleLabel(goal: Pick<AovUpsellGoal, 'stage' | 'headline'>): string {
   return goal.stage === 'gift' || goal.stage === 'zone'
     ? goal.headline

@@ -10,7 +10,7 @@ import { parseRichText, type RichBlock, type RichInline } from '../rich-text';
  *   (bộ chặn tuyên bố coi "xuất xứ" là điều cần giấy tờ).
  * - Cách dùng, Bảo quản: câu chủ hàng đã viết trong mô tả ("Hướng dẫn sử dụng: …", "Bảo quản nơi khô ráo…"). Mô tả không có thì không có dòng.
  *   Chữ dự phòng của catalog (`product-copy-fallback`) cố ý không viết cách dùng hay bảo quản, nên ở đây cũng không tự viết.
- * Không có nơi làm ra, cách dùng hay bảo quản thì `pdpOriginView` trả null; `pdpQuickSpecs` lấy đúng dấu hiệu đó để quyết định có ô Hạn dùng.
+ * Không có nơi làm ra, cách dùng hay bảo quản thì `pdpOriginView` trả null.
  */
 
 export * from './pdp-origin-copy';

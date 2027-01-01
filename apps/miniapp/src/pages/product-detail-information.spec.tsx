@@ -176,8 +176,8 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
       const cell = (key: string) => screen.getByTestId(`pdp-spec-${key}`);
       expect(screen.queryByTestId('pdp-spec-origin')).toBeNull();
       expect(cell('storage').textContent).toBe('Bảo quảnNơi khô ráo.');
-      expect(cell('lot').textContent).toBe('Hạn dùngIn trên bao bì');
-      expect(cell('delivery').textContent).toBe('Khung giaoGiao toàn quốc');
+      expect(screen.queryByTestId('pdp-spec-lot')).toBeNull();
+      expect(screen.queryByTestId('pdp-spec-delivery')).toBeNull();
       expect(screen.getByTestId('pdp-promise').textContent).toBe('Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng');
       const usage = screen.getByTestId('pdp-usage');
       expect(usage.closest('[hidden]')).toBeNull();

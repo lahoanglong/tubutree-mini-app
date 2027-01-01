@@ -595,7 +595,15 @@ describe('BrowseView — danh sách và trạng thái URL', () => {
     nav.search = 'brand=Tubu';
     const { container } = mount({ brands: BRANDS });
     await flush();
-    expect(container.querySelector('a[href="/brand/tubu-xanh"]')!.textContent).toContain('Vào trang');
+    expect(container.querySelector('a[href="/brand/tubu-xanh"]')!.textContent).toMatch(/Tubu.*\d+ sản phẩm.*Vào trang/);
+    expect(container.querySelector('[data-testid="result-count"]')!.closest('[data-quiet]')).not.toBeNull();
+    mounted!.unmount();
+    // Đang lọc thêm thì số là số kết quả, không phải số món của thương hiệu: giữ ở hàng tiêu đề, không đưa vào thẻ.
+    nav.search = 'brand=Tubu&inStock=1';
+    mount({ brands: BRANDS });
+    await flush();
+    expect(mounted!.container.querySelector('a[href="/brand/tubu-xanh"]')!.textContent).not.toContain('sản phẩm');
+    expect(mounted!.container.querySelector('[data-testid="result-count"]')!.closest('[data-quiet]')).toBeNull();
     mounted!.unmount();
     nav.search = 'brand=M%E1%BB%99c+An';
     mount({ brands: BRANDS });

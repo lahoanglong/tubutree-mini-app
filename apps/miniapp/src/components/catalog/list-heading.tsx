@@ -1,4 +1,5 @@
 import { vi } from '../../i18n/vi';
+import { SR_ONLY } from '../ui/sr-only';
 import { Heading, Text } from '../ui/text';
 
 export interface ListHeadingProps {
@@ -7,6 +8,8 @@ export interface ListHeadingProps {
   /** Thiếu số (lần tải đầu lỗi) thì không in "0 sản phẩm": khách sẽ hiểu nhầm cửa hàng hết hàng. */
   count: number | undefined;
   isLoading: boolean;
+  /** Thẻ thương hiệu ngay dưới đã nói tên và số món: hàng này chỉ còn cho trình đọc màn hình. */
+  quiet?: boolean;
 }
 
 /**
@@ -15,9 +18,12 @@ export interface ListHeadingProps {
  * `aria-live="polite"`: lúc đang tải chỉ có khoảng trắng không-ngắt (giữ chiều cao một dòng, không phát gì), khi có số mới trình đọc
  * màn hình đọc đúng một lần.
  */
-export function ListHeading({ title, count, isLoading }: ListHeadingProps) {
+export function ListHeading({ title, count, isLoading, quiet }: ListHeadingProps) {
   return (
-    <div style={{ padding: '4px 16px', minHeight: 28, boxSizing: 'border-box', display: 'flex', alignItems: 'baseline', gap: 8 }}>
+    <div
+      data-quiet={quiet || undefined}
+      style={quiet ? SR_ONLY : { padding: '4px 16px', minHeight: 28, boxSizing: 'border-box', display: 'flex', alignItems: 'baseline', gap: 8 }}
+    >
       {title && (
         <Heading variant="title-sm" as="h2" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {title}

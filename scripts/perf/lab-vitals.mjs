@@ -80,6 +80,26 @@ const OBSERVE = () => {
     if (e.name === 'first-contentful-paint') m.fcp = e.startTime;
   });
   on('longtask', (e) => m.longTasks.push([e.startTime, e.duration]));
+  // Nút "Thêm vào giỏ" bấm được ở lượt React commit đầu tiên có nó: `__reactProps` được gắn ngay lúc dựng, trước khi hydrate xong, nên không dùng
+  // một mình được. Bản production vẫn gọi hook của React DevTools sau mỗi commit. Trang không có nút thì để 0.
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    supportsFiber: true,
+    renderers: new Map(),
+    inject: () => 1,
+    checkDCE() {},
+    onScheduleFiberRoot() {},
+    onCommitFiberUnmount() {},
+    onPostCommitFiberRoot() {},
+    onCommitFiberRoot() {
+      if (m.bam) return;
+      for (const b of document.querySelectorAll('button')) {
+        if (b.textContent?.includes('Thêm vào giỏ') && b.getClientRects().length && Object.keys(b).some((k) => k.startsWith('__reactProps'))) {
+          m.bam = Math.round(performance.now());
+          return;
+        }
+      }
+    },
+  };
 };
 
 async function guard(context) {
@@ -124,7 +144,8 @@ function cors(req) {
 }
 
 async function measureOnce(browser, path) {
-  const context = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'vi-VN' });
+  // Chỉ máy chủ cục bộ dùng chứng chỉ tự ký (proxy HTTP/2 trước `next start`).
+  const context = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'vi-VN', ignoreHTTPSErrors: new URL(BASE).hostname === 'localhost' });
   await guard(context);
   await context.addInitScript(OBSERVE);
   if (signedIn) await signedIn.prepare(context, BASE);
@@ -137,11 +158,13 @@ async function measureOnce(browser, path) {
   const res = await page.goto(BASE + path, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForTimeout(SETTLE_MS);
   const m = await page.evaluate(() => window.__lab);
+  const res2 = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => [new URL(r.name).pathname, Math.round(r.startTime), Math.round(r.responseEnd), r.encodedBodySize]));
+  const js = res2.filter(([p]) => p.endsWith('.js')).map(([p, , , n]) => [p, n]);
   const api = signedIn?.timeline() ?? null;
   await context.close();
   const tbt = m.longTasks.filter(([start]) => start >= m.fcp).reduce((sum, [, d]) => sum + Math.max(0, d - 50), 0);
   const longMs = m.longTasks.reduce((sum, [, d]) => sum + d, 0);
-  return { status: res?.status() ?? 0, lcp: Math.round(m.lcp), lcpTag: m.lcpTag, lcpEl: m.lcpEl, clsSrc: m.clsSrc, cls: Math.round(m.cls * 1e4) / 1e4, tbt: Math.round(tbt), fcp: Math.round(m.fcp), longTasks: m.longTasks.length, longMs: Math.round(longMs), ...(api ? { api } : {}) };
+  return { status: res?.status() ?? 0, lcp: Math.round(m.lcp), lcpTag: m.lcpTag, lcpEl: m.lcpEl, clsSrc: m.clsSrc, cls: Math.round(m.cls * 1e4) / 1e4, tbt: Math.round(tbt), fcp: Math.round(m.fcp), longTasks: m.longTasks.length, longMs: Math.round(longMs), bam: m.bam ?? 0, jsKb: Math.round(js.reduce((a, [, n]) => a + n, 0) / 1024), scripts: js.map(([p]) => p), resources: res2,...(api ? { api } : {}) };
 }
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
@@ -217,6 +240,7 @@ try {
     console.log(`| ${p} | ${html[p].raw.bytes} | ${html[p].gzip.bytes} | ${fcp} | ${l.lcp} | ${l.cls} | ${l.tbt} | ${lt} | ${l.runs.map((r) => r.lcpTag).join(', ')} |`);
   }
   for (const p of pages) for (const r of lab[p].runs) console.log(`${p}: LCP ${r.lcp} ms, FCP ${r.fcp} ms, ${r.lcpTag} ${r.lcpEl}${r.clsSrc.length ? `\n  CLS ${r.cls}: ${r.clsSrc.join(' | ')}` : ''}${r.api ? `\n  API ${r.api}` : ''}`);
+  for (const p of pages) console.log(`${p}: trung vị bấm được ${median(lab[p].runs.map((r) => r.bam))} ms, JS tải ${median(lab[p].runs.map((r) => r.jsKb))} KB; từng lượt ${lab[p].runs.map((r) => `${r.lcp}/${r.bam}`).join(', ')} (LCP/bấm)`);
   if (signedIn) console.log(`đăng nhập giả: ${signedIn.report()}`);
   if (args.shots) await shots(browser, args.shots);
 } finally {

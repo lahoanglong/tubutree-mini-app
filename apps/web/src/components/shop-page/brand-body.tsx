@@ -4,7 +4,6 @@ import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronRight, Leaf, MapPin } from 'lucide-react';
-import { seeAllLabel } from '@tubutree/app-core/commerce/see-all';
 import { brandStatsInput, followerStat, promotionVoucher, shopTabs, type ShopTabKey } from '@tubutree/app-core/commerce/shop-page';
 import { shopStats } from '@tubutree/app-core/commerce/shop-stats';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -82,14 +81,15 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, origin
           </Link>
         )}
       </div>
-      {originIngredient && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {originIngredient}</Text>}
+      {/* Đoạn kể vùng ở dưới đã nói nguyên liệu; chỉ khi đoạn đó nhường chỗ cho câu chuyện riêng của nhãn mới cần dòng này. */}
+      {originIngredient && (b.story || !originStory) && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {originIngredient}</Text>}
       {originStory && !b.story && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{originStory}</Text>}
     </div>
   );
   const productCount = b.productCount ?? b.products.length;
   const featured = useMemo(() => b.products.slice(0, BRAND_FEATURED_MAX).map((p) => ({ ...p, brand: b.name, isFeatured: false })) as unknown as ProductCardData[], [b]);
-  // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; số trong nhãn là tổng của tab đó.
-  const featuredSeeAll = productCount > featured.length ? seeAllLabel(productCount) : null;
+  // Chỉ có nút khi tab Sản phẩm có nhiều hơn số đang hiện; nhãn không kèm số vì tab ngay trên đã ghi.
+  const featuredSeeAll = productCount > featured.length ? fillCopy('section.seeAllBare') : null;
   const tabs = shopTabs({ productCount, hasStory, hasCategories: false }).map((t) => ({
     key: t.key,
     label: t.count === undefined ? t.label : `${t.label} (${t.count})`,

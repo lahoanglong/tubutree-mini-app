@@ -479,13 +479,19 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     renderAt('/browse?brand=Tubu');
     expect(await screen.findByRole('heading', { level: 2, name: 'Tubu' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bỏ lọc Tubu' })).toBeNull();
-    expect(await screen.findByRole('button', { name: /Tubu.*Vào trang/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Tubu.*\d+ sản phẩm.*Vào trang/ })).toBeInTheDocument();
+    // Tên và số món chỉ hiện ở thẻ; hàng tiêu đề còn lại cho trình đọc màn hình.
+    expect(screen.getByTestId('result-count').closest('[data-quiet]')).not.toBeNull();
     expect(screen.queryByText(/nhãn hàng/i)).toBeNull();
   });
 
   it('?brand=Tubu kèm ?inStock=1: chỉ chip "Còn hàng" hiện; hai thương hiệu thì không có tiêu đề nên cả hai là chip', async () => {
+    mocks.fetchBrands.mockResolvedValue([{ brand: 'Tubu', count: 2, slug: 'tubu-xanh' }]);
     renderAt('/browse?brand=Tubu&inStock=1');
     expect(await screen.findByRole('button', { name: 'Bỏ lọc Còn hàng' })).toBeInTheDocument();
+    // Đang lọc thêm thì số là số kết quả, không phải số món của thương hiệu: giữ ở hàng tiêu đề, không đưa vào thẻ.
+    expect((await screen.findByRole('button', { name: /Tubu.*Vào trang/ })).textContent).not.toContain('sản phẩm');
+    expect(screen.getByTestId('result-count').closest('[data-quiet]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Bỏ lọc Tubu' })).toBeNull();
   });
 
