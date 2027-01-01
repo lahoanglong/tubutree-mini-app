@@ -95,7 +95,7 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
         aria-pressed={authed ? following : undefined}
         onPress={onFollow}
         // Đứng cạnh tên thương hiệu ở 360px: chữ 14px, đệm hẹp; hai trạng thái cùng bề rộng để bấm vào nút không nhảy hàng.
-        className="!min-w-28 !px-2 !text-sm md:!min-w-[7.5rem] md:!px-6 md:!text-base"
+        className="!min-w-28 !px-2 !text-sm md:!min-w-[7.5rem] md:!px-6 md:!text-[0.9375rem]"
       >
         {fillCopy(following ? 'shop.following' : 'shop.follow')}
       </Button>
