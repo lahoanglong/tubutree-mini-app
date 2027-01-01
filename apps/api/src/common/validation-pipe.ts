@@ -199,6 +199,7 @@ export const FIELD_LABELS: Record<string, string> = {
   sourceShopName: 'Tên gian hàng trên sàn',
   shop: 'Gian hàng',
   shopName: 'Tên gian hàng',
+  links: 'Danh sách link sàn',
   takenAt: 'Ngày lấy số liệu',
   imageNotes: 'Ghi chú loại ảnh',
   verdict: 'Kết luận lọc ảnh',

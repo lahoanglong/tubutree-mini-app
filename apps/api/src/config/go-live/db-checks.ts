@@ -274,6 +274,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20270101130000_variation_shop_sold',
   // Chỉ UPDATE chữ mục tóm tắt trang đổi trả; không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
   '20270101090000_doi_tra_tom_tat',
+  // Hai bảng mới rỗng product_marketplace_links, product_marketplace_clicks và hai dòng system_configs để trống; image cũ không đọc, không ghi.
+  '20270101200000_product_marketplace_links',
 ];
 
 /**

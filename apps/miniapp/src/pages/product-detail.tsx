@@ -1259,6 +1259,8 @@ export default function ProductDetailPage() {
       </div>,
     );
   }
+  // Chưa nhận đặt hàng thì không hứa miễn phí giao.
+  if (orderingPaused) freeshipLines.length = 0;
   // Chip Refill đang chọn: tồn của chai không nói về gói.
   const stockShown = Boolean(selected) && !refillActive && (lowStock || !inStock);
   const infoRows: {
