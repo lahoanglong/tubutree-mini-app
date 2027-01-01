@@ -9,13 +9,16 @@ function make(
     album?: () => Promise<unknown>;
     wasteSum?: number | null;
     monthCount?: number;
+    /** Tài khoản từng nhận link mời khi là khách vãng lai. */
+    invitedAsGuest?: boolean;
     event?: () => Promise<unknown>;
   } = {},
 ) {
   const cfg: Record<string, unknown> = { [REFERRAL_VIRAL_ENABLED_KEY]: true, ...opts.cfg };
   const prisma = {
+    $queryRaw: jest.fn(async () => [{ marked: opts.invitedAsGuest === true }]),
     user: {
-      findUniqueOrThrow: jest.fn(async () => ({ referralCode: 'TUBU123', role: 'CUSTOMER', isBlocked: false, metadata: null, phone: '0901111111', zaloId: 'zalo-u', ...opts.user })),
+      findUniqueOrThrow: jest.fn(async () => ({ referralCode: 'TUBU123', role: 'CUSTOMER', isBlocked: false, metadata: null, phone: '0901111111', phoneVerifiedAt: null, zaloId: 'zalo-u', ...opts.user })),
     },
     pointsTransaction: {
       findMany: jest.fn(async () =>
@@ -69,6 +72,11 @@ describe('GreenCardService.card', () => {
   ])('không hứa thưởng khi máy chủ sẽ không trả: %s', async (_name, user) => {
     const { svc } = make({ user });
     expect(await svc.card('u1')).toMatchObject({ earnsPoints: false });
+  });
+
+  it('từng mời khi là khách vãng lai: chưa xác minh SĐT thì không hứa, xác minh rồi thì hứa lại', async () => {
+    expect(await make({ invitedAsGuest: true }).svc.card('u1')).toMatchObject({ earnsPoints: false });
+    expect(await make({ invitedAsGuest: true, user: { phoneVerifiedAt: new Date() } }).svc.card('u1')).toMatchObject({ earnsPoints: true });
   });
 
   it('đã đủ trần tháng: thẻ không hứa thưởng nữa', async () => {

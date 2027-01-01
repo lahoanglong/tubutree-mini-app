@@ -100,9 +100,7 @@ export function ContentKitSheet({
         {q.isError && (
           <ErrorState
             message={getLoadErrorMessage(q.error)}
-            onRetry={() => {
-              if (!q.isFetching) void q.refetch();
-            }}
+            onRetry={() => (q.isFetching ? undefined : q.refetch())}
           />
         )}
 

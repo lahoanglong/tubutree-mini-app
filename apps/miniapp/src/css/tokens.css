@@ -384,6 +384,92 @@ html[data-sticky-bar] [data-bottom-nav] {
   }
 }
 
+/* Dung tích của món, chỉ hiện khi tên trên thẻ bị cắt (TileSize trong product-tile). Hàng cao một dòng, được xuống dòng và cắt: không đủ chỗ
+   cạnh giá gạch hay "Đã bán" thì dung tích rớt hẳn chứ không đè chữ. */
+[data-ds-part='price'][data-sized] {
+  position: relative;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.tubu-tile-size-row,
+.tubu-tile-meta[data-sized] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-inline-sm);
+  overflow: hidden;
+  pointer-events: none;
+}
+.tubu-tile-size-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+}
+.tubu-tile-meta[data-sized] {
+  position: relative;
+}
+/* Bản sao giá gạch để giữ chỗ: cùng cỡ chữ và số đều như PriceTag. */
+.tubu-tile-size-row::before {
+  content: attr(data-compare);
+  visibility: hidden;
+  font-size: var(--type-label-size);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Trình duyệt không hiểu cqw thì bản sao tên không có đúng bề rộng, dễ hiện sai: không hiện. */
+.tubu-tile-size {
+  display: none;
+}
+@supports (width: 1cqw) {
+  .tubu-tile-size {
+    display: block;
+    position: relative;
+    flex: none;
+    height: 16px;
+    margin-left: auto;
+  }
+}
+.tubu-tile-size::before,
+.tubu-tile-size-name::after {
+  font-size: var(--type-label-size);
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tubu-tile-size::before {
+  content: attr(data-size);
+  visibility: hidden;
+}
+.tubu-tile-size-name {
+  display: block;
+  position: absolute;
+  top: calc(-1 * var(--tile-size-cut));
+  right: 0;
+  width: 100cqw;
+  visibility: hidden;
+  white-space: normal;
+  font-variant-numeric: normal;
+}
+.tubu-tile-size-name[data-name]::before {
+  content: attr(data-name);
+}
+.tubu-tile-size-text::before {
+  content: attr(data-text);
+}
+.tubu-tile-size-name::after {
+  content: attr(data-size);
+  position: absolute;
+  top: var(--tile-size-cut);
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  visibility: visible;
+  color: var(--color-text-secondary);
+}
+
 /* ── Ô tìm kiếm (SearchField): ẩn nút "x" gốc của WebKit/Blink (trùng nút xoá của DS) + vòng focus
    của khung (WCAG 2.4.7; ô nhập tự bỏ outline nên khung phải báo thay). Border nằm trong style
    nội tuyến nên vòng focus dùng box-shadow. ── */
@@ -850,6 +936,40 @@ html[data-sticky-bar] [data-bottom-nav] {
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 32px;
+}
+
+/* Thanh mảnh ở đỉnh khi cú chạm còn chờ mạng (components/net-status.tsx). */
+@keyframes tubu-net-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.tubu-net-bar {
+  position: fixed;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: var(--z-toast);
+}
+.tubu-net-bar::before {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--color-action-primary-bg);
+  animation: tubu-net-bar 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tubu-net-bar::before {
+    width: 100%;
+    animation: none;
+  }
 }
 
 /* ── Thành phần nền thay zmp-ui (w19-02): hộp thông báo của bản build (build-snackbar-shim.ts), ô nhập (ui/input.tsx), ô chọn/chấm chọn/công tắc

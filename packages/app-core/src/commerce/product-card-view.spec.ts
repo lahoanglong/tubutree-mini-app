@@ -316,3 +316,13 @@ describe('thumbnail', () => {
     expect(view().thumbnail).toBeNull();
   });
 });
+
+describe('size', () => {
+  it('view mang dung tích trong tên cho mọi thẻ trừ dòng 56px', () => {
+    const p = product({ name: 'Nước rửa chén Fuwa3e 3,8L' });
+    expect(view({ product: p }).size).toBe('3,8L');
+    expect(view({ product: p, variant: 'flash' }).size).toBe('3,8L');
+    expect(view({ product: p, variant: 'line' }).size).toBeNull();
+    expect(view().size).toBeNull();
+  });
+});

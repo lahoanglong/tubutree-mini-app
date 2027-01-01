@@ -6,6 +6,8 @@ export const REFERRAL_VIRAL_ENABLED_KEY = 'growth.referral_viral_enabled';
 export const REFERRAL_FIRST_ORDER_POINTS_KEY = 'growth.referral_first_order_points';
 export const REFERRAL_FIRST_ORDER_MIN_KEY = 'growth.referral_first_order_min';
 export const REFERRAL_MONTHLY_CAP_KEY = 'growth.referral_monthly_cap';
+/** Khách đặt hàng không đăng nhập được mời bạn; cần REFERRAL_VIRAL_ENABLED_KEY bật. Luật ở guest-invite.ts. */
+export const GUEST_INVITE_ENABLED_KEY = 'referral.guest_invite_enabled';
 /**
  * Số lượt quay tặng cho MỖI bên cùng lúc thưởng đơn đầu (game_profiles.bonusSpins). Mặc định 0 = tắt: một lượt đáng `game.spin_buy_cost_points`
  * Điểm (gấp nhiều lần 100 điểm thưởng), không thu khi trả đơn, nên PO phải tự đặt số ở trang Tăng trưởng.

@@ -249,7 +249,7 @@ export default function SettingsPage() {
 
       {canLogout && (
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
-          <Button fullWidth variant="secondary" onPress={() => void handleLogout()}>
+          <Button fullWidth variant="secondary" onPress={() => handleLogout()}>
             Đăng xuất
           </Button>
           <LogoutAllSection />

@@ -100,12 +100,16 @@ export function PdpRestockButton({ productId, variationId }: { productId: string
       await loginWithNotice();
       if (useAuthStore.getState().status !== 'authenticated') return;
       // Đăng nhập xong mới biết khách đã đăng ký phân loại này từ trước chưa: đã đăng ký thì giữ nguyên, không huỷ ngược ý khách.
-      const fresh = await qc.fetchQuery({
-        queryKey: restockStatusKey(productId, true),
-        queryFn: () => fetchRestockStatus(coreHttp, productId, { anonymous: false }),
-      });
-      if (restockIntentAction({ variationId }, fresh, [{ id: variationId, stock: 0 }]) === 'subscribe') {
-        toggle.mutate({ variationId, subscribed: false });
+      try {
+        const fresh = await qc.fetchQuery({
+          queryKey: restockStatusKey(productId, true),
+          queryFn: () => fetchRestockStatus(coreHttp, productId, { anonymous: false }),
+        });
+        if (restockIntentAction({ variationId }, fresh, [{ id: variationId, stock: 0 }]) === 'subscribe') {
+          toggle.mutate({ variationId, subscribed: false });
+        }
+      } catch (e) {
+        notify({ text: getErrorMessage(e), type: 'error' });
       }
       return;
     }

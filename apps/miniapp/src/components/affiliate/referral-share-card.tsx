@@ -58,8 +58,8 @@ export function ReferralShareCard({
     });
   };
   const copy = () => {
-    if (!url) return;
-    void lock.run('copy', async () => {
+    if (!url) return undefined;
+    return lock.run('copy', async () => {
       haptic('light');
       const ok = await copyText(url);
       openSnackbar(ok ? { text: CTV_SHARE_CARD_COPY.copied, type: 'success' } : { text: CTV_SHARE_CARD_COPY.copyFail, type: 'error' });

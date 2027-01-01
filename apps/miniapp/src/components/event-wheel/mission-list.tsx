@@ -83,7 +83,7 @@ export function StoreReviewCard({ onCopy }: { onCopy: () => unknown }) {
         <Text as="p" variant="body-sm" tone="secondary" style={{ marginTop: '.25rem' }}>
           {wheelTaskCopy.mapsNote}
         </Text>
-        <Button variant="secondary" style={{ marginTop: '.75rem' }} onPress={() => void onCopy()}>
+        <Button variant="secondary" style={{ marginTop: '.75rem' }} onPress={() => onCopy()}>
           {wheelTaskCopy.mapsStoreCopy}
         </Button>
       </div>

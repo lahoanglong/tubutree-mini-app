@@ -178,6 +178,9 @@ test.describe('Mini App 375px: dải Mua lại món quen, thao tác', () => {
 
   test('chạm thân thẻ mở chi tiết món đúng phân loại đã mua', async ({ page, api }) => {
     mockHome(api);
+    // Trang món gọi hai API này ngay khi mở; không mock thì xanh đỏ tuỳ test kết thúc trước hay sau lời gọi.
+    api.get('/products/san-pham-q4', reply(404, {}));
+    api.get('/products/san-pham-q4/reviews', reply(404, {}));
     await openHome(page);
     await cards(page).nth(2).locator('button.tubu-quick-open').click();
     await expect(page).toHaveURL(/\/product\/san-pham-q4$/, { timeout: 10_000 });

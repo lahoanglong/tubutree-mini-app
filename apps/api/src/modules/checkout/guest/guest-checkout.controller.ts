@@ -133,6 +133,16 @@ export class GuestCheckoutController {
     return this.guest.reorderLines(codeOf(code), key, device);
   }
 
+  /** Link mời bạn của khách vãng lai đang giữ đơn (cờ referral.guest_invite_enabled, tắt thì 404). */
+  @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 10, getTracker: anonymousIpTracker } })
+  @Header('Cache-Control', 'no-store')
+  @Post('orders/:code/invite')
+  @HttpCode(HttpStatus.OK)
+  invite(@Param('code') code: string, @Headers('x-order-key') key: string | undefined) {
+    return this.guest.invite(codeOf(code), key);
+  }
+
   /** Khách mất đường dẫn theo dõi (đổi máy, xoá dữ liệu trình duyệt): tra bằng mã đơn + SĐT đặt hàng, sai thì cùng một 404. */
   @Public()
   @LookupThrottle(lookupThrottleId, GUEST_LOOKUP_CODE_LIMIT, GUEST_LOOKUP_IP_LIMIT, LOOKUP_PHONE, LOOKUP_SCOPE)

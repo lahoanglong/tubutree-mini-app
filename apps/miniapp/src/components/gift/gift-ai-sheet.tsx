@@ -99,7 +99,7 @@ export function GiftAiSheet({ open, onClose }: GiftAiSheetProps) {
           </div>
         ) : q.isError && !q.data ? (
           <div style={{ marginTop: 'var(--space-stack-md)' }}>
-            <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => void q.refetch()} />
+            <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />
           </div>
         ) : views.length === 0 ? (
           <div style={{ marginTop: 'var(--space-stack-md)' }}>

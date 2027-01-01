@@ -172,7 +172,7 @@ export default function HomePage() {
   const blocks = useMemo<Record<HomeRenderBlock, ReactNode>>(() => ({
     settling: <HomeSettlingSkeleton categoryCells={categorySkeletonCells(categories.placeholderCount)} />,
     search: <HomeHeader unreadCount={unreadCount} />,
-    context: <HomeContextStrip variant={contextVariant} restoring={restoring} sessionFailed={sessionFailed} todo={todoData} onRetrySession={() => void restore()} />,
+    context: <HomeContextStrip variant={contextVariant} restoring={restoring} sessionFailed={sessionFailed} todo={todoData} onRetrySession={() => restore()} />,
     // Ô khuyến mãi: banner và combo tự ẩn khi không có dữ liệu, Giờ vàng chỉ vẽ khi `promo` chọn nó; không được chọn gì thì vỏ khối không có mặt.
     promo: sale1212On ? (
       shelves.promo === null ? (
