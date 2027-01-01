@@ -278,7 +278,7 @@ async function main() {
     if (existsSync(join(dir, '.khong-nhap'))) fail('Thư mục này chỉ để chấm (có tệp .khong-nhap), không xuất lô nhập.');
     // Ảnh chưa chấm sẽ bị bỏ, và nhập lại đánh giá đã có thì ảnh cũ mất theo.
     const missing = unscreened(data.rows, decisions);
-    if (missing > 0) fail(`Còn ${missing} dòng chữ hoặc ảnh chưa chấm được. Chạy "loc" (thêm --thu-lai cho dòng LOI); ảnh hỏng hẳn thì sửa ket_luan trong bang.csv thành UNSUITABLE.`);
+    if (missing > 0) fail(`Còn ${missing} dòng chữ hoặc ảnh chưa chấm được, hoặc đánh giá chưa hiện trong bảng. Chạy "loc" (thêm --thu-lai cho dòng LOI); ảnh hỏng hẳn thì sửa ket_luan trong bang.csv thành UNSUITABLE.`);
     const { items, dropped } = applyDecisions(data.rows, decisions);
     chunkForImport(items).forEach((batch, i) =>
       writeFileSync(join(out, `lo-${String(i + 1).padStart(3, '0')}.json`), JSON.stringify({ items: batch.map(({ productName: _, listing: _listing, ...rest }) => ({ ...rest, confirmProductMatch: true })) }, null, 1)),

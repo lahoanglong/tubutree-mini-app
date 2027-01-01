@@ -164,4 +164,32 @@ describe('đánh giá không có chữ hiện trong bảng', () => {
     expect(applyDecisions([star], [drop])).toMatchObject({ items: [], dropped: [star] });
     expect(unscreened([{ ...star, comment: 'thơm' }], [drop])).toBe(1);
   });
+
+  it('chưa hiện trong bảng thì chưa được xuất', () => {
+    expect(unscreened([star], [])).toBe(1);
+    expect(unscreened([star], starOnlyDecisions([star], []))).toBe(0);
+  });
+});
+
+describe('matchListing: chỗ Opus tìm ra', () => {
+  const generic = { slug: 'g', name: 'Nước rửa chén Fuwa3e 500ml' };
+
+  it('phân loại chỉ lặp tên món thì tên tin vẫn bị kiểm mùi lạ', () => {
+    for (const variant of ['Nước rửa chén,500ml', 'Fuwa3e 500ml'])
+      for (const title of ['Nước rửa chén Fuwa3e Hoa Hồng', 'Nước rửa chén Fuwa3e hương Gừng']) expect(matchListing(title, variant, [generic])).toMatchObject({ ok: false });
+    expect(matchListing('Nước rửa chén Fuwa3e', 'Nước rửa chén,500ml', [generic])).toEqual({ ok: true, slug: 'g' });
+  });
+
+  it('cỡ có dấu phẩy không thành chữ lạ', () => {
+    const big = { slug: 'b', name: 'Nước rửa chén Fuwa3e 3,8L' };
+    for (const variant of ['', 'Can 3.8L']) expect(matchListing('Nước rửa chén Fuwa3e 3,8L', variant, [big])).toEqual({ ok: true, slug: 'b' });
+  });
+
+  it('"cam kết hợp chuẩn" là lời hứa; "kết-hợp" vẫn là hương cam', () => {
+    const cam = { slug: 'c', name: 'Nước giặt Cam Fuwa3e 500ml' };
+    const sa = { slug: 's', name: 'Nước lau sàn Sả chanh Fuwa3e 1L' };
+    expect(matchListing('Nước giặt Fuwa3e, cam kết hợp chuẩn', '500ml', [cam])).toMatchObject({ ok: false });
+    expect(matchListing('Nước lau sàn Sả chanh Fuwa3e cam kết hợp quy', '1L', [sa])).toEqual({ ok: true, slug: 's' });
+    expect(matchListing('Nước lau sàn Fuwa3e hương Cam kết-hợp Sả Chanh', '1L', [sa])).toMatchObject({ ok: false });
+  });
 });
