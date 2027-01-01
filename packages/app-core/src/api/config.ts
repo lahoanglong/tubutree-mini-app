@@ -159,6 +159,8 @@ export interface PublicConfig {
   wasteSimplePickEnabled?: boolean;
   /** Cờ `growth.referral_viral_enabled`: thẻ thành tích Sổ tay Xanh (`GET /me/green-card`) và thưởng đơn đầu cho cả hai phía. API cũ chưa trả. */
   referralViralEnabled?: boolean;
+  /** Cờ `referral.guest_invite_enabled` (cùng cờ trên): khách đặt hàng không đăng nhập mời được bạn, nên web đưa đơn vãng lai về tài khoản ngay ở trang Tài khoản. Chỉ có khoá khi cả hai bật. */
+  guestInviteEnabled?: true;
   /** Cờ `app.mobile_miniapp_redirect_enabled`: web điện thoại tự mở Zalo Mini App 1 lần mỗi 24 giờ. API cũ chưa trả → không tự mở. */
   mobileMiniappRedirectEnabled?: boolean;
   /** Cờ `auth.zalo_link_public`: "Xác minh bằng Zalo" mở cho mọi khách (Zalo đã duyệt đăng nhập web). Thiếu khi API cũ → tắt. */

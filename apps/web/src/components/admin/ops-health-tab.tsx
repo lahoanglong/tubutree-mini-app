@@ -389,6 +389,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'VouchersService.winbackVouchers': 'Tặng mã cho khách hơn 60 ngày chưa đặt đơn',
   'VouchersService.milestoneVouchers': 'Tặng mã tri ân khi chi tiêu trong tháng đạt mốc',
   'VouchersService.secondOrderVouchers': 'Tặng mã khuyến khích đơn thứ hai',
+  'referral.hold-release': 'Cộng thưởng mời bạn đang chờ người mời xác nhận số điện thoại',
   'wallet.referral-notice-reconcile': 'Gửi bù tin báo thưởng giới thiệu bị sót',
   'waste.expiry': 'Đóng yêu cầu đổi rác quá hạn giữ chỗ hoặc lỡ hẹn thu gom',
   'waste.fee-unpaid': 'Đóng phiếu lấy rác tận nhà quá hạn chuyển khoản phí',

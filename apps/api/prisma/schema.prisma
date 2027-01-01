@@ -4055,6 +4055,25 @@ model RestockAlertRound {
   @@map("restock_alert_rounds")
 }
 
+/// Phiên khách vãng lai đã được cấp link mời bạn (cờ referral.guest_invite_enabled). Dòng ở lại với id phiên khách khi gộp vào tài khoản; tài khoản
+/// nhận phiên đó chỉ được thưởng giới thiệu khi đã xác minh SĐT (referral/guest-invite.ts). Không xoá dòng: mất dấu là mất điều kiện này.
+model GuestReferralInvite {
+  userId    String   @id
+  createdAt DateTime @default(now())
+
+  @@map("guest_referral_invites")
+}
+
+/// Đơn đã giao của bạn được mời mà người mời (từng mời khi là khách vãng lai) chưa xác minh SĐT: chờ ReferralHoldReleaseCron xét thưởng.
+model ReferralRewardHold {
+  orderId   String    @id
+  createdAt DateTime  @default(now())
+  /// Lần xét lỗi gần nhất: dòng lỗi xếp sau dòng chưa thử.
+  triedAt   DateTime?
+
+  @@map("referral_reward_holds")
+}
+
 /// Khách chưa đăng nhập để lại số điện thoại ở món hết hàng (cờ catalog.restock_guest_enabled). Không gắn IP, thiết bị hay tên. Dòng bị xoá khi
 /// chuyển thành `restock_alerts` của tài khoản đã xác minh đúng số, khi xoá tài khoản mang số đó, hoặc sau 90 ngày (RestockGuestCron).
 model RestockGuestAlert {

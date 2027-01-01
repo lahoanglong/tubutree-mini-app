@@ -30,7 +30,7 @@ import { orderingPaused } from '../checkout/ordering-pause';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
 import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
-import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
+import { GUEST_INVITE_ENABLED_KEY, REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { ARTICLE_PLACES_ENABLED_KEY } from '../places/places.constants';
@@ -240,6 +240,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     cartShare,
     tetLanding,
     tetGiftSets,
+    guestInvite,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -356,6 +357,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(CART_SHARE_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(TET_LANDING_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(TET_GIFT_SETS_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(GUEST_INVITE_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
@@ -553,6 +555,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
     ...(cartShare === true ? { cartShareEnabled: true as const } : {}),
     ...(tetLanding === true || tetGiftSets === true ? { tetPageEnabled: true as const } : {}),
+    ...(guestInvite === true && referralViral === true ? { guestInviteEnabled: true as const } : {}),
   };
 }
 

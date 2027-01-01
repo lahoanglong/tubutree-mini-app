@@ -1,6 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { RaceDb } from '../../../test/fakes/race-db.fake';
-import { addReferralRewardedOrdersHandler, addUserLockHandlers, delay, range, raceWithSkew, withCreateManyAndReturn } from '../../../test/fakes/w96a-helpers';
+import { addGuestInviteMarkHandler, addReferralRewardedOrdersHandler, addUserLockHandlers, delay, range, raceWithSkew, withCreateManyAndReturn } from '../../../test/fakes/w96a-helpers';
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { countReferralSuccesses, revokeReferralRewardForOrder, revokeReferralRewardForReferee, revokeReferralRewardPartially } from './referral-reward';
 import { RewardPointsService } from './reward-points.service';
@@ -74,6 +74,7 @@ function setup(opts: Options = {}) {
   db.seed('pointsTransaction', opts.ledger ?? []);
   addUserLockHandlers(db, { locks: opts.locks });
   addReferralRewardedOrdersHandler(db);
+  addGuestInviteMarkHandler(db);
 
   const client = withCreateManyAndReturn(db.client);
   const settings: Record<string, unknown> = {

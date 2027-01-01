@@ -664,6 +664,16 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang đích /moi/<mã> trả "Không tìm thấy", khối mời về lại link cũ. Link trang đích đã gửi đi sẽ không mở được tới khi bật lại.',
   },
   {
+    key: 'referral.guest_invite_enabled',
+    group: 'events',
+    label: 'Mời bạn cho khách đặt hàng không đăng nhập',
+    description:
+      'Website: khách không đăng nhập thấy một thẻ mời gửi link cho bạn ở màn đặt hàng xong và ở trang theo dõi khi đơn đã giao. Mức thưởng và luật chống tự mời giữ như thưởng đơn đầu và đơn thứ hai. Người mời chỉ được cộng khi đơn của bạn giao xong và họ đã đăng nhập, xác nhận số điện thoại. Cần bật cùng "Mời bạn: thưởng đơn đầu cả hai bên + thẻ thành tích".',
+    fallback: false,
+    onWarning: 'Khách không đăng nhập bắt đầu thấy thẻ mời. Trên web, khách chỉ xác nhận được số khi mục xác nhận số điện thoại đang bật; nếu chưa bật thì họ phải làm trong Mini App.',
+    offWarning: 'Thẻ mời ẩn. Link đã gửi vẫn chạy, thưởng đang chờ vẫn được cộng khi người mời xác nhận số điện thoại.',
+  },
+  {
     key: 'referral.order2_guard_enabled',
     group: 'events',
     label: 'Mời bạn: chống tự mời ở thưởng đơn thứ hai',

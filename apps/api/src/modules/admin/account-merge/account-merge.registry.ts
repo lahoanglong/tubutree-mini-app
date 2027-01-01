@@ -138,6 +138,7 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('account_deletion_requests', 'Yêu cầu xoá tài khoản'),
   kept('xu_points_conversions', 'Lần quy xu sang điểm'),
   kept('referral_touches', 'Lượt chạm mã giới thiệu'),
+  kept('guest_referral_invites', 'Dấu khách vãng lai đã mời bạn'),
   kept('support_conversations', 'Hội thoại CSKH'),
   kept('community_profiles', 'Hồ sơ cộng đồng'),
   kept('community_contributions', 'Đóng góp cộng đồng'),

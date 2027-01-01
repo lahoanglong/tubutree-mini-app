@@ -10,6 +10,7 @@ import { sendReferralNotices, type ReferralNotice } from './referral-notify';
 import { recordFirstOrderBlocked } from '../referral/first-order-guard-stats';
 import { vnMonthStart, type FirstOrderBlockReason } from '../referral/first-order-guard';
 import { grantFirstOrderReferralReward, type FirstOrderOutcome } from '../referral/first-order-reward';
+import { invitedAsGuest } from '../referral/guest-invite';
 import { readOrder2GuardRules } from '../referral/order2-config';
 import { order2BlockedCount, recordOrder2Blocked, wasOrder2Blocked } from '../referral/order2-guard-stats';
 import { PAIR_GUARD_ORDER_SELECT, referralPairBlockReason, type PairGuardOrder, type PairGuardParty } from '../referral/referral-pair-guard';
@@ -254,7 +255,10 @@ export class RewardPointsService {
       readOrder2GuardRules(this.config),
     ]);
     if (!(reward > 0)) return false;
-    const referrerParty: PairGuardParty = { id: referrerId, phone: referrer.phone, zaloId: referrer.zaloId };
+    // Link mời của khách vãng lai dễ dùng để tự mời bằng số khác: cặp đó luôn qua luật chống tự mời, kể cả khi cờ order2_guard tắt.
+    const guestInviter = await invitedAsGuest(this.prisma, referrerId);
+    const enforceGuard = guard.enabled || guestInviter;
+    const referrerParty: PairGuardParty = { id: referrerId, phone: referrer.phone, zaloId: referrer.zaloId, guestInviter };
     const refereeParty: PairGuardParty = { id: refereeId, phone: referee?.phone ?? null, zaloId: referee?.zaloId ?? null };
     const now = new Date();
 
@@ -277,7 +281,7 @@ export class RewardPointsService {
       // ⇒ đó là cùng một người được mời đã được thưởng; khác người mời thì chỉ bỏ các đơn đó ra.
       const rewardedOrders = await findReferralRewardedOrders(tx, refereeId);
       if (rewardedOrders.some((r) => r.referrerId === referrerId)) return 'ALREADY';
-      if (guard.enabled && (await wasOrder2Blocked(tx, refereeId, referrerId))) return false;
+      if (enforceGuard && (await wasOrder2Blocked(tx, refereeId, referrerId))) return false;
       // Hai đơn đầu tiên (createdAt, id) không bị loại; đọc theo trang (keyset) và dừng khi đủ hai, để chi phí trong lúc
       // giữ khoá người được mời không tăng theo số đơn của họ.
       const picked: (PairGuardOrder & { id: string })[] = [];
@@ -309,7 +313,7 @@ export class RewardPointsService {
       if (!first || !second) return false;
       if (second.createdAt.getTime() - first.createdAt.getTime() > windowDays * 864e5) return false;
       pairOrders = [first, second];
-      if (guard.enabled) {
+      if (enforceGuard) {
         blockReason = await referralPairBlockReason(tx, referrerParty, refereeParty, pairOrders);
         if (blockReason) {
           // Cùng tx với lần xét: dòng này là dấu giữ để cặp không được xét lại (wasOrder2Blocked), không chỉ là số đếm.
@@ -339,7 +343,7 @@ export class RewardPointsService {
     if (granted === true) await this.notifyReferrer(notices);
     if (granted === 'CAPPED') this.logger.log('Thưởng đơn thứ hai: một người mời đã đủ trần tháng, chưa cấp cho bạn này.');
     if (blockReason) await this.logOrder2Blocked(blockReason, true, now);
-    if (granted === true && !guard.enabled) await this.countOrder2WouldBlock(referrerParty, refereeParty, pairOrders, now);
+    if (granted === true && !enforceGuard) await this.countOrder2WouldBlock(referrerParty, refereeParty, pairOrders, now);
     if (granted === 'MERGED') return this.grantForMergedReferee(refereeId, retried);
     if (granted === 'STALE') return retried ? false : this.grantReferralOrderReward(refereeId, true);
     // Đã thưởng từ trước vẫn xét mốc: lần cấp trước có thể đã commit thưởng mà lỗi ở bước mốc (chạy riêng tx), và lần gọi lại
@@ -380,6 +384,7 @@ export class RewardPointsService {
         config: this.config,
         grant: (userId, points, reason, refType, refId, tx, expiresAt) => this.grant(userId, points, reason, refType, refId, tx, expiresAt),
         expiresAt: () => this.expiresAt(),
+        invitedAsGuest: (userId) => invitedAsGuest(this.prisma, userId),
       },
       orderId,
     );

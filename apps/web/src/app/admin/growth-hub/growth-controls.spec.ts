@@ -124,6 +124,12 @@ describe('chung tab với danh sách cờ (lib/admin-feature-flags.ts)', () => {
     expect(SWITCH_GROUPS.length + POINT_GROUPS.length).toBe(GROWTH_GROUPS.length);
   });
 
+  it('mời bạn cho khách không đăng nhập: chỉ ở danh sách cờ, mặc định TẮT, mô tả nói rõ cần cờ thưởng đơn đầu', () => {
+    const f = flag('referral.guest_invite_enabled')!;
+    expect(f.fallback).toBe(false);
+    expect(f.description).toContain(flag('growth.referral_viral_enabled')?.label ?? 'thưởng đơn đầu');
+  });
+
   it('eco.product_badges_enabled mặc định TẮT; cảnh báo bật nói rõ chỉ bật khi khối lượng bao bì đã được cân trên hàng thật', () => {
     const f = flag('eco.product_badges_enabled')!;
     expect(f.fallback).toBe(false);

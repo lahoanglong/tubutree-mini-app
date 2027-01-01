@@ -63,7 +63,7 @@ import { clearGuestDraft, isRecipientEmpty, readGuestDraft, reorderRecipient, sa
 import { waitMinFill } from '@/lib/guest-checkout/min-fill';
 import { isQuoteThrottled, QUOTE_VALID_MS, quoteRetry } from '@/lib/guest-checkout/quote-retry';
 import { forgetRecipient, onRecipientForgotten, readSavedRecipient, rememberRecipient } from '@/lib/guest-checkout/saved-recipient';
-import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
+import { guestBankHref, guestTrackHref, markJustPlaced, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -420,7 +420,9 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       }
       if (typeof quote?.total === 'number') trackMeta('Purchase', metaLines, quote.total);
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
-      rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
+      const codes = res.codes.length > 0 ? res.codes : [res.code];
+      rememberGuestOrder(codes, key);
+      markJustPlaced(codes);
       placed.current = true;
       trackScanOrder();
       clearContentTouch();

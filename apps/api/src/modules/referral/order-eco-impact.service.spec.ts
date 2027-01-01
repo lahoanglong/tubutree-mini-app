@@ -6,7 +6,7 @@ import { OrderEcoImpactService } from './order-eco-impact.service';
 const DELIVERED = { id: 'o1', code: 'TUBU1', status: 'DELIVERED', paymentStatus: 'UNPAID', type: 'RETAIL', placedForCustomer: false, pointsEarned: 120 };
 const CUSTOMER = { referralCode: 'REF123', role: 'CUSTOMER', isBlocked: false, metadata: null, phone: '0900000001', zaloId: 'zalo_1' };
 
-function setup(opts: { viral?: boolean; order?: Record<string, unknown> | null; user?: Record<string, unknown>; monthCount?: number; badges?: boolean } = {}) {
+function setup(opts: { viral?: boolean; order?: Record<string, unknown> | null; user?: Record<string, unknown>; monthCount?: number; badges?: boolean; invitedAsGuest?: boolean } = {}) {
   const values: Record<string, unknown> = {
     'growth.referral_viral_enabled': opts.viral ?? true,
     'growth.referral_first_order_points': 100,
@@ -19,6 +19,7 @@ function setup(opts: { viral?: boolean; order?: Record<string, unknown> | null; 
   const config = { get: jest.fn(async (k: string, fb?: unknown) => (k in values ? values[k] : fb)) } as unknown as SystemConfigService;
   const orderFind = jest.fn().mockResolvedValue(opts.order === undefined ? DELIVERED : opts.order);
   const prisma = {
+    $queryRaw: jest.fn(async () => [{ marked: opts.invitedAsGuest === true }]),
     order: { findFirst: orderFind },
     user: { findUnique: jest.fn().mockResolvedValue({ ...CUSTOMER, ...opts.user }) },
     orderItem: {
@@ -59,6 +60,13 @@ function setup(opts: { viral?: boolean; order?: Record<string, unknown> | null; 
 }
 
 describe('OrderEcoImpactService.forOrder', () => {
+  it('từng mời khi là khách vãng lai: chưa xác minh SĐT thì thẻ không hứa thưởng, xác minh rồi thì hứa lại', async () => {
+    const held = setup({ user: { phoneVerifiedAt: null }, invitedAsGuest: true });
+    expect((await held.svc.forOrder('u1', 'TUBU1')).inviteReward).toBeNull();
+    const verified = setup({ user: { phoneVerifiedAt: new Date() }, invitedAsGuest: true });
+    expect((await verified.svc.forOrder('u1', 'TUBU1')).inviteReward).toEqual({ points: 100, minOrderAmount: 199_000 });
+  });
+
   it('đơn đã giao có 2 gói Refill 10L (chai ghép 3,8L): 5 chai bớt, điểm trừ phần thu lại, link mời kèm thưởng đơn đầu', async () => {
     const { svc, orderFind } = setup();
     const r = await svc.forOrder('u1', 'TUBU1');
