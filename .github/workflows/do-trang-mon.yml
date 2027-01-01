@@ -9,12 +9,22 @@ permissions:
 
 jobs:
   do:
+    name: do (${{ matrix.ban }})
+    strategy:
+      fail-fast: false
+      matrix:
+        ban: [truoc, sau]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bản trước khi sửa
+        if: matrix.ban == 'truoc'
+        run: git checkout 67006f020f556a40010477b214594f7e464dc10a -- apps/web/src
       - uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
@@ -48,13 +58,16 @@ jobs:
           grep -c productionBrowserSourceMaps apps/web/next.config.mjs
           mkdir -p apps/web/public
           (cd apps/api && node -e "const s=require('sharp');s({create:{width:1000,height:1000,channels:3,background:'#888',noise:{type:'gaussian',mean:128,sigma:18}}}).jpeg({quality:60}).toFile('../web/public/do.jpg')")
-          (cd apps/api && pnpm exec tsx -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.product.updateMany({data:{images:['http://localhost:3112/do.jpg'],thumbnail:'http://localhost:3112/do.jpg'}}).then(()=>p.\$disconnect())")
+          (cd apps/api && pnpm exec tsx -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.product.updateMany({data:{images:['https://localhost:3443/do.jpg'],thumbnail:'https://localhost:3443/do.jpg'}}).then(()=>p.\$disconnect())")
           (pnpm --filter @tubutree/api dev > api.log 2>&1 &)
           timeout 180 sh -c 'until curl -sf http://localhost:3111/api/health >/dev/null; do sleep 2; done'
           NODE_ENV=production pnpm --filter @tubutree/web exec next build
           (NODE_ENV=production pnpm --filter @tubutree/web exec next start -p 3112 > web.log 2>&1 &)
           timeout 120 sh -c 'until curl -sf http://localhost:3112/san-pham >/dev/null; do sleep 2; done'
-          node scripts/perf/lab-vitals.mjs --base http://localhost:3112 --api http://localhost:3111 --net slow4g --runs 5 --pages "$(curl -s 'http://localhost:3111/api/products?limit=1' | node -pe '"/san-pham/"+JSON.parse(require("fs").readFileSync(0)).data[0].slug')" --out "$PWD/do-trang-mon/lab.json"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout /tmp/k.pem -out /tmp/c.pem 2>/dev/null
+          (node do-trang-mon/h2.cjs > h2.log 2>&1 &)
+          timeout 60 sh -c 'until curl -skf https://localhost:3443/san-pham >/dev/null; do sleep 2; done'
+          NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/lab-vitals.mjs --base https://localhost:3443 --api http://localhost:3111 --net slow4g --runs 5 --pages "$(curl -s 'http://localhost:3111/api/products?limit=1' | node -pe '"/san-pham/"+JSON.parse(require("fs").readFileSync(0)).data[0].slug')" --out "$PWD/do-trang-mon/lab.json"
       - name: Ngân sách web
         run: node scripts/ci/web-budget.cjs apps/web/.next
       - name: Chia theo thư viện và khối
