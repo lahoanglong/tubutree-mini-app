@@ -11,6 +11,7 @@ export { DEFAULT_REVIEW_SORT, REVIEW_SORT_KEYS, reviewFilterQuery, type ReviewFi
 
 /** Lựa chọn ở ô "Sắp xếp" dưới hàng chip lọc, theo thứ tự hiện; hai app chỉ vẽ. */
 export const REVIEW_SORT_OPTIONS: readonly { key: ReviewSortKey; label: string }[] = [
+  { key: 'top', label: fillCopy('review.sort.top') },
   { key: 'newest', label: fillCopy('review.sort.newest') },
   { key: 'rating_desc', label: fillCopy('review.sort.ratingDesc') },
   { key: 'rating_asc', label: fillCopy('review.sort.ratingAsc') },
@@ -21,12 +22,12 @@ export const REVIEW_SORT_HELPFUL_OPTION: { key: ReviewSortKey; label: string } =
 
 /** Các mục ô "Sắp xếp" theo trạng thái cờ Hữu ích của máy chủ. */
 export const reviewSortOptions = (helpfulEnabled: boolean | undefined): readonly { key: ReviewSortKey; label: string }[] =>
-  helpfulEnabled ? [REVIEW_SORT_OPTIONS[0]!, REVIEW_SORT_HELPFUL_OPTION, ...REVIEW_SORT_OPTIONS.slice(1)] : REVIEW_SORT_OPTIONS;
+  helpfulEnabled ? [...REVIEW_SORT_OPTIONS.slice(0, 2), REVIEW_SORT_HELPFUL_OPTION, ...REVIEW_SORT_OPTIONS.slice(2)] : REVIEW_SORT_OPTIONS;
 
 /** Giá trị lạ (từ bản lưu cũ, từ URL) về mặc định. */
-export const asReviewSort = (v: unknown): ReviewSortKey => (v === 'rating_desc' || v === 'rating_asc' || v === 'helpful' ? v : DEFAULT_REVIEW_SORT);
+export const asReviewSort = (v: unknown): ReviewSortKey => (v === 'newest' || v === 'rating_desc' || v === 'rating_asc' || v === 'helpful' ? v : DEFAULT_REVIEW_SORT);
 
-/** Danh sách mặc định (Tất cả, mới nhất): dùng chung dữ liệu với dải Đánh giá nhanh và phần thống kê; mọi chip lọc hay thứ tự khác hỏi máy chủ riêng. */
+/** Danh sách mặc định (Tất cả, có ảnh trước): dùng chung dữ liệu với dải Đánh giá nhanh và phần thống kê; mọi chip lọc hay thứ tự khác hỏi máy chủ riêng. */
 export const isDefaultReviewView = (key: ReviewFilterKey, sort: ReviewSortKey = DEFAULT_REVIEW_SORT): boolean => key === 'all' && sort === DEFAULT_REVIEW_SORT;
 
 export interface ReviewFilterChip {
@@ -96,15 +97,30 @@ export function filterReviews<T extends ReviewLike>(items: readonly T[], key: Re
 
 const SOURCE_PLATFORM: Readonly<Record<string, string>> = { SHOPEE: 'Shopee', LAZADA: 'Lazada', TIKTOK: 'TikTok Shop', TIKI: 'Tiki' };
 
-/**
- * Huy hiệu nguồn sàn TMĐT cho đánh giá nhập từ sàn (null với đánh giá viết trong app).
- * Nói rõ đây là đánh giá nhập từ gian hàng chính hãng trên sàn, không phải khách viết trong app: "Đánh giá từ Shopee chính hãng · Tubu Tree Official" (thiếu tên gian hàng thì bỏ phần sau dấu chấm).
- */
-export function reviewSourceBadge(r: { source?: string; sourceShopName?: string | null }): string | null {
+export interface ReviewSourceBadge {
+  /** Chữ trên thẻ nhỏ: tên sàn. */
+  label: string;
+  /** Câu đầy đủ kèm tên gian hàng: hiện khi bấm hay rê chuột, và là nhãn cho máy đọc. */
+  detail: string;
+}
+
+/** Nguồn sàn TMĐT của đánh giá nhập từ sàn (null với đánh giá viết trong app). Phải luôn hiện: khách cần biết đánh giá không viết trên Tubu Tree. */
+export function reviewSourceBadge(r: { source?: string; sourceShopName?: string | null }): ReviewSourceBadge | null {
   if (!r.source || r.source === 'APP') return null;
   const shop = r.sourceShopName?.trim();
-  const platform = SOURCE_PLATFORM[r.source] ?? 'sàn TMĐT';
-  return shop ? fillCopy('review.sourceShop', { platform, shop }) : fillCopy('review.sourceGeneric', { platform });
+  const platform = SOURCE_PLATFORM[r.source];
+  const named = platform ?? 'sàn TMĐT';
+  return {
+    label: platform ?? 'Sàn TMĐT',
+    detail: shop ? fillCopy('review.sourceShop', { platform: named, shop }) : fillCopy('review.sourceGeneric', { platform: named }),
+  };
+}
+
+/** Khối tóm tắt ở đầu mục Đánh giá; máy chủ chỉ trả khi đủ điều kiện (cờ bật, đủ đánh giá, mỗi ý còn ít nhất 2 đánh giá đang hiện). */
+export interface ReviewAiSummary {
+  basedOn: number;
+  praise: string[];
+  complaint: string[];
 }
 
 /**

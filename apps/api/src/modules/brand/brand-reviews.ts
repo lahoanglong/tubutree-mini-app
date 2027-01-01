@@ -22,6 +22,8 @@ export interface BrandReviewsView {
     images: string[];
     createdAt: string;
     product: { name: string; slug: string };
+    source: string;
+    sourceShopName: string | null;
   }[];
 }
 
@@ -53,6 +55,7 @@ export async function getBrandReviews(
         comment: true,
         imageVersions: true,
         source: true,
+        sourceShopName: true,
         externalAuthorName: true,
         guestAuthorName: true,
         createdAt: true,
@@ -85,6 +88,8 @@ export async function getBrandReviews(
         .slice(0, 3),
       createdAt: r.createdAt.toISOString(),
       product: { name: r.product.name, slug: r.product.slug },
+      source: r.source,
+      sourceShopName: r.sourceShopName ?? null,
     }));
   return { average: count > 0 ? Math.round((sum / count) * 10) / 10 : 0, count, distribution, items };
 }

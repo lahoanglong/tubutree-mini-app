@@ -16,6 +16,8 @@ import { useHydrated } from '@/lib/use-hydrated';
 import { apiMediaUrl } from '@/lib/client-api';
 import { formatDate } from '@/lib/format-date';
 import { HelpfulRow, ShopReplyBlock, useReviewHelpful } from './review-feedback';
+import { ReviewHead } from '@/components/review-head';
+import { ReviewAiSummary } from '@/components/review-ai-summary';
 import { ui } from '@/lib/guest-ui';
 import { Chip } from '@/components/mini/chip';
 import { mini } from '@/components/order-mobile/mobile-ui';
@@ -23,6 +25,7 @@ import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
   reviewSortOptions,
+  DEFAULT_REVIEW_SORT,
   REVIEW_STEP,
   asReviewSort,
   isDefaultReviewView,
@@ -159,20 +162,20 @@ export function ProductReviews({ slug }: { slug: string }) {
   const [visible, setVisible] = useState(REVIEW_STEP);
   const [filter, setFilter] = useState<ReviewFilterKey>('all');
   // Thứ tự dòng (W162): mặc định mới nhất như cũ. Đổi thứ tự cũng hỏi máy chủ (thứ tự theo sao không lọc được trên 100 dòng mới nhất).
-  const [sort, setSort] = useState<ReviewSortKey>('newest');
+  const [sort, setSort] = useState<ReviewSortKey>(DEFAULT_REVIEW_SORT);
   const defaultView = isDefaultReviewView(filter, sort);
   // Danh sách đầy đủ (các trang sau) chỉ mở khi khách bấm "Xem thêm đánh giá" hoặc một chip; trước đó chỉ có 2 đánh giá chọn sẵn.
   const [expanded, setExpanded] = useState(false);
   const qc = useQueryClient();
   // Chip lọc hỏi máy chủ: danh sách đầy đủ chỉ có 100 đánh giá mới nhất, lọc trên đó báo "không có đánh giá khớp" sai.
-  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter, sort), queryFn: () => (sort === 'newest' ? fetchProductReviews(slug, filter) : fetchProductReviews(slug, filter, undefined, sort)), enabled: !defaultView });
+  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter, sort), queryFn: () => (sort === DEFAULT_REVIEW_SORT ? fetchProductReviews(slug, filter) : fetchProductReviews(slug, filter, undefined, sort)), enabled: !defaultView });
   // Trang sau trang đầu (mỗi trang 100 dòng) chỉ tải khi khách bấm "Xem thêm đánh giá" hết dòng đã tải; đổi chip thì bỏ hết.
   const [moreOn, setMoreOn] = useState(false);
   const firstNext = (defaultView ? listQ.data : filteredQ.data)?.nextCursor ?? null;
   const moreQ = useInfiniteQuery({
     queryKey: reviewMoreKey(slug, filter, firstNext ?? '', sort),
     // Mặc định gọi y như trước khi có sắp xếp (không truyền tham số thứ tự).
-    queryFn: ({ pageParam }) => (sort === 'newest' ? fetchProductReviews(slug, filter, pageParam) : fetchProductReviews(slug, filter, pageParam, sort)),
+    queryFn: ({ pageParam }) => (sort === DEFAULT_REVIEW_SORT ? fetchProductReviews(slug, filter, pageParam) : fetchProductReviews(slug, filter, pageParam, sort)),
     initialPageParam: firstNext ?? '',
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: moreOn && firstNext !== null,
@@ -291,35 +294,33 @@ export function ProductReviews({ slug }: { slug: string }) {
     const sourceBadge = reviewSourceBadge(r);
     return (
       <li key={r.id} className="border-t border-[color:var(--color-border-subtle)] py-3">
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[var(--color-action-secondary-bg)] text-sm font-semibold text-[color:var(--color-action-secondary-fg)]"
-          >
-            {r.author.trim().charAt(0).toUpperCase() || '?'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm font-semibold text-[color:var(--color-text-primary)]">{r.author}</span>
+        <ReviewHead
+          avatar={
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[var(--color-action-secondary-bg)] text-sm font-semibold text-[color:var(--color-action-secondary-fg)]"
+            >
+              {r.author.trim().charAt(0).toUpperCase() || '?'}
+            </span>
+          }
+          author={r.author}
+          source={sourceBadge}
+          stars={<Stars value={r.rating} small spoken="score" />}
+          date={formatDate(r.externalReviewedAt ?? r.createdAt)}
+          badges={
+            <>
               {r.verifiedPurchase && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-success-bg px-2 py-0.5 text-xs font-medium text-success-fg">
+                <span className="inline-flex flex-none items-center gap-0.5 rounded-full bg-success-bg px-2 py-0.5 text-xs font-medium text-success-fg">
                   <Check className="h-3 w-3" aria-hidden="true" />
                   Đã mua
                 </span>
               )}
-              {sourceBadge && (
-                <span data-testid="review-source-badge" className="tubu-review-source-badge">
-                  {sourceBadge}
-                </span>
-              )}
               {mine && (
-                <span className="rounded-full bg-[var(--color-action-secondary-bg)] px-2 py-0.5 text-xs font-medium text-[color:var(--color-action-secondary-fg)]">Của bạn</span>
+                <span className="flex-none rounded-full bg-[var(--color-action-secondary-bg)] px-2 py-0.5 text-xs font-medium text-[color:var(--color-action-secondary-fg)]">Của bạn</span>
               )}
-            </div>
-            <Stars value={r.rating} small spoken="score" />
-          </div>
-          <span className="flex-none text-xs text-[color:var(--color-text-secondary)]">{formatDate(r.externalReviewedAt ?? r.createdAt)}</span>
-        </div>
+            </>
+          }
+        />
         {r.variantLabel && (
           <p data-testid="review-variant-label" className="tubu-review-variant">
             {fillCopy('review.variantLabel', { variant: r.variantLabel })}
@@ -456,6 +457,8 @@ export function ProductReviews({ slug }: { slug: string }) {
           }}
         />
       )}
+
+      <ReviewAiSummary summary={data?.aiSummary} />
 
       {listLoading ? (
         <ListLoading />

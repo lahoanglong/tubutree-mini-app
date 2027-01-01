@@ -8,6 +8,8 @@ import { brandReviewsQuery } from '@tubutree/app-core/queries/brand';
 import { coreHttp } from '@/lib/core-http';
 import { formatDate } from '@/lib/format-date';
 import { SectionHeader } from '@/components/mini/section-header';
+import { ReviewHead } from '@/components/review-head';
+import { reviewSourceBadge } from '@tubutree/app-core/commerce/review-filter';
 
 /**
  * Đánh giá của nhãn ở tab Shop (tubu-w141; bản Mini: `apps/miniapp/src/components/brand-reviews.tsx`): điểm trung bình và số đánh giá thật của sản phẩm công khai
@@ -28,13 +30,17 @@ export function BrandReviews({ slug, brandName }: { slug: string; brandName: str
       <ul className="mt-2 grid gap-2">
         {view.reviews.map((r) => (
           <li key={r.id} className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3" data-testid="brand-review">
-            <p className="text-xs tabular-nums text-[color:var(--color-text-secondary)]">
-              <span role="img" aria-label={BRAND_REVIEWS_COPY.stars(r.rating)}>
-                {'★'.repeat(r.rating)}
-                {'☆'.repeat(5 - r.rating)}
-              </span>{' '}
-              · {r.author} · {formatDate(r.createdAt)}
-            </p>
+            <ReviewHead
+              author={r.author}
+              source={reviewSourceBadge(r)}
+              date={formatDate(r.createdAt)}
+              stars={
+                <span role="img" aria-label={BRAND_REVIEWS_COPY.stars(r.rating)}>
+                  {'★'.repeat(r.rating)}
+                  {'☆'.repeat(5 - r.rating)}
+                </span>
+              }
+            />
             <p className="mt-1 whitespace-pre-line text-sm text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{r.comment}</p>
             <Link href={`/san-pham/${r.product.slug}`} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-[color:var(--color-text-brand)] hover:underline">
               {BRAND_REVIEWS_COPY.forProduct(r.product.name)}

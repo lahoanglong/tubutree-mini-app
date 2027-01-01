@@ -87,7 +87,7 @@ describe('PublicReviewsQuery.sort', () => {
   const errs = async (q: Record<string, unknown>) => (await validate(plainToInstance(PublicReviewsQuery, q))).filter((e) => e.property === 'sort');
 
   it('tuỳ chọn, chỉ nhận newest / rating_desc / rating_asc / helpful', async () => {
-    expect(REVIEW_SORTS).toEqual(['newest', 'rating_desc', 'rating_asc', 'helpful']);
+    expect(REVIEW_SORTS).toEqual(['newest', 'rating_desc', 'rating_asc', 'helpful', 'top']);
     expect(await errs({})).toHaveLength(0);
     for (const sort of REVIEW_SORTS) expect(await errs({ sort })).toHaveLength(0);
     expect(await errs({ sort: 'oldest' })).toHaveLength(1);

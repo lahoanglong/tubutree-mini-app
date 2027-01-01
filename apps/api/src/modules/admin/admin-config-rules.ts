@@ -403,6 +403,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.post_delivery_loop_enabled': assertBoolean,
   'reviews.guest_order_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,
+  'reviews.ai_summary_enabled': assertBoolean,
+  'reviews.ai_summary_daily_budget_usd': (k, v) => assertIntInRange(k, v, 0, 50, 'USD'),
   'articles.places_enabled': assertBoolean,
   'articles.comments_enabled': assertBoolean,
   'articles.comments_premoderate': assertBoolean,

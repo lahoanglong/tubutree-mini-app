@@ -184,6 +184,8 @@ Chỉ ở Mini, thay phần tương ứng của zmp-ui để gói nhẹ hơn (tu
 
 `ReviewMediaLightbox` (Mini + web): ảnh/video đánh giá toàn màn hình, nền `--color-bg-lightbox` làm mờ, mở 220ms theo đường cong drawer (cùng tấm đáy), bộ đếm `n / N` số đều, nút Trước/Sau và × ≥ 44px, vuốt ngang, nút back đóng. `AddressLocationSheet` (chỉ web; Mini đã có trong `geo-picker.tsx`): sheet tìm không dấu cho Tỉnh/Thành phố và Phường/Xã, dòng ≥ 44px, chọn tỉnh xong tự mở Phường/Xã. Thêm giỏ: `playCartFeedback` (chấm bay 420ms tới `[data-cart-target]`) và huy hiệu giỏ nảy `.cart-badge-bump` 220ms; giảm chuyển động thì bỏ cả hai.
 
+`ReviewHead` (Mini + web): đầu một đánh giá gồm ảnh đại diện, cạnh đó tối đa hai dòng (tên và thẻ, rồi sao và ngày), thẻ nguồn ngắn ("Shopee"). Chạm thẻ mới hiện tên gian hàng; tên đọc màn hình luôn đủ câu; không được bỏ thẻ nguồn. `ReviewAiSummary` (Mini + web): khối 2 đến 4 ý Khen, Chê ở đầu mục Đánh giá, ghi số đánh giá đã đọc; chỉ hiện khi máy chủ trả `aiSummary`.
+
 ### Mini-game và Chẩn đoán tổ ấm (W164)
 
 | Cần | Dùng |

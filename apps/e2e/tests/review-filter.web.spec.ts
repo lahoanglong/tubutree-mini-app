@@ -75,17 +75,17 @@ test.describe('Web khách: lọc đánh giá theo sao ở máy chủ', () => {
     await expect(section.getByRole('button', { name: 'Xem thêm đánh giá' })).toHaveCount(0);
     await expect(section.getByRole('heading', { name: 'Đánh giá (128)' })).toBeVisible();
     const queries = () => api.callsTo('GET', `/products/${p!.slug}/reviews`).map((c) => c.query.toString());
-    expect(queries()).toContain('rating=1');
+    expect(queries()).toContain('rating=1&sort=top');
 
     await section.getByRole('button', { name: 'Có ảnh', exact: true }).click();
     await expect(section.getByText('Nhận xét cu2')).toBeVisible();
     await expect(section.getByText('Nhận xét cu1')).toHaveCount(0);
-    expect(queries()).toContain('media=photo');
+    expect(queries()).toContain('media=photo&sort=top');
 
     await section.getByRole('button', { name: /^Có video ?\(1\)$/ }).click();
     await expect(section.getByText('Nhận xét vid1')).toBeVisible();
     await expect(section.getByText('Nhận xét cu2')).toHaveCount(0);
-    expect(queries()).toContain('hasVideo=true');
+    expect(queries()).toContain('hasVideo=true&sort=top');
     expect(queries().filter((q) => q.includes('media=video'))).toEqual([]);
 
     await section.getByRole('button', { name: /^Tất cả ?\(128\)$/ }).click();
@@ -132,7 +132,7 @@ test.describe('Web khách: lọc đánh giá theo sao ở máy chủ', () => {
 
     await more.click();
     await expect(section.getByText('Nhận xét t2-0')).toBeVisible();
-    expect(queries().filter((q) => q.includes('cursor'))).toEqual(['cursor=c-t1-7']);
+    expect(queries().filter((q) => q.includes('cursor'))).toEqual(['sort=top&cursor=c-t1-7']);
     await expect(rows).toHaveCount(10);
     await expect(section.getByText('Nhận xét t1-0')).toBeVisible();
     await more.click();

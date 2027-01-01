@@ -1926,15 +1926,16 @@ describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
     expect(findNestedInteractive(container).map(describeNested)).toEqual([]);
   });
 
-  it('ô có đủ 3 lựa chọn, mặc định "Mới nhất"; chưa đổi thì lời gọi giữ y như trước (không có tham số thứ tự)', async () => {
+  it('ô có đủ 4 lựa chọn, mặc định "Có ảnh, hữu ích"; chưa đổi thì màn không tự truyền thứ tự', async () => {
     renderSection();
     await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
     expect([...sortSelect().options].map((o) => [o.value, o.textContent])).toEqual([
+      ['top', 'Có ảnh, hữu ích'],
       ['newest', 'Mới nhất'],
       ['rating_desc', 'Sao cao nhất'],
       ['rating_asc', 'Sao thấp nhất'],
     ]);
-    expect(sortSelect().value).toBe('newest');
+    expect(sortSelect().value).toBe('top');
     expect(mocks.fetchReviews.mock.calls).toEqual([['nuoc-rua-chen']]);
   });
 
@@ -1960,15 +1961,15 @@ describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
     await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 3, undefined, 'rating_desc'));
   });
 
-  it('về lại "Mới nhất": dùng lại danh sách mặc định, không gọi máy chủ với sort', async () => {
+  it('về lại mặc định: dùng lại danh sách đã có, không gọi máy chủ thêm', async () => {
     renderSection();
     await screen.findByRole('heading', { level: 2, name: 'Đánh giá (3)' });
     await choose('rating_desc');
     await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', undefined, 'rating_desc'));
     const calls = mocks.fetchReviews.mock.calls.length;
-    await choose('newest');
+    await choose('top');
     expect(mocks.fetchReviews.mock.calls.length).toBe(calls);
-    expect(sortSelect().value).toBe('newest');
+    expect(sortSelect().value).toBe('top');
   });
 
   it('trang sau của thứ tự theo sao mang đúng con trỏ và sort', async () => {

@@ -304,6 +304,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'CashbackService.reconcile': 'Kéo giao dịch hoàn tiền sàn ngoài về đối chiếu (bắt tin báo bị rớt)',
   'CatalogService.recomputeSoldCron': 'Tính lại số đã bán của sản phẩm',
   'article-autopilot.weekly': 'Soạn bài Cẩm nang nháp chờ duyệt (6:40, đủ 2 bài mỗi tuần thì nghỉ, cờ articles.auto_draft_enabled, mặc định tắt)',
+  'review-summary.refresh': 'Soạn tóm tắt đánh giá bằng AI cho món có đánh giá mới (mỗi giờ, cờ reviews.ai_summary_enabled, mặc định tắt)',
   'content-events.prune': 'Dọn sự kiện xem bài và video Cẩm nang quá 180 ngày',
   'catalog-hygiene.scan': 'Quét dữ liệu toàn bộ sản phẩm (ảnh vỡ, giá 0đ, thiếu phân loại, mô tả ngắn)',
   'game-action-keys.prune': 'Dọn khoá chống gửi trùng của game (quay thưởng, vé giữ lửa) quá 30 ngày',

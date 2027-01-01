@@ -8,6 +8,9 @@ import { formatDate } from '../utils/format';
 import { Icon } from './ui/icon';
 import { SectionHeader } from './ui/section-header';
 import { Text } from './ui/text';
+import { ReviewHead } from './review-head';
+import { reviewSourceBadge } from '@tubutree/app-core/commerce/review-filter';
+import '../css/review-gallery.css';
 
 /**
  * Đánh giá của nhãn ở tab Shop (tubu-w141; bản web: `apps/web/src/components/shop-page/brand-reviews.tsx`): điểm trung bình và số đánh giá thật của sản phẩm công khai của
@@ -28,13 +31,17 @@ export default function BrandReviews({ slug, brandName }: { slug: string; brandN
       <div style={{ display: 'grid', gap: 'var(--space-stack-xs)', marginTop: 'var(--space-stack-xs)' }}>
         {view.reviews.map((r) => (
           <div key={r.id} data-testid="brand-review" style={{ padding: 'var(--space-gutter)', background: 'var(--color-bg-surface)', border: '1px solid var(--color-border-subtle)', borderRadius: 'var(--radius-card)' }}>
-            <Text variant="caption" tone="secondary" as="div" className="tubu-nums">
-              <span role="img" aria-label={BRAND_REVIEWS_COPY.stars(r.rating)}>
-                {'★'.repeat(r.rating)}
-                {'☆'.repeat(5 - r.rating)}
-              </span>{' '}
-              · {r.author} · {formatDate(r.createdAt)}
-            </Text>
+            <ReviewHead
+              author={r.author}
+              source={reviewSourceBadge(r)}
+              date={formatDate(r.createdAt)}
+              stars={
+                <span role="img" aria-label={BRAND_REVIEWS_COPY.stars(r.rating)}>
+                  {'★'.repeat(r.rating)}
+                  {'☆'.repeat(5 - r.rating)}
+                </span>
+              }
+            />
             <Text variant="body-sm" as="div" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere', marginTop: 'var(--space-stack-xs)' }}>
               {r.comment}
             </Text>

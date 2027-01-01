@@ -43,7 +43,7 @@ describe('commerce/quantity-tier', () => {
     });
     expect(quantityTierCartNudge(TIERS, 2, 100_000)).toMatchObject({
       kind: 'upgrade',
-      text: 'Đã giảm 5% · Thêm 1 giảm 10%',
+      text: '−5% · Thêm 1 giảm 10%',
       targetQty: 3,
     });
     expect(quantityTierCartNudge(TIERS, 3, 100_000)).toMatchObject({

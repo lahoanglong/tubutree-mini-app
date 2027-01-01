@@ -31,6 +31,9 @@ import { VoucherTicket } from '../components/ui/voucher-ticket';
 import { StoryReelStrip } from '../components/ui/story-reel-strip';
 import { FreeShippingProgressBar } from '../components/ui/free-shipping-progress-bar';
 import { FreeshipAddonRail } from '../components/ui/freeship-addon-rail';
+import { ReviewHead } from '../components/review-head';
+import { ReviewAiSummary } from '../components/review-ai-summary';
+import '../css/review-gallery.css';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
 import { FrequentlyBoughtTogether } from '../components/ui/frequently-bought-together';
@@ -600,6 +603,15 @@ export default function DsGalleryPage() {
           </Variant>
           <Variant label="nguồn gợi ý mới bật: tiêu đề Thêm 1 món nhỏ">
             <FreeshipAddonRail title={fillCopy('freeship.boosterTitle')} items={GALLERY_ADDON_ITEMS} onAdd={() => undefined} />
+          </Variant>
+        </Group>
+
+        <Group name="review-head">
+          <Variant label="đánh giá từ sàn, tên dài">
+            <ReviewHead author="Nguyễn Thị Thanh H***" stars={<span>★★★★★</span>} date="01/01/2027" source={{ label: 'TikTok Shop', detail: 'Đánh giá từ TikTok Shop chính hãng · Tubu Tree Official' }} />
+          </Variant>
+          <Variant label="tóm tắt bằng AI">
+            <ReviewAiSummary summary={{ basedOn: 30, praise: ['Mùi thơm dịu', 'Đóng gói kỹ'], complaint: ['Vòi bơm dễ kẹt'] }} />
           </Variant>
         </Group>
 

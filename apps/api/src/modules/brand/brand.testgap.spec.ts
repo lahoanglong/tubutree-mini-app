@@ -988,7 +988,7 @@ describe('Brand qua HTTP (RolesGuard, ValidationPipe, filter thật; DB giả tr
     it('mỗi đánh giá chỉ có đúng các trường công khai', async () => {
       const res = await call(null, 'GET', '/brand/public/fuwa3e/reviews');
       expect(Object.keys(res.body).sort()).toEqual(['average', 'count', 'distribution', 'items']);
-      for (const item of res.body.items) expect(Object.keys(item).sort()).toEqual(['author', 'comment', 'createdAt', 'id', 'images', 'product', 'rating']);
+      for (const item of res.body.items) expect(Object.keys(item).sort()).toEqual(['author', 'comment', 'createdAt', 'id', 'images', 'product', 'rating', 'source', 'sourceShopName']);
     });
 
     it('đánh giá đã ẩn, của sản phẩm chưa duyệt, đã tắt hay của nhãn khác không vào danh sách, điểm trung bình hay phân bổ sao', async () => {

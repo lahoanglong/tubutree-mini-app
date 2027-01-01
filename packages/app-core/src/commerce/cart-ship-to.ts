@@ -1,3 +1,4 @@
+import { currentProvinceName } from '../geo-provinces';
 import { fillCopy } from '../shop-copy';
 
 /** Phần địa chỉ đủ để khách nhận ra nơi giao và đủ giải thích phí: phường và tỉnh (không tên, SĐT, số nhà). */
@@ -9,7 +10,7 @@ export interface ShipToArea {
 /** "Phường Bến Nghé, Thành phố Hồ Chí Minh"; thiếu cả hai thì null. */
 export function shipToAreaLabel(a: ShipToArea | null | undefined): string | null {
   if (!a) return null;
-  const parts = [a.ward, a.province].map((s) => (s ?? '').trim()).filter(Boolean);
+  const parts = [a.ward, currentProvinceName((a.province ?? '').trim())].map((s) => (s ?? '').trim()).filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : null;
 }
 

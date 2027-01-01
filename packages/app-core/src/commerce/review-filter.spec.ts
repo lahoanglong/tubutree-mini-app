@@ -293,14 +293,14 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
     );
     expect(filtered.map((x) => x.id)).toEqual(['b', 'c']);
     expect(reviewSourceBadge({ source: 'APP', sourceShopName: null })).toBeNull();
-    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đánh giá từ Shopee chính hãng · Tubu Tree Official');
-    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đánh giá từ TikTok Shop chính hãng');
-    expect(reviewSourceBadge({ source: 'LAZADA', sourceShopName: 'Fuwa3e Vietnam' })).toBe('Đánh giá từ Lazada chính hãng · Fuwa3e Vietnam');
-    expect(reviewSourceBadge({ source: 'TIKI', sourceShopName: ' ' })).toBe('Đánh giá từ Tiki chính hãng');
-    expect(reviewSourceBadge({ source: 'OTHER', sourceShopName: null })).toBe('Đánh giá từ sàn TMĐT chính hãng');
+    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toEqual({ label: 'Shopee', detail: 'Đánh giá từ Shopee chính hãng · Tubu Tree Official' });
+    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toEqual({ label: 'TikTok Shop', detail: 'Đánh giá từ TikTok Shop chính hãng' });
+    expect(reviewSourceBadge({ source: 'LAZADA', sourceShopName: 'Fuwa3e Vietnam' })).toEqual({ label: 'Lazada', detail: 'Đánh giá từ Lazada chính hãng · Fuwa3e Vietnam' });
+    expect(reviewSourceBadge({ source: 'TIKI', sourceShopName: ' ' })).toEqual({ label: 'Tiki', detail: 'Đánh giá từ Tiki chính hãng' });
+    expect(reviewSourceBadge({ source: 'OTHER', sourceShopName: null })).toEqual({ label: 'Sàn TMĐT', detail: 'Đánh giá từ sàn TMĐT chính hãng' });
     // Không khẳng định gian hàng là Mall: chỉ gọi đúng tên sàn.
     for (const source of ['SHOPEE', 'LAZADA', 'TIKTOK', 'TIKI', 'OTHER']) {
-      expect(reviewSourceBadge({ source, sourceShopName: 'X' })).not.toMatch(/mall/i);
+      expect(reviewSourceBadge({ source, sourceShopName: 'X' })!.detail).not.toMatch(/mall/i);
     }
   });
 });
@@ -308,14 +308,16 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
 describe('sắp xếp đánh giá (W162)', () => {
   it('lựa chọn theo thứ tự hiện, mặc định đầu tiên; giá trị lạ về mặc định', () => {
     expect(REVIEW_SORT_OPTIONS.map((o) => [o.key, o.label])).toEqual([
+      ['top', 'Có ảnh, hữu ích'],
       ['newest', 'Mới nhất'],
       ['rating_desc', 'Sao cao nhất'],
       ['rating_asc', 'Sao thấp nhất'],
     ]);
-    expect(['rating_desc', 'rating_asc', 'newest', 'oldest', '', null, 3, undefined].map(asReviewSort)).toEqual(['rating_desc', 'rating_asc', 'newest', 'newest', 'newest', 'newest', 'newest', 'newest']);
+    expect(['rating_desc', 'rating_asc', 'newest', 'oldest', '', null, 3, undefined].map(asReviewSort)).toEqual(['rating_desc', 'rating_asc', 'newest', 'top', 'top', 'top', 'top', 'top']);
   });
 
-  it('URL: mặc định không đổi một byte (không có sort); thứ tự khác thêm sort, gộp với chip và con trỏ', () => {
+  it('URL: "Mới nhất" là mặc định của máy chủ nên không gửi; thứ tự khác thêm sort, gộp với chip và con trỏ', () => {
+    expect(reviewFilterQuery('all', null, 'top')).toBe('?sort=top');
     expect(reviewFilterQuery('all')).toBe('');
     expect(reviewFilterQuery('all', null, 'newest')).toBe('');
     expect(reviewFilterQuery(5, 'c1', 'newest')).toBe('?rating=5&cursor=c1');
@@ -325,9 +327,10 @@ describe('sắp xếp đánh giá (W162)', () => {
     expect(reviewFilterQuery('all', null, 'bậy' as never)).toBe('');
   });
 
-  it('chỉ "Tất cả + Mới nhất" là danh sách mặc định (dùng chung dữ liệu thống kê); chip hay thứ tự khác hỏi máy chủ riêng', () => {
+  it('chỉ "Tất cả + Có ảnh, hữu ích" là danh sách mặc định (dùng chung dữ liệu thống kê); chip hay thứ tự khác hỏi máy chủ riêng', () => {
     expect(isDefaultReviewView('all')).toBe(true);
-    expect(isDefaultReviewView('all', 'newest')).toBe(true);
+    expect(isDefaultReviewView('all', 'top')).toBe(true);
+    expect(isDefaultReviewView('all', 'newest')).toBe(false);
     expect(isDefaultReviewView('all', 'rating_desc')).toBe(false);
     expect(isDefaultReviewView(5, 'newest')).toBe(false);
     expect(isDefaultReviewView('photo', 'rating_asc')).toBe(false);
@@ -335,8 +338,9 @@ describe('sắp xếp đánh giá (W162)', () => {
 
   it('khoá cache: mặc định giữ khoá cũ (khớp dải Đánh giá nhanh và làm mới sau khi viết); thứ tự khác thêm hậu tố, vẫn dưới [reviews, slug]', () => {
     expect(reviewListKey('a', 'all')).toEqual(['reviews', 'a']);
-    expect(reviewListKey('a', 'all', 'newest')).toEqual(['reviews', 'a']);
-    expect(reviewListKey('a', 3, 'newest')).toEqual(['reviews', 'a', 3]);
+    expect(reviewListKey('a', 'all', 'top')).toEqual(['reviews', 'a']);
+    expect(reviewListKey('a', 3, 'top')).toEqual(['reviews', 'a', 3]);
+    expect(reviewListKey('a', 'all', 'newest')).toEqual(['reviews', 'a', 'sort', 'newest']);
     expect(reviewListKey('a', 'all', 'rating_desc')).toEqual(['reviews', 'a', 'sort', 'rating_desc']);
     expect(reviewListKey('a', 3, 'rating_asc')).toEqual(['reviews', 'a', 3, 'sort', 'rating_asc']);
     expect(reviewMoreKey('a', 3, 'c1')).toEqual([...reviewMorePrefix('a'), 3, 'c1']);
@@ -360,7 +364,7 @@ describe('sắp xếp đánh giá (W162)', () => {
     const sorted = { data: { items: [r('b', 1), r('a', 5)], nextCursor: 'c' }, isPending: false, isError: false };
     const pending = { data: undefined, isPending: true, isError: false };
     expect(reviewListView('all', all, sorted).items.map((x) => x.id)).toEqual(['a', 'b']);
-    expect(reviewListView('all', all, sorted, undefined, 'newest').items.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(reviewListView('all', all, sorted, undefined, 'top').items.map((x) => x.id)).toEqual(['a', 'b']);
     const v = reviewListView('all', all, sorted, undefined, 'rating_asc');
     expect(v.items.map((x) => x.id)).toEqual(['b', 'a']);
     expect(v.hasMore).toBe(true);

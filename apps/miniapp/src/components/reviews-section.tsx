@@ -22,6 +22,7 @@ import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
   reviewSortOptions,
+  DEFAULT_REVIEW_SORT,
   REVIEW_STEP,
   asReviewSort,
   isDefaultReviewView,
@@ -38,6 +39,8 @@ import {
   type ReviewSortKey,
 } from '@tubutree/app-core/commerce/review-filter';
 import '../css/review-gallery.css';
+import { ReviewHead } from './review-head';
+import { ReviewAiSummary } from './review-ai-summary';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { REVIEW_REMINDER_KEY } from '@tubutree/app-core/review-reminder';
 import { ratingFromKey, reviewFormIssue, type ReviewFormField } from '@tubutree/app-core/commerce/review-form';
@@ -183,21 +186,20 @@ export function ReviewsSection({
   // thì form lấy nội dung của đánh giá đó. null = chưa gõ gì: form lấy đánh giá hiện có (sửa) hoặc form trống (viết mới).
   const [edited, setEdited] = useState<{ key: string; draft: ReviewDraft } | null>(null);
   const [filter, setFilter] = useState<ReviewFilterKey>('all');
-  // Thứ tự dòng (W162): mặc định mới nhất như cũ. Đổi thứ tự cũng hỏi máy chủ (thứ tự theo sao không lọc được trên 100 dòng mới nhất).
-  const [sort, setSort] = useState<ReviewSortKey>('newest');
+  // Thứ tự dòng (W162): mặc định có ảnh trước. Đổi thứ tự cũng hỏi máy chủ (thứ tự theo sao không lọc được trên 100 dòng đầu).
+  const [sort, setSort] = useState<ReviewSortKey>(DEFAULT_REVIEW_SORT);
   const defaultView = isDefaultReviewView(filter, sort);
   const [visible, setVisible] = useState(openCount ?? REVIEW_STEP);
   const qc = useQueryClient();
   const reviewsQ = useQuery({ queryKey: reviewListKey(slug, 'all'), queryFn: () => fetchReviews(slug) });
   // Chip lọc hỏi máy chủ: danh sách đầy đủ chỉ có 100 đánh giá mới nhất, lọc trên đó báo "không có đánh giá khớp" sai.
-  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter, sort), queryFn: () => (sort === 'newest' ? fetchReviews(slug, filter) : fetchReviews(slug, filter, undefined, sort)), enabled: !defaultView });
+  const filteredQ = useQuery({ queryKey: reviewListKey(slug, filter, sort), queryFn: () => (sort === DEFAULT_REVIEW_SORT ? fetchReviews(slug, filter) : fetchReviews(slug, filter, undefined, sort)), enabled: !defaultView });
   // Trang sau trang đầu (mỗi trang 100 dòng) chỉ tải khi khách bấm "Xem thêm đánh giá" hết dòng đã tải; đổi chip thì bỏ hết.
   const [moreOn, setMoreOn] = useState(false);
   const firstNext = (defaultView ? reviewsQ.data : filteredQ.data)?.nextCursor ?? null;
   const moreQ = useInfiniteQuery({
     queryKey: reviewMoreKey(slug, filter, firstNext ?? '', sort),
-    // Mặc định gọi y như trước khi có sắp xếp (không truyền tham số thứ tự).
-    queryFn: ({ pageParam }) => (sort === 'newest' ? fetchReviews(slug, filter, pageParam) : fetchReviews(slug, filter, pageParam, sort)),
+    queryFn: ({ pageParam }) => (sort === DEFAULT_REVIEW_SORT ? fetchReviews(slug, filter, pageParam) : fetchReviews(slug, filter, pageParam, sort)),
     initialPageParam: firstNext ?? '',
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: moreOn && firstNext !== null,
@@ -370,6 +372,8 @@ export function ReviewsSection({
           </div>
         ))}
 
+      <ReviewAiSummary summary={data?.aiSummary} />
+
       {/* Lúc tải chỉ giữ hàng đầu mục: khối nằm giữa trang, khung chờ hai dòng cao hơn hẳn trạng thái một dòng khi chưa có đánh giá. */}
       {reviewsQ.isLoading ? null : reviewsQ.isError ? (
         <ErrorState message={getLoadErrorMessage(reviewsQ.error)} onRetry={() => reviewsQ.refetch()} />
@@ -488,34 +492,28 @@ export function ReviewsSection({
               const sourceBadge = reviewSourceBadge(r);
               return (
               <div key={r.id} style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <InitialsAvatar name={r.author} size={28} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <Text variant="label">{r.author}</Text>
+                <ReviewHead
+                  avatar={<InitialsAvatar name={r.author} size={28} />}
+                  author={r.author}
+                  source={sourceBadge}
+                  stars={<Stars value={r.rating} size={11} spoken="score" />}
+                  date={formatDate(r.externalReviewedAt ?? r.createdAt)}
+                  badges={
+                    <>
                       {r.verifiedPurchase && (
-                        <Badge tone="success" size="sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                        <Badge tone="success" size="sm" style={{ display: 'inline-flex', flex: '0 0 auto', alignItems: 'center', gap: 2 }}>
                           <Check size={11} strokeWidth={2.25} aria-hidden />
                           Đã mua
                         </Badge>
-                      )}
-                      {sourceBadge && (
-                        <span data-testid="review-source-badge" className="tubu-review-source-badge">
-                          {sourceBadge}
-                        </span>
                       )}
                       {mine && (
                         <Badge tone="brand" size="sm">
                           Của bạn
                         </Badge>
                       )}
-                    </div>
-                    <Stars value={r.rating} size={11} spoken="score" />
-                  </div>
-                  <Text variant="caption" tone="tertiary">
-                    {formatDate(r.externalReviewedAt ?? r.createdAt)}
-                  </Text>
-                </div>
+                    </>
+                  }
+                />
                 {r.variantLabel && (
                   <p data-testid="review-variant-label" className="tubu-review-variant">
                     {fillCopy('review.variantLabel', { variant: r.variantLabel })}

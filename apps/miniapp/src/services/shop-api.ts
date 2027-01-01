@@ -35,7 +35,7 @@ import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@
 import { cartStorefrontSlug } from './cart-key';
 import type { MyRefund, RefundBankInput, ReturnReasonCode } from '../utils/refund-rules';
 import { imageTimeout } from './http';
-import { reviewFilterQuery, type ReviewFilterKey, type ReviewSortKey } from '@tubutree/app-core/commerce/review-query';
+import { DEFAULT_REVIEW_SORT, reviewFilterQuery, type ReviewFilterKey,type ReviewSortKey } from '@tubutree/app-core/commerce/review-query';
 
 /** Shape phân trang backend trả về (§12.1): { data, meta }. */
 export interface PageResponse<T> {
@@ -827,11 +827,13 @@ export interface ReviewSummary {
   helpfulEnabled?: boolean;
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;
+  /** Tóm tắt bằng AI; vắng khi cờ tắt hay chưa đủ đánh giá. */
+  aiSummary?: import('@tubutree/app-core/commerce/review-filter').ReviewAiSummary;
 }
 /** `filter`: chip đang chọn; máy chủ lọc trên mọi đánh giá đang hiện. Không truyền là danh sách đầy đủ.
  * `cursor`: `nextCursor` của trang trước cùng chip; không truyền là trang đầu.
  * `no-cache`: mỗi lần tải hỏi lại máy chủ (không đổi thì 304), đánh giá vừa viết hiện ngay thay vì chờ hết `max-age=30`. */
-export const fetchReviews = (slug: string, filter: ReviewFilterKey = 'all', cursor?: string | null, sort?: ReviewSortKey) =>
+export const fetchReviews = (slug: string, filter: ReviewFilterKey = 'all', cursor?: string | null, sort: ReviewSortKey = DEFAULT_REVIEW_SORT) =>
   api.get<ReviewSummary>(`/products/${slug}/reviews${reviewFilterQuery(filter, cursor, sort)}`, { cache: 'no-cache' }).then((r) => r.data);
 
 /** Một đánh giá khách đã viết cho sản phẩm, gắn với lần mua (đơn) của nó — để gắn nút sửa đúng dòng. */

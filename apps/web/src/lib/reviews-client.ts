@@ -1,6 +1,6 @@
 import type { ReviewMediaGalleryItem, ReviewSource, ReviewSourceCounts } from '@tubutree/app-core/api/reviews';
 import type { ShopReplyDto } from '@tubutree/app-core/review-feedback';
-import { reviewFilterQuery, type ReviewFilterKey, type ReviewSortKey } from '@tubutree/app-core/commerce/review-filter';
+import { DEFAULT_REVIEW_SORT, reviewFilterQuery,type ReviewFilterKey, type ReviewSortKey } from '@tubutree/app-core/commerce/review-filter';
 import { REVIEW_PENDING_SAVED } from '@tubutree/app-core/review-copy';
 import { apiFetch } from './client-api';
 
@@ -51,6 +51,8 @@ export interface ProductReviews {
   helpfulEnabled?: boolean;
   /** Còn trang sau thì gửi lại kèm cùng chip để lấy tiếp; null là hết. Thiếu khi API cũ (chưa phân trang). */
   nextCursor?: string | null;
+  /** Tóm tắt bằng AI; vắng khi cờ tắt hay chưa đủ đánh giá. */
+  aiSummary?: import('@tubutree/app-core/commerce/review-filter').ReviewAiSummary;
 }
 
 /** Đánh giá khách đã viết cho sản phẩm, gắn với lần mua (đơn) của nó, mới nhất trước. */
@@ -131,7 +133,7 @@ const productPath = (slug: string) => `/products/${encodeURIComponent(slug)}/rev
 /** `filter`: chip đang chọn; máy chủ lọc trên mọi đánh giá đang hiện. Không truyền là danh sách đầy đủ.
  * `cursor`: `nextCursor` của trang trước cùng chip; không truyền là trang đầu.
  * `no-cache`: mỗi lần tải hỏi lại máy chủ (không đổi thì 304), đánh giá vừa viết hiện ngay thay vì chờ hết `max-age=30`. */
-export const fetchProductReviews = (slug: string, filter: ReviewFilterKey = 'all', cursor?: string | null, sort?: ReviewSortKey) =>
+export const fetchProductReviews = (slug: string, filter: ReviewFilterKey = 'all', cursor?: string | null, sort: ReviewSortKey = DEFAULT_REVIEW_SORT) =>
   apiFetch<ProductReviews>(`${productPath(slug)}${reviewFilterQuery(filter, cursor, sort)}`, { cache: 'no-cache' });
 export const fetchCanReview = (slug: string) => apiFetch<CanReview>(`${productPath(slug)}/can-review`);
 export const fetchMyReview = (id: string) => apiFetch<MyReview>(`/reviews/${encodeURIComponent(id)}`);
