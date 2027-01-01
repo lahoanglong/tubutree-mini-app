@@ -112,6 +112,8 @@ export function AddressForm({
     },
   });
 
+  // Ô khách đã chạm: hồ sơ về muộn không được điền vào, vì chữ đang gõ sẽ nối vào sau giá trị vừa điền (tên thành đôi).
+  const focused = useRef(new Set<'recipient' | 'phone'>());
   const prefilled = useRef(false);
   useEffect(() => {
     if (initial || !meQ.data || prefilled.current) return;
@@ -120,8 +122,8 @@ export function AddressForm({
     const phone = meQ.data.phone ?? '';
     setForm((f) => ({
       ...f,
-      recipient: f.recipient.trim() ? f.recipient : name,
-      phone: f.phone.trim() ? f.phone : phone,
+      recipient: f.recipient.trim() || focused.current.has('recipient') ? f.recipient : name,
+      phone: f.phone.trim() || focused.current.has('phone') ? f.phone : phone,
     }));
     setGeo((g) => (g.provinceCode ? g : (pickLastGeo(queryClient.getQueryData<AddressDTO[]>(['addresses'])) ?? g)));
   }, [initial, meQ.data, queryClient]);
@@ -184,6 +186,7 @@ export function AddressForm({
         error={shown('recipient')}
         maxLength={RECIPIENT_MAX}
         autoComplete="name"
+        onFocus={() => focused.current.add('recipient')}
         onBlur={() => touch('recipient')}
         onChange={(v) => editField('recipient', v)}
         onPasteAddress={pasteAddress('recipient')}
@@ -196,6 +199,7 @@ export function AddressForm({
         autoComplete="tel"
         inputMode="tel"
         tabular
+        onFocus={() => focused.current.add('phone')}
         // Chuẩn hoá khi rời ô và khi dán cả số, không phải từng phím: sửa chữ đang gõ giữa chừng sẽ làm con trỏ nhảy.
         onBlur={() => {
           touch('phone');
@@ -261,6 +265,7 @@ function TextField({
   label,
   value,
   onChange,
+  onFocus,
   onBlur,
   error,
   maxLength,
@@ -273,6 +278,7 @@ function TextField({
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onFocus?: () => void;
   onBlur: () => void;
   error?: string;
   maxLength: number;
@@ -293,6 +299,7 @@ function TextField({
         <input
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={onFocus}
           onBlur={onBlur}
           onPaste={(e) => {
             if (onPasteAddress?.(e)) return;

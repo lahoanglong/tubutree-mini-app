@@ -149,6 +149,17 @@ describe('AddressForm', () => {
       expect(screen.queryByText('Điền nhanh từ Zalo')).not.toBeInTheDocument();
     });
 
+    it('khách đã chạm vào ô trong lúc chờ quyền Zalo thì kết quả tự xin không điền ô đó; ô chưa chạm vẫn điền', async () => {
+      let answer!: (v: { name: string; phone: string }) => void;
+      mocks.requestZaloProfile.mockReturnValue(new Promise((r) => { answer = r; }));
+      mocks.user.current = { fullName: '', phone: '' };
+      renderForm(<AddressForm initial={null} askZaloProfile onCancel={() => {}} onSaved={() => {}} />);
+      fireEvent.focus(inputNear('Người nhận'));
+      answer({ name: 'Lã Hoàng Long', phone: '0901234567' });
+      await waitFor(() => expect(inputNear('Số điện thoại')).toHaveValue('0901234567'));
+      expect(inputNear('Người nhận')).toHaveValue('');
+    });
+
     it('máy dùng chung: người trước đã xin rồi thì tài khoản khác (id khác) vẫn được xin quyền', async () => {
       localStorage.setItem(`${ZALO_PREFILL_ASKED_KEY}:u1`, '1');
       mocks.user.current = { id: 'u2', fullName: null, phone: null };

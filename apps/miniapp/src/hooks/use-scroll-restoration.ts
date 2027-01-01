@@ -76,7 +76,11 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
     if (!scroller) return;
     lastY.current = scroller.scrollTop;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Trang cũ còn trượt ra khi URL đã đổi: đệm 48px của nút lùi (trang đích) đẩy `scrollTop` thêm đúng 48, không phải chỗ khách đã đứng.
+    const here = location.pathname;
+    const left = () => location.pathname !== here;
     const onScroll = () => {
+      if (left()) return;
       lastY.current = scroller.scrollTop;
       clearTimeout(timer);
       timer = setTimeout(() => save(key, lastY.current), SAVE_DEBOUNCE_MS);
@@ -86,7 +90,7 @@ export function useScrollRestoration(key: string, ready: boolean): { anchorRef: 
       clearTimeout(timer);
       scroller.removeEventListener('scroll', onScroll);
       // Rời trang / đổi khoá: lưu vị trí của khoá CŨ ngay.
-      save(key, leavingY.current ?? (scroller.isConnected ? scroller.scrollTop : lastY.current));
+      save(key, leavingY.current ?? (scroller.isConnected && !left() ? scroller.scrollTop : lastY.current));
       leavingY.current = null;
     };
   }, [key]);

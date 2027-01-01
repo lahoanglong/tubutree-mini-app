@@ -117,6 +117,28 @@ describe('useScrollRestoration — lưu', () => {
   });
 });
 
+describe('useScrollRestoration — trang đang trượt ra', () => {
+  it('URL đã sang trang khác: đệm nút lùi đẩy cuộn thêm 48px thì không ghi đè vị trí đã lưu', () => {
+    vi.useFakeTimers();
+    renderApp(['/browse'], 0, { k: 'home', ready: true });
+    const scrollTo = (y: number) => act(() => {
+      scroller().scrollTop = y;
+      scroller().dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(200);
+    });
+    scrollTo(900);
+    window.history.pushState({}, '', '/cart');
+    try {
+      scrollTo(948);
+      act(() => { navigate('/pdp'); });
+      expect(stored('home')).toBe('900');
+    } finally {
+      window.history.back();
+      window.history.replaceState({}, '', '/');
+    }
+  });
+});
+
 describe('useScrollRestoration — khôi phục chỉ khi quay lại (Back/forward = POP)', () => {
   it('Back từ trang khác về khoá đã lưu → khôi phục vị trí', () => {
     sessionStorage.setItem(`${SCROLL_KEY_PREFIX}q=nuoc`, '480');

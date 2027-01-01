@@ -110,6 +110,11 @@ describe('orderEditRefusalMessage', () => {
     expect(msg.length).toBeGreaterThan(10);
     expect(msg).not.toMatch(/undefined|null/);
   });
+  it('đơn Huế còn ghi tên cũ: câu cho khách ghi "Huế"', () => {
+    for (const old of ['Thừa Thiên Huế', 'Tỉnh Thừa Thiên - Huế', 'Thừa Thiên Huế'.normalize('NFD')]) {
+      expect(orderEditRefusalMessage('PROVINCE_CHANGED', old)).toContain('trong Huế.');
+    }
+  });
   it('PROVINCE_CHANGED ghi tên tỉnh của đơn', () => {
     expect(orderEditRefusalMessage('PROVINCE_CHANGED', 'Hà Nội')).toBe('Chỉ đổi được địa chỉ trong Hà Nội. Muốn giao tỉnh khác, bạn huỷ đơn rồi đặt lại nhé.');
     expect(orderEditRefusalMessage('PROVINCE_CHANGED')).toContain('tỉnh/thành của đơn');

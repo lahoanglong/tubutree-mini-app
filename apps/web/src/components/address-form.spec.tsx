@@ -348,6 +348,17 @@ describe('AddressForm tạo mới — điền sẵn từ hồ sơ và địa gi�
     expect(input(c, 'Số điện thoại').value).toBe('0988777666');
   });
 
+  it('khách đã chạm vào ô thì hồ sơ về muộn không điền ô đó (điền lúc đang gõ làm tên thành đôi); ô chưa chạm vẫn điền', async () => {
+    let resolveMe!: () => void;
+    mocks.meGate = new Promise<void>((r) => { resolveMe = r; });
+    const c = await mount();
+    act(() => { input(c, 'Người nhận').dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+    resolveMe();
+    await flush();
+    expect(input(c, 'Người nhận').value).toBe('');
+    expect(input(c, 'Số điện thoại').value).toBe('0901000004');
+  });
+
   it('sửa địa chỉ có sẵn: không đè bằng hồ sơ', async () => {
     const c = await mount({ form: { recipient: 'Người Khác', phone: '0912345678', street: '1 A' }, geo: GEO });
     expect(input(c, 'Người nhận').value).toBe('Người Khác');

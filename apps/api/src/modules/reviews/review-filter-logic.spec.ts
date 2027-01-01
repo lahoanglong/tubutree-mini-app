@@ -129,6 +129,21 @@ describe('matchListing: "cam kết hợp" vẫn là hương cam', () => {
     for (const title of ['Nước lau sàn Fuwa3e hương Cam kết hợp Sả Chanh', 'Nuoc lau san Fuwa3e huong Cam ket hop Sa Chanh']) expect(matchListing(title, '1L', [sa])).toMatchObject({ ok: false });
   });
 
+  it('"cam kết hợp với / cùng tinh dầu <hương>" cũng là hương cam', () => {
+    for (const title of [
+      'Nước lau sàn Fuwa3e hương Cam kết hợp với Sả Chanh',
+      'Nước lau sàn Fuwa3e hương Cam kết hợp tinh dầu Sả Chanh',
+      'Nước lau sàn Fuwa3e Cam kết hợp cùng tinh dầu Sả Chanh',
+    ]) for (const variant of ['1L', 'Nước lau sàn,1L']) expect({ title, variant, ...matchListing(title, variant, [sa]) }).toMatchObject({ ok: false });
+  });
+
+  it('tin liệt kê hai hương, phân loại chỉ lặp tên món: để người xem; phân loại nói hương thì ghép', () => {
+    for (const title of ['Nước lau sàn Fuwa3e hương Sả Chanh, Hoa Hồng', 'Nước lau sàn Fuwa3e Sả Chanh / Hoa Hồng', 'Nước lau sàn Fuwa3e Sả Chanh và Bưởi'])
+      expect({ title, ...matchListing(title, 'Nước lau sàn,1L', [sa]) }).toMatchObject({ ok: false });
+    expect(matchListing('Nước lau sàn Fuwa3e hương Sả Chanh, Hoa Hồng', 'Sả Chanh 1L', [sa])).toEqual({ ok: true, slug: 's' });
+    expect(matchListing('Nước lau sàn Sả chanh Fuwa3e chính hãng', 'Nước lau sàn,1L', [sa])).toEqual({ ok: true, slug: 's' });
+  });
+
   it('"cam kết chính hãng" vẫn bỏ qua', () => {
     expect(matchListing('Nước lau sàn Sả chanh Fuwa3e, cam kết chính hãng', '1L', [sa])).toEqual({ ok: true, slug: 's' });
   });
