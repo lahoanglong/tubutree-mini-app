@@ -63,6 +63,8 @@ function release(): void {
 
 /** Máy chủ đã trả lời và từ chối hẳn (hết hàng, ngừng bán, sai dữ liệu): gửi lại cũng vậy. Lỗi mạng, 5xx, 401, 408, 429 là lỗi tạm. */
 function rejectedForGood(err: unknown): boolean {
+  // Khoá tạm ngưng sẽ tắt lại: giữ giỏ khách để gộp sau.
+  if ((err as { code?: unknown } | null)?.code === 'ORDERING_PAUSED') return false;
   const status = (err as { status?: unknown } | null)?.status;
   return typeof status === 'number' && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
 }

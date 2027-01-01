@@ -101,6 +101,7 @@ describe('checkout.ordering_paused', () => {
     ['thêm một món', (s: any) => s.addItem('u1', { variationId: 'v', quantity: 1 })],
     ['thêm cả bộ', (s: any) => s.addItemsBatch('u1', [{ variationId: 'v', quantity: 1 }], undefined)],
     ['mua lại đơn cũ', (s: any) => s.addItems('u1', [{ variationId: 'v', quantity: 1 }])],
+    ['nhận giỏ được gửi', (s: any) => s.fillItems('u1', [{ variationId: 'v', quantity: 1 }], 'share')],
   ] as const)('giỏ: %s', (_name, run) => {
     const add = (paused: boolean, role: string) => {
       const user = { findUnique: async () => ({ role }) };

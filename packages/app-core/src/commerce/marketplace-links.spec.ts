@@ -15,6 +15,11 @@ describe('resolveMarketplaceLinks', () => {
     expect(out.map((l) => l.url)).toEqual(['https://example.test/shopee', 'https://www.lazada.vn/shop/fuwa3e-vietnam']);
   });
 
+  it('hàng đối tác: chỉ link riêng, không trỏ về gian Tubu', () => {
+    const out = resolveMarketplaceLinks({ brand: 'Khác', links: [own('lazada')], tiktokShopUrl: 'https://www.tiktok.com/x', partner: true });
+    expect(out.map((l) => l.platform)).toEqual(['lazada']);
+  });
+
   it('không link riêng: thương hiệu khác dùng gian Tubu Tree, TikTok lấy từ cấu hình', () => {
     const out = resolveMarketplaceLinks({ brand: 'Visante', links: [], tiktokShopUrl: 'https://www.tiktok.com/x' });
     expect(out.map((l) => l.url)).toEqual(['https://shopee.vn/tubu.tree', 'https://www.tiktok.com/x', 'https://www.lazada.vn/shop/tubu-tree']);

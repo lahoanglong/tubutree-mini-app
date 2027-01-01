@@ -503,7 +503,7 @@ function Detail({
           {action.label}
         </button>
       )}
-      {action?.kind === 'link' && (
+      {action?.kind === 'link' && !(paused && action.to.startsWith('/gio-hang')) && (
         <Link href={action.to} onClick={onNavigate} className={`${ui.btnPrimary} w-full`}>
           {action.label}
         </Link>

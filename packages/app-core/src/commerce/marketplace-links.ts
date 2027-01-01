@@ -16,14 +16,17 @@ export interface ProductMarketplaceData {
   brand: string;
   links: MarketplaceLink[];
   tiktokShopUrl: string;
+  /** Hàng đối tác tự giao: gian của Tubu không bán món đó. */
+  partner?: boolean;
 }
 
 /** Link riêng của món thắng; chưa có thì link gian chính thức theo thương hiệu. Sàn không có link nào thì bỏ dòng. */
-export function resolveMarketplaceLinks({ brand, links, tiktokShopUrl }: ProductMarketplaceData): MarketplaceLink[] {
+export function resolveMarketplaceLinks({ brand, links, tiktokShopUrl, partner }: ProductMarketplaceData): MarketplaceLink[] {
   const fuwa = /fuwa/i.test(brand);
   return MARKETPLACE_PLATFORMS.flatMap((platform) => {
     const own = links.find((l) => l.platform === platform);
     if (own) return [own];
+    if (partner) return [];
     if (platform === 'tiktokshop') return tiktokShopUrl ? [{ platform, url: tiktokShopUrl, shopName: fuwa ? 'Fuwa3e' : 'Tubu Tree' }] : [];
     const official = OFFICIAL_MARKETPLACES.find((c) => c.kind === platform && c.tubuBrand === !fuwa);
     return official ? [{ platform, url: official.url, shopName: official.name }] : [];

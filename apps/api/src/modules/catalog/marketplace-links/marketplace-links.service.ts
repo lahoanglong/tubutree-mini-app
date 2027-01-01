@@ -26,13 +26,14 @@ export class MarketplaceLinksService {
   async forCustomer(productId: string) {
     const product = await this.prisma.product.findFirst({
       where: { ...PUBLIC_PRODUCT_WHERE, id: productId },
-      select: { brand: true, marketplaceLinks: { select: LINK_SELECT } },
+      select: { brand: true, fulfilment: true, marketplaceLinks: { select: LINK_SELECT } },
     });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     const raw = await this.config.get<unknown>(tiktokShopKey(product.brand), '');
     const tiktok = typeof raw === 'string' ? raw.trim() : '';
     return {
       brand: product.brand,
+      partner: product.fulfilment === 'MERCHANT',
       links: product.marketplaceLinks.filter((l) => !linkError(l.platform, l.url)),
       tiktokShopUrl: tiktok && !linkError('tiktokshop', tiktok) ? tiktok : '',
     };

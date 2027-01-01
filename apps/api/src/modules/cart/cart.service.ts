@@ -1012,6 +1012,7 @@ export class CartService {
     addSource: string,
   ): Promise<number> {
     if (lines.length === 0) return 0;
+    await this.assertAddOpen(userId);
     const cartId = await this.ensureCart(userId);
     const variationIds = lines.map((l) => l.variationId);
     const { inCart, added } = await this.prisma.$transaction(async (tx) => {
@@ -1167,6 +1168,7 @@ export class CartService {
     });
     if (!item || item.cartId !== cartId)
       throw new NotFoundException('Không tìm thấy mục giỏ hàng.');
+    if (quantity > item.quantity) await this.assertAddOpen(userId);
     if (quantity > 0 && quantity > item.variation.stock) {
       throw new BadRequestException(overStockText(item.variation.stock));
     }
