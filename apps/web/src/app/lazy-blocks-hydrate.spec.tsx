@@ -24,6 +24,10 @@ vi.mock('./san-pham/[slug]/pdp-story-band', async () => {
   await gate.wait;
   return { PdpStoryBand: () => <main data-testid="body">Nội dung từ máy chủ</main> };
 });
+vi.mock('./san-pham/[slug]/pdp-rails', async () => {
+  await gate.wait;
+  return { PdpRails: () => <main data-testid="body">Nội dung từ máy chủ</main> };
+});
 
 const Ctx = createContext(0);
 /** Như AuthProvider: đổi giá trị context ngay sau khi khung trang sống. */
