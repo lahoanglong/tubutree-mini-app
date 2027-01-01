@@ -467,14 +467,15 @@ describe('CatalogService.getBySlug — liên kết sang trang nhãn hàng (BUYER
     expect(r.brandSlug).toBe('hector');
     expect(r).not.toHaveProperty('brandRef');
     const arg = findUnique.mock.calls[0]![0] as { select: { brandRef: { select: object } } };
-    expect(arg.select.brandRef.select).toEqual({ slug: true, isPublished: true });
+    expect(arg.select.brandRef.select).toEqual({ slug: true, isPublished: true, name: true });
   });
 
   it('nhãn chưa công khai (trang /brand/:slug sẽ 404) hoặc sản phẩm không gắn nhãn → brandSlug null', async () => {
     const hidden = jest.fn().mockResolvedValue(row({ slug: 'hector', isPublished: false }));
     expect((await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: hidden } } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
     const none = jest.fn().mockResolvedValue(row(null));
-    expect((await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: none } } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
+    const brand = { findFirst: jest.fn().mockResolvedValue(null) };
+    expect((await new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: none }, brand } as unknown as PrismaService).getBySlug('x')).brandSlug).toBeNull();
   });
 });
 
@@ -2348,13 +2349,14 @@ describe('CatalogService — thẻ: fulfiller và isLoved', () => {
 });
 
 describe('CatalogService.listBrandProducts — GET /brand/public/:slug/products', () => {
-  const WHERE = { isActive: true, approvalStatus: 'APPROVED', brandId: 'b1' };
-  function setup(brand: { id: string } | null = { id: 'b1' }) {
+  const WHERE = { isActive: true, approvalStatus: 'APPROVED', AND: [expect.objectContaining({ OR: expect.arrayContaining([{ brandId: 'b1' }]) })] };
+  function setup(brand: { id: string; name: string } | null = { id: 'b1', name: 'Sachi' }) {
     const findMany = jest.fn().mockResolvedValue([card('p1'), card('p2')]);
     const count = jest.fn().mockResolvedValue(5);
     const brandFindFirst = jest.fn().mockResolvedValue(brand);
     const prisma = {
       brand: { findFirst: brandFindFirst },
+      adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) },
       product: { findMany: imgAware(findMany), count },
       flashSaleItem: noFlash(),
       $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
@@ -2366,7 +2368,7 @@ describe('CatalogService.listBrandProducts — GET /brand/public/:slug/products'
     const { svc, brandFindFirst } = setup(null);
     await expect(svc.listBrandProducts('khong-co', { page: 1, limit: 20 })).rejects.toBeInstanceOf(NotFoundException);
     await expect(svc.listBrandProducts('khong-co', { page: 1, limit: 20 })).rejects.toThrow('Thương hiệu không tồn tại hoặc chưa đăng.');
-    expect(brandFindFirst).toHaveBeenCalledWith({ where: { slug: 'khong-co', isPublished: true }, select: { id: true } });
+    expect(brandFindFirst).toHaveBeenCalledWith({ where: { slug: 'khong-co', isPublished: true }, select: { id: true, name: true } });
   });
 
   it('phân trang thật trên sản phẩm công khai của nhãn: trang 2 limit 2 → skip 2, take 2, total đúng', async () => {
@@ -2388,7 +2390,7 @@ describe('CatalogService.listBrandProducts — GET /brand/public/:slug/products'
 
   it('sort best_seller_30d dùng đường xếp hạng cùng bộ lọc nhãn', async () => {
     const findMany = jest.fn().mockResolvedValueOnce([{ id: 'x', soldApp30d: 1, soldApp: 1, soldExternal: 0 }]).mockResolvedValueOnce([card('x')]);
-    const prisma = { brand: { findFirst: jest.fn().mockResolvedValue({ id: 'b1' }) }, product: { findMany: imgAware(findMany), count: jest.fn() }, flashSaleItem: noFlash() } as unknown as PrismaService;
+    const prisma = { brand: { findFirst: jest.fn().mockResolvedValue({ id: 'b1', name: 'Sachi' }) }, adminAuditLog: { findMany: jest.fn().mockResolvedValue([]) }, product: { findMany: imgAware(findMany), count: jest.fn() }, flashSaleItem: noFlash() } as unknown as PrismaService;
     const r = await new CatalogService(prisma).listBrandProducts('sachi', { page: 1, limit: 20, sort: 'best_seller_30d' });
     expect(findMany.mock.calls[0][0].where).toEqual(WHERE);
     expect(r.data.map((c) => c.id)).toEqual(['x']);

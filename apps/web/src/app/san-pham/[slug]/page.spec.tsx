@@ -220,12 +220,12 @@ describe('/san-pham/[slug] — ghi "Đã xem gần đây"', () => {
 });
 
 describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB-18)', () => {
-  it('tên nhãn mở danh mục lọc theo nhãn như Mini App (brandBrowsePath), kể cả nhãn chưa có trang riêng', async () => {
-    for (const brandSlug of ['xanh-viet', undefined]) {
+  it('nhãn đã có trang thì vào thẳng /brand/:slug, chưa có thì mở danh mục lọc theo nhãn', async () => {
+    for (const [brandSlug, href] of [['xanh-viet', '/brand/xanh-viet'], [undefined, '/san-pham?brand=Xanh%20Vi%E1%BB%87t']] as const) {
       api.product = { ...PRODUCT, brandSlug };
       const c = await mount();
       const a = c.querySelector<HTMLAnchorElement>('a[aria-label="Xem sản phẩm thương hiệu Xanh Việt"]')!;
-      expect(a.getAttribute('href')).toBe('/san-pham?brand=Xanh%20Vi%E1%BB%87t');
+      expect(a.getAttribute('href')).toBe(href);
     }
   });
 
@@ -283,17 +283,13 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
     expect(specs.closest('[hidden]')).toBeNull();
     expect(c.querySelector('[data-testid="pdp-origin-toggle"]')).toBeNull();
     expect(c.querySelector('[data-pdp-block="origin"]')).toBeNull();
-    expect(cellOf(c, 'origin')!.textContent).toBe('Đến từFuwa3e · Thanh HóaXem trên bản đồ');
+    expect(cellOf(c, 'origin')).toBeNull();
     expect(cellOf(c, 'storage')!.textContent).toBe('Bảo quảnNơi khô ráo, tránh ánh nắng.');
     expect(cellOf(c, 'lot')!.textContent).toBe('Hạn dùngIn trên bao bì');
     const usage = c.querySelector<HTMLElement>('[data-testid="pdp-usage"]')!;
     expect(usage.closest('[hidden]')).toBeNull();
     expect(usage.textContent).toBe('Cách dùng1 nắp cho 4kg đồ.');
-    const map = cellOf(c, 'origin')!.querySelector<HTMLAnchorElement>('a[data-testid="pdp-origin-map"]')!;
-    expect(map.getAttribute('href')).toBe('/cau-chuyen?brand=fuwa3e');
-    expect(map.getAttribute('aria-label')).toBe('Xem Fuwa3e ở Thanh Hóa trên bản đồ');
-    expect(map.className).toContain('tubu-hit-44');
-    expect(c.querySelectorAll('[data-testid="pdp-origin-map"]')).toHaveLength(1);
+    expect(c.querySelector('[data-testid="pdp-origin-map"]')).toBeNull();
     expect(c.querySelector('[data-testid="pdp-origin-link"]')).toBeNull();
   });
 
@@ -305,15 +301,6 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
       expect(promise(c), name).toBe(badge);
       expect(cellOf(c, 'delivery')!.textContent, name).toContain('mai giao');
     }
-  });
-
-  it('chip xuất xứ đầu trang đã có (Pineboo): ô Đến từ ghi "Nhà máy Fuwa3e" nhưng không thêm lối bản đồ thứ hai', async () => {
-    api.product = { ...PRODUCT, brand: 'Pineboo', name: 'Xịt tràm cho bé Pineboo 150ml' };
-    const c = await mount();
-    expect(c.querySelector('[data-testid="pdp-origin-link"]')).not.toBeNull();
-    expect(cellOf(c, 'origin')!.textContent).toBe('Đến từNhà máy Fuwa3e · Thanh Hóa');
-    expect(c.querySelector('[data-testid="pdp-origin-map"]')).toBeNull();
-    expect(c.querySelectorAll('a[href="/cau-chuyen?brand=fuwa3e"]')).toHaveLength(1);
   });
 
   it('không rõ nơi làm ra, mô tả không có cách dùng hay bảo quản: không có ô Đến từ, Bảo quản, lối bản đồ hay khối Cách dùng', async () => {
@@ -369,38 +356,10 @@ describe('/san-pham/[slug] — "TP.HCM" chỉ nói một lần, ở lịch giao'
 });
 
 describe('/san-pham/[slug] — chip xuất xứ cạnh tên nhãn (PO B3)', () => {
-  const originOf = (c: HTMLElement) => c.querySelector<HTMLAnchorElement>('[data-testid="pdp-origin-link"]');
-
-  it('Pineboo: chip "Fuwa3e · Thanh Hóa" dẫn bản đồ Fuwa3e, nằm cùng nhóm với nhãn, vùng chạm 44px và có aria-label', async () => {
-    api.product = { ...PRODUCT, brand: 'Pineboo', name: 'Xịt tràm cho bé Pineboo 150ml' };
-    const c = await mount();
-    const chip = originOf(c)!;
-    expect(chip.textContent).toBe('Fuwa3e · Thanh Hóa');
-    expect(chip.getAttribute('href')).toBe('/cau-chuyen?brand=fuwa3e');
-    expect(chip.getAttribute('aria-label')).toBe('Xem xuất xứ Fuwa3e · Thanh Hóa trên bản đồ');
-    expect(chip.className).toContain('min-h-11');
-    expect(chip.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    const brandLink = c.querySelector<HTMLAnchorElement>('a[aria-label="Xem sản phẩm thương hiệu Pineboo"]')!;
-    expect(brandLink.parentElement).toBe(chip.parentElement);
-    // Nhóm nhãn + chip tự xuống dòng (flex-wrap, min-w-0) nên cụm Tim/Chia sẻ không bị đẩy tràn ở 320px.
-    expect(chip.parentElement!.className).toContain('flex-wrap');
-    expect(chip.parentElement!.className).toContain('min-w-0');
-    expect(chip.parentElement!.nextElementSibling!.className).toContain('flex-none');
-  });
-
-  it('nhãn có ghim riêng chỉ hiện tên tỉnh: Sokfarm → "Vĩnh Long (Trà Vinh cũ)", Fuwa3e → "Thanh Hóa"', async () => {
-    for (const [brand, label, id] of [['Sokfarm', 'Vĩnh Long (Trà Vinh cũ)', 'sokfram'],['Fuwa3e', 'Thanh Hóa', 'fuwa3e']] as const) {
+  it('không có chip xuất xứ cạnh tên nhãn, kể cả nhãn có ghim trên bản đồ', async () => {
+    for (const brand of ['Pineboo', 'Sokfarm', 'Fuwa3e']) {
       api.product = { ...PRODUCT, brand };
-      const chip = originOf(await mount())!;
-      expect(chip.textContent).toBe(label);
-      expect(chip.getAttribute('href')).toBe(`/cau-chuyen?brand=${id}`);
-    }
-  });
-
-  it('nhãn chưa có ghim hoặc vỏ "Tubu Tree" thì không có chip', async () => {
-    for (const brand of ['Xanh Việt', 'Tubu Tree']) {
-      api.product = { ...PRODUCT, brand };
-      expect(originOf(await mount())).toBeNull();
+      expect((await mount()).querySelector('[data-testid="pdp-origin-link"]')).toBeNull();
     }
   });
 });

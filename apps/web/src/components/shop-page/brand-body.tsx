@@ -38,6 +38,9 @@ export interface BrandBodyProps {
   mapOriginId: string | null;
   /** Dòng xuất xứ từ bản đồ, dùng khi bản ghi Brand chưa nhập `origin` ("Thanh Hóa (nhà máy Fuwa3e)" cho Pineboo); null khi không có ghim. */
   originFallback?: string | null;
+  /** Nguyên liệu và câu chuyện vùng của chính nhãn (hộp trên bản đồ); thiếu thì ẩn. */
+  originIngredient?: string | null;
+  originStory?: string | null;
   /** Lối vào trang Tiết kiệm với Refill khi nhãn có hàng trên trang đó (trang server quyết định); null/thiếu thì không có. */
   refillEntry?: RefillEntryLink | null;
 }
@@ -54,7 +57,7 @@ const LINK_BTN = 'inline-flex min-h-11 flex-none items-center justify-center rou
  * Thân trang `/brand/[slug]` (client): đầu shop có Theo dõi và Chia sẻ, số liệu (kèm người theo dõi), tab Shop | Sản phẩm | Câu chuyện
  * như Mini App. Sản phẩm phân trang thật qua API (trang server chỉ nhận 30 món đầu).
  */
-export function BrandBody({ brand: b, mapOriginId, originFallback = null, refillEntry = null }: BrandBodyProps) {
+export function BrandBody({ brand: b, mapOriginId, originFallback = null, originIngredient = null, originStory = null, refillEntry = null }: BrandBodyProps) {
   const router = useRouter();
   const [rawTab, setTab] = useShallowTab(SHOP_TAB_KEYS, 'shop');
   const [promoNote, setPromoNote] = useState<string | null>(null);
@@ -67,16 +70,20 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
   // Link cũ `?tab=story` của thương hiệu không có tab này không được thành trang trắng.
   const tab = rawTab === 'story' && !hasStory ? 'shop' : rawTab;
   const originRow = originText && (
-    <div className="mb-2 flex items-center justify-between gap-2">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <MapPin className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
-        <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
-      </span>
-      {mapOriginId && (
-        <Link href={`/cau-chuyen?brand=${mapOriginId}`} className={LINK_BTN}>
-          Xem trên bản đồ
-        </Link>
-      )}
+    <div className="mb-2" data-testid="brand-origin">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <MapPin className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
+          <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
+        </span>
+        {mapOriginId && (
+          <Link href={`/cau-chuyen?brand=${mapOriginId}`} className={LINK_BTN}>
+            Xem trên bản đồ
+          </Link>
+        )}
+      </div>
+      {originIngredient && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {originIngredient}</Text>}
+      {originStory && !b.story && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{originStory}</Text>}
     </div>
   );
   const productCount = b.productCount ?? b.products.length;
@@ -110,7 +117,6 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
             header={
               <ShopHeader
                 compact
-                actionInNameRow
                 imageSource="brand"
                 title={b.name}
                 coverUrl={b.coverUrl}

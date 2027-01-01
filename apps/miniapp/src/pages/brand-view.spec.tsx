@@ -173,13 +173,8 @@ describe('BrandViewPage — nội dung và hành vi giữ nguyên', () => {
     mocks.getBrandFollowState.mockResolvedValue({ following: true, followerCount: 12 });
     renderPage();
     const following = await screen.findByRole('button', { name: /Đang theo dõi/ });
-    // Chỉ còn dấu tích trên màn: chữ rộng ~175px đứng cạnh tên làm tên thương hiệu vỡ giữa chữ.
-    expect(screen.getByText('Đang theo dõi').style.position).toBe('absolute');
-    expect(following.style.minWidth).toBe('2.75rem');
-    // Ô biểu tượng của nút luôn chừa khoảng bên phải: dấu tích phải nằm chung hộp căn giữa với chữ ẩn.
-    const box = screen.getByText('Đang theo dõi').parentElement!;
-    expect(box.style.justifyContent).toBe('center');
-    expect(box.querySelector('svg')).not.toBeNull();
+    // Khách không hiểu dấu tích đứng một mình: chữ phải hiện trên màn.
+    expect(screen.getByText('Đang theo dõi').style.position).not.toBe('absolute');
     fireEvent.click(following);
     await waitFor(() => expect(mocks.unfollowBrand).toHaveBeenCalledWith('sachi'));
   });

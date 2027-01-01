@@ -30,7 +30,6 @@ import { Button } from '../components/ui/button';
 import { Icon } from '../components/ui/icon';
 import { IconButton } from '../components/ui/icon-button';
 import { PageHeader } from '../components/ui/page-header';
-import { SR_ONLY } from '../components/ui/sr-only';
 import { ProductRail } from '../components/ui/product-rail';
 import { ScrollRow } from '../components/ui/scroll-row';
 import { SectionHeader } from '../components/ui/section-header';
@@ -169,16 +168,20 @@ export default function BrandViewPage() {
   // Link cũ `?tab=story` của thương hiệu không có tab này không được thành trang trắng.
   const tab = rawTab === 'story' && !hasStory ? 'shop' : rawTab;
   const originRow = originText && (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <MapPin size={16} color="var(--color-text-brand)" aria-hidden />
-        <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
-      </span>
-      {mapOrigin && (
-        <Button variant="secondary" onPress={() => navigate(`/brand-story?brand=${mapOrigin.id}`)} style={{ flexShrink: 0 }}>
-          Xem trên bản đồ
-        </Button>
-      )}
+    <div style={{ marginBottom: 8 }} data-testid="brand-origin">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <MapPin size={16} color="var(--color-text-brand)" aria-hidden />
+          <Text variant="body-sm" as="span">Xuất xứ: {originText}</Text>
+        </span>
+        {mapOrigin && (
+          <Button variant="secondary" onPress={() => navigate(`/brand-story?brand=${mapOrigin.id}`)} style={{ flexShrink: 0 }}>
+            Xem trên bản đồ
+          </Button>
+        )}
+      </div>
+      {mapOrigin?.ingredient && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {mapOrigin.ingredient}</Text>}
+      {mapOrigin?.story && !b.story && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{mapOrigin.story}</Text>}
     </div>
   );
   const productCount = b.productCount ?? b.products.length;
@@ -213,7 +216,6 @@ export default function BrandViewPage() {
       </div>
       <ShopHeader
         compact
-        actionInNameRow
         stats={stats}
         title={b.name}
         coverUrl={b.coverUrl}
@@ -243,7 +245,6 @@ export default function BrandViewPage() {
                   if (r.isError) notify({ text: getLoadErrorMessage(r.error), type: 'error' });
                 });
               }}
-              // Nút đứng cạnh tên thương hiệu: đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ.
               aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
               style={{ minWidth: '2.75rem', paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
             >
@@ -251,7 +252,7 @@ export default function BrandViewPage() {
                 // Không dùng prop `icon`: ô của nó luôn chừa khoảng bên phải nên dấu tích đứng một mình bị lệch trái.
                 <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon icon={Check} size="sm" tone="brand" />
-                  <span style={SR_ONLY}>{fillCopy('shop.following')}</span>
+                  <span style={{ marginLeft: 'var(--p-space-2)' }}>{fillCopy('shop.following')}</span>
                 </span>
               ) : (
                 fillCopy('shop.follow')

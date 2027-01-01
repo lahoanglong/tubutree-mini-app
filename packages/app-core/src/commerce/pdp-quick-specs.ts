@@ -257,7 +257,6 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
     add('meaning', flower.meaning, true);
     add('care', flower.care, true);
   } else {
-    add('origin', row('origin')?.[0]);
     add('pack', packValue(product));
     const storage = row('storage')?.[0];
     add('storage', storage ? clipStorage(storage) : null);

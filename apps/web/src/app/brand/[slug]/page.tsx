@@ -67,7 +67,7 @@ export default async function BrandPage({
   // Thân trang là client (Theo dõi, tab, phân trang) nên chỉ nhận dữ liệu thuần; điện thoại bìa tràn mép nên main không đệm.
   return (
     <main data-page-bleed className={`${PAGE_WIDE} py-6 max-md:p-0 max-md:pb-[calc(90px+var(--safe-bottom))]`}>
-      <BrandBody brand={b} mapOriginId={mapOrigin?.id ?? null} originFallback={mapOrigin?.text ?? null} refillEntry={refillEntry} />
+      <BrandBody brand={b} mapOriginId={mapOrigin?.id ?? null} originFallback={mapOrigin?.text ?? null} originIngredient={mapOrigin?.ingredient ?? null} originStory={mapOrigin?.story ?? null} refillEntry={refillEntry} />
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
     </main>
   );

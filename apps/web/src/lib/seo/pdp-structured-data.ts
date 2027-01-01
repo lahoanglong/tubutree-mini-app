@@ -13,7 +13,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export { vnDateOf } from '../product-seo';
 
-type BrandedProduct = Pick<ProductDetail, 'brand' | 'slug' | 'variations' | 'subscribeProgram'>;
+type BrandedProduct = Pick<ProductDetail, 'brand' | 'brandSlug' | 'slug' | 'variations' | 'subscribeProgram'>;
 
 /** Cấu hình công khai, chỉ để biết khu Thực phẩm và khu Hoa có đang mở không. */
 type ZoneConfig = Parameters<typeof pdpBrandLink>[1];

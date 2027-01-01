@@ -275,8 +275,9 @@ test.describe('/dang-nhap và /cau-chuyen 390px', () => {
   });
 
   for (const width of [320, 360, 390]) {
-    test(`/cau-chuyen ${width}px: không phần tử chữ nào nhỏ hơn 12px, nhãn bản đồ không đè nhau`, async ({ page }, testInfo) => {
+    test(`/cau-chuyen ${width}px: không phần tử chữ nào nhỏ hơn 12px, nhãn bản đồ không đè nhau`, async ({ page, api }, testInfo) => {
       test.skip(testInfo.project.name !== 'Web Customer Mobile', 'khổ điện thoại');
+      api.get('/brands', []);
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/cau-chuyen');
       await page.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => {});

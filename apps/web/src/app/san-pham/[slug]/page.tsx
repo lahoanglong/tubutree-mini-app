@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { AlertCircle, ChevronRight, MapPin } from 'lucide-react';
+import { AlertCircle, ChevronRight } from 'lucide-react';
 import { isChodeliMuaHoSku, isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Badge } from '@/components/mini/badge';
@@ -34,7 +34,6 @@ import ProductGallery from '@/components/product-gallery';
 import ShareButton from '@/components/share-button';
 import { WishlistHeart } from '@/components/catalog/wishlist-heart';
 import { brandAccent } from '@/components/mini/brand-accent';
-import { pdpOriginLink } from '@/lib/brand-origins';
 import { createServerHttp } from '@/lib/core-http-server';
 import { seoClaimOptions } from '@/lib/seo-claim';
 import { refillEntryLink } from '@/lib/refill-entry';
@@ -152,8 +151,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const productUrl = `${SITE_URL}/san-pham/${encodeURIComponent(product.slug)}`;
   const fulfillerText = pdpFulfillerText(product);
   const unavailableText = pdpUnavailableText(product);
-  const originLink = pdpOriginLink(product.brand);
-  const originView = pdpOriginView(product, { originChip: originLink !== null });
+  // Xuất xứ của thương hiệu chỉ nói ở trang thương hiệu: trang món không có chip, không mở lối bản đồ.
+  const originView = pdpOriginView(product, { originChip: true });
   const partnerNote = unavailableText ? null : pdpPartnerNote(product);
   const fulfillerIsTubu = fulfillerText === 'Tubu Tree giao hàng';
   const retailOnly = isRetailOnly(product);
@@ -285,10 +284,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <ShopTopBar title={product.name} threshold={400} />
               <div data-pdp-block="main" data-section="pdp-main" className={`flex min-w-0 flex-col ${phoneBandPad} max-md:py-4`}>
               {/* items-start: nhãn và xuất xứ có thể thành hai dòng; Tim/Chia sẻ đứng cùng hàng với dòng nhãn, không lơ lửng giữa hai dòng. */}
-              <div className="flex items-start justify-between gap-2">
-                {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flex-wrap, min-w-0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
+              {/* md:mb-1: tên món bên dưới không lấn 1px vào vùng chạm 44px của hàng này. */}
+              <div className="flex items-start justify-between gap-2 md:mb-1">
+                {/* Tên thương hiệu dài xuống dòng trong nhóm này (min-w-0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                {/* Như Mini App: tên nhãn mở danh mục lọc theo nhãn (brandBrowsePath), không rẽ sang trang nhãn; hàng của khu Thực phẩm, Hoa mở trang khu, khu đóng thì chỉ là chữ. */}
+                {/* Như Mini App (pdpBrandLink): nhãn có trang thì vào trang nhãn, chưa có thì danh mục lọc theo nhãn; hàng của khu Thực phẩm, Hoa mở trang khu, khu đóng thì chỉ là chữ. */}
                 {brandHref ? (
                   <Link
                     href={brandHref}
@@ -302,17 +302,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   <span data-testid="pdp-brand-name" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)] md:text-sm">
                     {brandName}
                   </span>
-                )}
-                {originLink && (
-                  <Link
-                    href={`/cau-chuyen?brand=${encodeURIComponent(originLink.id)}`}
-                    data-testid="pdp-origin-link"
-                    aria-label={originLink.ariaLabel}
-                    className="tubu-hit-44 inline-flex min-h-11 min-w-11 max-w-full items-center gap-1 text-xs text-[var(--color-text-secondary)]"
-                  >
-                    <MapPin className="h-3.5 w-3.5 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
-                    <span className="min-w-0 truncate">{originLink.label}</span>
-                  </Link>
                 )}
                 </div>
                 <div className="flex flex-none items-center">

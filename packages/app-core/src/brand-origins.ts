@@ -182,6 +182,8 @@ export interface BrandPageOrigin {
   id: string;
   /** Dòng "Xuất xứ: …" khi bản ghi Brand chưa nhập xuất xứ: tỉnh, kèm "(nhà máy Fuwa3e)" khi nhãn mượn vùng nhà máy. */
   text: string;
+  ingredient?: string;
+  story?: string;
 }
 
 /** Xuất xứ dự phòng cho trang thương hiệu `/brand/<slug>` (web) và `brand-view` (Mini) từ bản đồ; không ghim thì null. */
@@ -189,7 +191,10 @@ export function brandPageOrigin(brand: { slug: string; name: string }): BrandPag
   const origin = findBrandOrigin(brand);
   if (!origin) return null;
   const own = origin.id === brand.slug || isOwnName(origin, brand.name);
-  return { id: origin.id, text: own ? originPlace(origin) : `${originPlace(origin)} (nhà máy ${origin.brand})` };
+  // Nguyên liệu và câu chuyện vùng là của chính nhãn: nhãn mượn vùng nhà máy chỉ có dòng xuất xứ.
+  return own
+    ? { id: origin.id, text: originPlace(origin), ingredient: origin.ingredient, story: origin.story }
+    : { id: origin.id, text: `${originPlace(origin)} (nhà máy ${origin.brand})` };
 }
 
 /**
@@ -283,6 +288,18 @@ export function productOrigin(p: { brand: string; name: string }): ProductOrigin
 /** Đường dẫn danh sách sản phẩm của nhãn hành trình: tìm theo từ khoá trong tên (`?q=`), không lọc `?brand=` vì cột brand của PROD đều là "Tubu Tree". */
 export function brandBrowseTarget(origin: BrandOrigin, base: '/san-pham' | '/browse'): string {
   return `${base}?${new URLSearchParams({ q: origin.searchKeyword }).toString()}`;
+}
+
+/** Nút chính của hộp trên bản đồ: trang thương hiệu khi `GET /brands` trả slug cho đúng tên danh mục, không thì lối tìm sản phẩm. */
+export function brandStoryCta(
+  origin: BrandOrigin,
+  brands: ReadonlyArray<{ brand: string; slug?: string | null }>,
+  base: '/san-pham' | '/browse',
+): { href: string; label: string } {
+  const slug = brands.find((b) => b.brand.toLowerCase() === origin.catalogBrand.toLowerCase())?.slug;
+  return slug
+    ? { href: `/brand/${encodeURIComponent(slug)}`, label: `Vào trang ${origin.brand}` }
+    : { href: brandBrowseTarget(origin, base), label: `Khám phá sản phẩm ${origin.brand}` };
 }
 
 /** Vỏ chung của PROD: mọi SKU mang brand này nên nó không phân biệt nhãn nào, không được hiện như một thương hiệu. */

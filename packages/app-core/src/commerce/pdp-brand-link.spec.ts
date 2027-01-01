@@ -34,6 +34,11 @@ describe('pdpBrandLink', () => {
     for (const config of [undefined, null, {}, { ...ON, flowerZoneEnabled: undefined }]) expect(both(item, config)).toEqual([null, null]);
   });
 
+  it('thương hiệu đã có trang: web và Mini cùng vào thẳng trang đó; hàng của khu vẫn theo khu', () => {
+    expect(both({ ...p('nuoc-rua-chen', 'Fuwa3e'), brandSlug: 'fuwa3e' }, ON)).toEqual(['/brand/fuwa3e', '/brand/fuwa3e']);
+    expect(both({ ...p('cdl-tom-su', 'Chợ Deli'), brandSlug: 'cho-deli' }, ON)).toEqual(['/thuc-pham', '/s/cho-deli']);
+  });
+
   it('hàng khác giữ nguyên đích từng ký tự, không phụ thuộc cờ khu', () => {
     for (const config of [undefined, {}, ON]) expect(both(p('nuoc-giat', 'Tubu Tree', null), config)).toEqual([LIST, LIST]);
   });

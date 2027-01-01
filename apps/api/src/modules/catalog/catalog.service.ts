@@ -42,6 +42,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { ProductQuery, type ProductSort } from './dto/product-query.dto';
 import { loadCollectionItems } from './storefront-collection-items';
 import type { BrandProductsQuery } from './dto/brand-products-query.dto';
+import { brandProductsWhere, publicBrandSlug } from '../brand/brand-link';
 import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
 import { NO_EXPANSION, relevanceMatchSql, type SearchExpansion } from './search-relevance';
 import { SearchMatchService } from './search-match.service';
@@ -1231,9 +1232,9 @@ export class CatalogService {
    * ở 30 món của `getPublicBySlug`. Nhãn chưa đăng thì 404 như trang nhãn.
    */
   async listBrandProducts(slug: string, query: BrandProductsQuery) {
-    const brand = await this.prisma.brand.findFirst({ where: { slug, isPublished: true }, select: { id: true } });
+    const brand = await this.prisma.brand.findFirst({ where: { slug, isPublished: true }, select: { id: true, name: true } });
     if (!brand) throw new NotFoundException('Thương hiệu không tồn tại hoặc chưa đăng.');
-    return this.listPage(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, brandId: brand.id }), query);
+    return this.listPage(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [await brandProductsWhere(this.prisma, brand)] }), query);
   }
 
   /**
@@ -1258,7 +1259,7 @@ export class CatalogService {
         ...this.publicProductScalars,
         variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: this.publicVariationSelect },
         // Chỉ slug + cờ công khai của nhãn (không kéo cả bản ghi Brand: có ownerUserId): để tên nhãn ở PDP dẫn sang /brand/:slug.
-        brandRef: { select: { slug: true, isPublished: true } },
+        brandRef: { select: { slug: true, isPublished: true, name: true } },
         // Danh mục MSS chỉ để kiểm nhóm hàng Mini App ẩn, bỏ khỏi phản hồi ngay dưới.
         mssEnrichment: channelMssFactsSelect(),
         // take:20 — trang chi tiết không phân trang review; sản phẩm nhiều review sẽ load hết
@@ -1298,7 +1299,7 @@ export class CatalogService {
     const enrichment = opts.enrichment ?? (await this.publishedEnrichment(product.id));
     const publicProduct = enrichment ? mergeEnrichment(tubuProduct, enrichment) : tubuProduct;
     // Nhãn chưa công khai thì /brand/:slug trả 404: không đưa slug ra để FE không dựng liên kết chết.
-    const brandSlug = brandRef?.isPublished ? brandRef.slug : null;
+    const brandSlug = await publicBrandSlug(this.prisma, product, brandRef);
     // Cờ `eco.product_badges_enabled` tắt: null, trang sản phẩm không có khoá `ecoFacts` (như trước cờ).
     const ecoFacts = this.eco ? await this.eco.productFacts(product.id) : null;
     // Thẻ "Đổi xanh" tính ở máy chủ cho từng phân loại (Zalo cân tổng dung lượng thô của gói Mini); chỉ khi có sự thật đã duyệt và cờ là boolean true.

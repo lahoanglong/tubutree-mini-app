@@ -8,7 +8,7 @@ import { api } from '../services/api';
 import type { PageResponse, ProductCard } from '../services/shop-api';
 import { formatVnd } from '../utils/format';
 import { haptic } from '../utils/haptic';
-import { BRAND_ORIGINS, brandBrowseTarget, originPlace, type BrandOrigin } from '../utils/brand-origins';
+import { BRAND_ORIGINS, brandStoryCta, originPlace, type BrandOrigin } from '../utils/brand-origins';
 import { vi } from '../i18n/vi';
 import { PageHeader } from '../components/ui/page-header';
 import { BottomSheet } from '../components/ui/bottom-sheet';
@@ -370,16 +370,30 @@ function IngredientMap({ onPick, activeId }: { onPick: (loc: BrandOrigin) => voi
 
 function BrowseButton({ origin, onGo }: { origin: BrandOrigin; onGo: () => void }) {
   const goSmart = useSmartNavigate();
+  const [brands, setBrands] = useState<{ brand: string; slug?: string | null }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api?.get<{ brand: string; slug?: string | null }[]>('/brands'))
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.data)) setBrands(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const cta = brandStoryCta(origin, brands, '/browse');
   return (
     <Button
       fullWidth
       onPress={() => {
         onGo();
-        goSmart(brandBrowseTarget(origin, '/browse'));
+        goSmart(cta.href);
       }}
       style={{ marginTop: 16 }}
     >
-      Khám phá sản phẩm {origin.brand}
+      {cta.label}
     </Button>
   );
 }

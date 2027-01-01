@@ -88,7 +88,6 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
 
   const buttons = (
     <div className="flex items-center gap-1">
-      {/* Điện thoại: nút đứng cạnh tên thương hiệu, nên đệm hẹp và trạng thái đang theo dõi chỉ còn dấu tích; rộng hơn thì tên vỡ giữa chữ. */}
       <Button
         variant="secondary"
         icon={following ? undefined : Plus}
@@ -102,7 +101,7 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
           // Không dùng prop `icon`: ô của nó luôn chừa 8px bên phải nên dấu tích đứng một mình bị lệch trái.
           <span className="flex items-center justify-center gap-2">
             <Icon icon={Check} size="sm" tone="brand" />
-            <span className="sr-only md:not-sr-only">{fillCopy('shop.following')}</span>
+            <span>{fillCopy('shop.following')}</span>
           </span>
         ) : (
           fillCopy('shop.follow')
