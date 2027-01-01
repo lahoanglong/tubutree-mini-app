@@ -234,6 +234,7 @@ async function main() {
   if (step === 'doc') return;
 
   if (step === 'xuat') {
+    if (existsSync(join(dir, '.khong-nhap'))) fail('Thư mục này chỉ để chấm (có tệp .khong-nhap), không xuất lô nhập.');
     // Ảnh chưa chấm sẽ bị bỏ, và nhập lại đánh giá đã có thì ảnh cũ mất theo.
     const seenKeys = new Set(decisions.map((d) => `${d.reviewKey} ${d.url}`));
     const missing = data.rows.flatMap((r) => (r.images ?? []).filter((u) => !seenKeys.has(`${reviewKeyOf(r)} ${u}`))).length;
