@@ -136,3 +136,10 @@ scripts/ops/check-no-real-contact.test.mjs
 scripts/ops/shopee-doc-tep/shopee-doc-tep.test.mjs
 scripts/release/pre-submit-lib.test.mjs
 scripts/zalo-review/check-pro-readiness.test.mjs
+apps/api/src/modules/catalog/image-resize.spec.ts
+apps/api/src/modules/catalog/image-resize.controller.spec.ts
+apps/web/src/components/product-gallery.spec.tsx
+apps/web/src/lib/image-src.spec.ts
+apps/web/src/components/mini/product-image.spec.tsx
+apps/web/src/components/home/new-customer-gift.spec.tsx
+packages/app-core/src/image-src.spec.ts

@@ -50,7 +50,7 @@ jobs:
       - run: pnpm build '--filter=!@tubutree/web' '--filter=!@tubutree/miniapp'
       - name: Đo
         env:
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:3111/api
+          NEXT_PUBLIC_API_BASE_URL: https://localhost:3443/api
           API_BASE_URL: http://localhost:3111/api
           NEXT_PUBLIC_ZALO_APP_ID: '1111111111'
         run: |
@@ -58,7 +58,7 @@ jobs:
           grep -c productionBrowserSourceMaps apps/web/next.config.mjs
           mkdir -p apps/web/public
           (cd apps/api && node -e "const s=require('sharp');s({create:{width:1000,height:1000,channels:3,background:'#888',noise:{type:'gaussian',mean:128,sigma:18}}}).jpeg({quality:60}).toFile('../web/public/do.jpg')")
-          (cd apps/api && pnpm exec tsx -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.product.updateMany({data:{images:['https://localhost:3443/do.jpg'],thumbnail:'https://localhost:3443/do.jpg'}}).then(()=>p.\$disconnect())")
+          (cd apps/api && pnpm exec tsx -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.product.updateMany({data:{images:['https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mucz6v1xwl4y7d'],thumbnail:'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mucz6v1xwl4y7d'}}).then(()=>p.\$disconnect())")
           (pnpm --filter @tubutree/api dev > api.log 2>&1 &)
           timeout 180 sh -c 'until curl -sf http://localhost:3111/api/health >/dev/null; do sleep 2; done'
           NODE_ENV=production pnpm --filter @tubutree/web exec next build
@@ -67,6 +67,9 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout /tmp/k.pem -out /tmp/c.pem 2>/dev/null
           (node do-trang-mon/h2.cjs > h2.log 2>&1 &)
           timeout 60 sh -c 'until curl -skf https://localhost:3443/san-pham >/dev/null; do sleep 2; done'
+          IMG=https%3A%2F%2Fdown-vn.img.susercontent.com%2Ffile%2Fvn-11134207-81ztc-mucz6v1xwl4y7d
+          curl -s -o /dev/null -w 'ANH goc %{http_code} %{size_download} B\n' https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mucz6v1xwl4y7d
+          for w in 160 320 480 640 960; do curl -sk -H 'Accept: image/avif,image/webp' -o /dev/null -w "ANH w=$w %{http_code} %{size_download} B\n" "https://localhost:3443/api/img?w=$w&u=$IMG"; done
           NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/lab-vitals.mjs --base https://localhost:3443 --api http://localhost:3111 --net slow4g --runs 5 --pages "$(curl -s 'http://localhost:3111/api/products?limit=1' | node -pe '"/san-pham/"+JSON.parse(require("fs").readFileSync(0)).data[0].slug')" --out "$PWD/do-trang-mon/lab.json"
       - name: Chụp và thử
         run: |
