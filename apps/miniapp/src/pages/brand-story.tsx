@@ -26,7 +26,7 @@ const byId = new Map(BRAND_ORIGINS.map((o) => [o.id, o]));
 const PROVENANCE_PILLARS = [
   { num: '01', title: 'Bản địa minh bạch', body: '8 vùng nguyên liệu từ Thanh Hóa đến Cửu Long' },
   { num: '02', title: 'Lên men & ép lạnh', body: 'Giữ hoạt chất thực vật lành tính nguyên bản' },
-  { num: '03', title: 'Tuần hoàn vỏ chai', body: 'Thu hồi vỏ sạch miễn ship kèm đơn tiếp theo' },
+  { num: '03', title: 'Tuần hoàn vỏ chai', body: 'Gửi vỏ chai sạch kèm đơn Tubu giao lần sau, đủ 3.000 điểm thì miễn phí giao hàng. Điểm Xanh cộng khi kho nhận.' },
 ] as const;
 
 const miniRegionCache = new Map<string, ProductCard[]>();
