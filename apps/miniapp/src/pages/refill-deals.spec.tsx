@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Page: ({ children }: { children: ReactNode }) => <div className="zaui-page">{children}</div>,
+  Page: ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`zaui-page ${className}`}>{children}</div>,
   useNavigate: () => mocks.navigate,
 }));
 vi.mock('../lib/smart-nav', () => ({ useSmartNavigate: () => mocks.goSmart }));
@@ -76,6 +76,12 @@ beforeEach(() => {
 });
 
 describe('RefillDealsPage (Mini App, tubu-w17-01)', () => {
+  it('đầu trang nằm cạnh nút lùi: không dùng lớp `page` (đệm 48px) chồng lên chỗ PageHeader đã chừa ngang', () => {
+    const { container } = renderPage();
+    expect(container.querySelector('.zaui-page')!.classList.contains('page')).toBe(false);
+    expect(container.querySelector('.tubu-ph-title h1')).not.toBeNull();
+  });
+
   it('h1, câu mở đầu "tới X%", mỗi hàng "Thay cho <chai>" + thẻ gói; báo đã hiện MỘT lần cho cả trang; chạm thẻ mở trang gói', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { level: 1, name: 'Tiết kiệm với Refill' })).toBeTruthy();

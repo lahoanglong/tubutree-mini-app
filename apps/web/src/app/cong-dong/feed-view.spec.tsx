@@ -154,6 +154,14 @@ describe('FeedView — đã đăng nhập', () => {
     expect(feedCalls()).toHaveLength(0);
   });
 
+  it('khách lạ: nút Đăng nhập đứng trước đoạn giới thiệu, để tới được nút mà không phải đọc qua chữ', async () => {
+    mocks.auth.status = 'idle';
+    const { container } = await mount();
+    const login = container.querySelector('a[href^="/dang-nhap"]')!;
+    const intro = container.querySelector('[data-testid="community-guest-intro"]')!;
+    expect(login.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('đang khôi phục phiên: không hiện cổng đăng nhập và không tải bài', async () => {
     mocks.auth.status = 'idle';
     mocks.auth.initialized = false;
