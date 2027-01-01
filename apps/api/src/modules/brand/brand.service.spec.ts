@@ -84,7 +84,22 @@ describe('BrandService.getPublicBySlug', () => {
     prisma.product.count.mockResolvedValue(57);
     const out = await new BrandService(prisma, brandConfig, noPairs).getPublicBySlug('sachi', NOW);
     expect(out.productCount).toBe(57);
-    const where = { brandId: 'b1', isActive: true, approvalStatus: 'APPROVED' };
+    const where = {
+      isActive: true,
+      approvalStatus: 'APPROVED',
+      AND: [
+        {
+          OR: [
+            { brandId: 'b1' },
+            {
+              brand: { in: ['Sachi'], mode: 'insensitive' },
+              id: { notIn: [] },
+              OR: [{ brandId: null }, { brandRef: { name: { in: ['Tubu Tree'], mode: 'insensitive' } } }],
+            },
+          ],
+        },
+      ],
+    };
     expect(prisma.product.count).toHaveBeenCalledWith({ where });
     expect(prisma.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
   });

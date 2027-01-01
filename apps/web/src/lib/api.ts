@@ -302,6 +302,7 @@ export interface BrandCount {
   count: number;
   /** Slug trang /brand/:slug khi nhãn đã công khai; API cũ chưa trả → không có liên kết. */
   slug?: string | null;
+  logoUrl?: string | null;
 }
 export async function getBrands(): Promise<BrandCount[]> {
   return fetchList<BrandCount>('/brands', 600, (json) => json as BrandCount[]);

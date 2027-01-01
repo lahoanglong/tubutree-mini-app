@@ -69,10 +69,10 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
     expect(v.usage).toEqual(['Pha 1 nắp với 5 lít nước.']);
   });
 
-  it('ô Đến từ lấy đúng dòng Đến từ của khối Nguồn gốc, nhãn "Đến từ"; giá trị ngắn đứng một ô', () => {
+  it('hàng Tubu không có ô Đến từ: xuất xứ của thương hiệu nói ở trang thương hiệu', () => {
     const originView = { map: null, rows: [{ key: 'origin' as const, label: 'Đến từ', lines: ['Cỏ Mềm · Bến Tre'] }] };
     const v = pdpQuickSpecs({ product: product(), originView, fulfillerKind: 'TUBU' });
-    expect(v.specs[0]).toEqual({ key: 'origin', label: 'Đến từ', value: 'Cỏ Mềm · Bến Tre', wide: false });
+    expect(v.specs.map((s) => s.key)).not.toContain('origin');
   });
 
   it('tên phân loại mặc định, trùng tên sản phẩm hay trùng nhau bị bỏ; quá 3 thì "+n"', () => {

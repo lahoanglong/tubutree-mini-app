@@ -174,7 +174,7 @@ export const vi = {
 
   browse: {
     title: 'Danh mục',
-    viewBrand: (brand: string) => `Xem trang thương hiệu ${brand}`,
+    visitBrand: 'Vào trang',
     searchPlaceholder: 'Tìm sản phẩm…',
     searchLabel: 'Tìm sản phẩm',
     clearSearch: 'Xoá từ khoá',

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { GENERIC_CATALOG_BRANDS, canonicalCatalogBrand } from '@tubutree/shared-types';
+import { GENERIC_CATALOG_BRANDS, canonicalCatalogBrand, catalogBrandSpellings } from '@tubutree/shared-types';
 
 /** `admin_audit_logs.action` khi admin gỡ món khỏi thương hiệu: món có trong sổ này không bao giờ được máy tự nối lại. */
 export const BRAND_DETACH_ACTION = 'BRAND_PRODUCT_DETACH';
@@ -38,6 +38,29 @@ export function brandIdLookup(db: Pick<Prisma.TransactionClient, 'brand'>): (bra
       loading = null;
       throw err;
     }
+  };
+}
+
+/** Món còn gắn thương hiệu chung "Tubu Tree" trong khi cột `brand` đã ghi một thương hiệu cụ thể. */
+export const isStaleCommonLink = (linkedName: string | null | undefined, brand: string): boolean =>
+  !!linkedName && isCommonBrandText(linkedName) && !isCommonBrandText(brand);
+
+/**
+ * Món của trang thương hiệu: món gắn đúng thương hiệu, cộng món ghi tên thương hiệu ở `products.brand` nhưng chưa gắn hay còn gắn thương hiệu
+ * chung, để số trên trang khớp danh sách lọc theo thương hiệu. Món admin đã gỡ thì không kéo lại.
+ */
+export async function brandProductsWhere(db: Pick<Prisma.TransactionClient, 'adminAuditLog'>, brand: BrandRow): Promise<Prisma.ProductWhereInput> {
+  if (isCommonBrandText(brand.name)) return { brandId: brand.id };
+  const detached = await db.adminAuditLog.findMany({ where: { action: BRAND_DETACH_ACTION }, select: { targetIds: true } });
+  return {
+    OR: [
+      { brandId: brand.id },
+      {
+        brand: { in: [...catalogBrandSpellings(brand.name)], mode: 'insensitive' },
+        id: { notIn: detached.flatMap((d) => d.targetIds) },
+        OR: [{ brandId: null }, { brandRef: { name: { in: GENERIC_CATALOG_BRANDS.filter(Boolean), mode: 'insensitive' } } }],
+      },
+    ],
   };
 }
 

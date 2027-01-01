@@ -26,7 +26,6 @@ import {
   Check,
   MessageCircle,
   Ticket,
-  MapPin,
 } from 'lucide-react';
 import { PRODUCT_NOT_FOUND } from '@tubutree/app-core/client-copy';
 import {
@@ -76,7 +75,6 @@ import { SR_ONLY } from '../components/ui/sr-only';
 import { QuantitySelector } from '../components/ui/quantity-selector';
 import { brandAccent, brandBrowseLabel, brandBrowsePath } from '../utils/brands';
 import { pdpBrandLink } from '@tubutree/app-core/commerce/pdp-brand-link';
-import { pdpOriginLink } from '../utils/brand-origins';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { formatVnd, formatSold } from '../utils/format';
 import { soldPercent } from '../utils/flash-display';
@@ -411,7 +409,7 @@ export default function ProductDetailPage() {
   // Dòng Đến từ, Cách dùng, Bảo quản đọc lại mô tả (parseRichText): ghi nhớ theo dữ liệu, không đọc lại mỗi lần chọn phân loại hay đổi số lượng.
   const originView = useMemo(() => {
     const d = product.data;
-    return d ? pdpOriginView(d, { originChip: pdpOriginLink(d.brand) !== null }) : null;
+    return d ? pdpOriginView(d, { originChip: true }) : null;
   }, [product.data]);
   const hasDescription = useMemo(() => {
     const text = product.data?.description;
@@ -731,7 +729,6 @@ export default function ProductDetailPage() {
   }
 
   const p = product.data;
-  const originLink = pdpOriginLink(p.brand);
   const pdpCoupons = (couponsQ.data ?? []).filter(
     (c) => !c.products || c.products.some((x) => x.id === p?.id),
   );
@@ -1407,36 +1404,6 @@ export default function ProductDetailPage() {
               <span data-testid="pdp-brand-name" style={{ ...LINK_BUTTON_STYLE, cursor: 'default' }}>
                 {brandName}
               </span>
-            )}
-            {originLink && (
-              <button
-                type="button"
-                className="tubu-press"
-                data-testid="pdp-origin-link"
-                aria-label={originLink.ariaLabel}
-                onClick={() => navigate(`/brand-story?brand=${encodeURIComponent(originLink.id)}`)}
-                style={{ ...LINK_BUTTON_STYLE, minWidth: 0, maxWidth: '100%' }}
-              >
-                <MapPin
-                  size={14}
-                  color="var(--color-text-brand)"
-                  aria-hidden
-                  style={{ flex: 'none' }}
-                />
-                <Text
-                  variant="caption"
-                  tone="secondary"
-                  style={{
-                    display: 'block',
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {originLink.label}
-                </Text>
-              </button>
             )}
           </div>
           <Box style={{ marginLeft: 'auto', flexShrink: 0 }}>

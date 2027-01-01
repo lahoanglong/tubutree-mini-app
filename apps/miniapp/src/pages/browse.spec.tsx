@@ -472,7 +472,7 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     renderAt('/browse?brand=Tubu');
     expect(await screen.findByRole('heading', { level: 2, name: 'Tubu' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bỏ lọc Tubu' })).toBeNull();
-    expect(await screen.findByRole('button', { name: 'Xem trang thương hiệu Tubu' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Tubu.*Vào trang/ })).toBeInTheDocument();
     expect(screen.queryByText(/nhãn hàng/i)).toBeNull();
   });
 

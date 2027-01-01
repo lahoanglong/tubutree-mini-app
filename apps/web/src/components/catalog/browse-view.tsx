@@ -46,6 +46,7 @@ import { Card, ListRow, PRIORITY_CARDS, ProductGrid, SortBar } from '@/component
 import { isGiftQuery } from '@tubutree/shared-types';
 import { fetchTetLanding } from '@tubutree/app-core/api/campaign';
 import { giftSearchLink } from '@tubutree/app-core/browse/gift-search';
+import { BrandMark } from './brand-mark';
 import { ListingBreadcrumb, ListingLayout, type BreadcrumbItem } from '@/components/layouts/listing-layout';
 import { ErrorState } from '@/components/ui/error-state';
 import { ProductGridSkeleton } from '@/components/ui/skeleton';
@@ -88,7 +89,7 @@ export interface BrowseInitial {
 
 export interface BrowseViewProps {
   initial?: BrowseInitial | null;
-  brands?: { brand: string; count: number; slug?: string | null }[];
+  brands?: { brand: string; count: number; slug?: string | null; logoUrl?: string | null }[];
   categories?: CategoryDTO[];
   /** Kệ Bán chạy nhất của hub do server tải sẵn. */
   bestSellers?: BestSellersPage;
@@ -400,6 +401,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const scope = state.category ? chipScope(categoriesQ.data, state.category) : null;
   // Trang thương hiệu (/brand/:slug) chỉ có khi thương hiệu đã công khai; đây là liên kết duy nhất dẫn tới nó từ danh mục.
   const brandSlug = singleBrand ? (brandsQ.data?.find((b) => b.brand === singleBrand)?.slug ?? null) : null;
+  const brandLogo = singleBrand ? (brandsQ.data?.find((b) => b.brand === singleBrand)?.logoUrl ?? null) : null;
   // h1 từ md: tên đang xem (danh mục chưa biết tên thì "Danh mục", không nhận nhầm là "Tất cả sản phẩm").
   const h1Text = hubState
     ? browseText.title
@@ -607,12 +609,21 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               />
             )}
             {brandSlug && !state.q && (
-              <p className="mb-2 text-sm">
-                <Link href={`/brand/${encodeURIComponent(brandSlug)}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-forest-700 underline">
-                  {browseText.viewBrand(singleBrand!)}
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </p>
+              <Link href={`/brand/${encodeURIComponent(brandSlug)}`} data-testid="browse-brand-card" className="tubu-press mb-2 block">
+                <Card>
+                  <ListRow
+                    style={{ padding: 0 }}
+                    icon={<BrandMark name={singleBrand!} logoUrl={brandLogo} />}
+                    title={singleBrand}
+                    trailing={
+                      <span className="inline-flex flex-none items-center gap-1 text-sm font-semibold text-forest-700">
+                        {browseText.visitBrand}
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    }
+                  />
+                </Card>
+              </Link>
             )}
             {scope && state.category && (
               <CategoryChipRow

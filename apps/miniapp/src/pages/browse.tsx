@@ -23,6 +23,7 @@ import { CartButton } from '../components/cart-button';
 import { CAPSULE_INSET_END } from '../utils/capsule';
 import { PullToRefresh } from '../components/pull-to-refresh';
 import { ActiveFilters } from '../components/catalog/active-filters';
+import { BrandMark } from '../components/catalog/brand-mark';
 import { BrowseHub } from '../components/catalog/browse-hub';
 import { CatalogGrid, CatalogGridSkeleton } from '../components/catalog/catalog-grid';
 import { CategoryChipRow } from '../components/catalog/category-chip-row';
@@ -424,18 +425,23 @@ export default function BrowsePage() {
             />
           )}
           {brandSlug && !state.q && (
-            <div style={{ padding: '0 16px' }}>
-              <button
-                type="button"
-                className="tubu-press"
-                onClick={() => navigate(`/brand/${encodeURIComponent(brandSlug)}`)}
-                style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit' }}
-              >
-                <Text variant="label" tone="brand">
-                  {vi.browse.viewBrand(singleBrand!)}
-                </Text>
-                <ChevronRight size={16} aria-hidden style={{ color: 'var(--color-text-brand)' }} />
-              </button>
+            <div style={{ padding: '0 16px' }} data-testid="browse-brand-card">
+              <Card>
+                <ListRow
+                  style={{ padding: 0 }}
+                  icon={<BrandMark name={singleBrand!} logoUrl={brands.data?.find((b) => b.brand === singleBrand)?.logoUrl} />}
+                  title={singleBrand}
+                  onPress={() => navigate(`/brand/${encodeURIComponent(brandSlug)}`)}
+                  trailing={
+                    <span style={{ display: 'inline-flex', flex: 'none', alignItems: 'center', gap: 4 }}>
+                      <Text variant="label" tone="brand" as="span">
+                        {vi.browse.visitBrand}
+                      </Text>
+                      <ChevronRight size={16} aria-hidden style={{ color: 'var(--color-text-brand)' }} />
+                    </span>
+                  }
+                />
+              </Card>
             </div>
           )}
           {scope && state.category && (

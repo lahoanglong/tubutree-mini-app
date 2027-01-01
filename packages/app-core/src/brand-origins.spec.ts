@@ -5,6 +5,7 @@ import {
   brandBrowseTarget,
   brandOriginOf,
   brandPageOrigin,
+  brandStoryCta,
   canonicalBrandName,
   findBrandOrigin,
   journeyBrandHref,
@@ -82,6 +83,23 @@ describe('brandOriginOf — suy ra nhãn hành trình từ tên', () => {
 
   it('mỗi nhãn có từ khoá tìm khớp chính nó (từ khoá suy ngược ra đúng nhãn)', () => {
     for (const o of BRAND_ORIGINS) expect(brandOriginOf(o.searchKeyword)?.id).toBe(o.id);
+  });
+});
+
+describe('brandStoryCta: nút chính của hộp trên bản đồ', () => {
+  const plateau = BRAND_ORIGINS.find((o) => o.id === 'leplateau')!;
+
+  it('thương hiệu có trang thì vào trang, khớp theo tên trong danh mục', () => {
+    expect(brandStoryCta(plateau, [{ brand: 'Le Plateau Coffee', slug: 'le-plateau-coffee' }], '/browse')).toEqual({
+      href: '/brand/le-plateau-coffee',
+      label: 'Vào trang Le Plateau',
+    });
+  });
+
+  it('chưa có trang hoặc chưa tải được danh sách thì giữ lối tìm sản phẩm', () => {
+    const fallback = { href: brandBrowseTarget(plateau, '/san-pham'), label: 'Khám phá sản phẩm Le Plateau' };
+    expect(brandStoryCta(plateau, [{ brand: 'Le Plateau Coffee', slug: null }], '/san-pham')).toEqual(fallback);
+    expect(brandStoryCta(plateau, [], '/san-pham')).toEqual(fallback);
   });
 });
 
