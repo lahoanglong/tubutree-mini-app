@@ -36,6 +36,8 @@ const GuestCartReminder = lazy(() =>
 interface Benefit {
   icon: LucideIcon;
   text: string;
+  /** Câu cho dòng tóm tắt một hàng; bỏ trống thì dùng `text`. */
+  short?: string;
 }
 
 /**
@@ -52,9 +54,11 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
     out.push({
       icon: Truck,
       text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
+      short: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFromShort(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirstShort,
     });
   } else {
-    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(formatVnd(cfg.freeshipThreshold)) });
+    const min = formatVnd(cfg.freeshipThreshold);
+    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(min), short: homeText.newGift.freeShipFromShort(min) });
   }
   const earnPct = cfg.loyalty ? earnPctOf(cfg.loyalty) : null;
   if (cfg.loyalty && earnPct != null) {
@@ -127,7 +131,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
     ? [homeText.newGift.voucherShort(voucherAmountText(voucher)), minOrderShort(voucher.minOrder)].filter(Boolean).join(' · ')
     : promised && promised.amount > 0
       ? WEB_MEMBER_INVITE_SHORT
-      : benefits[0]!.text;
+      : (benefits[0]!.short ?? benefits[0]!.text);
   const voucherDetail = voucher
     ? [voucher.minOrder ? homeText.newGift.voucherMinOrder(formatVnd(voucher.minOrder)) : null, homeText.newGift.voucherExpires(formatDate(voucher.endAt))]
         .filter(Boolean)
@@ -135,9 +139,8 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
     : null;
 
   const giftRow = (
-        // Lưới hai hàng: dòng lợi ích chạy hết bề ngang dưới cả nút mua, để khổ 390 không cắt chữ.
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignContent: 'center', alignItems: 'center', columnGap: 'var(--space-inline-sm)', height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)' }}>
-          <div style={{ display: 'contents' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)', height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             {/* Điện thoại: nút gập (Mini App). Từ khổ chi tiết luôn mở sẵn, nút ẩn hẳn (không còn trong cây trợ năng) và tiêu đề là chữ tĩnh. */}
             {side !== 'above' && (
               <div className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
@@ -169,18 +172,18 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
             )}
             {/* Dòng lợi ích cao 16px cố định: nút gập 44 + 16 = 60 nằm gọn trong 64, câu dài cắt "…" chứ không xuống dòng làm dải cao thêm. */}
             {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
-            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
               <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>
                 {headline}
               </Text>
             </div>
           </div>
           {promised && promised.amount > 0 ? (
-            <Link href="/dang-nhap" aria-label={homeCopy.guestGift.cta} className="zaui-btn zaui-btn-primary tubu-btn" style={{ ...CTA_STYLE, gridColumn: 2, gridRow: 1 }}>
+            <Link href="/dang-nhap" aria-label={homeCopy.guestGift.cta} className="zaui-btn zaui-btn-primary tubu-btn" style={CTA_STYLE}>
               <span>{homeCopy.guestGift.ctaShort}</span>
             </Link>
           ) : (
-            <Link href="/san-pham" className="zaui-btn zaui-btn-secondary tubu-btn" style={{ ...CTA_STYLE, gridColumn: 2, gridRow: 1 }}>
+            <Link href="/san-pham" className="zaui-btn zaui-btn-secondary tubu-btn" style={CTA_STYLE}>
               <span>{homeText.newGift.cta}</span>
             </Link>
           )}
