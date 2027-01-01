@@ -139,4 +139,6 @@ export class ImportExternalReviewsDto {
   items!: ImportExternalReviewItemDto[];
   /** Bỏ dòng có bình luận ngắn hơn số ký tự này ("có tâm"); thiếu hoặc 0 = nhận mọi dòng như trước. */
   @IsOptional() @IsInt() @Min(0) @Max(2000) minCommentLength?: number;
+  /** Đồng ý ghi cả gian chưa từng nhập (lần gửi trước trả `newShops`). */
+  @IsOptional() @IsBoolean() confirmNewShop?: boolean;
 }

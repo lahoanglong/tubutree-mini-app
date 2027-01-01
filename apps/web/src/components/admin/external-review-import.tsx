@@ -7,7 +7,9 @@ import { downloadCsvFile, generateSkippedReviewsCsv } from '@/lib/export-csv';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { useConfirm } from './confirm-dialog';
 import { Notice } from './ui';
-import { QUALITY_MIN_COMMENT, parseImportItems, skippedRows, type SkippedRow } from './external-review-import-logic';
+import { QUALITY_MIN_COMMENT, newShopConfirm, parseImportItems, skippedRows, type SkippedRow } from './external-review-import-logic';
+
+const NOT_CONFIRMED = 'Chưa ghi dòng nào: gian mới chưa được xác nhận.';
 
 interface Totals {
   created: number;
@@ -33,7 +35,13 @@ export function ExternalReviewImport({ onDirty }: { /** Còn dữ liệu chưa n
   const inFlight = useRef(false);
 
   const run = useMutation({
-    mutationFn: (items: ExternalReviewImportItem[]) => importExternalReviews(items, qualityOnly ? QUALITY_MIN_COMMENT : undefined),
+    // null = admin không xác nhận gian mới, chưa ghi dòng nào.
+    mutationFn: async (items: ExternalReviewImportItem[]) => {
+      const min = qualityOnly ? QUALITY_MIN_COMMENT : undefined;
+      const res = await importExternalReviews(items, min);
+      if (!res.newShops?.length) return res;
+      return (await confirm(newShopConfirm(res.newShops))) ? importExternalReviews(items, min, true) : null;
+    },
     onSettled: () => {
       inFlight.current = false;
     },
@@ -53,6 +61,7 @@ export function ExternalReviewImport({ onDirty }: { /** Còn dữ liệu chưa n
     inFlight.current = true;
     run.mutate(parsed.items, {
       onSuccess: (res) => {
+        if (!res) return setError(NOT_CONFIRMED);
         setImportedText(text);
         setTotals({ created: res.created, updated: res.updated, verified: res.verifiedBuyers ?? 0 });
         setRows(skippedRows(parsed.items, res.skipped));
@@ -76,6 +85,7 @@ export function ExternalReviewImport({ onDirty }: { /** Còn dữ liệu chưa n
     inFlight.current = true;
     run.mutate([{ ...row.item, confirmProductMatch: true }], {
       onSuccess: (res) => {
+        if (!res) return setError(NOT_CONFIRMED);
         const still = res.skipped[0];
         if (still) {
           setRows((cur) => cur.map((r) => (r.index === row.index ? { ...r, reason: still.reason, canConfirm: false } : r)));

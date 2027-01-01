@@ -558,6 +558,13 @@ export interface ImportSoldExternalResult {
   unknownSkus?: string[];
   /** SKU mà gian này đã có số mới hơn ngày của lần nhập: KHÔNG được ghi. */
   staleSkus?: string[];
+  /** Gian chưa từng nhập: có thì KHÔNG dòng nào được ghi. */
+  newShops?: NewShop[];
+}
+/** Gian máy chủ chưa từng thấy, cần admin xác nhận rồi gửi lại với `confirmNewShop`. */
+export interface NewShop {
+  source: string;
+  shopName: string;
 }
 /** Số của một gian: máy chủ lưu riêng theo gian rồi cộng lại. Bỏ trống thì `csv` là tổng gộp mọi sàn. */
 export interface SoldShop {
@@ -566,13 +573,14 @@ export interface SoldShop {
   takenAt: string;
 }
 /** `reviewed` = các dòng nhảy vọt admin đã xem; máy chủ chỉ chấp nhận xác nhận cho đúng các dòng này. */
-export const importSoldExternal = (csv: string, reviewed?: HeldSoldChange[], shop?: SoldShop) =>
+export const importSoldExternal = (csv: string, reviewed?: HeldSoldChange[], shop?: SoldShop, confirmNewShop?: boolean) =>
   apiFetch<ImportSoldExternalResult>('/admin/products/sold-external', {
     method: 'POST',
     body: {
       csv,
       ...(reviewed ? { confirmJump: true, expectHeld: reviewed.map((h) => ({ productId: h.productId, from: h.from, to: h.to })) } : {}),
       ...(shop ? { shop } : {}),
+      ...(confirmNewShop ? { confirmNewShop } : {}),
     },
   });
 /** Nguồn số "đã bán" của từng sản phẩm: đơn trong app vs nhập tay từ sàn, kèm lần sửa số sàn gần nhất. Chỉ đọc. */
@@ -2197,10 +2205,15 @@ export interface ExternalReviewImportResult {
   productsRecomputed: number;
   /** Số dòng có mã đơn sàn khớp đơn đã giao (được nhãn "Đã mua"). Thiếu khi API cũ. */
   verifiedBuyers?: number;
+  /** Gian chưa từng nhập: có thì KHÔNG dòng nào được ghi. */
+  newShops?: NewShop[];
 }
 /** Nhập đánh giá từ sàn (chỉ ADMIN). Nhập lại cùng mã là cập nhật. Dòng bị chặn trả kèm lý do trong `skipped`. */
-export const importExternalReviews = (items: ExternalReviewImportItem[], minCommentLength?: number) =>
-  apiFetch<ExternalReviewImportResult>('/admin/reviews/import-external', { method: 'POST', body: minCommentLength ? { items, minCommentLength } : { items } });
+export const importExternalReviews = (items: ExternalReviewImportItem[], minCommentLength?: number, confirmNewShop?: boolean) =>
+  apiFetch<ExternalReviewImportResult>('/admin/reviews/import-external', {
+    method: 'POST',
+    body: { items, ...(minCommentLength ? { minCommentLength } : {}), ...(confirmNewShop ? { confirmNewShop } : {}) },
+  });
 /** Route của module reviews (không nằm dưới /admin): BE tự tính lại điểm sao của sản phẩm sau khi ẩn/hiện. */
 /** Tạo/sửa câu trả lời của shop dưới đánh giá (W208, cờ reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
 export const putShopReply = (id: string, text: string) =>

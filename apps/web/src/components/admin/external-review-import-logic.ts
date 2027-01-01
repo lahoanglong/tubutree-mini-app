@@ -1,4 +1,14 @@
-import type { ExternalReviewImportItem, ExternalReviewImportSkipped } from '@/lib/admin-client';
+import type { ExternalReviewImportItem, ExternalReviewImportSkipped, NewShop } from '@/lib/admin-client';
+
+const SOURCE_LABEL: Record<string, string> = { SHOPEE: 'Shopee', LAZADA: 'Lazada', TIKTOK: 'TikTok Shop', TIKI: 'Tiki' };
+
+/** Hộp hỏi trước khi ghi gian chưa từng nhập; dùng chung cho nhập đánh giá và nhập lượt bán. */
+export const newShopConfirm = (shops: readonly NewShop[]) => ({
+  title: 'Gian chưa từng nhập',
+  message: `${shops.map((s) => `“${s.shopName}” (${SOURCE_LABEL[s.source] ?? s.source})`).join(', ')}\n\nGõ sai tên thì số của một gian bị tính thành hai gian. Đúng là gian mới?`,
+  confirmLabel: 'Đúng, gian mới',
+  cancelLabel: 'Để tôi sửa tên',
+});
 
 /** Khớp EXTERNAL_REVIEW_IMPORT_MAX của API. */
 export const IMPORT_MAX_ITEMS = 500;

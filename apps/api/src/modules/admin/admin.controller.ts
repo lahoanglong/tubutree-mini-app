@@ -317,6 +317,8 @@ export class ImportSoldExternalDto {
   @IsOptional() @IsString() @MaxLength(DEALER_PRICE_CSV_MAX_LENGTH) csv?: string;
   /** Đã xem các dòng nhảy vọt bị giữ ở lần gửi trước và đồng ý ghi (không có thì dòng nhảy vọt chỉ được trả về, không ghi). */
   @IsOptional() @IsBoolean() confirmJump?: boolean;
+  /** Đồng ý ghi gian chưa từng nhập. */
+  @IsOptional() @IsBoolean() confirmNewShop?: boolean;
   /** Các dòng nhảy vọt admin đã xem (productId, từ, thành); dòng nhảy vọt khác với danh sách này vẫn bị giữ. */
   @IsOptional() @IsArray() @ArrayMaxSize(IMPORT_ROWS_MAX) @ValidateNested({ each: true }) @Type(() => ReviewedSoldJumpDto) expectHeld?: ReviewedSoldJumpDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(IMPORT_ROWS_MAX) @ValidateNested({ each: true }) @Type(() => SoldExternalRowDto) rows?: SoldExternalRowDto[];
@@ -895,7 +897,7 @@ export class AdminController {
   setSoldExternal(@CurrentUser('sub') adminId: string, @Body() dto: ImportSoldExternalDto) {
     const rows = dto.csv ? soldExternalRowsOrThrow(dto.csv) : (dto.rows ?? []);
     const shop = dto.shop && { source: dto.shop.source, shopName: dto.shop.shopName, takenAt: new Date(dto.shop.takenAt) };
-    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump, expectHeld: dto.expectHeld, shop });
+    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump, expectHeld: dto.expectHeld, shop, askNewShop: !dto.confirmNewShop });
   }
 
   // Nguồn số "đã bán" (đơn trong app vs nhập tay từ sàn) + lần sửa số sàn gần nhất. Chỉ đọc.

@@ -8,6 +8,8 @@ import { vnDateKey } from '@/lib/week';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { BTN_SECONDARY, Notice } from './ui';
+import { useConfirm } from './confirm-dialog';
+import { newShopConfirm } from './external-review-import-logic';
 
 const nf = (n: number) => formatVnNumber(n);
 
@@ -26,7 +28,8 @@ export function soldImportMessage(r: ImportSoldExternalResult): string {
 export function SoldExternalPanel() {
   const [term, setTerm] = useState('');
   const [csv, setCsv] = useState('');
-  const [held, setHeld] = useState<{ csv: string; rows: HeldSoldChange[] } | null>(null);
+  const [held, setHeld] = useState<{ csv: string; rows: HeldSoldChange[]; newShopOk: boolean } | null>(null);
+  const { confirm, dialog } = useConfirm();
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unknown, setUnknown] = useState<string[]>([]);
@@ -38,15 +41,23 @@ export function SoldExternalPanel() {
   const sources = useQuery({ queryKey: ['admin-sold-sources', q], queryFn: () => getSoldSources(q), enabled: q.length >= 2 });
 
   const run = useMutation({
-    mutationFn: ({ text, reviewed }: { text: string; reviewed?: HeldSoldChange[] }) => importSoldExternal(text, reviewed, shop()),
+    // null = admin không xác nhận gian mới, chưa ghi dòng nào.
+    mutationFn: async ({ text, reviewed, newShopOk = false }: { text: string; reviewed?: HeldSoldChange[]; newShopOk?: boolean }) => {
+      const sent = shop();
+      const r = await importSoldExternal(text, reviewed, sent, newShopOk);
+      if (!r.newShops?.length) return { ...r, newShopOk };
+      if (!(await confirm(newShopConfirm(r.newShops)))) return null;
+      return { ...(await importSoldExternal(text, reviewed, sent, true)), newShopOk: true };
+    },
     onMutate: () => {
       setError(null);
       setDone(null);
       setUnknown([]);
     },
     onSuccess: (r, v) => {
+      if (!r) return setError('Chưa ghi dòng nào: gian mới chưa được xác nhận.');
       if (r.held && r.held.length > 0) {
-        setHeld({ csv: v.text, rows: r.held });
+        setHeld({ csv: v.text, rows: r.held, newShopOk: r.newShopOk });
         return;
       }
       setHeld(null);
@@ -168,7 +179,7 @@ export function SoldExternalPanel() {
             ))}
           </ul>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => run.mutate({ text: held.csv, reviewed: held.rows })} className={BTN_SECONDARY}>
+            <button type="button" disabled={busy} onClick={() => run.mutate({ text: held.csv, reviewed: held.rows, newShopOk: held.newShopOk })} className={BTN_SECONDARY}>
               {busy ? 'Đang nhập…' : 'Đã xem, vẫn nhập'}
             </button>
             <button type="button" disabled={busy} onClick={() => setHeld(null)} className={BTN_SECONDARY}>
@@ -177,6 +188,7 @@ export function SoldExternalPanel() {
           </div>
         </div>
       )}
+      {dialog}
     </section>
   );
 }

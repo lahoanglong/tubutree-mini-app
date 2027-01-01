@@ -5,6 +5,33 @@ import { answerConfirm, byText, click, flush, render, typeInto, type Rendered } 
 
 // W189: admin nhập đánh giá sàn, thấy lý do bỏ qua, đối chiếu ảnh rồi nhập lại ĐÚNG dòng đó.
 
+describe('ExternalReviewImport: gian chưa từng nhập', () => {
+  it('hỏi trước khi ghi: không đồng ý thì thôi, đồng ý thì gửi lại kèm xác nhận', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        bodies.push(body);
+        const data = body.confirmNewShop ? { created: 1, updated: 0, skipped: [] } : { created: 0, updated: 0, skipped: [], newShops: [{ source: 'SHOPEE', shopName: 'Tubu' }] };
+        return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+    const c = mount();
+    await submit(c, [item('1')]);
+    answerConfirm(false);
+    await flush();
+    expect(bodies).toHaveLength(1);
+    expect(c.textContent).toContain('Chưa ghi dòng nào');
+    click(byText(c, 'button', 'Nhập đánh giá'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(bodies.at(-1)).toMatchObject({ confirmNewShop: true });
+    expect(c.textContent).toContain('Đã tạo 1');
+  });
+});
+
 let mounted: Rendered[] = [];
 afterEach(() => {
   mounted.forEach((m) => m.unmount());

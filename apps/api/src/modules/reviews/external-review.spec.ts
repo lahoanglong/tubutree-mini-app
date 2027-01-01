@@ -310,6 +310,36 @@ describe('ReviewsService.importExternal: chặn gắn ảnh/đánh giá vào s�
   });
 });
 
+describe('ReviewsService.importExternal: gian chưa từng nhập phải xác nhận', () => {
+  const make = (known: string[]) => {
+    const prisma = {
+      product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', slug: 'sp' }]) },
+      variation: { findMany: jest.fn().mockResolvedValue([]) },
+      review: { groupBy: jest.fn().mockResolvedValue(known.map((sourceShopName) => ({ source: 'SHOPEE', sourceShopName }))) },
+      variationShopSold: { findMany: jest.fn().mockResolvedValue([]) },
+      productShopSold: { findMany: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn().mockResolvedValue({ created: 1 }),
+    };
+    return { prisma, svc: new ReviewsService(prisma as never, {} as never, {} as never) };
+  };
+  const items = [{ productSlug: 'sp', source: 'SHOPEE' as const, sourceShopName: 'Gian Mới', externalReviewId: '1', externalAuthorName: '', rating: 5, comment: '' }];
+
+  it('gian mới: trả tên gian, không ghi dòng nào', async () => {
+    const { prisma, svc } = make(['Gian Cũ']);
+    const r = await svc.importExternal(items, new Date(), 0, { askNewShop: true });
+    expect(r).toMatchObject({ created: 0, updated: 0, newShops: [{ source: 'SHOPEE', shopName: 'Gian Mới' }] });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('gian đã có hoặc đã xác nhận: ghi', async () => {
+    for (const [known, opts] of [[['gian moi'], { askNewShop: true }], [[], {}]] as const) {
+      const { prisma, svc } = make([...known]);
+      await svc.importExternal(items, new Date(), 0, opts);
+      expect(prisma.$transaction).toHaveBeenCalled();
+    }
+  });
+});
+
 describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại (W111)', () => {
   const A = 'https://down-vn.img.susercontent.com/a.jpg';
   const B = 'https://down-vn.img.susercontent.com/b.jpg';
