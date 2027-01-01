@@ -95,27 +95,6 @@ export function cartSaving(
   return items.reduce((sum, l) => sum + lineSaving(l), 0) + combo;
 }
 
-interface QuickReviewInput {
-  rating: number;
-  comment: string | null;
-  images: string[];
-  videoUrl: string | null;
-  createdAt: string;
-}
-
-/** "Đánh giá nhanh" ở PDP: chỉ đánh giá có chữ; có ảnh/video trước (bằng chứng thật nhất), rồi mới nhất. */
-export function pickQuickReviews<T extends QuickReviewInput>(items: readonly T[], n = 2): T[] {
-  const hasMedia = (r: T) => r.images.length > 0 || Boolean(r.videoUrl);
-  const time = (r: T) => {
-    const t = Date.parse(r.createdAt);
-    return Number.isNaN(t) ? 0 : t;
-  };
-  return items
-    .filter((r) => (r.comment ?? '').trim() !== '')
-    .sort((a, b) => Number(hasMedia(b)) - Number(hasMedia(a)) || time(b) - time(a))
-    .slice(0, n);
-}
-
 const BRAND_RAIL_MAX = 8;
 
 /**

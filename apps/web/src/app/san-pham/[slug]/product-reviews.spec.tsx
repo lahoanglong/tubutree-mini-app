@@ -631,6 +631,16 @@ describe('ProductReviews (web) — danh sách công khai', () => {
     expect(smallTouchTargets(c)).toEqual([]);
   });
 
+  it('thu gọn: 2 đánh giá mở sẵn là đúng 2 dòng đầu máy chủ trả, để bấm "Xem thêm" danh sách không đổi chỗ', async () => {
+    const items = [review('first', 5), review('second', 4), review('photo', 5, { images: ['/reviews/photo/images/0?v=1'], createdAt: '2026-12-31T00:00:00.000Z' })];
+    mocks.list = { ...LIST, count: 3, items };
+    const c = await mount({ collapsed: true });
+    const picked = [...c.querySelectorAll('[data-testid="review-picked"] li')].map((li) => li.textContent);
+    click(c.querySelector<HTMLButtonElement>('[data-testid="reviews-more"]')!);
+    await flush(4);
+    expect([...c.querySelectorAll('li.border-t')].slice(0, 2).map((li) => li.textContent)).toEqual(picked);
+  });
+
   it('thu gọn, không còn chip nào đáng lọc: "Xem thêm đánh giá" đưa tiêu điểm tới danh sách', async () => {
     const items = [review('a', 5), review('b', 5), review('c', 5)];
     mocks.list = { average: 5, count: 3, photoCount: 3, videoCount: 0, distribution: { 5: 3 }, items };

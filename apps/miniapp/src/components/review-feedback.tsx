@@ -78,8 +78,7 @@ export function HelpfulRow({ review, own, state, busy, onToggle }: { review: Rev
   const n = helpfulCountLabel(state.count);
   return (
     <button type="button" data-testid="review-helpful" className="tubu-press tubu-review-helpful" aria-pressed={state.on} aria-disabled={busy || undefined} onClick={onToggle}>
-      {fillCopy('review.helpful')}
-      {n && <span className="tubu-review-helpful-n">{` · ${n}`}</span>}
+      <span className="tubu-review-helpful-n">{n ? `${fillCopy('review.helpful')} · ${n}` : fillCopy('review.helpful')}</span>
     </button>
   );
 }

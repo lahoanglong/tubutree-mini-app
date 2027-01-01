@@ -78,8 +78,7 @@ export function HelpfulRow({ review, own, state, busy, onToggle }: { review: Pub
       onClick={onToggle}
       className={`mt-1 inline-flex min-h-11 items-center text-sm transition active:scale-[0.97] motion-reduce:active:scale-100 ${state.on ? 'font-semibold text-[var(--color-text-brand)]' : 'text-[var(--color-text-secondary)]'}`}
     >
-      {fillCopy('review.helpful')}
-      {n && <span className="tabular-nums">{` · ${n}`}</span>}
+      <span className="tabular-nums">{n ? `${fillCopy('review.helpful')} · ${n}` : fillCopy('review.helpful')}</span>
     </button>
   );
 }

@@ -22,7 +22,6 @@ import { ui } from '@/lib/guest-ui';
 import { Chip } from '@/components/mini/chip';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
-import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
   reviewSortOptions,
   DEFAULT_REVIEW_SORT,
@@ -140,7 +139,7 @@ export { ProductReviewsFallback } from './product-reviews-fallback';
 export const mediaSrc = (src: string) => (src.startsWith('/') ? apiMediaUrl(src) : src);
 
 /**
- * Đánh giá trên trang sản phẩm web: tóm tắt điểm, hàng chip lọc, 2 đánh giá mở sẵn (ưu tiên có ảnh, `pickQuickReviews`) và "Xem thêm đánh giá" mở danh
+ * Đánh giá trên trang sản phẩm web: tóm tắt điểm, hàng chip lọc, 2 đánh giá đầu máy chủ trả mở sẵn và "Xem thêm đánh giá" mở danh
  * sách công khai đầy đủ (mới nhất trước) như Mini App; bấm chip cũng mở danh sách theo chip đó. Form viết/sửa theo cùng luật với Mini App. Chưa có đánh giá thì chỉ một dòng. Nút "Viết đánh giá" chỉ có khi khách
  * đã đăng nhập và còn lần mua chưa đánh giá. `?danh-gia=<id đơn>` (từ chi tiết đơn) mở sẵn form cho đúng lần mua đó.
  */
@@ -237,7 +236,8 @@ export function ProductReviews({ slug }: { slug: string }) {
     sort,
   );
   const items = list.items;
-  const picked = data ? pickQuickReviews(data.items ?? []) : [];
+  // Đúng thứ tự máy chủ: chọn lại ở đây thì lệch với ô "Sắp xếp" và danh sách đổi chỗ khi bấm "Xem thêm".
+  const picked = data?.items?.slice(0, 2) ?? [];
   const gallery = data?.mediaGallery ?? [];
   // "Hữu ích" (W208): một lần hỏi "tôi đã bấm" cho mọi dòng đang vẽ (đánh giá nhanh + danh sách); chỉ khi máy chủ báo cờ bật.
   const helpful = useReviewHelpful(slug, [...picked, ...items], new Set(myReviews.map((r) => r.id)), data?.helpfulEnabled === true);

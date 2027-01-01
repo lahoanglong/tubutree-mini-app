@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cartSaving, lineCompareAt, lineSaving, PDP_FEED_SOURCE_LIMIT, pdpEtaParts, pdpShelves, pickQuickReviews } from './pdp-view';
+import { cartSaving, lineCompareAt, lineSaving, PDP_FEED_SOURCE_LIMIT, pdpEtaParts, pdpShelves } from './pdp-view';
 
 describe('pdpEtaParts (dòng ngày nhận một hàng dưới giá, giờ cắt đơn để ở mục Vận chuyển)', () => {
   const now = new Date('2026-12-28T03:00:00Z');
@@ -69,35 +69,6 @@ describe('lineSaving / lineCompareAt', () => {
       cartSaving(lines, 65_250);
       expect(JSON.stringify(lines)).toBe(before);
     });
-  });
-});
-
-const review = (id: string, over: Record<string, unknown> = {}) => ({
-  id,
-  rating: 5,
-  comment: `Chữ ${id}`,
-  images: [] as string[],
-  videoUrl: null as string | null,
-  createdAt: '2026-10-01T00:00:00.000Z',
-  ...over,
-});
-
-describe('pickQuickReviews', () => {
-  it('bỏ đánh giá không chữ, đánh giá có ảnh lên trước, cắt 2', () => {
-    const picked = pickQuickReviews([
-      review('a', { createdAt: '2026-10-05T00:00:00.000Z' }),
-      review('b', { comment: null, images: ['x.jpg'] }),
-      review('c', { images: ['y.jpg'], createdAt: '2026-09-01T00:00:00.000Z' }),
-      review('d', { comment: '   ' }),
-      review('e', { videoUrl: 'v.mp4', createdAt: '2026-08-01T00:00:00.000Z' }),
-    ]);
-    expect(picked.map((r) => r.id)).toEqual(['c', 'e']);
-  });
-
-  it('không có ảnh thì lấy mới nhất; ít hơn 2 thì trả đúng số có; rỗng thì rỗng', () => {
-    expect(pickQuickReviews([review('a'), review('b', { createdAt: '2026-10-09T00:00:00.000Z' }), review('c')]).map((r) => r.id)).toEqual(['b', 'a']);
-    expect(pickQuickReviews([review('a')]).map((r) => r.id)).toEqual(['a']);
-    expect(pickQuickReviews([])).toEqual([]);
   });
 });
 

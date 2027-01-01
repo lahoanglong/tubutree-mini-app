@@ -70,6 +70,8 @@ describe('HelpfulRow / useReviewHelpful (W208)', () => {
     expect(btn(c, 'a')!.getAttribute('aria-pressed')).toBe('false');
     expect(btn(c, 'b')!.getAttribute('aria-pressed')).toBe('true');
     expect(btn(c, 'a')!.textContent).toBe('Hữu ích · 5');
+    // Nút là hộp flex: chữ và dấu chấm tách thành hai con thì trình duyệt nuốt khoảng trắng giữa chúng.
+    expect([...btn(c, 'a')!.childNodes].map((n) => n.textContent)).toEqual(['Hữu ích · 5']);
   });
 
   it('số lượt 0 thì ẩn số; đánh giá không có helpfulCount (cờ tắt/API cũ) không vẽ gì và không hỏi mạng', async () => {

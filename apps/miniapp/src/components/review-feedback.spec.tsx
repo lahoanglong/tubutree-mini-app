@@ -100,6 +100,8 @@ describe('HelpfulRow / useReviewHelpful trên Mini (W208)', () => {
     await settle();
     expect(mocks.setCalls).toEqual([{ id: 'a', on: true }, { id: 'a', on: false }]);
     expect(btn('a')!.textContent).toBe('Hữu ích · 4');
+    // Nút là hộp flex: chữ và dấu chấm tách thành hai con thì trình duyệt nuốt khoảng trắng giữa chúng.
+    expect([...btn('a')!.childNodes].map((n) => n.textContent)).toEqual(['Hữu ích · 4']);
   });
 
   it('lỗi: hoàn lại trạng thái cũ, báo bằng thanh thông báo (429 có câu riêng)', async () => {

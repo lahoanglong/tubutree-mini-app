@@ -19,7 +19,6 @@ import { settleWithin } from '../utils/settle-within';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { useAuthStore } from '../store/auth';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
-import { pickQuickReviews } from '@tubutree/app-core/commerce/pdp-view';
 import {
   reviewSortOptions,
   DEFAULT_REVIEW_SORT,
@@ -165,8 +164,7 @@ export function ReviewsSection({
   /** Có thì lightbox ảnh đánh giá hiện nút "Thêm vào giỏ": đóng lightbox rồi chạy luồng thêm giỏ của trang. */
   onQuickAdd?: () => void;
   /**
-   * Số đánh giá mở sẵn khi chưa lọc (trang sản phẩm: 2). Có thì các đánh giá mở sẵn chọn theo `pickQuickReviews` (có chữ, có ảnh/video trước) từ
-   * trang đầu và đứng đầu danh sách; phần còn lại giữ thứ tự máy chủ. Không truyền thì mở REVIEW_STEP dòng theo thứ tự máy chủ.
+   * Số đánh giá mở sẵn khi chưa lọc (trang sản phẩm: 2), lấy đúng thứ tự máy chủ. Không truyền thì mở REVIEW_STEP dòng.
    */
   openCount?: number;
 }) {
@@ -276,10 +274,7 @@ export function ReviewsSection({
     moreOn ? { pages: moreQ.data?.pages, isFetching: moreQ.isFetching, isError: moreQ.isError } : undefined,
     sort,
   );
-  // Đánh giá mở sẵn chỉ chọn từ trang đầu: trang sau tải thêm không được đổi các dòng đã đứng đầu.
-  const lead = openCount !== undefined && defaultView ? pickQuickReviews(data?.items ?? [], openCount) : [];
-  const leadIds = new Set(lead.map((r) => r.id));
-  const filtered = lead.length > 0 ? [...lead, ...list.items.filter((r) => !leadIds.has(r.id))] : list.items;
+  const filtered = list.items;
   const gallery = data?.mediaGallery ?? [];
   // "Hữu ích" (W208): một lần hỏi "tôi đã bấm" cho mọi dòng đang vẽ; chỉ khi máy chủ báo cờ bật.
   const helpful = useReviewHelpful(slug, filtered, new Set(myReviews.map((r) => r.id)), data?.helpfulEnabled === true);

@@ -730,14 +730,14 @@ describe('ReviewsSection (C-076 di cư DS v2: giữ nguyên hành vi)', () => {
     };
     const shownComments = () => screen.queryAllByText(/^Nhận xét m\d$/).map((n) => n.textContent);
 
-    it('mở sẵn đúng 2 đánh giá, có ảnh/video trước; giữ tóm tắt điểm và phân bổ; "Xem thêm đánh giá" hiện tiếp theo thứ tự máy chủ', async () => {
+    it('mở sẵn đúng 2 dòng đầu máy chủ trả; giữ tóm tắt điểm và phân bổ; "Xem thêm đánh giá" hiện tiếp không đổi chỗ', async () => {
       mocks.fetchReviews.mockResolvedValue(MANY);
       renderSection({ openCount: 2 });
-      await screen.findByText('Nhận xét m3');
-      expect(shownComments()).toEqual(['Nhận xét m3', 'Nhận xét m5']);
+      await screen.findByText('Nhận xét m1');
+      expect(shownComments()).toEqual(['Nhận xét m1', 'Nhận xét m2']);
       expect(screen.getByRole('img', { name: '4,5 trên 5 sao' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Xem thêm đánh giá' }));
-      expect(shownComments()).toEqual(['Nhận xét m3', 'Nhận xét m5', 'Nhận xét m1', 'Nhận xét m2', 'Nhận xét m4', 'Nhận xét m6']);
+      expect(shownComments()).toEqual(['Nhận xét m1', 'Nhận xét m2', 'Nhận xét m3', 'Nhận xét m4', 'Nhận xét m5', 'Nhận xét m6']);
       expect(screen.queryByRole('button', { name: 'Xem thêm đánh giá' })).toBeNull();
     });
 
