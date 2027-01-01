@@ -13,7 +13,6 @@ import {
   type ZoneDaysOff,
 } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
-import { chodeliNonFoodKind } from './chodeli-goods';
 import type { PdpOriginView } from './pdp-origin';
 
 /**
@@ -28,9 +27,8 @@ import type { PdpOriginView } from './pdp-origin';
  *   các phân loại thật (tối đa 3); Bảo quản là câu đầu chủ hàng viết trong mô tả. Không có ô Hạn dùng khi chỉ biết "xem trên bao bì": ô phải
  *   nói điều khách chưa biết (hạn sử dụng cũng không thuộc thông tin bắt buộc trên trang bán, NĐ 85/2021).
  * - Ô cuối là Khung giao, chỉ cho vùng có lịch riêng, chữ lấy từ `zone-promise-copy` (một nguồn cho cả app): Thực phẩm nay đặt mai giao, Hoa hoả
- *   tốc theo khung giờ, cả hai chỉ TP.HCM; hàng Tubu và gian hàng tự giao không có ô. Món Mua hộ đặt trước bỏ ô giao và huy hiệu "Nay đặt, mai giao"
- *   vì nhãn Mua hộ dưới ảnh đã nói lịch thật. Tẩy rửa, vật dụng, đồ uống trong gian Chợ Deli (`chodeliNonFoodKind`) giữ ô giao, không có huy
- *   hiệu "Thực phẩm tươi".
+ *   tốc theo khung giờ, cả hai chỉ TP.HCM; hàng Tubu và gian hàng tự giao không có ô. Món Mua hộ đặt trước bỏ ô giao
+ *   vì nhãn Mua hộ dưới ảnh đã nói lịch thật. Hàng gian Chợ Deli không có huy hiệu cam kết: ô giao đã nói ngày.
  * Nhãn ô là "Đến từ" chứ không "Xuất xứ": bộ chặn tuyên bố coi "xuất xứ" là điều cần giấy tờ (xem `pdp-origin.ts`).
  * Hoa không có ô "Duyệt ảnh": huy hiệu cam kết của Hoa đã nói điều đó, một lời hứa không nói hai lần trên một màn.
  */
@@ -59,8 +57,6 @@ export const PDP_SPECS_COPY = {
   deliveryFoodOnWhen: 'Giao ngày {date}',
   deliveryFlowerWhen: 'Hoả tốc từ {lead} giờ, {open}–{close}',
   promiseGreen: 'Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng',
-  promiseFood: 'Thực phẩm tươi · Nay đặt, mai giao',
-  promiseFoodOn: 'Thực phẩm tươi · Giao ngày {date}',
   promiseFlower: 'Hoa tươi · Có thể xem ảnh bó hoa thật trước khi giao',
   specsAria: 'Thông số nhanh',
   usage: 'Cách dùng',
@@ -96,8 +92,6 @@ export const PDP_SPECS_COPY_MAX: Record<PdpSpecsCopyKey, number> = {
   deliveryFoodOnWhen: 18,
   deliveryFlowerWhen: 32,
   promiseGreen: 48,
-  promiseFood: 36,
-  promiseFoodOn: 36,
   promiseFlower: 52,
   specsAria: 16,
   usage: 10,
@@ -130,7 +124,7 @@ export interface PdpSpecCell {
   /** Giá trị dài (câu): chiếm cả hàng của lưới hai cột thay vì một ô. */
   wide: boolean;
 }
-export type PdpPromiseTone = 'green' | 'food' | 'flower';
+export type PdpPromiseTone = 'green' | 'flower';
 export interface PdpPromise {
   tone: PdpPromiseTone;
   text: string;
@@ -209,12 +203,12 @@ function cutoffOf(raw: string | null | undefined): string {
   return typeof raw === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw) ? raw : FOOD_CUTOFF_DEFAULT;
 }
 
-/** Huy hiệu và ô Khung giao của Thực phẩm: "mai giao" theo giờ chốt, hoặc đúng ngày khi ngày nghỉ dời ngày giao. */
-export function pdpFoodDelivery(input: Pick<PdpQuickSpecsInput, 'foodCutoff' | 'daysOff' | 'now' | 'hcmNoteShown'>): { promise: string; delivery: string } {
+/** Ô Khung giao của Thực phẩm: "mai giao" theo giờ chốt, hoặc đúng ngày khi ngày nghỉ dời ngày giao. */
+export function pdpFoodDelivery(input: Pick<PdpQuickSpecsInput, 'foodCutoff' | 'daysOff' | 'now' | 'hcmNoteShown'>): string {
   const date = input.now ? foodShiftedDay(input.now, input.foodCutoff, input.daysOff?.food) : null;
   return date
-    ? { promise: pdpSpecsCopy('promiseFoodOn', { date }), delivery: pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFoodOnWhen' : 'deliveryFoodOn', { date }) }
-    : { promise: pdpSpecsCopy('promiseFood'), delivery: pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFoodWhen' : 'deliveryFood', { cutoff: cutoffOf(input.foodCutoff) }) };
+    ? pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFoodOnWhen' : 'deliveryFoodOn', { date })
+    : pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFoodWhen' : 'deliveryFood', { cutoff: cutoffOf(input.foodCutoff) });
 }
 
 export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
@@ -261,7 +255,7 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
       : zone.flowerLine
         ? pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFlowerWhen' : 'deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
         : zone.foodLine
-          ? pdpFoodDelivery(input).delivery
+          ? pdpFoodDelivery(input)
           : null;
   add('delivery', delivery);
 
@@ -270,11 +264,8 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
       ? null
       : zone.flowerLine
         ? { tone: 'flower', text: pdpSpecsCopy('promiseFlower') }
-        : zone.foodLine
-          ? chodeliNonFoodKind(product.name)
-            ? null
-            : { tone: 'food', text: pdpFoodDelivery(input).promise }
-          : merchant
+        : // Thực phẩm không có huy hiệu: ô Khung giao và đếm ngược đã nói ngày giao.
+          zone.foodLine || merchant
             ? null
             : { tone: 'green', text: pdpSpecsCopy('promiseGreen') };
   return { promise, specs, usage: row('usage') };

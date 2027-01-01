@@ -60,7 +60,6 @@ vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/li
 
 import BrowseView from './browse-view';
 import { browseText } from '@/lib/browse-text';
-import { DISCOVER_HOLD_MS } from '@tubutree/app-core/browse/discover';
 import { PRIORITY_CARDS } from '@/components/mini';
 
 // Cột lọc và màn không kết quả nạp lười: nạp sẵn chunk để ca đầu không phải chờ.
@@ -1680,50 +1679,26 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
     return Boolean(rail.compareDocumentPosition(root.querySelector('[data-testid="catalog-grid"]')!) & Node.DOCUMENT_POSITION_FOLLOWING);
   };
 
-  it('kệ về kịp đứng trên lưới; "Xem tất cả" mang từ khoá sang trang khu', async () => {
+  it('kệ đứng dưới lưới kết quả; "Xem tất cả" mang từ khoá sang trang khu', async () => {
     nav.search = 'q=th%E1%BB%8Bt+b%C3%B2';
     routes['/search/discover'] = () => FOOD;
     routes['/config/public'] = () => ({ foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }] });
     const { container } = mount();
     await flush();
-    expect(railBeforeGrid(container)).toBe(true);
+    expect(railBeforeGrid(container)).toBe(false);
     expect(container.querySelector('a[href="/thuc-pham?q=th%E1%BB%8Bt%20b%C3%B2"]')).not.toBeNull();
   });
 
-  it('kệ về muộn: lưới hiện sau hạn chờ ngắn, kệ vào DƯỚI lưới nên không đẩy lưới xuống', async () => {
-    vi.useFakeTimers();
+  it('lưới có hàng không chờ kệ: hiện ngay, kệ về sau vào dưới lưới', async () => {
     nav.search = 'q=th%E1%BB%8Bt';
     let answer!: (v: unknown) => void;
     routes['/search/discover'] = () => new Promise((r) => (answer = r));
     const { container } = mount();
-    const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-    await tick(50);
-    expect(container.querySelector('a[href="/san-pham/sp-1"]')).toBeNull();
-    await tick(DISCOVER_HOLD_MS);
+    await flush();
     expect(container.querySelector('a[href="/san-pham/sp-1"]')).not.toBeNull();
-    answer(FOOD);
-    await tick(50);
-    expect(container.querySelector('#browse-discover-food')).not.toBeNull();
+    await act(async () => void answer(FOOD));
+    await flush();
     expect(railBeforeGrid(container)).toBe(false);
-  });
-
-  it('kệ đã đứng dưới lưới, mở món rồi lùi về: vẫn đứng dưới, vị trí cuộn cũ không lệch', async () => {
-    vi.useFakeTimers();
-    nav.search = 'q=th%E1%BB%8Bt';
-    let answer!: (v: unknown) => void;
-    routes['/search/discover'] = () => new Promise((r) => (answer = r));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-    const first = render(<BrowseView />, client);
-    await tick(50);
-    await tick(DISCOVER_HOLD_MS);
-    answer(FOOD);
-    await tick(50);
-    expect(railBeforeGrid(first.container)).toBe(false);
-    first.unmount();
-    mounted = render(<BrowseView />, client);
-    await tick(50);
-    expect(railBeforeGrid(mounted.container)).toBe(false);
   });
 
   describe('tìm quà Tết có lối tới bộ quà', () => {

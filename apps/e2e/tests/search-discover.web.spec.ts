@@ -22,7 +22,7 @@ function mockList(api: MockApi): void {
 }
 
 for (const { name, late } of [
-  { name: 'kệ về kịp: đứng trên lưới', late: false },
+  { name: 'kệ về kịp: đứng dưới lưới', late: false },
   { name: 'kệ về muộn 2 giây: đứng dưới lưới', late: true },
 ]) {
   test(`${name}, CLS < 0,1`, async ({ page, api, browserName }) => {
@@ -31,7 +31,7 @@ for (const { name, late } of [
     mockShelf(api, late);
     const readCls = await trackCls(page);
     await page.goto(`/san-pham?q=${encodeURIComponent(SHELF_Q)}`);
-    expect(await shelfIsAboveGrid(page)).toBe(!late);
+    expect(await shelfIsAboveGrid(page)).toBe(false);
     const { cls, log } = await readCls();
     console.log(`CLS web 360px, ${name}: ${cls.toFixed(4)}`);
     expect(cls, log).toBeLessThan(0.1);

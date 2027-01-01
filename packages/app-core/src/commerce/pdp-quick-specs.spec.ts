@@ -84,7 +84,7 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
     const v = pdpQuickSpecs({ product: product({ slug: 'cdl-rau-muong', brand: 'Chợ Deli', name: 'Rau muống', variations: [{ sku: 'CDL-1', name: 'Bó 500g' }] }), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00' });
     expect(v.specs.map((s) => s.key)).toEqual(['pack', 'delivery']);
     expect(v.specs.find((s) => s.key === 'delivery')).toEqual({ key: 'delivery', label: 'Khung giao', value: 'Nay đặt trước 20:00, mai giao · TP.HCM', wide: true });
-    expect(v.promise?.tone).toBe('food');
+    expect(v.promise).toBeNull();
   });
 
   it('giờ chốt sai dạng thì về 21:00', () => {
@@ -150,7 +150,7 @@ describe('pdpQuickSpecs: số liệu cấu trúc Thực phẩm/Hoa (`quickSpecs`
     ]);
     expect(v.specs.find((s) => s.key === 'storage')?.wide).toBe(true);
     expect(v.specs.find((s) => s.key === 'origin')?.wide).toBe(false);
-    expect(v.promise?.tone).toBe('food');
+    expect(v.promise).toBeNull();
   });
 
   it('Thực phẩm có quickSpecs nhưng thiếu hạn dùng: không in câu chung, kể cả khi có khối nguồn gốc', () => {
@@ -198,8 +198,8 @@ describe('pdpQuickSpecs: hàng không phải đồ ăn trong gian Chợ Deli', (
     expect(v.specs.map((s) => s.value)).toEqual(['Nay đặt trước 21:00, mai giao · TP.HCM']);
   });
 
-  it.each(CHODELI_FOOD)('đồ ăn giữ huy hiệu: %s', (name) => {
-    expect(viewOf(name).promise).toEqual({ tone: 'food', text: 'Thực phẩm tươi · Nay đặt, mai giao' });
+  it.each(CHODELI_FOOD)('đồ ăn cũng không huy hiệu, ô giao nói ngày: %s', (name) => {
+    expect(viewOf(name).promise).toBeNull();
   });
 
   it('hàng tẩy rửa của Tubu (ngoài gian Chợ Deli) giữ huy hiệu Sống xanh', () => {

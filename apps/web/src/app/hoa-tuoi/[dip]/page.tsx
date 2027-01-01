@@ -119,7 +119,7 @@ export default async function FlowerOccasionPage({ params }: Props) {
         </section>
 
         <div className="fz-zones">
-          <ZoneSwitcher tabs={zoneTabsOf(config)} current="flower" tone="floral" crossSell={!copy.solemn} />
+          <ZoneSwitcher tabs={zoneTabsOf(config)} current="flower" tone="floral" />
         </div>
         <footer className="fz-foot">{FLOWER_BADGE_TEXT}. Đơn hoa do tiệm hoa chuẩn bị và giao; Tubu Tree thu tiền và hỗ trợ sau bán.</footer>
       </div>

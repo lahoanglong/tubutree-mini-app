@@ -12,19 +12,19 @@ describe('ZoneSwitcher (web)', () => {
     const { container } = render(<ZoneSwitcher tabs={[]} current="main" />);
     expect(container.innerHTML).toBe('');
   });
-  it('ba tab đúng đường dẫn; khu đang xem có aria-current; đúng 1 dòng gợi ý', () => {
+  it('ba tab đúng đường dẫn; khu đang xem có aria-current; khu Thực phẩm không có dòng gợi ý', () => {
     const { container } = render(<ZoneSwitcher tabs={ALL} current="food" />);
     expect(link(container, 'Homecare')?.getAttribute('href')).toBe('/');
     expect(link(container, 'Thực phẩm')?.getAttribute('href')).toBe('/s/cho-deli');
     expect(link(container, 'Hoa')?.getAttribute('href')).toBe('/hoa-tuoi');
     expect(link(container, 'Thực phẩm')?.getAttribute('aria-current')).toBe('page');
     expect(link(container, 'Hoa')?.hasAttribute('aria-current')).toBe(false);
-    expect(container.querySelectorAll('a')).toHaveLength(4);
-    expect(container.querySelectorAll('[data-testid="zone-cross-sell"]')).toHaveLength(1);
+    expect(container.querySelectorAll('a')).toHaveLength(3);
+    expect(container.querySelector('[data-testid="zone-cross-sell"]')).toBeNull();
   });
-  it('gợi ý từ Thực phẩm là Hoa; kiểu floral đặt lớp riêng', () => {
-    const { container } = render(<ZoneSwitcher tabs={ALL} current="food" tone="floral" />);
-    expect(container.querySelector('[data-testid="zone-cross-sell"]')?.getAttribute('href')).toBe('/hoa-tuoi');
+  it('gợi ý từ Homecare là Thực phẩm; kiểu floral đặt lớp riêng', () => {
+    const { container } = render(<ZoneSwitcher tabs={ALL} current="main" tone="floral" />);
+    expect(container.querySelector('[data-testid="zone-cross-sell"]')?.getAttribute('href')).toBe('/s/cho-deli');
     expect(container.querySelector('[data-testid="zone-switcher"]')?.classList.contains('zs-floral')).toBe(true);
   });
 });

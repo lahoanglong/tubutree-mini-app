@@ -342,7 +342,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     base.push({ url: `${SITE_URL}/chinh-sach/${slug}`, changeFrequency: 'monthly', priority: 0.4 });
   }
   const storefronts = await getStorefrontList();
-  for (const s of storefronts) {
+  // Gian của khu Thực phẩm chỉ nộp /thuc-pham: /s/<slug> của nó chuyển 301 sang đó.
+  for (const s of storefronts.filter((s) => s.slug !== zones.food)) {
     const lastmod = lastModified(s.updatedAt);
     base.push({
       url: `${SITE_URL}/s/${s.slug}`,

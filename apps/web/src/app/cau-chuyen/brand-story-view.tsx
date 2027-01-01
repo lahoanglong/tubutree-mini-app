@@ -36,7 +36,7 @@ const PROVENANCE_PILLARS = [
   {
     num: '03',
     title: 'Thu hồi vỏ chai tuần hoàn',
-    body: 'Mỗi vỏ chai sạch gửi kèm đơn hàng tiếp theo được miễn phí vận chuyển và tích Điểm Xanh.',
+    body: 'Gửi vỏ chai sạch kèm đơn Tubu giao lần sau, đủ 3.000 điểm thì miễn phí giao hàng. Điểm Xanh cộng khi kho nhận.',
     Icon: Recycle,
   },
 ] as const;

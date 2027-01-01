@@ -52,9 +52,9 @@ describe('Ngày nghỉ giao của khu (web)', () => {
   });
 
   it('chữ giao Thực phẩm ở trang món: HTML máy chủ giữ chữ dựng sẵn, trình duyệt đổi sang ngày theo giờ thật', async () => {
-    const el = <PdpFoodDeliveryText part="promise" initial="chữ dựng sẵn" schedule={{ foodCutoff: '21:00', daysOff: { food: FOOD_OFF } }} />;
+    const el = <PdpFoodDeliveryText initial="chữ dựng sẵn" schedule={{ foodCutoff: '21:00', daysOff: { food: FOOD_OFF } }} />;
     expect(renderToStaticMarkup(el)).toBe('chữ dựng sẵn');
-    expect((await mount(el)).textContent).toBe('Thực phẩm tươi · Giao ngày 02/01');
+    expect((await mount(el)).textContent).toBe('Giao ngày 02/01 · TP.HCM');
   });
 
   it('kệ Trang chủ: chưa biết giờ thì không hứa ngày; biết giờ thì nói ngày thật; ngày thường giữ câu cũ', () => {

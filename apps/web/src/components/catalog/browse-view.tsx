@@ -38,7 +38,6 @@ import {
 } from '@/lib/search-state';
 import { categoryPath, type CategoryRef } from '@/lib/category-path';
 import { useBrowseState } from '@/lib/use-browse-state';
-import { useDiscoverPlace } from '@/lib/use-discover-place';
 import { usePressLock } from '@/lib/use-press-lock';
 import { usePopularSearches, useSuggest } from '@/lib/use-suggest';
 import { GRID_PRODUCTS_WITH_FILTER } from '@/lib/product-grid';
@@ -368,12 +367,10 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const root = isBrowseRoot(state);
   const categoryName = state.category ? findCategory(categoriesQ.data, state.category)?.name : undefined;
   const segmentName = state.segment ? segmentLabel(state.segment) : undefined;
-  // Lưới có hàng thì chờ kệ một nhịp ngắn, quá hạn thì hiện lưới và kệ về sau đứng dưới (không đẩy lưới); lưới rỗng thì chờ hẳn kệ để không loé màn
-  // "Không tìm thấy". Kệ lỗi thì isLoading tắt.
-  const railsPlace = useDiscoverPlace({ key: urlKey, gridReady: list.length > 0, railsPending: discover.isLoading, hasRails: rails !== null });
-  const resultsLoading = products.isLoading || pastLastPage || (list.length === 0 ? discover.isLoading : railsPlace === null);
+  // Kệ liên khu đứng dưới lưới nên lưới không chờ nó; lưới rỗng thì chờ hẳn kệ để không loé màn "Không tìm thấy". Kệ lỗi thì isLoading tắt.
+  const resultsLoading = products.isLoading || pastLastPage || (list.length === 0 && discover.isLoading);
   const railsShelf = rails && !resultsLoading ? <DiscoverRails data={rails} q={state.q} /> : null;
-  const railsBelow = list.length > 0 && railsPlace === 'bottom';
+  const railsBelow = list.length > 0;
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
   const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
   const noResults = !discover.isLoading && !products.isLoading && !products.isError && list.length === 0 && !rails;

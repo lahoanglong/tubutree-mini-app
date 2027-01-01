@@ -21,23 +21,21 @@ const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = {
   care: Thermometer,
   delivery: Truck,
 };
-const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: ShoppingBasket, flower: Flower2 };
+const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, flower: Flower2 };
 
 /**
  * Phần đầu của khối "Chi tiết sản phẩm" mở sẵn (`pdpQuickSpecs` của app-core), cùng số đo với `PdpQuickSpecs` của Mini App: huy hiệu cam kết theo vùng,
  * lưới thông số nhanh hai cột có icon, rồi Cách dùng. Ô Đến từ kèm lối bản đồ khi đầu trang chưa có chip xuất xứ (`map`). Thành phần máy chủ: chữ nằm sẵn
- * trong HTML. `foodSchedule`: khu Thực phẩm có ngày nghỉ, hai câu hứa ngày giao phải theo giờ thật ở trình duyệt.
+ * trong HTML. `foodSchedule`: khu Thực phẩm có ngày nghỉ, ô Khung giao phải theo giờ thật ở trình duyệt.
  */
 export function PdpQuickSpecs({ view, map, foodSchedule }: { view: PdpQuickSpecsView; map: PdpOriginView['map']; foodSchedule?: PdpFoodSchedule }) {
   const PromiseIcon = view.promise ? PROMISE_ICON[view.promise.tone] : null;
-  // Không có huy hiệu mà vẫn có ô Khung giao: hàng không phải đồ ăn của Chợ Deli, cùng lịch giao với Thực phẩm.
-  const live = !view.promise || view.promise.tone === 'food' ? foodSchedule : undefined;
   return (
     <>
       {view.promise && PromiseIcon && (
         <p className="tubu-pdp-promise" data-tone={view.promise.tone} data-testid="pdp-promise">
           <PromiseIcon size={16} strokeWidth={2} aria-hidden="true" />
-          <span>{live ? <PdpFoodDeliveryText part="promise" initial={view.promise.text} schedule={live} /> : view.promise.text}</span>
+          <span>{view.promise.text}</span>
         </p>
       )}
       {view.specs.length > 0 && (
@@ -52,7 +50,7 @@ export function PdpQuickSpecs({ view, map, foodSchedule }: { view: PdpQuickSpecs
                 <span className="tubu-pdp-spec-text">
                   <span className="tubu-pdp-spec-label">{s.label}</span>
                   <span className="tubu-pdp-spec-value">
-                    {live && s.key === 'delivery' ? <PdpFoodDeliveryText part="delivery" initial={s.value} schedule={live} /> : s.value}
+                    {foodSchedule && s.key === 'delivery' ? <PdpFoodDeliveryText initial={s.value} schedule={foodSchedule} /> : s.value}
                   </span>
                   {s.key === 'origin' && map && (
                     <Link

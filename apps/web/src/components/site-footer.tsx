@@ -231,7 +231,7 @@ export default async function SiteFooter() {
         )}
         <li className="min-w-11">
           <Link href={CHANNELS_PATH} className={GRID_LINK}>
-            {channelsCopy('title')}
+            {channelsCopy('seoTitle')}
           </Link>
         </li>
         {/* Bốn mục thì chữ xuống hai dòng ở 375px: bản gọn chỉ giữ Cẩm nang (bài mới viết ở đây), Blog cũ còn ở chân trang đầy đủ. */}

@@ -28,12 +28,12 @@ describe('zoneTabsOf', () => {
 describe('zoneCrossSellOf', () => {
   const tabs = zoneTabsOf(ON);
   it('một gợi ý duy nhất, theo thứ tự ưu tiên', () => {
-    expect(zoneCrossSellOf(tabs, 'food')?.tab.key).toBe('flower');
-    expect(zoneCrossSellOf(tabs, 'flower')?.tab.key).toBe('main');
     expect(zoneCrossSellOf(tabs, 'main')?.tab.key).toBe('food');
+    expect(zoneCrossSellOf(tabs, 'food')).toBeNull();
+    expect(zoneCrossSellOf(tabs, 'flower')).toBeNull();
   });
   it('khu đích không bật thì sang khu kế; không có gì thì null', () => {
-    expect(zoneCrossSellOf(zoneTabsOf(ON, { includeFlower: false }), 'food')?.tab.key).toBe('main');
+    expect(zoneCrossSellOf(zoneTabsOf({ flowerZoneEnabled: true }), 'main')?.tab.key).toBe('flower');
     expect(zoneCrossSellOf([], 'main')).toBeNull();
   });
 });

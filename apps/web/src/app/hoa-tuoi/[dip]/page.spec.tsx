@@ -159,14 +159,14 @@ describe('/hoa-tuoi/<dịp>: lối đi và trang chia buồn', () => {
     expect(c.querySelector('[aria-label="Dịp khác"]')).toBeNull();
     expect(c.textContent).toContain('Chỉ giao TP.HCM');
   });
-  it('chia buồn: không mời mua thêm khu khác, không chip dẫn về trang lọc giọng vui; dịp khác vẫn có cả hai', async () => {
+  it('không dịp nào mời mua thêm khu khác; chia buồn không chip dẫn về trang lọc giọng vui, dịp khác vẫn có', async () => {
     serve(9);
     const solemn = await view('chia-buon');
     expect(solemn.querySelector('[data-testid="zone-switcher"]')).not.toBeNull();
     expect(solemn.querySelector('[data-testid="zone-cross-sell"]')).toBeNull();
     expect(solemn.querySelector('[aria-label="Tầm giá"]')).toBeNull();
     const usual = await view('sinh-nhat');
-    expect(usual.querySelector('[data-testid="zone-cross-sell"]')).not.toBeNull();
+    expect(usual.querySelector('[data-testid="zone-cross-sell"]')).toBeNull();
     expect(usual.querySelector('[aria-label="Tầm giá"]')).not.toBeNull();
   });
   it('hoa lên đầu: tiêu đề, phạm vi giao, ô tìm, bộ lọc rồi tới lưới; giới thiệu, nhãn tiệm, hỏi đáp và chuyển khu nằm sau lưới', async () => {

@@ -20,7 +20,7 @@ const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = {
   care: Thermometer,
   delivery: Truck,
 };
-const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: ShoppingBasket, flower: Flower2 };
+const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, flower: Flower2 };
 
 /**
  * Phần đầu của khối "Chi tiết sản phẩm" mở sẵn (`pdpQuickSpecs` của app-core): huy hiệu cam kết theo vùng, lưới thông số nhanh hai cột có icon

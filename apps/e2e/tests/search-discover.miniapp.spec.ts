@@ -9,7 +9,7 @@ import { SHELF_ITEMS, SHELF_Q, SHELF_SLUG, mockShelf, shelfIsAboveGrid, trackCls
 test.use({ browserName: 'chromium', viewport: { width: 360, height: 780 } });
 
 for (const { name, late } of [
-  { name: 'kệ về kịp: đứng trên lưới', late: false },
+  { name: 'kệ về kịp: đứng dưới lưới', late: false },
   { name: 'kệ về muộn 2 giây: đứng dưới lưới', late: true },
 ]) {
   test(`${name}, CLS < 0,1`, async ({ page, api }) => {
@@ -17,7 +17,7 @@ for (const { name, late } of [
     mockShelf(api, late);
     const readCls = await trackCls(page);
     await page.goto(`/browse?q=${encodeURIComponent(SHELF_Q)}`);
-    expect(await shelfIsAboveGrid(page)).toBe(!late);
+    expect(await shelfIsAboveGrid(page)).toBe(false);
     const { cls, log } = await readCls();
     console.log(`CLS Mini 360px, ${name}: ${cls.toFixed(4)}`);
     expect(cls, log).toBeLessThan(0.1);

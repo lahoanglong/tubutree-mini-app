@@ -32,7 +32,7 @@ export const christmasCopy = {
   sale: (days: number) => (days > 0 ? `Mùa sắm 12/12 · còn ${num(days)} ngày` : 'Mùa sắm 12/12 · hôm nay'),
   saleCta: 'Xem mã giảm giá',
   /** Dòng dưới của thẻ sau 25/12: dẫn tới Bộ quà tặng. */
-  tet: 'Quà Tết xanh',
+  tet: 'Quà Tết',
   tetCta: 'Xem bộ quà',
   adventLabel: (claimed: number, total: number) => `Lịch quà ${total} ngày, đã mở ${claimed}/${total}`,
   tileAria: (day: number, date: string, state: 'claimed' | 'missed' | 'open' | 'locked') =>

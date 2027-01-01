@@ -143,7 +143,7 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     { name: 'Nước Rửa Chén POWER Hương Chanh 9 Kg/can (Thùng)', fresh: false },
     { name: 'Tôm sú tươi 500g (Size 20-25c)', fresh: true },
   ]) {
-    test(`Gian Chợ Deli: ${name} ${fresh ? 'có' : 'không có'} huy hiệu "Thực phẩm tươi", vẫn có khung giao`, async ({ page, api }) => {
+    test(`Gian Chợ Deli: ${name} không huy hiệu, vẫn có khung giao`, async ({ page, api }) => {
       api.get('/products/:slug', ({ params }) => ({
         id: 'p-cdl', slug: params.slug, brand: 'Chợ Deli', name, shortDesc: null, description: null, images: [], thumbnail: null,
         basePrice: 203_000, salePrice: null, certifications: [], ingredients: null, sold: 0, fulfilment: 'MERCHANT',
@@ -154,8 +154,7 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
       const card = page.locator('[data-pdp-group="details"]');
       await card.scrollIntoViewIfNeeded({ timeout: 15_000 });
       await expect(card.getByTestId('pdp-spec-delivery')).toContainText('mai giao');
-      if (fresh) await expect(card.getByTestId('pdp-promise')).toHaveText('Thực phẩm tươi · Nay đặt, mai giao');
-      else await expect(card.getByTestId('pdp-promise')).toHaveCount(0);
+      await expect(card.getByTestId('pdp-promise')).toHaveCount(0);
       await shot(card, fresh ? 'pdp-cho-deli-mon-tuoi' : 'pdp-cho-deli-tay-rua');
     });
   }

@@ -44,7 +44,6 @@ import { useNavigationType } from '../hooks/use-navigation-type';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { useScrollRestoration } from '../hooks/use-scroll-restoration';
-import { useDiscoverPlace } from '../hooks/use-discover-place';
 import { useSearchState } from '../hooks/use-search-state';
 import { useAuthStore } from '../store/auth';
 import { isGuestUser } from '../utils/guest-user';
@@ -192,12 +191,10 @@ export default function BrowsePage() {
   const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
   // Tìm quà hay "tết": đầu kết quả có lối tới bộ quà. Mini App không có trang /tet nên luôn về combo quà.
   const giftLink = hubState ? null : giftSearchLink(state.q, 'miniapp', false);
-  // Lưới có hàng thì chờ kệ một nhịp ngắn, quá hạn thì hiện lưới và kệ về sau đứng dưới (không đẩy lưới); lưới rỗng thì chờ hẳn kệ để không loé màn
-  // "Không tìm thấy". Kệ lỗi thì isLoading tắt.
-  const railsPlace = useDiscoverPlace({ key: urlKey, gridReady: list.length > 0, railsPending: discover.isLoading, hasRails: rails !== null });
-  const resultsLoading = products.isLoading || (list.length === 0 ? discover.isLoading : railsPlace === null);
+  // Kệ liên khu đứng dưới lưới nên lưới không chờ nó; lưới rỗng thì chờ hẳn kệ để không loé màn "Không tìm thấy". Kệ lỗi thì isLoading tắt.
+  const resultsLoading = products.isLoading || (list.length === 0 && discover.isLoading);
   const railsShelf = rails && !resultsLoading ? <DiscoverRails data={rails} q={state.q} /> : null;
-  const railsBelow = list.length > 0 && railsPlace === 'bottom';
+  const railsBelow = list.length > 0;
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
   const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
 

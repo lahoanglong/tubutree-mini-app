@@ -4,6 +4,7 @@ import { articleRedirectTarget, articleSlugOf } from './lib/article-redirects';
 import { HUB, isHubQuery } from './lib/browse-hub-route';
 import { CATEGORY_SLUG_MAX } from './lib/category-path';
 import { resolveCategorySlug } from './lib/category-redirect';
+import { foodZoneRedirect } from './lib/food-zone-redirect';
 import { OCCASION_KEYS, occasionRedirectTarget, soleOccasionOf } from './lib/flower-occasion-route';
 import { HOME_HINT_COOKIE, SESSION_COOKIE, parseHintSlug } from './lib/home-restore-hint';
 import { GUEST_PREBUILT_ORIGINS, GUEST_PREBUILT_ROUTES, guestPrebuiltTarget } from './lib/guest-prebuilt';
@@ -117,6 +118,8 @@ async function lookupRedirect(request: NextRequest, event?: NextFetchEvent): Pro
     return to ? redirectTo(request, 301, to, { 'cache-control': REVERSIBLE_CACHE_CONTROL }) : null;
   }
   const reads = request.method === 'GET' || request.method === 'HEAD';
+  const food = reads && !tenantSubdomain(request.headers.get('host') ?? '') ? await foodZoneRedirect(pathname) : null;
+  if (food) return redirectTo(request, 301, `${food}${search}`, { 'cache-control': REVERSIBLE_CACHE_CONTROL });
   const renamed = reads ? await productSlugRedirect(pathname) : null;
   if (renamed) return redirectTo(request, 301, `${renamed}${search}`, { 'cache-control': REVERSIBLE_CACHE_CONTROL });
   const id = reads && pathname === BROWSE_PATH ? categoryOnlyId(searchParams) : null;

@@ -237,7 +237,6 @@
 .tubu-pdp-spec-icon {
   flex: 0 0 auto;
 }
-.tubu-pdp-promise[data-tone='food'],
 .tubu-pdp-promise[data-tone='flower'] {
   background: color-mix(in srgb, var(--honey-500) 16%, var(--color-bg-surface));
   color: var(--clay-700);

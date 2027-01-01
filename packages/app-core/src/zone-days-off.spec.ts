@@ -111,7 +111,6 @@ describe('chữ khi ngày giao bị dời', () => {
     const head = parcelHeadView({ kind: 'MERCHANT', name: 'Chợ Deli' }, [{ foodLine: true }], { cartHasZone: true, ...food });
     expect(head.badges[0]!.text).toBe(`Giao ngày ${dm}`);
     const pdp = pdpQuickSpecs({ product: rau, originView: null, fulfillerKind: 'MERCHANT', ...food });
-    expect(pdp.promise!.text).toBe(`Thực phẩm tươi · Giao ngày ${dm}`);
     expect(pdp.specs.find((s) => s.key === 'delivery')!.value).toBe(`Giao ngày ${dm} · TP.HCM`);
     expect(checkZoneDelivery({ provinceCode: '84_VN129', wardCode: '84_VN12911', now: food.now, daysOff: food.daysOff }).food!.date).toBe(saved);
   });
@@ -120,7 +119,7 @@ describe('chữ khi ngày giao bị dời', () => {
     const sat = { now: vn('2026-12-26T21:01:00'), daysOff: { food: SUNDAY } };
     expect(foodDeliveryFor(sat.now, null, SUNDAY).date).toBe('2026-12-28');
     const pdp = pdpQuickSpecs({ product: rau, originView: null, fulfillerKind: 'MERCHANT', ...sat });
-    expect(pdp.promise!.text).toBe('Thực phẩm tươi · Giao ngày 28/12');
+    expect(pdp.specs.find((s) => s.key === 'delivery')!.value).toBe('Giao ngày 28/12 · TP.HCM');
     const head = parcelHeadView({ kind: 'MERCHANT', name: 'Chợ Deli' }, [{ foodLine: true }], { cartHasZone: true, ...sat });
     expect(head.badges[0]!.text).toBe('Giao ngày 28/12');
   });
@@ -133,7 +132,7 @@ describe('chữ khi ngày giao bị dời', () => {
 
   it('ngày thường của khu có ngày nghỉ: trang món vẫn nói "mai giao"', () => {
     const pdp = pdpQuickSpecs({ product: rau, originView: null, fulfillerKind: 'MERCHANT', now: vn('2026-12-29T10:00:00'), daysOff: { food: NEW_YEAR } });
-    expect(pdp.promise!.text).toContain('mai giao');
+    expect(pdp.specs.find((s) => s.key === 'delivery')!.value).toContain('mai giao');
   });
 });
 

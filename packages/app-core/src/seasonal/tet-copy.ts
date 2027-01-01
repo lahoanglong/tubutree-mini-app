@@ -28,6 +28,6 @@ export const tetCopy = {
   /** Hàng dưới của thẻ: đếm ngày tới mùng 1, mùng 1–3 chúc Tết, ngoài đó (hay năm chưa có ngày Tết trong bảng) mời xem quà. Cả hàng dẫn tới Bộ quà tặng. */
   countdown: (days: number) => `Còn ${num(days)} ngày đến Tết`,
   newYear: (day: number) => `Mùng ${num(day)} Tết · An khang`,
-  gifts: 'Quà Tết xanh',
+  gifts: 'Quà Tết',
   giftsCta: 'Xem quà Tết',
 } as const satisfies SeasonHeroCopy & Record<string, unknown>;

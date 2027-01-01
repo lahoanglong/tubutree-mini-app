@@ -25,20 +25,12 @@ export const ZONE_TAB_LABEL: Record<ZoneKey, string> = {
   flower: 'Hoa',
 };
 
-/** Một dòng gợi ý đi tiếp, tối đa một cho mỗi khu (không nhồi nút). */
-const CROSS_SELL_TEXT: Record<ZoneKey, string> = {
-  main: 'Cần thêm đồ ăn cho gia đình?',
-  food: 'Thêm một bó hoa tặng kèm?',
-  gifts: 'Chọn thêm hoa tươi?',
-  flower: 'Mua thêm đồ dùng Homecare?',
-};
-
 const ORDER: readonly ZoneKey[] = ['main', 'food', 'gifts', 'flower'];
-const CROSS_SELL_NEXT: Record<ZoneKey, readonly ZoneKey[]> = {
-  main: ['food', 'flower', 'gifts'],
-  food: ['flower', 'gifts', 'main'],
-  gifts: ['flower', 'food', 'main'],
-  flower: ['main', 'food', 'gifts'],
+
+/** Một dòng gợi ý đi tiếp, tối đa một cho mỗi khu (không nhồi nút). Khu Thực phẩm và Hoa không có: dòng đó dẫn tới đúng tab nằm ngay trên. */
+const CROSS_SELL: Partial<Record<ZoneKey, { text: string; next: readonly ZoneKey[] }>> = {
+  main: { text: 'Cần thêm đồ ăn cho gia đình?', next: ['food', 'flower', 'gifts'] },
+  gifts: { text: 'Chọn thêm hoa tươi?', next: ['flower', 'food', 'main'] },
 };
 
 /**
@@ -58,9 +50,10 @@ export function zoneTabsOf(config: ZoneSwitcherConfig | undefined, opts: { inclu
 
 /** Gợi ý đi tiếp từ khu `current` sang khu khả dụng đầu tiên theo thứ tự ưu tiên; không có thì null. */
 export function zoneCrossSellOf(tabs: readonly ZoneTab[], current: ZoneKey): { tab: ZoneTab; text: string } | null {
-  for (const k of CROSS_SELL_NEXT[current]) {
+  const offer = CROSS_SELL[current];
+  for (const k of offer?.next ?? []) {
     const tab = tabs.find((t) => t.key === k);
-    if (tab) return { tab, text: CROSS_SELL_TEXT[current] };
+    if (tab) return { tab, text: offer!.text };
   }
   return null;
 }

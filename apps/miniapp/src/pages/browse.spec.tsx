@@ -610,12 +610,12 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
       expect(mocks.navigate).toHaveBeenCalledWith('/gift-combos');
     });
 
-    it('lưới có hàng: kệ khu đứng trên lưới, số kết quả của lưới giữ nguyên', async () => {
+    it('lưới có hàng: kệ khu đứng dưới lưới, số kết quả của lưới giữ nguyên', async () => {
       routeDiscover({ intent: null, rails: [{ zone: 'food', storefrontSlug: null, items: [card('d1', 'Rau muống')] }] });
       renderAt('/browse?q=rau');
       await listPainted();
       const heading = screen.getByRole('heading', { name: 'Thực phẩm Chợ Deli' });
-      expect(heading.compareDocumentPosition(screen.getByTestId('catalog-grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(heading.compareDocumentPosition(screen.getByTestId('catalog-grid')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
       // Gian hàng khu không có slug công khai: không có nút "Xem tất cả" dẫn vào trang 404.
       expect(screen.queryByRole('button', { name: /Xem tất cả Thực phẩm/ })).toBeNull();
     });

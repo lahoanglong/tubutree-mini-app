@@ -294,12 +294,11 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
     expect(c.querySelector('[data-testid="pdp-origin-link"]')).toBeNull();
   });
 
-  it('gian Chợ Deli: hàng tẩy rửa không có huy hiệu "Thực phẩm tươi", món tươi vẫn có; cả hai giữ khung giao', async () => {
-    const promise = (c: HTMLElement) => c.querySelector('[data-testid="pdp-promise"]')?.textContent ?? null;
-    for (const [name, badge] of [['Nước Lau Sàn Light Hương Hoa 30 Lít/can (Thùng)', null], ['Tôm sú tươi 500g (Size 20-25c)', 'Thực phẩm tươi · Nay đặt, mai giao']] as const) {
+  it('gian Chợ Deli: không huy hiệu cam kết, cả hàng tẩy rửa lẫn món tươi giữ khung giao', async () => {
+    for (const name of ['Nước Lau Sàn Light Hương Hoa 30 Lít/can (Thùng)', 'Tôm sú tươi 500g (Size 20-25c)']) {
       api.product = { ...PRODUCT, brand: 'Chợ Deli', name, fulfilment: 'MERCHANT', fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli (TP.HCM)', shippingFee: 30000, freeShipFrom: null }, variations: [{ ...PRODUCT.variations[0]!, sku: 'CDL-1' }] };
       const c = await mount();
-      expect(promise(c), name).toBe(badge);
+      expect(c.querySelector('[data-testid="pdp-promise"]'), name).toBeNull();
       expect(cellOf(c, 'delivery')!.textContent, name).toContain('mai giao');
     }
   });

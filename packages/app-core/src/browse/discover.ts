@@ -81,24 +81,6 @@ export function zoneSearchTerm(v: string | string[] | null | undefined): string 
   return term.length >= MIN_CHARS ? term : null;
 }
 
-/** Lưới đã có hàng chờ kệ tối đa chừng này rồi mới hiện: đủ cho phần lớn lượt gọi, chưa tới mức khách thấy trang chậm. */
-export const DISCOVER_HOLD_MS = 400;
-
-export type DiscoverPlacement = { key: string; place: 'top' | 'bottom' };
-
-/** Khoá nhớ chỗ đứng của kệ trong bộ đệm react-query, sống cùng tuổi với dữ liệu của lưới: mở món rồi lùi về thì kệ ở chỗ cũ, vị trí cuộn không lệch. */
-export const discoverPlaceKey = (key: string) => ['search-discover-place', key] as const;
-
-/**
- * Chỗ đứng của kệ so với lưới, chốt MỘT lần cho mỗi lượt tìm (`key`): kệ về trước khi lưới hiện thì đứng trên, về sau thì đứng dưới, vì chen lên trên
- * sẽ đẩy lưới khách đang xem xuống. null = chưa chốt, lưới giữ khung chờ.
- */
-export function discoverPlacement(prev: DiscoverPlacement | null, s: { key: string; gridReady: boolean; railsPending: boolean; hasRails: boolean; timedOut: boolean }): DiscoverPlacement | null {
-  if (prev && prev.key === s.key) return prev;
-  if (!s.gridReady || (s.railsPending && !s.timedOut)) return null;
-  return { key: s.key, place: s.hasRails ? 'top' : 'bottom' };
-}
-
 /** `GET /search/discover` đã chuẩn hoá. */
 export const fetchDiscover = (http: HttpClient, q: string): Promise<DiscoverRails> =>
   http.get<unknown>('/search/discover', { query: { q: q.trim() }, anonymous: true }).then(normalizeDiscover);

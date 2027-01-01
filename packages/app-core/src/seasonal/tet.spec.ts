@@ -53,7 +53,7 @@ describe('tetSeasonRow: hàng dưới đếm ngày tới Tết theo giờ VN', (
   it('mùng 1–3 chúc Tết, từ mùng 4 mời xem quà', () => {
     expect(tetSeasonRow(at('2027-02-06T08:00:00+07:00')).line).toBe('Mùng 1 Tết · An khang');
     expect(tetSeasonRow(at('2027-02-08T08:00:00+07:00')).line).toBe('Mùng 3 Tết · An khang');
-    expect(tetSeasonRow(at('2027-02-09T08:00:00+07:00'))).toEqual({ kind: 'gifts', line: 'Quà Tết xanh', cta: 'Xem quà Tết' });
+    expect(tetSeasonRow(at('2027-02-09T08:00:00+07:00'))).toEqual({ kind: 'gifts', line: 'Quà Tết', cta: 'Xem quà Tết' });
   });
   it('xa Tết hơn 75 ngày (giao diện Tết để quên tới tháng 3–10) không đếm hàng trăm ngày', () => {
     expect(tetSeasonRow(at('2027-06-01T08:00:00+07:00')).kind).toBe('gifts');

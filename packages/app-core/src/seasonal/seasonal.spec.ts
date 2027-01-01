@@ -264,7 +264,7 @@ describe('heroSeasonRow (tubu-w68-03)', () => {
 
   it('từ 26/12 tới hết tháng 2: Quà Tết xanh, dẫn tới Bộ quà tặng', () => {
     for (const iso of ['2026-12-26T00:00:00+07:00', '2027-01-15T12:00:00+07:00', '2027-02-05T12:00:00+07:00']) {
-      expect(heroSeasonRow(at(iso)), iso).toEqual({ kind: 'tet', line: 'Quà Tết xanh', cta: 'Xem bộ quà' });
+      expect(heroSeasonRow(at(iso)), iso).toEqual({ kind: 'tet', line: 'Quà Tết', cta: 'Xem bộ quà' });
     }
   });
   it('chữ vừa hàng 288px ở khổ 320', () => {

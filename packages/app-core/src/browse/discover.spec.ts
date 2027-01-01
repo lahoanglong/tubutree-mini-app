@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '../http';
-import { discoverPlacement, discoverQuery, discoverSeeAll, discoverTitle, normalizeDiscover, zoneSearchTerm } from './discover';
+import { discoverQuery,discoverSeeAll, discoverTitle, normalizeDiscover, zoneSearchTerm } from './discover';
 import { SHOP_COPY } from '../shop-copy';
 
 const card = (id: string) => ({ id, slug: id, name: id, thumbnail: null, basePrice: 1000, salePrice: null, inStock: true });
@@ -75,21 +75,6 @@ describe('Kệ liên khu ở trang kết quả tìm (app-core)', () => {
     // Cắt ngang emoji để lại nửa ký tự thì encodeURIComponent ném lỗi.
     expect(() => encodeURIComponent(zoneSearchTerm(`${'a'.repeat(99)}🌸🌸`)!)).not.toThrow();
     for (const v of [undefined, null, '', ' a ', []]) expect(zoneSearchTerm(v)).toBeNull();
-  });
-
-  it('discoverPlacement: kệ về kịp đứng trên lưới, về sau khi lưới đã vẽ thì đứng dưới, không đổi chỗ nữa', () => {
-    const at = (o: Partial<Parameters<typeof discoverPlacement>[1]>) => ({ key: 'q=a', gridReady: true, railsPending: false, hasRails: false, timedOut: false, ...o });
-    expect(discoverPlacement(null, at({ gridReady: false, railsPending: true }))).toBeNull();
-    expect(discoverPlacement(null, at({ railsPending: true }))).toBeNull();
-    expect(discoverPlacement(null, at({ hasRails: true }))).toEqual({ key: 'q=a', place: 'top' });
-    const late = discoverPlacement(null, at({ railsPending: true, timedOut: true }));
-    expect(late).toEqual({ key: 'q=a', place: 'bottom' });
-    // Kệ về muộn, hay làm mới nền đổi rỗng thành có kệ: giữ nguyên chỗ đã chốt.
-    expect(discoverPlacement(late, at({ hasRails: true }))).toBe(late);
-    expect(discoverPlacement(discoverPlacement(null, at({})), at({ hasRails: true }))?.place).toBe('bottom');
-    // Từ khoá mới thì chốt lại từ đầu.
-    expect(discoverPlacement(late, at({ key: 'q=b', gridReady: false }))).toBeNull();
-    expect(discoverPlacement(late, at({ key: 'q=b', hasRails: true }))).toEqual({ key: 'q=b', place: 'top' });
   });
 
   it('tiêu đề kệ lấy từ shop-copy, mỗi khu một khoá có chữ', () => {
