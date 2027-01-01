@@ -134,7 +134,8 @@ function cors(req) {
 }
 
 async function measureOnce(browser, path) {
-  const context = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'vi-VN' });
+  // Chỉ máy chủ cục bộ dùng chứng chỉ tự ký (proxy HTTP/2 trước `next start`).
+  const context = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 3, locale: 'vi-VN', ignoreHTTPSErrors: new URL(BASE).hostname === 'localhost' });
   await guard(context);
   await context.addInitScript(OBSERVE);
   if (signedIn) await signedIn.prepare(context, BASE);
