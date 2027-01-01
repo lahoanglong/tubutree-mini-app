@@ -5,17 +5,18 @@ import { helpfulCountLabel, helpfulErrorKey, helpfulProbeIds, helpfulState, togg
 import { fillCopy } from './shop-copy';
 
 describe('ô Sắp xếp có mục "Hữu ích nhất" chỉ khi máy chủ bật cờ', () => {
-  it('cờ tắt hoặc API cũ (undefined): đúng ba mục như trước', () => {
+  it('cờ tắt hoặc API cũ (undefined): không có mục "Hữu ích nhất"', () => {
     for (const v of [undefined, false]) expect(reviewSortOptions(v)).toBe(REVIEW_SORT_OPTIONS);
-    expect(REVIEW_SORT_OPTIONS.map((o) => o.key)).toEqual(['newest', 'rating_desc', 'rating_asc']);
+    expect(REVIEW_SORT_OPTIONS.map((o) => o.key)).toEqual(['top', 'newest', 'rating_desc', 'rating_asc']);
   });
-  it('cờ bật: "Hữu ích nhất" đứng thứ hai, ngay sau "Mới nhất"', () => {
-    expect(reviewSortOptions(true).map((o) => o.key)).toEqual(['newest', 'helpful', 'rating_desc', 'rating_asc']);
-    expect(reviewSortOptions(true)[1]!.label).toBe('Hữu ích nhất');
+  it('cờ bật: "Hữu ích nhất" đứng ngay sau "Mới nhất"', () => {
+    expect(reviewSortOptions(true).map((o) => o.key)).toEqual(['top', 'newest', 'helpful', 'rating_desc', 'rating_asc']);
+    expect(reviewSortOptions(true)[2]!.label).toBe('Hữu ích nhất');
   });
   it('asReviewSort nhận helpful; gửi sort=helpful chỉ khi khác mặc định', () => {
     expect(asReviewSort('helpful')).toBe('helpful');
-    expect(asReviewSort('lạ')).toBe('newest');
+    expect(asReviewSort('lạ')).toBe('top');
+    expect(asReviewSort('newest')).toBe('newest');
     expect(reviewFilterQuery('all', null, 'helpful')).toBe('?sort=helpful');
     expect(reviewFilterQuery('all')).toBe('');
   });

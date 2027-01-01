@@ -2101,6 +2101,8 @@ export interface AdminReview {
   aiImages?: ReviewAiImageLabel[];
   /** Nguồn đánh giá (APP hoặc sàn); đánh giá sàn không trả lời được. Thiếu khi API cũ → coi như APP. */
   source?: string;
+  /** Tên gian hàng trên sàn của đánh giá nhập. */
+  sourceShopName?: string | null;
   /** Câu trả lời của shop và số lượt Hữu ích (W208). Thiếu khi API cũ. */
   shopReplyText?: string | null;
   shopReplyAt?: string | null;

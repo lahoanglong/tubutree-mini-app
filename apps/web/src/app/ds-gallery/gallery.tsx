@@ -84,6 +84,8 @@ const GALLERY_ORIGIN = {
 };
 const GALLERY_SPECS = pdpQuickSpecs({ product: GALLERY_SPEC_PRODUCT, originView: GALLERY_ORIGIN, fulfillerKind: 'TUBU' });
 import { BannerCarousel, CartVoucherHintStrip, ComboCard, Countdown, FlashSoldBar, Heading, FreeShippingProgressBar, FreeshipAddonRail, FrequentlyBoughtTogether, ProductStoryShowcase, ProductTrustStrip, QuantityTierStrip, QuickReorderStrip, Section, SectionHeader, SortBar, StoryReelStrip, Text, VoucherPicker, VoucherTicket } from '@/components/mini';
+import { ReviewHead } from '@/components/review-head';
+import { ReviewAiSummary } from '@/components/review-ai-summary';
 
 const GALLERY_REEL_ITEMS = [
   { slug: 'rau-muong', name: 'Rau muống', thumbnail: null, seen: false },
@@ -612,6 +614,15 @@ export function DsGallery() {
           </Variant>
           <Variant label="nhắc mở khoá có nút Mua thêm (một chạm về chọn món)">
             <CartVoucherHintStrip hint={{ apply: null, unlock: GALLERY_VOUCHER_HINT.unlock }} onShopMore={() => undefined} />
+          </Variant>
+        </Group>
+
+        <Group name="review-head">
+          <Variant label="đánh giá từ sàn, tên dài">
+            <ReviewHead author="Nguyễn Thị Thanh H***" stars={<span>★★★★★</span>} date="01/01/2027" source={{ label: 'TikTok Shop', detail: 'Đánh giá từ TikTok Shop chính hãng · Tubu Tree Official' }} />
+          </Variant>
+          <Variant label="tóm tắt bằng AI">
+            <ReviewAiSummary summary={{ basedOn: 30, praise: ['Mùi thơm dịu', 'Đóng gói kỹ'], complaint: ['Vòi bơm dễ kẹt'] }} />
           </Variant>
         </Group>
 

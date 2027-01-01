@@ -99,6 +99,9 @@ export interface BrandReviews {
     images: string[];
     createdAt: string;
     product: { name: string; slug: string };
+    /** Thiếu với API cũ. */
+    source?: string;
+    sourceShopName?: string | null;
   }[];
 }
 // wave-preflight-ignore mock-api-fallback: khối đánh giá của nhãn tự ẩn khi lỗi hay 404 (API cũ), nên spec Playwright không mock vẫn xanh

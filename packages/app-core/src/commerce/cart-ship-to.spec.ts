@@ -9,6 +9,11 @@ describe('dòng "Giao tới …" của giỏ (tubu-w75-03)', () => {
     expect(shipToAreaLabel(null)).toBeNull();
   });
 
+  it('địa chỉ lưu tên tỉnh trước sáp nhập 2025 thì hiện tên tỉnh hiện nay', () => {
+    expect(shipToAreaLabel({ ward: 'Phường Long Châu', province: 'Bến Tre' })).toBe('Phường Long Châu, Vĩnh Long');
+    expect(shipToAreaLabel({ province: 'Tỉnh Bình Dương' })).toBe('Hồ Chí Minh');
+  });
+
   it('có địa chỉ: "Giao tới …" kèm tên đọc nói rõ chạm để đổi', () => {
     expect(cartShipToView({ pending: false, area: { ward: 'Phường Bến Nghé', province: 'Thành phố Hồ Chí Minh' } })).toEqual({
       state: 'known',

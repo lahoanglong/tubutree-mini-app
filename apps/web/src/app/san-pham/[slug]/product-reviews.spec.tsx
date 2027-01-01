@@ -1661,15 +1661,16 @@ describe('ProductReviews (web) — sắp xếp đánh giá (W162)', () => {
   };
   const order = (c: HTMLElement) => [...c.querySelectorAll('li')].map((li) => li.textContent ?? '').filter((t) => /Nhận xét/.test(t)).map((t) => /Nhận xét (\w)/.exec(t)![1]);
 
-  it('ô có đủ 3 lựa chọn, mặc định "Mới nhất"; chưa đổi thì không gửi `sort` và lời gọi giữ nguyên như trước', async () => {
+  it('ô có đủ 4 lựa chọn, mặc định "Có ảnh, hữu ích"; chưa đổi thì màn không tự truyền thứ tự', async () => {
     const c = await mount();
     const sel = sortSelect(c);
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([
+      ['top', 'Có ảnh, hữu ích'],
       ['newest', 'Mới nhất'],
       ['rating_desc', 'Sao cao nhất'],
       ['rating_asc', 'Sao thấp nhất'],
     ]);
-    expect(sel.value).toBe('newest');
+    expect(sel.value).toBe('top');
     expect(mocks.listCalls).toEqual(['all']);
     expect(mocks.sortCalls).toEqual([]);
   });

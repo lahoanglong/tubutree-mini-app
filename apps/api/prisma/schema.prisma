@@ -3746,6 +3746,32 @@ model Review {
 }
 
 /// Lượt "Hữu ích" của khách cho một đánh giá (mỗi khách một lượt, bấm lại là bỏ). Khách tự bấm đánh giá của mình do service chặn, không phải DB.
+/// Tóm tắt đánh giá bằng AI, soạn sẵn cho từng món (cờ reviews.ai_summary_enabled).
+model ReviewSummary {
+  productId   String   @id
+  /// [{ kind: praise|complaint, text, reviewIds }]; rỗng khi lượt soạn không ra ý nào đạt.
+  points      Json
+  /// Các đánh giá đã đưa cho AI đọc; một cái bị ẩn thì soạn lại.
+  readIds     String[]
+  /// Số đánh giá có chữ đang hiện lúc soạn.
+  textCount   Int
+  model       String   @db.VarChar(80)
+  generatedAt DateTime
+
+  @@map("review_ai_summaries")
+}
+
+model ReviewSummaryRun {
+  id           String   @id @default(cuid())
+  productId    String
+  /// Phần triệu USD. Lúc giữ chỗ là mức cao nhất có thể tốn, xong thì thay bằng số thật.
+  costMicroUsd Int
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("review_ai_summary_runs")
+}
+
 model ReviewHelpful {
   id        String   @id @default(cuid())
   reviewId  String

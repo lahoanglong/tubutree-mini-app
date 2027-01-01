@@ -7,7 +7,8 @@ import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { isUploadedImage, isUploadedMediaUrl, PUBLIC_CONTENT_IMAGE } from '../../common/uploaded-image';
 import { decodeServedImage } from '../../common/served-image';
-import { reviewAfter, reviewCursorFor, reviewOrderBy } from './review-sort';
+import { findTopReviews, reviewAfter, reviewCursorFor, reviewOrderBy } from './review-sort';
+import { publicReviewSummary } from './review-summary.public';
 import { isAppReview, returnedProductsByOrder, REVIEWABLE_ORDER, reviewRewardLockKey } from './review-eligibility';
 import { reviewReturnReason, takeBackReviewReward } from './review-reward-reversal';
 import { publicDisplayName } from '../../common/mask-name';
@@ -713,7 +714,8 @@ export class ReviewsService {
       : ([false, false] as const);
     const filter = filterIn.sort === 'helpful' && !helpfulOn ? { ...filterIn, sort: 'newest' as const } : filterIn;
     // Con trỏ kiểm theo đúng thứ tự `sort` (mặc định = thứ tự cũ); con trỏ của thứ tự khác hay sai khuôn thì 400.
-    const after = filter.cursor ? reviewAfter(filter.sort, filter.cursor) : null;
+    const top = filter.sort === 'top';
+    const after = filter.cursor && !top ? reviewAfter(filter.sort, filter.cursor) : null;
     const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     const where = { productId: product.id, isVisible: true };
@@ -728,15 +730,23 @@ export class ReviewsService {
       ...(filter.media === 'video' || filter.hasVideo ? hasVideo : {}),
       ...reviewSourceWhere(filter.source),
     };
-    const [reviews, byRating, videoCount, photoCount, bySource, galleryRows] = await Promise.all([
+    const findList = (rowsWhere: Prisma.ReviewWhereInput, orderBy: Prisma.ReviewOrderByWithRelationInput[], take: number) =>
       this.prisma.review.findMany({
-        where: after ? { AND: [listWhere, after] } : listWhere,
-        // id phá hoà khi nhiều đánh giá cùng mili giây: trang sau không lặp, không sót dòng. `sort` chỉ đổi thứ tự dòng, không đổi số liệu tổng bên dưới.
-        orderBy: reviewOrderBy(filter.sort),
+        where: rowsWhere,
+        orderBy,
         // Không chọn `images`: base64 tới ~700 nghìn ký tự/ảnh, phải giải nén TOAST cả trăm dòng cho mỗi lượt xem trang.
         select: { ...PUBLIC_REVIEW_SELECT, comment: true, videoUrl: true, createdAt: true, ecoTags: true, sourceShopName: true, variantLabel: true, externalReviewedAt: true, helpfulCount: true, shopReplyText: true, shopReplyAt: true, isVerified: true },
-        take: LIST_LIMIT + 1,
-      }),
+        take,
+      });
+    const noPhoto: Prisma.ReviewWhereInput = { OR: [{ imageVersions: { isEmpty: true } }, ...(allHidden.length > 0 ? [{ id: { in: allHidden } }] : [])] };
+    const [listed, byRating, videoCount, photoCount, bySource, galleryRows, aiSummary] = await Promise.all([
+      // id phá hoà khi nhiều đánh giá cùng mili giây: trang sau không lặp, không sót dòng. `sort` chỉ đổi thứ tự dòng, không đổi số liệu tổng bên dưới.
+      top
+        ? findTopReviews(findList, listWhere, hasPhoto, noPhoto, filter.cursor, LIST_LIMIT + 1)
+        : findList(after ? { AND: [listWhere, after] } : listWhere, reviewOrderBy(filter.sort), LIST_LIMIT + 1).then((rows) => ({
+            rows,
+            cursorOf: (r: (typeof rows)[number]) => reviewCursorFor(filter.sort, r),
+          })),
       this.prisma.review.groupBy({ by: ['rating'], where, _count: { _all: true } }),
       this.prisma.review.count({ where: { ...where, ...hasVideo } }),
       // Số trên chip "Có ảnh", trên mọi đánh giá đang hiện như các chip khác (không đếm trên 100 dòng đã trả).
@@ -749,7 +759,9 @@ export class ReviewsService {
         select: { ...PUBLIC_REVIEW_SELECT, isVerified: true },
         take: MEDIA_GALLERY_LIMIT,
       }),
+      publicReviewSummary(this.prisma, this.config, product.id),
     ]);
+    const reviews = listed.rows;
     const hasMore = reviews.length > LIST_LIMIT;
     const page = hasMore ? reviews.slice(0, LIST_LIMIT) : reviews;
     // Phân bổ sao 5→1 (breakdown) cho UI biểu đồ.
@@ -807,7 +819,8 @@ export class ReviewsService {
         ...(replyOn && r.shopReplyText && r.shopReplyAt ? { shopReply: { text: r.shopReplyText, at: r.shopReplyAt, author: SHOP_REPLY_AUTHOR } } : {}),
       })),
       ...(helpfulOn ? { helpfulEnabled: true } : {}),
-      nextCursor: hasMore ? reviewCursorFor(filter.sort, page[page.length - 1]!) : null,
+      ...(aiSummary ? { aiSummary } : {}),
+      nextCursor: hasMore ? listed.cursorOf(page[page.length - 1]!) : null,
     };
   }
 

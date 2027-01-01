@@ -2,6 +2,18 @@
   "$comment": "Bản đồ thành phần giao diện Mini App ↔ web (nguồn sự thật cùng DESIGN.md). scripts/check-ds-parity.mjs (trong pnpm lint:parity) kiểm: components có file và export ở cả hai app, cùng khoá props trừ lệch có lý do ở propsDiff (khoá đọc từ kiểu khai ở props, hoặc khi không khai thì từ kiểu tham số đầu của hàm thành phần; kiểu nằm ngoài file thì khai propsUncompared kèm lý do), screens là route Mini có trong route-map.json. screens là các màn mua sắm thành phần hiện diện qua chuỗi import (tính lúc lập bản đồ; thành phần nền như Button, Text, Icon dùng ở hầu hết màn nên không liệt kê). upcoming là thành phần gói khác đang làm: không kiểm file; gói nào xong thì chuyển dòng sang components.",
   "components": [
     {
+      "name": "ReviewHead",
+      "miniapp": "apps/miniapp/src/components/review-head.tsx",
+      "web": "apps/web/src/components/review-head.tsx",
+      "propsUncompared": "Kiểu props khai tại chỗ, hai file giống nhau từng dòng"
+    },
+    {
+      "name": "ReviewAiSummary",
+      "miniapp": "apps/miniapp/src/components/review-ai-summary.tsx",
+      "web": "apps/web/src/components/review-ai-summary.tsx",
+      "propsUncompared": "Một prop `summary`, hai file giống nhau từng dòng"
+    },
+    {
       "name": "Badge",
       "miniapp": "apps/miniapp/src/components/ui/badge.tsx",
       "web": "apps/web/src/components/mini/badge.tsx",

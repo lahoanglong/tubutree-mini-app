@@ -32,6 +32,8 @@ import { SideDrawer } from './side-drawer';
 import { RowMenu, type RowMenuItem } from '@/app/merchant/row-menu';
 import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, FIELD_CLASS, ListSkeleton, LoadError, Notice, TOUCH_H, ToneBadge, chipClass } from './ui';
 import { formatDateTime } from '@/lib/format-date';
+import { ReviewSourceTag } from '@/components/review-head';
+import { reviewSourceBadge } from '@tubutree/app-core/commerce/review-filter';
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 
 const PAGE_SIZE = 20;
@@ -242,6 +244,8 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
   const { confirm, ask, dialog } = useConfirm();
   const inFlight = useRef(false);
   const who = r.user.fullName?.trim() || r.user.phone || 'Khách';
+  const source = reviewSourceBadge(r);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const mut = useMutation({
     mutationFn: (isVisible: boolean) => setReviewVisibility(r.id, isVisible, r.mediaKey),
     onMutate: () => onNotice(null),
@@ -436,7 +440,15 @@ function ReviewRow({ review: r, onNotice, selection }: { review: AdminReview; on
       </div>
       <div className="mt-1 font-medium">{r.product.name}</div>
       <div className="text-xs text-stone-600">
-        {r.user.fullName?.trim() || 'Chưa có tên'} · {r.user.phone || 'chưa có SĐT'}
+        {/* Đánh giá sàn: máy chủ ghép tên gian hàng vào sau tên; ở đây gian hàng nằm trong thẻ nguồn. */}
+        {r.user.fullName?.replace(source ? ` (${r.sourceShopName ?? r.source})` : '', '').trim() || 'Chưa có tên'} · {r.user.phone || 'chưa có SĐT'}
+        {source && (
+          <>
+            {' '}
+            <ReviewSourceTag source={source} open={sourceOpen} onToggle={() => setSourceOpen((v) => !v)} />
+            {sourceOpen && <span className="block">{source.detail}</span>}
+          </>
+        )}
         {r.isVerified && ' · Đã mua hàng'}
         {(r.photoRewardPoints ?? 0) > 0 && ` · Đã cộng +${(r.photoRewardPoints ?? 0).toLocaleString('vi-VN')} điểm`}
       </div>

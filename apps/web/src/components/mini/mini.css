@@ -3019,16 +3019,105 @@ button.tubu-qty-tier-nudge:focus-visible {
   height: 100%;
   object-fit: cover;
 }
-.tubu-review-source-badge {
-  display: inline-flex;
+.tubu-review-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-inline-sm);
+}
+.tubu-review-head-body {
+  flex: 1;
+  min-width: 0;
+}
+.tubu-review-head-row {
+  display: flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-subtle);
+  gap: var(--space-inline-xs);
+  min-width: 0;
+  white-space: nowrap;
+}
+.tubu-review-head-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  font-weight: 600;
+}
+.tubu-review-head-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-sm);
   color: var(--color-text-secondary);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-lh);
+}
+.tubu-review-source-badge {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
   font-weight: 500;
+  cursor: pointer;
+}
+/* Thẻ nhìn thấp, vùng chạm cao 44px. */
+.tubu-review-source-badge::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.tubu-review-source-detail {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+.tubu-review-ai {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-bg-subtle);
+}
+.tubu-review-ai-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tubu-review-ai-list li {
+  display: flex;
+  gap: var(--space-inline-sm);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  overflow-wrap: anywhere;
+}
+.tubu-review-ai-tag {
+  flex: 0 0 3em;
+  color: var(--color-text-success);
+  font-weight: 600;
+}
+.tubu-review-ai-tag-bad {
+  color: var(--color-text-danger);
+}
+.tubu-review-ai-basis {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
 }
 .tubu-review-variant {
   margin: 4px 0 0;
