@@ -172,6 +172,7 @@ describe('mergeGuestCart: lỗi khi gửi từng dòng', () => {
     ['408', new ApiError('Quá hạn', 408)],
     ['429', new ApiError('Chậm lại', 429)],
     ['mất mạng', new NetworkError(false)],
+    ['tạm ngưng đặt hàng', new ApiError('Tạm ngưng', 409, 'ORDERING_PAUSED')],
   ])('lỗi tạm (%s): dòng ở lại giỏ khách kèm mốc, dòng sau vẫn gộp', async (_label, err) => {
     addGuestLine({ variationId: 'v1', slug: 'sp-1', quantity: 2 });
     addGuestLine({ variationId: 'v2', slug: 'sp-2', quantity: 1 });
