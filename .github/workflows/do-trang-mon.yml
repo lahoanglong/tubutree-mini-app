@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - name: Bản trước khi sửa
         if: matrix.ban == 'truoc'
-        run: git checkout 67006f020f556a40010477b214594f7e464dc10a -- apps/web/src
+        run: git checkout 66d2aafa84af068c7a932bfbb9c041d66b4ea57a -- apps/web/src apps/api/src packages/app-core/src
       - uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
