@@ -83,7 +83,7 @@ const OBSERVE = () => {
   // Nút "Thêm vào giỏ" bấm được khi React đã gắn thuộc tính vào nó (hydrate); trang không có nút thì để 0.
   const timer = setInterval(() => {
     for (const b of document.querySelectorAll('button')) {
-      if (b.textContent?.includes('Thêm vào giỏ') && b.offsetParent && Object.keys(b).some((k) => k.startsWith('__reactProps'))) {
+      if (b.textContent?.includes('Thêm vào giỏ') && b.getClientRects().length &&Object.keys(b).some((k) => k.startsWith('__reactProps'))) {
         m.bam = Math.round(performance.now());
         clearInterval(timer);
         return;
@@ -147,12 +147,13 @@ async function measureOnce(browser, path) {
   const res = await page.goto(BASE + path, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForTimeout(SETTLE_MS);
   const m = await page.evaluate(() => window.__lab);
-  const js = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\.js(\?|$)/.test(r.name)).map((r) => [new URL(r.name).pathname, r.encodedBodySize]));
+  const res2 = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => [new URL(r.name).pathname, Math.round(r.startTime), Math.round(r.responseEnd), r.encodedBodySize]));
+  const js = res2.filter(([p]) => p.endsWith('.js')).map(([p, , , n]) => [p, n]);
   const api = signedIn?.timeline() ?? null;
   await context.close();
   const tbt = m.longTasks.filter(([start]) => start >= m.fcp).reduce((sum, [, d]) => sum + Math.max(0, d - 50), 0);
   const longMs = m.longTasks.reduce((sum, [, d]) => sum + d, 0);
-  return { status: res?.status() ?? 0, lcp: Math.round(m.lcp), lcpTag: m.lcpTag, lcpEl: m.lcpEl, clsSrc: m.clsSrc, cls: Math.round(m.cls * 1e4) / 1e4, tbt: Math.round(tbt), fcp: Math.round(m.fcp), longTasks: m.longTasks.length, longMs: Math.round(longMs), bam: m.bam ?? 0, jsKb: Math.round(js.reduce((a, [, n]) => a + n, 0) / 1024), scripts: js.map(([p]) => p), ...(api ? { api } : {}) };
+  return { status: res?.status() ?? 0, lcp: Math.round(m.lcp), lcpTag: m.lcpTag, lcpEl: m.lcpEl, clsSrc: m.clsSrc, cls: Math.round(m.cls * 1e4) / 1e4, tbt: Math.round(tbt), fcp: Math.round(m.fcp), longTasks: m.longTasks.length, longMs: Math.round(longMs), bam: m.bam ?? 0, jsKb: Math.round(js.reduce((a, [, n]) => a + n, 0) / 1024), scripts: js.map(([p]) => p), resources: res2,...(api ? { api } : {}) };
 }
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
