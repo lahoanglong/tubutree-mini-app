@@ -38,7 +38,8 @@ const RUNTIME_PREFIXES = ['zaui-safe-area-'];
 //  - `--sticky-bar-h`: StickyActionBar (components/ui/sticky-action-bar.tsx) đo chiều cao thanh đang gắn.
 //  - `--dx`, `--dd`: lệch ngang và độ trễ của từng giọt nước khi tưới (components/game/garden-hero.tsx), đặt inline trên từng `.tubu-drop`.
 //  - `--bx`, `--by`, `--bd`: hướng bay và độ trễ của từng mảnh pháo giấy (components/game/burst.tsx), đặt inline trên từng `.tubu-burst-bit`.
-const RUNTIME_NAMES = new Set(['sticky-bar-h', 'dx', 'dd', 'bx', 'by', 'bd']);
+//  - `--tile-size-cut`: chiều cao chỗ tên bị cắt trên thẻ món (components/ui/product-tile.tsx), đặt inline trên `.tubu-tile-size-name`.
+const RUNTIME_NAMES = new Set(['sticky-bar-h', 'dx', 'dd', 'bx', 'by', 'bd', 'tile-size-cut']);
 const SKIP_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
 function walk(dir, exts, out = []) {
