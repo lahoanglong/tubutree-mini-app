@@ -113,11 +113,11 @@ describe('ảnh đổi cỡ (R-5)', () => {
     expect(container.querySelector('[data-testid="product-image-fallback"]')).not.toBeNull();
   });
 
-  it('ảnh Shopee ở thẻ lưới: srcset _tn/gốc kèm sizes; srcset lỗi thì lùi ảnh gốc không srcset, gốc lỗi mới rơi về lá', () => {
+  it('ảnh Shopee ở thẻ lưới: srcset qua /img kèm sizes; srcset lỗi thì lùi ảnh gốc không srcset, gốc lỗi mới rơi về lá', () => {
     const shopee = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
     const { container } = mount(<div style={{ position: 'relative' }}><ProductImage src={shopee} brand="Tubu" /></div>);
     const first = container.querySelector('img')!;
-    expect(first.getAttribute('srcset')).toBe(`${shopee}_tn 340w, ${shopee} 1024w`);
+    expect(first.getAttribute('srcset')).toContain(`/img?w=320&u=${encodeURIComponent(shopee)} 320w`);
     expect(first.getAttribute('sizes')).toBe('170px');
     act(() => {
       first.dispatchEvent(new Event('error'));
