@@ -1,5 +1,6 @@
 import type { Article, Prisma, PrismaClient } from '@prisma/client';
 import { articleClaimReport, articleQualityReport, articleShingles, sanitizeArticleHtml, type ArticleClaimFaq } from '@tubutree/shared-types';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import type { ArticlesService } from './articles.service';
 import { GUIDE_POST_BATCH, GuidePostError, guideLinkTargets, guideProductCheck, type GuidePost } from './guide-posts-publish.core';
 import type { HealthSource } from './health-import.core';
@@ -318,7 +319,7 @@ export async function undoRewrite(db: PrismaClient, articles: ArticlesService, b
       await run();
     } catch (e) {
       stuck.add(s.slug);
-      plan.problems.push(`${s.slug}: chưa lùi được: ${e instanceof Error ? e.message : String(e)}`);
+      plan.problems.push(`${s.slug}: chưa lùi được: ${safeErrorText(e)}`);
     }
   };
   for (const s of plan.steps.filter((x) => x.action === 'restore')) await attempt(s, () => restore(s, old.get(s.slug)!));
