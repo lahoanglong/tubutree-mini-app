@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 import { headingProblems, smallTouchTargets, unlabeledFields, unnamedControls } from '@/test-utils/a11y';
@@ -12,6 +13,7 @@ type Call = { method: string; path: string; body?: unknown; headers?: Record<str
 
 const m = vi.hoisted(() => ({
   phase: 'authenticated' as string,
+  user: {} as Record<string, unknown>,
   search: new URLSearchParams(),
   replace: vi.fn(),
   push: vi.fn(),
@@ -25,7 +27,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: { role: 'DEALER' } }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn(), user: m.user }) }));
 vi.mock('@/components/brand-owner/brand-image-field', () => ({
   BrandImageField: ({ label, value, onChange, upload }: { label: string; value: string; onChange: (v: string) => void; upload?: string }) => (
     <button type="button" className="min-h-11" data-upload={upload ?? 'cloudinary'} onClick={() => onChange('data:image/jpeg;base64,AAAA')}>
@@ -101,6 +103,7 @@ const setup = (over: Record<string, unknown> = {}) => {
 
 beforeEach(() => {
   m.phase = 'authenticated';
+  m.user = { role: 'DEALER' };
   m.calls = [];
   m.fail = new Set();
   m.hold = new Set();
@@ -329,6 +332,28 @@ describe('/dai-ly — đăng ký đại lý', () => {
     const box = c.querySelector('[data-testid="dealer-conditions"]')!;
     expect(box.className).toContain('max-md:border-0');
     expect(box.querySelector('ul')!.className).toContain('max-md:leading-[var(--type-body-sm-lh)]');
+  });
+
+  it('tài khoản về muộn không điền vào ô khách đã bấm hay đã gõ rồi xoá (điền lúc đang gõ làm tên thành đôi); ô chưa chạm vẫn điền', async () => {
+    const c = await mount();
+    act(() => { field(c, 'Người đại diện *').dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    typeInto(field(c, 'Số điện thoại *'), '09');
+    typeInto(field(c, 'Số điện thoại *'), '');
+    m.user = { role: 'DEALER', fullName: 'Nguyễn An', phone: '0901234567' };
+    typeInto(field(c, 'Địa chỉ kinh doanh *'), '1');
+    await flush();
+    expect(field(c, 'Người đại diện *').value).toBe('');
+    expect(field(c, 'Số điện thoại *').value).toBe('');
+  });
+
+  it('tài khoản về muộn vẫn điền hai ô khách chưa chạm', async () => {
+    window.sessionStorage.clear();
+    const c = await mount();
+    m.user = { role: 'DEALER', fullName: 'Nguyễn An', phone: '0901234567' };
+    typeInto(field(c, 'Địa chỉ kinh doanh *'), '1');
+    await flush();
+    expect(field(c, 'Người đại diện *').value).toBe('Nguyễn An');
+    expect(field(c, 'Số điện thoại *').value).toBe('0901234567');
   });
 
   it('nút gửi khoá tới khi đủ trường bắt buộc kể cả hai ảnh CCCD; gửi đúng body tới /dealer/apply', async () => {

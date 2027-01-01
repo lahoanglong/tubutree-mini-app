@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEALER_REJECTED_RESUBMIT } from '@tubutree/app-core/client-copy';
 import { Hourglass, Store } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -108,7 +108,13 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
   });
   const alreadyApplied = errorCode(mut.error) === 'DEALER_APPLICATION_PENDING';
 
-  const set = (k: keyof DealerApplyInput) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  // Ô khách đã bấm hay gõ: tài khoản về muộn không điền, vì chữ đang gõ sẽ nối vào sau (tên thành đôi).
+  const handled = useRef(new Set<keyof DealerApplyInput>());
+  const press = (k: keyof DealerApplyInput) => () => void handled.current.add(k);
+  const set = (k: keyof DealerApplyInput) => (e: { target: { value: string } }) => {
+    handled.current.add(k);
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+  };
   const [touched, setTouched] = useState<{ taxCode?: boolean; phone?: boolean }>({});
   const blur = (k: 'taxCode' | 'phone') => () => setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
 
@@ -119,6 +125,7 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
   const owner = user?.id ?? '';
   const [draftOwner, setDraftOwner] = useState<string | null>(null);
   useEffect(() => {
+    handled.current.clear();
     const draft = parseDealerApplyDraft(readDraft(), owner);
     setForm((f) => ({ ...f, businessName: '', taxCode: '', ownerName: '', phone: '', address: '', ...draft }));
     setDraftOwner(owner);
@@ -129,7 +136,8 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
   const accountName = user?.fullName?.trim() ?? '';
   const accountPhone = (user as { phone?: string | null } | null)?.phone?.trim() ?? '';
   useEffect(() => {
-    setForm((f) => ({ ...f, ownerName: f.ownerName || accountName, phone: f.phone || accountPhone }));
+    const fill = (k: 'ownerName' | 'phone', current: string, value: string) => (current || handled.current.has(k) ? current : value);
+    setForm((f) => ({ ...f, ownerName: fill('ownerName', f.ownerName, accountName), phone: fill('phone', f.phone, accountPhone) }));
   }, [owner, accountName, accountPhone]);
 
   // Chỉ ghi khi form đang là nháp của đúng tài khoản hiện tại, kẻo lần vẽ đầu (form trống) xoá mất nháp cũ hay chữ người trước ghi vào nháp người sau.
@@ -195,10 +203,10 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
           <input className={`${ui.field} tabular-nums`} inputMode="numeric" value={form.taxCode ?? ''} onChange={set('taxCode')} onBlur={blur('taxCode')} />
         </Field>
         <Field label="Người đại diện *">
-          <input className={ui.field} value={form.ownerName} onChange={set('ownerName')} />
+          <input className={ui.field} value={form.ownerName} onChange={set('ownerName')} onPointerDown={press('ownerName')} />
         </Field>
         <Field label="Số điện thoại *" error={phoneHint ?? undefined}>
-          <input className={`${ui.field} tabular-nums`} type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} onBlur={blur('phone')} />
+          <input className={`${ui.field} tabular-nums`} type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} onPointerDown={press('phone')} onBlur={blur('phone')} />
         </Field>
         <Field label="Địa chỉ kinh doanh *">
           <input className={ui.field} value={form.address} onChange={set('address')} />
