@@ -631,6 +631,15 @@ describe('ProductReviews (web) — danh sách công khai', () => {
     expect(smallTouchTargets(c)).toEqual([]);
   });
 
+  it('thu gọn, không còn chip nào đáng lọc: "Xem thêm đánh giá" đưa tiêu điểm tới danh sách', async () => {
+    const items = [review('a', 5), review('b', 5), review('c', 5)];
+    mocks.list = { average: 5, count: 3, photoCount: 3, videoCount: 0, distribution: { 5: 3 }, items };
+    const c = await mount({ collapsed: true });
+    click(c.querySelector<HTMLButtonElement>('[data-testid="reviews-more"]')!);
+    await flush(4);
+    expect(document.activeElement).toBe(c.querySelector('li.border-t')!.parentElement);
+  });
+
   it('thu gọn: bấm chip mở danh sách đầy đủ theo chip đó, tiêu điểm ở lại chip vừa bấm', async () => {
     const c = await mount({ collapsed: true });
     const chip = button(c, '5 sao')!;

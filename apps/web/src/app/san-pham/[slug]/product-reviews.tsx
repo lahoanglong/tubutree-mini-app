@@ -279,6 +279,7 @@ export function ProductReviews({ slug }: { slug: string }) {
   // Nút "Xem thêm đánh giá" của phần thu gọn biến mất khi mở danh sách: đưa tiêu điểm tới hàng chip để bàn phím và trình đọc màn hình không rơi về
   // đầu trang. Mở bằng chip thì tiêu điểm vẫn ở chip vừa bấm.
   const listTop = useRef<HTMLDivElement>(null);
+  const fullList = useRef<HTMLUListElement>(null);
   const focusChips = useRef(false);
   const openList = () => {
     focusChips.current = true;
@@ -287,7 +288,8 @@ export function ProductReviews({ slug }: { slug: string }) {
   useEffect(() => {
     if (!expanded || !focusChips.current) return;
     focusChips.current = false;
-    listTop.current?.focus({ preventScroll: true });
+    // Hàng chip ẩn thì không nhận được tiêu điểm: đưa tới danh sách đầy đủ.
+    (listTop.current?.hidden ? fullList.current : listTop.current)?.focus({ preventScroll: true });
   }, [expanded]);
   const reviewItem = (r: (typeof items)[number]) => {
     const mine = mineById.get(r.id);
@@ -583,7 +585,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                 <ListFailed onRetry={() => filteredQ.refetch()} />
               ) : (
                 <>
-                  <ul className="mt-3">{items.slice(0, visible).map(reviewItem)}</ul>
+                  <ul ref={fullList} tabIndex={-1} className="mt-3 outline-none">{items.slice(0, visible).map(reviewItem)}</ul>
                   {items.length === 0 && <EmptyState variant="inline" art="search" heading="Không có đánh giá khớp bộ lọc." />}
                   {list.more === 'error' && visible >= items.length ? (
                     <ListFailed onRetry={retryMore} />

@@ -88,6 +88,7 @@
   line-height: var(--type-caption-lh);
 }
 .tubu-review-source-badge {
+  margin-inline-end: var(--space-inline-xs);
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
