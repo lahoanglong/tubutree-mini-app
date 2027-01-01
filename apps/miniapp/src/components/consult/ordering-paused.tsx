@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { isOrderTester, ORDER_TEST_MODE_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
 import { getPublicConfig, type PublicConfig } from '../../services/shop-api';
+import { useAuthStore } from '../../store/auth';
+import { Badge } from '../ui/badge';
 
 /**
  * Context chứ không đọc cấu hình tại chỗ: thành phần dùng chung (thẻ sản phẩm, hàng mua kèm) không cần QueryClient,
@@ -41,5 +44,23 @@ export function OrderingPausedProvider({ children }: { children: ReactNode }) {
     timer = setTimeout(attempt, ORDERING_PAUSED_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [client, config]);
-  return <OrderingPausedContext.Provider value={config?.orderingPaused === true}>{children}</OrderingPausedContext.Provider>;
+  const tester = useAuthStore((s) => isOrderTester(s.user?.role));
+  const switchOn = config?.orderingPaused === true;
+  return (
+    <OrderingPausedContext.Provider value={switchOn && !tester}>
+      {children}
+      {switchOn && tester && (
+        // Không nhận chạm để dải không che mất nút bên dưới.
+        <div
+          role="status"
+          data-testid="order-test-mode"
+          style={{ position: 'fixed', top: 'var(--safe-top)', left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 'var(--z-back)' }}
+        >
+          <Badge tone="warning" size="sm">
+            {ORDER_TEST_MODE_NOTICE}
+          </Badge>
+        </div>
+      )}
+    </OrderingPausedContext.Provider>
+  );
 }

@@ -733,6 +733,9 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Thẻ giỏ đang chờ trong hộp thông báo: cờ cart.waiting_card_enabled tắt như trên PROD → không có thẻ.
       api.fallback('GET', '/cart/waiting', { card: null });
       api.fallback('GET', '/products/:slug/bundles', { combos: [], addons: [] });
+      // Ngăn "Chọn nơi mua" và ô link sàn trong Quản trị: chưa có link riêng, chưa có gian TikTok.
+      api.fallback('GET', '/products/:param/marketplace-links', { brand: 'Tubu Tree', links: [], tiktokShopUrl: '' });
+      api.fallback('GET', '/admin/catalog-products/:param/marketplace-links', { links: [], clicks: {} });
       // Khối Hỏi đáp (PDP): cờ catalog.qa_enabled tắt (mặc định) thì API trả enabled:false và không có câu nào, khối ẩn.
       api.fallback('GET', '/products/:slug/questions', { enabled: false, total: 0, items: [] });
       // Trang sản phẩm: bảng So sánh như trên PROD khi cờ catalog.pdp_compare_enabled tắt (404 → khối ẩn), và khách chưa mua món nào (không có dòng Mua lại).

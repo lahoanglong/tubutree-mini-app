@@ -2,6 +2,7 @@ import type { WheelGift } from '@tubutree/app-core/api/event-wheel';
 import { Button } from '../ui/button';
 import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { Heading, Text } from '../ui/text';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { bareButton } from './prize-grid';
 import { plainList, taskCard } from './task-row';
 import { PrizeThumb } from './wheel-face';
@@ -22,6 +23,7 @@ export function GiftBag({
   slugOf?: (gift: WheelGift) => string | null | undefined;
   onOpen?: (slug: string) => void;
 }) {
+  const paused = useOrderingPaused();
   return (
     <section aria-label="Túi quà của tôi" style={taskCard}>
       <Heading variant="title-sm" font="ui">Túi quà của tôi</Heading>
@@ -60,7 +62,7 @@ export function GiftBag({
                   item
                 )}
               </div>
-              {g.live && (
+              {g.live && !paused && (
                 <Button style={{ flexShrink: 0, minWidth: 0, padding: '0 .75rem' }} onPress={() => onTake(g)}>
                   {g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}
                 </Button>

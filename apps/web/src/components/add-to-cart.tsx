@@ -771,7 +771,7 @@ export default function AddToCart({
         <div data-testid="pdp-ordering-paused" className={`tubu-pdp-order-6 ${phoneBandPad} pb-3 md:mt-3 md:pb-0`}>
           <OrderingPausedNotice />
           <div className="mt-3 hidden md:block">
-            <ConsultButton fullWidth />
+            <ConsultButton fullWidth productId={productId} />
           </div>
         </div>
       )}
@@ -877,18 +877,20 @@ export default function AddToCart({
           {statusBody}
         </div>
         <div className="flex items-center gap-2.5">
-          <BackAwareLink
-            href="/gio-hang"
-            data-cart-target=""
-            aria-label="Xem giỏ hàng"
-            className="relative flex h-12 w-12 flex-none items-center justify-center rounded-control border border-[var(--color-action-secondary-border)] text-[var(--color-text-primary)]"
-          >
-            <ShoppingCart className="h-[22px] w-[22px]" aria-hidden="true" />
-            <CountBadge count={cartCount} bump />
-          </BackAwareLink>
+          {!paused && (
+            <BackAwareLink
+              href="/gio-hang"
+              data-cart-target=""
+              aria-label="Xem giỏ hàng"
+              className="relative flex h-12 w-12 flex-none items-center justify-center rounded-control border border-[var(--color-action-secondary-border)] text-[var(--color-text-primary)]"
+            >
+              <ShoppingCart className="h-[22px] w-[22px]" aria-hidden="true" />
+              <CountBadge count={cartCount} bump />
+            </BackAwareLink>
+          )}
           {paused ? (
             <div className="min-w-0 flex-1">
-              <ConsultButton fullWidth size="lg" />
+              <ConsultButton fullWidth size="lg" productId={productId} />
             </div>
           ) : refillActive && refillChip ? (
             <div className="flex min-w-0 flex-1 gap-2.5">

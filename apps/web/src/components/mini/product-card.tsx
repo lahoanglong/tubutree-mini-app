@@ -145,7 +145,7 @@ export function ProductCard({
   const overlay =
     imageOverlay ??
     (quickAdd && !onAdd && QUICK_ADD_VARIANTS.has(variant) && view.stock !== 'out' ? (
-      <QuickAddButton name={product.name} busy={quickAdd.busyId === product.id} onPress={(origin) => quickAdd.add(product, origin)} />
+      <QuickAddButton name={product.name} productId={product.id} busy={quickAdd.busyId === product.id} onPress={(origin) => quickAdd.add(product, origin)} />
     ) : undefined);
 
   return (

@@ -2070,7 +2070,7 @@ export default function ProductDetailPage() {
 
       {/* ── Sticky CTA ── */}
       <StickyActionBar
-        secondary={
+        secondary={orderingPaused ? undefined :
           <Box
             role="button"
             {...rowKeyboardProps()}

@@ -17,7 +17,10 @@ const NOTICE = 'Tubu Tree đang nhận tư vấn, chưa nhận đặt hàng trê
 const PROVINCE = { code: '84_VN79', name: 'TP. Hồ Chí Minh' };
 const WARD = { code: '84_VN7901', name: 'Phường Bến Thành' };
 
+const CLOSED_NOTICE = 'Tubu Tree chưa nhận đặt hàng trên web. Bạn xem sản phẩm và chọn nơi mua nhé.';
+
 interface Detail {
+  id: string;
   slug: string;
   name: string;
   thumbnail: string | null;
@@ -79,7 +82,11 @@ for (const paused of [false, true]) {
     mockShop(api, d, paused);
     await seedGuestCart(page, d);
     const consult = page.locator('button:visible', { hasText: 'Nhận tư vấn' });
+    const pick = page.locator('button:visible', { hasText: 'Chọn nơi mua' });
+    const cartLink = page.locator('a[href="/gio-hang"]:visible');
+    const closed = page.getByText(CLOSED_NOTICE).first();
     const state = paused ? 'sau' : 'truoc';
+    api.get(`/products/${d.id}/marketplace-links`, { brand: 'Tubu Tree', links: [], tiktokShopUrl: '' });
 
     for (const size of SIZES) {
       await page.setViewportSize(size);
@@ -87,34 +94,40 @@ for (const paused of [false, true]) {
       await page.goto(`/san-pham/${d.slug}`);
       const add = page.locator('[data-testid="pdp-add-to-cart"]:visible');
       if (paused) {
-        await expect(consult.first()).toBeVisible({ timeout: 30_000 });
+        await expect(pick.first()).toBeVisible({ timeout: 30_000 });
         await expect(page.getByText(NOTICE).first()).toBeVisible();
         await expect(add).toHaveCount(0);
+        await expect(cartLink).toHaveCount(0);
         await expect(page.getByText(/Mua ngay|Định kỳ/).filter({ visible: true })).toHaveCount(0);
       } else {
         await expect(add.first()).toBeEnabled({ timeout: 30_000 });
-        await expect(consult).toHaveCount(0);
+        await expect(pick).toHaveCount(0);
       }
       await shoot(page, testInfo, `${state}-san-pham-${size.width}`);
+      if (paused) {
+        await pick.first().click();
+        const shopee = page.getByRole('dialog').getByRole('link', { name: /Shopee/ });
+        await expect(shopee).toHaveAttribute('href', 'https://shopee.vn/tubu.tree');
+        await expect(shopee).toHaveAttribute('rel', 'noopener noreferrer');
+        await expect(page.getByRole('dialog').getByRole('link', { name: /TikTok/ })).toHaveCount(0);
+        await shoot(page, testInfo, `sau-ngan-chon-${size.width}`);
+      }
 
       await page.goto('/gio-hang');
-      await expect(page.getByTestId('cart-line').filter({ hasText: d.name })).toBeVisible({ timeout: 30_000 });
       const toCheckout = page.locator('a[href="/thanh-toan"]:visible');
       if (paused) {
-        await expect(consult.first()).toBeVisible();
-        await expect(page.getByText(NOTICE).first()).toBeVisible();
+        await expect(closed).toBeVisible({ timeout: 30_000 });
         await expect(toCheckout).toHaveCount(0);
       } else {
+        await expect(page.getByTestId('cart-line').filter({ hasText: d.name })).toBeVisible({ timeout: 30_000 });
         await expect(toCheckout.first()).toBeVisible();
-        await expect(consult).toHaveCount(0);
       }
       await shoot(page, testInfo, `${state}-gio-${size.width}`);
 
       await page.goto('/thanh-toan');
       const place = page.locator('button:visible', { hasText: /^Đặt hàng/ });
       if (paused) {
-        await expect(page.getByText(NOTICE).first()).toBeVisible({ timeout: 30_000 });
-        await expect(consult.first()).toBeVisible();
+        await expect(closed).toBeVisible({ timeout: 30_000 });
         await expect(place).toHaveCount(0);
       } else {
         await expect(place.first()).toBeVisible({ timeout: 30_000 });
@@ -123,11 +136,31 @@ for (const paused of [false, true]) {
       await shoot(page, testInfo, `${state}-thanh-toan-${size.width}`);
     }
 
-    if (paused) {
-      await consult.first().click();
-      await expect(page.getByRole('dialog').locator('a[href^="tel:"]')).toBeVisible();
-      await shoot(page, testInfo, 'sau-ngan-tu-van');
-      expect(api.callsTo('POST', '/checkout/guest/orders')).toHaveLength(0);
-    }
+    if (paused) expect(api.callsTo('POST', '/checkout/guest/orders')).toHaveLength(0);
   });
 }
+
+test('tạm ngưng đặt hàng bật: ADMIN vẫn thấy nút mua, giỏ và dải chế độ thử', async ({ page, api, request }, testInfo) => {
+  test.setTimeout(150_000);
+  const p = await singleVariationProduct(request, 50, 1);
+  assertProductOnCi(p, 'sản phẩm một phân loại còn hàng');
+  test.skip(!p, 'DB e2e chưa có sản phẩm một phân loại còn hàng');
+  const res = await request.get(`${API_ORIGIN}/api/products/${encodeURIComponent(p!.slug)}`);
+  const d = (await res.json()) as Detail;
+  mockShop(api, d, true);
+  const admin = { id: 'admin-1', role: 'ADMIN', fullName: 'Test Admin', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' };
+  await page.addInitScript(() => localStorage.setItem('tubu_web_session', '1'));
+  api.post('/auth/refresh', { accessToken: 'e2e-token', user: admin });
+  api.get('/me', admin);
+  api.get('/cart', { items: [], itemCount: 0, subtotal: 0 });
+  api.allowUnmocked('GET /me/coupons', 'GET /me/summary', 'GET /me/wishlist/ids', 'GET /affiliate/me', 'POST /events', 'POST /events/web');
+
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await page.goto(`/san-pham/${d.slug}`);
+    await expect(page.getByText('Chế độ thử: khách chưa đặt được')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-testid="pdp-add-to-cart"]:visible').first()).toBeEnabled({ timeout: 30_000 });
+    await expect(page.locator('button:visible', { hasText: 'Chọn nơi mua' })).toHaveCount(0);
+    await shoot(page, testInfo, `admin-thu-san-pham-${size.width}`);
+  }
+});

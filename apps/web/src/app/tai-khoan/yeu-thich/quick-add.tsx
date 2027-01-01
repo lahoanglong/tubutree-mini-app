@@ -254,7 +254,7 @@ export function useWishlistQuickAdd(): { buttonFor: (p: ProductCard) => ReactNod
   // Khoá chung cả trang: một thẻ đang bay thì chạm giỏ ở thẻ khác bị nuốt, nên mọi nút báo aria-disabled (chỉ thẻ đang bay báo thêm aria-busy), không `disabled` kẻo rớt focus.
   const buttonFor = (p: ProductCard) =>
     p.inStock === false ? null : paused ? (
-      <ConsultButton variant="icon" />
+      <ConsultButton variant="icon" productId={p.id} />
     ) : (
       <button
         type="button"

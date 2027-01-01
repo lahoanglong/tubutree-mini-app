@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../lib/auth-context';
+import { OrderTestModeStrip } from '@/components/ordering-pause';
 import { releaseHeldImages } from '../lib/hold-boot';
 import { createQueryClient } from '../lib/query-client';
 
@@ -15,7 +16,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <QueryClientProvider client={client}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <OrderTestModeStrip />
+        {children}
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

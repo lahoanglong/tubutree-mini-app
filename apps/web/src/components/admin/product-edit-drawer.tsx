@@ -9,6 +9,7 @@ import { formatVnd } from '@/lib/format-vnd';
 import { variationLabel } from '@/lib/variation-label';
 import { ImageUrlField } from './image-url-field';
 import { ProductStoryStudio } from './product-story-studio';
+import { MarketplaceLinksField } from './marketplace-links-field';
 import { SideDrawer, useSideDrawerClose } from './side-drawer';
 import { useToastedMessage } from './admin-toast';
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, ListSkeleton, Notice, TOUCH_H, chipClass } from './ui';
@@ -317,6 +318,8 @@ function Form({
           <p className="mt-1 text-xs text-stone-600">Mục có mục con không nhận sản phẩm: chọn một mục con của nó.</p>
         )}
       </div>
+
+      <MarketplaceLinksField productId={product.id} />
 
       <ProductStoryStudio
         product={studioProduct}

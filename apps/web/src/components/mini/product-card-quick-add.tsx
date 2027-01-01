@@ -20,14 +20,16 @@ export interface QuickAddButtonProps {
   name: string;
   busy: boolean;
   onPress: (origin: Element) => void;
+  /** Id sản phẩm cho nút "Chọn nơi mua"; suất Giờ vàng không có id sản phẩm nên bỏ trống. */
+  productId?: string;
 }
 
 /**
  * Nút ＋ nổi ở góc dưới ảnh thẻ (cùng kiểu nút giỏ nhanh ở trang Yêu thích): vùng chạm 44px trong suốt bọc vòng trắng 32px. Dấu cộng là MỘT thẻ svg
  * để mỗi thẻ trên Trang chủ chỉ thêm một nút vào DOM. Bận thì báo `aria-disabled` chứ không `disabled`, kẻo rớt focus giữa lúc đang thêm.
  */
-export function QuickAddButton({ name, busy, onPress }: QuickAddButtonProps) {
-  if (useOrderingPaused()) return <ConsultButton variant="icon" />;
+export function QuickAddButton({ name, busy, onPress, productId }: QuickAddButtonProps) {
+  if (useOrderingPaused()) return <ConsultButton variant="icon" productId={productId} />;
   return (
     <button
       type="button"

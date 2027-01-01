@@ -137,7 +137,7 @@ function CompactRebuyCard({
       </button>
       {paused ? (
         <div className="mt-2.5">
-          <ConsultButton fullWidth />
+          <ConsultButton fullWidth productId={item.productId} />
         </div>
       ) : available ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -217,7 +217,7 @@ function RebuyLine({
             </span>
           </button>
           {paused ? (
-            <ConsultButton variant="icon" />
+            <ConsultButton variant="icon" productId={item.productId} />
           ) : available ? (
             <Button variant="secondary" onPress={onRebuy} style={LINE_BUTTON}>
               {homeCopy.reorder.buy}

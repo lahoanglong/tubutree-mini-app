@@ -83,6 +83,8 @@ const PUBLIC_ROUTES = [
   'GET /integrations/mss/customer-orders',
   'GET /loyalty/preview',
   'GET /products',
+  'GET /products/:productId/marketplace-links',
+  'POST /products/:productId/marketplace-clicks',
   'GET /products/:slug',
   'GET /products/:slug/bought-together',
   'GET /products/:slug/bundles',

@@ -34,8 +34,6 @@ function build(cls: { prototype: object }, fields: Record<string, unknown>): any
 type Path = [name: string, run: (paused: unknown, prisma: unknown) => Promise<unknown>];
 
 const PATHS: Path[] = [
-  ['thanh toán web và Mini App', (p, prisma) =>
-    build(CheckoutService, { config: configOf(p), prisma, analytics: {} }).placeOrder('u1', { paymentMethod: 'COD' })],
   ['CTV lên đơn hộ', (p, prisma) =>
     build(AffiliateService, { config: configOf(p), prisma, customerOrderPlacer: () => Promise.reject(new Error('PAST_GUARD')) })
       .placeOrderForCustomer('u1', { items: [{ variationId: 'v', quantity: 1 }], customer: {} })],
@@ -75,6 +73,26 @@ describe('checkout.ordering_paused', () => {
       const error = await run(false, prisma).then(() => null, (e: unknown) => e);
       expect(error).not.toBeNull();
       expect(codeOf(error)).not.toBe('ORDERING_PAUSED');
+    });
+  });
+
+  describe('thanh toán web và Mini App', () => {
+    const place = (paused: boolean, role: string) =>
+      build(CheckoutService, {
+        config: configOf(paused),
+        prisma: { user: { findUnique: async () => ({ role }) } },
+        analytics: { recordBestEffort: async () => {} },
+      }).placeOrder('u1', { paymentMethod: 'XU' });
+
+    it.each(['CUSTOMER', 'AFFILIATE', 'DEALER'])('bật: %s bị từ chối', async (role) => {
+      await expect(place(true, role)).rejects.toMatchObject({ status: 409, response: { code: 'ORDERING_PAUSED' } });
+    });
+    // Đi quá chốt thì dừng ở kiểm "XU đã ngừng" ngay sau đó.
+    it.each(['STAFF', 'ADMIN'])('bật: %s đặt thử được', async (role) => {
+      await expect(place(true, role)).rejects.toThrow('đã ngừng');
+    });
+    it('tắt: đi tiếp như cũ', async () => {
+      await expect(place(false, 'CUSTOMER')).rejects.toThrow('đã ngừng');
     });
   });
 

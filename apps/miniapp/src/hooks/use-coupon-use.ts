@@ -8,6 +8,8 @@ import { getErrorMessage, isStaleStateError } from '../services/api';
 import { applyCoupon, getCart } from '../services/shop-api';
 import { copyText } from '../utils/clipboard';
 import { haptic } from '../utils/haptic';
+import { CART_CLOSED_NOTICE_MINI } from '@tubutree/app-core/commerce/ordering-pause';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 
 /**
  * "Sao chép" và "Dùng ngay" của thẻ mã giảm giá. Dùng ngay: chờ giỏ tải xong rồi mới quyết (giỏ chưa tải không được coi là trống);
@@ -18,6 +20,7 @@ export function useCouponUse() {
   const goSmart = useSmartNavigate();
   const qc = useQueryClient();
   const { notify } = useNotify();
+  const paused = useOrderingPaused();
   // Khoá đồng bộ chống chạm đúp: chỉ một lần "Dùng ngay" đang chạy, nên chuyển trang đúng một lần.
   const busy = useRef(false);
 
@@ -39,6 +42,12 @@ export function useCouponUse() {
 
   const run = async (code: string, onBeforeNavigate?: () => void) => {
     haptic('light');
+    if (paused) {
+      onBeforeNavigate?.();
+      notify({ text: CART_CLOSED_NOTICE_MINI, type: 'info' });
+      goSmart('/browse');
+      return;
+    }
     let before;
     try {
       before = await qc.fetchQuery({ queryKey: cartKey(), queryFn: getCart, staleTime: 15_000 });

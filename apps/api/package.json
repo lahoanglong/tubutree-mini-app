@@ -44,7 +44,8 @@
     "chodeli:b2c": "tsx src/modules/integrations/chodeli/chodeli-b2c.cli.ts",
     "chodeli:muaho-sync": "tsx src/modules/integrations/chodeli/chodeli-muaho-sync.cli.ts",
     "catalog:quick-specs": "tsx src/modules/catalog/quick-specs-import.cli.ts",
-    "anh:doi": "tsx src/modules/catalog/product-image-swap.cli.ts"
+    "anh:doi": "tsx src/modules/catalog/product-image-swap.cli.ts",
+    "catalog:marketplace-links": "tsx src/modules/catalog/marketplace-links/marketplace-links-import.cli.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

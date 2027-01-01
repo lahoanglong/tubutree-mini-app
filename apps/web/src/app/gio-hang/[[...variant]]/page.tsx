@@ -8,6 +8,7 @@ import { EARLY_API_BASE, EARLY_GETS, earlySessionScript } from '@/lib/early-sess
 import { prebuiltConfigSeededAt, prebuiltMismatchScript } from '@/lib/guest-prebuilt-script';
 import { createServerHttp } from '@/lib/core-http-server';
 import CartPage from '../cart-page';
+import { CartClosedGate } from '@/components/cart-closed';
 
 // Ngắn để tắt cờ giỏ khách tới khách mới nhanh; cấu hình nạp sẵn hết tươi cùng lúc với bản ISR (prebuiltConfigSeededAt).
 export const revalidate = 60;
@@ -32,7 +33,9 @@ export default async function CartRoute({ params }: { params: Promise<{ variant?
       <>
         {/* Bản thường là bản của khách có cờ phiên: refresh và các GET đầu trang chạy ngay khi đọc HTML, không chờ JS (lib/early-session.ts). */}
         <script dangerouslySetInnerHTML={{ __html: earlySessionScript(EARLY_API_BASE, EARLY_GETS.cart) }} />
-        <CartPage />
+        <CartClosedGate>
+          <CartPage />
+        </CartClosedGate>
       </>
     );
   }
@@ -49,7 +52,13 @@ export default async function CartRoute({ params }: { params: Promise<{ variant?
     matcher.queryFn().catch(() => null),
   ]);
   // Không có cấu hình (cờ giỏ khách) thì không biết nên vẽ giỏ khách hay tường đăng nhập: phục vụ khung chờ như bản thường, không lưu đoán sai vào ISR.
-  if (!cfg) return <CartPage />;
+  if (!cfg) {
+    return (
+      <CartClosedGate>
+        <CartPage />
+      </CartClosedGate>
+    );
+  }
   const entries: QuerySeedEntry[] = [{ queryKey: config.queryKey, data: cfg, fetchedAt: prebuiltConfigSeededAt(fetchedAt, revalidate) }];
   if (products) entries.push({ queryKey: rail.queryKey, data: products, fetchedAt });
   if (matcherStatus) entries.push({ queryKey: matcher.queryKey, data: matcherStatus, fetchedAt });
@@ -58,7 +67,9 @@ export default async function CartRoute({ params }: { params: Promise<{ variant?
       {/* Máy còn dấu phiên hay giỏ khách có món mà thiếu cookie: ghi lại cookie, tải lại một lần sang bản thường (lib/guest-prebuilt-script.ts). */}
       <script dangerouslySetInnerHTML={{ __html: prebuiltMismatchScript('cart') }} />
       <QuerySeed entries={entries}>
-        <CartPage />
+        <CartClosedGate>
+          <CartPage />
+        </CartClosedGate>
       </QuerySeed>
     </PrebuiltGuest>
   );

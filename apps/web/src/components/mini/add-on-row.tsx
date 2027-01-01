@@ -12,6 +12,8 @@ import { ProductThumb } from './product-thumb';
 export const ADD_ON_ROW_MAX = 3;
 
 export interface AddOnRowItem {
+  /** Có thì nút lúc tạm ngưng đặt hàng là "Chọn nơi mua" của đúng món này. */
+  productId?: string;
   slug: string;
   variationId: string;
   name: string;
@@ -77,7 +79,7 @@ export function AddOnRow<T extends AddOnRowItem>({
               <ProductThumb src={item.thumbnail} alt="" size={64} />
               {paused ? (
                 <span className="tubu-addon-plus">
-                  <ConsultButton variant="icon" />
+                  <ConsultButton variant="icon" productId={item.productId} />
                 </span>
               ) : (
               <button

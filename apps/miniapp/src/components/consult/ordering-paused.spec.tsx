@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '../../store/auth';
 import { ORDERING_PAUSED_FALLBACK_MS, OrderingPausedProvider, useOrderingPaused } from './ordering-paused';
 
 const getPublicConfig = vi.fn();
@@ -68,6 +69,24 @@ describe('OrderingPausedProvider', () => {
     expect(screen.getByText('open')).toBeTruthy();
     await wait(ORDERING_PAUSED_FALLBACK_MS * 2 + 50);
     expect(screen.getByText('paused')).toBeTruthy();
+  });
+
+  it.each([
+    ['CUSTOMER', true, 'paused'],
+    ['AFFILIATE', true, 'paused'],
+    ['DEALER', true, 'paused'],
+    ['STAFF', true, 'open'],
+    ['ADMIN', true, 'open'],
+    ['ADMIN', false, 'open'],
+    ['CUSTOMER', false, 'open'],
+  ])('vai %s, khoá %s: %s', async (role, orderingPaused, expected) => {
+    useAuthStore.setState({ user: { role } as never });
+    const client = new QueryClient();
+    client.setQueryData(['public-config'], { orderingPaused });
+    mount(client);
+    expect(screen.getByText(expected)).toBeTruthy();
+    expect(screen.queryByTestId('order-test-mode') !== null).toBe(orderingPaused && expected === 'open');
+    useAuthStore.setState({ user: null });
   });
 
   it('cờ tắt thì đang bán bình thường', async () => {

@@ -65,7 +65,7 @@ interface PdpJsonLdInput {
   /** Hỏi đáp của khối "Hỏi đáp" (`GET /products/:slug/questions`): chỉ các câu khối đang vẽ (`shownProductQuestions`) được khai. */
   questions?: ProductQuestions;
   /** Thiếu thì coi như hai khu đang đóng: vệt của món thuộc khu không có mục nhãn. */
-  config?: ZoneConfig;
+  config?: ZoneConfig & { orderingPaused?: boolean };
 }
 
 const questionKey = (q: string) => q.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -81,7 +81,8 @@ export function pdpJsonLd({ product, url, policy, flash, now, faq, categoryTrail
     const r = variationPricing(v, running);
     return r.isFlash && r.endAt ? { price: r.price, endAt: r.endAt } : { price: r.price };
   };
-  const blocks = [productJsonLd(product, url, policy, priceOf), breadcrumbJsonLd(pdpCrumbs(product, config))];
+  // Đang đóng giỏ thì không khai món là mua được trên web: bỏ cả khối Product (khối không có `offers` bị Google báo lỗi).
+  const blocks = [...(config?.orderingPaused ? [] : [productJsonLd(product, url, policy, priceOf)]), breadcrumbJsonLd(pdpCrumbs(product, config))];
   const byCategory = pdpCategoryCrumbs(product, categoryTrail);
   if (byCategory.length > 0) blocks.push(breadcrumbJsonLd(byCategory));
   const items = [...productFaqItems(product.description)];

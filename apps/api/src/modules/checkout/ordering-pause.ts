@@ -12,8 +12,14 @@ export async function orderingPaused(config: { get<T>(key: string, fallback?: T)
   return config !== undefined && (await config.get<unknown>(ORDERING_PAUSED_KEY, false)) === true;
 }
 
-export async function assertOrderingOpen(config: { get<T>(key: string, fallback?: T): Promise<T> } | undefined): Promise<void> {
+/** `testerRole` đọc vai trong DB, chỉ gọi khi khoá bật: ADMIN, STAFF đặt thử được. Không truyền thì không ai được qua. */
+export async function assertOrderingOpen(
+  config: { get<T>(key: string, fallback?: T): Promise<T> } | undefined,
+  testerRole?: () => Promise<string | null | undefined>,
+): Promise<void> {
   if (await orderingPaused(config)) {
+    const role = await testerRole?.();
+    if (role === 'ADMIN' || role === 'STAFF') return;
     throw new ConflictException({ statusCode: 409, error: 'Conflict', code: 'ORDERING_PAUSED', message: ORDERING_PAUSED_MESSAGE });
   }
 }

@@ -22,7 +22,8 @@ import {
   type MerchantFeedFlash,
   type MerchantFeedProduct,
 } from './merchant-feed';
-import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
+import { orderingPaused } from '../checkout/ordering-pause';
+import { zoneOfProduct }from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
 import { DISCOVER_SEARCH_FLAG, discoverPlan, isSubstringOnlyHit, mapLimit, nameHasTerm, pickRails, type DiscoverOpenZone, type DiscoverPlan } from './cross-zone-discover';

@@ -70,7 +70,7 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
       {fillCopy(reminded ? 'flash.reminded' : 'flash.remind')}
     </Button>
   ) : (
-    paused ? <ConsultButton /> :
+    paused ? <ConsultButton productId={item.productId} /> :
     <Button
       size="md"
       variant="flash"

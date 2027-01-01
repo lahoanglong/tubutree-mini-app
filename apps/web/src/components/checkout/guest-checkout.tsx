@@ -26,7 +26,8 @@ import { GiftTrialRow } from '@/components/checkout/gift-rows';
 import { GuestField } from '@/components/checkout/guest-field';
 import { DesktopLines, MobileItems, NO_LINE_FIX, RECALC_DIM, Row, type CheckoutLineView } from '@/components/checkout/checkout-lines';
 import { OrderConsent } from '@/components/order-consent';
-import { ConsultButton, OrderingPausedNotice, useOrderingPaused } from '@/components/ordering-pause';
+import { useOrderingPaused } from '@/components/ordering-pause';
+import { CartClosedView } from '@/components/cart-closed';
 import { OrderZaloConsentRow } from '@/components/checkout/order-zalo';
 import { CheckoutTrust } from '@/components/checkout/trust-strip';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -644,12 +645,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   }
 
   if (paused && !maybePlaced) {
-    return (
-      <div className="flex flex-col items-center gap-4 py-12 text-center">
-        <OrderingPausedNotice />
-        <ConsultButton size="lg" />
-      </div>
-    );
+    return <CartClosedView />;
   }
 
   // Giỏ khách trống (đặt xong rồi Back, hoặc vào thẳng link): như khách đã đăng nhập (page.tsx cartEmpty), báo giỏ trống thay vì dựng biểu mẫu 0đ có nút Đặt hàng.

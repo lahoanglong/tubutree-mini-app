@@ -70,7 +70,7 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, surface = 'pdp', tr
       ) : null}
     </Link>
   );
-  const add = paused ? <ConsultButton variant="icon" /> : (
+  const add = paused ? <ConsultButton variant="icon" productId={view.productId} /> : (
     <Button
       variant="secondary"
       className="tubu-refill-offer-add"
