@@ -54,10 +54,6 @@ export const homeText = {
     freeShipFirst: 'Miễn phí giao hàng cho đơn đầu tiên',
     freeShipFirstFrom: (min: string) => `Miễn phí giao hàng cho đơn đầu tiên từ ${min}`,
     freeShipFrom: (min: string) => `Miễn phí giao hàng cho đơn từ ${min}`,
-    // Bản ngắn cho dòng tóm tắt của dải gập: cạnh nút mua ở khổ 390, câu đầy đủ bị cắt "…". Phần mở rộng vẫn dùng câu đầy đủ.
-    freeShipFirstShort: 'Miễn phí giao đơn đầu',
-    freeShipFirstFromShort: (min: string) => `Miễn phí giao đơn đầu từ ${min}`,
-    freeShipFromShort: (min: string) => `Miễn phí giao đơn từ ${min}`,
     points: (pct: string, redeem: string) => `Mỗi đơn tích ${pct} tiền hàng thành Điểm Xanh, 1 điểm = ${redeem}`,
     subscribe: (pct: number) => `Đặt định kỳ giảm ${pct}% mỗi đơn`,
   },

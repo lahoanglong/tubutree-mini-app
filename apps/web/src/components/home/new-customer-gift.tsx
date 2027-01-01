@@ -35,10 +35,7 @@ const GuestCartReminder = lazy(() =>
 
 interface Benefit {
   icon: LucideIcon;
-  text: string;
-  /** Câu cho dòng tóm tắt một hàng; bỏ trống thì dùng `text`. */
-  short?: string;
-}
+  text: string;}
 
 /**
  * 3 lợi ích mua trực tiếp, mọi con số lấy từ cấu hình công khai (không viết cứng ở đây). Thiếu số (API cũ chưa trả) thì bỏ
@@ -53,12 +50,9 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
   if (first?.enabled && firstIsExtra) {
     out.push({
       icon: Truck,
-      text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
-      short: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFromShort(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirstShort,
-    });
+      text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,    });
   } else {
-    const min = formatVnd(cfg.freeshipThreshold);
-    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(min), short: homeText.newGift.freeShipFromShort(min) });
+    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(formatVnd(cfg.freeshipThreshold)) });
   }
   const earnPct = cfg.loyalty ? earnPctOf(cfg.loyalty) : null;
   if (cfg.loyalty && earnPct != null) {
@@ -131,7 +125,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
     ? [homeText.newGift.voucherShort(voucherAmountText(voucher)), minOrderShort(voucher.minOrder)].filter(Boolean).join(' · ')
     : promised && promised.amount > 0
       ? WEB_MEMBER_INVITE_SHORT
-      : (benefits[0]!.short ?? benefits[0]!.text);
+      : benefits[0]!.text;
   const voucherDetail = voucher
     ? [voucher.minOrder ? homeText.newGift.voucherMinOrder(formatVnd(voucher.minOrder)) : null, homeText.newGift.voucherExpires(formatDate(voucher.endAt))]
         .filter(Boolean)
@@ -170,10 +164,10 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
                 </Text>
               </div>
             )}
-            {/* Dòng lợi ích cao 16px cố định: nút gập 44 + 16 = 60 nằm gọn trong 64, câu dài cắt "…" chứ không xuống dòng làm dải cao thêm. */}
+            {/* Dòng lợi ích tối đa 2 dòng 14px, kéo lên 12px vào khoảng trống dưới tiêu đề của nút gập: 44 − 12 + 28 = 60 nằm gọn trong 64. */}
             {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
-            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
-              <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>
+            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ position: 'relative', marginTop: -12, pointerEvents: 'none' }}>
+              <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, lineHeight: '14px' }}>
                 {headline}
               </Text>
             </div>
