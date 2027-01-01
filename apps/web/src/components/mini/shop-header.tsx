@@ -194,16 +194,18 @@ function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, b
       {/* Không có bìa thì điện thoại chừa 56 + 8px: nút lùi và nút giỏ nổi cố định ở đầu màn hình sẽ đè lên tên. */}
       <div
         data-testid="shop-header-compact"
-        className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 md:px-0 ${cover.img ? 'pt-2 md:pt-3' : 'pt-16 md:pt-0'}`}
+        className={`grid ${actionInNameRow ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[auto_minmax(0,1fr)_auto]'} items-center gap-x-3 px-4 md:px-0 ${cover.img ? 'pt-2 md:pt-3' : 'pt-16 md:pt-0'}`}
       >
         {actionInNameRow ? (
-          // Số liệu chiếm cả cột của nút: nằm chung cột với tên thì chỉ còn ~100px và vỡ ba dòng.
+          // Tên giữ bề ngang tự nhiên: còn chỗ thì nút đứng cạnh, tên quá dài thì nút tự xuống hàng.
           <>
             <Avatar url={avatarUrl} verified={verified} imageSource={imageSource} className=" col-start-1 row-span-2 row-start-1 md:row-span-3 md:row-start-1" />
-            <div className="col-start-2 row-start-1 min-w-0">{heading}</div>
-            <div data-testid="shop-name-action" className="col-start-3 row-start-1 md:row-span-3 md:row-start-1">{action}</div>
-            {meta(' col-start-2 col-span-2 row-start-2 md:col-span-1 md:col-start-2')}
-            {note && <Note note={note} foldChars={NOTE_FOLD_CHARS} lines={2} className="col-span-3 row-start-3 mt-1 min-w-0 md:col-span-1 md:col-start-2 md:mt-0.5" />}
+            <div data-testid="shop-name-row" className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2">
+              <div className="max-w-full flex-[1_0_auto]">{heading}</div>
+              <div data-testid="shop-name-action" className="ml-auto flex-none">{action}</div>
+            </div>
+            {meta(' col-start-2 row-start-2')}
+            {note && <Note note={note} foldChars={NOTE_FOLD_CHARS} lines={2} className="col-span-2 row-start-3 mt-1 min-w-0 md:col-span-1 md:col-start-2 md:mt-0.5" />}
           </>
         ) : (
           <>
