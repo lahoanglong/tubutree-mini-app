@@ -30,6 +30,9 @@ describe('tóm tắt đánh giá: luật', () => {
   it('cấm lời chữa bệnh, đường dẫn, số điện thoại', () => {
     for (const text of ['Trị mụn tốt', 'Diệt khuẩn sạch', 'Đỡ viêm da', 'Gọi 0912345678', 'Xem www.abc.vn']) expect(forbiddenPoint(text)).toBe(true);
     expect(forbiddenPoint('Giao hàng nhanh')).toBe(false);
+    for (const text of ['Dùng vài lần là hết mụn', 'Bé hết rôm sảy sau vài ngày', 'Hết hăm tã', 'Nhắn 0912 345 678', 'Gọi 0912.345.678', 'Mua ở abc.vn rẻ hơn']) {
+      expect([text, forbiddenPoint(text)]).toEqual([text, true]);
+    }
   });
 
   it('tính lại khi thêm 5 đánh giá hoặc một đánh giá đã đọc bị ẩn', () => {

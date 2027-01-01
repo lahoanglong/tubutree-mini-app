@@ -1,5 +1,6 @@
 import { articleClaimProblems } from '@tubutree/shared-types';
 import { HEALTH_FORBIDDEN_WORDS } from '../articles/health-import.core';
+import { redactContact } from '../feed/community-public-preview';
 
 /** Phần thuần của tóm tắt đánh giá bằng AI: chọn đánh giá để đọc, prompt, kiểm câu trả lời, lúc nào phải tính lại. */
 
@@ -52,7 +53,7 @@ export function summaryPrompt(productName: string, reviews: readonly ReadableRev
     'Nếu có lời chê thật thì bắt buộc nêu, kể cả khi lời chê nằm trong đánh giá 5 sao. Không có thì để complaint rỗng, không bịa.',
     'Cấm mọi lời về chữa bệnh, trị, phòng bệnh, diệt khuẩn, kháng khuẩn, an toàn cho bé, dịu nhẹ, tốt nhất. Không nhắc tên người, số điện thoại, đường dẫn.',
   ].join('\n');
-  const lines = reviews.map((r, i) => `[${i + 1}] ${r.rating} sao: ${r.comment.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, COMMENT_MAX)}`);
+  const lines = reviews.map((r, i) => `[${i + 1}] ${r.rating} sao: ${redactContact(r.comment).replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, COMMENT_MAX)}`);
   return { system, user: `Món: ${productName}\n<danh_gia>\n${lines.join('\n')}\n</danh_gia>` };
 }
 
@@ -73,10 +74,14 @@ export const SUMMARY_SCHEMA: Record<string, unknown> = {
 };
 
 const DISEASE_WORDS = /chữa|điều trị|trị (?:mụn|nám|ho|cảm|viêm|sẹo|gàu|rụng|nấm|bệnh)|khỏi (?:bệnh|hẳn)|bệnh|viêm|dị ứng|khuẩn|thải độc|detox|giảm đau/iu;
-const CONTACT = /https?:|www\.|\d{8,}/i;
+/** Cả số viết cách quãng ("0912 345 678", "0912.345.678") và tên miền trần. */
+const CONTACT = /https?:|www\.|(?:\d[\s.\-]?){8,}|[a-z0-9-]\.(?:vn|com|net|shop|store)(?![a-z])/i;
+/** "hết mụn", "khỏi hăm", "lành rôm sảy": lời khen kiểu chữa khỏi. `\b` không dùng được cạnh chữ có dấu. */
+const CURE_CLAIM = /(?<!\p{L})(?:hết|khỏi|lành|đỡ|giảm|bớt)\s+(?:[\p{L}]+\s+){0,2}?(?:mụn|hăm|ngứa|rôm|sảy|ho|sẹo|nám|gàu|chàm|nấm)(?!\p{L})/iu;
 
 export function forbiddenPoint(text: string): boolean {
   return (
+    CURE_CLAIM.test(text) ||
     DISEASE_WORDS.test(text) ||
     HEALTH_FORBIDDEN_WORDS.test(text) ||
     CONTACT.test(text) ||
@@ -95,19 +100,26 @@ export function parseSummary(reply: string, read: readonly ReadableReview[]): Su
   } catch {
     return [];
   }
+  // Ý chê có đủ đánh giá thật mà không đăng được (chữ cấm, quá dài): bỏ cả bản, vì phần còn lại sẽ giấu đúng lời chê đó.
+  let lostComplaint = false;
   const points = (['praise', 'complaint'] as const).flatMap((kind) => {
     const list = Array.isArray(raw?.[kind]) ? (raw[kind] as { text?: unknown; reviews?: unknown }[]) : [];
     return list
       .flatMap((p): SummaryPoint[] => {
         const line = typeof p?.text === 'string' ? p.text.trim().replace(/[.;]+$/, '') : '';
-        if (!line || line.length > POINT_MAX_CHARS || forbiddenPoint(line) || !Array.isArray(p.reviews)) return [];
+        if (!line || !Array.isArray(p.reviews)) return [];
         const ids = [...new Set(p.reviews.flatMap((n) => (Number.isInteger(n) ? (read[(n as number) - 1]?.id ?? []) : [])))];
-        return ids.length >= MIN_SUPPORT ? [{ kind, text: line, reviewIds: ids }] : [];
+        if (ids.length < MIN_SUPPORT) return [];
+        if (line.length > POINT_MAX_CHARS || forbiddenPoint(line)) {
+          if (kind === 'complaint') lostComplaint = true;
+          return [];
+        }
+        return [{ kind, text: line, reviewIds: ids }];
       })
       .slice(0, 2);
   });
   const lowStar = read.filter((r) => r.rating <= 3).length;
-  if (points.length < 2 || (lowStar >= MIN_SUPPORT && !points.some((p) => p.kind === 'complaint'))) return [];
+  if (lostComplaint || points.length < 2 ||(lowStar >= MIN_SUPPORT && !points.some((p) => p.kind === 'complaint'))) return [];
   return points;
 }
 

@@ -71,6 +71,7 @@ export class ReviewSummaryService {
       ).flatMap((r) => (r.comment?.trim() ? [{ id: r.id, rating: r.rating, comment: r.comment }] : []));
       const row = await this.prisma.reviewSummary.findUnique({ where: { productId }, select: { textCount: true, readIds: true } });
       if (!needsSummary(row, new Set(reviews.map((r) => r.id)))) continue;
+      if (!(await this.isEnabled())) break;
 
       const today = { createdAt: { gte: startOfVnDay(now) } };
       if ((await this.prisma.reviewSummaryRun.count({ where: { ...today, productId } })) >= RUNS_PER_PRODUCT_PER_DAY) continue;
