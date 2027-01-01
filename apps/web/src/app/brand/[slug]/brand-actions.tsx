@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgePercent, Check, Copy, Plus, Share2, Store } from 'lucide-react';
+import { BadgePercent, Copy, Plus, Share2, Store } from 'lucide-react';
 import { followBrand, unfollowBrand } from '@tubutree/app-core/api/brand';
 import { brandFollowQuery, brandShareToEarnQuery } from '@tubutree/app-core/queries/brand';
 import { dealerMeQuery } from '@tubutree/app-core/queries/dealer';
@@ -12,7 +12,6 @@ import { shareDescription } from '@tubutree/app-core/commerce/share-offer';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { Button } from '@/components/mini/button';
-import { Icon } from '@/components/mini/icon';
 import { IconButton } from '@/components/mini/icon-button';
 import { SectionHeader } from '@/components/mini/section-header';
 import { Sheet } from '@/components/ui/sheet';
@@ -95,17 +94,10 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
         aria-label={following ? fillCopy('shop.following') : undefined}
         aria-pressed={authed ? following : undefined}
         onPress={onFollow}
-        className="!min-w-11 !px-3 md:!min-w-[7.5rem] md:!px-6"
+        // Đứng cạnh tên thương hiệu ở 360px: chữ 14px, đệm hẹp; hai trạng thái cùng bề rộng để bấm vào nút không nhảy hàng.
+        className="!min-w-28 !px-2 !text-sm md:!min-w-[7.5rem] md:!px-6 md:!text-[0.9375rem]"
       >
-        {following ? (
-          // Không dùng prop `icon`: ô của nó luôn chừa 8px bên phải nên dấu tích đứng một mình bị lệch trái.
-          <span className="flex items-center justify-center gap-2">
-            <Icon icon={Check} size="sm" tone="brand" />
-            <span>{fillCopy('shop.following')}</span>
-          </span>
-        ) : (
-          fillCopy('shop.follow')
-        )}
+        {fillCopy(following ? 'shop.following' : 'shop.follow')}
       </Button>
       <IconButton icon={Share2} label={fillCopy('shop.share')} onPress={() => setShareOpen(true)} />
     </div>

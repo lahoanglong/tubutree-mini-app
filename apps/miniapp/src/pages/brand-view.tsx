@@ -216,6 +216,7 @@ export default function BrandViewPage() {
       </div>
       <ShopHeader
         compact
+        actionInNameRow
         stats={stats}
         title={b.name}
         coverUrl={b.coverUrl}
@@ -246,17 +247,10 @@ export default function BrandViewPage() {
                 });
               }}
               aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
-              style={{ minWidth: '2.75rem', paddingLeft: 'var(--p-space-4)', paddingRight: 'var(--p-space-4)' }}
+              // Đứng cạnh tên thương hiệu ở 360px: chữ 14px, đệm hẹp; hai trạng thái cùng bề rộng để bấm vào nút không nhảy hàng.
+              style={{ minWidth: '7rem', fontSize: 'var(--type-body-sm-size)', paddingLeft: 'var(--p-space-3)', paddingRight: 'var(--p-space-3)' }}
             >
-              {followQ.data?.following ? (
-                // Không dùng prop `icon`: ô của nó luôn chừa khoảng bên phải nên dấu tích đứng một mình bị lệch trái.
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon icon={Check} size="sm" tone="brand" />
-                  <span style={{ marginLeft: 'var(--p-space-2)' }}>{fillCopy('shop.following')}</span>
-                </span>
-              ) : (
-                fillCopy('shop.follow')
-              )}
+              {fillCopy(followQ.data?.following ? 'shop.following' : 'shop.follow')}
             </Button>
             <IconButton icon={Share2} label="Chia sẻ" onPress={() => setShareOpen(true)} />
           </div>

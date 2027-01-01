@@ -126,14 +126,16 @@ function CompactHeader({ title, titleAs = 'h1', coverUrl, avatarUrl, verified, b
         style={{ paddingTop: coverUrl ? 'var(--space-stack-sm)' : 'calc(56px + var(--space-stack-sm))', paddingLeft: 'var(--p-space-5)', paddingRight: 'var(--p-space-5)' }}
       >
         {actionInNameRow ? (
-          // Số liệu chiếm cả cột của nút: nằm chung cột với tên thì chỉ còn ~100px và vỡ ba dòng.
-          <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', columnGap: 'var(--space-inline-md)' }}>
+          // Tên giữ bề ngang tự nhiên: còn chỗ thì nút đứng cạnh, tên quá dài thì nút tự xuống hàng.
+          <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', alignItems: 'center', columnGap: 'var(--space-inline-md)' }}>
             <div style={{ gridArea: '1 / 1 / span 2' }}>
               <Avatar url={avatarUrl} verified={verified} />
             </div>
-            <div style={{ gridArea: '1 / 2', minWidth: 0 }}>{heading}</div>
-            <div data-testid="shop-name-action" style={{ gridArea: '1 / 3' }}>{action}</div>
-            {meta({ gridColumn: '2 / -1' })}
+            <div data-testid="shop-name-row" style={{ gridArea: '1 / 2', minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 'var(--space-inline-sm)' }}>
+              <div style={{ flex: '1 0 auto', maxWidth: '100%' }}>{heading}</div>
+              <div data-testid="shop-name-action" style={{ flex: '0 0 auto', marginLeft: 'auto' }}>{action}</div>
+            </div>
+            {meta({ gridColumn: '2' })}
             {note && <Note note={note} foldChars={NOTE_FOLD_CHARS} lines={2} style={{ gridColumn: '1 / -1', minWidth: 0, marginTop: 'var(--p-space-2)' }} />}
           </div>
         ) : (

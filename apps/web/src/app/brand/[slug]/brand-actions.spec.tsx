@@ -128,6 +128,9 @@ describe('/brand/[slug] — theo dõi thương hiệu', () => {
     // Khách không hiểu dấu tích đứng một mình: chữ phải hiện ở mọi khổ.
     expect(btn(c, 'Đang theo dõi')!.textContent).toContain('Đang theo dõi');
     expect(btn(c, 'Đang theo dõi')!.querySelector('.sr-only')).toBeNull();
+    // Hai trạng thái cùng bề rộng dưới md, đủ chỗ cho tên 7 ký tự ở 360px: bấm Theo dõi không làm nút nhảy hàng.
+    expect(btn(c, 'Đang theo dõi')!.className).toContain('!min-w-28');
+    expect(btn(c, 'Đang theo dõi')!.className).toContain('!text-sm');
     click(btn(c, 'Đang theo dõi')!);
     await flush(5);
     expect(mocks.del).toHaveBeenCalledWith('/brand/sachi/follow');

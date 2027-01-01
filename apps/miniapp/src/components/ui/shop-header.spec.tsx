@@ -42,9 +42,15 @@ describe('ShopHeader compact: đầu shop thấp để món lên trước', () =
     render(<ShopHeader compact actionInNameRow title="Visante" badges={<span>Chính hãng</span>} note="Chăm sóc tóc & da" action={<button type="button">Theo dõi</button>} />);
     const action = screen.getByTestId('shop-name-action');
     expect(action).toHaveTextContent('Theo dõi');
-    expect(action.style.gridArea).toBe('1 / 3');
+    // Nút đứng cạnh tên trong cùng một hàng co giãn: chỉ xuống hàng khi tên quá dài.
+    const row = screen.getByTestId('shop-name-row');
+    expect(row.style.flexWrap).toBe('wrap');
+    expect(action.parentElement).toBe(row);
+    expect((row.firstElementChild as HTMLElement).style.flex).toBe('1 0 auto');
+    expect((row.firstElementChild as HTMLElement).style.maxWidth).toBe('100%');
+    expect(action.style.marginLeft).toBe('auto');
     expect(screen.getByTestId('shop-note').parentElement!.style.gridColumn).toBe('1 / -1');
-    expect(screen.getByTestId('shop-meta').style.gridColumn).toBe('2 / -1');
+    expect(screen.getByTestId('shop-meta').style.gridColumn).toBe('2');
     expect(screen.queryByTestId('shop-note-row')).toBeNull();
   });
 
