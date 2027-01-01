@@ -146,14 +146,14 @@ export default function FeedPage() {
       return (
         <Page style={{ background: 'var(--color-bg-canvas)' }}>
           <PageHeader dense title={viCommunity.title} subtitle={viCommunity.subtitle} />
-          <PublicPreviewList posts={preview.data.posts} onLogin={() => void loginWithNotice()} />
+          <PublicPreviewList posts={preview.data.posts} onLogin={() => loginWithNotice()} />
         </Page>
       );
     }
     return (
       <Page style={{ background: 'var(--color-bg-canvas)' }}>
         <PageHeader dense title={viCommunity.title} />
-        <EmptyState art="sprout" heading={viCommunity.loginToView} body={blocked ?? undefined} ctaLabel={vi.auth.loginCta} onCta={() => void login()} />
+        <EmptyState art="sprout" heading={viCommunity.loginToView} body={blocked ?? undefined} ctaLabel={vi.auth.loginCta} onCta={() => login()} />
       </Page>
     );
   }

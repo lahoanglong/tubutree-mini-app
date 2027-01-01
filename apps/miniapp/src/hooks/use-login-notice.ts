@@ -1,4 +1,5 @@
 import { useSnackbar } from 'zmp-ui';
+import { beginWork } from '../services/net-activity';
 import { useAuthStore } from '../store/auth';
 
 /**
@@ -11,7 +12,12 @@ export function useLoginWithNotice({ sessionErrorShown = false }: { sessionError
   const { openSnackbar } = useSnackbar();
   const login = useAuthStore((s) => s.login);
   return async () => {
-    await login();
+    const end = beginWork(false);
+    try {
+      await login();
+    } finally {
+      end();
+    }
     const { status, error } = useAuthStore.getState();
     if (!error) return;
     if (status === 'idle' || (status === 'error' && !sessionErrorShown)) openSnackbar({ text: error, type: 'error' });

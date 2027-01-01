@@ -557,7 +557,7 @@ export default function BrowsePage() {
               <SuggestedRail listSource={state.q ? 'search_empty' : 'browse_empty'} {...(state.q && { title: fillCopy('search.bestInStock'), limit: 6 })} />
               {state.q && (chatOn || hasOA) && (
                 <div style={ZERO_ROW}>
-                  <Button variant="ghost" icon={MessageCircle} onPress={() => (chatOn ? navigate('/chat') : void openOAChat())}>
+                  <Button variant="ghost" icon={MessageCircle} onPress={() => (chatOn ? navigate('/chat') : openOAChat())}>
                     {fillCopy('search.askTubu')}
                   </Button>
                 </div>

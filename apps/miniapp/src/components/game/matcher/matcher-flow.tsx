@@ -364,11 +364,10 @@ export default function MatcherFlow() {
   // Lỗi mạng: gửi lại đúng đáp án đang giữ. Đáp án bị từ chối (nội dung vừa đổi): tải lại câu hỏi và chơi lại từ đầu.
   const retry = () => {
     if (view.kind === 'failed' && view.reason === 'network') {
-      void submit(state);
-      return;
+      return submit(state);
     }
-    void contentQ.refetch();
     again();
+    return contentQ.refetch();
   };
 
   const loadFailure: MatcherFailure | null = contentQ.isError ? classifyMatcherError(contentQ.error) : null;

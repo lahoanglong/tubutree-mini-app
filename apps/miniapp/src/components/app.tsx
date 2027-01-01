@@ -10,6 +10,7 @@ import { ONBOARDING_SURVEY_ENABLED } from './onboarding-flag';
 import { OpenAppRouter } from './open-app-router';
 import { SiteSnowGate } from './season/site-snow-gate';
 import { MainLandmark } from './ui/main-landmark';
+import { NetStatus } from './net-status';
 import { OrderingPausedProvider } from './consult/ordering-paused';
 import { NotifyRegion } from './notify-region';
 import { RouteShell, RouteSkeleton, SilentBoundary } from './route-shell';
@@ -223,6 +224,7 @@ export default function MyApp() {
         <App>
           <SnackbarProvider>
             <NotifyRegion />
+            <NetStatus />
             <ZMPRouter>
               <ScreenTracker />
               {/* Thứ tự Tab theo DOM: nút lùi (fixed, góc trên trái) đứng trước nội dung chính và thanh dưới để bàn phím và trình đọc màn hình gặp nó đầu tiên. */}

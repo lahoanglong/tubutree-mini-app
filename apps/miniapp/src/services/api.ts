@@ -2,6 +2,7 @@ import type { LoginResponse } from '@tubutree/shared-types';
 import { errorCode } from '@tubutree/app-core/api/error-status';
 import { vi } from '../i18n/vi';
 import type { FirstTouch } from './first-touch';
+import { trackRequest } from './net-activity';
 import { resolveServedMedia } from '@tubutree/app-core/served-media';
 import { createTransport, HttpError, isHttpError, type HttpResponse, type RequestConfig } from './http';
 
@@ -206,7 +207,9 @@ async function execute<T>(req: PendingRequest): Promise<HttpResponse<T>> {
 function request<T, R>(method: string, url: string, data: unknown, config: RequestConfig | undefined): Promise<R> {
   const headers = new Headers({ Accept: 'application/json, text/plain, */*' });
   for (const [name, value] of Object.entries(config?.headers ?? {})) headers.set(name, value);
-  return execute<T>({ method, url, data, headers, params: config?.params, timeout: config?.timeout, cache: config?.cache }) as Promise<R>;
+  return trackRequest(url, config?.timeout, () =>
+    execute<T>({ method, url, data, headers, params: config?.params, timeout: config?.timeout, cache: config?.cache }),
+  ) as Promise<R>;
 }
 
 /**

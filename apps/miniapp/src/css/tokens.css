@@ -938,6 +938,40 @@ html[data-sticky-bar] [data-bottom-nav] {
   min-height: 32px;
 }
 
+/* Thanh mảnh ở đỉnh khi cú chạm còn chờ mạng (components/net-status.tsx). */
+@keyframes tubu-net-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.tubu-net-bar {
+  position: fixed;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: var(--z-toast);
+}
+.tubu-net-bar::before {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--color-action-primary-bg);
+  animation: tubu-net-bar 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tubu-net-bar::before {
+    width: 100%;
+    animation: none;
+  }
+}
+
 /* ── Thành phần nền thay zmp-ui (w19-02): hộp thông báo của bản build (build-snackbar-shim.ts), ô nhập (ui/input.tsx), ô chọn/chấm chọn/công tắc
    (ui/form.tsx). Số đo giữ như bản ZaUI cũ: thông báo nền tối chữ trắng 15/20px cách mép 12px, ô nhập cao 48px bo 8px, ô chọn 24px, công tắc 40×24. ── */
 @keyframes tubu-toast-in {

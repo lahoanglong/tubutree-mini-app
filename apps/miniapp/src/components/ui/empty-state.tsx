@@ -1,9 +1,8 @@
-import { useRef } from 'react';
 import { TriangleAlert, type LucideIcon } from 'lucide-react';
 import { GO_HOME_LABEL } from '@tubutree/app-core/client-copy';
 import { vi } from '../../i18n/vi';
 import { SupportHotline } from '../support-hotline';
-import { Button } from './button';
+import { Button, isThenable } from './button';
 import { Heading, Text } from './text';
 
 /**
@@ -140,21 +139,14 @@ export function ErrorState({
   retrying?: boolean;
 }) {
   const inline = variant === 'inline';
-  const pressing = useRef(false);
   const press = () => {
     if (onHome) {
       onHome();
       return;
     }
-    if (pressing.current) return;
     const result = onRetry();
-    if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-      pressing.current = true;
-      const release = () => {
-        pressing.current = false;
-      };
-      void Promise.resolve(result).then(release, release);
-    }
+    // Button ném lại lỗi của Promise; lỗi tải lại đã hiện trên chính khối này.
+    if (isThenable(result)) return Promise.resolve(result).catch(() => undefined);
   };
   return (
     <div
