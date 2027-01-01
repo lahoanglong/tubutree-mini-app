@@ -37,7 +37,6 @@ import { brandAccent } from '@/components/mini/brand-accent';
 import { pdpOriginLink } from '@/lib/brand-origins';
 import { createServerHttp } from '@/lib/core-http-server';
 import { seoClaimOptions } from '@/lib/seo-claim';
-import { refillEntryLink } from '@/lib/refill-entry';
 import { defaultVariationFor, runningFlash } from '@/lib/flash-price';
 import { FlashSalesSeed } from '@/lib/use-flash-sales';
 import { isRetailOnly } from '@/lib/pdp-logic';
