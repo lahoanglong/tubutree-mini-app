@@ -108,7 +108,7 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
   });
   const alreadyApplied = errorCode(mut.error) === 'DEALER_APPLICATION_PENDING';
 
-  // Ô khách đã bấm hay gõ: tài khoản về muộn không điền, vì chữ đang gõ sẽ nối vào sau (tên thành đôi).
+  // Ô khách đã vào (bấm, bấm nhãn, Tab) hay đã gõ: tài khoản về muộn không điền, vì chữ đang gõ sẽ nối vào sau (tên thành đôi).
   const handled = useRef(new Set<keyof DealerApplyInput>());
   const press = (k: keyof DealerApplyInput) => () => void handled.current.add(k);
   const set = (k: keyof DealerApplyInput) => (e: { target: { value: string } }) => {
@@ -203,10 +203,10 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
           <input className={`${ui.field} tabular-nums`} inputMode="numeric" value={form.taxCode ?? ''} onChange={set('taxCode')} onBlur={blur('taxCode')} />
         </Field>
         <Field label="Người đại diện *">
-          <input className={ui.field} value={form.ownerName} onChange={set('ownerName')} onPointerDown={press('ownerName')} />
+          <input className={ui.field} value={form.ownerName} onChange={set('ownerName')} onFocus={press('ownerName')} />
         </Field>
         <Field label="Số điện thoại *" error={phoneHint ?? undefined}>
-          <input className={`${ui.field} tabular-nums`} type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} onPointerDown={press('phone')} onBlur={blur('phone')} />
+          <input className={`${ui.field} tabular-nums`} type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} onFocus={press('phone')} onBlur={blur('phone')} />
         </Field>
         <Field label="Địa chỉ kinh doanh *">
           <input className={ui.field} value={form.address} onChange={set('address')} />

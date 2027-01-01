@@ -336,7 +336,7 @@ describe('/dai-ly — đăng ký đại lý', () => {
 
   it('tài khoản về muộn không điền vào ô khách đã bấm hay đã gõ rồi xoá (điền lúc đang gõ làm tên thành đôi); ô chưa chạm vẫn điền', async () => {
     const c = await mount();
-    act(() => { field(c, 'Người đại diện *').dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    act(() => { field(c, 'Người đại diện *').focus(); });
     typeInto(field(c, 'Số điện thoại *'), '09');
     typeInto(field(c, 'Số điện thoại *'), '');
     m.user = { role: 'DEALER', fullName: 'Nguyễn An', phone: '0901234567' };
@@ -344,6 +344,16 @@ describe('/dai-ly — đăng ký đại lý', () => {
     await flush();
     expect(field(c, 'Người đại diện *').value).toBe('');
     expect(field(c, 'Số điện thoại *').value).toBe('');
+  });
+
+  it('vào ô không qua cú bấm (bấm nhãn, Tab): tài khoản về muộn cũng không điền', async () => {
+    window.sessionStorage.clear();
+    const c = await mount();
+    act(() => { field(c, 'Người đại diện *').focus(); });
+    m.user = { role: 'DEALER', fullName: 'Nguyễn An' };
+    typeInto(field(c, 'Địa chỉ kinh doanh *'), '1');
+    await flush();
+    expect(field(c, 'Người đại diện *').value).toBe('');
   });
 
   it('tài khoản về muộn vẫn điền hai ô khách chưa chạm', async () => {
