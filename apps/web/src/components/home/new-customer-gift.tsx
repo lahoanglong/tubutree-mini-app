@@ -35,7 +35,8 @@ const GuestCartReminder = lazy(() =>
 
 interface Benefit {
   icon: LucideIcon;
-  text: string;}
+  text: string;
+}
 
 /**
  * 3 lợi ích mua trực tiếp, mọi con số lấy từ cấu hình công khai (không viết cứng ở đây). Thiếu số (API cũ chưa trả) thì bỏ
@@ -50,7 +51,8 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
   if (first?.enabled && firstIsExtra) {
     out.push({
       icon: Truck,
-      text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,    });
+      text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
+    });
   } else {
     out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(formatVnd(cfg.freeshipThreshold)) });
   }
@@ -166,7 +168,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
             )}
             {/* Dòng lợi ích tối đa 2 dòng 14px, kéo lên 12px vào khoảng trống dưới tiêu đề của nút gập: 44 − 12 + 28 = 60 nằm gọn trong 64. */}
             {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
-            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ position: 'relative', marginTop: 'calc(-1 * var(--space-inline-md))',pointerEvents: 'none' }}>
+            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ position: 'relative', marginTop: 'calc(-1 * var(--space-inline-md))', pointerEvents: 'none' }}>
               <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, lineHeight: '14px' }}>
                 {headline}
               </Text>

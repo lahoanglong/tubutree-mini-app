@@ -87,6 +87,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Chọn sản phẩm') || a.textContent?.includes('Nhận'))!;
     // Một dòng cắt "…" làm mất số tiền ở khổ 390, nên không được quay lại nowrap.
     expect(headline.style.whiteSpace).not.toBe('nowrap');
+    expect(headline.getAttribute('style')).toContain('-webkit-line-clamp: 2');
     const row = cta.parentElement!;
     expect(row.contains(headline)).toBe(true);
     expect(row.style.height).toBe(`${HOME_GIFT_HEIGHT}px`);
