@@ -8,7 +8,8 @@ import { pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
 import { boughtTogetherQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '@/lib/core-http';
-import { PdpFbt, Rail } from './pdp-below-lazy';
+import { PdpFbt } from './pdp-fbt';
+import { Rail } from './pdp-feed';
 import { pdpBand } from './pdp-sections';
 import { useFbt, type FbtHostArgs } from './use-fbt';
 
