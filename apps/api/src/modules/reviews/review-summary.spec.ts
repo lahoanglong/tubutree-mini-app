@@ -27,6 +27,20 @@ describe('tóm tắt đánh giá: luật', () => {
     expect(parseSummary('null', READ)).toEqual([]);
   });
 
+  it('lời chê bị lọc thì bỏ cả bản; lời khen đảo chữ kiểu chữa bệnh không đăng', () => {
+    const read = [1, 2, 3, 4].map((n) => ({ id: `r${n}`, rating: n > 2 ? 4 : 5, comment: 'x' }));
+    const praise = [
+      { text: 'Giao nhanh', reviews: [1, 2] },
+      { text: 'Đóng gói kỹ', reviews: [1, 2] },
+    ];
+    const lost = JSON.stringify({ praise, complaint: [{ text: 'Gây dị ứng', reviews: [3, 4] }] });
+    expect(parseSummary(lost, read)).toEqual([]);
+    for (const text of ['Mụn giảm rõ sau một tuần', 'Da bé sạch mụn', 'Gàu biến mất sau vài lần gội', 'Bé hết mẩn đỏ', 'Tóc bớt rụng, mọc tóc con']) {
+      const out = parseSummary(JSON.stringify({ praise: [...praise.slice(0, 1), { text, reviews: [1, 2] }, praise[1]], complaint: [] }), read);
+      expect([text, out.map((p) => p.text)]).toEqual([text, ['Giao nhanh', 'Đóng gói kỹ']]);
+    }
+  });
+
   it('cấm lời chữa bệnh, đường dẫn, số điện thoại', () => {
     for (const text of ['Trị mụn tốt', 'Diệt khuẩn sạch', 'Đỡ viêm da', 'Gọi 0912345678', 'Xem www.abc.vn']) expect(forbiddenPoint(text)).toBe(true);
     expect(forbiddenPoint('Giao hàng nhanh')).toBe(false);

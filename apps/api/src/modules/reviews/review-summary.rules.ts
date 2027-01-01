@@ -1,4 +1,4 @@
-import { articleClaimProblems } from '@tubutree/shared-types';
+import { articleClaimProblems, MEDICAL_CLAIMS } from '@tubutree/shared-types';
 import { HEALTH_FORBIDDEN_WORDS } from '../articles/health-import.core';
 import { redactContact } from '../feed/community-public-preview';
 
@@ -75,7 +75,7 @@ export const SUMMARY_SCHEMA: Record<string, unknown> = {
 
 const DISEASE_WORDS = /chữa|điều trị|trị (?:mụn|nám|ho|cảm|viêm|sẹo|gàu|rụng|nấm|bệnh)|khỏi (?:bệnh|hẳn)|bệnh|viêm|dị ứng|khuẩn|thải độc|detox|giảm đau/iu;
 /** Cả số viết cách quãng ("0912 345 678", "0912.345.678") và tên miền trần. */
-const CONTACT = /https?:|www\.|(?:\d[\s.\-]?){8,}|[a-z0-9-]\.(?:vn|com|net|shop|store)(?![a-z])/i;
+const CONTACT = /https?:|www\.|(?:\d[\s.-]?){8,}|[a-z0-9-]\.(?:vn|com|net|shop|store)(?![a-z])/i;
 /** "hết mụn", "khỏi hăm", "lành rôm sảy": lời khen kiểu chữa khỏi. `\b` không dùng được cạnh chữ có dấu. */
 const CURE_CLAIM = /(?<!\p{L})(?:hết|khỏi|lành|đỡ|giảm|bớt)\s+(?:[\p{L}]+\s+){0,2}?(?:mụn|hăm|ngứa|rôm|sảy|ho|sẹo|nám|gàu|chàm|nấm)(?!\p{L})/iu;
 
@@ -110,7 +110,9 @@ export function parseSummary(reply: string, read: readonly ReadableReview[]): Su
         if (!line || !Array.isArray(p.reviews)) return [];
         const ids = [...new Set(p.reviews.flatMap((n) => (Number.isInteger(n) ? (read[(n as number) - 1]?.id ?? []) : [])))];
         if (ids.length < MIN_SUPPORT) return [];
-        if (line.length > POINT_MAX_CHARS || forbiddenPoint(line)) {
+        // Bảng tuyên bố y tế chỉ áp cho lời khen: lời chê hay dùng "ngứa", "dị ứng" để tả trải nghiệm.
+        const cureClaim = kind === 'praise' && (MEDICAL_CLAIMS.test(line) || /mẩn/iu.test(line));
+        if (line.length > POINT_MAX_CHARS || cureClaim || forbiddenPoint(line)) {
           if (kind === 'complaint') lostComplaint = true;
           return [];
         }

@@ -53,12 +53,12 @@ test.describe('Zalo Mini App E2E - lọc đánh giá theo sao ở máy chủ', (
     await expect(reviews.getByText('Nhận xét moi0')).toHaveCount(0);
     await expect(reviews.getByRole('button', { name: 'Xem thêm đánh giá' })).toHaveCount(0);
     await expect(reviews.getByRole('heading', { name: 'Đánh giá (123)' })).toBeVisible();
-    expect(api.callsTo('GET', '/products/:slug/reviews').map((c) => c.query.toString())).toContain('rating=1');
+    expect(api.callsTo('GET', '/products/:slug/reviews').map((c) => c.query.toString())).toContain('rating=1&sort=top');
 
     await reviews.getByRole('button', { name: 'Có ảnh', exact: true }).click();
     await expect(reviews.getByText('Nhận xét cu2')).toBeVisible();
     await expect(reviews.getByText('Nhận xét cu1')).toHaveCount(0);
-    expect(api.callsTo('GET', '/products/:slug/reviews').map((c) => c.query.toString())).toContain('media=photo');
+    expect(api.callsTo('GET', '/products/:slug/reviews').map((c) => c.query.toString())).toContain('media=photo&sort=top');
 
     await reviews.getByRole('button', { name: /^Tất cả ?\(123\)$/ }).click();
     await expect(reviews.getByText('Nhận xét moi0')).toBeVisible();
@@ -78,7 +78,7 @@ test.describe('Zalo Mini App E2E - lọc đánh giá theo sao ở máy chủ', (
     await expect(reviews.getByText('Nhận xét vid1')).toBeVisible();
     await expect(reviews.getByText('Nhận xét moi0')).toHaveCount(0);
     const queries = api.callsTo('GET', '/products/:slug/reviews').map((c) => c.query.toString());
-    expect(queries).toContain('hasVideo=true');
+    expect(queries).toContain('hasVideo=true&sort=top');
     expect(queries.filter((q) => q.includes('media=video'))).toEqual([]);
   });
 
@@ -136,7 +136,7 @@ test.describe('Zalo Mini App E2E - Xem thêm đánh giá (phân trang con trỏ)
     expect(queries().filter((q) => q.includes('cursor'))).toEqual([]);
     await more.click();
     await expect(reviews.getByText('Nhận xét t2-0')).toBeVisible();
-    expect(queries().filter((q) => q.includes('cursor'))).toEqual(['cursor=c-t1-7']);
+    expect(queries().filter((q) => q.includes('cursor'))).toEqual(['sort=top&cursor=c-t1-7']);
     await expect(rows).toHaveCount(12);
     await expect(reviews.getByText('Nhận xét t1-0')).toBeVisible();
     await expect(rows.last()).toHaveText('Nhận xét t2-3');
