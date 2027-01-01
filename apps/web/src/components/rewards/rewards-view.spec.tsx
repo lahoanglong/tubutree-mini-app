@@ -80,6 +80,9 @@ describe('RewardsView khi tạm ngưng đặt hàng', () => {
     const c = await mount();
     expect(byText(cardOf(c, 'Miễn phí vận chuyển'), 'button', 'Đổi')).toBeNull();
     expect(c.textContent).toContain(ORDERING_PAUSED_NOTICE);
+    click(byText(c, 'button', 'Quà nhỏ')!);
+    await flush(4);
+    expect(byText(cardOf(c, 'Túi vải Tubu'), 'button', 'Đổi')).not.toBeNull();
   });
 
   it('khoá tắt: quà mã giảm giá có nút Đổi, không có câu tạm ngưng', async () => {
