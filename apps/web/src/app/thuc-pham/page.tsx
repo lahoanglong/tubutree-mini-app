@@ -11,6 +11,7 @@ import { collectionPageJsonLd, foodFilterHref, foodFilterLabel, isFiltered, isFo
 import { createServerHttp } from '@/lib/core-http-server';
 import { staticPageMetadata } from '@/lib/page-seo';
 import { SITE_URL } from '@/lib/site';
+import { PAGE_WIDE } from '@/lib/page-frame';
 import { API_MAX_PAGE, FOOD_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
 import { JsonLd } from '@/components/seo/json-ld';
@@ -97,7 +98,9 @@ export default async function FoodZonePage({ searchParams }: Props) {
       )}
       <FoodGuides items={guides} />
       {/* Đường duy nhất về khu khác: gian Thực phẩm chỉ còn địa chỉ này. */}
-      <ZoneSwitcher tabs={zoneTabsOf(config)} current="food" />
+      <div className={PAGE_WIDE}>
+        <ZoneSwitcher tabs={zoneTabsOf(config)} current="food" />
+      </div>
     </main>
   );
 }
