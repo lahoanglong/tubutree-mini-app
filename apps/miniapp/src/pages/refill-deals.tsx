@@ -99,7 +99,8 @@ export default function RefillDealsPage() {
   const busy = refill.busyVariationId;
 
   return (
-    <Page className="page" style={PAGE_STYLE}>
+    // Không dùng lớp `page`: nó đệm 48px dưới nút lùi trong khi PageHeader đã chừa ngang, nên đầu trang vừa tụt xuống vừa thụt vào.
+    <Page style={PAGE_STYLE}>
       <PageHeader title={refillLandingCopy('title')} subtitle={rows.length > 0 ? refillLandingIntro(rows, compact) : undefined} />
       <div style={BODY}>
         <RefillNextDelivery landing={q.data} />

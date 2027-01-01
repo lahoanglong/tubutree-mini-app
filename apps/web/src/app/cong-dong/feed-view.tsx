@@ -195,6 +195,7 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
     }
     return (
       <FeedShell subtitle>
+        <LoginRequired message="Đăng nhập để xem cộng đồng" returnTo={returnTo} />
         <section
           data-testid="community-guest-intro"
           className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 [box-shadow:var(--elevation-1)]"
@@ -206,7 +207,6 @@ export function FeedView({ initialPreview, initialConfig }: { initialPreview?: F
             Cùng hỏi đáp mẹo chăm sóc nhà cửa an toàn cho trẻ nhỏ, khoe cây vừa thu hoạch tại Vườn Xanh và chia sẻ hành trình phân loại vỏ chai nhận Điểm Xanh.
           </p>
         </section>
-        <LoginRequired message="Đăng nhập để xem cộng đồng" returnTo={returnTo} />
       </FeedShell>
     );
   }
