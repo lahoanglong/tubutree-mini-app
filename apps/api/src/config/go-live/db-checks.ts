@@ -263,6 +263,7 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261231100000_order_soft_delete',
   // Chỉ INSERT khoá cấu hình `mss.staff_order_late_zalo_enabled` (tắt), ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
   '20261231100000_staff_order_late_zalo_flag',
+<<<<<<< HEAD
   // Bảng mới rỗng product_shop_sold (khoá ngoại tới products, xoá theo món); image cũ không đọc, không ghi.
   '20270101100000_product_shop_sold',
   // 2 bảng mới rỗng và 2 khoá cấu hình (cờ tắt); image cũ không đọc, không ghi.
@@ -272,6 +273,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261224110000_guest_referral_invites',
   // Bảng mới rỗng variation_shop_sold và hai cột mặc định 0 ở variations; image cũ không đọc, không ghi.
   '20270101130000_variation_shop_sold',
+  // Chỉ UPDATE chữ mục tóm tắt trang đổi trả; không đổi schema, image cũ đọc cùng khoá nên hiện chữ mới.
+  '20270101090000_doi_tra_tom_tat',
 ];
 
 /**
