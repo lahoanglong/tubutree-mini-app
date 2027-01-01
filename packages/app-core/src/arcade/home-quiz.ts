@@ -39,9 +39,10 @@ function matchScore(p: KitProduct, a: HomeQuizAnswers): number {
 // Thiếu món khớp thì bổ sung món nổi bật, bán chạy; không có món bán được thì [].
 export function pickKitProducts<T extends KitProduct>(answers: HomeQuizAnswers, products: readonly T[], max = 3): T[] {
   const rows = products
-    .map((p, i) => ({ p, i, score: p.isActive !== false && p.inStock !== false && (p.basePrice ?? 1) > 0 ? matchScore(p, answers) : -1 }))
+    .map((p, i) => ({ p, i, n: p.soldRank ?? p.sold ?? 0, score: p.isActive !== false && p.inStock !== false && (p.basePrice ?? 1) > 0 ? matchScore(p, answers) : -1 }))
     .filter((r) => r.score >= 0);
-  const rank = (a: (typeof rows)[number], b: (typeof rows)[number]) => Number(!!b.p.isFeatured) - Number(!!a.p.isFeatured) || (b.p.soldRank ?? b.p.sold ?? 0) - (a.p.soldRank ?? a.p.sold ?? 0) || a.i - b.i;
+  type R = (typeof rows)[number];
+  const rank = (a: R, b: R) => +!!b.p.isFeatured - +!!a.p.isFeatured || b.n - a.n || a.i - b.i;
   const picked = rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || rank(a, b)).slice(0, max);
   if (picked.length < Math.min(2, max)) picked.push(...rows.filter((r) => r.score === 0).sort(rank).slice(0, Math.min(2, max) - picked.length));
   return picked.map((r) => r.p);

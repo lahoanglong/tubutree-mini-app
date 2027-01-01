@@ -115,7 +115,9 @@ const ROW: Row = {
   createdAt: new Date('2026-12-01T00:00:00Z'),
   updatedAt: new Date('2026-12-01T00:00:00Z'),
   variations: [
-    { ...INTERNAL, id: 'v1', sku: 'CDL-1', name: 'Bó', attributes: {}, retailPrice: 45_000, salePrice: null, stock: 5, weight: 300, imageUrl: 'https://cdn/a.jpg' },
+    { ...INTERNAL, id: 'v1', sku: 'CDL-1', name: 'Bó 300g', attributes: {}, retailPrice: 45_000, salePrice: null, stock: 5, weight: 300, imageUrl: 'https://cdn/a.jpg', soldApp: 5, soldExternal: 7 },
+    // Hai dung tích khác nhau: `sold` theo phân loại và `soldRank` trên thẻ chỉ có ở món trộn.
+    { ...INTERNAL, id: 'v2', sku: 'CDL-2', name: 'Bó 1kg', attributes: {}, retailPrice: 120_000, salePrice: null, stock: 5, weight: 1000, imageUrl: null, soldApp: 0, soldExternal: 0 },
   ],
   brandRef: { slug: 'cho-deli', isPublished: true, ownerUserId: 'NOI-BO' },
   mssEnrichment: null,
@@ -153,10 +155,11 @@ function controller(row: Row = ROW): CatalogController {
     review: { aggregate: async () => ({ _avg: { rating: 4.66 }, _count: { _all: 3 } }) },
     storefront: { findMany: async (a: { select: Row }) => [pick(row.storefront as Row, a.select)] },
     category: { findMany: async () => [{ id: 'c1', name: 'Rau', slug: 'rau', parentId: null, sortOrder: 0 }] },
+    variation: { findMany: async () => (row.variations as Row[]).map((v) => ({ ...v, productId: row.id })) },
     $queryRaw: async () => [],
     $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
   } as unknown as PrismaService;
-  const flags: Row = { [PDP_ECO_SWAP_KEY]: true, 'zones.enabled': true, 'zones.food_enabled': true, 'zones.flower_enabled': true, 'catalog.zone_storefronts': { food: 'sf1' } };
+  const flags: Row = { [PDP_ECO_SWAP_KEY]: true, 'zones.enabled': true, 'zones.food_enabled': true, 'zones.flower_enabled': true, 'catalog.zone_storefronts': { food: 'sf1' }, 'catalog.sold_by_size_enabled': true };
   const config = { get: async (k: string, fb?: unknown) => flags[k] ?? fb } as unknown as SystemConfigService;
   const eco = { productFacts: async () => [FACT], cardFactsFor: async () => new Map([['p1', [FACT]]]) } as unknown as EcoFactsReader;
   return new CatalogController(new CatalogService(prisma, config, undefined, eco));
