@@ -80,16 +80,26 @@ const OBSERVE = () => {
     if (e.name === 'first-contentful-paint') m.fcp = e.startTime;
   });
   on('longtask', (e) => m.longTasks.push([e.startTime, e.duration]));
-  // Nút "Thêm vào giỏ" bấm được khi React đã gắn thuộc tính vào nó (hydrate); trang không có nút thì để 0.
-  const timer = setInterval(() => {
-    for (const b of document.querySelectorAll('button')) {
-      if (b.textContent?.includes('Thêm vào giỏ') && b.getClientRects().length &&Object.keys(b).some((k) => k.startsWith('__reactProps'))) {
-        m.bam = Math.round(performance.now());
-        clearInterval(timer);
-        return;
+  // Nút "Thêm vào giỏ" bấm được ở lượt React commit đầu tiên có nó: `__reactProps` được gắn ngay lúc dựng, trước khi hydrate xong, nên không dùng
+  // một mình được. Bản production vẫn gọi hook của React DevTools sau mỗi commit. Trang không có nút thì để 0.
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    supportsFiber: true,
+    renderers: new Map(),
+    inject: () => 1,
+    checkDCE() {},
+    onScheduleFiberRoot() {},
+    onCommitFiberUnmount() {},
+    onPostCommitFiberRoot() {},
+    onCommitFiberRoot() {
+      if (m.bam) return;
+      for (const b of document.querySelectorAll('button')) {
+        if (b.textContent?.includes('Thêm vào giỏ') && b.getClientRects().length && Object.keys(b).some((k) => k.startsWith('__reactProps'))) {
+          m.bam = Math.round(performance.now());
+          return;
+        }
       }
-    }
-  }, 50);
+    },
+  };
 };
 
 async function guard(context) {
