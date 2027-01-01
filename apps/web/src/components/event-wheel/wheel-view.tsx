@@ -37,6 +37,7 @@ import { coreHttp } from '@/lib/core-http';
 import { useOptionalAuth } from '@/lib/auth-context';
 import { prepareSfx, sfx, useSfxMuted } from '@/lib/sfx';
 import { GiftBag } from './gift-bag';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { MissionList, StoreReviewCard } from './mission-list';
 import { PrizeGrid } from './prize-grid';
 import { WinArt, WinShare } from './win-reveal';
@@ -122,6 +123,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
   const [questsMore, setQuestsMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [win, setWin] = useState<WheelResult | null>(null);
+  const cartClosed = useOrderingPaused();
   const [, tick] = useState(0);
   const loadedAt = useRef(0);
   const key = useRef<string | null>(null);
@@ -570,9 +572,9 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
               )}
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
               <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
-              <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 min-h-[3.25rem] w-full gap-2 text-base`} disabled={pending === 'gift'} onClick={() => (win.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
+              <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 min-h-[3.25rem] w-full gap-2 text-base`} disabled={pending === 'gift'} onClick={() => (win.type === 'PHYSICAL_GIFT' && !cartClosed ? take(liveGift(win.label)) : setWin(null))}>
                 {win.type === 'PHYSICAL_GIFT' && pending !== 'gift' && <Gift className="h-5 w-5" aria-hidden="true" />}
-                {pending === 'gift' ? W.wheelCopy.working : win.type !== 'PHYSICAL_GIFT' ? (me && me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
+                {pending === 'gift' ? W.wheelCopy.working : win.type !== 'PHYSICAL_GIFT' || cartClosed ? (me && me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
               {note('gift')}
               <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, undefined, win.id)} />

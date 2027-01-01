@@ -16,6 +16,7 @@ import { haptic } from '../utils/haptic';
 import { serverNow } from '../utils/server-clock';
 import { sfx, useSfxMuted } from '../utils/sfx';
 import { GiftBag } from '../components/event-wheel/gift-bag';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { MissionList, StoreReviewCard } from '../components/event-wheel/mission-list';
 import { PrizeGrid } from '../components/event-wheel/prize-grid';
 import { WinArt } from '../components/event-wheel/win-art';
@@ -75,6 +76,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
   const [angle, setAngle] = useState(0);
   const [busy, setBusy] = useState(false);
   const [win, setWin] = useState<WheelResult | null>(null);
+  const paused = useOrderingPaused();
   const [say, setSay] = useState<{ text: string; retry?: boolean } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [questsMore, setQuestsMore] = useState(false);
@@ -475,8 +477,8 @@ export default function EventWheelPage({ path, search }: { path: string; search?
         description={win?.line ?? ''}
         footer={
           <>
-            <Button fullWidth size="lg" icon={win?.type === 'PHYSICAL_GIFT' ? Gift : undefined} loading={pending === 'gift'} onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(liveGift(win.label)) : setWin(null))}>
-              {win?.type !== 'PHYSICAL_GIFT' ? (me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
+            <Button fullWidth size="lg" icon={win?.type === 'PHYSICAL_GIFT' ? Gift : undefined} loading={pending === 'gift'} onPress={() => (win?.type === 'PHYSICAL_GIFT' && !paused ? take(liveGift(win.label)) : setWin(null))}>
+              {win?.type !== 'PHYSICAL_GIFT' || paused ?(me.tickets > 0 ? `Quay tiếp · còn ${me.tickets} lượt` : 'Quay tiếp') : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
             </Button>
             {win && FX.wheelShareable(win.type) && (
               <Button

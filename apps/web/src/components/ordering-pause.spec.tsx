@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { publicConfigQuery, supportContactQuery } from '@tubutree/app-core/queries/config';
+import { BUY_ELSEWHERE_CTA } from '@tubutree/app-core/commerce/ordering-pause';
 import { coreHttp } from '@/lib/core-http';
 import { click } from '@/test-utils/dom';
 import { mount } from './mini/harness';
@@ -43,6 +44,19 @@ describe('tạm ngưng đặt hàng', () => {
     click(consult()[0]!);
     expect(document.body.querySelector('[role="dialog"] a[href="tel:0984606774"]')).not.toBeNull();
     expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('bật: nút của đúng một món thành Chọn nơi mua', () => {
+    const onAdd = vi.fn();
+    renderWith(
+      true,
+      <>
+        <QuickAddButton name="Món A" productId="p" busy={false} onPress={onAdd} />
+        <AddOnRow items={[{ ...addOn, productId: 'p' }]} onAdd={onAdd} tileTestId="tile" addTestId="add-on" />
+      </>,
+    );
+    expect(consult()).toHaveLength(0);
+    expect(document.body.querySelectorAll(`button[aria-label="${BUY_ELSEWHERE_CTA}"]`)).toHaveLength(2);
   });
 
   it('bật: thẻ combo chỉ còn Nhận tư vấn', () => {

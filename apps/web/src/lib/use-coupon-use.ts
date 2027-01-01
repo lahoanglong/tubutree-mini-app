@@ -13,6 +13,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { holdForCouponReload } from '@/lib/coupon-reload';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { useCartWrite } from '@/lib/use-cart-write';
+import { useOrderingPaused } from '@/components/ordering-pause';
 
 const errMessage = actionErrorText;
 
@@ -45,6 +46,7 @@ const EMPTY_CART = 'Giỏ đang trống. Chọn món xong rồi dùng mã nhé.'
 export function useCouponUse(opts: CouponUseOptions = {}) {
   const stayOnFailure = opts.stayOnFailure === true;
   const router = useRouter();
+  const cartClosed = useOrderingPaused();
   const qc = useQueryClient();
   const cartWrite = useCartWrite();
   const [notice, setNotice] = useState<CouponNotice | null>(null);
@@ -74,7 +76,7 @@ export function useCouponUse(opts: CouponUseOptions = {}) {
 
   const goToCart = (onBeforeNavigate?: () => void) => {
     onBeforeNavigate?.();
-    router.push('/gio-hang');
+    router.push(cartClosed ? '/san-pham' : '/gio-hang');
   };
 
   const use = async (code: string, onBeforeNavigate?: () => void) => {

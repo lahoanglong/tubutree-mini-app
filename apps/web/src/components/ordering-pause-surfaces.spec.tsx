@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { publicConfigQuery, supportContactQuery } from '@tubutree/app-core/queries/config';
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BUY_ELSEWHERE_CTA } from '@tubutree/app-core/commerce/ordering-pause';
 import { RefillChipBuy } from '@/components/refill/refill-chip-buy';
 import { RefillSwapLink } from '@/components/refill/refill-swap-link';
 import { coreHttp } from '@/lib/core-http';
@@ -39,13 +40,13 @@ describe('khoá tạm ngưng đặt hàng: các chỗ mời mua phụ', () => {
     expect(renderWith(true, swap).querySelector('[data-testid="refill-swap-link"]')).toBeNull();
   });
 
-  it('nút mua gói Refill thành nút tư vấn, có đường Zalo khi không cấu hình OA', async () => {
+  it('nút mua gói Refill thành Chọn nơi mua, ngăn vẫn có đường Zalo', async () => {
     const box = renderWith(
       true,
-      <RefillChipBuy chip={{ variationId: 'v', view: {} } as never} productId="p" testId="chip" className="" label="Mua" busyLabel="…" />,
+      <RefillChipBuy chip={{ variationId: 'v', view: { productId: 'goi' } } as never} productId="p" testId="chip" className="" label="Mua" busyLabel="…" />,
     );
     expect(box.querySelector('[data-testid="chip"]')).toBeNull();
-    const consult = [...box.querySelectorAll('button')].find((b) => b.textContent?.includes('Nhận tư vấn'));
+    const consult = [...box.querySelectorAll('button')].find((b) => b.textContent?.includes(BUY_ELSEWHERE_CTA));
     expect(consult).toBeTruthy();
     await act(async () => click(consult!));
     expect(document.querySelector('a[href^="https://zalo.me/"]')).not.toBeNull();

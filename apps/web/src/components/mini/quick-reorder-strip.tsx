@@ -112,7 +112,7 @@ export function QuickReorderStrip({ items, busyKey = null, busyAll = false, onAd
                       {notifyLabel(item)}
                     </Button>
                   ) : paused ? (
-                    <ConsultButton fullWidth className="tubu-quick-add !min-w-0" />
+                    <ConsultButton fullWidth className="tubu-quick-add !min-w-0" productId={item.productId} />
                   ) : (
                     <Button
                       variant="secondary"

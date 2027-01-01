@@ -10,6 +10,7 @@ import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { EmptyState } from '@/components/empty-state';
 import { Badge, Card, Chip, ProductGrid, ProgressBar, ScrollRow, Text } from '@/components/mini';
 import { StickyActionBar } from '@/components/sticky-action-bar';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { trackWebEvent } from '@/lib/analytics';
@@ -142,6 +143,7 @@ function GreenBoxBody({ page, title }: { page: GreenBoxPage; title: string }) {
   const guestItems = authed ? 0 : new Set(guestLines.filter((l) => slugs.has(l.slug)).map((l) => l.slug)).size;
   const state = server ?? previewGreenBox(page.tiers, guestItems);
   const barText = greenBoxBarText(state, { preview: !server });
+  const cartClosed = useOrderingPaused();
   const stepper = greenBoxStepper(state);
   const groups = page.groups.filter((g) => g.products.length > 0);
   const jumpRef = useRef<HTMLDivElement>(null);
@@ -151,9 +153,11 @@ function GreenBoxBody({ page, title }: { page: GreenBoxPage; title: string }) {
       <p data-testid="green-box-bar-text" role="status" className="min-w-0 flex-[1000_1_0%] text-sm font-semibold tabular-nums text-[color:var(--color-text-primary)]">
         {barText}
       </p>
-      <Link href="/gio-hang" className={`${uiBar.primary} flex-[1_0_9.25rem]`}>
-        {greenBoxWebCopy('viewCart')}
-      </Link>
+      {!cartClosed && (
+        <Link href="/gio-hang" className={`${uiBar.primary} flex-[1_0_9.25rem]`}>
+          {greenBoxWebCopy('viewCart')}
+        </Link>
+      )}
     </>
   );
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { smartPush } from '@/lib/root-link-guard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gift } from 'lucide-react';
@@ -41,6 +42,7 @@ type Phase =
 export function CouponClaimGateInner({ initialCode }: { initialCode: string | null }) {
   const phaseAuth = useAuthPhase();
   const router = useRouter();
+  const cartClosed = useOrderingPaused();
   const pathname = useShellPathname();
   const queryClient = useQueryClient();
   const cartQ = useQuery({ queryKey: useCartKey(), queryFn: getCart, enabled: phaseAuth === 'authenticated' });
@@ -120,7 +122,7 @@ export function CouponClaimGateInner({ initialCode }: { initialCode: string | nu
 
   const useNow = () => {
     close();
-    smartPush(router, cartCount > 0 ? '/gio-hang' : '/san-pham');
+    smartPush(router, cartCount > 0 && !cartClosed ? '/gio-hang' : '/san-pham');
   };
 
   const view = describe(phase);

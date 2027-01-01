@@ -14,6 +14,7 @@ import { useFlashNow } from '@/lib/flash-now';
 import { useFlashExpiry } from '@/lib/use-flash-expiry';
 import { useFreeShipThreshold } from '@/lib/use-free-ship-threshold';
 import { useHydrated } from '@/lib/use-hydrated';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { MEMBER_PRICE_LABEL_TEXT, useMemberPrice } from '@/lib/member-prices';
 import { trackCardClick } from '@/components/analytics/funnel';
 import { ProductCardQuickAddContext, QuickAddButton } from './product-card-quick-add';
@@ -96,6 +97,7 @@ export function ProductCard({
   const activeFlash = useActiveFlashSales();
   const launchDate = useCatalogLaunchDate();
   const freeShip = useFreeShipThreshold();
+  const paused = useOrderingPaused();
   const now = useFlashNow();
   const flash = flashProp !== undefined ? flashProp : pickCardFlash(product, activeFlash, now);
   useFlashExpiry(flash?.endAt);
@@ -117,7 +119,7 @@ export function ProductCard({
     rank,
     inCombo,
     showBrand: zoneCard ? false : showBrand,
-    freeShipThreshold: hydrated ? freeShip : null,
+    freeShipThreshold: hydrated && !paused ? freeShip : null,
     launchDate: knownLaunch ? launchDate : null,
   });
 
@@ -145,7 +147,7 @@ export function ProductCard({
   const overlay =
     imageOverlay ??
     (quickAdd && !onAdd && QUICK_ADD_VARIANTS.has(variant) && view.stock !== 'out' ? (
-      <QuickAddButton name={product.name} busy={quickAdd.busyId === product.id} onPress={(origin) => quickAdd.add(product, origin)} />
+      <QuickAddButton name={product.name} productId={product.id} busy={quickAdd.busyId === product.id} onPress={(origin) => quickAdd.add(product, origin)} />
     ) : undefined);
 
   return (

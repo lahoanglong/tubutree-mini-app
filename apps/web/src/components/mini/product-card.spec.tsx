@@ -257,6 +257,18 @@ describe('ProductCard: nhãn "Miễn phí giao hàng" chỉ khi biết ngưỡng
   });
 });
 
+describe('ProductCard: tạm ngưng đặt hàng', () => {
+  const TUBU = { ...PRODUCT, fulfiller: { kind: 'TUBU' as const } };
+
+  it.each([[true, false], [false, true]])('khoá %s: hiện nhãn "Miễn phí giao hàng" = %s', async (orderingPaused, shown) => {
+    api.config = { freeshipThreshold: 100_000, orderingPaused };
+    const card = render(<ProductCard product={TUBU} variant="grid" />);
+    mounted.push(card);
+    await flush();
+    expect(nameHead(card.container).includes('Miễn phí giao hàng')).toBe(shown);
+  });
+});
+
 describe('ProductCard: nút nổi trên ảnh (imageOverlay)', () => {
   const BTN = <button type="button" aria-label="Thêm vào giỏ">+</button>;
 

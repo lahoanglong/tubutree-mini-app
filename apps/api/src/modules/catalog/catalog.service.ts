@@ -22,6 +22,7 @@ import {
   type MerchantFeedFlash,
   type MerchantFeedProduct,
 } from './merchant-feed';
+import { orderingPaused } from '../checkout/ordering-pause';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -435,7 +436,8 @@ export class CatalogService {
   }
 
   async merchantFeedEnabled(): Promise<boolean> {
-    return (await this.config?.get<unknown>(MERCHANT_FEED_ENABLED_KEY, false)) === true;
+    // Đang đóng giỏ thì không khai món nào là mua được trên web.
+    return (await this.config?.get<unknown>(MERCHANT_FEED_ENABLED_KEY, false)) === true && !(await orderingPaused(this.config));
   }
 
   /**

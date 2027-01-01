@@ -6,3 +6,15 @@ export const ORDERING_PAUSED_CTA = 'Nhận tư vấn';
 export const ORDERING_PAUSED_NOTICE = 'Tubu Tree đang nhận tư vấn, chưa nhận đặt hàng trên web.';
 /** Mini App không phải web nên câu không nói "trên web". */
 export const ORDERING_PAUSED_NOTICE_MINI = 'Tubu Tree đang nhận tư vấn, chưa nhận đặt hàng.';
+
+export const BUY_ELSEWHERE_CTA = 'Chọn nơi mua';
+export const BUY_ELSEWHERE_ASK_ZALO = 'Nhắn Zalo để hỏi thêm';
+export const ORDER_TEST_MODE_NOTICE = 'Chế độ thử: khách chưa đặt được';
+export const CART_CLOSED_NOTICE = 'Tubu Tree chưa nhận đặt hàng trên web. Bạn xem sản phẩm và chọn nơi mua nhé.';
+
+export const CART_CLOSED_NOTICE_MINI = 'Tubu Tree chưa nhận đặt hàng. Bạn xem sản phẩm nhé.';
+
+/** Vai được đặt thử khi khoá bật. Web chỉ dùng để hiện giao diện; máy chủ đọc vai từ DB. */
+export function isOrderTester(role: string | null | undefined): boolean {
+  return role === 'ADMIN' || role === 'STAFF';
+}

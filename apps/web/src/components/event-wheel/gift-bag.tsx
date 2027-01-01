@@ -3,10 +3,12 @@ import type { WheelGift } from '@tubutree/app-core/api/event-wheel';
 import { wheelTaskCopy } from '@tubutree/app-core/commerce/wheel-tasks';
 import { wheelCopy } from '@tubutree/app-core/commerce/event-wheel';
 import { ui } from '@/lib/guest-ui';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { PrizeThumb } from './wheel-face';
 
 /** Túi quà của tôi: dùng dưới vòng quay và khi vòng quay đã đóng mà khách còn quà. */
 export function GiftBag({ gifts, note, busy, onTake }: { gifts: WheelGift[]; note?: string; busy?: boolean; onTake: (gift: WheelGift) => void }) {
+  const cartClosed = useOrderingPaused();
   return (
     <div className="mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4">
       <h3 className="font-semibold text-[color:var(--color-text-primary)]">Túi quà của tôi</h3>
@@ -34,7 +36,7 @@ export function GiftBag({ gifts, note, busy, onTake }: { gifts: WheelGift[]; not
               item
             );
           })()}
-          {g.live && (
+          {g.live && !cartClosed && (
             <button type="button" className={ui.btnPrimary} disabled={busy} onClick={() => onTake(g)}>
               {busy ? wheelCopy.working : g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}
             </button>

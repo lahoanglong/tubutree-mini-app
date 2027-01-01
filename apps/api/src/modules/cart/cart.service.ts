@@ -23,6 +23,7 @@ import {
   loadDefaultQuantityTiers,
 } from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
+import { assertOrderingOpen } from '../checkout/ordering-pause';
 import {
   CouponMinOrderError,
   CouponsService,
@@ -194,6 +195,11 @@ export class CartService {
     // @Optional: như trên (không có thì mã thẻ hộp hàng phải nhận qua link trước); CouponsModule là @Global.
     @Optional() private readonly claims?: CouponClaimService,
   ) {}
+
+  /** Khoá tạm ngưng đặt hàng cũng chặn thêm vào giỏ; vai đọc từ DB. Giỏ sẵn có giữ nguyên. */
+  private async assertAddOpen(userId: string): Promise<void> {
+    await assertOrderingOpen(this.config, async () => (await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role);
+  }
 
   private async ensureCart(userId: string): Promise<string> {
     try {
@@ -826,6 +832,7 @@ export class CartService {
 
   /** `idempotencyKey` tuỳ chọn (bản khách cũ không gửi): gửi lại cùng khoá thì trả giỏ hiện tại, không cộng thêm. */
   async addItem(userId: string, dto: AddItemDto, storefrontSlug?: string, idempotencyKey?: string) {
+    await this.assertAddOpen(userId);
     // Trước mọi kiểm tra tồn: lần trước đã lấy nốt hàng thì lần gửi lại phải nhận giỏ, không nhận "hết hàng".
     if (await this.alreadyAdded(this.prisma, userId, idempotencyKey, [dto])) {
       return this.getCart(userId, storefrontSlug);
@@ -898,6 +905,7 @@ export class CartService {
     opts: { topUp?: (outcomes: AddItemsOutcome[]) => { index: number; quantity: number }[]; claim?: AddItemsClaim } = {},
   ): Promise<AddItemsOutcome[]> {
     if (lines.length === 0) return [];
+    await this.assertAddOpen(userId);
     const cartId = await this.ensureCart(userId);
     const variationIds = [...new Set(lines.map((l) => l.variationId))];
     const [variations, existing] = await Promise.all([
@@ -1004,6 +1012,7 @@ export class CartService {
     addSource: string,
   ): Promise<number> {
     if (lines.length === 0) return 0;
+    await this.assertAddOpen(userId);
     const cartId = await this.ensureCart(userId);
     const variationIds = lines.map((l) => l.variationId);
     const { inCart, added } = await this.prisma.$transaction(async (tx) => {
@@ -1075,6 +1084,7 @@ export class CartService {
     storefrontSlug?: string,
     idempotencyKey?: string,
   ) {
+    await this.assertAddOpen(userId);
     const merged = new Map<string, number>();
     for (const l of lines) merged.set(l.variationId, (merged.get(l.variationId) ?? 0) + l.quantity);
     // DTO chỉ chặn từng dòng ≤ 999; dòng trùng được gộp nên trần phải tính lại trên tổng, nếu không 20 dòng × 999 ghi một dòng giỏ 19.980.
@@ -1158,6 +1168,7 @@ export class CartService {
     });
     if (!item || item.cartId !== cartId)
       throw new NotFoundException('Không tìm thấy mục giỏ hàng.');
+    if (quantity > item.quantity) await this.assertAddOpen(userId);
     if (quantity > 0 && quantity > item.variation.stock) {
       throw new BadRequestException(overStockText(item.variation.stock));
     }

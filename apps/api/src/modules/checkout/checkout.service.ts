@@ -626,7 +626,10 @@ export class CheckoutService {
       const existing = await this.prisma.order.findUnique({ where: { idempotencyKey } });
       if (existing) return this.replayIdempotentOrder(existing, userId, dto);
     }
-    await assertOrderingOpen(this.config);
+    await assertOrderingOpen(
+      this.config,
+      guest ? undefined : async () => (await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role,
+    );
 
     // PD-3 (Q-03): TubuXu đã gộp vào Điểm Xanh. DTO đã từ chối XU; chặn thêm ở đây cho mọi lối gọi
     // service trực tiếp, vì không còn đường trừ xu nào và đơn XU mới sẽ là đơn PAID không ai trả tiền.

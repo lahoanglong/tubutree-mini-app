@@ -24,6 +24,7 @@ import { BottomSheet } from './ui/bottom-sheet';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
+import { useOrderingPaused } from './consult/ordering-paused';
 
 export { isGuestUser };
 
@@ -66,6 +67,7 @@ export function CouponClaimGate() {
   const scanFlowOn = onScanRoute() && cfgQ.data?.loyalty?.marketplaceClaimEnabled === true;
   const goSmart = useSmartNavigate();
   const cartCount = useCartCount();
+  const paused = useOrderingPaused();
   const [pending, setPending] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'closed' });
   const [stopped, setStopped] = useState(false);
@@ -174,7 +176,7 @@ export function CouponClaimGate() {
 
   const useNow = () => {
     close();
-    goSmart(cartCount > 0 ? '/cart' : '/browse');
+    goSmart(cartCount > 0 && !paused ? '/cart' : '/browse');
   };
 
   const view = describe(phase);

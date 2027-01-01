@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { addToCart } from '@tubutree/app-core/api/cart';
 import { REPURCHASE_DUE_KEY, repurchaseDueQuery } from '@tubutree/app-core/api/repurchase-due';
-import { refillLandingQuery } from '@tubutree/app-core/refill/refill-landing';
+import { refillLandingQuery, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
 import {
   dismissRepurchaseDue,
   isRepurchaseDueDismissed,
@@ -132,7 +132,7 @@ export default function RepurchaseDueCard({ surface }: RepurchaseDueCardProps) {
                 <div className="mt-1">
                   <span ref={ctaRef} className="inline-flex">
                     {paused ? (
-                      <ConsultButton />
+                      <ConsultButton productId={view.source === 'order' ? q.data?.item?.productId : refillLandingRows(landingQ.data)[0]?.view.productId} />
                     ) : (
                       <Button variant="secondary" size="md" loading={mutation.isPending} onPress={() => add(view.variationId)}>
                         {view.cta}

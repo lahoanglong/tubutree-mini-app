@@ -7,6 +7,7 @@ import { isWebRouteReady } from '@/lib/route-map';
 import { useCartBadgeCount } from '@/lib/guest-cart/use-cart-badge-count';
 import { homeText } from '@/lib/home-text';
 import { CountBadge } from '@/components/mini/badge';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import tubuLogo2x from '@/assets/tubu-logo-home-2x.png';
 import tubuLogo3x from '@/assets/tubu-logo-home.png';
 
@@ -25,6 +26,7 @@ const LOGO_MARK_HEIGHT = 30;
  */
 export function HomeHeader({ unreadCount }: { unreadCount: number }) {
   const count = useCartBadgeCount();
+  const paused = useOrderingPaused();
   return (
     <div data-testid="home-header" className="flex h-14 items-center gap-2 md:hidden">
       <Link href="/" aria-label="Tubu Tree — trang chủ" className="relative block flex-none after:absolute after:-inset-y-2 after:-left-4 after:-right-2 after:content-['']" style={{ width: LOGO_MARK_WIDTH, height: LOGO_MARK_HEIGHT }}>
@@ -52,10 +54,12 @@ export function HomeHeader({ unreadCount }: { unreadCount: number }) {
             <CountBadge count={unreadCount} label={homeText.unreadBadge(unreadCount)} />
           </Link>
         )}
-        <Link href="/gio-hang" data-cart-target="" aria-label={count > 0 ? `Giỏ hàng, ${count} sản phẩm` : 'Giỏ hàng'} className={BUTTON}>
-          <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-          <CountBadge count={count} bump />
-        </Link>
+        {!paused && (
+          <Link href="/gio-hang" data-cart-target="" aria-label={count > 0 ? `Giỏ hàng, ${count} sản phẩm` : 'Giỏ hàng'} className={BUTTON}>
+            <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+            <CountBadge count={count} bump />
+          </Link>
+        )}
       </div>
     </div>
   );

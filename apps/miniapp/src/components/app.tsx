@@ -11,7 +11,7 @@ import { OpenAppRouter } from './open-app-router';
 import { SiteSnowGate } from './season/site-snow-gate';
 import { MainLandmark } from './ui/main-landmark';
 import { NetStatus } from './net-status';
-import { OrderingPausedProvider } from './consult/ordering-paused';
+import { OrderingPausedProvider } from './consult/ordering-paused-provider';
 import { NotifyRegion } from './notify-region';
 import { RouteShell, RouteSkeleton, SilentBoundary } from './route-shell';
 import ErrorBoundary, { hashMessage } from './error-boundary';

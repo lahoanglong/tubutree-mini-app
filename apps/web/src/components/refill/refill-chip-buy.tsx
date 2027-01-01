@@ -32,7 +32,8 @@ export function RefillChipBuy({
   const paused = useOrderingPaused();
   const refill = useRefillOfferAdd('pdp', ['refill-pairs', 'public', productId], { onRejected: () => router.refresh() });
   const busy = refill.busyVariationId === chip.variationId;
-  if (paused) return <ConsultButton />;
+  // Món khách định mua là gói (`chip.view`), không phải chai (`productId`).
+  if (paused) return <ConsultButton productId={chip.view.productId} />;
   return (
     <>
       <button

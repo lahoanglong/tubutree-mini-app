@@ -6,6 +6,7 @@ import { FLASH_ADMISSION_CAP_KEY, FLASH_ADMISSION_ENABLED_KEY, MAX_FLASH_ADMISSI
 import { PARTNER_TRANSFER_ENABLED_KEY, PARTNER_TRANSFER_SLUGS_KEY, PARTNER_TRANSFER_SUPPORTED_SLUGS } from '../checkout/partner-transfer';
 import { BANK_TRANSFER_PAUSED_KEY } from '../checkout/bank-transfer-pause';
 import { ORDERING_PAUSED_KEY } from '../checkout/ordering-pause';
+import { linkError } from '../catalog/marketplace-links/marketplace-links.core';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
@@ -112,6 +113,10 @@ const fail = (key: string, msg: string) => new BadRequestException(`"${key}": ${
 /** Giá trị lạ được máy chủ đọc thành 'none' (public-config.ts): chặn lúc lưu để admin không thấy "đã lưu" mà Trang chủ vẫn như thường. */
 function assertSeasonalTheme(key: string, v: unknown) {
   if (typeof v !== 'string' || !(SEASONAL_THEMES as readonly string[]).includes(v)) throw fail(key, `phải là một trong ${SEASONAL_THEMES.map((t) => `"${t}"`).join(', ')}.`);
+}
+
+function assertTiktokShopUrl(key: string, v: unknown) {
+  if (v !== '' && (typeof v !== 'string' || linkError('tiktokshop', v))) throw fail(key, 'phải là link https của tiktok.com, hoặc để trống.');
 }
 
 function assertBoolean(key: string, v: unknown) {
@@ -400,6 +405,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'remarketing.cart_abandon_low_stock_threshold': (k, v) => assertIntInRange(k, v, 1, 1000, 'cái'),
   [CART_RECOVERY_SAFE_ENABLED_KEY]: assertBoolean,
   'checkout.gift_wrap_enabled': assertBoolean,
+  'checkout.tiktokshop_url_tubu': assertTiktokShopUrl,
+  'checkout.tiktokshop_url_fuwa3e': assertTiktokShopUrl,
   'reviews.reminder_card_enabled': assertBoolean,
   'reviews.post_delivery_loop_enabled': assertBoolean,
   'reviews.guest_order_enabled': assertBoolean,

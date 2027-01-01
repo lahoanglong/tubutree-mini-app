@@ -112,7 +112,7 @@ import { Radio, Checkbox, Field } from '../components/ui/form';
 import { rowKeyboardProps } from '../components/ui/row-keyboard';
 import { KeyValueRow } from '../components/ui/key-value-row';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
-import { ConsultButton, OrderingNotice } from '../components/consult/consult-button';
+import { CartClosed } from '../components/consult/cart-closed';
 import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Button } from '../components/ui/button';
 import { Text } from '../components/ui/text';
@@ -806,10 +806,7 @@ export default function CheckoutPage() {
 
   const pausedView = (
     <Shell>
-      <Box p={4}>
-        <OrderingNotice />
-        <ConsultButton fullWidth style={{ marginTop: 'var(--space-stack-md)' }} />
-      </Box>
+      <CartClosed />
     </Shell>
   );
   // Lần đặt trước mất phản hồi thì đi tiếp tới màn "Kiểm tra lại": đơn có thể đã được tạo trước khi tạm ngưng.

@@ -32,6 +32,8 @@ export interface ProductTileProps {
   /** Nút phụ cuối thẻ (Mua lại, Thêm), nhãn `addLabel`. */
   onAdd?: () => void;
   addLabel?: string;
+  /** Id sản phẩm cho nút "Chọn nơi mua"; mặc định `view.id`. Nơi dựng thẻ mà `view.id` không phải id sản phẩm thì truyền chuỗi rỗng. */
+  productId?: string;
   /** Một dòng ghi chú dưới giá (phân loại, "Đã mua 3 lần"). Chuỗi rỗng giữ chỗ dòng đó để thẻ có ghi chú và thẻ không có vẫn thẳng giá trong cùng kệ. */
   note?: string;
   /** Câu đọc thay dòng `note` cho trình đọc màn hình (ghi chú nhìn thấy có ký hiệu như "/" đọc thành "gạch chéo"). Có thì dòng `note` bị ẩn khỏi cây trợ năng và câu này nằm cuối mô tả của thẻ; rỗng thì không đọc gì thêm. */
@@ -115,6 +117,7 @@ export function ProductTile({
   href,
   onAdd,
   addLabel = 'Thêm',
+  productId = view.id,
   note,
   noteSpoken,
   priority = false,
@@ -433,10 +436,10 @@ export function ProductTile({
             </Text>
           )}
           </div>
-          {isLine && action ? <LineAction>{action}</LineAction> : onAdd && isLine && <AddButton label={addLabel} onAdd={onAdd} />}
+          {isLine && action ? <LineAction>{action}</LineAction> : onAdd && isLine && <AddButton label={addLabel} onAdd={onAdd} productId={productId} />}
         </div>
         {footer}
-        {onAdd && !isLine && <AddButton block label={addLabel} onAdd={onAdd} />}
+        {onAdd && !isLine && <AddButton block label={addLabel} onAdd={onAdd} productId={productId} />}
       </div>
     </div>
   );
@@ -480,12 +483,12 @@ function LineAction({ children }: { children: ReactNode }) {
  * Nút phụ của thẻ — anh em của liên kết tên (không lồng trong phần tử bấm được); `position:relative` + `zIndex:1` để nổi trên lớp phủ
  * `.tubu-tile-link::after`. `block`: `.zaui-btn` có min-width 120px nên không vừa thẻ 148px → full width và bỏ min-width.
  */
-function AddButton({ block = false, label, onAdd }: { block?: boolean; label: string; onAdd: () => void }) {
+function AddButton({ block = false, label, onAdd, productId }: { block?: boolean; label: string; onAdd: () => void; productId: string }) {
   const paused = useOrderingPaused();
   if (paused) {
     return (
       <div className={block ? 'mt-2' : 'flex-none'} style={{ position: 'relative', zIndex: 1 }}>
-        {block ? <ConsultButton fullWidth className="!min-w-0" /> : <ConsultButton variant="icon" />}
+        {block ? <ConsultButton fullWidth className="!min-w-0" productId={productId} /> : <ConsultButton variant="icon" productId={productId} />}
       </div>
     );
   }

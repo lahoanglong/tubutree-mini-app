@@ -88,7 +88,8 @@ export default function NotificationsPage() {
   const reminderCard = reminderQ.data ? <ReviewReminderCardView card={reminderQ.data} /> : null;
   // Thẻ "Giỏ hàng đang chờ bạn" (cờ cart.waiting_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
   const cartWaitingQ = useQuery({ ...cartWaitingQuery(coreHttp), enabled: phase === 'authenticated' });
-  const cartWaitingCard = cartWaitingQ.data ? (
+  const cartClosed = useOrderingPaused();
+  const cartWaitingCard = cartWaitingQ.data && !cartClosed ? (
     <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting" className="mt-4 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3 shadow-card">
       <h2 className="text-sm font-semibold text-[color:var(--color-text-primary)]">{CART_WAITING_COPY.title}</h2>
       <p className="mt-0.5 text-sm text-[color:var(--color-text-secondary)]">{CART_WAITING_COPY.sub(cartWaitingQ.data)}</p>
@@ -502,7 +503,7 @@ function Detail({
           {action.label}
         </button>
       )}
-      {action?.kind === 'link' && (
+      {action?.kind === 'link' && !(paused && action.to.startsWith('/gio-hang')) && (
         <Link href={action.to} onClick={onNavigate} className={`${ui.btnPrimary} w-full`}>
           {action.label}
         </Link>

@@ -5,11 +5,13 @@ import { vi } from '../i18n/vi';
 import { haptic } from '../utils/haptic';
 import { Icon } from './ui/icon';
 import { CartBadge } from './ui/cart-badge';
+import { useOrderingPaused } from './consult/ordering-paused';
 
 /** Nút giỏ dùng chung ở header các trang mua sắm (spec §3.5). */
 export function CartButton() {
   const goSmart = useSmartNavigate();
   const count = useCartCount();
+  if (useOrderingPaused()) return null;
   return (
     <button
       type="button"

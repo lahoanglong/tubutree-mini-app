@@ -5,6 +5,7 @@ import { fetchGreenBoxPage, type GreenBoxPage as GreenBoxPageData } from '@tubut
 import { greenBoxBarText, greenBoxStepper, greenBoxWebCopy, previewGreenBox, readGreenBox, type GreenBoxStepperView } from '@tubutree/app-core/commerce/green-box';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { HomeQuickAddProvider } from '../components/home/home-quick-add';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -147,6 +148,7 @@ export default function GreenBoxPage() {
 
 function GreenBoxBody({ page, title, onViewCart, onBrowse }: { page: GreenBoxPageData; title: string; onViewCart: () => void; onBrowse: () => void }) {
   const authed = useAuthPhase() === 'authenticated';
+  const paused = useOrderingPaused();
   const cartQ = useQuery({ queryKey: useCartKey(), queryFn: getCart, enabled: authed });
   // Số món và mức giảm do máy chủ tính trên giỏ thật; chưa đăng nhập (hay giỏ chưa về) thì thanh bậc vẽ từ bảng bậc của trang với 0 món.
   const server = readGreenBox(cartQ.data);
@@ -196,21 +198,23 @@ function GreenBoxBody({ page, title, onViewCart, onBrowse }: { page: GreenBoxPag
             })
           )}
         </div>
-        <StickyActionBar
-          label={title}
-          lead={
-            <div role="status" data-testid="green-box-bar-text">
-              <Text variant="body-sm" as="p" numeric style={{ fontWeight: 600 }}>
-                {barText}
-              </Text>
-            </div>
-          }
-          primary={
-            <Button fullWidth onPress={onViewCart} data-testid="green-box-view-cart">
-              {greenBoxWebCopy('viewCart')}
-            </Button>
-          }
-        />
+        {!paused && (
+          <StickyActionBar
+            label={title}
+            lead={
+              <div role="status" data-testid="green-box-bar-text">
+                <Text variant="body-sm" as="p" numeric style={{ fontWeight: 600 }}>
+                  {barText}
+                </Text>
+              </div>
+            }
+            primary={
+              <Button fullWidth onPress={onViewCart} data-testid="green-box-view-cart">
+                {greenBoxWebCopy('viewCart')}
+              </Button>
+            }
+          />
+        )}
       </Page>
     </HomeQuickAddProvider>
   );

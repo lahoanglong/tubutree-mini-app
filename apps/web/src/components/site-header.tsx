@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useCartBadgeCount } from '@/lib/guest-cart/use-cart-badge-count';
 import SiteSearch from '@/components/site-search';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { HeaderBell } from '@/components/header-bell';
 import { useCartBumpKey } from '@/lib/cart-feedback';
 import { PAGE_WIDE } from '@/lib/page-frame';
@@ -24,6 +25,7 @@ export default function SiteHeader() {
   const pathname = useShellPathname();
   const count = useCartBadgeCount();
   const bumpKey = useCartBumpKey();
+  const paused = useOrderingPaused();
   // Bộ nhãn đơn (cờ `web.nav_labels_v2_enabled`): chỉ đổi chữ hai mục; cờ tắt, chưa tải cấu hình hay API cũ thì nhãn như cũ.
   const navItems = readyDesktopNav({ labelsV2: webNavLabelsV2On(usePublicConfig()) });
 
@@ -50,23 +52,25 @@ export default function SiteHeader() {
         {/* Chuông, giỏ hàng & tài khoản */}
         <nav aria-label="Tài khoản và giỏ hàng" className="ml-auto flex items-center gap-2 text-sm sm:gap-3">
           <HeaderBell authed={status === 'authenticated'} />
-          <Link
-            href="/gio-hang"
-            data-cart-target=""
-            aria-label={count > 0 ? `Giỏ hàng, ${count} sản phẩm` : 'Giỏ hàng'}
-            className="relative flex h-11 w-11 items-center justify-center rounded-control border border-stone-200 bg-stone-25 text-stone-700 transition hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700"
-          >
-            <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-            {count > 0 && (
-              <span
-                key={bumpKey}
-                aria-hidden="true"
-                className={`absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-forest-600 px-1 text-xs font-bold tabular-nums text-stone-0 shadow-card ring-2 ring-stone-0${bumpKey > 0 ? ' cart-badge-bump' : ''}`}
-              >
-                {count > 99 ? '99+' : count}
-              </span>
-            )}
-          </Link>
+          {!paused && (
+            <Link
+              href="/gio-hang"
+              data-cart-target=""
+              aria-label={count > 0 ? `Giỏ hàng, ${count} sản phẩm` : 'Giỏ hàng'}
+              className="relative flex h-11 w-11 items-center justify-center rounded-control border border-stone-200 bg-stone-25 text-stone-700 transition hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700"
+            >
+              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
+              {count > 0 && (
+                <span
+                  key={bumpKey}
+                  aria-hidden="true"
+                  className={`absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-forest-600 px-1 text-xs font-bold tabular-nums text-stone-0 shadow-card ring-2 ring-stone-0${bumpKey > 0 ? ' cart-badge-bump' : ''}`}
+                >
+                  {count > 99 ? '99+' : count}
+                </span>
+              )}
+            </Link>
+          )}
 
           {status === 'authenticated' || sessionDown ? (
             <Link

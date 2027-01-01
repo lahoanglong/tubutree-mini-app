@@ -93,7 +93,7 @@ import {
 } from '@/components/coupon-box';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
-import { ConsultButton, OrderingPausedNotice } from '@/components/ordering-pause';
+import { ConsultButton, OrderingPausedNotice, useOrderingPaused } from '@/components/ordering-pause';
 import { ui, uiBar } from '@/lib/guest-ui';
 import {
   fulfillerLabel,
@@ -609,7 +609,7 @@ export default function CartPage() {
   // Mốc kiện khu mà dải vừa báo không đủ món (`aovZoneKey`): bỏ mốc đó, dải nhắm Tubu Tree hay quà như khi không có kiện khu.
   const [aovZoneEmptyKey, setAovZoneEmptyKey] = useState<string | null>(null);
   const publicConfig = usePublicConfig();
-  const paused = publicConfig.orderingPaused === true;
+  const paused = useOrderingPaused();
   const hasLines = (cartQ.data?.items.length ?? 0) > 0;
   useEffect(() => (hasLines ? preloadConfirmSheet() : undefined), [hasLines]);
 

@@ -182,7 +182,7 @@ export default function NotificationsPage() {
   const reminderQ = useQuery({ ...reviewReminderQuery(coreHttp), enabled: phase === 'authenticated' });
   // Thẻ "Giỏ hàng đang chờ bạn" (cờ cart.waiting_card_enabled): cờ tắt, API cũ hay lỗi mạng thì không có thẻ, không ảnh hưởng danh sách.
   const cartWaitingQ = useQuery({ ...cartWaitingQuery(coreHttp), enabled: phase === 'authenticated' });
-  const cartWaitingCard = cartWaitingQ.data ? (
+  const cartWaitingCard = cartWaitingQ.data && !orderingPaused ? (
     <section aria-label={CART_WAITING_COPY.title} data-testid="cart-waiting">
       <Card variant="outline">
         <SectionTitle>{CART_WAITING_COPY.title}</SectionTitle>
@@ -667,7 +667,7 @@ export default function NotificationsPage() {
                         {action.label}
                       </DsButton>
                     )}
-                    {action?.kind === 'link' && (
+                    {action?.kind === 'link' && !(orderingPaused && /^\/(cart|checkout)\b/.test(action.to)) && (
                       <DsButton
                         fullWidth
                         size="lg"

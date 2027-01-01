@@ -92,6 +92,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /health',
   'GET /home',
   'GET /products',
+  'GET /products/:productId/marketplace-links',
   'GET /products/:slug',
   'GET /products/:slug/bought-together',
   'GET /products/:slug/bundles',

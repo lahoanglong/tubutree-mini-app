@@ -69,6 +69,8 @@ export default function AlbumCardSheet({ card, onClose }: { card: AlbumCard | nu
           {product && (
             <ProductTile
               view={miniProductView(product)}
+              // Thẻ game chỉ có slug, không có id sản phẩm.
+              productId=""
               variant="line"
               href={miniProductPath.web(product.slug, card.game)}
               onAdd={product.inStock ? add : undefined}

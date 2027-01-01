@@ -169,7 +169,7 @@ export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabl
               <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
-          {paused ? <ConsultButton fullWidth /> : (
+          {paused ? <ConsultButton fullWidth productId={product.id} /> : (
           <button type="button" data-testid="story-add-to-cart" disabled={buyDisabled} aria-busy={addPress.busy || undefined} aria-disabled={addPress.busy || undefined} className="tubu-story-btn tubu-story-btn-primary" onClick={addPress.press}>
             {buyDisabled ? fillCopy('story.soldOut') : addPrice ? fillCopy('reel.addPrice', { price: addPrice }) : fillCopy('story.addToCart')}
           </button>
@@ -177,7 +177,7 @@ export function ProductStoryShowcase({ product, onAddToCart, onBuyNow, buyDisabl
         </div>
       ) : (
         <div className="tubu-story-bar">
-          {paused ? <ConsultButton fullWidth /> : (
+          {paused ? <ConsultButton fullWidth productId={product.id} /> : (
           <>
           <button type="button" data-testid="story-add-to-cart" disabled={buyDisabled} aria-busy={addPress.busy || undefined} aria-disabled={addPress.busy || undefined} className="tubu-story-btn tubu-story-btn-secondary" onClick={addPress.press}>
             {fillCopy('story.addToCart')}
