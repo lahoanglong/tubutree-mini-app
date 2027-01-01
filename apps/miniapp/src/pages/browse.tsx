@@ -432,7 +432,7 @@ export default function BrowsePage() {
             />
           )}
           {brandSlug && !state.q && (
-            <div style={{ padding: countInBrandCard ? '8px 16px 0' : '0 16px' }} data-testid="browse-brand-card">
+            <div style={{ padding: '0 var(--space-inset-page)', paddingTop: countInBrandCard ? 'var(--space-stack-sm)' : 0 }} data-testid="browse-brand-card">
               <Card>
                 <ListRow
                   style={{ padding: 0 }}
