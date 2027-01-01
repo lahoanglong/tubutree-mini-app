@@ -399,6 +399,7 @@ export class SystemConfigService {
     [GIFT_TRIAL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'flashsale.green_hour_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.unit_price_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'catalog.sold_by_size_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Cờ story v2: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (bật nhầm là cảnh story mới lên trang khách).
     [STORY_V2_FLAG]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'catalog.pdp_nature_compare_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

@@ -15,6 +15,7 @@ import { isStorefrontImageValue } from '../../common/uploaded-image';
 import { brandCatalogHealth, type BrandCatalogHealthView } from './brand-catalog-health';
 import { BRAND_DETACH_ACTION } from './brand-link';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { cardsWithoutSold } from '../catalog/sold-by-size';
 import { couponProductIds } from '../coupons/coupons.service';
 
 /** Trần slug Refill của một nhãn trả về trang thương hiệu: trang "Tiết kiệm với Refill" có tối đa 60 cặp (120 sản phẩm), dư cho mọi nhãn. */
@@ -149,6 +150,7 @@ export class BrandService {
     ]);
 
     const publicPromotions = await this.hideUnusableCoupons(promotions, now);
+    const noSold = await cardsWithoutSold(this.prisma, this.config, products.map((p) => p.id));
 
     return {
       id: brand.id,
@@ -171,7 +173,7 @@ export class BrandService {
         ...p,
         ...cardPrices(p, variations),
         thumbnail: publicImage('product', p.id, 'thumb', p.thumbnail),
-        sold: soldExternal + soldApp,
+        sold: noSold.has(p.id) ? 0 : soldExternal + soldApp,
         inStock: (variations ?? []).some((v) => v.stock > 0),
         createdAt: p.createdAt?.toISOString(),
       })),

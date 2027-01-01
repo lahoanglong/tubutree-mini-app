@@ -74,6 +74,8 @@ export interface VariationDetail {
   retailPrice: number;
   salePrice: number | null;
   stock: number;
+  /** Số đã bán của riêng phân loại; chỉ có ở món trộn dung tích khi cờ máy chủ bật. */
+  sold?: number;
   /** Ảnh đầu của biến thể (nằm trong `images`); chọn biến thể thì thư viện ảnh nhảy tới ảnh này. API cũ chưa trả. */
   imageUrl?: string | null;
 }

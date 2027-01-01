@@ -76,6 +76,7 @@ const APPROVED_LOADED_KEYS = [
     'catalog.partner_sync.stock_level',
     'catalog.pdp_eco_swap_enabled',
     'catalog.pdp_nature_compare_enabled',
+    'catalog.sold_by_size_enabled',
     'catalog.unit_price_enabled',
     'chat.enabled',
     'chat.hours',

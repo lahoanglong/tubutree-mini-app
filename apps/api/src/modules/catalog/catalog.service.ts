@@ -96,6 +96,7 @@ import { prefetch } from '../../common/prefetch';
 import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, REFILL_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
 import { REFILL_SHELF_ENABLED_KEY, REFILL_SHELF_LIMIT, orderRefillShelf } from '../merch-shelves/refill-shelf';
 import { REFILL_PRODUCT_WHERE } from './refill/refill-pairs';
+import { cardsWithoutSold, hideCardSold, isMixedSize, soldBySizeOn } from './sold-by-size';
 import { ECO_HOME_QUIZ_KEY, ECO_QUIZ_POOL, ecoQuizCandidates, ecoQuizSegments, ecoQuizSettle, type EcoQuizAnswers } from './eco-home-quiz';
 
 /**
@@ -537,7 +538,7 @@ export class CatalogService {
       select: CARD_PRODUCT_SELECT,
     });
     const pins = (await this.merch.enabled()) ? await this.merch.livePins(REFILL_SHELF) : [];
-    return { items: orderRefillShelf(await this.toCards(rows), pins) };
+    return { items: await this.hideSizedSold(orderRefillShelf(await this.toCards(rows, undefined, true), pins)) };
   }
 
   /**
@@ -1312,6 +1313,12 @@ export class CatalogService {
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
     const categoryTrail = internalPreviewOnly ? [] : await this.categoryTrailOf(publicProduct.categoryIds, storefront?.id);
+    const sizeSold =
+      (await soldBySizeOn(this.config)) && isMixedSize(publicProduct.variations ?? [])
+        ? new Map(
+            (await this.prisma.variation.findMany({ where: { productId: product.id }, select: { id: true, soldApp: true, soldExternal: true } })).map((v) => [v.id, v.soldApp + v.soldExternal]),
+          )
+        : null;
     return {
       ...publicProduct,
       ...(categoryTrail.length > 0 ? { categoryTrail } : {}),
@@ -1320,9 +1327,15 @@ export class CatalogService {
       images: publicImages('product', product.id, publicProduct.images ?? []),
       thumbnail: publicProductThumb(publicProduct),
       // Tồn ảo của hàng không quản kho (Pancake 99.999.988) không ra khỏi trang chi tiết; dưới ngưỡng giữ nguyên số cho bảng chọn "Chỉ còn n".
-      variations: sortVariationsByPrice(publicProduct.variations).map((v) => ({ ...v, stock: exposedStock(v.stock), imageUrl: shownVariationImage(v.imageUrl, product.images) })),
+      variations: sortVariationsByPrice(publicProduct.variations).map((v) => ({
+        ...v,
+        stock: exposedStock(v.stock),
+        imageUrl: shownVariationImage(v.imageUrl, product.images),
+        ...(sizeSold ? { sold: sizeSold.get(v.id) ?? 0 } : {}),
+      })),
       brandSlug,
-      sold: product.soldExternal + product.soldApp,
+      // Món trộn dung tích (cờ bật): số đi theo phân loại; để 0 ở cấp món thì bản Mini App cũ cũng không đọc số gộp.
+      sold: sizeSold ? 0 : product.soldExternal + product.soldApp,
       appRating: { average: Math.round((appAgg._avg.rating ?? 0) * 10) / 10, count: appAgg._count._all },
       fulfiller: await this.fulfillerOf(product.fulfilment, storefront),
       // Hàng của gian hàng đối tác chỉ bán giá lẻ: trang chi tiết ẩn đặt định kỳ và mua chung (partner-goods.ts).
@@ -1524,12 +1537,11 @@ export class CatalogService {
       orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
       take: COMBO_FILL_POOL,
     });
-    const pool = (await this.toCards(rows)).filter((c) => c.inStock && c.fulfiller?.kind === 'TUBU' && cardRegularPrice(c) <= cap);
+    const pool = (await this.toCards(rows, undefined, true)).filter((c) => c.inStock && c.fulfiller?.kind === 'TUBU' && cardRegularPrice(c) <= cap);
     if (pool.length === 0) return [];
     const threshold = this.config ? await freeShipThreshold(this.config, null) : 0;
-    return rankComboFillers(pool, current, threshold)
-      .slice(0, want)
-      .map((c) => ({ ...c, fill: true as const }));
+    const picked = rankComboFillers(pool, current, threshold).slice(0, want);
+    return (await this.hideSizedSold(picked)).map((c) => ({ ...c, fill: true as const }));
   }
 
   /**
@@ -1556,13 +1568,12 @@ export class CatalogService {
       orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
       take: COMBO_FILL_POOL,
     });
-    const pool = (await this.toCards(rows)).filter(
+    const pool = (await this.toCards(rows, undefined, true)).filter(
       (c) => c.inStock && c.fulfiller?.kind === 'MERCHANT' && c.fulfiller.name === storeName && cardRegularPrice(c) <= cap,
     );
     if (pool.length === 0) return [];
-    return rankComboFillers(pool, current, current.fulfiller?.freeShipFrom ?? 0)
-      .slice(0, want)
-      .map((c) => ({ ...c, fill: true as const }));
+    const picked = rankComboFillers(pool, current, current.fulfiller?.freeShipFrom ?? 0).slice(0, want);
+    return (await this.hideSizedSold(picked)).map((c) => ({ ...c, fill: true as const }));
   }
 
   private async boughtTogetherCards(ids: readonly string[]) {
@@ -2236,7 +2247,8 @@ export class CatalogService {
    * tính ở máy chủ để ngưỡng chỉnh được ở cấu hình và hai app không chép luật.
    */
   /** `pins`: phân loại chủ gian hàng ghim cho từng món; còn hàng thì thẻ ghi giá phân loại đó (`pinnedCardPrices`). */
-  private async toCards(rows: readonly CardRow[], pins?: ReadonlyMap<string, string | null>) {
+  /** `keepSold`: nơi gọi còn xếp hạng theo `sold` trên thẻ thì lấy tổng, xếp xong tự `hideSizedSold`. */
+  private async toCards(rows: readonly CardRow[], pins?: ReadonlyMap<string, string | null>, keepSold = false) {
     if (rows.length === 0) return [];
     const [loved, stores, withImages, overrides] = await Promise.all([
       this.lovedThresholds(),
@@ -2248,7 +2260,7 @@ export class CatalogService {
     const prices = new Map(cards.map((p) => [p.id, pinnedCardPrices(p, p.variations, pins?.get(p.id))]));
     // Cờ `eco.product_badges_enabled` tắt: Map rỗng, không truy vấn, thẻ không có khoá `ecoFacts` (như trước cờ).
     const eco = this.eco ? await this.eco.cardFactsFor(cards.map((p) => ({ id: p.id, repVariationId: prices.get(p.id)?.repVariationId }))) : new Map();
-    return Promise.all(
+    const built = await Promise.all(
       cards.map(async (p) => {
         const sold = (p.soldExternal ?? 0) + (p.soldApp ?? 0); // tổng "đã bán" (sàn ngoài + app)
         const ecoFacts = eco.get(p.id);
@@ -2276,6 +2288,11 @@ export class CatalogService {
         };
       }),
     );
+    return keepSold ? built : this.hideSizedSold(built);
+  }
+
+  private async hideSizedSold<T extends { id: string; sold: number }>(cards: readonly T[]): Promise<T[]> {
+    return hideCardSold(cards, await cardsWithoutSold(this.prisma, this.config, cards.map((c) => c.id)));
   }
 
   /**
@@ -2367,9 +2384,28 @@ export class CatalogService {
       where: { OR: [{ soldApp: { not: 0 } }, { soldApp30d: { not: 0 } }], ...(ids.length ? { id: { notIn: ids } } : {}) },
       data: { soldApp: 0, soldApp30d: 0 },
     });
+    await this.writeVariationSold(totalByVariation, recentByVariation);
     // `updated` chỉ đếm dòng đổi số theo đơn; dòng đưa về 0 và số sản phẩm có đơn đã xét trả riêng để màn admin phân biệt
     // "đã đúng, không cần đổi" với "job không chạy được".
     return { updated: written, zeroed: zeroed.count, scanned: ids.length };
+  }
+
+  /** `soldApp` theo phân loại, cùng luật với cấp món: chỉ ghi dòng lệch, dòng hết đơn về 0. */
+  private async writeVariationSold(total: ReadonlyMap<string, number>, recent: ReadonlyMap<string, number>): Promise<void> {
+    const ids = [...new Set([...total.keys(), ...recent.keys()])];
+    const current = await this.prisma.variation.findMany({
+      where: { OR: [{ id: { in: ids } }, { soldApp: { not: 0 } }] },
+      select: { id: true, soldApp: true },
+    });
+    const stale = current.flatMap((v) => {
+      const next = Math.max(total.get(v.id) ?? 0, recent.get(v.id) ?? 0);
+      return v.soldApp === next ? [] : [{ id: v.id, soldApp: next }];
+    });
+    for (let i = 0; i < stale.length; i += RECOMPUTE_SOLD_BATCH) {
+      await this.prisma.$transaction(
+        stale.slice(i, i + RECOMPUTE_SOLD_BATCH).map(({ id, soldApp }) => this.prisma.variation.updateMany({ where: { id }, data: { soldApp } })),
+      );
+    }
   }
 
   /**
@@ -2448,9 +2484,10 @@ export class CatalogService {
     const skus = [...seen];
     const variations = await this.prisma.variation.findMany({
       where: { sku: { in: skus } },
-      select: { sku: true, productId: true },
+      select: { id: true, sku: true, productId: true },
     });
     const productIdBySku = new Map(variations.map((v) => [v.sku, v.productId]));
+    const variationIdBySku = new Map(variations.map((v) => [v.sku, v.id]));
 
     // Nhiều SKU cùng một sản phẩm: cộng dồn rồi ghi một lần, không để dòng cuối đè các dòng trước.
     const totalByProduct = new Map<string, number>();
@@ -2476,9 +2513,15 @@ export class CatalogService {
       select: { id: true, name: true, soldExternal: true },
     });
     const currentById = new Map(current.map((p) => [p.id, p]));
-    const shopRows = await this.prisma.productShopSold.findMany({ where: { productId: { in: [...totalByProduct.keys()] } } });
+    const shopRows = (
+      await this.prisma.productShopSold.findMany({
+        where: { variation: { productId: { in: [...totalByProduct.keys()] } } },
+        include: { variation: { select: { productId: true } } },
+      })
+    ).map((r) => ({ ...r, productId: r.variation.productId }));
     const staleSkus: string[] = [];
-    const shopWrites = new Map<string, { count: number; shopName: string }>();
+    const shopWrites = new Map<string, { shopName: string; replaced: string[]; rows: { variationId: string; count: number }[] }>();
+    const countBySku = new Map(valid.map((r) => [r.sku, Math.floor(r.count)]));
     // Tên gian gõ tay: "Tubu Tree" và "tubutree" là một gian, không được cộng hai lần.
     const shopKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '') || name;
     const { shop } = opts;
@@ -2495,7 +2538,11 @@ export class CatalogService {
           totalByProduct.delete(productId);
           continue;
         }
-        shopWrites.set(productId, { count, shopName: mine.find(same)?.shopName ?? shop.shopName });
+        shopWrites.set(productId, {
+          shopName: mine.find(same)?.shopName ?? shop.shopName,
+          replaced: [...new Set(mine.filter(same).map((r) => r.shopName))],
+          rows: (skusByProduct.get(productId) ?? []).map((sku) => ({ variationId: variationIdBySku.get(sku)!, count: countBySku.get(sku)! })),
+        });
         totalByProduct.set(productId, mine.filter((r) => !same(r)).reduce((sum, r) => sum + r.count, count));
       }
     }
@@ -2523,17 +2570,21 @@ export class CatalogService {
       };
     }
 
-    if (shop) {
+    if (shop && shopWrites.size > 0) {
       // Trước khi ghi tổng: tổng hỏng giữa chừng thì nhập lại cùng tệp vẫn ra đúng số, vì dòng gian là thay chứ không cộng.
-      await this.prisma.$transaction(
-        [...shopWrites].map(([productId, { count, shopName }]) =>
-          this.prisma.productShopSold.upsert({
-            where: { productId_source_shopName: { productId, source: shop.source, shopName } },
-            create: { productId, source: shop.source, shopName, count, takenAt: shop.takenAt },
-            update: { count, takenAt: shop.takenAt },
-          }),
+      const productIds = [...shopWrites.keys()];
+      await this.prisma.$transaction([
+        ...[...shopWrites].map(([productId, { replaced }]) =>
+          this.prisma.productShopSold.deleteMany({ where: { source: shop.source, shopName: { in: replaced }, variation: { productId } } }),
         ),
-      );
+        this.prisma.productShopSold.createMany({
+          data: [...shopWrites.values()].flatMap(({ shopName, rows: lines }) => lines.map((l) => ({ ...l, source: shop.source, shopName, takenAt: shop.takenAt }))),
+        }),
+        // Tính lại từ bảng, không cộng ở mã: phân loại gian này không còn bán cũng phải giảm theo.
+        this.prisma.$executeRaw`
+          UPDATE "variations" v SET "soldExternal" = COALESCE((SELECT SUM(s."count") FROM "product_shop_sold" s WHERE s."variationId" = v."id"), 0)
+          WHERE v."productId" = ANY(${productIds}::text[])`,
+      ]);
     }
 
     let updated = 0;

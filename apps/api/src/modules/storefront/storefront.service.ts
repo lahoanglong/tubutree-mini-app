@@ -27,6 +27,7 @@ import { COLLECTION_ITEM_ORDER, COLLECTION_ORDER } from './collection-order';
 import { childrenByParent, expandCategoryScope } from '../catalog/category-scope';
 import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { cardsWithoutSold } from '../catalog/sold-by-size';
 import { closedZoneOf, closedZones } from '../catalog/zone-internal-preview';
 
 // Chặn CTV tạo vô hạn bộ sưu tập/sản phẩm trong 1 gian hàng (không ai cần vượt số này để
@@ -376,6 +377,7 @@ export class StorefrontService {
     // Gian hàng mẫu không mang nhãn tin cậy nào (bậc, duyệt, đối tác, kho): chỉ là minh hoạ, không phải người bán thật.
     const ownerTier =
       !sf.isSample && sf.type === 'CTV' && sf.ownerUserId ? await this.affiliate.getPublicTier(sf.ownerUserId) : null;
+    const noSold = await cardsWithoutSold(this.prisma, this.config, sf.collections.flatMap((c) => c.items.map((i) => i.product.id)));
     return {
       id: sf.id,
       slug: sf.slug,
@@ -426,7 +428,7 @@ export class StorefrontService {
               id: i.product.id, name: i.product.name, slug: i.product.slug, thumbnail: i.product.thumbnail,
               brand: i.product.brand, ...pinnedCardPrices(i.product, i.product.variations ?? [], i.variationId),
               ratingAvg: i.product.ratingAvg, reviewCount: i.product.reviewCount,
-              sold: i.product.soldExternal + i.product.soldApp,
+              sold: noSold.has(i.product.id) ? 0 : i.product.soldExternal + i.product.soldApp,
               inStock: (i.product.variations ?? []).some((v) => v.stock > 0),
               createdAt: i.product.createdAt?.toISOString(),
               ...(i.product.imageIllustrative === true ? { illustrative: true } : {}),

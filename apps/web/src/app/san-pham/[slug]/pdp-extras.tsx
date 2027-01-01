@@ -11,6 +11,7 @@ import { offerAmount, offerRows } from '@tubutree/app-core/commerce/voucher-pick
 import { qtyPickMax, stockText } from '@tubutree/app-core/commerce/stock-text';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { SOLD_WHERE } from '@tubutree/app-core/commerce/meta-copy';
+import { formatSoldShort } from '@tubutree/app-core/commerce/card-meta';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { productTrustStrip, type ProductTrustStripView } from '@tubutree/app-core/commerce/product-trust-strip';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
@@ -353,13 +354,15 @@ export function PdpFlashBar({ product }: { product: { variations: { id: string; 
  * "Đã bán 1,2k+" nằm bên phải dòng giá. Phân loại đang Giờ vàng thì dòng giá trống (giá lên thanh Giờ vàng dưới ảnh), nên số này dời lên
  * dòng đánh giá thay vì để một dòng gần như trống chiếm chỗ (khung 1280×800 rất sát). Trang đã gieo sẵn Giờ vàng từ server nên HTML đầu đã ở đúng dòng.
  */
-export function PdpSold({ text, product, slot }: { text: string; product: { variations: { id: string; retailPrice: number; salePrice?: number | null }[] }; slot: 'price' | 'rating' }) {
+export function PdpSold({ sold, product, slot }: { sold: number | null | undefined; product: { variations: { id: string; retailPrice: number; salePrice?: number | null; sold?: number }[] }; slot: 'price' | 'rating' }) {
   const { flash } = useRunningFlash();
   useFlashListExpiry(flash);
   const selectedId = usePdpSelection()?.selectedId;
   const selected = product.variations.find((v) => v.id === selectedId);
   const isFlash = selected ? variationPricing(selected, flash).isFlash : false;
-  if ((slot === 'rating') !== isFlash) return null;
+  // Món trộn dung tích: API gửi số theo phân loại, 0 thì ẩn cả cụm.
+  const text = formatSoldShort((selected ?? product.variations[0])?.sold ?? sold);
+  if (!text || (slot === 'rating') !== isFlash) return null;
   return <SoldText text={text} className={slot === 'price' ? 'mt-2 text-sm text-[color:var(--color-text-tertiary)] max-md:ml-auto max-md:text-xs' : 'text-sm text-[color:var(--color-text-tertiary)] max-md:text-xs'} />;
 }
 

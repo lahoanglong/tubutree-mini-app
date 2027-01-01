@@ -767,7 +767,7 @@ export default function ProductDetailPage() {
   const reserveFlashNote = status === 'authenticated' && priceView.isFlash;
   const originalPrice = priceView.compareAt;
   const flashPct = priceView.salePct;
-  const soldText = formatSold(p.sold);
+  const soldText = formatSold(selected?.sold ?? p.sold);
   const ratingData = reviews.data && reviews.data.count > 0 ? reviews.data : null;
   const inStock = (selected?.stock ?? 0) > 0;
   const lowStock = isLowStock(selected?.stock ?? 0);
