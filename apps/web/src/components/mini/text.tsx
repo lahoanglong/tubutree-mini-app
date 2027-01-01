@@ -32,6 +32,9 @@ export interface TextProps {
   /** Chữ chứa số đổi theo dữ liệu (giờ, mã vận đơn, số kết quả): số đều để chữ quanh nó không rung khi số đổi. */
   numeric?: boolean;
   'data-testid'?: string;
+  /** Chỉ khi `as="button"`. */
+  onClick?: () => void;
+  'aria-expanded'?: boolean;
 }
 
 /** Chữ theo vai trò (audit A4-11): 11 bậc type-* thay cho 116 fontSize literal + <Text size> của ZaUI. */
