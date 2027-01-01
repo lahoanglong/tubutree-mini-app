@@ -32,6 +32,7 @@ import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
 import { FreshMarketHero } from '../components/shop-page/fresh-market-hero';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { ZoneCatalog, ZoneSearchBox, useZoneCatalog, useZoneSearch } from '../components/shop-page/zone-market-grid';
 import { ZoneSwitcher } from '../components/shop-page/zone-switcher';
 import { zoneOfSlug } from '@tubutree/app-core/zone-switcher';
@@ -96,6 +97,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const myReferralCode = useAuthStore((s) => s.user?.referralCode);
   const { returnWindowDays, zoneCards, zoneCutoff, zoneDaysOff, foodZone, isSettled: configSettled } = usePublicConfig();
   const zoneKey = zoneOfSlug({ zoneCards }, sf.slug);
+  const orderingPaused = useOrderingPaused();
   // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
   // Mở bằng `?q=` thì mọi gian đối tác đều vẽ như gian khu: khu Hoa không bao giờ có trong `zoneCards`, mà kệ Hoa ở trang tìm vẫn dẫn tới đây.
   const zoneSearch = useZoneSearch();
@@ -192,7 +194,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
         </>
       ) : isZone ? (
         <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: 'var(--space-inset-card)' }}>
-          {foodBadge && <FreshMarketHero badge={foodBadge} cutoff={zoneCutoff} daysOff={zoneDaysOff?.food} />}
+          {foodBadge && <FreshMarketHero badge={foodBadge} cutoff={orderingPaused ? null : zoneCutoff} daysOff={zoneDaysOff?.food} />}
           {zoneSearch.open && <ZoneSearchBox initial={zoneSearch.raw} onSearch={zoneSearch.search} />}
           <ZoneCatalog q={zoneCatalog} badge={foodBadge} term={zoneSearch.term} insert={trust} />
         </div>

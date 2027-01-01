@@ -25,28 +25,35 @@ export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false, in
   // Không có hàng khu thì không mount phần dùng cấu hình công khai: trang giỏ/thanh toán thường không phải trả thêm một lượt hook nào.
   if (zonesInCart(lines).length === 0) return null;
   // `labelOnly`: trang khu đã có dải giờ chốt riêng, chỉ thêm nhãn phạm vi giao (không cần cấu hình công khai).
-  if (labelOnly) {
-    return (
-      <p data-testid="zone-delivery-notes" className={`${box}text-caption font-medium text-[color:var(--color-text-primary)] ${className}`}>
-        {lead ? `${lead} · ${ZONE_HCM_ONLY_LABEL}` : ZONE_HCM_ONLY_LABEL}
-      </p>
-    );
-  }
+  if (labelOnly) return <ZoneScopeLabel lead={lead} className={`${box}${className}`} />;
   return <ZoneNotesList lines={lines} className={`${box}${className}`} initialConfig={initialConfig} lead={lead} />;
+}
+
+function ZoneScopeLabel({ lead, className }: { lead?: string; className: string }) {
+  return (
+    <p data-testid="zone-delivery-notes" className={`text-caption font-medium text-[color:var(--color-text-primary)] ${className}`}>
+      {lead ? `${lead} · ${ZONE_HCM_ONLY_LABEL}` : ZONE_HCM_ONLY_LABEL}
+    </p>
+  );
 }
 
 /**
  * Một dòng giao hàng ở đầu trang khu Thực phẩm: ai giao, giao ở đâu, đặt lúc này thì khi nào nhận. Câu giờ chốt đổi độ dài theo giờ nên giữ sẵn hai dòng
  * ở khổ hẹp, để lưới món không nhảy.
  */
-export function FoodDeliveryLine({ badge, cutoff, daysOff, serverNow }: { badge: string; cutoff?: string | null; daysOff?: DaysOff; serverNow: string }) {
+export function FoodDeliveryLine({ badge, cutoff, daysOff, serverNow, paused = false }: { badge: string; cutoff?: string | null; daysOff?: DaysOff; serverNow: string; paused?: boolean }) {
   return (
     <p data-testid="zone-delivery-notes" className="min-h-10 text-sm text-[var(--fm-leaf)] lg:min-h-5">
       <span data-partner-badge="" className="whitespace-nowrap rounded-md bg-[var(--fm-carrot)] px-1.5 py-0.5 text-xs font-bold text-white">
         {badge}
       </span>
-      {` · ${ZONE_HCM_ONLY_LABEL} · `}
-      <FoodCutoffCountdown cutoff={cutoff} daysOff={daysOff} serverNow={serverNow} />
+      {` · ${ZONE_HCM_ONLY_LABEL}`}
+      {!paused && (
+        <>
+          {' · '}
+          <FoodCutoffCountdown cutoff={cutoff} daysOff={daysOff} serverNow={serverNow} />
+        </>
+      )}
     </p>
   );
 }
@@ -60,7 +67,8 @@ function ZoneNotesList({ lines, className, initialConfig, lead }: { lines: reado
   const now = useTickingNow(new Date());
   const zones = visibleDeliveryZones(lines, cfg);
   if (zones.length === 0) return null;
-  const notes = zoneDeliveryNotes(zones, {
+  if (cfg.orderingPaused) return <ZoneScopeLabel lead={lead} className={className} />;
+  const notes =zoneDeliveryNotes(zones, {
     cutoff: cfg.zoneCutoff ?? null,
     preorder: foodScheduleOf(lines) === 'preorder',
     daysOff: cfg.zoneDaysOff,

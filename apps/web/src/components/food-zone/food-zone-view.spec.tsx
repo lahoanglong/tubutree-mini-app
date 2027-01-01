@@ -71,6 +71,15 @@ describe('FoodZoneView (/thuc-pham)', () => {
     expect(container.querySelector('[data-fresh-market-hero]')!.textContent).not.toContain('Hàng từ Chợ Deli');
   });
 
+  it('tạm ngưng đặt hàng: đầu trang (cả trang khu và trang tìm) không còn giờ chốt, chỉ nhãn đối tác và phạm vi giao', () => {
+    const now = new Date('2026-12-07T01:00:00Z');
+    for (const el of [<FoodZoneView key="v" zone={zone} products={products} now={now} paused />, <FoodZoneSearchView key="s" zone={zone} q="cà" now={now} paused />]) {
+      const line = doc(el).querySelector('[data-testid="zone-delivery-notes"]')!;
+      expect(line.textContent).toBe('Giao bởi Chợ Deli · Chỉ giao TP.HCM');
+      expect(line.querySelector('[role="timer"]')).toBeNull();
+    }
+  });
+
   it('thứ tự: ô tìm (một dòng, gợi ý chờ khách chạm), nhóm hàng, hai món đầu, bữa cơm, rồi các món còn lại', () => {
     const many = Array.from({ length: 5 }, (_, i) => P(`m${i}`, `Món ${i}`, 10000));
     const container = doc(

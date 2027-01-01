@@ -8,6 +8,7 @@ vi.mock('../services/core-http', () => ({ coreHttp: { get: http.get } }));
 
 import { resetServerClockForTests } from '@tubutree/app-core/server-clock-sync';
 import { ZoneDeliveryNotes } from './zone-delivery-notes';
+import { OrderingPausedContext } from './consult/ordering-paused';
 
 const food = [{ foodLine: true }];
 
@@ -27,6 +28,19 @@ describe('ZoneDeliveryNotes (Mini)', () => {
     expect(list).toHaveAttribute('aria-label', 'Lịch giao hàng');
     expect(list).toHaveTextContent('Chỉ giao TP.HCM');
     expect(list).toHaveTextContent(/Thực phẩm: .*giao ngày mai.*21:00/);
+  });
+
+  it('tạm ngưng đặt hàng: chỉ nói phạm vi giao; khoá tắt thì vẫn có lịch giao', () => {
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z')); // 17:00 giờ VN
+    const view = (paused: boolean) => (
+      <OrderingPausedContext.Provider value={paused}>
+        <ZoneDeliveryNotes lines={food} />
+      </OrderingPausedContext.Provider>
+    );
+    const { rerender } = render(view(true));
+    expect(screen.getByTestId('zone-delivery-notes').textContent).toBe('Chỉ giao TP.HCM');
+    rerender(view(false));
+    expect(screen.getByTestId('zone-delivery-notes')).toHaveTextContent(/giao ngày mai.*21:00/);
   });
 
   it('món đặt trước (Mua hộ): chỉ nói phạm vi giao, không đếm ngược, không hứa ngày', () => {

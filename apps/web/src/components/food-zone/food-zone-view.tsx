@@ -39,24 +39,24 @@ const toCard = (p: Product): ProductCardData => ({
 });
 
 /** Đầu trang khu: tên, một dòng giao hàng, ô tìm (`search`). Giữ thấp để thẻ món đầu nằm trong 320 px ở điện thoại và máy tính. */
-function FoodZoneTop({ zone, now, search }: { zone: FoodZonePage; now: Date; search?: ReactNode }) {
+function FoodZoneTop({ zone, now, search, paused }: { zone: FoodZonePage; now: Date; search?: ReactNode; paused?: boolean }) {
   return (
     <ZoneTop
       data-fresh-market-hero=""
       className="pb-3"
       title={fillCopy('zone.freshTitle')}
-      delivery={<FoodDeliveryLine badge={zone.badge} cutoff={zone.cutoff} daysOff={zone.daysOff} serverNow={now.toISOString()} />}
+      delivery={<FoodDeliveryLine badge={zone.badge} cutoff={zone.cutoff} daysOff={zone.daysOff} serverNow={now.toISOString()} paused={paused} />}
       search={search}
     />
   );
 }
 
 /** Trang khu mở bằng `?q=`: chỉ ô tìm và kết quả trong khu, bỏ thực đơn và bộ lọc để món khớp hiện ngay màn đầu. */
-export function FoodZoneSearchView({ zone, q, now }: { zone: FoodZonePage; q: string; now: Date }) {
+export function FoodZoneSearchView({ zone, q, now, paused }: { zone: FoodZonePage; q: string; now: Date; paused?: boolean }) {
   return (
     <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
       <div className={PAGE_WIDE}>
-        <FoodZoneTop zone={zone} now={now} />
+        <FoodZoneTop zone={zone} now={now} paused={paused} />
         <ZoneSearchResults zone="food" storefront={zone.slug} base="/thuc-pham" q={q} />
       </div>
     </div>
@@ -70,7 +70,7 @@ const BEFORE_INSERT = 2;
  * Trang khu Thực phẩm B2C trên web: nền chợ tươi (globals.css `[data-zone-theme]`), nhãn "Giao bởi Chợ Deli" nằm một lần ở đầu trang.
  * Server component: khung trang không hook; thẻ món là `ProductCard` dùng chung. `now` do trang truyền để giờ chốt kiểm thử được; trang dựng lại mỗi 5 phút nên chữ có thể lệch tới chừng đó.
  */
-export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyText }: { zone: FoodZonePage; products: readonly Product[]; now: Date; filterBar?: ReactNode; concierge?: ReactNode; emptyText?: string }) {
+export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyText, paused }: { zone: FoodZonePage; products: readonly Product[]; now: Date; filterBar?: ReactNode; concierge?: ReactNode; emptyText?: string; paused?: boolean }) {
   const meals = (
     <>
       {concierge}
@@ -85,7 +85,7 @@ export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyT
   return (
     <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
       <div className={PAGE_WIDE}>
-        <FoodZoneTop zone={zone} now={now} search={<ZoneSearch storefront={zone.slug} zone="food" compact />} />
+        <FoodZoneTop zone={zone} now={now} paused={paused} search={<ZoneSearch storefront={zone.slug} zone="food" compact />} />
         {filterBar}
         {products.length === 0 ? (
           <>

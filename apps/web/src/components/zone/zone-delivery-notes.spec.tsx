@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ZoneDeliveryNotes, vnMinutesNow } from './zone-delivery-notes';
 
-const cfg = vi.hoisted(() => ({ zoneCutoff: undefined as string | undefined, flowerZoneEnabled: true as boolean | undefined }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ zoneCutoff: cfg.zoneCutoff, flowerZoneEnabled: cfg.flowerZoneEnabled }) }));
+const cfg = vi.hoisted(() => ({ zoneCutoff: undefined as string | undefined, flowerZoneEnabled: true as boolean | undefined, orderingPaused: undefined as true | undefined }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ zoneCutoff: cfg.zoneCutoff, flowerZoneEnabled: cfg.flowerZoneEnabled, orderingPaused: cfg.orderingPaused }) }));
 const hyd = vi.hoisted(() => ({ on: false }));
 vi.mock('@/lib/use-hydrated', () => ({ useHydrated: () => hyd.on }));
 
@@ -78,6 +78,23 @@ describe('ZoneDeliveryNotes', () => {
     } finally {
       vi.useRealTimers();
       hyd.on = false;
+    }
+  });
+
+  it('tạm ngưng đặt hàng: chỉ còn phạm vi giao (giữ tên người giao), không lịch, không giờ; khoá tắt thì lịch vẫn hiện', () => {
+    const lines = [{ flowerLine: true }, { foodLine: true }];
+    const render = () => renderToStaticMarkup(<ZoneDeliveryNotes lines={lines} lead="Giao bởi tiệm" />);
+    expect(render()).toContain('Chọn giờ giao');
+    cfg.orderingPaused = true;
+    try {
+      const html = render();
+      expect(html).toContain('Giao bởi tiệm · Chỉ giao TP.HCM');
+      expect(html).not.toMatch(/Chọn giờ giao|mai|chốt|hoả tốc|Thực phẩm|Hoa tươi/i);
+      cfg.flowerZoneEnabled = undefined;
+      expect(renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }]} />)).toBe('');
+    } finally {
+      cfg.orderingPaused = undefined;
+      cfg.flowerZoneEnabled = true;
     }
   });
 

@@ -1,8 +1,9 @@
-import { foodScheduleOf, zoneDeliveryNotes, zonesInCart, type DeliveryZone, type ZoneDaysOff } from '@tubutree/shared-types';
+import { foodScheduleOf, ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart,type DeliveryZone, type ZoneDaysOff } from '@tubutree/shared-types';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useServerNow } from '../hooks/use-server-now';
 import type { PublicConfig } from '../services/shop-api';
 import { Text } from './ui/text';
+import { useOrderingPaused } from './consult/ordering-paused';
 
 /** Phút trong ngày theo giờ Việt Nam (UTC+7, không giờ mùa hè): đúng ở mọi múi giờ của máy khách. */
 const vnMinutesOf = (now: Date) => {
@@ -34,7 +35,8 @@ export function ZoneDeliveryNotes({ lines }: { lines: readonly ZoneLine[] }) {
 
 function Notes({ zones, preorder, cutoff, daysOff }: { zones: DeliveryZone[]; preorder: boolean; cutoff: string | null; daysOff?: ZoneDaysOff }) {
   const now = useServerNow();
-  const notes = zoneDeliveryNotes(zones, { cutoff, preorder, daysOff, now, vnMinutes: vnMinutesOf(now) });
+  const paused = useOrderingPaused();
+  const notes = paused ? [ZONE_HCM_ONLY_LABEL] : zoneDeliveryNotes(zones, { cutoff, preorder, daysOff, now, vnMinutes: vnMinutesOf(now) });
   return (
     <ul
       data-testid="zone-delivery-notes"

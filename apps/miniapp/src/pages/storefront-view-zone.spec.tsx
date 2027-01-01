@@ -20,6 +20,7 @@ vi.mock('../services/storefront-api', () => ({ getPublicStorefront: mocks.getPub
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import StorefrontViewPage from './storefront-view';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
 import { viStorefront } from '../i18n/vi-storefront';
 
 /** Thẻ món trong lưới khu, không tính ô dải cam kết chen sau hàng đầu. */
@@ -47,13 +48,15 @@ async function productsOfStorefront(params: Record<string, string | number>) {
   return { data: all.slice((page - 1) * limit, page * limit), meta: { total: all.length, page, limit, totalPages: Math.ceil(all.length / limit) } };
 }
 
-function renderPage(slug: string, search = '') {
+function renderPage(slug: string, search = '', paused = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[`/s/${slug}${search}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <Routes><Route path="/s/:slug" element={<StorefrontViewPage />} /></Routes>
-      </MemoryRouter>
+      <OrderingPausedContext.Provider value={paused}>
+        <MemoryRouter initialEntries={[`/s/${slug}${search}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <Routes><Route path="/s/:slug" element={<StorefrontViewPage />} /></Routes>
+        </MemoryRouter>
+      </OrderingPausedContext.Provider>
     </QueryClientProvider>,
   );
 }
@@ -64,6 +67,20 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     mocks.fetchFlash.mockResolvedValue([]);
     mocks.getPublicStorefront.mockImplementation(async (slug: string) => storefront(slug));
     mocks.fetchProducts.mockImplementation(productsOfStorefront);
+  });
+
+  it('đầu khu Thực phẩm: mở bán thì có giờ chốt; tạm ngưng đặt hàng thì chỉ còn nhãn đối tác và phạm vi giao', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'an-ngon' }], zoneCutoff: '21:00' });
+    const hero = async (paused: boolean) => {
+      const { container, unmount } = renderPage('an-ngon', '', paused);
+      await waitFor(() => expect(container.querySelector('[data-fresh-market-hero]')).not.toBeNull());
+      const el = container.querySelector('[data-fresh-market-hero]')!;
+      const out = { text: el.textContent, cutoff: el.querySelector('[data-zone-cutoff]') };
+      unmount();
+      return out;
+    };
+    expect((await hero(false)).cutoff).not.toBeNull();
+    expect(await hero(true)).toEqual({ text: 'Giao bởi Chợ Deli · Chỉ giao TP.HCM', cutoff: null });
   });
 
   it('gian khu đọc MỌI món của gian (API theo gian, còn hàng) như web /thuc-pham, không chỉ bộ sưu tập; món Mua hộ có nhãn; "Xem thêm" tải trang sau; số món là tổng', async () => {
