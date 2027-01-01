@@ -809,7 +809,14 @@
       "name": "Text",
       "miniapp": "apps/miniapp/src/components/ui/text.tsx",
       "web": "apps/web/src/components/mini/text.tsx",
-      "props": "TextProps"
+      "props": "TextProps",
+      "propsDiff": {
+        "miniOnly": [
+          "onClick",
+          "aria-expanded"
+        ],
+        "reason": "Chữ \"Đã bán\" của Mini chạm được (as=\"button\"); web dùng nút thẳng với lớp Tailwind, không đi qua Text."
+      }
     },
     {
       "name": "Heading",
