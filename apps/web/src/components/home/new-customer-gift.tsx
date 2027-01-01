@@ -166,7 +166,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
             )}
             {/* Dòng lợi ích tối đa 2 dòng 14px, kéo lên 12px vào khoảng trống dưới tiêu đề của nút gập: 44 − 12 + 28 = 60 nằm gọn trong 64. */}
             {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
-            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ position: 'relative', marginTop: -12, pointerEvents: 'none' }}>
+            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ position: 'relative', marginTop: 'calc(-1 * var(--space-inline-md))',pointerEvents: 'none' }}>
               <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, lineHeight: '14px' }}>
                 {headline}
               </Text>
