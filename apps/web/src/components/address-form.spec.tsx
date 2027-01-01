@@ -359,6 +359,16 @@ describe('AddressForm tạo mới — điền sẵn từ hồ sơ và địa gi�
     expect(input(c, 'Số điện thoại').value).toBe('0901000004');
   });
 
+  it('vào ô không qua cú bấm (bấm nhãn, Tab, Playwright fill): hồ sơ về muộn cũng không điền', async () => {
+    let resolveMe!: () => void;
+    mocks.meGate = new Promise<void>((r) => { resolveMe = r; });
+    const c = await mount();
+    act(() => { input(c, 'Người nhận').focus(); });
+    resolveMe();
+    await flush();
+    expect(input(c, 'Người nhận').value).toBe('');
+  });
+
   it('bấm Lưu khi hồ sơ chưa về: máy tự đưa con trỏ vào ô lỗi, khách chưa chạm nên vẫn được điền', async () => {
     let resolveMe!: () => void;
     mocks.meGate = new Promise<void>((r) => { resolveMe = r; });

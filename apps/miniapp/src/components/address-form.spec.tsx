@@ -160,6 +160,17 @@ describe('AddressForm', () => {
       expect(inputNear('Người nhận')).toHaveValue('');
     });
 
+    it('vào ô không qua cú bấm (bấm nhãn, phím "Tiếp" trên bàn phím): kết quả tự xin cũng không điền', async () => {
+      let answer!: (v: { name: string; phone: string }) => void;
+      mocks.requestZaloProfile.mockReturnValue(new Promise((r) => { answer = r; }));
+      mocks.user.current = { fullName: '', phone: '' };
+      renderForm(<AddressForm initial={null} askZaloProfile onCancel={() => {}} onSaved={() => {}} />);
+      fireEvent.focus(inputNear('Người nhận'));
+      answer({ name: 'Lã Hoàng Long', phone: '0901234567' });
+      await waitFor(() => expect(inputNear('Số điện thoại')).toHaveValue('0901234567'));
+      expect(inputNear('Người nhận')).toHaveValue('');
+    });
+
     it('bấm Lưu khi Zalo chưa trả lời: máy tự đưa con trỏ vào ô lỗi, khách chưa chạm nên vẫn được điền', async () => {
       let answer!: (v: { name: string; phone: string }) => void;
       mocks.requestZaloProfile.mockReturnValue(new Promise((r) => { answer = r; }));

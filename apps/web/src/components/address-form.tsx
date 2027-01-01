@@ -112,8 +112,13 @@ export function AddressForm({
     },
   });
 
-  // Ô khách đã bấm hay gõ: hồ sơ về muộn không điền, vì chữ đang gõ sẽ nối vào sau (tên thành đôi). Không tính focus: máy tự đưa con trỏ vào ô lỗi.
+  // Ô khách đã vào (bấm, bấm nhãn, Tab) hay đã gõ: hồ sơ về muộn không điền, vì chữ đang gõ sẽ nối vào sau (tên thành đôi).
+  // Con trỏ máy tự đưa vào ô lỗi thì không tính; bấm vào chính ô đó vẫn tính nhờ `onPointerDown`.
   const pressed = useRef(new Set<'recipient' | 'phone'>());
+  const focusByApp = useRef(false);
+  const enter = (k: 'recipient' | 'phone') => () => {
+    if (!focusByApp.current) pressed.current.add(k);
+  };
   const prefilled = useRef(false);
   useEffect(() => {
     if (initial || !meQ.data || prefilled.current) return;
@@ -159,7 +164,10 @@ export function AddressForm({
   const touch = (f: AddressField) => setTouched((t) => (t[f] ? t : { ...t, [f]: true }));
 
   useEffect(() => {
-    if (focusTick > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (focusTick === 0) return;
+    focusByApp.current = true;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    focusByApp.current = false;
   }, [focusTick]);
 
   return (
@@ -187,6 +195,7 @@ export function AddressForm({
         error={shown('recipient')}
         maxLength={RECIPIENT_MAX}
         autoComplete="name"
+        onFocus={enter('recipient')}
         onPointerDown={() => pressed.current.add('recipient')}
         onBlur={() => touch('recipient')}
         onChange={(v) => editField('recipient', v)}
@@ -200,6 +209,7 @@ export function AddressForm({
         autoComplete="tel"
         inputMode="tel"
         tabular
+        onFocus={enter('phone')}
         onPointerDown={() => pressed.current.add('phone')}
         // Chuẩn hoá khi rời ô và khi dán cả số, không phải từng phím: sửa chữ đang gõ giữa chừng sẽ làm con trỏ nhảy.
         onBlur={() => {
@@ -266,6 +276,7 @@ function TextField({
   label,
   value,
   onChange,
+  onFocus,
   onPointerDown,
   onBlur,
   error,
@@ -279,6 +290,7 @@ function TextField({
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onFocus?: () => void;
   onPointerDown?: () => void;
   onBlur: () => void;
   error?: string;
@@ -300,6 +312,7 @@ function TextField({
         <input
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={onFocus}
           onPointerDown={onPointerDown}
           onBlur={onBlur}
           onPaste={(e) => {
