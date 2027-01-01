@@ -13,6 +13,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Button } from '@/components/mini/button';
 import { Sheet } from '@/components/ui/sheet';
 import { coreHttp } from '@/lib/core-http';
+import { countMarketplaceClick } from '@/lib/marketplace-click';
 import { formatPhoneDisplay } from '@/lib/phone-display';
 import { platformBridge } from '@/lib/platform-bridge';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -136,8 +137,7 @@ function MarketplaceSheet({ productId, onClose }: { productId: string; onClose: 
     staleTime: 5 * 60_000,
   });
   const zaloPhone = usePublicConfig().tubuZaloPhone;
-  // Đếm hỏng thì bỏ qua: không được cản khách sang sàn.
-  const count = (platform: MarketplacePlatform) => void coreHttp.post(`${path}/marketplace-clicks`, { platform }).catch(() => undefined);
+  const count = (platform: MarketplacePlatform) => countMarketplaceClick(productId, platform);
   return (
     <Sheet open onClose={onClose} title={BUY_ELSEWHERE_CTA}>
       <div className="flex flex-col gap-2 pb-2">
