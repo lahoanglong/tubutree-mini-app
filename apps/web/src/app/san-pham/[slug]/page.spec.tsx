@@ -515,7 +515,7 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
   it('"Đã bán" dồn sang phải dòng giá ở điện thoại', async () => {
     api.product = { ...PRODUCT, sold: 12 };
     const c = await mount();
-    const sold = Array.from(c.querySelectorAll('span')).find((s) => s.textContent === 'Đã bán 12')!;
+    const sold = Array.from(c.querySelectorAll('button')).find((s) => s.textContent === 'Đã bán 12')!;
     expect(sold.className).toContain('max-md:ml-auto');
   });
 });
