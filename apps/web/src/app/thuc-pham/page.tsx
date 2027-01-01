@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { zoneSearchTerm } from '@tubutree/app-core/browse/discover';
+import { getPublicConfig } from '@tubutree/app-core/api/config';
+import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
+import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { countFoodSubs, filterByFoodSub } from '@tubutree/app-core/zone-subcategories';
 import { collectionPageJsonLd, foodFilterHref, foodFilterLabel, isFiltered, isFoodZoneLdItem, parseFoodFilter, type FoodFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
@@ -68,7 +71,7 @@ export default async function FoodZonePage({ searchParams }: Props) {
   const wanted = Math.min(parsePage(sp?.trang), API_MAX_PAGE);
   const isRoot = !isFiltered(filter) && wanted === 1;
   const http = createServerHttp({ revalidate });
-  const [{ products, page, pages, counts }, guides] = await Promise.all([pageOf(http, zone.slug, filter, wanted), isRoot ? fetchFoodGuides(http) : []]);
+  const [{ products, page, pages, counts }, guides, config] = await Promise.all([pageOf(http, zone.slug, filter, wanted), isRoot ? fetchFoodGuides(http) : [], getPublicConfig(http).catch(() => undefined)]);
   const ld = isRoot
     ? collectionPageJsonLd({
         siteUrl: SITE_URL,
@@ -93,6 +96,8 @@ export default async function FoodZonePage({ searchParams }: Props) {
         </nav>
       )}
       <FoodGuides items={guides} />
+      {/* Đường duy nhất về khu khác: gian Thực phẩm chỉ còn địa chỉ này. */}
+      <ZoneSwitcher tabs={zoneTabsOf(config)} current="food" />
     </main>
   );
 }
