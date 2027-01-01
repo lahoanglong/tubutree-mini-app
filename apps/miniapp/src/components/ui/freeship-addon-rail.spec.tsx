@@ -17,7 +17,7 @@ const ITEMS = [addon('a', 49_000), addon('b', 59_000, { compareAt: 79_000 }), ad
 describe('FreeshipAddonRail (Mini)', () => {
   it('có tiêu đề "Gợi ý mua thêm…", tối đa 3 ô trong một hàng (một danh sách), không có hàng cuộn ngang (tubu-w13-01)', () => {
     render(<FreeshipAddonRail items={[...ITEMS, addon('d', 29_000)]} onAdd={vi.fn()} />);
-    expect(screen.getByRole('heading', { name: 'Gợi ý mua thêm cho đủ Miễn phí giao hàng' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gợi ý thêm cho đủ Miễn phí giao hàng' })).toBeInTheDocument();
     expect(screen.getAllByTestId('freeship-addon')).toHaveLength(3);
     expect(screen.getByRole('list').children).toHaveLength(3);
     expect(document.querySelectorAll('.tubu-addon-row')).toHaveLength(1);
@@ -28,7 +28,7 @@ describe('FreeshipAddonRail (Mini)', () => {
     const { rerender } = render(<FreeshipAddonRail items={ITEMS} onAdd={vi.fn()} />);
     const section = screen.getByTestId('freeship-addons');
     expect(section.tagName).toBe('SECTION');
-    expect(section).toHaveAttribute('aria-label', 'Gợi ý mua thêm cho đủ Miễn phí giao hàng');
+    expect(section).toHaveAttribute('aria-label', 'Gợi ý thêm cho đủ Miễn phí giao hàng');
     expect(section).not.toHaveAttribute('aria-busy');
     rerender(<FreeshipAddonRail items={ITEMS} busySlug="a" onAdd={vi.fn()} />);
     expect(screen.getByTestId('freeship-addons')).toHaveAttribute('aria-busy', 'true');

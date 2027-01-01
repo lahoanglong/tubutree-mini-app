@@ -67,7 +67,7 @@ describe('aovUpsellGoal', () => {
       stage: 'freeship',
       shortfall: 35_000,
       target: 199_000,
-      headline: 'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+      headline: 'Gợi ý thêm cho đủ Miễn phí giao hàng',
     });
   });
 

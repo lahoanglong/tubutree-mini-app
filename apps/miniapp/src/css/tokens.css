@@ -238,8 +238,9 @@ html[data-sticky-bar] [data-bottom-nav] {
   background: none;
 }
 .tubu-pdp-perks > * + .tubu-qty-tier { border-top-width: 1px; }
-.tubu-pdp-perks .tubu-qty-tier-pills { gap: 6px; }
-.tubu-pdp-perks .tubu-qty-tier-pill { padding-left: 8px; padding-right: 8px; }
+/* Đệm hẹp để ba bậc đứng một hàng ở 360px. */
+.tubu-pdp-perks .tubu-qty-tier-pills { gap: 4px; }
+.tubu-pdp-perks .tubu-qty-tier-pill { padding-left: 4px; padding-right: 4px; }
 .tubu-pdp-facts { padding: 6px 0; }
 /* Không có dải mua nhiều thì khung chỉ bọc hai dòng mà đẩy Số lượng xuống, nên bỏ. Điểm Xanh dôi 8px lên dòng chữ (không bấm được) và vẫn cao 44px. */
 .tubu-pdp-perks:not(:has(> .tubu-qty-tier)) { margin-top: 4px; padding: 0; border: 0; background: none; }

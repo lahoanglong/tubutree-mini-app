@@ -146,7 +146,7 @@ export function FilterSidebar({
         <button
           type="button"
           onClick={() => onPatch(EMPTY_FILTER_DRAFT)}
-          className="mt-3 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-forest-700 underline"
+          className="mt-3 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-forest-700"
         >
           {browseText.filter.reset}
         </button>

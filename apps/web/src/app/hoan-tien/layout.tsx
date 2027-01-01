@@ -13,7 +13,7 @@ export default function CashbackLayout({ children }: { children: React.ReactNode
   return (
     <div className="px-4 py-12 text-center">
       <p className="text-[color:var(--color-text-secondary)]">Hoàn tiền đang tạm đóng.</p>
-      <Link href="/tai-khoan" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">
+      <Link href="/tai-khoan" className="mt-3 inline-flex min-h-11 items-center rounded-control border border-[var(--color-border-default)] px-4 font-semibold text-[color:var(--color-text-brand)]">
         Về trang Cá nhân
       </Link>
     </div>

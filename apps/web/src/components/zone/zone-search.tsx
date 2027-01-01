@@ -156,7 +156,7 @@ export function ZoneSearch({ storefront, zone, initialQuery = '', onSearch, comp
                   clearRecentSearches();
                   setRecent([]);
                 }}
-                className="inline-flex min-h-11 items-center px-1 text-xs text-[color:var(--color-text-secondary)] underline"
+                className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-[color:var(--color-text-brand)]"
               >
                 Xoá lịch sử
               </button>

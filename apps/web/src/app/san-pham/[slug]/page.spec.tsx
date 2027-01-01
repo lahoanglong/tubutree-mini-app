@@ -1230,26 +1230,18 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     expect(blocks).not.toContain('origin');
   });
 
-  it('chai đã ghép gói Refill: link sang trang mọi gói Refill có ngay khi dựng (chưa chọn chế độ, cho SEO), chỉ hiện từ md; chọn "Túi Refill" thì thẻ nằm trước link; chai chưa ghép thì không có', async () => {
+  it('chai đã ghép gói Refill: chọn "Túi Refill" thì hiện thẻ gói, trang món không có lối thứ hai sang trang mọi gói Refill; chai chưa ghép thì không có nút', async () => {
     api.refillPairs = { p1: REFILL_PAIR };
     const c = await mount();
     expect(c.querySelector('[data-testid="pdp-refill"]')).toBeNull();
-    expect(c.querySelector('a[data-testid="pdp-refill-landing"]')?.getAttribute('href')).toBe('/tiet-kiem-refill');
     pickMode(c, 'refill');
-    const card = c.querySelector('[data-testid="pdp-refill"]');
-    const a = c.querySelector<HTMLAnchorElement>('a[data-testid="pdp-refill-landing"]');
-    expect(card).not.toBeNull();
-    expect(c.querySelectorAll('a[data-testid="pdp-refill-landing"]')).toHaveLength(1);
-    expect(a?.getAttribute('href')).toBe('/tiet-kiem-refill');
-    expect(a?.textContent).toBe('Tiết kiệm với Refill · Túi, can Refill rẻ hơn mua chai mới');
-    expect(a!.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'md:inline-flex', 'min-h-11']));
-    expect(card!.compareDocumentPosition(a!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(c.querySelector('[data-testid="pdp-refill"]')).not.toBeNull();
+    expect(c.querySelector('a[href="/tiet-kiem-refill"]')).toBeNull();
     mounted.forEach((m) => m.unmount());
     mounted = [];
     api.refillPairs = {};
     const c2 = await mount();
     expect(c2.querySelector('button[data-mode="refill"]')).toBeNull();
-    expect(c2.querySelector('[data-testid="pdp-refill-landing"]')).toBeNull();
   });
 
   it('khối không có dữ liệu thì không có phần tử (không dải trống): vẫn đúng thứ tự cho các khối còn lại', async () => {
@@ -1616,14 +1608,13 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
       expect(pairOf(await mount())).toBeNull();
     });
 
-    it('cờ BẬT + có cặp còn hàng: AddToCart nhận cặp; dải bỏ nút "Túi Refill" nhưng link trang gói vẫn trong HTML; FAQ, liên kết, JSON-LD KHÔNG nêu số tiết kiệm', async () => {
+    it('cờ BẬT + có cặp còn hàng: AddToCart nhận cặp; dải bỏ nút "Túi Refill"; FAQ, liên kết, JSON-LD KHÔNG nêu số tiết kiệm', async () => {
       api.product = BOTTLE;
       api.refillPairs = { p1: CHEAP_PACK };
       api.config = FLAGS_ON;
       const c = await mount();
       expect(pairOf(c)).toBe('v-refill');
       expect(c.querySelector('button[data-mode="refill"]')).toBeNull();
-      expect(c.querySelector('a[data-testid="pdp-refill-landing"]')?.getAttribute('href')).toBe('/tiet-kiem-refill');
       expect(refillTexts(c)).toEqual({ heading: 'Bản Refill', link: 'Túi Refill dầu gội bồ kết 5L', faq: 'Có: Túi Refill dầu gội bồ kết 5L.' });
       expect(JSON.stringify(lds(c))).not.toMatch(/tiết kiệm/);
     });

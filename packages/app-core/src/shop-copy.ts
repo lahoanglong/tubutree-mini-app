@@ -809,7 +809,7 @@ export const SHOP_COPY: Record<string, string> = {
   'freeship.reached': 'Đơn hàng đã được Miễn phí giao hàng',
   'freeship.reachedTubu': 'Hàng Tubu Tree đã được Miễn phí giao hàng',
   'freeship.barAria': 'Đã đạt {pct}% để được Miễn phí giao hàng',
-  'freeship.addonsTitle': 'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+  'freeship.addonsTitle': 'Gợi ý thêm cho đủ Miễn phí giao hàng',
   'freeship.boosterTitle': 'Thêm 1 món nhỏ để đủ Miễn phí giao hàng',
   'freeship.boosterToggle': 'Gợi ý thêm để được Miễn phí giao hàng',
   // Dòng đầu dải gợi ý mua thêm ở Giỏ khi đã Miễn phí giao hàng (tubu-w7-02, `aovUpsellGoal`): số còn thiếu tới quà dùng thử 0đ. Có hàng gian hàng tự giao thì nói rõ chỉ hàng Tubu Tree giao được tính.

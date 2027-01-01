@@ -29,7 +29,7 @@ const DOT: CSSProperties = {
 export function PdpIngredients({ items }: { items: readonly PdpIngredient[] }) {
   if (items.length === 0) return null;
   return (
-    <PdpDetailRow block="ingredients" title={fillCopy('pdp.ingredients')} hint={fillCopy('pdp.ingredientsCount', { n: items.length })}>
+    <PdpDetailRow block="ingredients" title={fillCopy('pdp.ingredients')} hint={items.length > 1 ? fillCopy('pdp.ingredientsCount', { n: items.length }) : null}>
       <ul role="list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
         {items.map((ing, i) => (
           <li key={i} style={{ display: 'flex', gap: 'var(--space-inline-sm)' }}>

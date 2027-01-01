@@ -134,7 +134,7 @@
 .fz-filter-chip[aria-current='true'], .fz-filter-chip.is-on { background: var(--fz-botanical); border-color: var(--fz-botanical); color: var(--fz-ivory); }
 .fz-filter-chip:focus-visible, .fz-filters-clear a:focus-visible { outline: 2px solid var(--fz-rose); outline-offset: 2px; }
 .fz-filters-clear { flex: none; margin: 0; font-size: 0.8125rem; }
-.fz-filters-clear a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--fz-rose); text-decoration: underline; text-underline-offset: 3px; }
+.fz-filters-clear a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--fz-rose); font-weight: 600; }
 
 .fz-pager { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1.5rem 0 0.5rem; font-size: 0.875rem; color: var(--fz-ink); }
 .fz-pager a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.5rem; color: var(--fz-rose); text-decoration: underline; text-underline-offset: 3px; }
