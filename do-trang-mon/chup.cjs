@@ -48,7 +48,7 @@ const OUT = 'do-trang-mon/shots';
     await scroll();
     await state('tai-lai');
     await page.goto(`${BASE}/san-pham`, { waitUntil: 'load' });
-    await page.goBack({ waitUntil: 'load' });
+    await page.goBack({ waitUntil: 'commit', timeout: 10000 }).catch((e) => console.log(`THU ${width} quay-lai-loi ${e.message.split('\n')[0]}`));
     await page.waitForTimeout(2000);
     await state('quay-lai');
     // Trang chủ không còn giỏ để hiện đúng hộp Quà khách mới, không phải dòng nhắc giỏ.
