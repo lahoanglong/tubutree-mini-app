@@ -81,7 +81,7 @@ function voucherTitle(v: NonNullable<NewCustomerOffer['welcomeVoucher']>): strin
 /**
  * Quà khách mới trong dải ngữ cảnh của Trang chủ (D2-07b): voucher chào mừng của khách (nếu có) và 3 lợi ích mua trực tiếp. Chỉ khách chưa có
  * đơn theo định nghĩa đơn đầu của API (GET /me/new-customer-offer); khách chưa đăng nhập thì chỉ thấy phần lợi ích.
- * Thu gọn đúng `HOME_GIFT_HEIGHT` (64px) ở điện thoại: icon + tiêu đề một dòng + câu lợi ích một dòng (cắt "…") + nút hành động 44px cùng hàng; chi tiết mở bằng nút gập.
+ * Thu gọn cao tối thiểu `HOME_GIFT_HEIGHT` (64px) ở điện thoại: icon + tiêu đề + câu lợi ích + nút hành động 44px cùng hàng; chữ dài hay cỡ chữ lớn thì xuống hàng và dải cao thêm, không cắt. Chi tiết mở bằng nút gập.
  * Chi tiết luôn mở từ md chỉ cho khách vãng lai (HTML server đã có dải cao đúng như vậy); khách có phiên giữ dải gọn tới lg, xem `openFromMd`.
  * Đang tải: khung chờ cùng chiều cao; lỗi tải hay thiếu cấu hình, hay khách không còn ưu đãi: vẽ `fallback` (thẻ thành viên) để dải không trống.
  * Khách chưa đăng nhập được hứa mã chào mừng theo cấu hình công khai và nút "Nhận quà" dẫn tới đăng nhập (như Mini App).
