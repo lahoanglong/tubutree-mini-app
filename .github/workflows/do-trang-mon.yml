@@ -68,6 +68,17 @@ jobs:
           (node do-trang-mon/h2.cjs > h2.log 2>&1 &)
           timeout 60 sh -c 'until curl -skf https://localhost:3443/san-pham >/dev/null; do sleep 2; done'
           NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/perf/lab-vitals.mjs --base https://localhost:3443 --api http://localhost:3111 --net slow4g --runs 5 --pages "$(curl -s 'http://localhost:3111/api/products?limit=1' | node -pe '"/san-pham/"+JSON.parse(require("fs").readFileSync(0)).data[0].slug')" --out "$PWD/do-trang-mon/lab.json"
+      - name: Chụp và thử
+        run: |
+          P=$(node -pe 'Object.keys(require("./do-trang-mon/lab.json").lab)[0]')
+          curl -sf http://localhost:3111/api/health >/dev/null
+          curl -skf https://localhost:3443/san-pham >/dev/null
+          node do-trang-mon/chup.cjs "$P"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anh-${{ matrix.ban }}
+          path: do-trang-mon/shots/
+          retention-days: 7
       - name: Ngân sách web
         run: node scripts/ci/web-budget.cjs apps/web/.next
       - name: Chia theo thư viện và khối
