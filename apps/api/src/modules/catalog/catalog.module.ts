@@ -44,7 +44,9 @@ import { RefillPairsAdminController } from './refill/refill-pairs-admin.controll
 import { RefillPairsService } from './refill/refill-pairs.service';
 import { ProductListEditController } from './list-edit/product-list-edit.controller';
 import { ProductListEditService } from './list-edit/product-list-edit.service';
-import { ImageRegistryModule } from './image-registry.module';
+import { MarketplaceLinksAdminController, MarketplaceLinksController } from './marketplace-links/marketplace-links.controller';
+import { MarketplaceLinksService } from './marketplace-links/marketplace-links.service';
+import { ImageRegistryModule }from './image-registry.module';
 import { FlashSaleModule } from '../flash-sale/flash-sale.module';
 import { OrdersModule } from '../orders/orders.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';

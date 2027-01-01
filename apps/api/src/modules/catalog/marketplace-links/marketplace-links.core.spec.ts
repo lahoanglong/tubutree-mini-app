@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { linkError, tiktokShopKey } from './marketplace-links.core';
 
 describe('linkError', () => {
@@ -16,7 +15,7 @@ describe('linkError', () => {
   });
 
   it('khoá TikTok theo thương hiệu', () => {
-    expect(tiktokShopKey('Fuwa3e')).toBe('marketplace.tiktokshop_url_fuwa3e');
-    expect(tiktokShopKey('Visante')).toBe('marketplace.tiktokshop_url_tubu');
+    expect(tiktokShopKey('Fuwa3e')).toBe('checkout.tiktokshop_url_fuwa3e');
+    expect(tiktokShopKey('Visante')).toBe('checkout.tiktokshop_url_tubu');
   });
 });

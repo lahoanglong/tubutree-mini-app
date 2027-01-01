@@ -3,7 +3,7 @@ import { productUrlMatchesMerchant } from '../../cashback/cashback-hosts';
 export const MARKETPLACE_PLATFORMS = ['shopee', 'tiktokshop', 'lazada'] as const;
 export type MarketplacePlatform = (typeof MARKETPLACE_PLATFORMS)[number];
 
-export const TIKTOKSHOP_URL_KEYS = { tubu: 'marketplace.tiktokshop_url_tubu', fuwa3e: 'marketplace.tiktokshop_url_fuwa3e' } as const;
+export const TIKTOKSHOP_URL_KEYS = { tubu: 'checkout.tiktokshop_url_tubu', fuwa3e: 'checkout.tiktokshop_url_fuwa3e' } as const;
 export const LINK_URL_MAX = 1000;
 export const SHOP_NAME_MAX = 120;
 

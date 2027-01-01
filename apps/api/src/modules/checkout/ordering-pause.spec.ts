@@ -96,6 +96,33 @@ describe('checkout.ordering_paused', () => {
     });
   });
 
+  describe.each([
+    ['thêm một món', (s: any) => s.addItem('u1', { variationId: 'v', quantity: 1 })],
+    ['thêm cả bộ', (s: any) => s.addItemsBatch('u1', [{ variationId: 'v', quantity: 1 }], undefined)],
+    ['mua lại đơn cũ', (s: any) => s.addItems('u1', [{ variationId: 'v', quantity: 1 }])],
+  ] as const)('giỏ: %s', (_name, run) => {
+    const add = (paused: boolean, role: string) => {
+      const user = { findUnique: async () => ({ role }) };
+      const prisma = new Proxy({ user } as Record<string, unknown>, {
+        get: (target, prop: string) => {
+          if (prop in target) return target[prop];
+          throw new Error('PAST_GUARD');
+        },
+      });
+      return run(build(CartService, { config: configOf(paused), prisma }));
+    };
+
+    it('bật: khách bị từ chối', async () => {
+      await expect(add(true, 'CUSTOMER')).rejects.toMatchObject({ response: { code: 'ORDERING_PAUSED' } });
+    });
+    it.each(['STAFF', 'ADMIN'])('bật: %s thêm được', async (role) => {
+      await expect(add(true, role)).rejects.toThrow('PAST_GUARD');
+    });
+    it('tắt: đi tiếp như cũ', async () => {
+      await expect(add(false, 'CUSTOMER')).rejects.toThrow('PAST_GUARD');
+    });
+  });
+
   describe('đặt không cần đăng nhập', () => {
     const guest = (paused: boolean, existing: { id: string } | null) =>
       build(GuestCheckoutService, {
