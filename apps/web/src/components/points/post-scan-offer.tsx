@@ -7,6 +7,7 @@ import { postScanCopy, postScanView } from '@tubutree/app-core/refill/post-scan-
 import { refillLandingQuery } from '@tubutree/app-core/refill/refill-landing';
 import { useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
 import { Button, Card, Skeleton, Text } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -28,6 +29,7 @@ export interface PostScanOfferProps {
  */
 export default function PostScanOffer({ points }: PostScanOfferProps) {
   const cfg = usePublicConfig();
+  const paused = useOrderingPaused();
   const landingQuery = refillLandingQuery(coreHttp);
   const q = useQuery(landingQuery);
   const quick = useQuickAdd(undefined, landingQuery.queryKey);
@@ -69,21 +71,24 @@ export default function PostScanOffer({ points }: PostScanOfferProps) {
                 <Text variant="caption" tone="secondary" as="span" numeric style={{ flex: '0 0 auto' }}>
                   {o.priceLabel}
                 </Text>
-                <span data-post-scan-add={o.variationId} className="inline-flex flex-none">
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    loading={quick.busyId === o.variationId}
-                    disabled={done || (quick.busyId !== null && quick.busyId !== o.variationId)}
-                    {...(done ? null : { 'aria-label': o.addAria })}
-                    onPress={() => add(o.variationId)}
-                  >
-                    {done ? postScanCopy('added') : postScanCopy('add')}
-                  </Button>
-                </span>
+                {!paused && (
+                  <span data-post-scan-add={o.variationId} className="inline-flex flex-none">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      loading={quick.busyId === o.variationId}
+                      disabled={done || (quick.busyId !== null && quick.busyId !== o.variationId)}
+                      {...(done ? null : { 'aria-label': o.addAria })}
+                      onPress={() => add(o.variationId)}
+                    >
+                      {done ? postScanCopy('added') : postScanCopy('add')}
+                    </Button>
+                  </span>
+                )}
               </div>
             );
           })}
+          {paused && view.offers.length > 0 && <ConsultButton fullWidth />}
         </div>
       </Card>
       {quick.feedback}

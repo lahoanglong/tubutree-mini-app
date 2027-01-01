@@ -7,6 +7,7 @@ import { comboItemPrices } from '@tubutree/app-core/commerce/combo-item-prices';
 import type { ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { vnd } from '@tubutree/app-core/commerce/money';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { Button } from './button';
 import { Card } from './card';
 import { PriceTag } from './price-tag';
@@ -183,6 +184,7 @@ export function ComboCard({
   itemHref,
   showSaving = false,
 }: ComboCardProps) {
+  const paused = useOrderingPaused();
   if (items.length === 0) return null;
   const shown = items.slice(0, MAX_THUMBS);
   const extra = items.length - shown.length;
@@ -367,7 +369,9 @@ export function ComboCard({
             />
             {showSaving && saving > 0 && !soldOut && <div style={FOOT_SAVE}>{fillCopy('combo.save', { save: vnd(saving) })}</div>}
           </div>
-          {soldOut ? (
+          {paused ? (
+            <ConsultButton />
+          ) : soldOut ? (
             // Tên nút kèm tên combo: hai combo cùng hết hàng trên một trang không trùng tên.
             <Button
               aria-disabled

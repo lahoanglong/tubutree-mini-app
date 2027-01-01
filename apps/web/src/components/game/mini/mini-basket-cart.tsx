@@ -11,6 +11,7 @@ import { kitchenCopy } from '@tubutree/app-core/game-mini/kitchen-copy';
 import { miniProductView } from '@tubutree/app-core/game-mini/review';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
 import { Button, ProductTile, Text } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { cartStorefrontSlug } from '@/lib/cart-key';
 import { coreHttp } from '@/lib/core-http';
@@ -44,6 +45,7 @@ export default function MiniBasketCart({
   const qc = useQueryClient();
   const router = useRouter();
   const phase = useAuthPhase();
+  const paused = useOrderingPaused();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState<BasketCartResult | null>(null);
@@ -85,9 +87,13 @@ export default function MiniBasketCart({
       {products.map((p) => (
         <ProductTile key={p.slug} view={miniProductView(p)} variant="line" href={miniProductPath.web(p.slug, game)} />
       ))}
-      <Button fullWidth size="lg" variant="secondary" loading={pending || phase === 'loading'} disabled={soldOut} onPress={added ? () => router.push(CART_PATH) : add}>
-        {added ? gameCopy('basket.viewCart') : head.add}
-      </Button>
+      {paused ? (
+        <ConsultButton fullWidth size="lg" />
+      ) : (
+        <Button fullWidth size="lg" variant="secondary" loading={pending || phase === 'loading'} disabled={soldOut} onPress={added ? () => router.push(CART_PATH) : add}>
+          {added ? gameCopy('basket.viewCart') : head.add}
+        </Button>
+      )}
       {/* Lỗi là phần tử mới (key đổi) để trình đọc màn hình ngắt và đọc ngay; thành công và vùng trống giữ status lịch sự. */}
       <div key={error ? 'error' : 'info'} role={error ? 'alert' : 'status'} aria-live={error ? undefined : 'polite'} data-testid={`${head.testid}-status`}>
         {lines.map((l) => (

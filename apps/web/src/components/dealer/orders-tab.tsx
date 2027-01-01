@@ -12,6 +12,7 @@ import { formatDate } from '@/lib/format-date';
 import { orderStatusLabel } from '@/lib/order-view';
 import { ui } from '@/lib/guest-ui';
 import { skin } from '@/components/pro-shared/mini-skin';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { Chip } from '@/components/mini/chip';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
@@ -31,6 +32,7 @@ export function OrdersTab({ onOrderFirst, onReorder }: { onOrderFirst: () => voi
   // Danh sách đơn được xin hoá đơn chụp lúc mở sheet: danh sách tải lại khi sheet đang mở không làm đổi các dòng đại lý đang chọn.
   const [invoiceOrders, setInvoiceOrders] = useState<OrderDTO[] | null>(null);
   const [notice, setNotice] = useState<DealerNotice | null>(null);
+  const paused = useOrderingPaused();
   if (q.isLoading) {
     return (
       <div className="flex flex-col gap-2.5">
@@ -46,9 +48,11 @@ export function OrdersTab({ onOrderFirst, onReorder }: { onOrderFirst: () => voi
       <section aria-label="Chưa có đơn đại lý nào" className={`p-8 text-center ${skin.card}`}>
         <Package className="mx-auto h-8 w-8 text-stone-500" aria-hidden="true" />
         <h2 className="mt-2 font-display text-base font-semibold text-stone-900">Chưa có đơn đại lý nào</h2>
+        {paused ? <ConsultButton className="mt-3" /> : (
         <button type="button" onClick={onOrderFirst} className={`${ui.btnPrimary} mt-3`}>
           Đặt đơn sỉ
         </button>
+        )}
       </section>
     );
   }
@@ -125,7 +129,12 @@ export function OrdersTab({ onOrderFirst, onReorder }: { onOrderFirst: () => voi
                     {needsPayment && <span className="text-xs font-semibold text-forest-700">Thanh toán ngay →</span>}
                   </div>
                 </Link>
-                {reorderable && (
+                {reorderable && paused && (
+                  <div className="flex justify-end px-1.5">
+                    <ConsultButton />
+                  </div>
+                )}
+                {reorderable && !paused && (
                   <div className="flex justify-end px-1.5">
                     <button
                       type="button"

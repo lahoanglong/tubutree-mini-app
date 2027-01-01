@@ -2,6 +2,7 @@ import { Check, Plus } from 'lucide-react';
 import { vnd } from '@tubutree/app-core/commerce/money';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { haptic } from '../../utils/haptic';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { PriceTag } from './price-tag';
 import { ProductThumb } from './product-thumb';
 import '../../css/add-on-row.css';
@@ -55,6 +56,7 @@ export function AddOnRow<T extends AddOnRowItem>({
   id,
   hidden,
 }: AddOnRowProps<T>) {
+  const paused = useOrderingPaused();
   if (items.length === 0) return null;
   return (
     <ul id={id} hidden={hidden} className="tubu-addon-row">
@@ -74,7 +76,7 @@ export function AddOnRow<T extends AddOnRowItem>({
           >
             <div className="tubu-addon-media">
               <ProductThumb src={item.thumbnail} alt="" size={64} />
-              <button
+              {!paused && <button
                 type="button"
                 data-testid={addTestId}
                 data-added={added || undefined}
@@ -92,7 +94,7 @@ export function AddOnRow<T extends AddOnRowItem>({
                 }}
               >
                 {added ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
-              </button>
+              </button>}
             </div>
             <span className="tubu-addon-tile-name">{item.name}</span>
             <PriceTag value={item.price} compareAt={item.compareAt} size="sm" tone={deal ? 'deal' : 'default'} />

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
+import { ConsultButton } from '@/components/ordering-pause';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { rememberGuestSelection } from '@/lib/checkout-selection';
 import { guestCartOn } from '@/lib/guest-cart/flag';
@@ -29,7 +30,7 @@ function productSlugOf(returnTo: string | null): string | null {
  * Lối đi tiếp cho khách đang mua dở mà bị đưa tới trang đăng nhập. Chỉ hiện khi cả giỏ khách lẫn đặt hàng không đăng nhập đang bật và thật sự có món để mua:
  * tới từ giỏ hay thanh toán thì giỏ khách còn món, tới từ trang món thì món vừa bấm mua còn nhớ. Khách tự mở trang đăng nhập không thấy gì.
  */
-export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; config: Pick<PublicConfig, 'webGuestCheckoutEnabled' | 'webGuestCartEnabled'> | undefined }) {
+export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; config: Pick<PublicConfig, 'webGuestCheckoutEnabled' | 'webGuestCartEnabled' | 'orderingPaused'> | undefined }) {
   const router = useRouter();
   const phase = useAuthPhase();
   const lines = useGuestCartLines();
@@ -43,6 +44,13 @@ export function GuestBuyButton({ returnTo, config }: { returnTo: string | null; 
 
   if (!isGuest || !guestCheckoutOn(config) || !guestCartOn(config)) return null;
   if (!(fromCart ? lines.length > 0 : hasPending)) return null;
+  if (config?.orderingPaused) {
+    return (
+      <div className="mt-5 w-full">
+        <ConsultButton fullWidth />
+      </div>
+    );
+  }
 
   const onBuy = () => {
     setError(null);

@@ -44,6 +44,8 @@ import { itemReorderTarget, type ReorderTarget } from './reorder-types';
 import { PurchasedRailSkeleton } from './purchased-rail-skeleton';
 import { useBuyAgainRestock } from './use-buy-again-restock';
 import { useQuickReorder } from './use-quick-reorder';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 
 /** Tab Đơn hàng: từ chừng này món trở lên mới dùng kệ cuộn ngang; ít hơn thì thẻ ngang thấp để không để trống nửa màn hình. */
 export const COMPACT_MAX_ITEMS = 2;
@@ -407,6 +409,7 @@ function CompactRebuyCard({
   onSubscribe: () => void;
   onOpen: () => void;
 }) {
+  const paused = useOrderingPaused();
   const available = item.inStock !== false && item.stock > 0;
   // Chỉ mời "Định kỳ" khi API xác nhận hàng không chỉ bán lẻ; API cũ chưa trả `retailOnly` thì không mời (máy chủ có thể từ chối).
   const subscribable = SUBSCRIPTIONS_IN_MINIAPP && item.retailOnly === false;
@@ -435,7 +438,11 @@ function CompactRebuyCard({
           </span>
         </span>
       </button>
-      {available ? (
+      {paused && available ? (
+        <div style={{ marginTop: 'var(--space-inline-sm)' }}>
+          <ConsultButton variant="secondary" fullWidth />
+        </div>
+      ) : available ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <Button variant="secondary" onPress={onRebuy} style={ACTION_STYLE}>
             {homeCopy.reorder.buy}

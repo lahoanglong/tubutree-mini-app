@@ -17,6 +17,7 @@ import { cancelFlashReminder, fetchUpcomingFlashSales, setFlashReminder, type Up
 import { useAuthStore } from '../store/auth';
 import { useLoginWithNotice } from '../components/ui/auth-gate';
 import { useCategories } from '../hooks/use-categories';
+import { usePublicConfig } from '../hooks/use-public-config';
 import { useNotify } from '../hooks/use-notify';
 import { rememberCheckoutSelection } from '../utils/checkout-selection';
 import { setCheckoutEntry } from '../services/analytics';
@@ -88,6 +89,8 @@ export default function FlashSalePage() {
   const panelId = useId();
   const authStatus = useAuthStore((s) => s.status);
   const authed = authStatus === 'authenticated';
+  // Trang mở thẳng từ link: tự đọc cấu hình để hàng khung giờ biết ngay khi đang tạm ngưng đặt hàng.
+  usePublicConfig();
   const { categories } = useCategories();
 
   const slotsQ = useQuery({ ...flashSlotsQuery(coreHttp), staleTime: 15_000, refetchInterval: SLOTS_REFETCH_MS });

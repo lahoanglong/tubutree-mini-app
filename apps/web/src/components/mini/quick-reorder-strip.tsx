@@ -6,6 +6,7 @@ import { quickReorderAddAllAria, type QuickReorderItem } from '@tubutree/app-cor
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { formatVnd } from '@/lib/format-vnd';
 import { Badge } from './badge';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { Button } from './button';
 import { PriceTag } from './price-tag';
 import { ProductThumb } from './product-thumb';
@@ -39,6 +40,7 @@ export interface QuickReorderStripProps {
  * "Đang chờ hàng"); không vào "Thêm lại tất cả" và không bị khoá theo lệnh giỏ đang bay.
  */
 export function QuickReorderStrip({ items, busyKey = null, busyAll = false, onAdd, onAddAll, onOpen, onNotify, notifyBusyKey = null }: QuickReorderStripProps) {
+  const paused = useOrderingPaused();
   if (items.length === 0) return null;
   const title = fillCopy('quickReorder.title');
   // Một lệnh bay mỗi lúc: nút khác khoá hẳn thay vì xếp hàng, vì lệnh sau có thể thành "đã có trong giỏ" ngoài ý khách.
@@ -51,7 +53,7 @@ export function QuickReorderStrip({ items, busyKey = null, busyAll = false, onAd
       <div className="tubu-quick-head">
         <SectionHeader
           title={title}
-          action={{
+          action={paused ? undefined : {
             label: fillCopy('quickReorder.addAll'),
             spoken: addAllSpoken,
             disabled: locked,
@@ -109,6 +111,8 @@ export function QuickReorderStrip({ items, busyKey = null, busyAll = false, onAd
                     >
                       {notifyLabel(item)}
                     </Button>
+                  ) : paused ? (
+                    <ConsultButton fullWidth className="tubu-quick-add !min-w-0" />
                   ) : (
                     <Button
                       variant="secondary"

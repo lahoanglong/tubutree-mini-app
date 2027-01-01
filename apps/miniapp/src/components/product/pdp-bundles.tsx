@@ -19,6 +19,8 @@ import { serverNow } from '../../utils/server-clock';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { ComboCard } from '../ui/combo-card';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Checkbox } from '../ui/form';
 import { PriceTag } from '../ui/price-tag';
 import { ProductThumb } from '../ui/product-thumb';
@@ -109,6 +111,7 @@ function HeldBody({ held, children }: { held: boolean; children: ReactNode }) {
  * nguyên chỗ, mờ đi, không bấm được, tiêu đề ghi "Đã kết thúc" hay "Tạm hết hàng", như web.
  */
 export function PdpBundles({ slug, productName }: { slug: string; productName?: string }) {
+  const paused = useOrderingPaused();
   const { add, busyId } = useBundleAdd();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [justAdded, setJustAdded] = useState(false);
@@ -224,19 +227,23 @@ export function PdpBundles({ slug, productName }: { slug: string; productName?: 
                 {summary.count > 0 ? fillCopy('combo.save', { save: vnd(summary.save) }) : null}
               </div>
               <div>
-                <Button
-                  data-testid="addon-add"
-                  fullWidth
-                  variant={justAdded ? 'secondary' : 'primary'}
-                  loading={busyId === 'addons'}
-                  disabled={addonsHeld !== null || (summary.count === 0 && !justAdded)}
-                  onPress={() => {
-                    if (addonsHeld !== null || summary.count === 0) return;
-                    addAddons(addonLines(rows, picked));
-                  }}
-                >
-                  {justAdded ? fillCopy('addon.added') : summary.count > 0 ? fillCopy('addon.add', { n: summary.count }) : fillCopy('addon.pickHint')}
-                </Button>
+                {paused ? (
+                  <ConsultButton fullWidth />
+                ) : (
+                  <Button
+                    data-testid="addon-add"
+                    fullWidth
+                    variant={justAdded ? 'secondary' : 'primary'}
+                    loading={busyId === 'addons'}
+                    disabled={addonsHeld !== null || (summary.count === 0 && !justAdded)}
+                    onPress={() => {
+                      if (addonsHeld !== null || summary.count === 0) return;
+                      addAddons(addonLines(rows, picked));
+                    }}
+                  >
+                    {justAdded ? fillCopy('addon.added') : summary.count > 0 ? fillCopy('addon.add', { n: summary.count }) : fillCopy('addon.pickHint')}
+                  </Button>
+                )}
               </div>
             </HeldBody>
           </section>

@@ -1,6 +1,7 @@
 import { createContext, type MouseEvent } from 'react';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
+import { useOrderingPaused } from '../consult/ordering-paused';
 
 /**
  * Nơi cắm nút ＋ thêm nhanh trên thẻ sản phẩm: thẻ không có phân loại nên việc tải chi tiết, hỏi bảng chọn và ghi giỏ do nơi cung cấp context lo (Trang chủ:
@@ -24,6 +25,7 @@ export interface QuickAddButtonProps {
  * Một nút + một svg: mỗi thẻ trên Trang chủ chỉ thêm ba nút vào DOM.
  */
 export function QuickAddButton({ name, busy, onPress }: QuickAddButtonProps) {
+  if (useOrderingPaused()) return null;
   return (
     <button
       type="button"

@@ -5,6 +5,8 @@ import { orderActionLabel, type OrderActionKind, type OrderActionPlan } from '@t
 import { StickyActionBar } from '../ui/sticky-action-bar';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Icon } from '../ui/icon';
 import { IconButton } from '../ui/icon-button';
 import { ListRow } from '../ui/list-row';
@@ -32,6 +34,7 @@ export interface OrderActionBarProps {
 
 /** Thanh nút dính đáy của đơn: đúng một nút chính theo trạng thái, các việc còn lại vào "Thêm thao tác". */
 export function OrderActionBar({ plan, returnMore, note, busy, onAction }: OrderActionBarProps) {
+  const paused = useOrderingPaused();
   const [menu, setMenu] = useState(false);
   const { primary, more } = plan;
   if (!primary) return null;
@@ -51,7 +54,7 @@ export function OrderActionBar({ plan, returnMore, note, busy, onAction }: Order
             <IconButton icon={MoreHorizontal} label={fillCopy('order.action.more')} onPress={() => setMenu(true)} />
           ) : undefined
         }
-        primary={
+        primary={paused && primary === 'reorder' ? <ConsultButton fullWidth /> :
           <Button
             fullWidth
             disabled={busy}
@@ -65,7 +68,7 @@ export function OrderActionBar({ plan, returnMore, note, busy, onAction }: Order
       />
       <BottomSheet open={menu} onClose={() => setMenu(false)} title={fillCopy('order.action.moreTitle')}>
         <div role="group" aria-label={fillCopy('order.action.moreTitle')}>
-          {more.map((k) => (
+          {more.filter((k) => !(paused && k === 'reorder')).map((k) => (
             <ListRow
               key={k}
               icon={<Icon icon={ACTION_ICON[k]} tone={k === 'cancel' ? 'danger' : 'muted'} />}

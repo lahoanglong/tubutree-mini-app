@@ -41,6 +41,7 @@ import { useDebounced } from '@/lib/use-debounced';
 import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { ui } from '@/lib/guest-ui';
 import { skin } from '@/components/pro-shared/mini-skin';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { Chip } from '@/components/mini/chip';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
@@ -363,6 +364,7 @@ export function PriceTab({
   const overLimit = debt + grandTotal > creditLimit;
   const placing = place.isPending;
   const transferPaused = usePublicConfig().bankTransferPaused === true;
+  const paused = useOrderingPaused();
   const templates = templatesQ.data ?? [];
   const margin = useMemo(() => basketMargin(cart, priceQ.data ?? []), [cart, priceQ.data]);
   // Một dòng thông tin: lãi bán lẻ của giỏ và giỏ đưa doanh số tháng tới đâu so với mốc bậc kế (tiền hàng, không gồm phí giao).
@@ -418,6 +420,7 @@ export function PriceTab({
           </button>
         )}
       </div>
+      {paused ? <ConsultButton fullWidth className="mt-1" /> : (
       <div className="mt-1 flex gap-2">
         {/* Đang đặt giữ aria-busy/aria-disabled chứ không `disabled`: nút đang giữ focus mà bị vô hiệu thì Chromium thả focus về body. */}
         {!transferPaused && (
@@ -443,6 +446,7 @@ export function PriceTab({
           {placing ? 'Đang đặt…' : 'Ghi công nợ'}
         </button>
       </div>
+      )}
     </>
   );
 
@@ -504,7 +508,7 @@ export function PriceTab({
       {/* Một hàng nút đặt nhanh cuộn ngang: đặt lại đơn tháng trước (mở sheet kiểm hạn mức), rồi mẫu đơn lưu sẵn (chạm tên để nạp, X để xoá). */}
       {(lastMonth || templates.length > 0) && (
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-          {lastMonth && (
+          {lastMonth && !paused && (
             <div className={PILL}>
               <button type="button" aria-haspopup="dialog" className={`${PILL_BUTTON} px-3`} onClick={() => setLastMonthOpen(true)}>
                 <RotateCcw className="h-4 w-4 flex-none" aria-hidden="true" />

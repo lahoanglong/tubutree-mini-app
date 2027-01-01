@@ -6,11 +6,13 @@ import { MEAL_KIT_PEOPLE, type MealKit, type MealKitPeople } from '@tubutree/sha
 import { fetchMealKits, mealKitQueryKey } from '@tubutree/app-core/api/meal-kit';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { Button, Chip } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
 import { useBundleAdd } from '@/lib/use-bundle-add';
 
 function KitCard({ kit, busy, onAdd, status }: { kit: MealKit; busy: boolean; onAdd: () => void; status: { ok: boolean; text: string } | null }) {
+  const paused = useOrderingPaused();
   return (
     <li data-meal-kit={kit.id} className="min-w-0 rounded-md border border-[var(--fm-leaf-soft)] bg-white p-3">
       <h3 className="text-base font-bold text-[var(--fm-leaf)]">{kit.title}</h3>
@@ -27,9 +29,11 @@ function KitCard({ kit, busy, onAdd, status }: { kit: MealKit; busy: boolean; on
         <span data-meal-kit-total="">{formatVnd(kit.total)}</span>
         <span className="text-xs font-semibold text-[var(--fm-leaf)]">{kit.freeship ? fillWebCopy('mealKit.freeship') : fillWebCopy('mealKit.gap', { amount: formatVnd(kit.gap) })}</span>
       </p>
+      {paused ? <ConsultButton fullWidth className="mt-2" /> : (
       <Button fullWidth loading={busy} className="mt-2" aria-label={fillWebCopy('mealKit.addSpoken', { title: kit.title })} onPress={onAdd}>
         {fillWebCopy('mealKit.add')}
       </Button>
+      )}
       <div role="status" className={status ? 'pt-2 text-sm' : 'sr-only'}>{status?.text}</div>
     </li>
   );

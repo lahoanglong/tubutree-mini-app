@@ -15,6 +15,7 @@ import {
 import { matcherCopy } from '@tubutree/app-core/game-mini/matcher-copy';
 import { gameWebCopy } from '@tubutree/app-core/game-mini/web-copy';
 import { Button, Heading, Money, ProductTile, Text } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { cartStorefrontSlug } from '@/lib/cart-key';
@@ -51,6 +52,7 @@ export function MatcherResultView({ result, pending, onAgain }: { result: Matche
   const qc = useQueryClient();
   const router = useRouter();
   const phase = useAuthPhase();
+  const paused = useOrderingPaused();
   const busy = useRef(false);
   const addRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -153,14 +155,18 @@ export function MatcherResultView({ result, pending, onAgain }: { result: Matche
         </div>
       )}
       <div ref={addRef}>
-        <Button
-          fullWidth
-          size="lg"
-          loading={add.kind === 'busy' || phase === 'loading'}
-          onPress={added ? () => router.push(CART_PATH) : () => void addAll()}
-        >
-          {matcherCopy(added ? 'result.viewCart' : 'result.addAll')}
-        </Button>
+        {paused ? (
+          <ConsultButton fullWidth size="lg" />
+        ) : (
+          <Button
+            fullWidth
+            size="lg"
+            loading={add.kind === 'busy' || phase === 'loading'}
+            onPress={added ? () => router.push(CART_PATH) : () => void addAll()}
+          >
+            {matcherCopy(added ? 'result.viewCart' : 'result.addAll')}
+          </Button>
+        )}
       </div>
       <div role="status" aria-live="polite" data-testid="matcher-add-status">
         {added && (

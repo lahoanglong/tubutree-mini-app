@@ -10,6 +10,8 @@ import { kitchenCopy } from '@tubutree/app-core/game-mini/kitchen-copy';
 import { miniBasketSet, miniCatalogView, miniMatchProductSlugs, miniProductsKey, miniProductView, miniQuizProduct } from '@tubutree/app-core/game-mini/review';
 import type { RoundState } from '@tubutree/app-core/game-mini/round-machine';
 import { Button } from '../../ui/button';
+import { ConsultButton } from '../../consult/consult-button';
+import { useOrderingPaused } from '../../consult/ordering-paused';
 import { ProductTile } from '../../ui/product-tile';
 import { Text } from '../../ui/text';
 import { useAuthPhase } from '../../../hooks/use-auth-phase';
@@ -83,6 +85,7 @@ export default function ResultProducts({ game, state }: { game: PlayableMiniGame
  * thành "Xem giỏ hàng" để không cộng bộ lần hai.
  */
 export function MiniBasketCart({ products, game }: { products: MiniProductCard[]; game: MiniCartGame }) {
+  const paused = useOrderingPaused();
   const navigate = useSmartNavigate();
   const phase = useAuthPhase();
   const addToCart = useAddToCart();
@@ -119,9 +122,13 @@ export function MiniBasketCart({ products, game }: { products: MiniProductCard[]
       {products.map((p) => (
         <ProductTile key={p.slug} view={miniProductView(p)} variant="line" href={miniProductPath.miniapp(p.slug, game)} />
       ))}
-      <Button fullWidth size="lg" variant="secondary" loading={pending || phase === 'loading'} disabled={soldOut} onPress={added ? () => navigate(CART_PATH) : add}>
-        {added ? gameCopy('basket.viewCart') : kitchen ? kitchenCopy('add') : gameCopy('basket.add')}
-      </Button>
+      {paused ? (
+        <ConsultButton fullWidth size="lg" variant="secondary" />
+      ) : (
+        <Button fullWidth size="lg" variant="secondary" loading={pending || phase === 'loading'} disabled={soldOut} onPress={added ? () => navigate(CART_PATH) : add}>
+          {added ? gameCopy('basket.viewCart') : kitchen ? kitchenCopy('add') : gameCopy('basket.add')}
+        </Button>
+      )}
       {/* Lỗi là phần tử mới (key đổi) để trình đọc màn hình ngắt và đọc ngay; thành công và vùng trống giữ status lịch sự. */}
       <div key={error ? 'error' : 'info'} role={error ? 'alert' : 'status'} aria-live={error ? undefined : 'polite'} data-testid={`${testid}-status`}>
         {lines.map((l) => (

@@ -92,6 +92,7 @@ function useSubscribeCandidate(order: OrderDTO): SubscribeCandidate | null {
 // Gợi ý phụ sau khi đặt: MỘT dòng chạm mở sheet (cùng kiểu dòng mời bạn bên dưới), không thêm nút cỡ lớn tranh vai "Theo dõi đơn".
 function SubscribeRow({ candidate, onOpen }: { candidate: SubscribeCandidate; onOpen: () => void }) {
   const cfg = usePublicConfig();
+  if (cfg.orderingPaused) return null;
   return (
     <button
       type="button"

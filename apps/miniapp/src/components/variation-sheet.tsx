@@ -13,6 +13,8 @@ import { variationLabel } from '../utils/variation-label';
 import { Badge } from './ui/badge';
 import { BottomSheet } from './ui/bottom-sheet';
 import { Button } from './ui/button';
+import { ConsultButton } from './consult/consult-button';
+import { useOrderingPaused } from './consult/ordering-paused';
 import { PriceTag } from './ui/price-tag';
 import { ProductThumb } from './ui/product-thumb';
 import { QuantitySelector } from './ui/quantity-selector';
@@ -81,6 +83,7 @@ export function VariationSheet({
   refillChip?: { label: string; price: number; onPick: (variationId: string | null) => void } | null;
   onConfirm: (variation: VariationOption, qty: number) => void | Promise<void>;
 }) {
+  const paused = useOrderingPaused();
   const [id, setId] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   // `cartMayArrive` chốt một lần lúc mở bảng: trạng thái phiên đổi khi bảng còn mở (đăng nhập bấm từ chính bảng này đưa 'idle' sang 'loading', huỷ thì về lại) mà chạy theo thì dải ghi chú
@@ -118,7 +121,7 @@ export function VariationSheet({
       open={open}
       onClose={onClose}
       title="Chọn phân loại"
-      footer={
+      footer={paused ? <ConsultButton size="lg" fullWidth /> :
         <Button
           variant="primary"
           size="lg"
