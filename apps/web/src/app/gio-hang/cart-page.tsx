@@ -1213,7 +1213,7 @@ export default function CartPage() {
                   aria-busy={busyIds.has(it.id) || undefined}
                   aria-disabled={busyIds.has(it.id) || undefined}
                   aria-label={`Xoá ${it.productName} khỏi giỏ hàng`}
-                  className="inline-flex min-h-11 shrink-0 items-center rounded-control px-3 font-semibold underline aria-disabled:opacity-50"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-current px-3 font-semibold aria-disabled:opacity-50"
                 >
                   Xoá
                 </button>

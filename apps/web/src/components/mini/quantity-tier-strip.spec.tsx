@@ -42,8 +42,8 @@ describe('QuantityTierStrip (web)', () => {
   });
 
   it('PDP: nút dùng một nhãn ngắn ở mọi khổ để ba bậc nằm một hàng; đang giảm thì báo cho CSS để câu tiết kiệm thế chỗ tiêu đề', () => {
-    expect(css).toMatch(/\.tubu-pdp-perks \.tubu-qty-tier-pills \{ gap: 6px; \}/);
-    expect(css).toMatch(/\.tubu-pdp-perks \.tubu-qty-tier-pill \{ padding-left: 8px; padding-right: 8px; \}/);
+    expect(css).toMatch(/\.tubu-pdp-perks \.tubu-qty-tier-pills \{ gap: 4px; \}/);
+    expect(css).toMatch(/\.tubu-pdp-perks \.tubu-qty-tier-pill \{ padding-left: 4px; padding-right: 4px; \}/);
     const at = (qty: number) => {
       const r = render(<QuantityTierStrip tiers={TIERS} currentQty={qty} unitPrice={100_000} />);
       mounted.push(r);

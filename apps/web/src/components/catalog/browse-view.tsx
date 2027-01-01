@@ -150,7 +150,7 @@ function SubscriptionStrip() {
       </span>
       <Link
         href="/tai-khoan/don-hang?tab=subscriptions"
-        className="tubu-hit-44 inline-flex shrink-0 items-center text-xs font-semibold text-[color:var(--color-text-brand)] underline"
+        className="tubu-hit-44 inline-flex shrink-0 items-center text-xs font-semibold text-[color:var(--color-text-brand)]"
       >
         {fillCopy('subs.myScheduleLink')}
       </Link>

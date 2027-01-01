@@ -21,7 +21,7 @@ describe('FreeshipAddonRail (web)', () => {
     expect(cards(container)[0]!.textContent).toContain('50.000đ');
     expect(adds(container)[0]!.textContent).toBe('');
     expect(adds(container)[1]!.getAttribute('aria-label')).toBe('Thêm Món b, 289.000đ vào giỏ');
-    expect(container.textContent).toContain('Gợi ý mua thêm cho đủ Miễn phí giao hàng');
+    expect(container.textContent).toContain('Gợi ý thêm cho đủ Miễn phí giao hàng');
   });
 
   it('một chạm "+" gọi onAdd với đúng món (có variationId)', () => {
@@ -65,7 +65,7 @@ describe('FreeshipAddonRail (web)', () => {
     const idle = mount(<FreeshipAddonRail items={[item('a'), item('b')]} onAdd={vi.fn()} />);
     const root = idle.container.querySelector('[data-testid="freeship-addons"]')!;
     expect(root.tagName).toBe('SECTION');
-    expect(root.getAttribute('aria-label')).toBe('Gợi ý mua thêm cho đủ Miễn phí giao hàng');
+    expect(root.getAttribute('aria-label')).toBe('Gợi ý thêm cho đủ Miễn phí giao hàng');
     expect(root.hasAttribute('aria-busy')).toBe(false);
     idle.unmount();
     const busy = mount(<FreeshipAddonRail items={[item('a'), item('b')]} busySlug="a" onAdd={vi.fn()} />);

@@ -22,7 +22,7 @@ export interface FreeshipAddonItem {
 
 export interface FreeshipAddonRailProps {
   items: readonly FreeshipAddonItem[];
-  /** Tiêu đề dải; không truyền thì "Gợi ý mua thêm cho đủ Miễn phí giao hàng". Giỏ truyền `aovUpsellGoal().headline` (mốc quà có số còn thiếu, số đều `tabular-nums`). */
+  /** Tiêu đề dải; không truyền thì "Gợi ý thêm cho đủ Miễn phí giao hàng". Giỏ truyền `aovUpsellGoal().headline` (mốc quà có số còn thiếu, số đều `tabular-nums`). */
   title?: string;
   /** Mốc dải đang nhắm (`AovStage`): ghi ra `data-stage` để kiểm và đo, không đổi cách vẽ. */
   stage?: AovStage;

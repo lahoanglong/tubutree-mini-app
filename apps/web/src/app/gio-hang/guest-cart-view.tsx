@@ -486,7 +486,7 @@ function GuestLine({
       )}
       {row.state === 'error' && retry?.refetch && (
         <div className="relative z-[1] self-start">
-          <button type="button" onClick={retry.refetch} className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-action-secondary-fg)] underline">
+          <button type="button" onClick={retry.refetch} className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-action-secondary-fg)]">
             {fillWebCopy('guestCart.retry')}
           </button>
         </div>

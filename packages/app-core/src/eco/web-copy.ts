@@ -59,5 +59,5 @@ export function ecoCountCell(raw: unknown): string | null {
   return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? fillEcoWebCopy('rowCount', { n: raw }) : null;
 }
 
-/** Bảng so sánh có hàng "Điểm cộng xanh" khi máy chủ gửi số đếm cho ít nhất một món (cả hai cờ bật). */
-export const hasEcoCounts = (items: readonly unknown[]): boolean => items.some((it) => typeof (it as { ecoFactCount?: unknown } | null)?.ecoFactCount === 'number');
+/** Bảng so sánh có hàng "Điểm cộng xanh" khi ít nhất một món có số để ghi: cả hàng toàn "—" không nói được gì. */
+export const hasEcoCounts = (items: readonly unknown[]): boolean => items.some((it) => ecoCountCell((it as { ecoFactCount?: unknown } | null)?.ecoFactCount) !== null);

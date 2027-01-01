@@ -991,7 +991,7 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     expect(state.upsellCalls).toEqual([{ gap: 51000, exclude: 'serum' }]);
     expect(state.bestGets).toBe(0);
     expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
-      'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+      'Gợi ý thêm cho đủ Miễn phí giao hàng',
     );
     // "hot" (90.000) đứng trước "close" (55.000) vì máy chủ xếp bán chạy trước; 96.001 vượt cửa sổ; "serum" đã trong giỏ.
     expect(slugs(c)).toEqual(['hot', 'close', 'cheap']);
@@ -1002,7 +1002,7 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     const c = await mount();
     expect(state.upsellCalls).toEqual([]);
     expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
-      'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+      'Gợi ý thêm cho đủ Miễn phí giao hàng',
     );
     expect(slugs(c)).toEqual(['c', 'a', 'b']);
   });
@@ -1013,7 +1013,7 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     const c = await mount();
     expect(state.upsellCalls).toHaveLength(1);
     expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
-      'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+      'Gợi ý thêm cho đủ Miễn phí giao hàng',
     );
     expect(slugs(c)).toEqual(['c', 'a', 'b']);
     expect(q(c, 'freeship-progress')!.textContent).toContain('Mua thêm 51.000đ');

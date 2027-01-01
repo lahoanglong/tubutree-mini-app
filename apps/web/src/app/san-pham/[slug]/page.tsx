@@ -36,7 +36,6 @@ import { WishlistHeart } from '@/components/catalog/wishlist-heart';
 import { brandAccent } from '@/components/mini/brand-accent';
 import { createServerHttp } from '@/lib/core-http-server';
 import { seoClaimOptions } from '@/lib/seo-claim';
-import { refillEntryLink } from '@/lib/refill-entry';
 import { defaultVariationFor, runningFlash } from '@/lib/flash-price';
 import { FlashSalesSeed } from '@/lib/use-flash-sales';
 import { isRetailOnly } from '@/lib/pdp-logic';
@@ -60,7 +59,7 @@ import { PdpRails } from './pdp-rails';
 import { PdpRebuyRow } from './pdp-rebuy';
 import { PdpLayout } from '@/components/layouts/pdp-layout';
 import { PdpLinkHub } from './pdp-link-hub';
-import { PdpDescription, PdpIngredients, PdpPromises, PdpRating, PdpRefillLandingLink } from './pdp-sections';
+import { PdpDescription, PdpIngredients, PdpPromises, PdpRating } from './pdp-sections';
 import { PdpStory } from './pdp-story';
 import { PdpQuickSpecs } from './pdp-quick-specs';
 import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
@@ -230,7 +229,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         subscribeProgram={unavailableText ? null : (product.subscribeProgram ?? null)}
         programShipping={product.fulfiller?.kind === 'MERCHANT' ? product.fulfiller : null}
         refillAsChip={refillAsChip}
-        refillExtra={shownRefill ? <PdpRefillLandingLink entry={refillEntryLink()} /> : null}
       />
     </div>
   );
@@ -293,10 +291,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   <Link
                     href={brandHref}
                     aria-label={`Xem sản phẩm thương hiệu ${product.brand}`}
-                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[color:var(--color-text-link)] underline max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[color:var(--color-text-link)] max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
                   >
                     {brandName}
-                    <ChevronRight className="hidden h-4 w-4 text-[var(--color-text-tertiary)] max-md:block" aria-hidden="true" />
+                    <ChevronRight className="h-4 w-4 text-[var(--color-text-tertiary)]" aria-hidden="true" />
                   </Link>
                 ) : (
                   <span data-testid="pdp-brand-name" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)] md:text-sm">

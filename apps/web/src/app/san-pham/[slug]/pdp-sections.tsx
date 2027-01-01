@@ -12,7 +12,6 @@ import { parseRichText, type RichBlock, type RichInline } from '@tubutree/app-co
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { withoutShownUsage } from '@tubutree/app-core/commerce/pdp-origin';
 import { ProductTrustStrip } from '@/components/mini/product-trust-strip';
-import { RefillLandingLink, type RefillEntryLink } from '@/components/refill/refill-landing-link';
 import type { ProductDetail } from '@/lib/api';
 import { ui } from '@/lib/guest-ui';
 import { phoneBrandText } from '@/lib/phone-ui';
@@ -21,14 +20,6 @@ import { SHIPPING_POLICY_PATH, useTrustView } from './pdp-extras';
 import { pdpBand, pdpSectionTitle } from './pdp-ui';
 
 export { pdpBand, pdpSectionTitle };
-
-/**
- * Ngay dưới dải chọn cách mua của chai đã ghép gói Refill: lối sang trang mọi gói Refill (link nội bộ cho SEO). Chỉ hiện từ md (xem `RefillLandingLink`):
- * thẻ Refill ở điện thoại giữ đúng một khối như Mini App.
- */
-export function PdpRefillLandingLink({ entry }: { entry: RefillEntryLink }) {
-  return <RefillLandingLink entry={entry} testId="pdp-refill-landing" className="mt-1" />;
-}
 
 /** Sao và điểm trung bình ở đầu trang, chỉ khi đã có đánh giá. */
 export function PdpRating({ average, count }: { average: number | undefined; count: number | undefined }) {
@@ -54,7 +45,7 @@ export function PdpRating({ average, count }: { average: number | undefined; cou
 export function PdpIngredients({ ingredients }: { ingredients: ProductDetail['ingredients'] }) {
   if (!ingredients || ingredients.length === 0) return null;
   return (
-    <PdpDetailRow block="ingredients" title={fillCopy('pdp.ingredients')} hint={fillCopy('pdp.ingredientsCount', { n: ingredients.length })}>
+    <PdpDetailRow block="ingredients" title={fillCopy('pdp.ingredients')} hint={ingredients.length > 1 ? fillCopy('pdp.ingredientsCount', { n: ingredients.length }) : null}>
       <ul className="flex flex-col gap-2.5">
         {ingredients.map((ing, i) => (
           <li key={i} data-testid="pdp-ingredient" className="flex gap-2.5">

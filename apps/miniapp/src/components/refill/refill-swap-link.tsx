@@ -34,7 +34,7 @@ export function RefillSwapLink({ view, disabled, onPress }: RefillSwapLinkProps)
       onClick={() => onPress(view)}
       style={disabled ? { ...LINK, opacity: 0.5 } : LINK}
     >
-      <Text variant="caption" tone="brand" style={{ fontWeight: 600, textDecoration: 'underline' }}>
+      <Text variant="caption" tone="brand" style={{ fontWeight: 600 }}>
         {view.label}
       </Text>
       {view.saving && (

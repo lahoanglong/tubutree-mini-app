@@ -139,10 +139,11 @@ describe('thẻ so sánh và hàng bảng so sánh (web)', () => {
     expect(ecoCompareCard([fact({ kind: 'PLASTIC_AVOIDED', valueGrams: 300 })], null)).toBeNull();
     expect(ecoCompareCard([fact({ kind: 'PLASTIC_AVOIDED', baselineText: 'so với 20 chai' })], null)).toBeNull();
   });
-  it('ô đếm: số nguyên dương mới có chữ; hàng chỉ khi máy chủ gửi số đếm', () => {
+  it('ô đếm: số nguyên dương mới có chữ; hàng chỉ khi có ít nhất một ô có chữ', () => {
     expect(ecoCountCell(2)).toBe('2 điểm cộng');
     for (const v of [0, -1, 1.5, '2', undefined]) expect(ecoCountCell(v)).toBeNull();
-    expect(hasEcoCounts([{ ecoFactCount: 0 }, {}])).toBe(true);
+    expect(hasEcoCounts([{ ecoFactCount: 0 }, {}])).toBe(false);
+    expect(hasEcoCounts([{ ecoFactCount: 0 }, { ecoFactCount: 2 }])).toBe(true);
     expect(hasEcoCounts([{}, null])).toBe(false);
   });
 });
