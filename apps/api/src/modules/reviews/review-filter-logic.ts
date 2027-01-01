@@ -46,6 +46,10 @@ const SCENTS = ['bac ha', 'sa chanh', 'chanh', 'cam', 'que', 'buoi', 'oai huong'
 /** Chữ trong phân loại không nói khách mua món nào. "Lớn", "nhỏ" không nằm ở đây: chúng nói về cỡ. */
 const VARIANT_FILLER = new Set('chai can mui huong loai phan mau tui hop goi mac dinh dung tich moi'.split(' '));
 
+/** Cụm giới thiệu hay gặp trong tên tin, không phải tên hương. Chữ lạ ngoài tên món và các cụm này thì coi là mùi lạ. */
+const MARKETING_RE = / (?:chinh hang|huu co|organic|sinh hoc|thien nhien|an toan|lanh tinh|diu nhe|da tay|khong doc hai|khong hoa chat|cho be|em be|cho|gia dinh|tiet kiem)(?= )/g;
+const withoutMarketing = (text: string): string => ` ${fold(text).split(/[^a-z0-9]+/).join(' ')} `.replace(MARKETING_RE, '');
+
 const scentsOf = (text: string): string[] => {
   let t = ` ${fold(text).split(/[^a-z0-9]+/).join(' ')} `.replace(/ huong (?!thao )/g, ' ').replace(/ oai /g, ' oai huong ');
   return SCENTS.filter((s) => {
@@ -60,8 +64,8 @@ const scentsOf = (text: string): string[] => {
  * và không còn hai món ngang nhau. Phân loại nói dung tích hay hương thì theo nó, vì tên tin trên sàn hay liệt kê mọi lựa chọn.
  */
 export function matchListing(rawListingName: string, variant: string, catalog: readonly CatalogProduct[]): ProductMatch {
-  // "Cam kết" không phải hương cam.
-  const listingName = rawListingName.normalize('NFC').replace(/cam\s+(kết|ket)/giu, ' ');
+  // "Cam kết" không phải hương cam, còn "Cam kết hợp Sả Chanh" thì phải.
+  const listingName = rawListingName.normalize('NFC').replace(/cam\s+(?:kết|ket)(?!\s+(?:hợp|hop)(?!\p{L}))/giu, ' ');
   const variantVolumes = volumesOf(variant);
   const volumes = variantVolumes.length > 0 ? variantVolumes : volumesOf(listingName);
   if (volumes.length > 1) return { ok: false, reason: 'tin ghi nhiều dung tích, phân loại không nói khách mua cỡ nào' };
@@ -75,11 +79,15 @@ export function matchListing(rawListingName: string, variant: string, catalog: r
   const bought = [...wordsOf(variant)].filter((w) => !VARIANT_FILLER.has(w));
   const variantScents = scentsOf(variant);
   const scents = variantScents.length > 0 ? variantScents : scentsOf(listingName);
-  // Phân loại không nói món nào mà tên tin có "hương/mùi ...": mọi chữ từ đó trở đi phải nằm trong tên món, kể cả hương chưa có trong SCENTS.
-  const afterScent = bought.length === 0 && variantScents.length === 0 ? /(?<!\p{L})(?:hương|mùi)(?!\p{L})(.*)$/isu.exec(listingName)?.[1] : undefined;
+  // Phân loại không nói món nào mà tên tin có "hương/mùi ..." (cả viết không dấu): mọi chữ từ đó trở đi phải nằm trong tên món, kể cả hương chưa có trong SCENTS.
+  const titleDecides = bought.length === 0 && variantScents.length === 0;
+  const afterScent = titleDecides ? /(?<![a-z0-9])(?:huong|mui)(?![a-z0-9])(.*)$/s.exec(fold(listingName))?.[1] : undefined;
   const named = [...wordsOf(afterScent ?? '')].filter((w) => !VARIANT_FILLER.has(w));
+  const extra = titleDecides ? [...wordsOf(withoutMarketing(listingName))].filter((w) => !VARIANT_FILLER.has(w)) : [];
   const fit = sized.filter(
     (c) =>
+      // Món chung (tên không có hương) không nhận chữ lạ: mùi mới có thể không kèm chữ "hương".
+      (scentsOf(c.p.name).length > 0 || extra.every((w) => c.words.has(w))) &&
       named.every((w) => c.words.has(w)) &&
       bought.every((w) => c.words.has(w)) &&
       scents.every((x) => scentsOf(c.p.name).includes(x)) &&
@@ -118,7 +126,7 @@ export const sourceOf = <T extends string>(sources: readonly T[], shop: string, 
 
 /** Số dòng chữ và ảnh chưa chấm được (chưa gọi hoặc gọi lỗi). Còn thì không xuất. */
 export function unscreened(rows: readonly FilterableRow[], decisions: readonly DecisionRow[]): number {
-  const done = new Set(decisions.filter((d) => d.verdict !== 'LOI').map((d) => `${d.reviewKey} ${d.url}`));
+  const done = new Set(decisions.filter((d) => d.verdict !== 'LOI' && d.kind !== 'sao').map((d) => `${d.reviewKey} ${d.url}`));
   return rows.reduce((n, r) => {
     const key = reviewKeyOf(r);
     return n + (r.comment.trim() && !done.has(`${key} `) ? 1 : 0) + (r.images ?? []).filter((u) => !done.has(`${key} ${u}`)).length;
@@ -154,10 +162,11 @@ export function parseTextRelevanceReply(raw: string): { relevant: boolean; reaso
 /** Một dòng của bảng chủ xem trước khi ghi. `keep` chủ sửa được. */
 export interface DecisionRow {
   reviewKey: string;
-  kind: 'chu' | 'anh';
+  /** 'sao': đánh giá không có chữ, hiện để chủ soát món đã ghép. */
+  kind: 'chu' | 'anh' | 'sao';
   /** Đường dẫn ảnh khi `kind` là 'anh'. */
   url: string;
-  verdict: ClassifierVerdict | 'LIEN_QUAN' | 'KHONG' | 'LOI';
+  verdict: ClassifierVerdict | 'LIEN_QUAN' | 'KHONG' | 'KHONG_CHU' | 'LOI';
   reason: string;
   keep: boolean;
 }
@@ -180,15 +189,27 @@ export interface ImageNote {
 
 export const reviewKeyOf = (r: { source: string; externalReviewId: string }): string => `${r.source}:${r.externalReviewId}`;
 
-/** Bỏ đánh giá có chữ không liên quan; bỏ ảnh không giữ nhưng giữ chữ, kèm lý do để máy chủ ghi lại. Ảnh chưa có dòng quyết định thì cũng bỏ. */
+/** Mỗi đánh giá không có chữ một dòng trong bảng, giữ lựa chọn `keep` chủ đã sửa. */
+export function starOnlyDecisions(rows: readonly FilterableRow[], decisions: readonly DecisionRow[]): DecisionRow[] {
+  const kept = new Map(decisions.filter((d) => d.kind === 'sao').map((d) => [d.reviewKey, d.keep]));
+  return rows
+    .filter((r) => !r.comment.trim())
+    .map((r) => {
+      const reviewKey = reviewKeyOf(r);
+      const reason = r.images?.length ? 'không có chữ, có ảnh' : 'chỉ có sao, không có chữ';
+      return { reviewKey, kind: 'sao', url: '', verdict: 'KHONG_CHU', reason, keep: kept.get(reviewKey) ?? true };
+    });
+}
+
+/** Bỏ đánh giá có chữ không liên quan hoặc chủ đã bỏ; bỏ ảnh không giữ nhưng giữ chữ, kèm lý do để máy chủ ghi lại. Ảnh chưa có dòng quyết định thì cũng bỏ. */
 export function applyDecisions<T extends FilterableRow>(rows: readonly T[], decisions: readonly DecisionRow[]): { items: (T & { imageNotes?: ImageNote[] })[]; dropped: T[] } {
-  const text = new Map(decisions.filter((d) => d.kind === 'chu').map((d) => [d.reviewKey, d.keep]));
+  const text = new Map(decisions.filter((d) => d.kind !== 'anh').map((d) => [d.reviewKey, d.keep]));
   const image = new Map(decisions.filter((d) => d.kind === 'anh').map((d) => [`${d.reviewKey} ${d.url}`, d]));
   const items: (T & { imageNotes?: ImageNote[] })[] = [];
   const dropped: T[] = [];
   for (const r of rows) {
     const key = reviewKeyOf(r);
-    if (r.comment.trim() && text.get(key) === false) {
+    if (text.get(key) === false) {
       dropped.push(r);
       continue;
     }

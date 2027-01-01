@@ -21,6 +21,7 @@ import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, othe
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey, isBoughtMarketplaceOrder, normalizeMarketplaceOrderSn } from './external-review';
+import { unknownShops, type ShopRef } from './shop-names';
 import {
   REVIEW_UPLOAD_SIGNED_ENABLED_KEY,
   REVIEW_UPLOAD_SIGNED_REQUIRED_KEY,
@@ -186,6 +187,8 @@ export interface ImportExternalReviewsResult {
   productsRecomputed: number;
   /** Số dòng (tạo mới hoặc cập nhật) có mã đơn khớp đơn sàn đã giao, tức có nhãn "Đã mua". */
   verifiedBuyers: number;
+  /** Gian chưa từng nhập: có thì chưa ghi dòng nào. */
+  newShops?: ShopRef[];
 }
 
 export type CanReviewResult =
@@ -1072,7 +1075,7 @@ export class ReviewsService {
    * Cả lô ghi trong một transaction rồi tính lại ratingAvg/reviewCount một lượt cho mọi sản phẩm bị chạm (kể cả sản phẩm cũ của dòng
    * vừa đổi sản phẩm).
    */
-  async importExternal(items: readonly ImportExternalReviewItemDto[], now: Date = new Date(), minCommentLength = 0): Promise<ImportExternalReviewsResult> {
+  async importExternal(items: readonly ImportExternalReviewItemDto[], now: Date = new Date(), minCommentLength = 0, opts: { askNewShop?: boolean } = {}): Promise<ImportExternalReviewsResult> {
     const skipped: ImportExternalReviewsResult['skipped'] = [];
     const slugs = [...new Set(items.flatMap((it) => (it.productSlug ? [it.productSlug] : [])))];
     const skus = [...new Set(items.flatMap((it) => (it.sku ? [it.sku] : [])))];
@@ -1126,6 +1129,10 @@ export class ReviewsService {
       rows.push({ key, productId, item, reviewedAt: at && at.getTime() < now.getTime() ? at : at ? now : null });
     });
     if (rows.length === 0) return { created: 0, updated: 0, skipped, productsRecomputed: 0, verifiedBuyers: 0 };
+    if (opts.askNewShop) {
+      const newShops = await unknownShops(this.prisma, rows.map((r) => ({ source: r.item.source, shopName: r.item.sourceShopName })));
+      if (newShops.length > 0) return { created: 0, updated: 0, skipped, productsRecomputed: 0, verifiedBuyers: 0, newShops };
+    }
 
     // Mã đơn sàn khớp đơn đã giao (đúng sàn) mới có nhãn "Đã mua". Chỉ truy vấn khi có dòng gửi mã đơn.
     const sns = [...new Set(rows.flatMap((r) => (normalizeMarketplaceOrderSn(r.item.externalOrderSn) ? [normalizeMarketplaceOrderSn(r.item.externalOrderSn)] : [])))];

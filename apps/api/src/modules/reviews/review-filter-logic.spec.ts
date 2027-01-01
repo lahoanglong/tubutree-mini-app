@@ -1,4 +1,4 @@
-import { accuracy, applyDecisions, buildTextRelevanceMessages, defaultKeep, matchListing, parseSoldCount, parseTextRelevanceReply, parseVnDate, sourceOf, unscreened, volumesOf, type DecisionRow } from './review-filter-logic';
+import { accuracy, applyDecisions, buildTextRelevanceMessages, defaultKeep, matchListing, parseSoldCount, parseTextRelevanceReply, parseVnDate, sourceOf, starOnlyDecisions, unscreened, volumesOf, type DecisionRow } from './review-filter-logic';
 
 const CATALOG = [
   { slug: 'rua-chen-100', name: 'Nước rửa chén Fuwa3e 100ml' },
@@ -119,5 +119,49 @@ describe('lọc theo kết luận', () => {
 
   it('độ đúng: khoá chưa chấm tính sai', () => {
     expect(accuracy(new Map([['a', true], ['b', false]]), new Map([['a', true]]))).toEqual({ total: 2, right: 1, pct: 50 });
+  });
+});
+
+describe('matchListing: "cam kết hợp" vẫn là hương cam', () => {
+  const sa = { slug: 's', name: 'Nước lau sàn Sả chanh Fuwa3e 1L' };
+
+  it('"hương Cam kết hợp Sả Chanh" không vào món Sả Chanh', () => {
+    for (const title of ['Nước lau sàn Fuwa3e hương Cam kết hợp Sả Chanh', 'Nuoc lau san Fuwa3e huong Cam ket hop Sa Chanh']) expect(matchListing(title, '1L', [sa])).toMatchObject({ ok: false });
+  });
+
+  it('"cam kết chính hãng" vẫn bỏ qua', () => {
+    expect(matchListing('Nước lau sàn Sả chanh Fuwa3e, cam kết chính hãng', '1L', [sa])).toEqual({ ok: true, slug: 's' });
+  });
+});
+
+describe('matchListing: món chung không nhận mùi lạ', () => {
+  const generic = { slug: 'g', name: 'Nước rửa chén Fuwa3e 500ml' };
+
+  it('không dấu hoặc không có chữ "hương": để người xem', () => {
+    for (const title of ['Nuoc rua chen Fuwa3e huong hoa hong', 'Nuoc rua chen Fuwa3e mui gung', 'Nước rửa chén Fuwa3e Hoa Hồng', 'Nuoc rua chen Fuwa3e hoa nhai'])
+      expect(matchListing(title, '500ml', [generic])).toMatchObject({ ok: false });
+  });
+
+  it('chữ giới thiệu thường gặp vẫn ghép', () => {
+    expect(matchListing('Nước rửa chén hữu cơ Fuwa3e an toàn cho da tay, chính hãng', '500ml', [generic])).toEqual({ ok: true, slug: 'g' });
+    expect(matchListing('Nuoc rua chen Fuwa3e sinh hoc 500ml', '', [generic])).toEqual({ ok: true, slug: 'g' });
+  });
+});
+
+describe('đánh giá không có chữ hiện trong bảng', () => {
+  const star = { source: 'SHOPEE', externalReviewId: '9', comment: '' };
+  const text = { source: 'SHOPEE', externalReviewId: '8', comment: 'thơm' };
+
+  it('một dòng "sao" đánh dấu rõ, giữ lựa chọn chủ đã sửa; đánh giá có chữ không có dòng này', () => {
+    const [d, ...rest] = starOnlyDecisions([star, text], []);
+    expect(rest).toEqual([]);
+    expect(d).toEqual({ reviewKey: 'SHOPEE:9', kind: 'sao', url: '', verdict: 'KHONG_CHU', reason: 'chỉ có sao, không có chữ', keep: true });
+    expect(starOnlyDecisions([star], [{ ...d!, keep: false }])[0]!.keep).toBe(false);
+  });
+
+  it('chủ ghi "khong" thì không xuất; sau này có chữ vẫn phải chấm', () => {
+    const drop = { ...starOnlyDecisions([star], [])[0]!, keep: false };
+    expect(applyDecisions([star], [drop])).toMatchObject({ items: [], dropped: [star] });
+    expect(unscreened([{ ...star, comment: 'thơm' }], [drop])).toBe(1);
   });
 });

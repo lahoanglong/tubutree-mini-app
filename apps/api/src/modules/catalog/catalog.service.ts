@@ -33,6 +33,7 @@ import { Prisma, type Category } from '@prisma/client';
 import { CARD_PRODUCT_SELECT, CARD_VARIATION_SELECT, cardInStock, withCoverImages } from './card-select';
 import { returnedByVariation, type DeliveredItemRow } from './sold-returns';
 import { SOLD_EXTERNAL_AUDIT_ACTION, SOLD_EXTERNAL_MAX, jumpOf, type HeldSoldChange, type SoldJump, type SoldSourceRow } from './sold-external-guard';
+import { shopKey, unknownShops, type ShopRef } from '../reviews/shop-names';
 import { VARIATION_ORDER_BY, cardPriceWithFlash, cardPrices, pinnedCardPrices, sortVariationsByPrice, type FlashOffer } from './variation-order';
 import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere } from '../flash-sale/flash-active';
 import { flashHiddenReason, readFlashBoundsOrDefault } from '../flash-sale/flash-hidden';
@@ -2475,8 +2476,10 @@ export class CatalogService {
        * của phân loại có trong tệp, không cộng; phân loại vắng trong tệp (dán làm hai lượt, gõ sai SKU) giữ số đã lấy trước.
        */
       shop?: { source: string; shopName: string; takenAt: Date };
+      /** Gian chưa từng nhập thì trả `newShops` và không ghi gì. */
+      askNewShop?: boolean;
     },
-  ): Promise<{ updated: number; unchanged: number; held: HeldSoldChange[]; unknownSkus: string[]; staleSkus?: string[] }> {
+  ): Promise<{ updated: number; unchanged: number; held: HeldSoldChange[]; unknownSkus: string[]; staleSkus?: string[]; newShops?: ShopRef[] }> {
     const BATCH_SIZE = 50;
     const bad = rows.filter((r) => !r.sku || !Number.isFinite(r.count) || r.count < 0 || r.count > SOLD_EXTERNAL_MAX);
     if (bad.length > 0) {
@@ -2485,6 +2488,10 @@ export class CatalogService {
     }
     const valid = rows;
     if (valid.length === 0) return { updated: 0, unchanged: 0, held: [], unknownSkus: [] };
+    if (opts.shop && opts.askNewShop) {
+      const newShops = await unknownShops(this.prisma, [opts.shop]);
+      if (newShops.length > 0) return { updated: 0, unchanged: 0, held: [], unknownSkus: [], newShops };
+    }
 
     // Cùng một SKU hai dòng là nhập nhầm (dán đôi): cộng dồn sẽ nhân đôi số đã bán. Chỉ SKU khác nhau của cùng sản phẩm mới cộng dồn.
     const seen = new Set<string>();
@@ -2540,8 +2547,6 @@ export class CatalogService {
     const staleSkus: string[] = [];
     const shopWrites = new Map<string, { shopName: string; replaced: string[]; rows: { variationId: string; count: number }[] }>();
     const countBySku = new Map(valid.map((r) => [r.sku, Math.floor(r.count)]));
-    // Tên gian gõ tay: "Tubu Tree" và "tubutree" là một gian, không được cộng hai lần.
-    const shopKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '') || name;
     const { shop } = opts;
     if (!shop) {
       // Ghi đè tổng bằng tay sẽ bị lần nhập theo gian sau xoá mất, và ngược lại làm đếm lệch.

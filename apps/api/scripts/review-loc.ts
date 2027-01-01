@@ -30,6 +30,7 @@ import {
   parseVnDate,
   reviewKeyOf,
   sourceOf,
+  starOnlyDecisions,
   unscreened,
   type CatalogProduct,
   type DecisionRow,
@@ -204,7 +205,7 @@ function readDecisions(path: string): DecisionRow[] {
     .slice(1)
     .map(([reviewKey = '', kind = '', url = '', verdict = '', reason = '', keep = '']) => ({
       reviewKey,
-      kind: kind === 'anh' ? 'anh' : 'chu',
+      kind: kind === 'anh' || kind === 'sao' ? kind : 'chu',
       url,
       verdict: verdict as DecisionRow['verdict'],
       reason,
@@ -264,7 +265,7 @@ async function main() {
   const client = aiClient();
   // Lượt lỗi có thể đã bị tính tiền: chỉ gọi lại khi được bảo.
   const retry = process.argv.includes('--thu-lai');
-  const done = new Set(decisions.filter((d) => !(retry && d.verdict === 'LOI')).map((d) => `${d.reviewKey} ${d.url}`));
+  const done = new Set(decisions.filter((d) => d.kind !== 'sao' && !(retry && d.verdict === 'LOI')).map((d) => `${d.reviewKey} ${d.url}`));
   const cost = estimate(client.modelId(), data.rows, done);
   process.stdout.write(
     `${data.rows.length} đánh giá ghép được món, ${data.unsure.length} cần người xem, ${data.sold.size} gian có số đã bán.\n` +
@@ -282,7 +283,7 @@ async function main() {
     chunkForImport(items).forEach((batch, i) =>
       writeFileSync(join(out, `lo-${String(i + 1).padStart(3, '0')}.json`), JSON.stringify({ items: batch.map(({ productName: _, listing: _listing, ...rest }) => ({ ...rest, confirmProductMatch: true })) }, null, 1)),
     );
-    process.stdout.write(`Ghi ${items.length} đánh giá vào ${out}, bỏ ${dropped.length} đánh giá có chữ không liên quan.\n`);
+    process.stdout.write(`Ghi ${items.length} đánh giá vào ${out}, bỏ ${dropped.length} đánh giá (chữ không liên quan hoặc đã đổi "giu" thành "khong").\n`);
     return;
   }
 
@@ -304,6 +305,8 @@ async function main() {
     save();
   };
   for (const r of data.rows) context.set(reviewKeyOf(r), [r.productName, r.comment, ...r.listing]);
+  // Trước vòng gọi AI: hết trần giữa chừng thì các dòng này vẫn có trong bảng.
+  for (const d of starOnlyDecisions(data.rows, decisions)) byKey.set(`${d.reviewKey} `, d);
   for (const r of data.rows) {
     const key = reviewKeyOf(r);
     if (r.comment && !done.has(`${key} `)) {

@@ -1,7 +1,35 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { SoldExternalPanel, soldImportMessage } from './sold-external-panel';
-import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+
+describe('SoldExternalPanel: gian chưa từng nhập', () => {
+  const ASK = { updated: 0, held: [], newShops: [{ source: 'SHOPEE', shopName: 'Gian Moi' }] };
+  async function send(answer: boolean) {
+    const calls = server({ post: (b) => (!b.confirmNewShop ? ASK : b.confirmJump ? { updated: 1 } : HELD) });
+    const c = mount();
+    typeInto([...c.querySelectorAll('input')][1]!, 'Gian Moi');
+    typeInto(c.querySelector('textarea'), 'A1,90000');
+    click(byText(c, 'button', 'Nhập số đã bán'));
+    await flush();
+    answerConfirm(answer);
+    await flush();
+    return { c, calls };
+  }
+
+  it('không đồng ý thì không gửi lại', async () => {
+    const { c, calls } = await send(false);
+    expect(calls.filter((x) => x.body)).toHaveLength(1);
+    expect(c.textContent).toContain('Chưa ghi dòng nào');
+  });
+
+  it('đồng ý một lần, xác nhận số nhảy vọt sau đó không hỏi lại gian', async () => {
+    const { c, calls } = await send(true);
+    click(byText(c, 'button', 'Đã xem, vẫn nhập'));
+    await flush();
+    expect(calls.filter((x) => x.body).at(-1)!.body).toMatchObject({ confirmNewShop: true, confirmJump: true });
+  });
+});
 
 // W201: nguồn số "đã bán" + nhập số từ sàn có chốt chặn bước nhảy.
 

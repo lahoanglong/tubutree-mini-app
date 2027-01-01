@@ -1143,6 +1143,22 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       expect((prisma as any).variationShopSold.createMany).not.toHaveBeenCalled();
     });
 
+    it('gian chưa từng nhập: hỏi trước, không ghi gì', async () => {
+      const { prisma, svc } = make({ variations: [{ id: 'v-a', sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 0 }] });
+      (prisma as any).review = { groupBy: jest.fn().mockResolvedValue([{ source: 'LAZADA', sourceShopName: 'Gian A' }]) };
+      const r = await svc.setSoldExternal([{ sku: 'A', count: 5 }], { ...ACTOR, shop, askNewShop: true });
+      expect(r).toMatchObject({ updated: 0, newShops: [{ source: 'SHOPEE', shopName: 'Gian A' }] });
+      expect((prisma as any).$transaction).not.toHaveBeenCalled();
+    });
+
+    it('gian đã có (từ đánh giá, viết khác hoa thường) thì ghi luôn', async () => {
+      const { prisma, svc } = make({ variations: [{ id: 'v-a', sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 0 }] });
+      (prisma as any).review = { groupBy: jest.fn().mockResolvedValue([{ source: 'SHOPEE', sourceShopName: 'gian a' }]) };
+      const r = await svc.setSoldExternal([{ sku: 'A', count: 5 }], { ...ACTOR, shop, askNewShop: true });
+      expect(r).not.toHaveProperty('newShops');
+      expect(r.updated).toBe(1);
+    });
+
     it('tên gian gõ khác hoa thường, khoảng trắng vẫn là một gian', async () => {
       const { prisma, svc } = make({ variations: [{ id: 'v-a', sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 200 }] });
       (prisma as any).variationShopSold.findMany.mockResolvedValue([row('Gian A', 200)]);
