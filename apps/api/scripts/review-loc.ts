@@ -25,14 +25,19 @@ import {
   buildTextRelevanceMessages,
   defaultKeep,
   matchListing,
+  parseSoldCount,
   parseTextRelevanceReply,
+  parseVnDate,
   reviewKeyOf,
+  sourceOf,
+  unscreened,
   type CatalogProduct,
   type DecisionRow,
 } from '../src/modules/reviews/review-filter-logic';
 
 const API = process.env.TUBU_PUBLIC_API ?? 'https://api.tubutree.com/api';
-const TEXT_MAX_TOKENS = 300;
+/** Phần suy nghĩ của model tính vào đây. */
+const TEXT_MAX_TOKENS = 1024;
 /** Ước một ảnh đánh giá cỡ thường và lời dặn, để in trước khi gọi. */
 const IMAGE_INPUT_TOKENS = 2000;
 
@@ -43,7 +48,8 @@ const COLUMNS: Record<string, string[]> = {
   images: ['hình ảnh', 'ảnh', 'images', 'image urls'],
   name: ['tên sản phẩm', 'sản phẩm', 'product name'],
   variant: ['tên phân loại hàng', 'phân loại hàng', 'variation name'],
-  sku: ['sku phân loại hàng', 'sku phân loại', 'sku sản phẩm', 'sku'],
+  // Không nhận "SKU sản phẩm": mã đó chung cho mọi cỡ.
+  sku: ['sku phân loại hàng', 'sku phân loại', 'sku'],
   author: ['người mua', 'tên người mua', 'buyer username'],
   orderSn: ['mã đơn hàng', 'order id'],
   date: ['thời gian đánh giá', 'ngày đánh giá', 'rating time'],
@@ -74,7 +80,9 @@ function toTable(grid: string[][]): Table {
   return grid.slice(at + 1).map((r) => Object.fromEntries(col.map(([f, i]) => [f, String(r[i] ?? '').trim()])));
 }
 
-const csvCell = (v: string) => `"${v.replace(/^(?=[=+\-@])/, "'").replace(/"/g, '""')}"`;
+const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;
+/** Chỉ cho tệp người mở bằng bảng tính: chặn ô bị hiểu là công thức. */
+const csvCell = (v: string) => quote(v.replace(/^(?=[=+\-@])/, "'"));
 const csv = (rows: string[][]) => `\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
 
 interface Loaded {
@@ -106,7 +114,11 @@ async function load(dir: string): Promise<Loaded> {
     if (shop === 'ket-qua' || shop.startsWith('.') || !statSync(shopDir).isDirectory()) continue;
     for (const file of readdirSync(shopDir)) {
       if (!/\.(xlsx|csv)$/i.test(file) || file.startsWith('~')) continue;
-      const source = (EXTERNAL_REVIEW_SOURCES.find((s) => file.toUpperCase().includes(s)) ?? 'SHOPEE') as ExternalReviewSource;
+      const source: ExternalReviewSource | null = sourceOf(EXTERNAL_REVIEW_SOURCES, shop, file);
+      if (!source) {
+        out.skipped.push(`${shop}/${file}: tên tệp và tên gian không nói sàn nào (${EXTERNAL_REVIEW_SOURCES.join(', ')})`);
+        continue;
+      }
       for (const grid of docTep(readFileSync(join(shopDir, file)))) {
         const table = toTable(grid);
         if (table.length === 0) {
@@ -120,27 +132,37 @@ async function load(dir: string): Promise<Loaded> {
           }
           const total = new Map<string, number>();
           for (const r of table) {
-            const n = Number((r.sold ?? '').replace(/\./g, ''));
-            if (r.sku && Number.isInteger(n) && n >= 0) total.set(r.sku, (total.get(r.sku) ?? 0) + n);
+            const n = parseSoldCount(r.sold ?? '');
+            if (!r.sku) continue;
+            if (n === null) out.skipped.push(`${shop}/${file}: SKU ${r.sku} có số đã bán không đọc được "${r.sold}"`);
+            else total.set(r.sku, (total.get(r.sku) ?? 0) + n);
           }
-          out.sold.set(shop, [...total].map(([sku, n]) => [sku, String(n)]));
+          // Hai tệp bán hàng có thể chồng khoảng thời gian: không cộng, không đè.
+          if (out.sold.has(`${shop} ${source}`)) fail(`${shop}: có hai tệp bán hàng ${source}. Giữ một tệp có khoảng thời gian dài nhất.`);
+          out.sold.set(`${shop} ${source}`, [...total].map(([sku, n]) => [sku, String(n)]));
           continue;
         }
         if (table[0]!.id === undefined) {
           out.skipped.push(`${shop}/${file}: không có cột mã đánh giá nên không nhập dòng nào`);
           continue;
         }
+        // Không thấy cột ảnh thì nhập lại sẽ tưởng đánh giá không có ảnh.
+        if (table[0]!.images === undefined) {
+          out.skipped.push(`${shop}/${file}: không thấy cột ảnh`);
+          continue;
+        }
         for (const r of table) {
           if (!r.id) continue;
           const match = matchListing(r.name ?? '', r.variant ?? '', products);
-          if (!match.ok && !r.sku) {
-            out.unsure.push([shop, r.id, r.name ?? '', r.variant ?? '', match.reason]);
+          const date = parseVnDate(r.date ?? '');
+          if (!match.ok || date === null) {
+            out.unsure.push([shop, r.id, r.name ?? '', r.variant ?? '', match.ok ? `không đọc được ngày "${r.date}"` : match.reason]);
             continue;
           }
           // Mượn bộ đổi CSV có sẵn để kiểm số sao, ảnh, ngày theo đúng một luật.
-          const head = ['id', 'rating', 'comment', 'author', 'images', 'variant', 'ordersn', 'date', 'slug', 'sku'];
-          const values = [r.id, r.rating ?? '', r.comment ?? '', r.author ?? '', (r.images ?? '').split(/[\s|;,]+/).join('|'), r.variant ?? '', r.orderSn ?? '', r.date ?? '', match.ok ? match.slug : '', match.ok ? '' : (r.sku ?? '')];
-          const parsed = adaptGenericCsv(csv([head, values]), { source, shopName: shop });
+          const head = ['id', 'rating', 'comment', 'author', 'images', 'variant', 'ordersn', 'date', 'slug'];
+          const values = [r.id, r.rating ?? '', r.comment ?? '', r.author ?? '', (r.images ?? '').split(/[\s|;,]+/).join('|'), r.variant ?? '', r.orderSn ?? '', date, match.slug];
+          const parsed = adaptGenericCsv([head, values].map((row) => row.map(quote).join(',')).join('\r\n'), { source, shopName: shop });
           const item = parsed.items[0];
           if (!item) {
             out.unsure.push([shop, r.id, r.name ?? '', r.variant ?? '', parsed.issues[0]?.reason ?? 'dòng hỏng']);
@@ -178,6 +200,10 @@ function readDecisions(path: string): DecisionRow[] {
     }));
 }
 
+/** Giá trần một ảnh: gấp đôi vì model từ chối thì máy chủ chạy lại bằng model dự phòng, tính cả hai lượt. */
+const imageCeiling = (model: string, productName: string): number =>
+  2 * costMicroUsd(model, { inputTokens: IMAGE_INPUT_TOKENS * 2 + buildReviewImageMessages({ productName }).system.length, outputTokens: CLASSIFIER_MAX_TOKENS });
+
 function estimate(model: string, rows: Loaded['rows'], done: Set<string>) {
   let calls = 0;
   let likely = 0;
@@ -193,7 +219,7 @@ function estimate(model: string, rows: Loaded['rows'], done: Set<string>) {
       if (done.has(`${key} ${url}`)) continue;
       calls++;
       likely += costMicroUsd(model, { inputTokens: IMAGE_INPUT_TOKENS, outputTokens: 250 });
-      worst += costMicroUsd(model, { inputTokens: IMAGE_INPUT_TOKENS * 2, outputTokens: CLASSIFIER_MAX_TOKENS });
+      worst += imageCeiling(model, r.productName);
     }
   }
   return { calls, likelyUsd: likely / 1e6, worstUsd: worst / 1e6 };
@@ -224,7 +250,9 @@ async function main() {
   writeFileSync(join(out, 'can-nguoi-xem.csv'), csv([['gian', 'ma_danh_gia', 'ten_tin', 'phan_loai', 'vi_sao'], ...data.unsure]));
   for (const [shop, rows] of data.sold) writeFileSync(join(out, `da-ban-${shop.replace(/[^\p{L}\p{N}]+/gu, '-')}.csv`), rows.map((r) => r.join(',')).join('\n'));
   const client = aiClient();
-  const done = new Set(decisions.filter((d) => d.verdict !== 'LOI').map((d) => `${d.reviewKey} ${d.url}`));
+  // Lượt lỗi có thể đã bị tính tiền: chỉ gọi lại khi được bảo.
+  const retry = process.argv.includes('--thu-lai');
+  const done = new Set(decisions.filter((d) => !(retry && d.verdict === 'LOI')).map((d) => `${d.reviewKey} ${d.url}`));
   const cost = estimate(client.modelId(), data.rows, done);
   process.stdout.write(
     `${data.rows.length} đánh giá ghép được món, ${data.unsure.length} cần người xem, ${data.sold.size} gian có số đã bán.\n` +
@@ -236,9 +264,8 @@ async function main() {
   if (step === 'xuat') {
     if (existsSync(join(dir, '.khong-nhap'))) fail('Thư mục này chỉ để chấm (có tệp .khong-nhap), không xuất lô nhập.');
     // Ảnh chưa chấm sẽ bị bỏ, và nhập lại đánh giá đã có thì ảnh cũ mất theo.
-    const seenKeys = new Set(decisions.map((d) => `${d.reviewKey} ${d.url}`));
-    const missing = data.rows.flatMap((r) => (r.images ?? []).filter((u) => !seenKeys.has(`${reviewKeyOf(r)} ${u}`))).length;
-    if (missing > 0) fail(`Còn ${missing} ảnh chưa chấm. Chạy "loc" cho hết rồi mới xuất.`);
+    const missing = unscreened(data.rows, decisions);
+    if (missing > 0) fail(`Còn ${missing} dòng chữ hoặc ảnh chưa chấm được. Chạy "loc" (thêm --thu-lai cho dòng LOI); ảnh hỏng hẳn thì sửa ket_luan trong bang.csv thành UNSUITABLE.`);
     const { items, dropped } = applyDecisions(data.rows, decisions);
     chunkForImport(items).forEach((batch, i) =>
       writeFileSync(join(out, `lo-${String(i + 1).padStart(3, '0')}.json`), JSON.stringify({ items: batch.map(({ productName: _, ...rest }) => ({ ...rest, confirmProductMatch: true })) }, null, 1)),
@@ -277,7 +304,7 @@ async function main() {
     }
     for (const url of r.images ?? []) {
       if (done.has(`${key} ${url}`)) continue;
-      const price = costMicroUsd(client.modelId(), { inputTokens: IMAGE_INPUT_TOKENS * 2 + buildReviewImageMessages({ productName: r.productName }).system.length, outputTokens: CLASSIFIER_MAX_TOKENS }) / 1e6;
+      const price = imageCeiling(client.modelId(), r.productName) / 1e6;
       if (spent + price > cap) break;
       spent += price;
       const reply = await classifier.classify({ imageUrl: url, productName: r.productName, variantLabel: r.variantLabel });

@@ -1109,6 +1109,16 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       expect((prisma as any).productShopSold.upsert).not.toHaveBeenCalled();
     });
 
+    it('tên gian gõ khác hoa thường, khoảng trắng vẫn là một gian', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 200 }] });
+      (prisma as any).productShopSold.findMany.mockResolvedValue([row('Gian A', 200)]);
+      await svc.setSoldExternal([{ sku: 'A', count: 250 }], { ...ACTOR, shop: { ...shop, shopName: 'gianá' } });
+      expect((prisma as any).product.updateMany).toHaveBeenCalledWith({ where: { id: 'p1', soldExternal: 200 }, data: { soldExternal: 250 } });
+      expect((prisma as any).productShopSold.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { productId_source_shopName: { productId: 'p1', source: 'SHOPEE', shopName: 'Gian A' } } }),
+      );
+    });
+
     it('đã ghi theo gian thì không cho ghi đè tổng bằng tay', async () => {
       const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 200 }] });
       (prisma as any).productShopSold.findMany.mockResolvedValue([row('Gian A', 200)]);

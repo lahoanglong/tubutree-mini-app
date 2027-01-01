@@ -360,7 +360,17 @@ export function PdpSold({ text, product, slot }: { text: string; product: { vari
   const selected = product.variations.find((v) => v.id === selectedId);
   const isFlash = selected ? variationPricing(selected, flash).isFlash : false;
   if ((slot === 'rating') !== isFlash) return null;
-  return <span className={slot === 'price' ? 'mt-2 whitespace-nowrap text-sm text-[color:var(--color-text-tertiary)] max-md:ml-auto max-md:text-xs' : 'whitespace-nowrap text-sm text-[color:var(--color-text-tertiary)] max-md:text-xs'}>{text}</span>;
+  return <SoldText text={text} className={slot === 'price' ? 'mt-2 text-sm text-[color:var(--color-text-tertiary)] max-md:ml-auto max-md:text-xs' : 'text-sm text-[color:var(--color-text-tertiary)] max-md:text-xs'} />;
+}
+
+/** "Đã bán" gồm cả số từ các sàn: chạm vào mới nói, để dòng giá không dài thêm. */
+function SoldText({ text, className }: { text: string; className: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${className} text-left ${open ? '' : 'whitespace-nowrap'}`}>
+      {open ? `${text} ${SOLD_WHERE}` : text}
+    </button>
+  );
 }
 
 interface PdpVariation {

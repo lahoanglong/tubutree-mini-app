@@ -1,4 +1,4 @@
-import { accuracy, applyDecisions, buildTextRelevanceMessages, defaultKeep, matchListing, parseTextRelevanceReply, volumesOf, type DecisionRow } from './review-filter-logic';
+import { accuracy, applyDecisions, buildTextRelevanceMessages, defaultKeep, matchListing, parseSoldCount, parseTextRelevanceReply, parseVnDate, sourceOf, unscreened, volumesOf, type DecisionRow } from './review-filter-logic';
 
 const CATALOG = [
   { slug: 'rua-chen-100', name: 'Nước rửa chén Fuwa3e 100ml' },
@@ -23,6 +23,55 @@ describe('matchListing', () => {
     expect(matchListing('Nước rửa chén Fuwa3e', '', CATALOG)).toMatchObject({ ok: false, reason: 'không rõ dung tích' });
     expect(matchListing('Nước rửa chén Fuwa3e', '3,8L', CATALOG)).toMatchObject({ ok: false, reason: 'không có món đúng dung tích' });
     expect(matchListing('Nước giặt hương Bạc hà Fuwa3e', '500ml', CATALOG)).toMatchObject({ ok: false });
+  });
+});
+
+describe('matchListing: không đoán hương, cỡ, loại', () => {
+  const giat = (scent: string) => ({ slug: `giat-${scent}`, name: `Nước giặt Fuwa3e hương ${scent} 500ml` });
+  const both = [giat('Cam'), giat('Bạc Hà')];
+  const title = 'Nước giặt Fuwa3e hương Cam / Bạc Hà';
+
+  it('phân loại khách mua quyết hương', () => {
+    expect(matchListing(title, 'Cam 500ml', both)).toEqual({ ok: true, slug: 'giat-Cam' });
+    expect(matchListing(title, 'Bạc Hà 500ml', both)).toEqual({ ok: true, slug: 'giat-Bạc Hà' });
+    expect(matchListing(title, 'Bạc Hà 500ml', [giat('Cam')])).toMatchObject({ ok: false });
+    expect(matchListing(title, '500ml', both)).toMatchObject({ ok: false });
+  });
+
+  it('món chung không nhận tin có hương; "Can lớn" không phải 500ml; tin gộp hai loại hàng', () => {
+    expect(matchListing('Nước giặt hương Bạc Hà Fuwa3e', '500ml', [{ slug: 'g', name: 'Nước giặt Fuwa3e 500ml' }])).toMatchObject({ ok: false });
+    expect(matchListing('Nước rửa chén Fuwa3e 500ml', 'Can lớn', CATALOG)).toMatchObject({ ok: false });
+    expect(matchListing('Combo nước rửa chén Fuwa3e và lau sàn', '500ml', CATALOG)).toMatchObject({ ok: false });
+  });
+});
+
+describe('đọc tệp sàn', () => {
+  it('số đã bán và ngày kiểu Việt Nam', () => {
+    expect([parseSoldCount('1,250'), parseSoldCount('1.250'), parseSoldCount('12.0')]).toEqual([1250, 1250, null]);
+    expect(parseVnDate('05/12/2026 10:30')).toBe('2026-12-05T10:30:00+07:00');
+    expect(parseVnDate('15/12/2026')).toBe('2026-12-15T00:00:00+07:00');
+    expect([parseVnDate(''), parseVnDate('31/02/2026'), parseVnDate('hôm qua')]).toEqual(['', null, null]);
+  });
+
+  it('sàn theo tên tệp rồi tên gian, không đoán', () => {
+    const s = ['SHOPEE', 'TIKTOK'] as const;
+    expect(sourceOf(s, 'TikTok Tubu', 'danh-gia.xlsx')).toBe('TIKTOK');
+    expect(sourceOf(s, 'Gian A', 'danh-gia.xlsx')).toBeNull();
+  });
+});
+
+describe('chưa chấm thì không xuất, không xoá ảnh đang có', () => {
+  const row = { source: 'SHOPEE', externalReviewId: '1', comment: 'ok', images: ['u1'] };
+  const d = (kind: DecisionRow['kind'], url: string, verdict: DecisionRow['verdict']): DecisionRow => ({ reviewKey: 'SHOPEE:1', kind, url, verdict, reason: '', keep: false });
+
+  it('đếm cả chữ chưa chấm và ảnh gọi lỗi', () => {
+    expect(unscreened([row], [])).toBe(2);
+    expect(unscreened([row], [d('chu', '', 'LIEN_QUAN'), d('anh', 'u1', 'LOI')])).toBe(1);
+    expect(unscreened([row], [d('chu', '', 'LIEN_QUAN'), d('anh', 'u1', 'UNSUITABLE')])).toBe(0);
+  });
+
+  it('dòng không có ảnh thì không gửi images', () => {
+    expect(applyDecisions([{ ...row, images: undefined }], []).items[0]).not.toHaveProperty('images');
   });
 });
 

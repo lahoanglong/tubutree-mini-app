@@ -1144,7 +1144,8 @@ export class ReviewsService {
         const verifiedSn = new Set<string>();
         const notes: Prisma.ReviewImageAssessmentCreateManyInput[] = [];
         const note = (reviewId: string, item: ImportExternalReviewItemDto) =>
-          notes.push(...(item.imageNotes ?? []).map((n) => ({ reviewId, imageKey: n.url, aiVerdict: n.verdict, aiReason: n.reason, assessedAt: now })));
+          // `imageKey` là VarChar(500): link dài hơn làm hỏng cả lô.
+          notes.push(...(item.imageNotes ?? []).filter((n) => n.url.length <= 500).map((n) => ({ reviewId, imageKey: n.url, aiVerdict: n.verdict, aiReason: n.reason, assessedAt: now })));
         for (const { key, productId, item, reviewedAt } of rows) {
           const hasSn = normalizeMarketplaceOrderSn(item.externalOrderSn) !== '';
           const snKey = `${item.source}:${normalizeMarketplaceOrderSn(item.externalOrderSn)}`;
@@ -1173,7 +1174,8 @@ export class ReviewsService {
             if (contentChanged) await tx.reviewHelpful.deleteMany({ where: { reviewId: old.id } });
             await tx.review.update({
               where: { id: old.id },
-              data: { ...content, images, ...(contentChanged ? { helpfulCount: 0 } : {}), ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) },
+              // Lô không gửi `images` thì không biết gì về ảnh: giữ nguyên ảnh đang có.
+              data: { ...content, images: item.images === undefined ? undefined : images, ...(contentChanged ? { helpfulCount: 0 } : {}), ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) },
             });
             note(old.id, item);
             updated++;

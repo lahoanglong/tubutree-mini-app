@@ -2478,7 +2478,9 @@ export class CatalogService {
     const currentById = new Map(current.map((p) => [p.id, p]));
     const shopRows = await this.prisma.productShopSold.findMany({ where: { productId: { in: [...totalByProduct.keys()] } } });
     const staleSkus: string[] = [];
-    const shopWrites = new Map<string, number>();
+    const shopWrites = new Map<string, { count: number; shopName: string }>();
+    // Tên gian gõ tay: "Tubu Tree" và "tubutree" là một gian, không được cộng hai lần.
+    const shopKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '');
     const { shop } = opts;
     if (!shop) {
       // Ghi đè tổng bằng tay sẽ bị lần nhập theo gian sau xoá mất, và ngược lại làm đếm lệch.
@@ -2487,13 +2489,13 @@ export class CatalogService {
     } else {
       for (const [productId, count] of [...totalByProduct]) {
         const mine = shopRows.filter((r) => r.productId === productId);
-        const same = (r: { source: string; shopName: string }) => r.source === shop.source && r.shopName === shop.shopName;
+        const same = (r: { source: string; shopName: string }) => r.source === shop.source && shopKey(r.shopName) === shopKey(shop.shopName);
         if (mine.some((r) => same(r) && r.takenAt > shop.takenAt)) {
           staleSkus.push(...(skusByProduct.get(productId) ?? []));
           totalByProduct.delete(productId);
           continue;
         }
-        shopWrites.set(productId, count);
+        shopWrites.set(productId, { count, shopName: mine.find(same)?.shopName ?? shop.shopName });
         totalByProduct.set(productId, mine.filter((r) => !same(r)).reduce((sum, r) => sum + r.count, count));
       }
     }
@@ -2524,10 +2526,10 @@ export class CatalogService {
     if (shop) {
       // Trước khi ghi tổng: tổng hỏng giữa chừng thì nhập lại cùng tệp vẫn ra đúng số, vì dòng gian là thay chứ không cộng.
       await this.prisma.$transaction(
-        [...shopWrites].map(([productId, count]) =>
+        [...shopWrites].map(([productId, { count, shopName }]) =>
           this.prisma.productShopSold.upsert({
-            where: { productId_source_shopName: { productId, source: shop.source, shopName: shop.shopName } },
-            create: { productId, source: shop.source, shopName: shop.shopName, count, takenAt: shop.takenAt },
+            where: { productId_source_shopName: { productId, source: shop.source, shopName } },
+            create: { productId, source: shop.source, shopName, count, takenAt: shop.takenAt },
             update: { count, takenAt: shop.takenAt },
           }),
         ),

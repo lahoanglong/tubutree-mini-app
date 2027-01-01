@@ -4,6 +4,7 @@
  */
 import type { ClassifierVerdict } from '../ai-advisor/review-image-classifier';
 import { sanitizeUntrusted } from '../ai-advisor/gateway-prompt';
+import { assessReviewProductMatch } from './review-product-match';
 
 export interface CatalogProduct {
   slug: string;
@@ -41,9 +42,22 @@ const wordsOf = (text: string): Set<string> =>
       .filter(Boolean),
   );
 
+const SCENTS = ['bac ha', 'sa chanh', 'chanh', 'cam', 'que', 'buoi', 'oai huong', 'lavender', 'tra xanh', 'bo ket', 'sa', 'huong thao', 'tram'];
+/** Chữ trong phân loại không nói khách mua món nào. "Lớn", "nhỏ" không nằm ở đây: chúng nói về cỡ. */
+const VARIANT_FILLER = new Set('chai can mui huong loai phan mau tui hop goi mac dinh dung tich moi'.split(' '));
+
+const scentsOf = (text: string): string[] => {
+  let t = ` ${fold(text).split(/[^a-z0-9]+/).join(' ')} `.replace(/ huong (?!thao )/g, ' ').replace(/ oai /g, ' oai huong ');
+  return SCENTS.filter((s) => {
+    const hit = t.includes(` ${s} `);
+    if (hit) t = t.split(` ${s} `).join(' | ');
+    return hit;
+  });
+};
+
 /**
- * Chỉ nhận khi chắc: mọi chữ của tên món Tubu Tree có trong tên tin hoặc phân loại, cùng dung tích, và đúng một món (món nhiều chữ nhất thắng).
- * Phân loại khách mua nói dung tích thì lấy nó, vì tên tin trên sàn hay liệt kê mọi cỡ.
+ * Chỉ nhận khi chắc, còn lại để người xem: đủ chữ của tên món, đúng dung tích, phân loại khách mua không có chữ nào món đó thiếu, không lệch hương,
+ * và không còn hai món ngang nhau. Phân loại nói dung tích hay hương thì theo nó, vì tên tin trên sàn hay liệt kê mọi lựa chọn.
  */
 export function matchListing(listingName: string, variant: string, catalog: readonly CatalogProduct[]): ProductMatch {
   const variantVolumes = volumesOf(variant);
@@ -56,9 +70,53 @@ export function matchListing(listingName: string, variant: string, catalog: read
   if (hits.length === 0) return { ok: false, reason: 'không có món nào trùng tên' };
   const sized = hits.filter((c) => (c.volumes.length === 0 ? volumes.length === 0 : c.volumes.some((v) => volumes.includes(v))));
   if (sized.length === 0) return { ok: false, reason: volumes.length === 0 ? 'không rõ dung tích' : 'không có món đúng dung tích' };
-  const most = Math.max(...sized.map((c) => c.words.size));
-  const best = sized.filter((c) => c.words.size === most);
-  return best.length === 1 ? { ok: true, slug: best[0]!.p.slug } : { ok: false, reason: `khớp nhiều món: ${best.map((c) => c.p.name).join('; ')}` };
+  const bought = [...wordsOf(variant)].filter((w) => !VARIANT_FILLER.has(w));
+  const variantScents = scentsOf(variant);
+  const scents = variantScents.length > 0 ? variantScents : scentsOf(listingName);
+  const fit = sized.filter(
+    (c) =>
+      bought.every((w) => c.words.has(w)) &&
+      scents.every((x) => scentsOf(c.p.name).includes(x)) &&
+      assessReviewProductMatch({ productName: c.p.name, variantLabel: variant }).level === 'ok' &&
+      assessReviewProductMatch({ productName: c.p.name, variantLabel: listingName }).level !== 'multi',
+  );
+  if (fit.length === 0) return { ok: false, reason: 'phân loại, hương hoặc loại hàng của tin không khớp món nào' };
+  // Món cụ thể thắng món chung chỉ khi tên nó chứa hết chữ của các món còn lại.
+  const best = fit.find((c) => fit.every((o) => o === c || (o.words.size < c.words.size && [...o.words].every((w) => c.words.has(w)))));
+  return best ? { ok: true, slug: best.p.slug } : { ok: false, reason: `khớp nhiều món: ${fit.map((c) => c.p.name).join('; ')}` };
+}
+
+/** Số đã bán trong tệp sàn: "1250", "1.250", "1,250". Dạng khác trả null để báo, không đoán. */
+export function parseSoldCount(text: string): number | null {
+  const t = text.trim();
+  return /^\d+$|^\d{1,3}([.,]\d{3})+$/.test(t) ? Number(t.replace(/[.,]/g, '')) : null;
+}
+
+/** Ngày trong tệp sàn Việt Nam là ngày/tháng/năm, giờ Việt Nam. Trống trả ''; không đọc được trả null. */
+export function parseVnDate(text: string): string | null {
+  const t = text.trim();
+  if (t === '') return '';
+  const vn = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/.exec(t);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(t);
+  if (!vn && !iso) return null;
+  const [y, m, d] = vn ? [vn[3]!, vn[2]!, vn[1]!] : [iso![1]!, iso![2]!, iso![3]!];
+  const [h, min] = vn ? [vn[4] ?? '00', vn[5] ?? '00'] : [iso![4] ?? '00', iso![5] ?? '00'];
+  const day = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (day.getUTCMonth() !== Number(m) - 1) return null;
+  return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}T${h.padStart(2, '0')}:${min}:00+07:00`;
+}
+
+/** Sàn đọc từ tên tệp hoặc tên thư mục gian; không bên nào nói thì không đoán. */
+export const sourceOf = <T extends string>(sources: readonly T[], shop: string, file: string): T | null =>
+  sources.find((s) => file.toUpperCase().includes(s)) ?? sources.find((s) => shop.toUpperCase().includes(s)) ?? null;
+
+/** Số dòng chữ và ảnh chưa chấm được (chưa gọi hoặc gọi lỗi). Còn thì không xuất. */
+export function unscreened(rows: readonly FilterableRow[], decisions: readonly DecisionRow[]): number {
+  const done = new Set(decisions.filter((d) => d.verdict !== 'LOI').map((d) => `${d.reviewKey} ${d.url}`));
+  return rows.reduce((n, r) => {
+    const key = reviewKeyOf(r);
+    return n + (r.comment.trim() && !done.has(`${key} `) ? 1 : 0) + (r.images ?? []).filter((u) => !done.has(`${key} ${u}`)).length;
+  }, 0);
 }
 
 export function buildTextRelevanceMessages(input: { productName: string; comment: string }): { system: string; user: string } {
@@ -133,7 +191,9 @@ export function applyDecisions<T extends FilterableRow>(rows: readonly T[], deci
       const d = image.get(`${key} ${u}`);
       return d && !d.keep && (d.verdict === 'SUITABLE' || d.verdict === 'NEEDS_REVIEW' || d.verdict === 'UNSUITABLE') ? [{ url: u, verdict: d.verdict, reason: d.reason }] : [];
     });
-    items.push({ ...r, images: kept, ...(notes.length > 0 ? { imageNotes: notes } : {}) });
+    // Dòng vốn không có ảnh thì không gửi `images`: máy chủ giữ ảnh đang có.
+    const { images: had, ...rest } = r;
+    items.push({ ...(rest as T), ...(had?.length ? { images: kept } : {}), ...(notes.length > 0 ? { imageNotes: notes } : {}) });
   }
   return { items, dropped };
 }

@@ -351,6 +351,13 @@ describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại
     expect(other.updates).toEqual([{ id: 'r1', images: [A, B] }]);
   });
 
+  it('nhập lại mà không gửi images thì giữ ảnh đang có', async () => {
+    const { svc, updates } = setup([]);
+    const { images: _images, ...noImages } = item;
+    await svc.importExternal([noImages] as never);
+    expect(updates).toEqual([{ id: 'r1', images: undefined }]);
+  });
+
   it('ảnh AI loại được ghi lý do, không đè dòng đã có', async () => {
     const { svc, prisma } = setup([]);
     const createMany = jest.fn().mockResolvedValue({ count: 1 });
