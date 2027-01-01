@@ -2,8 +2,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ http: vi.fn(), getFoodZonePage: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
+const mocks = vi.hoisted(() => ({ http: vi.fn(), getFoodZonePage: vi.fn(), paused: vi.fn(async () => false), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
 vi.mock('@/lib/api', () => ({ getFoodZonePage: mocks.getFoodZonePage }));
+// Cờ tạm ngưng đọc cấu hình chứ không đọc danh mục: giả riêng để `mocks.http` chỉ đếm lượt đọc hàng và bài viết.
+vi.mock('@/lib/server-ordering-paused', () => ({ serverOrderingPaused: mocks.paused }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.http }) }));
 vi.mock('next/link', () => ({ default: ({ href, rel, className, children, 'aria-current': current }: { href: string; rel?: string; className?: string; children: unknown; 'aria-current'?: 'true' }) => <a href={href} rel={rel} className={className} aria-current={current}>{children as never}</a> }));
 vi.mock('@/components/food-zone/meal-kit-section', () => ({ MealKitSection: () => null }));
@@ -283,6 +285,15 @@ describe('/thuc-pham', () => {
     const meta = await generateMetadata({ searchParams: Promise.resolve({ q: 'thịt bò' }) });
     expect(meta.robots).toEqual({ index: false, follow: true });
     expect(meta.alternates).toEqual({ canonical: '/thuc-pham' });
+  });
+
+  it('?q= khi tạm ngưng đặt hàng: dải giao hàng không còn giờ chốt, vẫn không đọc danh mục', async () => {
+    serve(5);
+    mocks.paused.mockResolvedValueOnce(true);
+    const doc = await render({ q: 'thịt bò' });
+    expect(doc.querySelector('[data-testid=zone-delivery-notes]')).not.toBeNull();
+    expect(doc.querySelector('[data-zone-cutoff]')).toBeNull();
+    expect(mocks.http).not.toHaveBeenCalled();
   });
 
   it('?q= vào ngày khu nghỉ giao: dải giờ chốt nói cùng ngày giao với trang khu', async () => {
