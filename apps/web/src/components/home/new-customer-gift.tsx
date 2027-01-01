@@ -135,8 +135,9 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
     : null;
 
   const giftRow = (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)', height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        // Lưới hai hàng: dòng lợi ích chạy hết bề ngang dưới cả nút mua, để khổ 390 không cắt chữ.
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignContent: 'center', alignItems: 'center', columnGap: 'var(--space-inline-sm)', height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)' }}>
+          <div style={{ display: 'contents' }}>
             {/* Điện thoại: nút gập (Mini App). Từ khổ chi tiết luôn mở sẵn, nút ẩn hẳn (không còn trong cây trợ năng) và tiêu đề là chữ tĩnh. */}
             {side !== 'above' && (
               <div className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
@@ -168,18 +169,18 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
             )}
             {/* Dòng lợi ích cao 16px cố định: nút gập 44 + 16 = 60 nằm gọn trong 64, câu dài cắt "…" chứ không xuống dòng làm dải cao thêm. */}
             {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
-            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
+            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ gridColumn: '1 / -1', minWidth: 0 }}>
               <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>
                 {headline}
               </Text>
             </div>
           </div>
           {promised && promised.amount > 0 ? (
-            <Link href="/dang-nhap" aria-label={homeCopy.guestGift.cta} className="zaui-btn zaui-btn-primary tubu-btn" style={CTA_STYLE}>
+            <Link href="/dang-nhap" aria-label={homeCopy.guestGift.cta} className="zaui-btn zaui-btn-primary tubu-btn" style={{ ...CTA_STYLE, gridColumn: 2, gridRow: 1 }}>
               <span>{homeCopy.guestGift.ctaShort}</span>
             </Link>
           ) : (
-            <Link href="/san-pham" className="zaui-btn zaui-btn-secondary tubu-btn" style={CTA_STYLE}>
+            <Link href="/san-pham" className="zaui-btn zaui-btn-secondary tubu-btn" style={{ ...CTA_STYLE, gridColumn: 2, gridRow: 1 }}>
               <span>{homeText.newGift.cta}</span>
             </Link>
           )}
