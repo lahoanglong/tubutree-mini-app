@@ -6,6 +6,7 @@ import { boughtTogetherQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { FrequentlyBoughtTogether } from '@/components/mini/frequently-bought-together';
 import { productStockKey } from '@/components/pdp-stock';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { playCartFeedback } from '@/lib/cart-feedback';
 import { coreHttp } from '@/lib/core-http';
 import { useBundleAdd, withSlugs } from '@/lib/use-bundle-add';
@@ -19,6 +20,7 @@ import { useFbt, type FbtHostArgs } from './use-fbt';
  */
 export function PdpFbt(props: FbtHostArgs) {
   const { bundle, ship, fulfiller } = useFbt(props);
+  const paused = useOrderingPaused();
   const { add, busyId, result } = useBundleAdd([boughtTogetherQuery(coreHttp, props.slug).queryKey, productStockKey(props.slug)]);
   const root = useRef<HTMLDivElement>(null);
   const [added, setAdded] = useState<{ productId: string; slugs: ReadonlySet<string> }>({ productId: props.productId, slugs: new Set() });
@@ -52,7 +54,7 @@ export function PdpFbt(props: FbtHostArgs) {
         busySlug={busyId ?? null}
         addedSlugs={addedSlugs}
         onAdd={onAdd}
-        note={smartAddonFreeship({ lines, currentFulfiller: fulfiller, ...ship })}
+        note={paused ? null : smartAddonFreeship({ lines, currentFulfiller: fulfiller, ...ship })}
       />
       {/* Vùng báo luôn có mặt trong trang: vùng live vừa gắn cùng chữ thường không được đọc ra. */}
       <div role="status" data-testid="fbt-status" className={status ? 'tubu-fbt-status' : 'sr-only'}>

@@ -6,6 +6,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { playCartFeedback } from '../../utils/cart-feedback';
 import { FrequentlyBoughtTogether } from '../ui/frequently-bought-together';
 import { useBundleAdd } from './use-bundle-add';
+import { useOrderingPaused } from '../consult/ordering-paused';
 
 /**
  * Sản phẩm đã có trong giỏ lúc giỏ tải xong lần đầu của trang này, đóng băng cho tới khi đổi sản phẩm. Thêm món kèm xong, giỏ tải lại có chính món vừa thêm:
@@ -44,6 +45,7 @@ export function PdpFbt({
   fulfiller?: ProductFulfiller | null;
 }) {
   const { add, busyId } = useBundleAdd();
+  const paused = useOrderingPaused();
   const root = useRef<HTMLDivElement>(null);
   const currentId = bundle.lines[0]?.productId ?? '';
   const [added, setAdded] = useState<{ productId: string; slugs: ReadonlySet<string> }>({ productId: currentId, slugs: new Set() });
@@ -73,7 +75,7 @@ export function PdpFbt({
         busySlug={busyId ?? null}
         addedSlugs={addedSlugs}
         onAdd={onAdd}
-        note={smartAddonFreeship({ lines: bundle.lines, cartLines, threshold, serverFree, currentFulfiller: fulfiller })}
+        note={paused ? null : smartAddonFreeship({ lines: bundle.lines, cartLines, threshold, serverFree, currentFulfiller: fulfiller })}
       />
     </div>
   );

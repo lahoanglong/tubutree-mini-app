@@ -13,6 +13,7 @@ vi.mock('../../hooks/use-notify', () => ({ useNotify: () => ({ notify: mocks.not
 vi.mock('../../services/cart-batch', () => ({ addAllToCart: mocks.addAll }));
 
 import { PdpFbt, useFbtCartProductIds } from './pdp-fbt';
+import { OrderingPausedContext } from '../consult/ordering-paused';
 
 const line = (n: number, over: Partial<FbtLine> = {}): FbtLine => ({
   key: `v${n}`, productId: `p${n}`, slug: `sp-${n}`, variationId: `v${n}`, name: `Món ${n}`, thumbnail: null, price: 50_000, compareAt: null, isCurrent: n === 0, ...over,
@@ -79,6 +80,22 @@ describe('PdpFbt: mỗi nút "+" thêm đúng một món', () => {
     await screen.findByRole('button', { name: 'Đã thêm Món 1 vào giỏ' });
     rerenderWith(bundleOf([line(9, { name: 'Món 9', isCurrent: true, productId: 'p0' }), line(1), line(2)]));
     expect(doneBtn(1)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('câu miễn phí giao: mở bán thì có, tạm ngưng đặt hàng thì không', () => {
+    const view = (paused: boolean) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <OrderingPausedContext.Provider value={paused}>
+          <PdpFbt bundle={BUNDLE} cartLines={[]} threshold={90_000} />
+        </OrderingPausedContext.Provider>
+      </QueryClientProvider>
+    );
+    const open = render(view(false));
+    expect(screen.getByTestId('fbt-freeship')).toBeInTheDocument();
+    open.unmount();
+    render(view(true));
+    expect(screen.getAllByTestId('fbt-row')).toHaveLength(2);
+    expect(screen.queryByTestId('fbt-freeship')).toBeNull();
   });
 
   it('đang thêm: nút ô đó báo bận, bấm lại hay bấm ô khác đều không gửi lệnh thứ hai; xong thì mở lại', async () => {

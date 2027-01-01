@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => ({
   getCart: vi.fn(),
   getProductStock: vi.fn(),
   flash: [] as unknown[],
+  paused: false,
+}));
+vi.mock('@/components/ordering-pause', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useOrderingPaused: () => mocks.paused,
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/san-pham/sp-0' }));
@@ -62,6 +67,7 @@ const status = (c: ParentNode) => c.querySelector('[data-testid="fbt-status"]')!
 beforeEach(() => {
   mocks.phase = 'authenticated';
   mocks.flash = [];
+  mocks.paused = false;
   localStorage.clear();
   mocks.push.mockReset();
   mocks.get.mockReset().mockRejectedValue(new Error('offline'));
@@ -121,6 +127,14 @@ describe('PdpFbt (web): hiện và ẩn', () => {
     mocks.getCart.mockResolvedValue({ items: [], freeship: false, freeshipThreshold: 999_000 });
     const far = await mount({ initialBoughtTogether: [card(1)] });
     expect(far.querySelector('[data-testid="fbt-freeship"]')).toBeNull();
+  });
+
+  it('tạm ngưng đặt hàng: không còn câu miễn phí giao (khoá tắt thì có, ca trên)', async () => {
+    mocks.paused = true;
+    mocks.getCart.mockResolvedValue({ items: [], freeship: false, freeshipThreshold: 120_000 });
+    const c = await mount({ initialBoughtTogether: [card(1)] });
+    expect(rows(c)).toHaveLength(1);
+    expect(c.querySelector('[data-testid="fbt-freeship"]')).toBeNull();
   });
 
   it('khách chưa đăng nhập vẫn thấy khối (không đòi giỏ)', async () => {
