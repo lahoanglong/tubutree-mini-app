@@ -44,6 +44,7 @@ const CASES: [string, () => Promise<ComponentType>][] = [
   ['not-found-lazy.tsx', async () => (await import('./not-found-lazy')).NotFoundLazy],
   ['san-pham/[slug]/not-found-lazy.tsx', async () => (await import('./san-pham/[slug]/not-found-lazy')).ProductNotFoundLazy],
   ['san-pham/[slug]/pdp-story-lazy.tsx', async () => (await import('./san-pham/[slug]/pdp-story-lazy')).PdpStoryBand as unknown as ComponentType],
+  ['san-pham/[slug]/pdp-below-lazy.tsx', async () => (await import('./san-pham/[slug]/pdp-below-lazy')).PdpRails as unknown as ComponentType],
 ];
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

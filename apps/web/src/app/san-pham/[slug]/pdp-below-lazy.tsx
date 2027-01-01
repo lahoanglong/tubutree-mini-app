@@ -1,24 +1,32 @@
 'use client';
 
-import { lazy, Suspense, type ComponentProps, type ComponentType } from 'react';
+import dynamic from 'next/dynamic';
+import { lazy, Suspense, type ComponentProps } from 'react';
 
-/**
- * Khối dưới màn đầu ở chunk riêng để không giành đường truyền và lượt hydrate với nút mua. `React.lazy` + Suspense: máy chủ vẫn dựng đủ HTML, trình duyệt
- * giữ nguyên HTML đó tới khi chunk về, và không phát thẻ tải trước như `next/dynamic` (xem `product-reviews-lazy.tsx`).
- */
-function below<P extends object>(load: () => Promise<ComponentType<P>>) {
-  const Block = lazy(() => load().then((c) => ({ default: c }))) as unknown as ComponentType<P>;
-  return function Below(props: P) {
-    return (
-      <Suspense fallback={null}>
-        <Block {...props} />
-      </Suspense>
-    );
-  };
+/** Mã của các khối dưới màn đầu nằm ở chunk riêng để không giành đường truyền và lượt hydrate với nút mua. */
+
+// Khối có sẵn HTML từ máy chủ: không đặt `loading`, không bọc Suspense. Có ranh giới đó thì context đổi lúc chunk chưa về làm React bỏ HTML máy chủ
+// (lazy-blocks-hydrate.spec.tsx).
+export const PdpRails = dynamic(() => import('./pdp-rails').then((m) => m.PdpRails));
+export const PdpBundles = dynamic(() => import('./pdp-bundles').then((m) => m.PdpBundles));
+export const PdpCompare = dynamic(() => import('./pdp-compare').then((m) => m.PdpCompare));
+
+// Khối chỉ dựng ở trình duyệt (nguồn mua kèm chốt sau khi biết giỏ): cần Suspense riêng, nếu không lúc nạp chunk cả trang lùi về khung chờ.
+const LazyFbt = lazy(() => import('./pdp-fbt').then((m) => ({ default: m.PdpFbt })));
+const LazyRail = lazy(() => import('./pdp-feed').then((m) => ({ default: m.Rail })));
+
+export function PdpFbt(props: ComponentProps<typeof LazyFbt>) {
+  return (
+    <Suspense fallback={null}>
+      <LazyFbt {...props} />
+    </Suspense>
+  );
 }
 
-export const PdpRails = below<ComponentProps<typeof import('./pdp-rails').PdpRails>>(() => import('./pdp-rails').then((m) => m.PdpRails));
-export const PdpBundles = below<ComponentProps<typeof import('./pdp-bundles').PdpBundles>>(() => import('./pdp-bundles').then((m) => m.PdpBundles));
-export const PdpFbt = below<ComponentProps<typeof import('./pdp-fbt').PdpFbt>>(() => import('./pdp-fbt').then((m) => m.PdpFbt));
-export const Rail = below<ComponentProps<typeof import('./pdp-feed').Rail>>(() => import('./pdp-feed').then((m) => m.Rail));
-export const PdpCompare =below<ComponentProps<typeof import('./pdp-compare').PdpCompare>>(() => import('./pdp-compare').then((m) => m.PdpCompare));
+export function Rail(props: ComponentProps<typeof LazyRail>) {
+  return (
+    <Suspense fallback={null}>
+      <LazyRail {...props} />
+    </Suspense>
+  );
+}
