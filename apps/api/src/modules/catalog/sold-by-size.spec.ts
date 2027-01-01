@@ -61,6 +61,7 @@ describe('getBySlug: số theo phân loại', () => {
         ),
       },
       review: { aggregate: jest.fn().mockResolvedValue({ _avg: { rating: null }, _count: { _all: 0 } }) },
+      brand: { findFirst: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
     return new CatalogService(prisma, config(on)).getBySlug('x');
   };
