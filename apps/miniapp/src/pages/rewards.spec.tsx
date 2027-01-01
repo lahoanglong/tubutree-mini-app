@@ -69,7 +69,7 @@ vi.mock('../services/waste-api', async (orig) => ({
 
 import { openingHoursText, RewardsView } from './rewards';
 import { OrderingPausedContext } from '../components/consult/ordering-paused';
-import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
+import { ORDERING_PAUSED_NOTICE_MINI } from '@tubutree/app-core/commerce/ordering-pause';
 import { makeGiftRedemption, makeRewardCatalog, makeRewardItem } from '../services/waste-test-fixtures';
 import { describeNested, findNestedInteractive } from '../components/ui/nested-interactive';
 import { HttpError } from '../services/http';
@@ -112,7 +112,7 @@ describe('/rewards khi tạm ngưng đặt hàng', () => {
     renderPage();
     const voucher = await voucherCard();
     expect(within(voucher).queryByRole('button', { name: 'Đổi' })).toBeNull();
-    expect(screen.getByText(ORDERING_PAUSED_NOTICE)).toBeInTheDocument();
+    expect(screen.getByText(ORDERING_PAUSED_NOTICE_MINI)).toBeInTheDocument();
     await openDetail('Miễn phí vận chuyển');
     expect(screen.queryByRole('button', { name: /^Đổi ·/ })).toBeNull();
   });
@@ -121,7 +121,7 @@ describe('/rewards khi tạm ngưng đặt hàng', () => {
     renderPage();
     const voucher = await voucherCard();
     expect(within(voucher).getByRole('button', { name: 'Đổi' })).toBeEnabled();
-    expect(screen.queryByText(ORDERING_PAUSED_NOTICE)).toBeNull();
+    expect(screen.queryByText(ORDERING_PAUSED_NOTICE_MINI)).toBeNull();
   });
 });
 

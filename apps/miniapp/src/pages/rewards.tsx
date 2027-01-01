@@ -54,7 +54,7 @@ import { pointsRulesNote } from '../utils/points-rules-note';
 import { settleWithin } from '../utils/settle-within';
 import { pointAddress } from '../utils/waste-labels';
 import '../css/member-polish.css';
-import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
+import { ORDERING_PAUSED_NOTICE_MINI } from '@tubutree/app-core/commerce/ordering-pause';
 import { useOrderingPaused } from '../components/consult/ordering-paused';
 
 export { REWARD_TABS, openingHoursText };
@@ -267,7 +267,7 @@ function RewardList({ rewards, catalog, onRedeem, preview = false }: { rewards: 
       {paused && rewards.some((r) => r.kind === 'VOUCHER') && (
         <div role="status">
           <Text variant="body-sm" tone="secondary" as="p">
-            {ORDERING_PAUSED_NOTICE}
+            {ORDERING_PAUSED_NOTICE_MINI}
           </Text>
         </div>
       )}
