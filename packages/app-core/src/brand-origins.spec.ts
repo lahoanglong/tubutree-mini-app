@@ -261,9 +261,10 @@ describe('brandPageOrigin — xuất xứ dự phòng của trang thương hiệ
   });
 
   it('nhãn có ghim riêng: chỉ tên tỉnh (khớp theo tên hoặc slug)', () => {
-    expect(brandPageOrigin({ slug: 'fuwa3e', name: 'Fuwa3e' })).toEqual({ id: 'fuwa3e', text: 'Thanh Hóa' });
-    expect(brandPageOrigin({ slug: 'sokfarm', name: 'Sokfarm' })).toEqual({ id: 'sokfram', text: 'Vĩnh Long (Trà Vinh cũ)' });
-    expect(brandPageOrigin({ slug: 'cobote', name: 'Tên khác' })).toEqual({ id: 'cobote', text: 'Vĩnh Long (Bến Tre cũ)' });
+    const fuwa = BRAND_ORIGINS.find((o) => o.id === 'fuwa3e')!;
+    expect(brandPageOrigin({ slug: 'fuwa3e', name: 'Fuwa3e' })).toEqual({ id: 'fuwa3e', text: 'Thanh Hóa', ingredient: fuwa.ingredient, story: fuwa.story });
+    expect(brandPageOrigin({ slug: 'sokfarm', name: 'Sokfarm' })).toMatchObject({ id: 'sokfram', text: 'Vĩnh Long (Trà Vinh cũ)' });
+    expect(brandPageOrigin({ slug: 'cobote', name: 'Tên khác' })).toMatchObject({ id: 'cobote', text: 'Vĩnh Long (Bến Tre cũ)' });
   });
 
   it('nhãn chưa có ghim thì null', () => {

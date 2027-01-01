@@ -181,7 +181,7 @@ export default function BrandViewPage() {
         )}
       </div>
       {mapOrigin?.ingredient && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {mapOrigin.ingredient}</Text>}
-      {mapOrigin?.story && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{mapOrigin.story}</Text>}
+      {mapOrigin?.story && !b.story && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{mapOrigin.story}</Text>}
     </div>
   );
   const productCount = b.productCount ?? b.products.length;

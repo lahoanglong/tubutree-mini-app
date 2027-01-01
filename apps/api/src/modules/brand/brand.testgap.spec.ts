@@ -133,6 +133,7 @@ function fixtures(): Db {
       variation('v-pa2-bad', 'pa2', 'PA2-BAD', 880, 7),
       variation('v-pa-blocked', 'pa-blocked', 'PAB-1', 90_000, 2, { affiliateRate: 40 }),
       variation('v-pa-off', 'pa-off', 'PAO-1', 90_000, 2, { affiliateRate: 30 }),
+      variation('v-p-free', 'p-free', 'PFREE-1', 70_000, 1),
       variation('v-pb1', 'pb1', 'PB1-A', 60_000, 4, { affiliateRate: 15 }),
     ],
     rewards: [
@@ -214,11 +215,14 @@ const norm = (v: unknown): unknown => (v instanceof Date ? v.getTime() : typeof 
 
 function fieldMatches(v: unknown, cond: unknown): boolean {
   if (cond === null || typeof cond !== 'object' || cond instanceof Date) return norm(v) === norm(cond);
+  const insensitive = (cond as Row).mode === 'insensitive';
+  const fold = (x: unknown) => (insensitive && typeof x === 'string' ? x.toLowerCase() : x);
   return Object.entries(cond as Row).every(([op, arg]) => {
     const a = norm(v) as number | string | null;
     const b = norm(arg) as number | string | null;
     switch (op) {
-      case 'in': return (arg as unknown[]).includes(v);
+      case 'mode': return true;
+      case 'in': return (arg as unknown[]).map(fold).includes(fold(v));
       case 'notIn': return !(arg as unknown[]).includes(v);
       case 'not': return !fieldMatches(v, arg);
       case 'gt': return a !== null && b !== null && a > b;
@@ -270,7 +274,10 @@ function makeFakePrisma(state: { db: Db; partialReturnRows: Row[]; rawCalls: unk
   type Rel = { model: string; many: boolean; get: (row: Row) => Row[] | Row | null };
   const rels: Record<string, Record<string, Rel>> = {
     brand: { promotions: { model: 'brandPromotion', many: true, get: (b) => db().promotions.filter((p) => p.brandId === b.id) } },
-    product: { variations: { model: 'variation', many: true, get: (p) => db().variations.filter((v) => v.productId === p.id) } },
+    product: {
+      variations: { model: 'variation', many: true, get: (p) => db().variations.filter((v) => v.productId === p.id) },
+      brandRef: { model: 'brand', many: false, get: (p) => db().brands.find((b) => b.id === p.brandId) ?? null },
+    },
     variation: { product: { model: 'product', many: false, get: (v) => db().products.find((p) => p.id === v.productId) ?? null } },
     review: {
       user: { model: 'user', many: false, get: (r) => db().users.find((u) => u.id === r.userId) ?? null },
@@ -935,8 +942,9 @@ describe('Brand qua HTTP (RolesGuard, ValidationPipe, filter thật; DB giả tr
 
     it('chỉ sản phẩm công khai (đang bật + đã duyệt) của ĐÚNG nhãn; số đếm khớp danh sách', async () => {
       const res = await call(null, 'GET', '/brand/public/fuwa3e');
-      expect(idsOf(res.body.products).sort()).toEqual(['pa-blocked', 'pa1', 'pa2']);
-      expect(res.body.productCount).toBe(3);
+      // `p-free` chưa gắn nhưng ghi "Fuwa3e": phải được đếm như danh sách lọc; `p-steal` đang gắn nhãn khác thì không kéo sang.
+      expect(idsOf(res.body.products).sort()).toEqual(['p-free', 'pa-blocked', 'pa1', 'pa2']);
+      expect(res.body.productCount).toBe(4);
       const b = await call(null, 'GET', '/brand/public/sachi');
       expect(idsOf(b.body.products).sort()).toEqual(['p-steal', 'pb1']);
     });

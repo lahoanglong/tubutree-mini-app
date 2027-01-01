@@ -51,17 +51,44 @@ export const isStaleCommonLink = (linkedName: string | null | undefined, brand: 
  */
 export async function brandProductsWhere(db: Pick<Prisma.TransactionClient, 'adminAuditLog'>, brand: BrandRow): Promise<Prisma.ProductWhereInput> {
   if (isCommonBrandText(brand.name)) return { brandId: brand.id };
-  const detached = await db.adminAuditLog.findMany({ where: { action: BRAND_DETACH_ACTION }, select: { targetIds: true } });
   return {
     OR: [
       { brandId: brand.id },
       {
+        // Gian đối tác tự gõ tên thương hiệu nên không nối theo chữ (cùng luật với script nối bù).
+        storefrontId: null,
         brand: { in: [...catalogBrandSpellings(brand.name)], mode: 'insensitive' },
-        id: { notIn: detached.flatMap((d) => d.targetIds) },
+        id: { notIn: await detachedFrom(db, brand.id) },
         OR: [{ brandId: null }, { brandRef: { name: { in: GENERIC_CATALOG_BRANDS.filter(Boolean), mode: 'insensitive' } } }],
       },
     ],
   };
+}
+
+/** Món admin đã gỡ khỏi đúng thương hiệu này; gỡ khỏi thương hiệu khác (như "Tubu Tree") không tính. */
+async function detachedFrom(db: Pick<Prisma.TransactionClient, 'adminAuditLog'>, brandId: string): Promise<string[]> {
+  const logs = await db.adminAuditLog.findMany({ where: { action: BRAND_DETACH_ACTION }, select: { targetIds: true, payload: true } });
+  return [...new Set(logs.filter((l) => (l.payload as { brandId?: string } | null)?.brandId === brandId).flatMap((l) => l.targetIds))];
+}
+
+/**
+ * Slug trang thương hiệu của một món: theo liên kết `brandId`; món chưa gắn hay còn gắn thương hiệu chung thì tra theo chữ `brand`,
+ * cùng điều kiện với `brandProductsWhere`. Thương hiệu chưa công khai thì null (trang sẽ 404).
+ */
+export async function publicBrandSlug(
+  db: Pick<Prisma.TransactionClient, 'adminAuditLog' | 'brand'>,
+  product: { id: string; brand: string; storefrontId?: string | null },
+  brandRef: { name: string; slug: string; isPublished: boolean } | null | undefined,
+): Promise<string | null> {
+  if (brandRef === undefined) return null;
+  if (brandRef && !isStaleCommonLink(brandRef.name, product.brand)) return brandRef.isPublished ? brandRef.slug : null;
+  if (product.storefrontId || !product.brand || isCommonBrandText(product.brand)) return null;
+  const own = await db.brand.findFirst({
+    where: { isPublished: true, name: { in: [...catalogBrandSpellings(product.brand)], mode: 'insensitive' } },
+    select: { id: true, slug: true },
+  });
+  if (!own || (await detachedFrom(db, own.id)).includes(product.id)) return null;
+  return own.slug;
 }
 
 export async function wasDetachedByAdmin(db: Pick<Prisma.TransactionClient, 'adminAuditLog'>, productId: string): Promise<boolean> {
