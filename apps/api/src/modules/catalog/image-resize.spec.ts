@@ -1,4 +1,4 @@
-import { IMAGE_WIDTHS, RESIZABLE_HOSTS, WIDE_IMAGE_WIDTHS } from '../../../../../packages/app-core/src/image-src';
+import { IMAGE_WIDTHS, RESIZABLE_HOSTS, WIDE_IMAGE_WIDTHS, resizedImageUrl } from '../../../../../packages/app-core/src/image-src';
 import { RESIZE_PIPELINE_VERSION, allowedHosts, cacheKey, isAllowedWidth, isPrivateAddress, negotiateFormat, parseOwnImagePath, parseRemoteSource } from './image-resize';
 
 describe('parseRemoteSource (chống SSRF)', () => {
@@ -48,6 +48,33 @@ describe('parseRemoteSource (chống SSRF)', () => {
 
   it('web và Mini App chỉ gửi /img ảnh của host mà API nhận (RESIZABLE_HOSTS khớp danh sách gốc của API)', () => {
     expect([...RESIZABLE_HOSTS].sort()).toEqual(allowedHosts('', []).sort());
+  });
+
+  it('ảnh Shopee: chỉ đúng mẫu https://<tên>.img.susercontent.com/file/<mã>, không nhận cả tên miền', () => {
+    const ok = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
+    expect(parseRemoteSource(ok, [])?.toString()).toBe(ok);
+    expect(resizedImageUrl(ok, 320, 'https://api.test/api')).toBe(`https://api.test/api/img?w=320&u=${encodeURIComponent(ok)}`);
+    for (const bad of [
+      'https://down-vn.img.susercontent.com.evil.com/file/abc',
+      'https://down-vnimg.susercontent.com/file/abc',
+      'https://img.susercontent.com/file/abc',
+      'https://a.b.img.susercontent.com/file/abc',
+      'https://susercontent.com/file/abc',
+      'https://evil.com/down-vn.img.susercontent.com/file/abc',
+      'https://down-vn.img.susercontent.com@evil.com/file/abc',
+      'https://u:p@down-vn.img.susercontent.com/file/abc',
+      'https://down-vn.img.susercontent.com:8443/file/abc',
+      'http://down-vn.img.susercontent.com/file/abc',
+      'https://down-vn.img.susercontent.com/other/abc',
+      'https://down-vn.img.susercontent.com/file/',
+      'https://down-vn.img.susercontent.com/file/a/b',
+      'https://down-vn.img.susercontent.com/file/../x',
+      'https://down-vn.img.susercontent.com/file/%2e%2e',
+      'https://down-vn.img.susercontent.com/file/abc?x=1',
+      'https://down-vn.img.susercontent.com/file/abc#h',
+    ]) {
+      expect([bad, parseRemoteSource(bad, []), resizedImageUrl(bad, 320, 'https://api.test/api')]).toEqual([bad, null, null]);
+    }
   });
 
   it('host thêm qua danh sách cấu hình', () => {

@@ -195,6 +195,27 @@ describe('ProductGallery: ảnh đầu là LCP (w2-06)', () => {
     expect(links.some((l) => l.includes(encodeURIComponent(PANCAKE[1]!)))).toBe(false);
   });
 
+  it('ảnh đầu từ CDN Shopee: preload và srcset qua /img, lỗi thì lùi về ảnh gốc', async () => {
+    const SHOPEE = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
+    const { renderToString } = await import('react-dom/server');
+    const html = renderToString(
+      <QueryClientProvider client={newTestClient()}>
+        <ProductGallery images={[SHOPEE]} name="Nước rửa tay" />
+      </QueryClientProvider>,
+    );
+    const links = html.match(/<link rel="preload"[^>]*>/g) ?? [];
+    expect(links).toHaveLength(2);
+    expect(links.every((l) => l.includes(`u=${encodeURIComponent(SHOPEE)}`))).toBe(true);
+    const { container } = mount(<ProductGallery images={[SHOPEE]} name="Nước rửa tay" />);
+    const img = container.querySelector('img')!;
+    expect(img.getAttribute('srcset')).toContain('/img?w=640&u=');
+    act(() => {
+      img.dispatchEvent(new Event('error'));
+    });
+    expect(container.querySelector('img')!.getAttribute('src')).toBe(SHOPEE);
+    expect(container.querySelector('img')!.hasAttribute('srcset')).toBe(false);
+  });
+
   it('bản đổi cỡ lỗi thì lùi về ảnh gốc: bỏ cả nguồn điện thoại, không để điện thoại đọc lại bản lỗi', () => {
     const { container } = mount(<ProductGallery images={PANCAKE} name="Tiêu đen" />);
     const img = container.querySelector('img')!;
