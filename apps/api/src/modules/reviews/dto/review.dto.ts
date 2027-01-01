@@ -81,6 +81,12 @@ export class PublicReviewsQuery {
   @KeysetCursorField() cursor?: string;
 }
 
+export class ImportedImageNoteDto {
+  @IsExternalReviewImageUrl() url!: string;
+  @IsIn(['SUITABLE', 'NEEDS_REVIEW', 'UNSUITABLE']) verdict!: 'SUITABLE' | 'NEEDS_REVIEW' | 'UNSUITABLE';
+  @Trim() @IsString() @MaxLength(300) reason!: string;
+}
+
 /**
  * Một đánh giá nhập từ gian hàng chính hãng của Tubu Tree trên sàn. Sản phẩm tra theo `productSlug` hoặc `sku` (mã SKU của một phân
  * loại); thiếu cả hai hay không khớp thì dòng bị bỏ qua kèm lý do, các dòng khác vẫn nhập.
@@ -119,6 +125,9 @@ export class ImportExternalReviewItemDto {
   @IsOptional() @IsBoolean() confirmProductMatch?: boolean;
   /** Lúc khách viết trên sàn (ISO 8601). Không gửi = lúc nhập. */
   @IsOptional() @IsISO8601({ strict: true }) externalReviewedAt?: string;
+  /** Ảnh AI đã loại trước khi gửi (không nằm trong `images`): lưu lại lý do. */
+  @IsOptional() @IsArray() @ArrayMaxSize(EXTERNAL_REVIEW_MAX_IMAGES) @ValidateNested({ each: true }) @Type(() => ImportedImageNoteDto)
+  imageNotes?: ImportedImageNoteDto[];
 }
 
 export class ImportExternalReviewsDto {

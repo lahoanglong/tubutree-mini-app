@@ -10,6 +10,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { offerAmount, offerRows } from '@tubutree/app-core/commerce/voucher-picker';
 import { qtyPickMax, stockText } from '@tubutree/app-core/commerce/stock-text';
 import { serverNow } from '@tubutree/app-core/server-clock';
+import { SOLD_WHERE } from '@tubutree/app-core/commerce/meta-copy';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { productTrustStrip, type ProductTrustStripView } from '@tubutree/app-core/commerce/product-trust-strip';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';

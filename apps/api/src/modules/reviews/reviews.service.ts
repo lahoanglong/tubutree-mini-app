@@ -1142,6 +1142,9 @@ export class ReviewsService {
         // Đơn sàn không lưu SKU nên không đối chiếu được đơn có chứa sản phẩm đang đánh giá: mỗi mã đơn chỉ xác nhận MỘT đánh giá trong lô,
         // để dán một mã đơn cho nhiều đánh giá không sinh hàng loạt nhãn "Đã mua".
         const verifiedSn = new Set<string>();
+        const notes: Prisma.ReviewImageAssessmentCreateManyInput[] = [];
+        const note = (reviewId: string, item: ImportExternalReviewItemDto) =>
+          notes.push(...(item.imageNotes ?? []).map((n) => ({ reviewId, imageKey: n.url, aiVerdict: n.verdict, aiReason: n.reason, assessedAt: now })));
         for (const { key, productId, item, reviewedAt } of rows) {
           const hasSn = normalizeMarketplaceOrderSn(item.externalOrderSn) !== '';
           const snKey = `${item.source}:${normalizeMarketplaceOrderSn(item.externalOrderSn)}`;
@@ -1172,9 +1175,10 @@ export class ReviewsService {
               where: { id: old.id },
               data: { ...content, images, ...(contentChanged ? { helpfulCount: 0 } : {}), ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) },
             });
+            note(old.id, item);
             updated++;
           } else {
-            await tx.review.create({
+            const row = await tx.review.create({
               data: {
                 ...content,
                 externalReviewId: key,
@@ -1187,9 +1191,12 @@ export class ReviewsService {
                 createdAt: reviewedAt ?? now,
               },
             });
+            if (item.imageNotes?.length) note(row.id, item);
             created++;
           }
         }
+        // Dòng đã có (kể cả đã có người quyết) giữ nguyên.
+        if (notes.length > 0) await tx.reviewImageAssessment.createMany({ data: notes, skipDuplicates: true });
         await this.recomputeRatings([...touched], tx);
         return { created, updated, skipped, productsRecomputed: touched.size, verifiedBuyers };
       },

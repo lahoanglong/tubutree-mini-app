@@ -2419,8 +2419,14 @@ export class CatalogService {
    */
   async setSoldExternal(
     rows: { sku: string; count: number }[],
-    opts: { actorId: string; confirmJump?: boolean; expectHeld?: { productId: string; from: number; to: number }[] },
-  ): Promise<{ updated: number; unchanged: number; held: HeldSoldChange[]; unknownSkus: string[] }> {
+    opts: {
+      actorId: string;
+      confirmJump?: boolean;
+      expectHeld?: { productId: string; from: number; to: number }[];
+      /** Số của MỘT gian trên sàn, lấy ngày `takenAt`: lưu riêng theo gian, `soldExternal` = tổng các gian. Nhập lại cùng gian là thay, không cộng. */
+      shop?: { source: string; shopName: string; takenAt: Date };
+    },
+  ): Promise<{ updated: number; unchanged: number; held: HeldSoldChange[]; unknownSkus: string[]; staleSkus?: string[] }> {
     const BATCH_SIZE = 50;
     const bad = rows.filter((r) => !r.sku || !Number.isFinite(r.count) || r.count < 0 || r.count > SOLD_EXTERNAL_MAX);
     if (bad.length > 0) {
@@ -2470,6 +2476,27 @@ export class CatalogService {
       select: { id: true, name: true, soldExternal: true },
     });
     const currentById = new Map(current.map((p) => [p.id, p]));
+    const shopRows = await this.prisma.productShopSold.findMany({ where: { productId: { in: [...totalByProduct.keys()] } } });
+    const staleSkus: string[] = [];
+    const shopWrites = new Map<string, number>();
+    const { shop } = opts;
+    if (!shop) {
+      // Ghi đè tổng bằng tay sẽ bị lần nhập theo gian sau xoá mất, và ngược lại làm đếm lệch.
+      const owned = [...new Set(shopRows.map((r) => r.productId))].flatMap((id) => skusByProduct.get(id) ?? []);
+      if (owned.length > 0) throw new BadRequestException(`Các SKU này đã ghi số theo từng gian, hãy nhập kèm tên gian: ${owned.slice(0, 10).join(', ')}. Chưa ghi dòng nào.`);
+    } else {
+      for (const [productId, count] of [...totalByProduct]) {
+        const mine = shopRows.filter((r) => r.productId === productId);
+        const same = (r: { source: string; shopName: string }) => r.source === shop.source && r.shopName === shop.shopName;
+        if (mine.some((r) => same(r) && r.takenAt > shop.takenAt)) {
+          staleSkus.push(...(skusByProduct.get(productId) ?? []));
+          totalByProduct.delete(productId);
+          continue;
+        }
+        shopWrites.set(productId, count);
+        totalByProduct.set(productId, mine.filter((r) => !same(r)).reduce((sum, r) => sum + r.count, count));
+      }
+    }
     const changes: { productId: string; name: string; skus: string[]; from: number; to: number; jump: SoldJump | null }[] = [];
     let unchanged = 0;
     for (const [productId, to] of totalByProduct) {
@@ -2492,6 +2519,19 @@ export class CatalogService {
         held: held.map((c) => ({ productId: c.productId, name: c.name, skus: c.skus, from: c.from, to: c.to, jump: c.jump as SoldJump })),
         unknownSkus,
       };
+    }
+
+    if (shop) {
+      // Trước khi ghi tổng: tổng hỏng giữa chừng thì nhập lại cùng tệp vẫn ra đúng số, vì dòng gian là thay chứ không cộng.
+      await this.prisma.$transaction(
+        [...shopWrites].map(([productId, count]) =>
+          this.prisma.productShopSold.upsert({
+            where: { productId_source_shopName: { productId, source: shop.source, shopName: shop.shopName } },
+            create: { productId, source: shop.source, shopName: shop.shopName, count, takenAt: shop.takenAt },
+            update: { count, takenAt: shop.takenAt },
+          }),
+        ),
+      );
     }
 
     let updated = 0;
@@ -2529,7 +2569,7 @@ export class CatalogService {
       }
       updated += batch.length;
     }
-    return { updated, unchanged, held: [], unknownSkus };
+    return { updated, unchanged, held: [], unknownSkus, ...(staleSkus.length > 0 ? { staleSkus } : {}) };
   }
 
   /**

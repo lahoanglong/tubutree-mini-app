@@ -937,9 +937,10 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
           findMany: jest.fn().mockResolvedValue((opts.products ?? []).map((p) => ({ name: p.id.toUpperCase(), ...p }))),
           updateMany: jest.fn(() => Promise.resolve({ count: 1 })),
         },
+        productShopSold: { findMany: jest.fn().mockResolvedValue([]), upsert: jest.fn((x: unknown) => Promise.resolve(x)) },
         adminAuditLog: { create: jest.fn((x: unknown) => Promise.resolve(x)) },
         // Giao dịch tương tác: chạy callback với chính mock; ném trong callback = huỷ cả lô (không tạo dòng sổ).
-        $transaction: jest.fn((fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
+        $transaction: jest.fn((arg: ((tx: unknown) => Promise<unknown>) | Promise<unknown>[]) => (Array.isArray(arg) ? Promise.all(arg) : arg(prisma))),
       };
       const typed = prisma as unknown as PrismaService;
       return { prisma: typed, svc: new CatalogService(typed) };
@@ -1084,6 +1085,35 @@ describe('CatalogService — "đã bán" (soldExternal + soldApp)', () => {
       (prisma as any).product.updateMany.mockResolvedValueOnce({ count: 0 });
       await expect(svc.setSoldExternal([{ sku: 'A', count: 900 }, { sku: 'B', count: 20 }], ACTOR)).rejects.toBeInstanceOf(ConflictException);
       expect((prisma as any).adminAuditLog.create).not.toHaveBeenCalled();
+    });
+
+    const shop = { source: 'SHOPEE', shopName: 'Gian A', takenAt: new Date('2027-01-01') };
+    const row = (shopName: string, count: number, takenAt = '2026-12-31') => ({ productId: 'p1', source: 'SHOPEE', shopName, count, takenAt: new Date(takenAt) });
+
+    it('theo gian: tổng = gian này + các gian khác; nhập lại cùng gian là thay, không cộng dồn', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 300 }] });
+      (prisma as any).productShopSold.findMany.mockResolvedValue([row('Gian A', 200), row('Gian B', 100)]);
+      const r = await svc.setSoldExternal([{ sku: 'A', count: 250 }], { ...ACTOR, shop });
+      expect(r.updated).toBe(1);
+      expect((prisma as any).product.updateMany).toHaveBeenCalledWith({ where: { id: 'p1', soldExternal: 300 }, data: { soldExternal: 350 } });
+      expect((prisma as any).productShopSold.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { productId_source_shopName: { productId: 'p1', source: 'SHOPEE', shopName: 'Gian A' } }, update: { count: 250, takenAt: shop.takenAt } }),
+      );
+    });
+
+    it('theo gian: tệp cũ hơn số đang lưu của gian đó thì không ghi, trả staleSkus', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 200 }] });
+      (prisma as any).productShopSold.findMany.mockResolvedValue([row('Gian A', 200, '2027-02-01')]);
+      const r = await svc.setSoldExternal([{ sku: 'A', count: 10 }], { ...ACTOR, shop });
+      expect(r).toMatchObject({ updated: 0, staleSkus: ['A'] });
+      expect((prisma as any).productShopSold.upsert).not.toHaveBeenCalled();
+    });
+
+    it('đã ghi theo gian thì không cho ghi đè tổng bằng tay', async () => {
+      const { prisma, svc } = make({ variations: [{ sku: 'A', productId: 'p1' }], products: [{ id: 'p1', soldExternal: 200 }] });
+      (prisma as any).productShopSold.findMany.mockResolvedValue([row('Gian A', 200)]);
+      await expect(svc.setSoldExternal([{ sku: 'A', count: 10 }], ACTOR)).rejects.toBeInstanceOf(BadRequestException);
+      expect((prisma as any).product.updateMany).not.toHaveBeenCalled();
     });
 
     it('trần số đã bán thấp hơn trần Int để soldExternal + soldApp không tràn int4', () => {

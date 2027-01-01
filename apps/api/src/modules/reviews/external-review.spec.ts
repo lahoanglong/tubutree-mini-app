@@ -351,6 +351,17 @@ describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại
     expect(other.updates).toEqual([{ id: 'r1', images: [A, B] }]);
   });
 
+  it('ảnh AI loại được ghi lý do, không đè dòng đã có', async () => {
+    const { svc, prisma } = setup([]);
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    Object.assign(prisma, { reviewImageAssessment: { createMany } });
+    await svc.importExternal([{ ...item, images: [A], imageNotes: [{ url: B, verdict: 'UNSUITABLE', reason: 'ảnh xương rồng' }] }] as never);
+    expect(createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ reviewId: 'r1', imageKey: B, aiVerdict: 'UNSUITABLE', aiReason: 'ảnh xương rồng' })],
+      skipDuplicates: true,
+    });
+  });
+
   it('ảnh đã gỡ đọc bằng SQL chỉ lấy link http, loại dòng đã khôi phục', async () => {
     const { svc, prisma } = setup([]);
     await svc.importExternal([item] as never);

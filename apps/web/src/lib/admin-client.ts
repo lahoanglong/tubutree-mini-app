@@ -556,12 +556,24 @@ export interface ImportSoldExternalResult {
   held?: HeldSoldChange[];
   /** SKU không khớp phân loại nào (gõ sai?): các dòng này KHÔNG được ghi. Thiếu khi API cũ. */
   unknownSkus?: string[];
+  /** SKU mà gian này đã có số mới hơn ngày của lần nhập: KHÔNG được ghi. */
+  staleSkus?: string[];
+}
+/** Số của một gian: máy chủ lưu riêng theo gian rồi cộng lại. Bỏ trống thì `csv` là tổng gộp mọi sàn. */
+export interface SoldShop {
+  source: 'SHOPEE' | 'LAZADA' | 'TIKTOK' | 'TIKI';
+  shopName: string;
+  takenAt: string;
 }
 /** `reviewed` = các dòng nhảy vọt admin đã xem; máy chủ chỉ chấp nhận xác nhận cho đúng các dòng này. */
-export const importSoldExternal = (csv: string, reviewed?: HeldSoldChange[]) =>
+export const importSoldExternal = (csv: string, reviewed?: HeldSoldChange[], shop?: SoldShop) =>
   apiFetch<ImportSoldExternalResult>('/admin/products/sold-external', {
     method: 'POST',
-    body: reviewed ? { csv, confirmJump: true, expectHeld: reviewed.map((h) => ({ productId: h.productId, from: h.from, to: h.to })) } : { csv },
+    body: {
+      csv,
+      ...(reviewed ? { confirmJump: true, expectHeld: reviewed.map((h) => ({ productId: h.productId, from: h.from, to: h.to })) } : {}),
+      ...(shop ? { shop } : {}),
+    },
   });
 /** Nguồn số "đã bán" của từng sản phẩm: đơn trong app vs nhập tay từ sàn, kèm lần sửa số sàn gần nhất. Chỉ đọc. */
 export interface SoldSourceRow {

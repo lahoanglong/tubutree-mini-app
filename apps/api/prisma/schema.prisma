@@ -555,6 +555,7 @@ model Product {
   imageIllustrative Boolean              @default(false)
   variations       Variation[]
   reviews          Review[]
+  shopSold         ProductShopSold[]
   groupBuys        GroupBuy[]
   storefrontItems  StorefrontItem[]
   storefrontId     String?
@@ -3765,6 +3766,20 @@ model ReviewHelpful {
 /// `decidedBy`, `decidedAt`) là nguồn sự thật: ghi của AI không bao giờ đè dòng đã có quyết định (ON CONFLICT ... WHERE decision IS NULL ở
 /// review-image-assessment.service.ts, một câu SQL nguyên tử nên hai lượt song song cũng không đè). `decidedBy` không có khoá ngoại có chủ ý: xoá user
 /// không được làm rỗng cột và biến quyết định của người thành "chưa quyết". Đường đọc công khai của đánh giá không đọc bảng này.
+/// Số đã bán của một gian trên sàn cho một sản phẩm, lấy ngày `takenAt`. `Product.soldExternal` là tổng các dòng này.
+model ProductShopSold {
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  source    String   @db.VarChar(16)
+  shopName  String   @db.VarChar(120)
+  count     Int
+  takenAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@id([productId, source, shopName])
+  @@map("product_shop_sold")
+}
+
 model ReviewImageAssessment {
   id         String                   @id @default(cuid())
   reviewId   String
