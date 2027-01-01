@@ -19,7 +19,7 @@ export function BrandMark({ name, logoUrl }: { name: string; logoUrl?: string | 
         fontWeight: 600,
       }}
     >
-      {logoUrl ? <img src={logoUrl} alt="" onError={hideBrokenImage} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : name.charAt(0)}
+      {logoUrl ? <img src={logoUrl} alt="" loading="lazy" onError={hideBrokenImage} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : name.charAt(0)}
     </span>
   );
 }

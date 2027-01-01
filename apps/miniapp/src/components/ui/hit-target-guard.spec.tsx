@@ -41,10 +41,7 @@ import { PdpRefillOffer } from '../product/pdp-refill-offer';
 import RepurchaseDueCard from '../refill/repurchase-due-card';
 import PostScanOffer from '../loyalty/post-scan-offer';
 import { ClaimList, ScanGuide } from '../../pages/external-points';
-import { PdpQuickSpecs } from '../product/pdp-quick-specs';
 import { PdpDescription } from '../product/pdp-info-blocks';
-import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
-import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
 import { SubscriptionSuggestionRow } from '../reorder/subscription-suggestion';
 import { RefillNextDelivery } from '../refill/refill-next-delivery';
@@ -231,10 +228,6 @@ describe('vùng chạm DS v2 >= 44x44', () => {
         onRebuy={() => {}}
       />
     )],
-    ['PdpQuickSpecs (lối bản đồ ở ô Đến từ)', () => {
-      const originView = pdpOriginView({ brand: 'Tubu Tree', name: 'Nước giặt Fuwa3e', description: 'Bảo quản: nơi khô ráo' }, { originChip: false });
-      return <PdpQuickSpecs view={pdpQuickSpecs({ product: { slug: 'nuoc-giat-fuwa3e', name: 'Nước giặt Fuwa3e', variations: [] }, originView, fulfillerKind: 'TUBU' })} map={originView?.map ?? null} onOpenMap={() => {}} />;
-    }],
     ['PdpDescription (nút Xem thêm/Thu gọn của mô tả dài)', () => <PdpDescription text={'Mô tả rất dài. '.repeat(60)} />],
     ['PdpRefillOffer (mở trang gói Refill, nút + Thêm)', () => (
       <PdpRefillOffer

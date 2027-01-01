@@ -10,7 +10,7 @@ export function BrandMark({ name, logoUrl }: { name: string; logoUrl?: string | 
     >
       {logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logoUrl} alt="" onError={hideBrokenImage} width={40} height={40} className="h-full w-full object-cover" />
+        <img src={logoUrl} alt="" loading="lazy" onError={hideBrokenImage} width={40} height={40} className="h-full w-full object-cover" />
       ) : (
         name.charAt(0)
       )}
