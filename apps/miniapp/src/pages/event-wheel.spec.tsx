@@ -432,6 +432,12 @@ describe('Trang quay quà (Mini App)', () => {
     expect(m.navigate).toHaveBeenCalledWith('/browse');
   });
 
+  it('hết lượt khi còn ngày điểm danh: mời mai quay lại', async () => {
+    const s = state({ tickets: 0, spins: 3, groups: [] });
+    await openWheel({ ...s, event: { ...s.event, dailyCheckin: true, endsAt: '2099-01-01T00:00:00Z' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Mai điểm danh để có thêm 1 lượt nhé!');
+  });
+
   it('hết lượt nhưng còn nhiệm vụ chưa xong: giữ chữ làm nhiệm vụ, không có lời cảm ơn', async () => {
     await openWheel(state({ tickets: 0 }));
     expect(screen.getByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' })).toBeEnabled();

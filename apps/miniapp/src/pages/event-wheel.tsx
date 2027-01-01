@@ -414,7 +414,7 @@ export default function EventWheelPage({ path, search }: { path: string; search?
       </div>
       {(ended || outOfTurns) && (
         <div style={card}>
-          <p role="status">{ended ? W.wheelCopy.ended(event) : W.wheelCopy.outOfTickets(event)}</p>
+          <p role="status">{ended ? W.wheelCopy.ended(event) : W.wheelCopy.outOfTickets(event, serverNow())}</p>
           <Button fullWidth variant="secondary" style={top3} onPress={() => navigate(GO.products)}>
             {W.wheelCopy.viewProducts}
           </Button>

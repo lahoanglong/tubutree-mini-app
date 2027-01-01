@@ -507,7 +507,7 @@ export function EventWheelView({ slug: named, initial = null, entry }: { slug?: 
         </div>
         {(ended || outOfTurns) && (
           <div className={card}>
-            <p role="status" className="text-sm text-[color:var(--color-text-primary)]">{ended ? W.wheelCopy.ended(event) : W.wheelCopy.outOfTickets(event)}</p>
+            <p role="status" className="text-sm text-[color:var(--color-text-primary)]">{ended ? W.wheelCopy.ended(event) : W.wheelCopy.outOfTickets(event, serverNow())}</p>
             <Link href={GO.products} className={`${ui.btnSecondary} mt-3 w-full`}>
               {W.wheelCopy.viewProducts}
             </Link>
