@@ -8,6 +8,7 @@ export function SoldText({ text, style }: { text: string; style?: CSSProperties 
   return (
     <Text
       as="button"
+      className="tubu-hit-44"
       variant="caption"
       tone="tertiary"
       aria-expanded={open}

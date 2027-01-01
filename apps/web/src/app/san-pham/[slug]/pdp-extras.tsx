@@ -367,7 +367,7 @@ export function PdpSold({ text, product, slot }: { text: string; product: { vari
 function SoldText({ text, className }: { text: string; className: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${className} text-left ${open ? '' : 'whitespace-nowrap'}`}>
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`tubu-hit-44 ${className} text-left ${open ? '' : 'whitespace-nowrap'}`}>
       {open ? `${text} ${SOLD_WHERE}` : text}
     </button>
   );
