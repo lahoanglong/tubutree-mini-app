@@ -154,10 +154,21 @@ describe('AddressForm', () => {
       mocks.requestZaloProfile.mockReturnValue(new Promise((r) => { answer = r; }));
       mocks.user.current = { fullName: '', phone: '' };
       renderForm(<AddressForm initial={null} askZaloProfile onCancel={() => {}} onSaved={() => {}} />);
-      fireEvent.focus(inputNear('Người nhận'));
+      fireEvent.pointerDown(inputNear('Người nhận'));
       answer({ name: 'Lã Hoàng Long', phone: '0901234567' });
       await waitFor(() => expect(inputNear('Số điện thoại')).toHaveValue('0901234567'));
       expect(inputNear('Người nhận')).toHaveValue('');
+    });
+
+    it('bấm Lưu khi Zalo chưa trả lời: máy tự đưa con trỏ vào ô lỗi, khách chưa chạm nên vẫn được điền', async () => {
+      let answer!: (v: { name: string; phone: string }) => void;
+      mocks.requestZaloProfile.mockReturnValue(new Promise((r) => { answer = r; }));
+      mocks.user.current = { fullName: '', phone: '' };
+      renderForm(<AddressForm initial={null} askZaloProfile onCancel={() => {}} onSaved={() => {}} />);
+      fireEvent.click(screen.getByText('Lưu'));
+      await waitFor(() => expect(document.activeElement).toBe(inputNear('Người nhận')));
+      answer({ name: 'Lã Hoàng Long', phone: '0901234567' });
+      await waitFor(() => expect(inputNear('Người nhận')).toHaveValue('Lã Hoàng Long'));
     });
 
     it('máy dùng chung: người trước đã xin rồi thì tài khoản khác (id khác) vẫn được xin quyền', async () => {

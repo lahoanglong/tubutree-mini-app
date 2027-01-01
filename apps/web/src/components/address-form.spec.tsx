@@ -352,11 +352,23 @@ describe('AddressForm tạo mới — điền sẵn từ hồ sơ và địa gi�
     let resolveMe!: () => void;
     mocks.meGate = new Promise<void>((r) => { resolveMe = r; });
     const c = await mount();
-    act(() => { input(c, 'Người nhận').dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+    act(() => { input(c, 'Người nhận').dispatchEvent(new Event('pointerdown', { bubbles: true })); });
     resolveMe();
     await flush();
     expect(input(c, 'Người nhận').value).toBe('');
     expect(input(c, 'Số điện thoại').value).toBe('0901000004');
+  });
+
+  it('bấm Lưu khi hồ sơ chưa về: máy tự đưa con trỏ vào ô lỗi, khách chưa chạm nên vẫn được điền', async () => {
+    let resolveMe!: () => void;
+    mocks.meGate = new Promise<void>((r) => { resolveMe = r; });
+    const c = await mount();
+    click(saveBtn(c));
+    await flush();
+    expect(document.activeElement).toBe(input(c, 'Người nhận'));
+    resolveMe();
+    await flush();
+    expect(input(c, 'Người nhận').value).toBe('Phạm Văn CTV');
   });
 
   it('sửa địa chỉ có sẵn: không đè bằng hồ sơ', async () => {

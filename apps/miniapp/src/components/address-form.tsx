@@ -99,14 +99,14 @@ export function AddressForm({ initial, askZaloProfile = false, onCancel, onSaved
   const all = validateAddressFields(form, geo);
   const shown = (f: AddressField) => (submitted || touched[f as FormFields] ? all[f] : undefined);
 
-  const focused = useRef(new Set<FormFields>());
+  const pressed = useRef(new Set<FormFields>());
   // Chỉ điền vào ô còn trống: khách có thể đã gõ trong lúc sheet quyền của Zalo còn mở.
   const fillFromZalo = async (announceMiss: boolean) => {
     setAskingZalo(true);
     try {
       const p = await requestZaloProfile();
-      // Tự xin (không phải khách bấm nút) thì chừa ô khách đã chạm: chữ đang gõ sẽ nối vào sau giá trị vừa điền.
-      const keep = (k: 'recipient' | 'phone', v: string) => !!v.trim() || (!announceMiss && focused.current.has(k));
+      // Tự xin (không phải khách bấm nút) thì chừa ô khách đã bấm hay gõ: chữ đang gõ sẽ nối vào sau. Không tính focus: máy tự đưa con trỏ vào ô lỗi.
+      const keep = (k: 'recipient' | 'phone', v: string) => !!v.trim() || (!announceMiss && (pressed.current.has(k) || edited.current.has(k)));
       setForm((f) => ({
         ...f,
         recipient: keep('recipient', f.recipient) ? f.recipient : p.name,
@@ -232,7 +232,7 @@ export function AddressForm({ initial, askZaloProfile = false, onCancel, onSaved
         value={form[k]}
         maxLength={ADDRESS_INPUT_LIMIT[k]}
         onChange={setField(k)}
-        onFocus={() => focused.current.add(k)}
+        onPointerDown={() => pressed.current.add(k)}
         onBlur={blurField(k)}
         inputMode={k === 'phone' ? 'numeric' : undefined}
         autoComplete={k === 'phone' ? 'tel' : undefined}

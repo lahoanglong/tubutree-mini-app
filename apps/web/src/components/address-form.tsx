@@ -112,18 +112,19 @@ export function AddressForm({
     },
   });
 
-  // Ô khách đã chạm: hồ sơ về muộn không được điền vào, vì chữ đang gõ sẽ nối vào sau giá trị vừa điền (tên thành đôi).
-  const focused = useRef(new Set<'recipient' | 'phone'>());
+  // Ô khách đã bấm hay gõ: hồ sơ về muộn không điền, vì chữ đang gõ sẽ nối vào sau (tên thành đôi). Không tính focus: máy tự đưa con trỏ vào ô lỗi.
+  const pressed = useRef(new Set<'recipient' | 'phone'>());
   const prefilled = useRef(false);
   useEffect(() => {
     if (initial || !meQ.data || prefilled.current) return;
     prefilled.current = true;
     const name = usableProfileName(meQ.data.fullName);
     const phone = meQ.data.phone ?? '';
+    const handled = (k: 'recipient' | 'phone') => pressed.current.has(k) || edited.current.has(k);
     setForm((f) => ({
       ...f,
-      recipient: f.recipient.trim() || focused.current.has('recipient') ? f.recipient : name,
-      phone: f.phone.trim() || focused.current.has('phone') ? f.phone : phone,
+      recipient: f.recipient.trim() || handled('recipient') ? f.recipient : name,
+      phone: f.phone.trim() || handled('phone') ? f.phone : phone,
     }));
     setGeo((g) => (g.provinceCode ? g : (pickLastGeo(queryClient.getQueryData<AddressDTO[]>(['addresses'])) ?? g)));
   }, [initial, meQ.data, queryClient]);
@@ -186,7 +187,7 @@ export function AddressForm({
         error={shown('recipient')}
         maxLength={RECIPIENT_MAX}
         autoComplete="name"
-        onFocus={() => focused.current.add('recipient')}
+        onPointerDown={() => pressed.current.add('recipient')}
         onBlur={() => touch('recipient')}
         onChange={(v) => editField('recipient', v)}
         onPasteAddress={pasteAddress('recipient')}
@@ -199,7 +200,7 @@ export function AddressForm({
         autoComplete="tel"
         inputMode="tel"
         tabular
-        onFocus={() => focused.current.add('phone')}
+        onPointerDown={() => pressed.current.add('phone')}
         // Chuẩn hoá khi rời ô và khi dán cả số, không phải từng phím: sửa chữ đang gõ giữa chừng sẽ làm con trỏ nhảy.
         onBlur={() => {
           touch('phone');
@@ -265,7 +266,7 @@ function TextField({
   label,
   value,
   onChange,
-  onFocus,
+  onPointerDown,
   onBlur,
   error,
   maxLength,
@@ -278,7 +279,7 @@ function TextField({
   label: string;
   value: string;
   onChange: (v: string) => void;
-  onFocus?: () => void;
+  onPointerDown?: () => void;
   onBlur: () => void;
   error?: string;
   maxLength: number;
@@ -299,7 +300,7 @@ function TextField({
         <input
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onFocus={onFocus}
+          onPointerDown={onPointerDown}
           onBlur={onBlur}
           onPaste={(e) => {
             if (onPasteAddress?.(e)) return;
