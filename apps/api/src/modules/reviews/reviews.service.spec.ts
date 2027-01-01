@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ReviewsService, reviewImageRef, reviewImageVersions } from './reviews.service';
+import { PRODUCT_SLUG_RENAMES } from '@tubutree/shared-types';
 import { encodeKeysetCursor } from '../../common/keyset-cursor';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -502,6 +503,14 @@ describe('ReviewsService.create', () => {
         where: { userId: 'u1', refType: 'REVIEW', reason: { in: ['REVIEW:tinh-dau', 'REVIEW_DELETE:p1'] } },
         select: { delta: true, refId: true },
       });
+    });
+
+    it('món đã đổi đường dẫn: dòng thưởng ghi theo đường dẫn cũ vẫn được tính', async () => {
+      const [oldSlug, newSlug] = Object.entries(PRODUCT_SLUG_RENAMES)[0]!;
+      const prisma = withLedger([]);
+      (prisma as unknown as { product: { findUnique: jest.Mock } }).product.findUnique.mockResolvedValue({ id: 'p1', slug: newSlug });
+      await create(prisma);
+      expect(prisma.pointsTransaction.findMany.mock.calls[0]![0].where.reason).toEqual({ in: [`REVIEW:${newSlug}`, `REVIEW:${oldSlug}`, 'REVIEW_DELETE:p1'] });
     });
 
     it('đọc sổ TRƯỚC khi tạo đánh giá (pointsEarned nằm trên dòng đánh giá)', async () => {

@@ -16,7 +16,7 @@ import { KEYSET_ORDER } from '../../common/keyset-cursor';
 import { endOfVnDay, startOfVnDay } from '../../common/vn-time';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
-import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, type GreenCornerResponse, type GuestOrderReviewResultDTO } from '@tubutree/shared-types';
+import { GREEN_CORNER_MAX_ITEMS, GREEN_CORNER_MAX_PHOTOS, normalizeEcoTags, otherProductSlug, type GreenCornerResponse, type GuestOrderReviewResultDTO } from '@tubutree/shared-types';
 // Import giá trị (không `import type`): Nest đọc kiểu tham số constructor lúc chạy để tiêm SystemConfigService.
 import { SystemConfigService } from '../system-config/system-config.service';
 import { buyerVariantLabel, externalReviewKey, isBoughtMarketplaceOrder, normalizeMarketplaceOrderSn } from './external-review';
@@ -569,15 +569,16 @@ export class ReviewsService {
    *
    * Cộng mọi dòng sổ REVIEW của cặp (khách, sản phẩm): thưởng dương `REVIEW:<slug>`, thu hồi âm `REVIEW_DELETE:<id sản
    * phẩm>` (xoá đánh giá) và `REVIEW_RETURN:<id đánh giá>` (trả hàng); còn dương nghĩa là còn phần thưởng chưa thu hồi. Dòng
-   * trả hàng không mang id sản phẩm nên tra theo id đánh giá của các dòng thưởng của cặp. slug không đổi sau khi tạo sản
-   * phẩm (đồng bộ Pancake chỉ ghi slug lúc tạo).
+   * trả hàng không mang id sản phẩm nên tra theo id đánh giá của các dòng thưởng của cặp. slug chỉ đổi theo
+   * PRODUCT_SLUG_RENAMES (đồng bộ Pancake chỉ ghi slug lúc tạo), nên dòng thưởng ghi theo đường dẫn kia cũng được tính.
    */
   private async rewardAlreadyKept(tx: Db, userId: string, product: { id: string; slug: string }): Promise<boolean> {
+    const other = otherProductSlug(product.slug);
     const rows = await tx.pointsTransaction.findMany({
       where: {
         userId,
         refType: 'REVIEW',
-        reason: { in: [`REVIEW:${product.slug}`, `REVIEW_DELETE:${product.id}`] },
+        reason: { in: [`REVIEW:${product.slug}`, ...(other ? [`REVIEW:${other}`] : []), `REVIEW_DELETE:${product.id}`] },
       },
       select: { delta: true, refId: true },
     });

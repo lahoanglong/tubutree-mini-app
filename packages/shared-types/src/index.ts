@@ -81,3 +81,4 @@ export * from './eco-swap';
 export * from './restock-guest';
 export * from './cart-share';
 export * from './variation-label';
+export * from './product-slug-renames';
