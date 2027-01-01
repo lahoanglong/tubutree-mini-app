@@ -247,8 +247,8 @@ export default function BrandViewPage() {
                 });
               }}
               aria-label={followQ.data?.following ? fillCopy('shop.following') : undefined}
-              // Đứng cạnh tên thương hiệu ở 360px: đệm hẹp, đang theo dõi chỉ còn chữ.
-              style={{ minWidth: '2.75rem', paddingLeft: 'var(--p-space-3)', paddingRight: 'var(--p-space-3)' }}
+              // Đứng cạnh tên thương hiệu ở 360px: chữ 14px, đệm hẹp; hai trạng thái cùng bề rộng để bấm vào nút không nhảy hàng.
+              style={{ minWidth: '7rem', fontSize: 'var(--type-body-sm-size)', paddingLeft: 'var(--p-space-3)', paddingRight: 'var(--p-space-3)' }}
             >
               {fillCopy(followQ.data?.following ? 'shop.following' : 'shop.follow')}
             </Button>

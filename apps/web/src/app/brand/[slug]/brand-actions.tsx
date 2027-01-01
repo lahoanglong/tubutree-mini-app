@@ -12,7 +12,6 @@ import { shareDescription } from '@tubutree/app-core/commerce/share-offer';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { Button } from '@/components/mini/button';
-import { Icon } from '@/components/mini/icon';
 import { IconButton } from '@/components/mini/icon-button';
 import { SectionHeader } from '@/components/mini/section-header';
 import { Sheet } from '@/components/ui/sheet';
@@ -95,8 +94,8 @@ export function BrandActions({ slug, name, followerCount, children }: { slug: st
         aria-label={following ? fillCopy('shop.following') : undefined}
         aria-pressed={authed ? following : undefined}
         onPress={onFollow}
-        // Đứng cạnh tên thương hiệu ở 360px: đệm hẹp, đang theo dõi chỉ còn chữ.
-        className="!min-w-11 !px-2 md:!min-w-[7.5rem] md:!px-6"
+        // Đứng cạnh tên thương hiệu ở 360px: chữ 14px, đệm hẹp; hai trạng thái cùng bề rộng để bấm vào nút không nhảy hàng.
+        className="!min-w-28 !px-2 !text-sm md:!min-w-[7.5rem] md:!px-6 md:!text-base"
       >
         {fillCopy(following ? 'shop.following' : 'shop.follow')}
       </Button>
