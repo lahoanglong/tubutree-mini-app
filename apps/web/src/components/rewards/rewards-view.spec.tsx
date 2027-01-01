@@ -61,6 +61,8 @@ beforeEach(() => {
   state.pathname = '/uu-dai';
   state.search = '';
   pause.on = false;
+  // Tab lọc quà nằm trên URL: không đặt lại thì bài sau mở đúng tab bài trước vừa chọn.
+  window.history.replaceState(null, '', '/uu-dai');
 });
 
 describe('RewardsView khi tạm ngưng đặt hàng', () => {
