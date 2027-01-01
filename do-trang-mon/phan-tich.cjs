@@ -71,5 +71,7 @@ for (const [when, t] of Object.entries(total)) {
   console.log(`== ${when === 'dau' ? 'JS lần đầu (theo manifest)' : 'JS tải thêm sau đó'}: ${(Object.values(t).reduce((a, b) => a + b, 0) / 1024).toFixed(1)} KB gzip`);
   for (const [g, b] of Object.entries(t).sort((a, b) => b[1] - a[1])) if (b > 500) console.log(`${(b / 1024).toFixed(1).padStart(6)}  ${g}`);
 }
+console.log('== dòng thời gian lượt đầu (bắt đầu, xong, byte, tệp)');
+for (const l of Object.values(out.lab)) for (const [p, s, e, n] of [...l.runs[0].resources].sort((a, b) => a[1] - b[1])) console.log(`T ${s} ${e} ${n} ${p.slice(-70)}`);
 console.log('== chunk');
 for (const c of chunks.sort((a, b) => b.kb - a.kb)) if (c.kb > 2) console.log(`${c.when} ${c.kb} ${c.rel}: ${c.top.join(' | ')}`);

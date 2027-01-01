@@ -46,6 +46,9 @@ jobs:
         run: |
           sed -i 's/reactStrictMode: true,/reactStrictMode: true, productionBrowserSourceMaps: true,/' apps/web/next.config.mjs
           grep -c productionBrowserSourceMaps apps/web/next.config.mjs
+          mkdir -p apps/web/public
+          (cd apps/api && node -e "const s=require('sharp');s({create:{width:1000,height:1000,channels:3,background:'#888',noise:{type:'gaussian',mean:128,sigma:18}}}).jpeg({quality:60}).toFile('../web/public/do.jpg')")
+          (cd apps/api && pnpm exec tsx -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.product.updateMany({data:{images:['http://localhost:3112/do.jpg'],thumbnail:'http://localhost:3112/do.jpg'}}).then(()=>p.\$disconnect())")
           (pnpm --filter @tubutree/api dev > api.log 2>&1 &)
           timeout 180 sh -c 'until curl -sf http://localhost:3111/api/health >/dev/null; do sleep 2; done'
           NODE_ENV=production pnpm --filter @tubutree/web exec next build
