@@ -1008,7 +1008,12 @@ model Variation {
   weight                        Int?
   /// Ảnh đầu tiên Pancake gắn cho biến thể (cũng nằm trong `products.images`): chọn biến thể thì thư viện ảnh PDP nhảy tới ảnh này. NULL = Pancake không gửi ảnh cho biến thể.
   imageUrl                      String?
+  /// Tổng các dòng `product_shop_sold` của phân loại này (nhập theo gian). Số nhập không kèm gian không chia được nên không vào đây.
+  soldExternal                  Int       @default(0)
+  /// Đơn DELIVERED trong app (cron recompute), như `Product.soldApp` nhưng theo phân loại.
+  soldApp                       Int       @default(0)
 
+  shopSold           VariationShopSold[]
   cartItems          CartItem[]
   dealerPriceHistory DealerPriceHistory[]
   subscriptions      Subscription[]
@@ -3792,7 +3797,7 @@ model ReviewHelpful {
 /// `decidedBy`, `decidedAt`) là nguồn sự thật: ghi của AI không bao giờ đè dòng đã có quyết định (ON CONFLICT ... WHERE decision IS NULL ở
 /// review-image-assessment.service.ts, một câu SQL nguyên tử nên hai lượt song song cũng không đè). `decidedBy` không có khoá ngoại có chủ ý: xoá user
 /// không được làm rỗng cột và biến quyết định của người thành "chưa quyết". Đường đọc công khai của đánh giá không đọc bảng này.
-/// Số đã bán của một gian trên sàn cho một sản phẩm, lấy ngày `takenAt`. `Product.soldExternal` là tổng các dòng này.
+/// Số đã bán của một gian cho cả sản phẩm, lưu trước khi có `VariationShopSold`: không chia được theo phân loại. Gian nhập lại thì dòng này bị xoá.
 model ProductShopSold {
   productId String
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -3804,6 +3809,20 @@ model ProductShopSold {
 
   @@id([productId, source, shopName])
   @@map("product_shop_sold")
+}
+
+/// Số đã bán của một gian trên sàn cho một phân loại, lấy ngày `takenAt`. `Product.soldExternal` là tổng các dòng này (cộng dòng cũ cấp sản phẩm).
+model VariationShopSold {
+  variationId String
+  variation   Variation @relation(fields: [variationId], references: [id], onDelete: Cascade)
+  source      String    @db.VarChar(16)
+  shopName    String    @db.VarChar(120)
+  count       Int
+  takenAt     DateTime
+  updatedAt   DateTime  @updatedAt
+
+  @@id([variationId, source, shopName])
+  @@map("variation_shop_sold")
 }
 
 model ReviewImageAssessment {

@@ -265,11 +265,16 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261231100000_staff_order_late_zalo_flag',
   // Bảng mới rỗng product_shop_sold (khoá ngoại tới products, xoá theo món); image cũ không đọc, không ghi.
   '20270101100000_product_shop_sold',
+<<<<<<< HEAD
   // 2 bảng mới rỗng và 2 khoá cấu hình (cờ tắt); image cũ không đọc, không ghi.
   '20270101120000_review_ai_summary',
   // Hai bảng mới rỗng guest_referral_invites, referral_reward_holds, không khoá ngoại, và một dòng system_configs (referral.guest_invite_enabled tắt).
   // Image cũ không đọc: khách đã nhận link mời sẽ theo luật thưởng cũ, không cần SĐT đã xác minh; dòng chờ nằm yên tới khi image mới chạy lại.
   '20261224110000_guest_referral_invites',
+=======
+  // Bảng mới rỗng variation_shop_sold và hai cột mặc định 0 ở variations; image cũ không đọc, không ghi.
+  '20270101130000_variation_shop_sold',
+>>>>>>> 93b8c17dd1ba7f2dd04b58cd3c490f4598434307
 ];
 
 /**

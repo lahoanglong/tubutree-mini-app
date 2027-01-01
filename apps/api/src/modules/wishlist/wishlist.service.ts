@@ -9,6 +9,7 @@ import { CARD_VARIATION_SELECT } from '../catalog/card-select';
 import { cardPrices, representativeVariation } from '../catalog/variation-order';
 import { CARD_PRODUCT_SELECT, cardInStock, withCoverImages } from '../catalog/card-select';
 import { publicProductThumb } from '../../common/public-image';
+import { cardsWithoutSold } from '../catalog/sold-by-size';
 
 // Chặn tăng trưởng vô hạn: giới hạn hợp lý cho 1 wishlist (không ai cần thích quá số này).
 const MAX_WISHLIST_ITEMS = 500;
@@ -45,6 +46,7 @@ export class WishlistService {
       const saved = savedById.get(p.id);
       return saved?.price != null && saved.variationId != null && saved.variationId === cardPrices({ basePrice: 0, salePrice: null }, p.variations).repVariationId ? saved.price : null;
     };
+    const noSold = await cardsWithoutSold(this.prisma, this.config, products.map((p) => p.id));
     // Giữ thứ tự thêm gần nhất, bỏ sản phẩm đã ẩn/xóa hoặc thuộc nhóm hạn chế trên Mini App.
     return rows
       .map((r) => byId.get(r.productId))
@@ -62,7 +64,8 @@ export class WishlistService {
         // không hiển thị sao đánh giá/đã bán như card catalog cùng sản phẩm.
         ratingAvg: p.ratingAvg,
         reviewCount: p.reviewCount,
-        sold: (p.soldExternal ?? 0) + (p.soldApp ?? 0),
+        sold: noSold.has(p.id) ? 0 : (p.soldExternal ?? 0) + (p.soldApp ?? 0),
+        ...(noSold.has(p.id) ? { soldRank: (p.soldExternal ?? 0) + (p.soldApp ?? 0) } : {}),
         createdAt: p.createdAt?.toISOString(),
         ...(p.imageIllustrative === true ? { illustrative: true } : {}),
         ...(isPreorderVariations(p.variations) ? { preorder: true } : {}),

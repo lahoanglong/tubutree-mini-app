@@ -5,7 +5,9 @@ import type { SystemConfigService } from '../system-config/system-config.service
 import { runInClientChannel } from '../../common/client-channel';
 import { MINIAPP_RESTRICTED_PRODUCT_WHERE } from '../catalog/miniapp-restricted';
 
-const cfg = (on = false) => ({ get: jest.fn().mockResolvedValue(on) }) as unknown as SystemConfigService;
+// Chỉ bật cờ giá lúc lưu; cờ khác (vd "Đã bán" theo dung tích) giữ mặc định.
+const cfg = (on = false) =>
+  ({ get: jest.fn(async (key: string, fallback: unknown) => (key === 'wishlist.saved_price_enabled' ? on : fallback)) }) as unknown as SystemConfigService;
 
 const variation = (stock: number) => ({ id: 'v1', sku: 'SKU', retailPrice: 100000, salePrice: null, stock });
 const product = (id: string, opts: { stock?: number } = {}) => ({

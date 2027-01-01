@@ -25,6 +25,7 @@ export interface BrandProductView {
   ratingAvg: number;
   reviewCount: number;
   sold?: number;
+  soldRank?: number;
   inStock: boolean;
 }
 export interface DealerRewardView {

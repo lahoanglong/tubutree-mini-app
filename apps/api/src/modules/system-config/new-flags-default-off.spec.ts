@@ -34,6 +34,7 @@ const FLAG_KEYS = [
   'catalog.eco_home_quiz_enabled',
   'catalog.pdp_eco_swap_enabled',
   'catalog.restock_guest_enabled',
+  'catalog.sold_by_size_enabled',
   'catalog.viewed_price_notice_enabled',
   'loyalty.scan_shop_shelf_enabled',
   'ops.page_freeze_alert_enabled',

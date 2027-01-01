@@ -123,6 +123,20 @@ describe('ProductDetailPage — giờ vàng ở chỗ biên (D7 #12)', () => {
     expect(screen.getByText(/^Đã bán 1,2k.* trên Tubu Tree và các sàn$/)).toBeInTheDocument();
   });
 
+  it('món trộn dung tích: "Đã bán" đổi theo phân loại đang chọn, phân loại chưa bán thì ẩn', async () => {
+    const size = (id: string, name: string, sold: number) => ({ id, sku: id, name, attributes: {}, retailPrice: 100_000, salePrice: null, stock: 5, sold });
+    mocks.fetchProduct.mockResolvedValue({ ...product, variations: [size('a', '500ml', 212), size('b', '5L', 27), size('c', '10L', 0)] });
+    mocks.fetchActiveFlashSales.mockResolvedValue([]);
+    renderPdp();
+    const chips = within(await screen.findByRole('group', { name: 'Phân loại nhanh' })).getAllByRole('button');
+    expect(screen.getByText('Đã bán 212')).toBeInTheDocument();
+    fireEvent.click(chips[1]!);
+    expect(screen.getByText('Đã bán 27')).toBeInTheDocument();
+    expect(screen.queryByText('Đã bán 212')).toBeNull();
+    fireEvent.click(chips[2]!);
+    expect(screen.queryByText(/^Đã bán/)).toBeNull();
+  });
+
   it('API gửi giới hạn mua: ghi "Mỗi khách tối đa n"; không gửi thì không có dòng', async () => {
     mocks.fetchActiveFlashSales.mockResolvedValue([flash({ perUserLimit: 3 })]);
     const first = renderPdp();

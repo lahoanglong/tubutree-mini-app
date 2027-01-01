@@ -24,7 +24,7 @@ import { parseRichText } from '@tubutree/app-core/rich-text';
 import { fetchActiveFlashSalesNoSync, toFlashSeed } from '@/lib/server-flash';
 import { RelatedArticles } from '@/components/articles/related-articles';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
-import { formatSold, getProduct, pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
+import { getProduct,pdpFulfillerText, pdpPartnerNote, pdpUnavailableText } from '@/lib/api';
 import AddToCart from '@/components/add-to-cart';
 import { PdpPrice } from '@/components/flash-price';
 import { PdpEtaCutoff, PdpShipDecision }from '@/components/pdp-decision/pdp-ship-decision';
@@ -162,7 +162,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // (URL riêng, giỏ và đơn như cũ); khối mua tự so tiết kiệm theo phân loại đang chọn. Gói hết hàng hoặc gian hàng tạm nghỉ thì không chip.
   const refillAsChip = refillFirstOn(publicConfig) && refillVariantUiOn(publicConfig);
   const chipPair = refillAsChip && !unavailableText && refillPair?.inStock ? refillPair : null;
-  const soldText = formatSold(product.sold);
   const fromStore = product.fulfiller?.kind === 'MERCHANT' || product.fulfiller?.kind === 'UNAVAILABLE';
   // Đổi trả và vận chuyển khai cho hàng Tubu Tree giao; hàng của gian hàng đối tác có phí và hạn riêng nên không khai thay họ.
   const productPolicy = fromStore
@@ -311,11 +310,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               {/* Giờ vàng: dòng giá trống nên "Đã bán" ở dòng đánh giá (PdpSold chọn chỗ); rỗng cả hai thì dòng không chiếm chỗ. */}
               <div className="mt-1.5 flex items-center justify-between gap-2 empty:hidden">
                 <PdpRating average={product.ratingAvg} count={product.reviewCount} />
-                {soldText && <PdpSold text={soldText} product={product} slot="rating" />}
+                <PdpSold sold={product.sold} product={product} slot="rating" />
               </div>
               <div className="flex flex-wrap items-baseline gap-x-3 empty:hidden">
                 <PdpPrice product={product} />
-                {soldText && <PdpSold text={soldText} product={product} slot="price" />}
+                <PdpSold sold={product.sold} product={product} slot="price" />
                 <PdpUnitPrice product={product} initialConfig={publicConfig} />
               </div>
               {/* Điện thoại: tồn kho · ngày nhận (chung một dòng chữ) rồi câu miễn phí giao đứng ngay dưới giá để có trong màn đầu, trên khung "Mua nhiều giảm sâu".

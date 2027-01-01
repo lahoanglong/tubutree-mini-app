@@ -58,6 +58,7 @@ export interface ShopProductLike {
   basePrice: number;
   salePrice?: number | null;
   sold?: number | null;
+  soldRank?: number | null;
   createdAt?: string | null;
 }
 
@@ -75,7 +76,7 @@ export function sortShopProducts<T extends ShopProductLike>(items: readonly T[],
     price_asc: (a, b) => price(a) - price(b),
     price_desc: (a, b) => price(b) - price(a),
     newest: (a, b) => time(b) - time(a),
-    best_seller_30d: (a, b) => Number(b.sold ?? 0) - Number(a.sold ?? 0),
+    best_seller_30d: (a, b) => Number(b.soldRank ?? b.sold ?? 0) - Number(a.soldRank ?? a.sold ?? 0),
   };
   return list.sort(by[s]);
 }
@@ -144,6 +145,7 @@ interface StatProduct {
   ratingAvg?: number | null;
   reviewCount?: number | null;
   sold?: number | null;
+  soldRank?: number | null;
 }
 
 function rollUp(products: StatProduct[]): { ratingAvg: number | null; sold: number | null } {
@@ -157,7 +159,7 @@ function rollUp(products: StatProduct[]): { ratingAvg: number | null; sold: numb
       reviews += n;
       weighted += avg * n;
     }
-    const s = Number(p.sold ?? 0);
+    const s = Number(p.soldRank ?? p.sold ?? 0);
     if (Number.isFinite(s) && s > 0) sold += s;
   }
   return { ratingAvg: reviews >= MIN_REVIEWS_FOR_RATING ? weighted / reviews : null, sold: sold > 0 ? sold : null };

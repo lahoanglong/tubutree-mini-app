@@ -414,6 +414,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Giá theo đơn vị và nhãn "Lợi hơn" biến mất khỏi trang sản phẩm trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.sold_by_size_enabled',
+    group: 'display',
+    label: '"Đã bán" theo đúng dung tích đang chọn',
+    description: 'Món trộn nhiều dung tích: trang sản phẩm (Mini App và web) đổi số "Đã bán" theo dung tích đang chọn, bằng số nhập theo gian cộng đơn trong app; số bằng 0 thì ẩn. Thẻ món trong danh sách không nói số, xếp hạng vẫn theo tổng.',
+    fallback: false,
+    onWarning: 'Số nhập tay cũ không chia được cho từng dung tích nên các món này mất số đó cho tới khi bạn nhập số đã bán theo từng gian. Nhập tệp theo gian trước rồi hãy bật.',
+    offWarning: 'Số "Đã bán" về lại tổng của cả món như cũ. Không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'shipping.pdp_eta_enabled',
     group: 'display',
     label: 'Ngày nhận dự kiến và phần còn thiếu để Miễn phí giao hàng trên trang sản phẩm',
