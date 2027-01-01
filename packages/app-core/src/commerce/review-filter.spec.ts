@@ -36,6 +36,13 @@ describe('reviewFilterChips', () => {
     expect(reviewFilterChips({ videoCount: 0 }).filter((c) => typeof c.key === 'number')).toHaveLength(0);
   });
 
+  it('chip có số bằng "Tất cả" thì ẩn; còn mình "Tất cả" thì ẩn cả hàng; chip đang chọn ở lại', () => {
+    const allSame = { count: 10, distribution: { '5': 10 }, photoCount: 10, videoCount: 0, sourceCounts: { all: 10, withPhoto: 10, marketplace: 10, app: 0 } };
+    expect(reviewFilterChips(allSame)).toEqual([]);
+    expect(reviewFilterChips({ ...allSame, photoCount: 4 }).map((c) => c.key)).toEqual(['all', 'photo']);
+    expect(reviewFilterChips(allSame, 5).map((c) => c.key)).toEqual(['all', 5]);
+  });
+
   it('khoá lọc của chip sao là chính số sao, 2 và 1 sao không bị bỏ sót', () => {
     expect(reviewFilterChips(undefined).filter((c) => typeof c.key === 'number').map((c) => c.key)).toEqual([5, 4, 3, 2, 1]);
   });

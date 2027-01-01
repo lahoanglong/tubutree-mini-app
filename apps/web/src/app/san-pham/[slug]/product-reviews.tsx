@@ -279,6 +279,7 @@ export function ProductReviews({ slug }: { slug: string }) {
   // Nút "Xem thêm đánh giá" của phần thu gọn biến mất khi mở danh sách: đưa tiêu điểm tới hàng chip để bàn phím và trình đọc màn hình không rơi về
   // đầu trang. Mở bằng chip thì tiêu điểm vẫn ở chip vừa bấm.
   const listTop = useRef<HTMLDivElement>(null);
+  const fullList = useRef<HTMLUListElement>(null);
   const focusChips = useRef(false);
   const openList = () => {
     focusChips.current = true;
@@ -287,7 +288,8 @@ export function ProductReviews({ slug }: { slug: string }) {
   useEffect(() => {
     if (!expanded || !focusChips.current) return;
     focusChips.current = false;
-    listTop.current?.focus({ preventScroll: true });
+    // Hàng chip ẩn thì không nhận được tiêu điểm: đưa tới danh sách đầy đủ.
+    (listTop.current?.hidden ? fullList.current : listTop.current)?.focus({ preventScroll: true });
   }, [expanded]);
   const reviewItem = (r: (typeof items)[number]) => {
     const mine = mineById.get(r.id);
@@ -519,7 +521,7 @@ export function ProductReviews({ slug }: { slug: string }) {
 
           {/* Hàng chip lọc như Mini App, có cả lúc thu gọn: đổi bộ lọc thì mở danh sách đầy đủ ở 5 dòng đầu của chip đó. */}
           {/* Hàng dưới cách hàng trên 12px (gap-y-3): chip nhìn cao ~33px, vùng chạm 44px giãn ~5,5px mỗi phía; khoảng 8px làm vùng chạm hai hàng chồng nhau. */}
-          <div ref={listTop} tabIndex={-1} aria-label={fillCopy('review.filterGroup')} role="group" className="mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none">
+          <div ref={listTop} tabIndex={-1} aria-label={fillCopy('review.filterGroup')} role="group" hidden={chips.length === 0} className={chips.length === 0 ? 'hidden' : 'mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none'}>
             {chips.map((f) => (
               <Chip
                 key={String(f.key)}
@@ -583,7 +585,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                 <ListFailed onRetry={() => filteredQ.refetch()} />
               ) : (
                 <>
-                  <ul className="mt-3">{items.slice(0, visible).map(reviewItem)}</ul>
+                  <ul ref={fullList} tabIndex={-1} className="mt-3 outline-none">{items.slice(0, visible).map(reviewItem)}</ul>
                   {items.length === 0 && <EmptyState variant="inline" art="search" heading="Không có đánh giá khớp bộ lọc." />}
                   {list.more === 'error' && visible >= items.length ? (
                     <ListFailed onRetry={retryMore} />

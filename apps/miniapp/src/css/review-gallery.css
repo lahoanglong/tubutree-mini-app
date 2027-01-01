@@ -70,6 +70,7 @@
   white-space: nowrap;
 }
 .tubu-review-head-name {
+  margin-inline-end: var(--space-inline-xs);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -87,6 +88,7 @@
   line-height: var(--type-caption-lh);
 }
 .tubu-review-source-badge {
+  margin-inline-end: var(--space-inline-xs);
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;

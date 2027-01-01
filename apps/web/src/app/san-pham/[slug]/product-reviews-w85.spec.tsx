@@ -41,7 +41,7 @@ describe('ProductReviews (W85: ảnh từ khách đã mua, chip Từ sàn TMĐT,
     };
     mocks.fetchReviews.mockResolvedValue({
       average: 5,
-      count: 1,
+      count: 2,
       photoCount: 1,
       videoCount: 0,
       distribution: { 5: 1, 4: 0, 3: 0, 2: 0, 1: 0 },

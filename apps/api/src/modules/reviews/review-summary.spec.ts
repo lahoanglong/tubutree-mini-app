@@ -71,6 +71,19 @@ describe('tóm tắt đánh giá: đọc công khai', () => {
     }) as never;
   const on = { get: async () => true } as never;
 
+  it('số "từ N đánh giá" chỉ đếm đánh giá đã đọc còn hiện ở đúng món, không lớn hơn số đang hiện', async () => {
+    const readIds = Array.from({ length: 30 }, (_, i) => `r${i}`);
+    const rows = readIds.map((id, i) => ({ id, productId: i < 12 ? 'p' : 'khac', isVisible: i !== 11, comment: 'x' }));
+    const match = (where: { productId: string; isVisible: boolean; id?: { in: string[] } }) =>
+      rows.filter((r) => r.productId === where.productId && r.isVisible === where.isVisible && (!where.id || where.id.in.includes(r.id)));
+    const db = {
+      reviewSummary: { findUnique: async () => ({ points: [{ kind: 'praise', text: 'Thơm', reviewIds: ['r0', 'r1'] }], readIds }) },
+      review: { count: async ({ where }: any) => match(where).length, findMany: async ({ where }: any) => match(where) },
+    };
+    const out = await publicReviewSummary(db as never, { get: async () => true } as never, 'p');
+    expect(out?.basedOn).toBe(11);
+  });
+
   it('cờ tắt thì không đọc gì', async () => {
     await expect(publicReviewSummary({} as never, { get: async () => false } as never, 'p')).resolves.toBeNull();
   });
