@@ -68,6 +68,7 @@ import { OptionalNotNull } from '../../common/decorators/optional-not-null.decor
 import { COUPON_LIST_STATUSES, COUPON_TITLE_MAX, type CouponListStatus } from './coupon-input-rules';
 import { DEALER_PRICE_CSV_MAX_LENGTH } from './dealer-price-import';
 import { soldExternalRowsOrThrow } from './sold-external-csv';
+import { EXTERNAL_REVIEW_SOURCES } from '../reviews/external-review';
 import { trimInvisible } from '../../common/text-trim';
 
 /**
@@ -304,7 +305,14 @@ export class ImportDealerPricesDto {
   @IsOptional() @IsString() @MaxLength(DEALER_PRICE_CSV_MAX_LENGTH) csv?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(IMPORT_ROWS_MAX) @ValidateNested({ each: true }) @Type(() => DealerPriceRowDto) rows?: DealerPriceRowDto[];
 }
+export class SoldExternalShopDto {
+  @IsIn(EXTERNAL_REVIEW_SOURCES) source!: string;
+  @Trim() @IsString() @IsNotEmpty() @MaxLength(120) shopName!: string;
+  /** Ngày tải tệp từ sàn. Tệp cũ hơn số đang lưu của gian đó thì không ghi đè. */
+  @IsDateString() takenAt!: string;
+}
 export class ImportSoldExternalDto {
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => SoldExternalShopDto) shop?: SoldExternalShopDto;
   // Dán "sku,số-đã-bán" (mỗi dòng 1 SKU) — tổng đã bán gom từ sàn ngoài. Hoặc rows JSON.
   @IsOptional() @IsString() @MaxLength(DEALER_PRICE_CSV_MAX_LENGTH) csv?: string;
   /** Đã xem các dòng nhảy vọt bị giữ ở lần gửi trước và đồng ý ghi (không có thì dòng nhảy vọt chỉ được trả về, không ghi). */
@@ -886,7 +894,8 @@ export class AdminController {
   @Post('products/sold-external')
   setSoldExternal(@CurrentUser('sub') adminId: string, @Body() dto: ImportSoldExternalDto) {
     const rows = dto.csv ? soldExternalRowsOrThrow(dto.csv) : (dto.rows ?? []);
-    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump, expectHeld: dto.expectHeld });
+    const shop = dto.shop && { source: dto.shop.source, shopName: dto.shop.shopName, takenAt: new Date(dto.shop.takenAt) };
+    return this.catalog.setSoldExternal(rows, { actorId: adminId, confirmJump: dto.confirmJump, expectHeld: dto.expectHeld, shop });
   }
 
   // Nguồn số "đã bán" (đơn trong app vs nhập tay từ sàn) + lần sửa số sàn gần nhất. Chỉ đọc.

@@ -1130,7 +1130,7 @@ export class ReviewsService {
       async (tx) => {
         const existing = await tx.review.findMany({
           where: { externalReviewId: { in: rows.map((r) => r.key) } },
-          select: { id: true, externalReviewId: true, productId: true, rating: true, comment: true },
+          select: { id: true, externalReviewId: true, productId: true, rating: true, comment: true, imageVersions: true },
         });
         const byKey = new Map(existing.map((e) => [e.externalReviewId, e]));
         // Ảnh admin đã gỡ (chưa khôi phục) không quay lại khi nhập lại cùng đánh giá.
@@ -1142,6 +1142,10 @@ export class ReviewsService {
         // Đơn sàn không lưu SKU nên không đối chiếu được đơn có chứa sản phẩm đang đánh giá: mỗi mã đơn chỉ xác nhận MỘT đánh giá trong lô,
         // để dán một mã đơn cho nhiều đánh giá không sinh hàng loạt nhãn "Đã mua".
         const verifiedSn = new Set<string>();
+        const notes: Prisma.ReviewImageAssessmentCreateManyInput[] = [];
+        const note = (reviewId: string, item: ImportExternalReviewItemDto) =>
+          // `imageKey` là VarChar(500): link dài hơn làm hỏng cả lô.
+          notes.push(...(item.imageNotes ?? []).filter((n) => n.url.length <= 500).map((n) => ({ reviewId, imageKey: n.url, aiVerdict: n.verdict, aiReason: n.reason, assessedAt: now })));
         for (const { key, productId, item, reviewedAt } of rows) {
           const hasSn = normalizeMarketplaceOrderSn(item.externalOrderSn) !== '';
           const snKey = `${item.source}:${normalizeMarketplaceOrderSn(item.externalOrderSn)}`;
@@ -1164,17 +1168,25 @@ export class ReviewsService {
           if (old) {
             touched.add(old.productId);
             const gone = removed.get(old.id);
-            const images = gone ? content.images.filter((u) => !gone.has(u)) : content.images;
+            let images = gone ? content.images.filter((u) => !gone.has(u)) : content.images;
+            // Ảnh người đã bấm "Giữ ảnh" không bị lô nhập (AI lọc) bỏ đi.
+            const leaving = item.images === undefined ? [] : (old.imageVersions ?? []).filter((u) => !images.includes(u) && !gone?.has(u));
+            if (leaving.length > 0) {
+              const approved = await tx.reviewImageAssessment.findMany({ where: { reviewId: old.id, decision: 'APPROVED', imageKey: { in: leaving } }, select: { imageKey: true } });
+              images = [...images, ...approved.map((a) => a.imageKey)];
+            }
             // Nhập lại mà sao hoặc chữ đổi thì lượt "Hữu ích" của bản cũ không còn đúng (cùng luật với khách tự sửa ở updateOwn): xoá lượt, đếm về 0.
             const contentChanged = typeof old.rating === 'number' && (old.rating !== content.rating || (old.comment ?? '').trim() !== (content.comment ?? '').trim());
             if (contentChanged) await tx.reviewHelpful.deleteMany({ where: { reviewId: old.id } });
             await tx.review.update({
               where: { id: old.id },
-              data: { ...content, images, ...(contentChanged ? { helpfulCount: 0 } : {}), ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) },
+              // Lô không gửi `images` thì không biết gì về ảnh: giữ nguyên ảnh đang có.
+              data: { ...content, images: item.images === undefined ? undefined : images, ...(contentChanged ? { helpfulCount: 0 } : {}), ...(hasSn ? { isVerified: bought } : {}), ...(reviewedAt ? { createdAt: reviewedAt } : {}) },
             });
+            note(old.id, item);
             updated++;
           } else {
-            await tx.review.create({
+            const row = await tx.review.create({
               data: {
                 ...content,
                 externalReviewId: key,
@@ -1187,9 +1199,12 @@ export class ReviewsService {
                 createdAt: reviewedAt ?? now,
               },
             });
+            if (item.imageNotes?.length) note(row.id, item);
             created++;
           }
         }
+        // Dòng đã có (kể cả đã có người quyết) giữ nguyên.
+        if (notes.length > 0) await tx.reviewImageAssessment.createMany({ data: notes, skipDuplicates: true });
         await this.recomputeRatings([...touched], tx);
         return { created, updated, skipped, productsRecomputed: touched.size, verifiedBuyers };
       },

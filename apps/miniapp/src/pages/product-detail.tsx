@@ -79,6 +79,7 @@ import { pdpBrandLink } from '@tubutree/app-core/commerce/pdp-brand-link';
 import { pdpOriginLink } from '../utils/brand-origins';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { formatVnd, formatSold } from '../utils/format';
+import { SoldText } from '../components/sold-text';
 import { soldPercent } from '../utils/flash-display';
 import { vi } from '../i18n/vi';
 import { viContentKit } from '../i18n/vi-catalog';
@@ -1476,13 +1477,7 @@ export default function ProductDetailPage() {
               </>
             )}
             {priceView.isFlash && !refillActive && soldText && (
-              <Text
-                variant="caption"
-                tone="tertiary"
-                style={{ marginLeft: ratingData ? 'auto' : 0 }}
-              >
-                {soldText}
-              </Text>
+              <SoldText text={soldText} style={{ marginLeft: ratingData ? 'auto' : 0 }} />
             )}
           </Box>
         )}
@@ -1544,13 +1539,7 @@ export default function ProductDetailPage() {
               </Badge>
             )}
             {soldText && (
-              <Text
-                variant="caption"
-                tone="tertiary"
-                style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}
-              >
-                {soldText}
-              </Text>
+              <SoldText text={soldText} style={{ marginLeft: 'auto' }} />
             )}
           </Box>
         )}

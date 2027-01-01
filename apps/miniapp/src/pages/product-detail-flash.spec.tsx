@@ -117,6 +117,10 @@ describe('ProductDetailPage — giờ vàng ở chỗ biên (D7 #12)', () => {
     await screen.findByText(/^Đã bán 1,2k/);
     expect(screen.queryByTestId('flash-price-bar')).toBeNull();
     expect(screen.getByText(/^Đã bán 1,2k/).style.marginLeft).toBe('auto');
+    // Chạm mới thấy số gồm những đâu.
+    expect(screen.queryByText(/trên Tubu Tree và các sàn/)).toBeNull();
+    fireEvent.click(screen.getByText(/^Đã bán 1,2k/));
+    expect(screen.getByText(/^Đã bán 1,2k.* trên Tubu Tree và các sàn$/)).toBeInTheDocument();
   });
 
   it('API gửi giới hạn mua: ghi "Mỗi khách tối đa n"; không gửi thì không có dòng', async () => {

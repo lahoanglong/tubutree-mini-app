@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { getSoldSources, importSoldExternal, type HeldSoldChange, type ImportSoldExternalResult } from '@/lib/admin-client';
+import { getSoldSources, importSoldExternal, type HeldSoldChange, type ImportSoldExternalResult, type SoldShop } from '@/lib/admin-client';
 import { formatDateTime } from '@/lib/format-date';
+import { vnDateKey } from '@/lib/week';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { BTN_SECONDARY, Notice } from './ui';
@@ -14,7 +15,8 @@ const nf = (n: number) => formatVnNumber(n);
 export function soldImportMessage(r: ImportSoldExternalResult): string {
   const same = r.unchanged ? `, ${r.unchanged} sản phẩm không đổi số` : '';
   const unknown = r.unknownSkus?.length ? `, ${r.unknownSkus.length} SKU không khớp` : '';
-  return `Đã cập nhật số đã bán từ sàn cho ${r.updated} sản phẩm${same}${unknown}.`;
+  const stale = r.staleSkus?.length ? `, ${r.staleSkus.length} SKU đã có số mới hơn nên giữ nguyên` : '';
+  return `Đã cập nhật số đã bán từ sàn cho ${r.updated} sản phẩm${same}${unknown}${stale}.`;
 }
 
 /**
@@ -28,11 +30,15 @@ export function SoldExternalPanel() {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unknown, setUnknown] = useState<string[]>([]);
+  const [shopName, setShopName] = useState('');
+  const [source, setSource] = useState<SoldShop['source']>('SHOPEE');
+  const [takenAt, setTakenAt] = useState(() => vnDateKey(new Date()));
+  const shop = (): SoldShop | undefined => (shopName.trim() ? { source, shopName: shopName.trim(), takenAt } : undefined);
   const q = term.trim();
   const sources = useQuery({ queryKey: ['admin-sold-sources', q], queryFn: () => getSoldSources(q), enabled: q.length >= 2 });
 
   const run = useMutation({
-    mutationFn: ({ text, reviewed }: { text: string; reviewed?: HeldSoldChange[] }) => importSoldExternal(text, reviewed),
+    mutationFn: ({ text, reviewed }: { text: string; reviewed?: HeldSoldChange[] }) => importSoldExternal(text, reviewed, shop()),
     onMutate: () => {
       setError(null);
       setDone(null);
@@ -88,7 +94,36 @@ export function SoldExternalPanel() {
         </ul>
       )}
 
-      <label className="mt-4 block text-sm text-stone-700">
+      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        <label className="block text-sm text-stone-700">
+          Tên gian trên sàn
+          <input
+            value={shopName}
+            onChange={(e) => {
+              setShopName(e.target.value);
+              setHeld(null);
+            }}
+            maxLength={120}
+            className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 p-2 text-sm"
+          />
+        </label>
+        <label className="block text-sm text-stone-700">
+          Sàn
+          <select value={source} onChange={(e) => { setSource(e.target.value as SoldShop['source']); setHeld(null); }} className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 bg-stone-0 p-2 text-sm">
+            <option value="SHOPEE">Shopee</option>
+            <option value="LAZADA">Lazada</option>
+            <option value="TIKTOK">TikTok Shop</option>
+            <option value="TIKI">Tiki</option>
+          </select>
+        </label>
+        <label className="block text-sm text-stone-700">
+          Ngày lấy số
+          <input type="date" value={takenAt} onChange={(e) => { setTakenAt(e.target.value); setHeld(null); }} className="mt-1 min-h-[44px] w-full rounded-control border border-stone-300 p-2 text-sm" />
+        </label>
+      </div>
+      <p className="mt-1 text-xs text-stone-600">Có tên gian: số được lưu riêng cho gian đó rồi cộng với các gian khác; nhập lại cùng gian là thay. Bỏ trống: số là tổng mọi sàn.</p>
+
+      <label className="mt-3 block text-sm text-stone-700">
         Nhập số đã bán từ sàn (mỗi dòng &quot;SKU,số&quot;)
         <textarea
           value={csv}

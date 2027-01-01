@@ -351,6 +351,34 @@ describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại
     expect(other.updates).toEqual([{ id: 'r1', images: [A, B] }]);
   });
 
+  it('nhập lại mà không gửi images thì giữ ảnh đang có', async () => {
+    const { svc, updates } = setup([]);
+    const { images: _images, ...noImages } = item;
+    await svc.importExternal([noImages] as never);
+    expect(updates).toEqual([{ id: 'r1', images: undefined }]);
+  });
+
+  it('ảnh người đã bấm giữ thì lô nhập không bỏ được', async () => {
+    const { svc, updates, prisma } = setup([]);
+    prisma.review.findMany.mockResolvedValue([{ id: 'r1', externalReviewId: 'SHOPEE:sp-1', productId: 'p1', imageVersions: [A, B] }]);
+    const findMany = jest.fn().mockResolvedValue([{ imageKey: B }]);
+    Object.assign(prisma, { reviewImageAssessment: { findMany } });
+    await svc.importExternal([{ ...item, images: [A] }] as never);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { reviewId: 'r1', decision: 'APPROVED', imageKey: { in: [B] } } }));
+    expect(updates).toEqual([{ id: 'r1', images: [A, B] }]);
+  });
+
+  it('ảnh AI loại được ghi lý do, không đè dòng đã có', async () => {
+    const { svc, prisma } = setup([]);
+    const createMany = jest.fn().mockResolvedValue({ count: 1 });
+    Object.assign(prisma, { reviewImageAssessment: { createMany } });
+    await svc.importExternal([{ ...item, images: [A], imageNotes: [{ url: B, verdict: 'UNSUITABLE', reason: 'ảnh xương rồng' }] }] as never);
+    expect(createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ reviewId: 'r1', imageKey: B, aiVerdict: 'UNSUITABLE', aiReason: 'ảnh xương rồng' })],
+      skipDuplicates: true,
+    });
+  });
+
   it('ảnh đã gỡ đọc bằng SQL chỉ lấy link http, loại dòng đã khôi phục', async () => {
     const { svc, prisma } = setup([]);
     await svc.importExternal([item] as never);
