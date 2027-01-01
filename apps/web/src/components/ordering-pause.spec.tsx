@@ -59,6 +59,33 @@ describe('tạm ngưng đặt hàng', () => {
     expect(document.body.querySelectorAll(`button[aria-label="${BUY_ELSEWHERE_CTA}"]`)).toHaveLength(2);
   });
 
+  it('bật: món không có nơi bán nào thì ngăn cho gọi và nhắn; có nơi bán thì giữ danh sách sàn', () => {
+    const open = (data: object) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+      client.setQueryData(publicConfigQuery(coreHttp).queryKey, { orderingPaused: true } as never);
+      client.setQueryData(supportContactQuery(coreHttp).queryKey, { hotline: '0984606774', email: null, zaloOaName: null } as never);
+      client.setQueryData(['marketplace-links', 'p'], data);
+      const r = mount(
+        <QueryClientProvider client={client}>
+          <QuickAddButton name="Món A" productId="p" busy={false} onPress={vi.fn()} />
+        </QueryClientProvider>,
+      );
+      click(document.body.querySelector<HTMLElement>(`button[aria-label="${BUY_ELSEWHERE_CTA}"]`)!);
+      const dialog = document.body.querySelector('[role="dialog"]')!;
+      const seen = {
+        call: dialog.querySelectorAll('a[href="tel:0984606774"]').length,
+        shops: dialog.querySelectorAll('a[href*="shopee.vn"]').length,
+        zalo: dialog.querySelectorAll('a[href^="https://zalo.me/"]').length,
+      };
+      r.unmount();
+      return seen;
+    };
+    expect(open({ brand: 'Tiệm', links: [], tiktokShopUrl: '', partner: true })).toEqual({ call: 1, shops: 0, zalo: 1 });
+    const listed = open({ brand: 'Tubu Tree', links: [], tiktokShopUrl: '' });
+    expect(listed.call).toBe(0);
+    expect(listed.shops).toBeGreaterThan(0);
+  });
+
   it('bật: thẻ combo chỉ còn Nhận tư vấn', () => {
     const item = { id: 'p', name: 'Món A', price: 10_000, stock: 'in' } as never;
     renderWith(true, <ComboCard title="Bộ" items={[item]} pct={0} total={10_000} comboTotal={10_000} onAddAll={vi.fn()} />);

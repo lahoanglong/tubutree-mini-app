@@ -138,6 +138,7 @@ function MarketplaceSheet({ productId, onClose }: { productId: string; onClose: 
   });
   const zaloPhone = usePublicConfig().tubuZaloPhone;
   const count = (platform: MarketplacePlatform) => countMarketplaceClick(productId, platform);
+  const links = q.data && resolveMarketplaceLinks(q.data);
   return (
     <Sheet open onClose={onClose} title={BUY_ELSEWHERE_CTA}>
       <div className="flex flex-col gap-2 pb-2">
@@ -147,8 +148,7 @@ function MarketplaceSheet({ productId, onClose }: { productId: string; onClose: 
             Tải lại nơi bán
           </Button>
         )}
-        {q.data &&
-          resolveMarketplaceLinks(q.data).map((l) => (
+        {links?.map((l) => (
             <a
               key={l.platform}
               href={l.url}
@@ -164,9 +164,13 @@ function MarketplaceSheet({ productId, onClose }: { productId: string; onClose: 
               <ExternalLink size={18} aria-hidden className="flex-none text-stone-700" />
             </a>
           ))}
-        <a href={tubuZaloUrl(zaloPhone)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center text-sm font-semibold text-stone-700 underline">
-          {BUY_ELSEWHERE_ASK_ZALO}
-        </a>
+        {links?.length === 0 ? (
+          <ContactOptions />
+        ) : (
+          <a href={tubuZaloUrl(zaloPhone)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center text-sm font-semibold text-stone-700 underline">
+            {BUY_ELSEWHERE_ASK_ZALO}
+          </a>
+        )}
       </div>
     </Sheet>
   );
