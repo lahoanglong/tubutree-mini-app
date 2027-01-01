@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { getProvinces, getCommunes, type GeoOption } from '../services/geo-api';
-import { filterProvinces, mergeProvinces, provinceLabel } from '@tubutree/app-core/geo-provinces';
+import { displayProvinceName, filterProvinces, mergeProvinces, provinceLabel } from '@tubutree/app-core/geo-provinces';
 import { vi } from '../i18n/vi';
 import { BottomSheet } from './ui/bottom-sheet';
 import { Icon } from './ui/icon';
@@ -158,7 +158,7 @@ function GeoSelect({
   const [query, setQuery] = useState('');
   const shown = filterGeoOptions(options, query);
   // Tên đang lưu là tên sẽ gửi đi; danh sách tỉnh đã gộp nên dòng được tick có thể mang tên khác.
-  const text = saved || selected?.name;
+  const text = displayProvinceName(saved || selected?.name || '');
 
   const close = () => {
     setOpen(false);

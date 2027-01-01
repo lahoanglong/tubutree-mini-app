@@ -84,7 +84,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
   it('thu gọn đúng HOME_GIFT_HEIGHT: icon, tiêu đề, câu lợi ích tối đa HAI dòng và nút hành động cùng một hàng cao cố định 64px (dải không cao thêm)', async () => {
     const r = region(await mount())!;
     const headline = Array.from(r.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ' && d.style.lineHeight === '14px')!;
-    const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Chọn sản phẩm') || a.textContent?.includes('Nhận'))!;
+    const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Mua ngay') || a.textContent?.includes('Nhận'))!;
     // Một dòng cắt "…" làm mất số tiền ở khổ 390, nên không được quay lại nowrap.
     expect(headline.style.whiteSpace).not.toBe('nowrap');
     expect(headline.getAttribute('style')).toContain('-webkit-line-clamp: 2');
@@ -375,7 +375,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     config = noPromise;
     const c = await mount();
     expect(region(c)!.textContent).not.toContain('Mã ');
-    expect(Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Chọn sản phẩm')!.getAttribute('href')).toBe('/san-pham');
+    expect(Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Mua ngay')!.getAttribute('href')).toBe('/san-pham');
   });
 
   it('đang khôi phục phiên: chỉ khung chờ (không hiện bản khách vãng lai rồi biến mất); mất mạng lúc khôi phục: thu lại; đều không gọi API khách', async () => {
@@ -416,9 +416,9 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(region(mounted.container)?.textContent).toContain('350.000');
   });
 
-  it('nút "Chọn sản phẩm" mở trang mua sắm /san-pham', async () => {
+  it('nút "Mua ngay" mở trang mua sắm /san-pham', async () => {
     const c = await mount();
-    const link = Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Chọn sản phẩm')!;
+    const link = Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Mua ngay')!;
     expect(link.getAttribute('href')).toBe('/san-pham');
   });
 });

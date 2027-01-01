@@ -221,6 +221,7 @@ export const FIELD_LABELS: Record<string, string> = {
   use: 'Công dụng',
   confirmProductMatch: 'Xác nhận ảnh đúng sản phẩm',
   confirmJump: 'Xác nhận số đã bán thay đổi lớn',
+  confirmNewShop: 'Xác nhận gian mới',
   expectHeld: 'Các dòng số đã bán đã xem',
   faqs: 'Câu hỏi thường gặp',
   flashPrice: 'Giá giờ vàng',

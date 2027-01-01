@@ -185,6 +185,11 @@ describe('matchListing: chỗ Opus tìm ra', () => {
     for (const variant of ['', 'Can 3.8L']) expect(matchListing('Nước rửa chén Fuwa3e 3,8L', variant, [big])).toEqual({ ok: true, slug: 'b' });
   });
 
+  it('"cam kết hợp tiêu chuẩn / vệ sinh" là lời hứa, không phải hương cam', () => {
+    const cam = { slug: 'c', name: 'Nước giặt Cam Fuwa3e 500ml' };
+    for (const promise of ['cam kết hợp tiêu chuẩn', 'cam kết hợp vệ sinh']) expect(matchListing(`Nước giặt Fuwa3e, ${promise}`, '500ml', [cam])).toMatchObject({ ok: false });
+  });
+
   it('"cam kết hợp chuẩn" là lời hứa; "kết-hợp" vẫn là hương cam', () => {
     const cam = { slug: 'c', name: 'Nước giặt Cam Fuwa3e 500ml' };
     const sa = { slug: 's', name: 'Nước lau sàn Sả chanh Fuwa3e 1L' };

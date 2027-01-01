@@ -65,8 +65,11 @@ const scentsOf = (text: string): string[] => {
  * và không còn hai món ngang nhau. Phân loại nói dung tích hay hương thì theo nó, vì tên tin trên sàn hay liệt kê mọi lựa chọn.
  */
 export function matchListing(rawListingName: string, variant: string, catalog: readonly CatalogProduct[]): ProductMatch {
-  // "Cam kết" (cả "cam kết hợp chuẩn/quy") không phải hương cam, còn "Cam kết hợp Sả Chanh" thì phải.
-  const listingName = rawListingName.normalize('NFC').replace(/cam\s+(?:kết|ket)(?![\s-]+(?:hợp|hop)(?!\p{L})(?!\s+(?:chuẩn|chuan|quy)))/giu, ' ');
+  // "Cam kết" là lời hứa, trừ khi theo sau là "hợp <một hương>" ("Cam kết hợp Sả Chanh").
+  const listingName = rawListingName.normalize('NFC').replace(/cam\s+(?:kết|ket)/giu, (hit: string, at: number, all: string) => {
+    const next = `${fold(all.slice(at + hit.length)).split(/[^a-z0-9]+/).filter(Boolean).join(' ')} `.replace(/^hop (?:(?:huong|mui) )?/, '|');
+    return SCENTS.some((s) => next.startsWith(`|${s} `)) ? hit : ' ';
+  });
   const variantVolumes = volumesOf(variant);
   const volumes = variantVolumes.length > 0 ? variantVolumes : volumesOf(listingName);
   if (volumes.length > 1) return { ok: false, reason: 'tin ghi nhiều dung tích, phân loại không nói khách mua cỡ nào' };

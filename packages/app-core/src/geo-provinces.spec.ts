@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalProvince, currentProvinceName, filterProvinces,mergeProvinces, provinceLabel } from './geo-provinces';
+import { canonicalProvince, currentProvinceName, displayProvinceName, filterProvinces,mergeProvinces, provinceLabel } from './geo-provinces';
 import { PANCAKE_PROVINCES } from './geo-provinces.fixture';
 
 const merged = mergeProvinces(PANCAKE_PROVINCES);
@@ -28,7 +28,7 @@ describe('mergeProvinces: 63 tên cũ còn 34 tỉnh mới', () => {
     expect(mergeProvinces(rows).map((p) => p.name)).toEqual(['Tên Lạ A', 'Tên Lạ B']);
   });
   it('bảng tên cũ khớp danh mục: mọi tên đổi ra đúng tên đứng cùng mã tỉnh', () => {
-    for (const p of PANCAKE_PROVINCES) expect(currentProvinceName(p.name), p.name).toBe(merged.find((m) => m.code === p.code)!.name);
+    for (const p of PANCAKE_PROVINCES) expect(currentProvinceName(p.name), p.name).toBe(displayProvinceName(merged.find((m) => m.code === p.code)!.name));
   });
   it('dán địa chỉ tên cũ quy về dòng tỉnh mới cùng mã', () => {
     expect(canonicalProvince(PANCAKE_PROVINCES, { code: '84_VN121', name: 'Quảng Nam' }).name).toBe('Đà Nẵng');

@@ -266,6 +266,8 @@ function voucherAmountText(v: NonNullable<NewCustomerOffer['welcomeVoucher']>): 
 const CTA_STYLE = {
   minWidth: 0,
   minHeight: 44,
+  // Đệm hẹp hơn nút thường để dòng tóm tắt bên trái đủ một dòng ở khổ 390.
+  paddingInline: 'var(--space-inline-md)',
   borderRadius: 'var(--radius-control)',
   fontWeight: 600,
   display: 'inline-flex',

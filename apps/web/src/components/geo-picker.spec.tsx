@@ -151,6 +151,19 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(names('Tỉnh/Thành phố')).toEqual(['Hà Nội', 'Thành phố Hồ Chí Minh', 'Thành phố Đà Nẵng']);
   });
 
+  it('Huế: khách thấy "Huế", giá trị gửi đi vẫn là tên và mã Pancake ghi', async () => {
+    const spy = vi.fn();
+    const api = mockFetch({ '/geo/provinces': { body: [{ code: '84_VN120', name: 'Thừa Thiên Huế' }] }, '/geo/communes': { body: COMMUNES } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const c = mount(<Host spy={spy} />).container;
+    await flush();
+    click(selectByLabel(c, 'Tỉnh/Thành phố'));
+    expect(names('Tỉnh/Thành phố')).toEqual(['Huế']);
+    click(sheet('Tỉnh/Thành phố')!.querySelector<HTMLElement>('[role="option"]'));
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ province: 'Thừa Thiên Huế', provinceCode: '84_VN120' }));
+    expect(selectByLabel(c, 'Tỉnh/Thành phố')!.textContent).toBe('Huế');
+  });
+
   it('tìm không dấu, không phân biệt hoa thường: "ho chi minh", "HA NOI", "da nang"', async () => {
     const c = await setup();
     click(selectByLabel(c, 'Tỉnh/Thành phố'));
