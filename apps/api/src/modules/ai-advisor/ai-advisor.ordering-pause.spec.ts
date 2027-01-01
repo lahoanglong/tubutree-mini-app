@@ -6,6 +6,9 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { LlmClient } from './llm.client';
 import type { FaqService } from '../faq/faq.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
+import { runInClientChannel } from '../../common/client-channel';
+
+const MINI_NOTICE = 'Tubu Tree đang nhận tư vấn, chưa nhận đặt hàng.';
 
 const appCore = (file: string) => readFileSync(join(__dirname, '../../../../../packages/app-core/src', file), 'utf8');
 
@@ -35,6 +38,17 @@ describe('AI tư vấn khi tạm ngưng đặt hàng', () => {
       expect(open).not.toContain('shopee.vn');
       expect(open).toBe(await systemPrompt(false));
     }
+  });
+
+  it('Mini App: câu không nói "trên web" và không có link sàn; mở bán thì prompt Mini không đổi', async () => {
+    const mini = <T>(fn: () => T) => runInClientChannel({ miniapp: true, hideRestricted: false }, fn);
+    const paused = await mini(() => systemPrompt(true));
+    expect(paused).toContain(MINI_NOTICE);
+    expect(paused).not.toContain(ORDERING_PAUSED_ADVISOR_NOTICE);
+    for (const c of OFFICIAL_MARKETPLACE_LINKS) expect(paused).not.toContain(c.url);
+    expect(paused).not.toContain('link gian hàng');
+    expect(await mini(() => systemPrompt(false))).toBe(await systemPrompt(false));
+    expect(appCore('commerce/ordering-pause.ts')).toContain(`ORDERING_PAUSED_NOTICE_MINI = '${MINI_NOTICE}'`);
   });
 
   it('câu và link trùng nguyên văn với nguồn của web (app-core)', () => {

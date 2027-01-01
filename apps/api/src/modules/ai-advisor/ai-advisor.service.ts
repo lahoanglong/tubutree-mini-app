@@ -15,7 +15,8 @@ import { publicImage } from '../../common/public-image';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 import { orderingPaused } from '../checkout/ordering-pause';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { OFFICIAL_MARKETPLACE_LINKS, ORDERING_PAUSED_ADVISOR_NOTICE } from './ordering-paused-prompt';
+import { OFFICIAL_MARKETPLACE_LINKS, ORDERING_PAUSED_ADVISOR_NOTICE, ORDERING_PAUSED_ADVISOR_NOTICE_MINI } from './ordering-paused-prompt';
+import { currentClientChannel } from '../../common/client-channel';
 
 export interface ProductSuggestion {
   id: string;
@@ -134,12 +135,15 @@ export class AiAdvisorService {
     // Đọc khoá lỗi thì coi như đang mở bán.
     const paused = await orderingPaused(this.config).catch(() => false);
     const prompt = this.systemPrompt(found, faqs.slice(0, MAX_FAQ_IN_PROMPT));
-    const pausedLines = paused
-      ? [
-          `Đang tạm ngưng đặt hàng. Khách hỏi mua: nói nguyên văn "${ORDERING_PAUSED_ADVISOR_NOTICE}" và đưa link gian hàng chính hãng dưới đây, không mời đặt hàng hay hẹn giao.`,
-          ...OFFICIAL_MARKETPLACE_LINKS.map((c) => `- ${c.name}: ${c.url}`),
-        ]
-      : [];
+    // Mini App không được dẫn khách sang sàn.
+    const pausedLines = !paused
+      ? []
+      : currentClientChannel()?.miniapp
+        ? [`Đang tạm ngưng đặt hàng. Khách hỏi mua: nói nguyên văn "${ORDERING_PAUSED_ADVISOR_NOTICE_MINI}", không mời đặt hàng hay hẹn giao.`]
+        : [
+            `Đang tạm ngưng đặt hàng. Khách hỏi mua: nói nguyên văn "${ORDERING_PAUSED_ADVISOR_NOTICE}" và đưa link gian hàng chính hãng dưới đây, không mời đặt hàng hay hẹn giao.`,
+            ...OFFICIAL_MARKETPLACE_LINKS.map((c) => `- ${c.name}: ${c.url}`),
+          ];
 
     const messages: ChatMessage[] = [
       { role: 'system', content: [prompt, ...pausedLines].join('\n') },
