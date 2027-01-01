@@ -486,8 +486,12 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
   });
 
   it('?brand=Tubu kèm ?inStock=1: chỉ chip "Còn hàng" hiện; hai thương hiệu thì không có tiêu đề nên cả hai là chip', async () => {
+    mocks.fetchBrands.mockResolvedValue([{ brand: 'Tubu', count: 2, slug: 'tubu-xanh' }]);
     renderAt('/browse?brand=Tubu&inStock=1');
     expect(await screen.findByRole('button', { name: 'Bỏ lọc Còn hàng' })).toBeInTheDocument();
+    // Đang lọc thêm thì số là số kết quả, không phải số món của thương hiệu: giữ ở hàng tiêu đề, không đưa vào thẻ.
+    expect((await screen.findByRole('button', { name: /Tubu.*Vào trang/ })).textContent).not.toContain('sản phẩm');
+    expect(screen.getByTestId('result-count').closest('[data-quiet]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Bỏ lọc Tubu' })).toBeNull();
   });
 

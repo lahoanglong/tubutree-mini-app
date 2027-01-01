@@ -317,7 +317,8 @@ export default function BrowsePage() {
   const brandSlug = singleBrand ? (brands.data?.find((b) => b.brand === singleBrand)?.slug ?? null) : null;
   const listTitle = state.q ? null : categoryName ?? segmentName ?? singleBrand;
   const listCount = products.isError && list.length === 0 ? undefined : firstPage?.meta.total ?? 0;
-  const countInBrandCard = Boolean(brandSlug) && !state.q && !railsOnly && listTitle === singleBrand;
+  // Số chỉ vào thẻ khi thương hiệu là bộ lọc duy nhất; lọc thêm thì đó là số kết quả, đặt trong nút sang trang thương hiệu sẽ đọc nhầm.
+  const countInBrandCard = Boolean(brandSlug) && !state.q && !railsOnly && listTitle === singleBrand && activeFilterCount(state) === 1;
   // Chỉ phạm vi đang làm tiêu đề (hiện đúng một lần) mới không lặp thành chip; có từ khoá thì tiêu đề nhường chỗ cho ô tìm. Danh mục không có
   // trong cây (link cũ, đã xoá) không làm tiêu đề được: cây đã tải xong thì hiện chip "Danh mục" để khách thấy và gỡ được bộ lọc đó.
   const titleScope: TitleScope | null = !listTitle ? null : categoryName ? 'category' : segmentName ? 'segment' : 'brand';
@@ -431,7 +432,7 @@ export default function BrowsePage() {
             />
           )}
           {brandSlug && !state.q && (
-            <div style={{ padding: '0 16px' }} data-testid="browse-brand-card">
+            <div style={{ padding: countInBrandCard ? '8px 16px 0' : '0 16px' }} data-testid="browse-brand-card">
               <Card>
                 <ListRow
                   style={{ padding: 0 }}

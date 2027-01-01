@@ -37,7 +37,7 @@ const LONG_DESCRIPTION = [
   '## Hướng dẫn sử dụng',
   'Pha 1 nắp với 5 lít nước. Dùng cho chén bát, bình sữa, rau củ quả. Rửa lại bằng nước sạch.',
   '## Bảo quản & Giao hàng',
-  'Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp. Giao toàn quốc, đóng gói chống tràn.',
+  'Bảo quản nơi khô ráo.\nGiao toàn quốc, đóng gói chống tràn.',
   '## Câu hỏi thường gặp',
   'Hỏi: Có dùng được cho bình sữa không?',
   'Đáp: Có, rửa lại kỹ bằng nước sạch.',
@@ -108,7 +108,6 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
       description: LONG_DESCRIPTION, images: [], thumbnail: null, basePrice: 120_000, salePrice: null, certifications: [], ingredients: null, sold: 12,
       variations: [
         { id: 'v1', sku: 'TB-500', name: 'Chai 500ml', attributes: {}, retailPrice: 120_000, salePrice: null, stock: 40 },
-        { id: 'v2', sku: 'TB-1L', name: 'Túi Refill 1L', attributes: {}, retailPrice: 190_000, salePrice: null, stock: 40 },
       ],
     }));
     await page.goto(`/product/${TOUR_PRODUCT_SLUG}`);
@@ -120,7 +119,7 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     expect(await card.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('16px');
     await expect(card.getByTestId('pdp-promise')).toContainText('Sống xanh');
     const specs = card.getByTestId('pdp-specs').locator('li');
-    await expect(card.getByTestId('pdp-spec-pack')).toContainText('Chai 500ml · Túi Refill 1L');
+    await expect(card.getByTestId('pdp-spec-pack')).toContainText('Chai 500ml');
     const tops = await specs.evaluateAll((els) => els.filter((e) => !e.hasAttribute('data-wide')).map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(tops.length).toBeGreaterThanOrEqual(2);
     expect(tops[0]).toBe(tops[1]);

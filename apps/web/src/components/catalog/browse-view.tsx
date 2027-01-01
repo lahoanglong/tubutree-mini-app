@@ -402,7 +402,8 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   // Trang thương hiệu (/brand/:slug) chỉ có khi thương hiệu đã công khai; đây là liên kết duy nhất dẫn tới nó từ danh mục.
   const brandSlug = singleBrand ? (brandsQ.data?.find((b) => b.brand === singleBrand)?.slug ?? null) : null;
   const listCount = products.isError && list.length === 0 ? undefined : Math.max(0, (firstPage?.meta.total ?? 0) - filteredOutCount);
-  const countInBrandCard = Boolean(brandSlug) && !state.q && !railsOnly && listTitle === singleBrand;
+  // Số chỉ vào thẻ khi thương hiệu là bộ lọc duy nhất; lọc thêm thì đó là số kết quả, đặt trong nút sang trang thương hiệu sẽ đọc nhầm.
+  const countInBrandCard = Boolean(brandSlug) && !state.q && !state.filter && !railsOnly && listTitle === singleBrand && activeFilterCount(state) === 1;
   const brandLogo = singleBrand ? (brandsQ.data?.find((b) => b.brand === singleBrand)?.logoUrl ?? null) : null;
   // h1 từ md: tên đang xem (danh mục chưa biết tên thì "Danh mục", không nhận nhầm là "Tất cả sản phẩm").
   const h1Text = hubState
@@ -612,7 +613,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               />
             )}
             {brandSlug && !state.q && (
-              <Link href={`/brand/${encodeURIComponent(brandSlug)}`} data-testid="browse-brand-card" className="tubu-press mb-2 block">
+              <Link href={`/brand/${encodeURIComponent(brandSlug)}`} data-testid="browse-brand-card" className={countInBrandCard ? 'tubu-press my-2 block' : 'tubu-press mb-2 block'}>
                 <Card>
                   <ListRow
                     style={{ padding: 0 }}
