@@ -1264,14 +1264,14 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     api.product = { ...PRODUCT, sold: 12 };
     api.flash = [FLASH];
     const c = await mount();
-    const sold = () => Array.from(c.querySelectorAll('span')).filter((s) => s.textContent === 'Đã bán 12');
+    const sold = () => Array.from(c.querySelectorAll('button')).filter((s) => s.textContent === 'Đã bán 12');
     expect(sold()).toHaveLength(1);
     expect(sold()[0]!.parentElement).toBe(c.querySelector('[data-testid="pdp-rating"]')!.parentElement);
     mounted.forEach((m) => m.unmount());
     mounted = [];
     api.flash = [];
     const c2 = await mount();
-    const sold2 = Array.from(c2.querySelectorAll('span')).filter((s) => s.textContent === 'Đã bán 12');
+    const sold2 = Array.from(c2.querySelectorAll('button')).filter((s) => s.textContent === 'Đã bán 12');
     expect(sold2).toHaveLength(1);
     expect(sold2[0]!.parentElement).not.toBe(c2.querySelector('[data-testid="pdp-rating"]')!.parentElement);
   });
