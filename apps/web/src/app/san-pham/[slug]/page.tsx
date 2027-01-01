@@ -50,12 +50,10 @@ import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, 
 import { PdpBuyModeStrip } from './pdp-buy-mode-strip';
 import { PdpHighlightsBlock } from './pdp-highlights-block';
 import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
-import { PdpBundles } from './pdp-bundles';
+import { PdpBundles, PdpCompare, PdpRails } from './pdp-below-lazy';
 import { compareRows } from './compare-view';
-import { PdpCompare } from './pdp-compare';
 import { PdpNatureCompare } from './pdp-nature-compare';
 import { natureCompareShown } from '@tubutree/app-core/commerce/pdp-nature-compare';
-import { PdpRails } from './pdp-rails';
 import { PdpRebuyRow } from './pdp-rebuy';
 import { PdpLayout } from '@/components/layouts/pdp-layout';
 import { PdpLinkHub } from './pdp-link-hub';
