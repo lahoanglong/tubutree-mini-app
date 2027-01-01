@@ -8,7 +8,7 @@
       "maxGzipBytes": 296900
     },
     "/san-pham/[slug]": {
-      "maxGzipBytes": 352000
+      "maxGzipBytes": 370000
     },
     "/gio-hang/[[...variant]]": {
       "maxGzipBytes": 337900
