@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
@@ -492,7 +492,20 @@ describe('BrandViewPage — khung shop (tab, Theo dõi ở đầu, Sản phẩm 
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Shop', 'Sản phẩm (40)', 'Câu chuyện']);
     expect(screen.getByRole('tab', { name: 'Shop', selected: true })).toBeInTheDocument();
     expect(featured().getAllByRole('button', { name: /^SP \d+$/ })).toHaveLength(10);
-    expect(screen.getByRole('button', { name: 'Xem tất cả 40 sản phẩm trong Sản phẩm nổi bật' })).toHaveTextContent('Tất cả (40)');
+    expect(screen.getByRole('button', { name: 'Xem tất cả 40 sản phẩm trong Sản phẩm nổi bật' })).toHaveTextContent(/^Tất cả$/);
+  });
+
+  it('nhãn có đoạn kể vùng: không in dòng "Nguyên liệu" lặp ý; đoạn kể riêng của nhãn thì giữ dòng đó', async () => {
+    mocks.getPublicBrand.mockResolvedValue({ ...BRAND, slug: 'fuwa3e', name: 'Fuwa3e', story: null, origin: null, storyImages: [] });
+    renderPage();
+    const box = await screen.findByTestId('brand-origin');
+    expect(box).toHaveTextContent('vỏ dứa hữu cơ Thanh Hóa');
+    expect(box).not.toHaveTextContent('Nguyên liệu:');
+    cleanup();
+    mocks.getPublicBrand.mockResolvedValue({ ...BRAND, slug: 'fuwa3e', name: 'Fuwa3e', story: 'Câu chuyện nhà làm.', origin: null });
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Câu chuyện' }));
+    expect(await screen.findByTestId('brand-origin')).toHaveTextContent('Nguyên liệu: Enzyme vỏ dứa & bồ hòn');
   });
 
   it('API cũ thiếu productCount: đếm theo danh sách, không "NaN"; không có story/xuất xứ/ảnh thì không có tab Câu chuyện', async () => {

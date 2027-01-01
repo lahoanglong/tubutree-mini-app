@@ -147,7 +147,7 @@ for (const vp of VIEWPORTS) {
         await buttons.nth(i).scrollIntoViewIfNeeded();
         await expectAddButtonSize(buttons.nth(i));
       }
-      await expect(page.getByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Xem món gợi ý' })).toBeVisible();
       expect(await noHorizontalScroll(page)).toBe(true);
 
       // Ánh sáng chạy trên phần đã đầy khi chuyển động được bật.

@@ -47,13 +47,12 @@ describe('PDP_SPECS_COPY', () => {
 });
 
 describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Thực phẩm/Hoa chưa nhập số liệu)', () => {
-  it('hàng Tubu có khối Nguồn gốc: Quy cách, Hạn dùng, Khung giao toàn quốc; huy hiệu Sống xanh', () => {
+  it('hàng Tubu có khối Nguồn gốc: Quy cách, Bảo quản, không ô câu chung (Hạn dùng, Khung giao); huy hiệu Sống xanh', () => {
     const p = product();
     const originView = pdpOriginView({ brand: p.brand ?? '', name: p.name, description: 'Bảo quản: Nơi khô ráo.' }, { originChip: true });
     const v = pdpQuickSpecs({ product: p, originView, fulfillerKind: 'TUBU' });
-    expect(v.specs.map((s) => s.key)).toEqual(['pack', 'storage', 'lot', 'delivery']);
+    expect(v.specs.map((s) => s.key)).toEqual(['pack', 'storage']);
     expect(v.specs.find((s) => s.key === 'pack')!.value).toBe('Chai 500ml');
-    expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Giao toàn quốc');
     expect(v.promise).toEqual({ tone: 'green', text: 'Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng' });
     expect(v.usage).toBeNull();
   });
@@ -105,7 +104,7 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
     const cell = (input: PdpQuickSpecsInput) => pdpQuickSpecs(input).specs.find((s) => s.key === 'delivery')?.value;
     expect(cell({ product: food(), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00', hcmNoteShown: true })).toBe('Nay đặt trước 20:00, mai giao');
     expect(cell({ product: flower(), originView: null, fulfillerKind: 'MERCHANT', hcmNoteShown: true })).toBe('Hoả tốc từ 2 giờ, 08:00–20:00');
-    expect(cell({ product: product(), originView: null, fulfillerKind: 'TUBU', hcmNoteShown: true })).toBe('Giao toàn quốc');
+    expect(cell({ product: product(), originView: null, fulfillerKind: 'TUBU', hcmNoteShown: true })).toBeUndefined();
     expect(cell({ product: food(), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00', hcmNoteShown: false })).toBe('Nay đặt trước 20:00, mai giao · TP.HCM');
     // Bản ngắn phải đúng là bản dài bỏ đuôi phạm vi: sửa chữ một bản mà quên bản kia thì đỏ ở đây.
     expect(`${PDP_SPECS_COPY.deliveryFoodWhen} · TP.HCM`).toBe(PDP_SPECS_COPY.deliveryFood);
@@ -154,11 +153,10 @@ describe('pdpQuickSpecs: số liệu cấu trúc Thực phẩm/Hoa (`quickSpecs`
     expect(v.promise?.tone).toBe('food');
   });
 
-  it('Thực phẩm có quickSpecs nhưng thiếu hạn dùng: giữ luật cũ ("In trên bao bì" chỉ khi có khối nguồn gốc)', () => {
+  it('Thực phẩm có quickSpecs nhưng thiếu hạn dùng: không in câu chung, kể cả khi có khối nguồn gốc', () => {
     const p = food({ quickSpecs: { v: 1, kind: 'food', origin: 'Đà Lạt' } });
-    expect(keysOf({ product: p, originView: null, fulfillerKind: 'TUBU' })).toEqual(['origin', 'delivery']);
     const originView = pdpOriginView({ brand: 'Chodeli', name: p.name, description: 'Bảo quản: Ngăn mát.' }, { originChip: true });
-    expect(pdpQuickSpecs({ product: p, originView, fulfillerKind: 'TUBU' }).specs.find((s) => s.key === 'lot')!.value).toBe('In trên bao bì');
+    expect(keysOf({ product: p, originView, fulfillerKind: 'TUBU' })).toEqual(['origin', 'delivery']);
   });
 
   it('Mua hộ đặt trước: bỏ ô giao và huy hiệu "Nay đặt, mai giao" (nhãn Mua hộ dưới ảnh đã nói lịch thật)', () => {
@@ -185,7 +183,7 @@ describe('pdpQuickSpecs: số liệu cấu trúc Thực phẩm/Hoa (`quickSpecs`
   it('thông số sai khu, sai dạng hay sản phẩm khu khác: không dùng, rơi về cách đoán', () => {
     expect(keysOf({ product: flower({ quickSpecs: { v: 1, kind: 'food', origin: 'Đà Lạt' } }), originView: null, fulfillerKind: 'MERCHANT' })).toEqual(['pack', 'delivery']);
     expect(keysOf({ product: food({ quickSpecs: { v: 1, kind: 'flower', mainFlowers: ['Hồng'] } }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack', 'delivery']);
-    expect(keysOf({ product: product({ quickSpecs: { v: 1, kind: 'food', origin: 'Đà Lạt' } }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack', 'delivery']);
+    expect(keysOf({ product: product({ quickSpecs: { v: 1, kind: 'food', origin: 'Đà Lạt' } }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack']);
     expect(keysOf({ product: food({ quickSpecs: 'rác' }), originView: null, fulfillerKind: 'TUBU' })).toEqual(['pack', 'delivery']);
   });
 });

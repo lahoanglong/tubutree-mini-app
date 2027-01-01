@@ -1848,7 +1848,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     const rail = await openAddons();
     expect(within(rail).getAllByTestId('freeship-addon').map((c) => within(c).getByText(/^Món /).textContent)).toEqual(['Món A', 'Món D', 'Món C']);
     expect(rail).toHaveAttribute('data-stage', 'freeship');
-    expect(within(rail).getByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' })).toBeInTheDocument();
+    expect(within(rail).getByRole('heading', { name: 'Xem món gợi ý' })).toBeInTheDocument();
     expect(within(rail).queryByText('Đã có trong giỏ')).toBeNull();
     expect(within(rail).queryByText('Quá đắt')).toBeNull();
     expect(within(rail).queryByText('Hết hàng')).toBeNull();
@@ -1967,7 +1967,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     await waitFor(() => expect(mocks.fetchProducts).toHaveBeenCalled());
     await act(async () => {});
     expect(screen.queryByTestId('freeship-addons')).toBeNull();
-    expect(screen.queryByText('Gợi ý thêm để được Miễn phí giao hàng')).toBeNull();
+    expect(screen.queryByText('Xem món gợi ý')).toBeNull();
   });
 
   it('bỏ chọn bớt món: thanh tính theo phần đang chọn, còn thiếu nhiều hơn thì dải gợi ý theo số mới', async () => {

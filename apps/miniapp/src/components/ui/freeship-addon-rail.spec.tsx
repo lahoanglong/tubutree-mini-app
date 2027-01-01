@@ -136,9 +136,9 @@ describe('css/add-on-row.css: hàng ô gợi ý bù đơn', () => {
 });
 
 describe('FreeshipAddonRail (Mini) `collapsible`: dải gập sau một dòng (w47-01)', () => {
-  it('gập sẵn: tiêu đề bọc nút "Gợi ý thêm để được Miễn phí giao hàng", chưa thấy thẻ; chạm mở/gập', () => {
+  it('gập sẵn: tiêu đề bọc nút "Xem món gợi ý", chưa thấy thẻ; chạm mở/gập', () => {
     render(<FreeshipAddonRail items={ITEMS} stage="freeship" collapsible onAdd={vi.fn()} />);
-    const heading = screen.getByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' });
+    const heading = screen.getByRole('heading', { name: 'Xem món gợi ý' });
     const toggle = within(heading).getByRole('button');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryAllByRole('button', { name: /^Thêm / })).toHaveLength(0);

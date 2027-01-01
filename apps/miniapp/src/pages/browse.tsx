@@ -316,6 +316,8 @@ export default function BrowsePage() {
   const singleBrand = state.brands.length === 1 ? state.brands[0]! : null;
   const brandSlug = singleBrand ? (brands.data?.find((b) => b.brand === singleBrand)?.slug ?? null) : null;
   const listTitle = state.q ? null : categoryName ?? segmentName ?? singleBrand;
+  const listCount = products.isError && list.length === 0 ? undefined : firstPage?.meta.total ?? 0;
+  const countInBrandCard = Boolean(brandSlug) && !state.q && !railsOnly && listTitle === singleBrand;
   // Chỉ phạm vi đang làm tiêu đề (hiện đúng một lần) mới không lặp thành chip; có từ khoá thì tiêu đề nhường chỗ cho ô tìm. Danh mục không có
   // trong cây (link cũ, đã xoá) không làm tiêu đề được: cây đã tải xong thì hiện chip "Danh mục" để khách thấy và gỡ được bộ lọc đó.
   const titleScope: TitleScope | null = !listTitle ? null : categoryName ? 'category' : segmentName ? 'segment' : 'brand';
@@ -423,8 +425,9 @@ export default function BrowsePage() {
           {!railsOnly && (
             <ListHeading
               title={listTitle}
-              count={products.isError && list.length === 0 ? undefined : firstPage?.meta.total ?? 0}
+              count={listCount}
               isLoading={resultsLoading}
+              quiet={countInBrandCard}
             />
           )}
           {brandSlug && !state.q && (
@@ -434,6 +437,7 @@ export default function BrowsePage() {
                   style={{ padding: 0 }}
                   icon={<BrandMark name={singleBrand!} logoUrl={brands.data?.find((b) => b.brand === singleBrand)?.logoUrl} />}
                   title={singleBrand}
+                  subtitle={countInBrandCard ? (resultsLoading || listCount === undefined ? ' ' : vi.browse.resultCount(listCount)) : undefined}
                   onPress={() => navigate(`/brand/${encodeURIComponent(brandSlug)}`)}
                   trailing={
                     <span style={{ display: 'inline-flex', flex: 'none', alignItems: 'center', gap: 4 }}>

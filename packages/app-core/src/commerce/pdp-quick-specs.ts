@@ -25,9 +25,10 @@ import type { PdpOriginView } from './pdp-origin';
  * - Thực phẩm Chợ Deli và Hoa La Vie Est Belle có `quickSpecs` đúng khu (cột JSONB đã kiểm dạng bằng `parseQuickSpecs`): dùng số liệu cấu trúc.
  *   Thực phẩm: Đến từ, Quy cách, Bảo quản, Hạn dùng, Gợi ý món. Hoa: Hoa chính, Hoa phụ, Tông màu, Kích thước, Dịp tặng, Ý nghĩa, Giữ hoa tươi.
  * - Còn lại (hàng Tubu, hoặc Thực phẩm/Hoa chưa nhập số liệu): đoán từ dữ liệu sẵn có. Đến từ là dòng Đến từ của `pdpOriginView`; Quy cách là tên
- *   các phân loại thật (tối đa 3); Bảo quản là câu đầu chủ hàng viết trong mô tả; Hạn dùng "In trên bao bì" chỉ khi có khối nguồn gốc, không cho Hoa.
- * - Ô cuối là Khung giao, chữ lấy từ `zone-promise-copy` (một nguồn cho cả app): Thực phẩm nay đặt mai giao, Hoa hoả tốc theo khung giờ, cả hai
- *   chỉ TP.HCM; hàng Tubu giao toàn quốc; hàng gian hàng tự giao không có ô. Món Mua hộ đặt trước bỏ ô giao và huy hiệu "Nay đặt, mai giao"
+ *   các phân loại thật (tối đa 3); Bảo quản là câu đầu chủ hàng viết trong mô tả. Không có ô Hạn dùng khi chỉ biết "xem trên bao bì": ô phải
+ *   nói điều khách chưa biết (hạn sử dụng cũng không thuộc thông tin bắt buộc trên trang bán, NĐ 85/2021).
+ * - Ô cuối là Khung giao, chỉ cho vùng có lịch riêng, chữ lấy từ `zone-promise-copy` (một nguồn cho cả app): Thực phẩm nay đặt mai giao, Hoa hoả
+ *   tốc theo khung giờ, cả hai chỉ TP.HCM; hàng Tubu và gian hàng tự giao không có ô. Món Mua hộ đặt trước bỏ ô giao và huy hiệu "Nay đặt, mai giao"
  *   vì nhãn Mua hộ dưới ảnh đã nói lịch thật. Tẩy rửa, vật dụng, đồ uống trong gian Chợ Deli (`chodeliNonFoodKind`) giữ ô giao, không có huy
  *   hiệu "Thực phẩm tươi".
  * Nhãn ô là "Đến từ" chứ không "Xuất xứ": bộ chặn tuyên bố coi "xuất xứ" là điều cần giấy tờ (xem `pdp-origin.ts`).
@@ -42,7 +43,6 @@ export const PDP_SPECS_COPY = {
   storageFrozen: 'Ngăn đá',
   storageDry: 'Nơi khô ráo',
   lot: 'Hạn dùng',
-  lotValue: 'In trên bao bì',
   dishes: 'Gợi ý món',
   mainFlowers: 'Hoa chính',
   accentFlowers: 'Hoa phụ',
@@ -58,7 +58,6 @@ export const PDP_SPECS_COPY = {
   deliveryFoodOn: 'Giao ngày {date} · TP.HCM',
   deliveryFoodOnWhen: 'Giao ngày {date}',
   deliveryFlowerWhen: 'Hoả tốc từ {lead} giờ, {open}–{close}',
-  deliveryTubu: 'Giao toàn quốc',
   promiseGreen: 'Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng',
   promiseFood: 'Thực phẩm tươi · Nay đặt, mai giao',
   promiseFoodOn: 'Thực phẩm tươi · Giao ngày {date}',
@@ -81,7 +80,6 @@ export const PDP_SPECS_COPY_MAX: Record<PdpSpecsCopyKey, number> = {
   storageFrozen: 20,
   storageDry: 20,
   lot: 10,
-  lotValue: 16,
   dishes: 12,
   mainFlowers: 12,
   accentFlowers: 12,
@@ -97,7 +95,6 @@ export const PDP_SPECS_COPY_MAX: Record<PdpSpecsCopyKey, number> = {
   deliveryFoodOn: 28,
   deliveryFoodOnWhen: 18,
   deliveryFlowerWhen: 32,
-  deliveryTubu: 16,
   promiseGreen: 48,
   promiseFood: 36,
   promiseFoodOn: 36,
@@ -237,16 +234,12 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
     if (!value) return;
     specs.push({ key, label: pdpSpecsCopy(key), value, wide: wide || [...value].length > CELL_MAX });
   };
-  // "Hạn dùng: In trên bao bì" chỉ khi sản phẩm có khối nguồn gốc (xuất xứ/cách dùng/bảo quản viết trong mô tả), như dòng hạn dùng của
-  // `pdpOriginView` trước đây: bình giữ nhiệt, túi vải… không có hạn dùng.
-  const guessedLot = originView && !zone.flowerLine ? pdpSpecsCopy('lotValue') : null;
-
   if (food) {
     add('origin', food.origin);
     add('pack', food.pack);
     const storage = food.storage ? pdpSpecsCopy(STORAGE_KEY[food.storage]) : null;
     add('storage', storage && food.storageNote ? `${storage} · ${food.storageNote}` : (storage ?? food.storageNote));
-    add('lot', food.shelfLife ?? guessedLot);
+    add('lot', food.shelfLife);
     add('dishes', join(food.dishes));
   } else if (flower) {
     add('mainFlowers', join(flower.mainFlowers));
@@ -260,7 +253,6 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
     add('pack', packValue(product));
     const storage = row('storage')?.[0];
     add('storage', storage ? clipStorage(storage) : null);
-    add('lot', guessedLot);
   }
 
   const delivery =
@@ -270,9 +262,7 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
         ? pdpSpecsCopy(input.hcmNoteShown ? 'deliveryFlowerWhen' : 'deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
         : zone.foodLine
           ? pdpFoodDelivery(input).delivery
-          : merchant
-            ? null
-            : pdpSpecsCopy('deliveryTubu');
+          : null;
   add('delivery', delivery);
 
   const promise: PdpPromise | null =

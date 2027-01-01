@@ -401,6 +401,8 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const scope = state.category ? chipScope(categoriesQ.data, state.category) : null;
   // Trang thương hiệu (/brand/:slug) chỉ có khi thương hiệu đã công khai; đây là liên kết duy nhất dẫn tới nó từ danh mục.
   const brandSlug = singleBrand ? (brandsQ.data?.find((b) => b.brand === singleBrand)?.slug ?? null) : null;
+  const listCount = products.isError && list.length === 0 ? undefined : Math.max(0, (firstPage?.meta.total ?? 0) - filteredOutCount);
+  const countInBrandCard = Boolean(brandSlug) && !state.q && !railsOnly && listTitle === singleBrand;
   const brandLogo = singleBrand ? (brandsQ.data?.find((b) => b.brand === singleBrand)?.logoUrl ?? null) : null;
   // h1 từ md: tên đang xem (danh mục chưa biết tên thì "Danh mục", không nhận nhầm là "Tất cả sản phẩm").
   const h1Text = hubState
@@ -604,8 +606,9 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               <ListHeading
                 // Mua xoay vòng: dải ở trên đã nói tên chế độ, hàng này chỉ còn số kết quả (không lặp "Mua xoay vòng (Đặt định kỳ)").
                 title={titleScope === 'subscription' ? null : listTitle}
-                count={products.isError && list.length === 0 ? undefined : Math.max(0, (firstPage?.meta.total ?? 0) - filteredOutCount)}
+                count={listCount}
                 isLoading={resultsLoading}
+                quiet={countInBrandCard}
               />
             )}
             {brandSlug && !state.q && (
@@ -615,6 +618,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                     style={{ padding: 0 }}
                     icon={<BrandMark name={singleBrand!} logoUrl={brandLogo} />}
                     title={singleBrand}
+                    subtitle={countInBrandCard ? (resultsLoading || listCount === undefined ? ' ' : browseText.resultCount(listCount)) : undefined}
                     trailing={
                       <span className="inline-flex flex-none items-center gap-1 text-sm font-semibold text-forest-700">
                         {browseText.visitBrand}

@@ -77,7 +77,7 @@ describe('GuestFreeshipAddonsView: dải mua thêm của giỏ khách', () => {
   it('"+ Thêm" ghi đúng phân loại, số lượng 1 vào giỏ khách trong máy, không lời lỗi', async () => {
     const c = await mount(<GuestFreeshipAddonsView goal={GOAL} lines={LINES} source={source} pricing={pricing} guest />);
     expect(c.querySelector('[data-testid="freeship-addons"]')!.getAttribute('aria-label')).toContain('Mua thêm 60.000đ để được Miễn phí giao hàng');
-    expect(c.querySelector('[data-testid="freeship-addons-toggle"]')!.textContent).toBe('Gợi ý thêm để được Miễn phí giao hàng');
+    expect(c.querySelector('[data-testid="freeship-addons-toggle"]')!.textContent).toBe('Xem món gợi ý');
     openRail(c);
     click(firstAdd(c));
     expect(state.addCalls).toEqual([{ variationId: 'v-khan-tre', slug: 'khan-tre', quantity: 1 }]);

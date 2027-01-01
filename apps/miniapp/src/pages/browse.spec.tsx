@@ -479,7 +479,9 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     renderAt('/browse?brand=Tubu');
     expect(await screen.findByRole('heading', { level: 2, name: 'Tubu' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bỏ lọc Tubu' })).toBeNull();
-    expect(await screen.findByRole('button', { name: /Tubu.*Vào trang/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Tubu.*\d+ sản phẩm.*Vào trang/ })).toBeInTheDocument();
+    // Tên và số món chỉ hiện ở thẻ; hàng tiêu đề còn lại cho trình đọc màn hình.
+    expect(screen.getByTestId('result-count').closest('[data-quiet]')).not.toBeNull();
     expect(screen.queryByText(/nhãn hàng/i)).toBeNull();
   });
 

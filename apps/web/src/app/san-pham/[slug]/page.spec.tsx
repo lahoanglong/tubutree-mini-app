@@ -285,7 +285,8 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
     expect(c.querySelector('[data-pdp-block="origin"]')).toBeNull();
     expect(cellOf(c, 'origin')).toBeNull();
     expect(cellOf(c, 'storage')!.textContent).toBe('Bảo quảnNơi khô ráo, tránh ánh nắng.');
-    expect(cellOf(c, 'lot')!.textContent).toBe('Hạn dùngIn trên bao bì');
+    expect(cellOf(c, 'lot')).toBeNull();
+    expect(cellOf(c, 'delivery')).toBeNull();
     const usage = c.querySelector<HTMLElement>('[data-testid="pdp-usage"]')!;
     expect(usage.closest('[hidden]')).toBeNull();
     expect(usage.textContent).toBe('Cách dùng1 nắp cho 4kg đồ.');

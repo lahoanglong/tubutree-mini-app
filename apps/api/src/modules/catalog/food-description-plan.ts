@@ -249,7 +249,7 @@ export function draftFoodDescription(rawName: string, opts: { storage?: string |
   if (word('không đường').test(name)) lines.push('Không đường.');
   else if (word('có đường').test(name)) lines.push('Có đường.');
   // Độ đạm, đường và cách dùng nằm trong Điểm nổi bật chứ không mở mục riêng: đề mục Thành phần có chữ "Chứng nhận an toàn", còn mục Hướng dẫn sử dụng
-  // làm trang sản phẩm tự thêm "Hạn dùng: In trên bao bì" (`pdpQuickSpecs`), sai với thịt, rau cân ký.
+  // làm trang sản phẩm tự thêm khối Cách dùng (`pdpQuickSpecs`), lặp lại đúng câu đó.
   const usage = USAGE.find(([re]) => re.test(name))?.[1];
   if (usage) lines.push(usage);
 

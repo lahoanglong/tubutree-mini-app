@@ -842,6 +842,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'freeship.barAria': 50,
   'freeship.addonsTitle': 44,
   'freeship.boosterToggle': 40,
+  'section.seeAllBare': 10,
   'mealKit.error': 40,
   'freeship.boosterTitle': 44,
   // Dòng đầu dải gợi ý mua thêm: tối đa hai dòng ở 360px (cỡ chữ tiêu đề mục).

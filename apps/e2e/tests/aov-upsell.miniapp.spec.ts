@@ -100,7 +100,7 @@ test.describe('Mini App Giỏ: dải mua thêm món nhỏ chạm mốc (tubu-w7-
       await openCart(page, api, width, cartAt(45_000));
       const rail = page.getByTestId('freeship-addons');
       await expect(rail).toHaveAttribute('data-stage', 'freeship');
-      await expect(rail.getByRole('heading')).toHaveText('Gợi ý thêm để được Miễn phí giao hàng');
+      await expect(rail.getByRole('heading')).toHaveText('Xem món gợi ý');
       await expect(page.getByTestId('freeship-progress')).toContainText('Mua thêm 110.000đ để được Miễn phí giao hàng');
       expect(api.callsTo('GET', '/upsell/freeship')[0]!.query.get('gap')).toBe('110000');
       expect(await slugs(page)).toEqual(['nuoc-rua-chen-mini', 'binh-nuoc', 'xa-phong-sa']);
