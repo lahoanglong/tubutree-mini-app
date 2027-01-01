@@ -358,6 +358,16 @@ describe('ReviewsService.importExternal: ảnh admin đã gỡ không quay lại
     expect(updates).toEqual([{ id: 'r1', images: undefined }]);
   });
 
+  it('ảnh người đã bấm giữ thì lô nhập không bỏ được', async () => {
+    const { svc, updates, prisma } = setup([]);
+    prisma.review.findMany.mockResolvedValue([{ id: 'r1', externalReviewId: 'SHOPEE:sp-1', productId: 'p1', imageVersions: [A, B] }]);
+    const findMany = jest.fn().mockResolvedValue([{ imageKey: B }]);
+    Object.assign(prisma, { reviewImageAssessment: { findMany } });
+    await svc.importExternal([{ ...item, images: [A] }] as never);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { reviewId: 'r1', decision: 'APPROVED', imageKey: { in: [B] } } }));
+    expect(updates).toEqual([{ id: 'r1', images: [A, B] }]);
+  });
+
   it('ảnh AI loại được ghi lý do, không đè dòng đã có', async () => {
     const { svc, prisma } = setup([]);
     const createMany = jest.fn().mockResolvedValue({ count: 1 });

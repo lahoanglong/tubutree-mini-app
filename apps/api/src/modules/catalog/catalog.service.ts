@@ -2480,7 +2480,7 @@ export class CatalogService {
     const staleSkus: string[] = [];
     const shopWrites = new Map<string, { count: number; shopName: string }>();
     // Tên gian gõ tay: "Tubu Tree" và "tubutree" là một gian, không được cộng hai lần.
-    const shopKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const shopKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]/g, '') || name;
     const { shop } = opts;
     if (!shop) {
       // Ghi đè tổng bằng tay sẽ bị lần nhập theo gian sau xoá mất, và ngược lại làm đếm lệch.

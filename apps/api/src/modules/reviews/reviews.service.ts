@@ -1130,7 +1130,7 @@ export class ReviewsService {
       async (tx) => {
         const existing = await tx.review.findMany({
           where: { externalReviewId: { in: rows.map((r) => r.key) } },
-          select: { id: true, externalReviewId: true, productId: true, rating: true, comment: true },
+          select: { id: true, externalReviewId: true, productId: true, rating: true, comment: true, imageVersions: true },
         });
         const byKey = new Map(existing.map((e) => [e.externalReviewId, e]));
         // Ảnh admin đã gỡ (chưa khôi phục) không quay lại khi nhập lại cùng đánh giá.
@@ -1168,7 +1168,13 @@ export class ReviewsService {
           if (old) {
             touched.add(old.productId);
             const gone = removed.get(old.id);
-            const images = gone ? content.images.filter((u) => !gone.has(u)) : content.images;
+            let images = gone ? content.images.filter((u) => !gone.has(u)) : content.images;
+            // Ảnh người đã bấm "Giữ ảnh" không bị lô nhập (AI lọc) bỏ đi.
+            const leaving = item.images === undefined ? [] : (old.imageVersions ?? []).filter((u) => !images.includes(u) && !gone?.has(u));
+            if (leaving.length > 0) {
+              const approved = await tx.reviewImageAssessment.findMany({ where: { reviewId: old.id, decision: 'APPROVED', imageKey: { in: leaving } }, select: { imageKey: true } });
+              images = [...images, ...approved.map((a) => a.imageKey)];
+            }
             // Nhập lại mà sao hoặc chữ đổi thì lượt "Hữu ích" của bản cũ không còn đúng (cùng luật với khách tự sửa ở updateOwn): xoá lượt, đếm về 0.
             const contentChanged = typeof old.rating === 'number' && (old.rating !== content.rating || (old.comment ?? '').trim() !== (content.comment ?? '').trim());
             if (contentChanged) await tx.reviewHelpful.deleteMany({ where: { reviewId: old.id } });

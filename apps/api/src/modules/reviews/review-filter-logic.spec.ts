@@ -45,6 +45,26 @@ describe('matchListing: không đoán hương, cỡ, loại', () => {
   });
 });
 
+describe('matchListing: hương chỉ nằm ở tên tin', () => {
+  const generic = { slug: 'g', name: 'Nước giặt Fuwa3e 500ml' };
+  const cam = { slug: 'c', name: 'Nước giặt Cam Fuwa3e 500ml' };
+
+  it('hai hương, hương lạ: để người xem', () => {
+    expect(matchListing('Nước giặt Fuwa3e hương Cam, Hoa Hồng', '500ml', [cam])).toMatchObject({ ok: false });
+    expect(matchListing('Nước giặt Fuwa3e hương Hoa Hồng', '500ml', [generic])).toMatchObject({ ok: false });
+    expect(matchListing('Nước giặt Fuwa3e mùi Gừng', '500ml', [generic])).toMatchObject({ ok: false });
+    expect(matchListing('Nước giặt Fuwa3e hương Cam', '500ml', [generic, cam])).toEqual({ ok: true, slug: 'c' });
+  });
+
+  it('"cam kết" không phải cam', () => {
+    expect(matchListing('Nước giặt Fuwa3e, cam kết chính hãng', '500ml', [generic, cam])).toEqual({ ok: true, slug: 'g' });
+  });
+
+  it('dấu phân nhóm lẫn lộn thì không đọc', () => {
+    expect([parseSoldCount('1,250.000'), parseSoldCount('1.250,000'), parseSoldCount('1.250.000')]).toEqual([null, null, 1250000]);
+  });
+});
+
 describe('đọc tệp sàn', () => {
   it('số đã bán và ngày kiểu Việt Nam', () => {
     expect([parseSoldCount('1,250'), parseSoldCount('1.250'), parseSoldCount('12.0')]).toEqual([1250, 1250, null]);

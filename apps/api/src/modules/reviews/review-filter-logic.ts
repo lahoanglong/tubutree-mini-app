@@ -59,7 +59,9 @@ const scentsOf = (text: string): string[] => {
  * Chỉ nhận khi chắc, còn lại để người xem: đủ chữ của tên món, đúng dung tích, phân loại khách mua không có chữ nào món đó thiếu, không lệch hương,
  * và không còn hai món ngang nhau. Phân loại nói dung tích hay hương thì theo nó, vì tên tin trên sàn hay liệt kê mọi lựa chọn.
  */
-export function matchListing(listingName: string, variant: string, catalog: readonly CatalogProduct[]): ProductMatch {
+export function matchListing(rawListingName: string, variant: string, catalog: readonly CatalogProduct[]): ProductMatch {
+  // "Cam kết" không phải hương cam.
+  const listingName = rawListingName.normalize('NFC').replace(/cam\s+(kết|ket)/giu, ' ');
   const variantVolumes = volumesOf(variant);
   const volumes = variantVolumes.length > 0 ? variantVolumes : volumesOf(listingName);
   if (volumes.length > 1) return { ok: false, reason: 'tin ghi nhiều dung tích, phân loại không nói khách mua cỡ nào' };
@@ -73,8 +75,12 @@ export function matchListing(listingName: string, variant: string, catalog: read
   const bought = [...wordsOf(variant)].filter((w) => !VARIANT_FILLER.has(w));
   const variantScents = scentsOf(variant);
   const scents = variantScents.length > 0 ? variantScents : scentsOf(listingName);
+  // Phân loại không nói món nào mà tên tin có "hương/mùi ...": mọi chữ từ đó trở đi phải nằm trong tên món, kể cả hương chưa có trong SCENTS.
+  const afterScent = bought.length === 0 && variantScents.length === 0 ? /(?<!\p{L})(?:hương|mùi)(?!\p{L})(.*)$/isu.exec(listingName)?.[1] : undefined;
+  const named = [...wordsOf(afterScent ?? '')].filter((w) => !VARIANT_FILLER.has(w));
   const fit = sized.filter(
     (c) =>
+      named.every((w) => c.words.has(w)) &&
       bought.every((w) => c.words.has(w)) &&
       scents.every((x) => scentsOf(c.p.name).includes(x)) &&
       assessReviewProductMatch({ productName: c.p.name, variantLabel: variant }).level === 'ok' &&
@@ -89,7 +95,7 @@ export function matchListing(listingName: string, variant: string, catalog: read
 /** Số đã bán trong tệp sàn: "1250", "1.250", "1,250". Dạng khác trả null để báo, không đoán. */
 export function parseSoldCount(text: string): number | null {
   const t = text.trim();
-  return /^\d+$|^\d{1,3}([.,]\d{3})+$/.test(t) ? Number(t.replace(/[.,]/g, '')) : null;
+  return /^\d+$|^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(t) ? Number(t.replace(/[.,]/g, '')) : null;
 }
 
 /** Ngày trong tệp sàn Việt Nam là ngày/tháng/năm, giờ Việt Nam. Trống trả ''; không đọc được trả null. */

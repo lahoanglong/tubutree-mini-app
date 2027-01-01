@@ -53,7 +53,8 @@ const COLUMNS: Record<string, string[]> = {
   author: ['người mua', 'tên người mua', 'buyer username'],
   orderSn: ['mã đơn hàng', 'order id'],
   date: ['thời gian đánh giá', 'ngày đánh giá', 'rating time'],
-  sold: ['số lượng đã bán', 'đã bán', 'số lượng', 'units sold'],
+  sold: ['số lượng đã bán', 'đã bán', 'units sold'],
+  status: ['trạng thái đơn hàng', 'trạng thái đơn', 'order status'],
 };
 
 const norm = (s: string) => s.normalize('NFC').trim().toLowerCase();
@@ -86,7 +87,8 @@ const csvCell = (v: string) => quote(v.replace(/^(?=[=+\-@])/, "'"));
 const csv = (rows: string[][]) => `\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
 
 interface Loaded {
-  rows: (ExternalReviewImportRow & { productName: string })[];
+  /** `listing` là tên tin và phân loại gốc, để chủ soát món đã ghép. */
+  rows: (ExternalReviewImportRow & { productName: string; listing: [string, string] })[];
   unsure: string[][];
   sold: Map<string, string[][]>;
   skipped: string[];
@@ -126,6 +128,11 @@ async function load(dir: string): Promise<Loaded> {
           continue;
         }
         if (table[0]!.rating === undefined) {
+          // Tệp đơn hàng có cả đơn huỷ, đơn hoàn: chỉ nhận báo cáo bán hàng theo sản phẩm.
+          if (table[0]!.status !== undefined || table[0]!.orderSn !== undefined) {
+            out.skipped.push(`${shop}/${file}: đây là tệp đơn hàng, cần báo cáo bán hàng theo sản phẩm`);
+            continue;
+          }
           if (table[0]!.sku === undefined || table[0]!.sold === undefined) {
             out.skipped.push(`${shop}/${file}: không có cột SKU và số đã bán`);
             continue;
@@ -151,11 +158,16 @@ async function load(dir: string): Promise<Loaded> {
           out.skipped.push(`${shop}/${file}: không thấy cột ảnh`);
           continue;
         }
+        // Thiếu cột ngày thì mọi đánh giá thành "hôm nay".
+        if (table[0]!.date === undefined) {
+          out.skipped.push(`${shop}/${file}: không thấy cột ngày đánh giá`);
+          continue;
+        }
         for (const r of table) {
           if (!r.id) continue;
           const match = matchListing(r.name ?? '', r.variant ?? '', products);
           const date = parseVnDate(r.date ?? '');
-          if (!match.ok || date === null) {
+          if (!match.ok || !date) {
             out.unsure.push([shop, r.id, r.name ?? '', r.variant ?? '', match.ok ? `không đọc được ngày "${r.date}"` : match.reason]);
             continue;
           }
@@ -171,7 +183,7 @@ async function load(dir: string): Promise<Loaded> {
           const key = reviewKeyOf(item);
           if (seen.has(key)) continue;
           seen.add(key);
-          out.rows.push({ ...item, productName: (item.productSlug && nameOf.get(item.productSlug)) || `${r.name ?? ''} ${r.variant ?? ''}`.trim() });
+          out.rows.push({ ...item, listing: [r.name ?? '', r.variant ?? ''], productName: (item.productSlug && nameOf.get(item.productSlug)) || `${r.name ?? ''} ${r.variant ?? ''}`.trim() });
         }
       }
     }
@@ -184,7 +196,7 @@ const resultDir = (dir: string) => {
   mkdirSync(p, { recursive: true });
   return p;
 };
-const TABLE_HEAD = ['khoa', 'loai', 'url', 'ket_luan', 'ly_do', 'giu', 'mon', 'chu'];
+const TABLE_HEAD = ['khoa', 'loai', 'url', 'ket_luan', 'ly_do', 'giu', 'mon', 'chu', 'ten_tin', 'phan_loai'];
 
 function readDecisions(path: string): DecisionRow[] {
   if (!existsSync(path)) return [];
@@ -268,7 +280,7 @@ async function main() {
     if (missing > 0) fail(`Còn ${missing} dòng chữ hoặc ảnh chưa chấm được. Chạy "loc" (thêm --thu-lai cho dòng LOI); ảnh hỏng hẳn thì sửa ket_luan trong bang.csv thành UNSUITABLE.`);
     const { items, dropped } = applyDecisions(data.rows, decisions);
     chunkForImport(items).forEach((batch, i) =>
-      writeFileSync(join(out, `lo-${String(i + 1).padStart(3, '0')}.json`), JSON.stringify({ items: batch.map(({ productName: _, ...rest }) => ({ ...rest, confirmProductMatch: true })) }, null, 1)),
+      writeFileSync(join(out, `lo-${String(i + 1).padStart(3, '0')}.json`), JSON.stringify({ items: batch.map(({ productName: _, listing: _listing, ...rest }) => ({ ...rest, confirmProductMatch: true })) }, null, 1)),
     );
     process.stdout.write(`Ghi ${items.length} đánh giá vào ${out}, bỏ ${dropped.length} đánh giá có chữ không liên quan.\n`);
     return;
@@ -280,18 +292,18 @@ async function main() {
   const classifier = new ReviewImageClassifierService(client);
   classifier.dailyCap = Number.MAX_SAFE_INTEGER;
   const byKey = new Map(decisions.map((d) => [`${d.reviewKey} ${d.url}`, d]));
-  const context = new Map<string, [string, string]>();
+  const context = new Map<string, string[]>();
   let spent = 0;
   const save = () =>
     writeFileSync(
       table,
-      csv([TABLE_HEAD, ...[...byKey.values()].map((d) => [d.reviewKey, d.kind, d.url, d.verdict, d.reason, d.keep ? 'co' : 'khong', ...(context.get(d.reviewKey) ?? ['', ''])])]),
+      csv([TABLE_HEAD, ...[...byKey.values()].map((d) => [d.reviewKey, d.kind, d.url, d.verdict, d.reason, d.keep ? 'co' : 'khong', ...(context.get(d.reviewKey) ?? ['', '', '', ''])])]),
     );
   const put = (reviewKey: string, kind: DecisionRow['kind'], url: string, verdict: DecisionRow['verdict'], reason: string) => {
     byKey.set(`${reviewKey} ${url}`, { reviewKey, kind, url, verdict, reason, keep: defaultKeep(kind, verdict) });
     save();
   };
-  for (const r of data.rows) context.set(reviewKeyOf(r), [r.productName, r.comment]);
+  for (const r of data.rows) context.set(reviewKeyOf(r), [r.productName, r.comment, ...r.listing]);
   for (const r of data.rows) {
     const key = reviewKeyOf(r);
     if (r.comment && !done.has(`${key} `)) {
