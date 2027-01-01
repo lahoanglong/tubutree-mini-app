@@ -32,7 +32,7 @@ export function RefillSwapLink({ view, disabled, onPress }: RefillSwapLinkProps)
       onClick={() => onPress(view)}
       className="tubu-hit-44 order-4 mt-2 block basis-full text-left text-caption font-semibold text-[color:var(--color-text-brand)] disabled:opacity-50"
     >
-      <span>{view.label} ›</span>
+      <span>{view.label}</span>
       {view.saving && (
         <>
           {' '}

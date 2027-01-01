@@ -35,7 +35,7 @@ export function RefillSwapLink({ view, disabled, onPress }: RefillSwapLinkProps)
       style={disabled ? { ...LINK, opacity: 0.5 } : LINK}
     >
       <Text variant="caption" tone="brand" style={{ fontWeight: 600 }}>
-        {view.label} ›
+        {view.label}
       </Text>
       {view.saving && (
         <>
