@@ -6,6 +6,7 @@ import type { SubscribeProgram } from '@tubutree/app-core/api/subscriptions';
 import { pdpBuyModeOrRetail, pdpBuyModes, type PdpBuyModeKey } from '@tubutree/app-core/commerce/pdp-buy-modes';
 import type { PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
 import { PdpBuyModes } from '@/components/mini/pdp-buy-modes';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { usePdpSelection } from '@/components/pdp-selection';
 import { trackWebEvent } from '@/lib/analytics';
 import { PdpSubscribeRow, subscribeResumeRequested, usePdpSubscribeOffer } from './pdp-extras';
@@ -53,7 +54,8 @@ export function PdpBuyModeStrip({
   const subscribe = usePdpSubscribeOffer(slug, variations, initialConfig, retailOnly ? subscribeProgram : null);
   // Chip Refill đang chọn (W301b): đăng ký định kỳ là của chai, không áp cho gói nên bỏ mục "Định kỳ" tới khi khách chọn lại cỡ chai.
   const refillChosen = usePdpSelection()?.refillPrice != null;
-  const modes = pdpBuyModes({ refill, hideRefill: refillAsChip, subscribe: (!retailOnly || subscribe.offer !== null) && !!subscribe.selected && !refillChosen, subscribePct: subscribe.pct });
+  const orderingPaused = useOrderingPaused();
+  const modes = orderingPaused ? null : pdpBuyModes({ refill, hideRefill: refillAsChip, subscribe: (!retailOnly || subscribe.offer !== null) && !!subscribe.selected && !refillChosen, subscribePct: subscribe.pct });
   const [picked, setPicked] = useState<PdpBuyModeKey>('retail');
   const mode = pdpBuyModeOrRetail(modes, picked);
 

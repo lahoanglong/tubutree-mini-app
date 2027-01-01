@@ -15,7 +15,7 @@ import { formatVnDate, startOfVnDay, vnDateKey } from '../../common/vn-time';
 const pancakeStub = () => ({ enqueuePush: jest.fn().mockResolvedValue(undefined) }) as unknown as PancakeOrderService;
 import type { NotificationsService } from '../notifications/notifications.service';
 
-const config = {} as unknown as SystemConfigService;
+const config = { get: async <T>(_key: string, fallback?: T) => fallback as T } as unknown as SystemConfigService;
 const pricing = {} as unknown as PricingService;
 const loyalty = {} as unknown as LoyaltyService;
 const notifications = {} as unknown as NotificationsService;

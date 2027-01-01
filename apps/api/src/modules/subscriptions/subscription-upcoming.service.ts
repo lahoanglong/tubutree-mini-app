@@ -5,6 +5,7 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { orderingPaused } from '../checkout/ordering-pause';
 import { zoneDaysOffOf } from '../catalog/zone-storefronts';
 import { SUBSCRIPTION_BOX_ENABLED_KEY } from './subscription-box-rules';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -22,7 +23,7 @@ export const subscriptionUpcomingDedupeKey = (subscriptionId: string, runAt: Dat
 
 /** `sent`: lượt notify() không lỗi, gồm cả tin đã gửi từ trước (trùng khoá) và khách tắt nhận tin, nên chạy lại trong ngày vẫn đếm. */
 export type SubscriptionUpcomingRun =
-  | { skipped: 'RUNNING' | 'LOCKED' | 'NO_TEMPLATE' | 'ERROR' }
+  | { skipped: 'RUNNING' | 'LOCKED' | 'NO_TEMPLATE' | 'ORDERING_PAUSED' | 'ERROR' }
   | { due: number; sent: number; notSellable: number; failed: number };
 
 /**
@@ -57,6 +58,11 @@ export class SubscriptionUpcomingService {
     }
     this.running = true;
     try {
+      // Không báo "mai tạo đơn" khi đơn sẽ không được tạo.
+      if (await orderingPaused(this.config)) {
+        markCronSkipped('DISABLED');
+        return { skipped: 'ORDERING_PAUSED' };
+      }
       const tpl = await this.prisma.notificationTemplate.findUnique({ where: { code: SUBSCRIPTION_UPCOMING_TEMPLATE }, select: { id: true } });
       if (!tpl) {
         this.logger.warn(`Thiếu mẫu ${SUBSCRIPTION_UPCOMING_TEMPLATE} (chưa chạy prisma:seed:reference): bỏ lượt nhắc gói định kỳ.`);

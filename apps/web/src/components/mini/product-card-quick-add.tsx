@@ -3,6 +3,7 @@
 import { createContext, type MouseEvent } from 'react';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 
 /** Đường thêm giỏ nhanh mà Trang chủ cấp cho mọi thẻ sản phẩm bên dưới nó; `null` (mặc định) thì thẻ không có nút ＋. */
 export interface ProductCardQuickAdd {
@@ -26,6 +27,7 @@ export interface QuickAddButtonProps {
  * để mỗi thẻ trên Trang chủ chỉ thêm một nút vào DOM. Bận thì báo `aria-disabled` chứ không `disabled`, kẻo rớt focus giữa lúc đang thêm.
  */
 export function QuickAddButton({ name, busy, onPress }: QuickAddButtonProps) {
+  if (useOrderingPaused()) return <ConsultButton variant="icon" />;
   return (
     <button
       type="button"

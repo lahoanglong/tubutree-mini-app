@@ -10,6 +10,7 @@ import { isRealUser } from '../../../common/real-user';
 import { buyerFlashLimitKeys, flashIpHash } from '../../flash-sale/flash-buyer-keys';
 import { safeEqualStrings } from '../../../common/safe-equal';
 import { SystemConfigService } from '../../system-config/system-config.service';
+import { assertOrderingOpen, orderingPaused } from '../ordering-pause';
 import { AnalyticsEventsService } from '../../analytics/analytics-events.service';
 import { AuthService } from '../../auth/auth.service';
 import { BankTransferService } from '../../integrations/payment/bank-transfer.service';
@@ -378,6 +379,10 @@ export class GuestCheckoutService {
     const settings = await this.settingsOrNotFound();
     if (!idempotencyKey || !IDEMPOTENCY_KEY_RE.test(idempotencyKey)) {
       throw new BadRequestException('Phiên đặt hàng không hợp lệ, bạn tải lại trang nhé.');
+    }
+    // Chặn trước khi tạo tài khoản khách và ghi giỏ; lần gửi lại của đơn đã đặt vẫn nhận lại đơn đó.
+    if ((await orderingPaused(this.config)) && !(await this.prisma.order.findUnique({ where: { idempotencyKey }, select: { id: true } }))) {
+      await assertOrderingOpen(this.config);
     }
     const phone = dto.address.phone;
     if ((dto.website ?? '').trim() !== '' || dto.fillMs < GUEST_MIN_FILL_MS || settings.blockedPhones.has(phone)) {

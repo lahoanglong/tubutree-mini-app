@@ -14,6 +14,8 @@ import { formatVnd } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
 import { settleWithin } from '../../utils/settle-within';
 import { Button } from '../ui/button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { Card } from '../ui/card';
 import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';
@@ -34,6 +36,7 @@ export interface PostScanOfferProps {
  * Nút chính và liên kết "Quét đơn khác" nằm ở trang, không ở thẻ. Cùng vai và số đo với `PostScanOffer` của web.
  */
 export default function PostScanOffer({ points }: PostScanOfferProps) {
+  const paused = useOrderingPaused();
   const qc = useQueryClient();
   const { notify } = useNotify();
   const cfg = usePublicConfig();
@@ -99,16 +102,20 @@ export default function PostScanOffer({ points }: PostScanOfferProps) {
                   {o.priceLabel}
                 </Text>
                 <span data-post-scan-add={o.variationId} style={{ display: 'inline-flex', flex: '0 0 auto' }}>
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    loading={busy === o.variationId}
-                    disabled={done || (busy !== null && busy !== o.variationId)}
-                    {...(done ? null : { 'aria-label': o.addAria })}
-                    onPress={() => add(o.variationId)}
-                  >
-                    {done ? postScanCopy('added') : postScanCopy('add')}
-                  </Button>
+                  {paused ? (
+                    <ConsultButton variant="secondary" size="md" />
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      loading={busy === o.variationId}
+                      disabled={done || (busy !== null && busy !== o.variationId)}
+                      {...(done ? null : { 'aria-label': o.addAria })}
+                      onPress={() => add(o.variationId)}
+                    >
+                      {done ? postScanCopy('added') : postScanCopy('add')}
+                    </Button>
+                  )}
                 </span>
               </div>
             );

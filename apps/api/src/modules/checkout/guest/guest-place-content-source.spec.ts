@@ -17,7 +17,8 @@ describe('contentSource qua đường đặt đơn khách vãng lai', () => {
       },
     };
     const analytics = { recordBestEffort: jest.fn() };
-    const svc = new GuestCheckoutService(prisma as never, { placeOrder } as never, {} as never, {} as never, {} as never, analytics as never, {} as never, {} as never);
+    const config = { get: async (_key: string, fallback?: unknown) => fallback };
+    const svc = new GuestCheckoutService(prisma as never, { placeOrder } as never, {} as never, {} as never, config as never, analytics as never, {} as never, {} as never);
     const priv = svc as unknown as Record<string, unknown>;
     priv.settingsOrNotFound = jest.fn().mockResolvedValue({ blockedPhones: new Set(), codMax: 1_000_000 });
     priv.guestUser = jest.fn().mockResolvedValue({ id: 'g1' });

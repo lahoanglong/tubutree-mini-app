@@ -254,6 +254,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách chưa đăng nhập bấm đặt hàng bị mời đăng nhập như trước, nút Mua ngay dừng ở giỏ. Trang theo dõi và tra cứu đơn đặt không đăng nhập (/don) ngừng mở được với khách; đơn đã đặt vẫn nằm trong hệ thống, nhân viên xem như thường.',
   },
   {
+    key: 'checkout.ordering_paused',
+    group: 'checkout',
+    label: 'Tạm ngưng đặt hàng, chỉ nhận tư vấn',
+    description: 'Web và Mini App thay các nút mua, thêm giỏ, thanh toán, mua lại, đặt định kỳ, mua chung, mua hộ bằng nút "Nhận tư vấn" (Zalo và hotline). Máy chủ từ chối tạo đơn của khách, đại lý, CTV và không tự tạo đơn định kỳ. Đơn đã đặt, đơn nhân viên tạo, đồng bộ Pancake không đổi.',
+    fallback: false,
+    onWarning: 'Khách không đặt được đơn nào trên web và Mini App. Gói định kỳ đến hạn không ra đơn trong lúc bật. Báo trước cho đại lý, CTV và khách có gói định kỳ.',
+    offWarning: 'Web và Mini App nhận đơn trở lại. Gói định kỳ quá hạn ra đơn ở lượt chạy kế tiếp. Chỉ tắt khi chủ cho phép nhận đơn lại.',
+  },
+  {
     key: 'checkout.bank_transfer_paused',
     group: 'checkout',
     label: 'Tạm dừng nhận chuyển khoản',

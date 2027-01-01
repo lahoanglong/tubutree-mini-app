@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { PDP_PURCHASED_LIMIT, pdpRebuy } from '@tubutree/app-core/commerce/pdp-info';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { useProductStock } from '@/components/pdp-stock';
 import { usePurchasedItems } from '@/components/reorder/use-purchased-items';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -33,6 +34,7 @@ export function PdpRebuyRow({
   /** Gian hàng tạm nghỉ/ngừng bán: không mời mua lại. */
   blocked?: boolean;
 }) {
+  const paused = useOrderingPaused();
   const authed = useAuthPhase() === 'authenticated';
   const purchased = usePurchasedItems(PDP_PURCHASED_LIMIT);
   const stock = useProductStock(slug).data;
@@ -41,6 +43,7 @@ export function PdpRebuyRow({
   const live = variations.map((v) => ({ id: v.id, stock: stock?.[v.id] ?? v.stock }));
   const rebuy = authed && !blocked ? pdpRebuy(purchased.data?.items, productId, live) : null;
   // Không có dòng thì không để lại phần tử rỗng (dải Đặt định kỳ ẩn khi rỗng); lời báo lỗi của lần bấm vừa rồi vẫn hiện nếu dòng vừa mất vì danh sách tải lại.
+  if (paused) return null;
   if (!rebuy) return quick.notice ? <>{quick.feedback}</> : null;
   const variation = variations.find((v) => v.id === rebuy.variationId);
   const name = variationLabel(variation?.name ?? '', variations.length) || productName;

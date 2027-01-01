@@ -11,6 +11,7 @@ import { cartSharePath } from '@tubutree/app-core/commerce/cart-share';
 import { cartShareRow, cartShareSummary } from '@tubutree/app-core/commerce/cart-share-view';
 import { fillLazyCopy } from '@tubutree/app-core/commerce/web-lazy-copy';
 import { ProductTile } from '@/components/mini';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { PageHeader } from '@/components/ui/page-header';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -32,6 +33,7 @@ export function SharedCartView({ code, items }: { code: string; items: CartShare
   const guestCart = useGuestCartFlag();
   const { busy, run } = useActionLock();
   const [error, setError] = useState('');
+  const paused = useOrderingPaused();
   const { subtotal, buyable } = cartShareSummary(items);
   const waiting = phase === 'loading' || (phase === 'guest' && guestCart.pending);
 
@@ -55,7 +57,7 @@ export function SharedCartView({ code, items }: { code: string; items: CartShare
     }
   };
 
-  const cta = (testId: string, className: string) => (
+  const cta = (testId: string, className: string) => paused ? <ConsultButton fullWidth /> : (
     <button
       type="button"
       data-testid={testId}

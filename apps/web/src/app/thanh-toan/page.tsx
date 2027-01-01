@@ -22,6 +22,7 @@ import { OrderConsent } from '@/components/order-consent';
 import { CheckoutTrust } from '@/components/checkout/trust-strip';
 import { OrderZaloConsentRow, useOrderZaloConsent } from '@/components/checkout/order-zalo';
 import { AddressPicker } from '@/components/checkout/address-picker';
+import { ConsultButton, OrderingPausedNotice, useOrderingPaused } from '@/components/ordering-pause';
 import { OrderSuccessLazy, TransferPreviewLazy, preloadCheckoutPanels, warmBankPayment } from '@/components/checkout/checkout-panels-lazy';
 import { loadCheckoutPanels } from '@/components/checkout/checkout-panels-load';
 import {
@@ -178,6 +179,7 @@ export default function CheckoutPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const router = useRouter();
+  const orderingPaused = useOrderingPaused();
   const [addressId, setAddressId] = useState<string | null>(null);
   const [payment, setPayment] = useState('COD');
   const [note, setNote] = useState('');
@@ -774,6 +776,15 @@ export default function CheckoutPage() {
     if (button && !button.disabled && focusIsFree) button.focus({ preventScroll: true });
   }, [placeSettled, place.isPending, placeFailure, place.submittedAt]);
 
+  const pausedScreen = (
+    <Shell>
+      <div className="flex flex-col items-center gap-4 py-12 text-center">
+        <OrderingPausedNotice />
+        <ConsultButton size="lg" />
+      </div>
+    </Shell>
+  );
+
   if (phase === 'loading') {
     return (
       <Shell>
@@ -809,6 +820,7 @@ export default function CheckoutPage() {
         </Shell>
       );
     }
+    if (orderingPaused) return pausedScreen;
     return (
       <Shell>
         <LoginRequired message="Đăng nhập để thanh toán đơn hàng." returnTo="/thanh-toan" />
@@ -870,6 +882,8 @@ export default function CheckoutPage() {
       </Shell>
     );
   }
+
+  if (orderingPaused) return pausedScreen;
 
   // Khách đã chọn một phần giỏ mà các món đó không còn (xoá ở nơi khác) hay chưa chuyển sang giỏ tài khoản xong: không tính tiền phần khác, báo và đưa về giỏ.
   if (cartEmpty && ((cartQ.data?.items.length ?? 0) > 0 || guestPick)) {

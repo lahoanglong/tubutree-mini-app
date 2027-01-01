@@ -4,6 +4,8 @@ import { ChevronLeft, Sprout } from 'lucide-react';
 import { useLocation } from 'zmp-ui';
 import { MATCHER_ENTRIES, type MatcherEntry } from '@tubutree/shared-types';
 import { addCartItemsBatch } from '@tubutree/app-core/api/cart';
+import { ConsultButton } from '../../consult/consult-button';
+import { useOrderingPaused } from '../../consult/ordering-paused';
 import { gameCopy } from '@tubutree/app-core/game-mini/copy';
 import { miniDeviceId } from '@tubutree/app-core/game-mini/api';
 import { sourceHost } from '@tubutree/app-core/game-mini/format';
@@ -170,6 +172,7 @@ function TriviaStep({ trivia, chosen, onChoose, onNext }: { trivia: MatcherTrivi
  * đăng nhập Zalo ngay trên màn này (kết quả giữ nguyên) rồi bộ được thêm tiếp. Không có thưởng nào cho việc thêm giỏ.
  */
 function MatcherResultView({ result, onAgain }: { result: MatcherResult; onAgain: () => void }) {
+  const paused = useOrderingPaused();
   const qc = useQueryClient();
   const navigate = useSmartNavigate();
   const phase = useAuthPhase();
@@ -244,9 +247,13 @@ function MatcherResultView({ result, onAgain }: { result: MatcherResult; onAgain
           <Money amount={matcherTotal(result.items)} />
         </Text>
       </div>
-      <Button fullWidth size="lg" loading={add.kind === 'busy' || phase === 'loading'} onPress={added ? () => navigate(CART_PATH) : addAll}>
-        {matcherCopy(added ? 'result.viewCart' : 'result.addAll')}
-      </Button>
+      {paused ? (
+        <ConsultButton fullWidth size="lg" />
+      ) : (
+        <Button fullWidth size="lg" loading={add.kind === 'busy' || phase === 'loading'} onPress={added ? () => navigate(CART_PATH) : addAll}>
+          {matcherCopy(added ? 'result.viewCart' : 'result.addAll')}
+        </Button>
+      )}
       <div role="status" aria-live="polite" data-testid="matcher-add-status">
         {added && (
           <Text variant="body-sm" tone="secondary" as="p">

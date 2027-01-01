@@ -14,6 +14,7 @@ import { CodSwitchAction } from '@/components/orders/cod-switch-action';
 import { GuestCancelAction } from '@/components/orders/guest-cancel-action';
 import { GuestReorderNoteBox } from '@/components/orders/guest-reorder-note';
 import { OrderTimelineTracker } from '@/components/orders/order-timeline-tracker';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { DesktopLines, MobileItems, NO_LINE_FIX, Row, type CheckoutLineView } from '@/components/checkout/checkout-lines';
 import { OrderZaloFriend } from '@/components/checkout/order-zalo';
 import { AuthLoading } from '@/components/login-required';
@@ -359,6 +360,7 @@ function GuestReorderButton({ code, trackingKey, quick }: { code: string; tracki
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ note: GuestReorderNote } | { error: string } | null>(null);
+  const paused = useOrderingPaused();
   // Ref: hai cú chạm cùng khung hình chưa kịp vẽ lại thì state `busy` còn cũ, món sẽ bị cộng hai lần.
   const pending = useRef(false);
 
@@ -384,6 +386,13 @@ function GuestReorderButton({ code, trackingKey, quick }: { code: string; tracki
     setBusy(false);
   };
 
+  if (paused) {
+    return (
+      <div className="mt-3">
+        <ConsultButton fullWidth />
+      </div>
+    );
+  }
   return (
     <div className="mt-3 space-y-2">
       <button type="button" data-testid="guest-reorder" disabled={busy} onClick={() => void run()} className={`${ui.btnPrimary} w-full`}>

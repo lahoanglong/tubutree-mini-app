@@ -26,6 +26,7 @@ import { GiftTrialRow } from '@/components/checkout/gift-rows';
 import { GuestField } from '@/components/checkout/guest-field';
 import { DesktopLines, MobileItems, NO_LINE_FIX, RECALC_DIM, Row, type CheckoutLineView } from '@/components/checkout/checkout-lines';
 import { OrderConsent } from '@/components/order-consent';
+import { ConsultButton, OrderingPausedNotice, useOrderingPaused } from '@/components/ordering-pause';
 import { OrderZaloConsentRow } from '@/components/checkout/order-zalo';
 import { CheckoutTrust } from '@/components/checkout/trust-strip';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -136,6 +137,7 @@ function estimateOf(q: GuestCartQuote): { fee: number; total: number } | null {
 export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null }) {
   const router = useRouter();
   const cartLines = useGuestCartLines();
+  const paused = useOrderingPaused();
   // Đọc một lần lúc mở trang: đặt xong thì lựa chọn bị xoá, đọc lại mỗi lượt vẽ sẽ biến đơn đang chờ chuyển trang thành cả giỏ.
   const [picked] = useState(() => recallGuestSelection());
   // Vào thẳng đây (không qua nút của giỏ): món đã bỏ chọn ở giỏ không được tính.
@@ -637,6 +639,15 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
         <Link href={placedOrder.href} className={`mt-4 inline-block ${ui.btnPrimary}`}>
           {guestCopy(placedOrder.bank ? 'openBankPage' : 'trackCta')}
         </Link>
+      </div>
+    );
+  }
+
+  if (paused && !maybePlaced) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-12 text-center">
+        <OrderingPausedNotice />
+        <ConsultButton size="lg" />
       </div>
     );
   }

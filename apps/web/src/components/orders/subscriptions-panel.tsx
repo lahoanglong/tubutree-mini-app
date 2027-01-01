@@ -28,6 +28,7 @@ import { addressesQuery } from '@tubutree/app-core/queries/checkout';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { LineItemSkeleton } from '@/components/ui/skeleton';
 import { Sheet } from '@/components/ui/sheet';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
@@ -407,6 +408,7 @@ function SubscriptionCard({
   onToggle: () => void;
   onCancel: () => void;
 }) {
+  const paused = useOrderingPaused();
   const cycle = subscriptionCycleView(s);
   const stage = programStageText(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
@@ -464,6 +466,7 @@ function SubscriptionCard({
           >
             {skipping ? 'Đang xử lý…' : selfServeCopy('skip')}
           </button>
+          {paused ? <ConsultButton /> : (
           <button
             type="button"
             aria-haspopup="dialog"
@@ -475,6 +478,7 @@ function SubscriptionCard({
           >
             {selfServeCopy('runNow')}
           </button>
+          )}
           {'lastOrderAt' in s && (
             <button
               type="button"

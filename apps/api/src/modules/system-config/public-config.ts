@@ -26,6 +26,7 @@ import { EVENT_WHEEL_ENABLED_KEY, EVENT_WHEEL_ENTRY_KEY } from '../event-wheel/e
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
 import { bankTransferPaused } from '../checkout/bank-transfer-pause';
+import { orderingPaused } from '../checkout/ordering-pause';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
 import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../catalog/refill/refill-pairs';
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
@@ -234,6 +235,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     scanShopShelf,
     b2bGifting,
     transferPaused,
+    ordersPaused,
     guestCartReminder,
     cartShare,
     tetLanding,
@@ -350,6 +352,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     readB2bGifting(config),
     // Đọc lỗi thì coi như không dừng: chỉ mất phần ẩn lựa chọn, báo giá và đặt đơn vẫn tự khoá.
     bankTransferPaused(config).catch(() => false),
+    orderingPaused(config).catch(() => false),
     config.get<unknown>(WEB_GUEST_CART_REMINDER_KEY, false).catch(() => false),
     config.get<unknown>(CART_SHARE_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(TET_LANDING_ENABLED_KEY, false).catch(() => false),
@@ -548,6 +551,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(b2bGifting.enabled ? { b2bGifting: { tiers: b2bGifting.tiers } } : {}),
     ...(eventWheelEntry === true ? { eventWheelEntryEnabled: true as const } : {}),
     ...(transferPaused ? { bankTransferPaused: true as const } : {}),
+    ...(ordersPaused ? { orderingPaused: true as const } : {}),
     ...(guestCartReminder === true ? { guestCartReminderEnabled: true as const } : {}),
     ...(cartShare === true ? { cartShareEnabled: true as const } : {}),
     ...(tetLanding === true || tetGiftSets === true ? { tetPageEnabled: true as const } : {}),

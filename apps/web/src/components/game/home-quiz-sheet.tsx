@@ -21,6 +21,7 @@ import { ui } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
 import { Button, Heading, ProductCard, ProductTileSkeleton, Text } from '@/components/mini';
 import { Sheet } from '@/components/ui/sheet';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 
 const KIT_LIMIT = 40;
 const KIT_SHOWN = 3;
@@ -54,6 +55,7 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
   const [answers, setAnswers] = useState<Partial<HomeQuizAnswers>>({});
   const [stage, setStage] = useState(0);
   const done = stage >= questions.length;
+  const paused = useOrderingPaused();
   const guest = useMemo(() => ({ login: guestQuickAddLogin(router) }), [router]);
   const quick = useQuickAdd(undefined, HOME_QUIZ_KEY, { inlineNotice: true, guest });
   // Khách: tải cờ giỏ khách ngay lúc mở sheet (khách còn trả lời ba câu), để chạm "+ Thêm vào giỏ" không phải chờ cấu hình tới 1,5 giây.
@@ -191,19 +193,22 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
               {kit.map((p) => (
                 <li key={p.id} className="flex flex-col gap-2">
                   <ProductCard product={p} variant="line" />
-                  <Button
-                    fullWidth
-                    variant="secondary"
-                    loading={quick.busyId === p.id}
-                    aria-label={`${fillCopy('homeQuiz.result.addAll')}: ${p.name}`}
-                    onPress={() => void add(p)}
-                  >
-                    {fillCopy('homeQuiz.result.addAll')}
-                  </Button>
+                  {!paused && (
+                    <Button
+                      fullWidth
+                      variant="secondary"
+                      loading={quick.busyId === p.id}
+                      aria-label={`${fillCopy('homeQuiz.result.addAll')}: ${p.name}`}
+                      onPress={() => void add(p)}
+                    >
+                      {fillCopy('homeQuiz.result.addAll')}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
+          {paused && kit.length > 0 && <ConsultButton fullWidth />}
 
           <div role="status" className="flex flex-col gap-2">
             {quick.notice && (

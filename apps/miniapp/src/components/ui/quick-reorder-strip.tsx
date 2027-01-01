@@ -5,6 +5,8 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { formatVnd } from '../../utils/format';
 import { Badge } from './badge';
 import { Button } from './button';
+import { ConsultButton } from '../consult/consult-button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { PriceTag } from './price-tag';
 import { ProductThumb } from './product-thumb';
 import { ScrollRow } from './scroll-row';
@@ -47,6 +49,7 @@ export function QuickReorderStrip({
   onNotify,
   notifyBusyKey = null,
 }: QuickReorderStripProps) {
+  const paused = useOrderingPaused();
   if (items.length === 0) return null;
   const title = fillBootCopy('quickReorder.title');
   // Một lệnh bay mỗi lúc: nút khác khoá hẳn thay vì xếp hàng, vì lệnh sau có thể thành "đã có trong giỏ" ngoài ý khách.
@@ -58,7 +61,7 @@ export function QuickReorderStrip({
       <div className="tubu-quick-head">
         <SectionHeader
           title={title}
-          action={{
+          action={paused ? undefined : {
             label: fillBootCopy('quickReorder.addAll'),
             spoken: quickReorderAddAllAria(items, formatVnd),
             disabled: locked,
@@ -68,6 +71,7 @@ export function QuickReorderStrip({
             },
           }}
         />
+        {paused && <ConsultButton variant="secondary" />}
       </div>
       <ScrollRow label={title} className="tubu-quick-row">
         <div className="tubu-quick-track">
@@ -115,7 +119,7 @@ export function QuickReorderStrip({
                       />
                     </span>
                   </button>
-                  {item.soldOut ? (
+                  {paused && !item.soldOut ? null : item.soldOut ? (
                     <Button
                       variant={item.restockWaiting ? 'ghost' : 'secondary'}
                       className="tubu-quick-add"

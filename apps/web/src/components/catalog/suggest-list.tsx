@@ -17,6 +17,7 @@ import { SUGGEST_MIN_CHARS } from '@/lib/use-suggest';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { foldVietnamese, includesFolded } from '@/lib/vn-fold';
 import { ui } from '@/lib/guest-ui';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { Chip } from '@/components/mini/chip';
 import { Skeleton } from '@/components/mini/skeleton';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
@@ -65,7 +66,8 @@ export function SuggestList({
   const flash = useActiveFlashSales();
   const qc = useQueryClient();
   // Giỏ nhanh gọi POST /cart cần đăng nhập: khách chưa đăng nhập không có nút "+" (bấm sẽ thất bại không nhìn thấy), vẫn vào được trang món như trước.
-  const canQuickAdd = useAuthPhase() === 'authenticated';
+  const paused = useOrderingPaused();
+  const canQuickAdd = useAuthPhase() === 'authenticated' && !paused;
   const [adds, setAdds] = useState<Record<string, 'busy' | 'done' | 'failed'>>({});
   const sending = useRef(new Set<string>());
   // Thêm giỏ một chạm: khoá đồng bộ theo món (bấm đúp không gửi hai lần), lỗi nói rõ và cho bấm lại, không nuốt lỗi.

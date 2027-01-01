@@ -10,6 +10,7 @@ import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
 import { GRID_IMAGE_SIZES, TILE_IMAGE_SIZES } from '@/lib/image-sizes';
 import { Badge, type BadgeTone } from './badge';
+import { ConsultButton, useOrderingPaused } from '@/components/ordering-pause';
 import { Button } from './button';
 import { PriceTag } from './price-tag';
 import { ProductImage } from './product-image';
@@ -480,6 +481,14 @@ function LineAction({ children }: { children: ReactNode }) {
  * `.tubu-tile-link::after`. `block`: `.zaui-btn` có min-width 120px nên không vừa thẻ 148px → full width và bỏ min-width.
  */
 function AddButton({ block = false, label, onAdd }: { block?: boolean; label: string; onAdd: () => void }) {
+  const paused = useOrderingPaused();
+  if (paused) {
+    return (
+      <div className={block ? 'mt-2' : 'flex-none'} style={{ position: 'relative', zIndex: 1 }}>
+        {block ? <ConsultButton fullWidth className="!min-w-0" /> : <ConsultButton variant="icon" />}
+      </div>
+    );
+  }
   return (
     <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative', zIndex: 1, marginTop: block ? 8 : undefined, flex: block ? undefined : '0 0 auto' }}>
       <Button size="md" variant="secondary" fullWidth={block} style={block ? { minWidth: 0 } : undefined} onPress={() => onAdd()}>

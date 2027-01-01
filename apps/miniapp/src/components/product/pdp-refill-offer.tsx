@@ -3,6 +3,7 @@ import type { PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { trackEvent } from '../../services/analytics';
 import { Button } from '../ui/button';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { ThumbLine } from '../ui/product-thumb';
 import '../../css/refill-offer.css';
 
@@ -39,6 +40,7 @@ export interface PdpRefillOfferProps {
  * một chạm. Nút mua chính của trang vẫn là "Thêm vào giỏ" của chai.
  */
 export function PdpRefillOffer({ view, busy, blocked, onAdd, onOpen, surface = 'pdp', trackShown = true, compactLine, thumbnail }: PdpRefillOfferProps) {
+  const paused = useOrderingPaused();
   const id = view.productId;
   useEffect(() => {
     if (trackShown && surface !== 'landing') trackEvent('refill_swap_shown', 'miniapp', { surface });
@@ -67,7 +69,7 @@ export function PdpRefillOffer({ view, busy, blocked, onAdd, onOpen, surface = '
       ) : null}
     </button>
   );
-  const add = (
+  const add = paused ? null : (
     <Button
       variant="secondary"
       className="tubu-refill-offer-add"

@@ -48,6 +48,7 @@ import { GUEST_BUY_FLAG_WAIT_MS, guestCartOn, publicConfigNow, useGuestCartFlag 
 import { addGuestLine, buyNowGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, linesBeforeBuyNow, type GuestAddResult } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 import { buyNowToCart, forgetAccountBuyNow, linesBeforeAccountBuyNow } from '@/lib/account-buy-now';
+import { ConsultButton, OrderingPausedNotice, useOrderingPaused } from './ordering-pause';
 import { RestockButton, useRestock } from './restock-button';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { chipVariationName, variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
@@ -173,6 +174,7 @@ export default function AddToCart({
   }, []);
   // Đang làm "Mua ngay" (thêm giỏ rồi đi tiếp) hay chỉ "Thêm vào giỏ": quyết định chữ trên nút nào đang quay.
   const [buying, setBuying] = useState(false);
+  const paused = useOrderingPaused();
   // Khách bấm mua lúc trang còn đang khôi phục phiên: nhớ việc đó, nút báo bận, và làm khi biết khách là ai. Trước đây nút xám suốt 3 tới 4,5 giây đầu
   // (mạng 4G, máy tầm trung) nên trông như hết hàng.
   const [queued, setQueued] = useState<{ buyNow: boolean; chosen?: { id: string; quantity: number } } | null>(null);
@@ -271,7 +273,7 @@ export default function AddToCart({
   const buyLine = selected && buyLines !== cartLines ? variationLinePreview(selected, flashWithAllowance, qty, inCartQuantity(buyLines, selected.id)) : line;
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
   // Mất giá Giờ vàng (của "Mua ngay" hay "Thêm vào giỏ") nói trước câu thanh toán gộp.
-  const overLimitText = (buyLine && lineNote(buyLine, qty, false)) ?? (line && lineNote(line, qty, false)) ?? (buyLine && lineNote(buyLine, qty, true));
+  const overLimitText = paused ? null : (buyLine &&lineNote(buyLine, qty, false)) ?? (line && lineNote(line, qty, false)) ?? (buyLine && lineNote(buyLine, qty, true));
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng (dưới md): câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
   // Phiên đang khôi phục (cờ phiên còn, chưa biết kết quả) cũng giữ ngay: pha đăng nhập chỉ về sau khi refresh qua mạng xong, giữ lúc đó thì chèn một dải mới đẩy phần dưới.
   // Khách chưa đăng nhập hoặc sản phẩm không có Giờ vàng thì không có số theo khách để chờ, không giữ dải trống.
@@ -765,7 +767,15 @@ export default function AddToCart({
       {beforeActions}
       {/* Từ md: hai nút mua nằm sau Số lượng, trên khối chọn cách mua, mỗi nút một hàng (cột thông tin ~344px ở 768 không đủ cho "Thêm vào giỏ · giá"
           cạnh nút khác mà không gãy chữ). Dưới md hai nút nằm ở thanh dính đáy (bên dưới). */}
-      {refillActive && refillChip ? (
+      {paused && (
+        <div data-testid="pdp-ordering-paused" className={`tubu-pdp-order-6 ${phoneBandPad} pb-3 md:mt-3 md:pb-0`}>
+          <OrderingPausedNotice />
+          <div className="mt-3 hidden md:block">
+            <ConsultButton fullWidth />
+          </div>
+        </div>
+      )}
+      {paused ? null : refillActive && refillChip ? (
         <RefillChipBuy
           chip={refillChip}
           productId={productId ?? ''}
@@ -790,7 +800,7 @@ export default function AddToCart({
         {addLabel}
       </button>
       )}
-      {refillActive ? null : showRestock ? (
+      {refillActive || (paused && !showRestock) ? null : showRestock ? (
         <RestockButton
           control={restock}
           testId="pdp-restock-desktop"
@@ -876,7 +886,11 @@ export default function AddToCart({
             <ShoppingCart className="h-[22px] w-[22px]" aria-hidden="true" />
             <CountBadge count={cartCount} bump />
           </BackAwareLink>
-          {refillActive && refillChip ? (
+          {paused ? (
+            <div className="min-w-0 flex-1">
+              <ConsultButton fullWidth size="lg" />
+            </div>
+          ) : refillActive && refillChip ? (
             <div className="flex min-w-0 flex-1 gap-2.5">
               <RefillChipBuy
                 chip={refillChip}

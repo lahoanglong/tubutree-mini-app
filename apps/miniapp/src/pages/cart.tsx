@@ -119,6 +119,8 @@ import { SR_ONLY } from '../components/ui/sr-only';
 import { IconButton } from '../components/ui/icon-button';
 import { KeyValueRow } from '../components/ui/key-value-row';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
+import { ConsultButton, OrderingNotice } from '../components/consult/consult-button';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
@@ -1845,6 +1847,7 @@ function StickySummary({
 }) {
   // Cả giỏ lấy số giảm từ giỏ; một phần giỏ lấy từ giá phần chọn của máy chủ (combo cần đủ bộ trong phần chọn); chưa có thì không
   // hiện số nào (thanh toán tính lại) — tránh số sai.
+  const paused = useOrderingPaused();
   const shown = pricingAll ? summary : priced;
   const discount = shown?.discount ?? 0;
   const comboDiscount = shown?.comboDiscount ?? 0;
@@ -1919,6 +1922,7 @@ function StickySummary({
       dense
       summary={
         <>
+          {paused && <OrderingNotice />}
           <div
             id={breakdownId}
             data-testid="cart-breakdown"
@@ -2029,13 +2033,17 @@ function StickySummary({
       }
       lead={recovery ? undefined : total}
       primary={
-        <Button
-          fullWidth
-          disabled={selectedCount === 0 || (overStock && !recovery)}
-          onPress={onCheckout}
-        >
-          {recovery ? recovery.cta : vi.cart.checkout(selectedCount)}
-        </Button>
+        paused ? (
+          <ConsultButton fullWidth />
+        ) : (
+          <Button
+            fullWidth
+            disabled={selectedCount === 0 || (overStock && !recovery)}
+            onPress={onCheckout}
+          >
+            {recovery ? recovery.cta : vi.cart.checkout(selectedCount)}
+          </Button>
+        )
       }
     />
   );
