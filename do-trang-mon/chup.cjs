@@ -62,6 +62,24 @@ const OUT = 'do-trang-mon/shots';
         return { text: t.textContent, can: t.scrollWidth, co: t.clientWidth, cao: Math.round(e.parentElement.parentElement.getBoundingClientRect().height) };
       });
       console.log(`THU ${width} qua-khach-moi ${JSON.stringify(g)}`);
+      for (const [ten, cau] of [['hien-tai', null], ['dai-nhat', 'Miễn phí giao hàng cho đơn đầu tiên từ 199.000đ']]) {
+        const m = await gift.evaluate((e, text) => {
+          const t = e.firstElementChild;
+          if (text) t.textContent = text;
+          const row = e.parentElement.parentElement;
+          const box = row.getBoundingClientRect();
+          const r = (n) => n.getBoundingClientRect();
+          return {
+            bi_cat: t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1,
+            dong_cao: Math.round(r(t).height),
+            mep_duoi_chu: Math.round(box.bottom - r(t).bottom),
+            mep_tren_nut: Math.round(r(row.querySelector('a')).top - box.top),
+            cao: Math.round(box.height),
+          };
+        }, cau);
+        console.log(`THU ${width} qua-${ten} ${JSON.stringify(m)}`);
+        await page.screenshot({ path: `${OUT}/qua-${ten}-${width}.png`, clip: { x: 0, y: 0, width, height: 844 } });
+      }
     } else console.log(`THU ${width} qua-khach-moi khong-hien-dong-tom-tat`);
     await page.screenshot({ path: `${OUT}/trang-chu-${width}.png` });
     console.log(`THU ${width} loi ${JSON.stringify([...new Set(errors)].slice(0, 8))}`);
