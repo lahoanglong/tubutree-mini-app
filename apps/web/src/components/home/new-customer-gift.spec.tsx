@@ -280,6 +280,32 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(text).toContain('Miễn phí giao hàng cho đơn đầu tiên từ 349.999đ');
   });
 
+  it('tạm ngưng đặt hàng: không nói miễn phí giao, không hiện mã chào mừng; các lợi ích còn lại giữ nguyên', async () => {
+    for (const first of [{ enabled: false, minSubtotal: 0 }, { enabled: true, minSubtotal: 100_000 }]) {
+      config = { ...CONFIG, orderingPaused: true, newCustomer: { ...CONFIG.newCustomer, firstOrderFreeShip: first } };
+      const text = (await open(await mount())).textContent!;
+      expect(text).not.toMatch(/Miễn phí giao|chào mừng|25\.000/);
+      expect(text).toContain('Điểm Xanh');
+      expect(text).toContain('Đặt định kỳ giảm 17% mỗi đơn');
+      mounted!.unmount();
+    }
+    config = CONFIG;
+    const text = (await open(await mount())).textContent!;
+    expect(text).toContain('Mã giảm giá chào mừng 25.000đ');
+    expect(text).toContain('Miễn phí giao hàng cho đơn từ 350.000đ');
+  });
+
+  it('tạm ngưng đặt hàng, khách chưa đăng nhập: không mời nhận ưu đãi chào mừng', async () => {
+    mocks.phase = 'guest';
+    config = { ...CONFIG, orderingPaused: true };
+    const c = await mount();
+    expect(c.querySelector('a[href="/dang-nhap"]')).toBeNull();
+    expect((await open(c)).textContent).not.toContain('ưu đãi thành viên');
+    mounted!.unmount();
+    config = CONFIG;
+    expect((await mount()).querySelector('a[href="/dang-nhap"]')).not.toBeNull();
+  });
+
   it('voucher không có đơn tối thiểu → không in "Cho đơn từ 0đ"', async () => {
     offer = { isNewCustomer: true, welcomeVoucher: { ...VOUCHER, minOrder: null } };
     const text = (await open(await mount())).textContent!;

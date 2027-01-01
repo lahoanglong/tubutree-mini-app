@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BundleDTO, GiftLanding } from '@tubutree/app-core/api/bundle';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
+import { QueryClient } from '@tanstack/react-query';
+import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { ApiError } from '@/lib/client-api';
+import { coreHttp } from '@/lib/core-http';
 import { readGuestCart } from '@/lib/guest-cart/store';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
@@ -223,7 +226,21 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
     expect(callouts).toEqual(['Miễn phí giao hàng từ 250.000đ']);
   });
 
-  const cues = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[data-testid="gift-combos-cue"]'));
+  it('tạm ngưng đặt hàng: không còn mốc miễn phí giao và quà 0đ; mở bán thì còn', async () => {
+    const calloutsWith = async (paused: boolean) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      client.setQueryData(publicConfigQuery(coreHttp).queryKey, { orderingPaused: paused } as never);
+      const r = render(<GiftCombosView initial={landing()} initialFetchedAt={Date.now()} />, client);
+      mounted.push(r);
+      await flush(8);
+      expect(r.container.querySelector('[data-testid="gift-combos-list"]')).not.toBeNull();
+      return r.container.querySelectorAll('[data-testid="gift-combos-callout"]').length;
+    };
+    expect(await calloutsWith(true)).toBe(0);
+    expect(await calloutsWith(false)).toBe(2);
+  });
+
+  const cues = (c: HTMLElement) =>Array.from(c.querySelectorAll<HTMLElement>('[data-testid="gift-combos-cue"]'));
 
   it('"Thêm cả combo" thêm đúng món của combo đó một chạm, báo ngay dưới thẻ vừa bấm (role=status)', async () => {
     const c = await mount(landing());

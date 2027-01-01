@@ -50,14 +50,16 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
   // Đơn đầu chỉ là ưu đãi RIÊNG khi ngưỡng đơn đầu thấp hơn ngưỡng chung (hoặc không có ngưỡng). Ngưỡng đơn đầu >= ngưỡng chung thì mọi đơn từ mức đó đều được miễn phí giao:
   // nói "cho đơn đầu tiên" sẽ khiến khách tưởng chỉ đơn đầu mới được, nên dùng câu chung.
   const firstIsExtra = first?.enabled && (first.minSubtotal <= 0 || first.minSubtotal < cfg.freeshipThreshold);
-  if (first?.enabled && firstIsExtra) {
-    out.push({
-      icon: Truck,
-      text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
-    });
-  } else {
-    const from = formatVnd(cfg.freeshipThreshold);
-    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(from), short: homeText.newGift.freeShipFromShort(from) });
+  if (!cfg.orderingPaused) {
+    if (first?.enabled && firstIsExtra) {
+      out.push({
+        icon: Truck,
+        text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
+      });
+    } else {
+      const from = formatVnd(cfg.freeshipThreshold);
+      out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(from), short: homeText.newGift.freeShipFromShort(from) });
+    }
   }
   const earnPct = cfg.loyalty ? earnPctOf(cfg.loyalty) : null;
   if (cfg.loyalty && earnPct != null) {
@@ -107,7 +109,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   const offerQ = useQuery({ ...newCustomerOfferQuery(coreHttp, userId), enabled: authed, retry: false });
 
   // Khách chưa đăng nhập còn giỏ bỏ dở: hàng đầu của dải nhường chỗ cho dòng nhắc giỏ. Chỉ tin cấu hình vừa hỏi máy chủ, không tin bản dựng sẵn.
-  const reminder = useGuestCartReminder(phase === 'guest' && !cfgQ.isPlaceholderData && guestCartReminderOn(cfgQ.data));
+  const reminder = useGuestCartReminder(phase === 'guest' && !cfgQ.isPlaceholderData && !cfgQ.data?.orderingPaused && guestCartReminderOn(cfgQ.data));
   const [reminderShown, setReminderShown] = useState(false);
 
   // Mất mạng lúc khôi phục phiên: chưa biết là ai nên không hứa gì. Đang khôi phục một phiên đã có, hay chưa biết có phải khách mới:
@@ -118,12 +120,13 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   if (restoring || cfgQ.isPending || (authed && offerQ.isPending)) return <NewCustomerGiftSkeleton openFromMd={openFromMd} />;
   if (authed && offerQ.data?.isNewCustomer !== true) return fallback ?? null;
 
-  const voucher = authed ? (offerQ.data?.welcomeVoucher ?? null) : null;
+  const paused = cfgQ.data!.orderingPaused === true;
+  const voucher = authed && !paused ? (offerQ.data?.welcomeVoucher ?? null) : null;
   // Khách chưa đăng nhập chưa có mã riêng: nói mệnh giá mã chào mừng từ cấu hình công khai (thiếu thì không hứa số), kèm nút đăng nhập để nhận.
   // Chỉ Zalo (và SĐT, chỉ hiện cùng Zalo) cấp mã khi đăng nhập; Email và Google tạo tài khoản chưa có SĐT nên không nhận mã (isRealUser).
   // Cờ máy chủ loginZaloFirst là tín hiệu Zalo web dùng được (tắt có chủ ý khi chưa duyệt); biến build zaloLoginConfigured chỉ chặn thêm.
   const zaloUsable = cfgQ.data!.loginZaloFirst === true && zaloLoginConfigured !== false;
-  const promised = authed || !zaloUsable ? null : (cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
+  const promised = authed || paused || !zaloUsable ? null :(cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
   const benefits = directBenefits(cfgQ.data!);
   const minOrderShort = (min: number | null | undefined) => (min ? homeText.newGift.voucherMinOrder(formatVnd(min)).toLowerCase() : null);
   const headline = voucher

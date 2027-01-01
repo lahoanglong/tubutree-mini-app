@@ -166,7 +166,7 @@ export function PdpFreeship({ initialConfig }: { initialConfig?: PublicConfig } 
   const cartThreshold = cartQ.data?.freeshipThreshold;
   const from = resolveFreeshipFrom({ phase, cartThreshold, configThreshold: cfg.freeshipThreshold, configLoaded: cfg.isLoaded });
   const placeholder = freeshipPlaceholder({ phase, cartThreshold, cartFailed: cartQ.isError });
-  if (from == null && !placeholder) return null;
+  if (cfg.orderingPaused || (from == null && !placeholder)) return null;
   // Chưa có số thật: giấu hẳn, giữ chỗ. Đang tải phiên mà đã có ngưỡng chung: giấu chỉ khi <html> có `data-restoring` (khách chưa từng đăng nhập thấy chữ ngay).
   // `data-restore-mask` và lớp CSS suy từ cùng một giá trị (pdp-logic): test đọc móc ngữ nghĩa, không đọc tên lớp Tailwind.
   const restoreMask = from == null ? 'always' : phase === 'loading' ? 'restoring' : undefined;
@@ -247,6 +247,7 @@ export function PdpShippingRow({ children, pressable = true }: { children: React
  */
 export function PdpCoupons({ productId, product, divider = true }: { productId: string; product: PointsEarnProduct; divider?: boolean }) {
   const phase = useAuthPhase();
+  const paused = useOrderingPaused();
   // Chip Refill đang chọn (W301b): mã giảm giá này là của chai, không áp cho gói nên ẩn để khỏi nêu ưu đãi không dùng được.
   const refillChosen = usePdpSelection()?.refillPrice != null;
   const couponsQ = useQuery({ ...couponsQuery(coreHttp), enabled: phase === 'authenticated' });
@@ -265,7 +266,7 @@ export function PdpCoupons({ productId, product, divider = true }: { productId: 
       /* chế độ riêng tư hoặc bị chặn: bỏ qua, chỉ mất việc giữ chỗ lần sau */
     }
   }, [settled, hasOffers]);
-  if (refillChosen) return null;
+  if (refillChosen || paused) return null;
   if (list.length === 0) {
     const slotMask = phase === 'authenticated' ? 'hint' : 'restoring';
     return offersSlotNeeded(phase, couponsQ.isPending) ? (

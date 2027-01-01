@@ -88,6 +88,16 @@ describe('NewCustomerGift: nhắc giỏ khách quay lại', () => {
     expect(m.track).toHaveBeenCalledWith('guest_cart_reminder', { action: 'open' });
   });
 
+  it('tạm ngưng đặt hàng: không nhắc giỏ; mở lại thì nhắc', async () => {
+    put(['a', HOUR]);
+    m.config = { ...CONFIG, orderingPaused: true };
+    expect(row(await mount())).toBeNull();
+    expect(m.once).not.toHaveBeenCalled();
+    mounted!.unmount();
+    m.config = { ...CONFIG };
+    expect(row(await mount())).not.toBeNull();
+  });
+
   it.each([
     [
       'cờ tắt',

@@ -36,6 +36,7 @@ vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import { HOME_GIFT_HEIGHT } from '@tubutree/app-core/home-layout';
 import { NewCustomerGift } from './new-customer-gift';
+import { OrderingPausedContext } from '../consult/ordering-paused';
 import { HttpError } from '../../services/http';
 
 // Số cố ý KHÁC mọi mặc định trong mã: nếu khối còn viết cứng 30.000đ/199.000đ/10.000đ/12% thì test đỏ.
@@ -78,6 +79,41 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     mocks.fetchHasAnyOrder.mockResolvedValue(false);
     mocks.getPublicConfig.mockResolvedValue(CONFIG);
     mocks.getNewCustomerOffer.mockResolvedValue(OFFER);
+  });
+
+  const renderPaused = (paused: boolean, fallback?: ReactNode) =>
+    render(
+      <OrderingPausedContext.Provider value={paused}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <NewCustomerGift fallback={fallback} />
+        </QueryClientProvider>
+      </OrderingPausedContext.Provider>,
+    );
+
+  it('tạm ngưng đặt hàng: không nói miễn phí giao, không hiện mã chào mừng; mở bán thì có đủ', async () => {
+    const closed = renderPaused(true);
+    const region = await expanded();
+    expect(region).not.toHaveTextContent(/Miễn phí giao|chào mừng|25\.000/);
+    expect(region).toHaveTextContent('Đặt định kỳ giảm 17% mỗi đơn');
+    closed.unmount();
+    renderPaused(false);
+    const open = await expanded();
+    expect(open).toHaveTextContent('Mã giảm giá chào mừng 25.000đ');
+    expect(open).toHaveTextContent('Miễn phí giao hàng cho đơn từ 350.000đ');
+  });
+
+  it('tạm ngưng đặt hàng, tài khoản khách: không nêu mệnh giá mã chào mừng', async () => {
+    mocks.guest = true;
+    renderPaused(true);
+    expect(await expanded()).not.toHaveTextContent(/25\.000/);
+  });
+
+  it('tạm ngưng đặt hàng và không còn lợi ích nào khác: nhường chỗ cho fallback', async () => {
+    flags.subscriptions = false;
+    mocks.getPublicConfig.mockResolvedValue({ ...CONFIG, loyalty: undefined });
+    renderPaused(true, <div>thẻ thành viên</div>);
+    expect(await screen.findByText('thẻ thành viên')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Quà khách mới' })).toBeNull();
   });
 
   it('dải gọn: tóm tắt mã chào mừng trên một dòng, chưa mở chi tiết', async () => {

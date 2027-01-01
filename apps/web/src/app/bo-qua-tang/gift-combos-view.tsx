@@ -20,6 +20,7 @@ import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyState } from '@/components/empty-state';
 import { Card, ComboCard, Icon, ListRow, Skeleton, Text } from '@/components/mini';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { RefillLandingEntry } from '@/components/refill/refill-landing-entry';
 import { ErrorState } from '@/components/ui/error-state';
 import ShareButton from '@/components/share-button';
@@ -105,7 +106,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
     const shift = (asksRef.current?.getBoundingClientRect().top ?? before) - before;
     if (shift !== 0) window.scrollBy(0, shift);
   };
-  const callouts = giftCombosCallouts(q.data);
+  const paused = useOrderingPaused();
+  const callouts = paused ? [] : giftCombosCallouts(q.data);
   // Máy chủ từ chối vì món hết hàng thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng vùng báo của nó: lời báo khi đó hiện ở vùng chung của trang.
   // Bộ lọc cũng có thể ẩn thẻ đó: lỗi vẫn phải báo, còn thêm được thì số trên giỏ đã đủ nói.
   const orphan = result && !(result.ok ? allViews : views).some((v) => v.id === result.id) ? result : null;

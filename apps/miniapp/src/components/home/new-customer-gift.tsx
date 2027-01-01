@@ -19,6 +19,7 @@ import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
 import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';
+import { useOrderingPaused } from '../consult/ordering-paused';
 
 const SECTION_PAD = '0 16px';
 
@@ -33,10 +34,12 @@ interface Benefit {
  * Các lợi ích mua trực tiếp (giao hàng, điểm, và giảm khi đặt định kỳ nếu Mini App đang mở định kỳ), mọi con số lấy từ cấu hình công khai (không viết cứng ở đây). Thiếu số (API cũ chưa trả) thì bỏ
  * dòng đó thay vì hiện con số mặc định.
  */
-export function directBenefits(cfg: PublicConfig): Benefit[] {
+export function directBenefits(cfg: PublicConfig, orderingPaused = false): Benefit[] {
   const out: Benefit[] = [];
   const first = cfg.newCustomer?.firstOrderFreeShip;
-  if (first?.enabled) {
+  if (orderingPaused) {
+    // Đang tạm ngưng đặt hàng thì không hứa miễn phí giao.
+  } else if (first?.enabled) {
     out.push({
       icon: Truck,
       text: first.minSubtotal > 0 ? vi.home.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : vi.home.newGift.freeShipFirst,
@@ -81,6 +84,7 @@ export interface NewCustomerGiftProps {
  */
 export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
   const navigate = useSmartNavigate();
+  const paused = useOrderingPaused();
   const authed = useAuthStore((s) => s.status === 'authenticated');
   const userId = useAuthStore((s) => s.user?.id);
   const user = useAuthStore((s) => s.user);
@@ -112,10 +116,11 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
   if (guestAccount && guestHasOrders) return fallback ?? null;
   if (authed && !guestAccount && offerQ.data?.isNewCustomer !== true) return fallback ?? null;
 
-  const voucher = authed && !guestAccount ? (offerQ.data?.welcomeVoucher ?? null) : null;
+  const voucher = authed && !guestAccount && !paused ? (offerQ.data?.welcomeVoucher ?? null) : null;
   // Khách chưa có mã riêng: nói mệnh giá mã chào mừng từ cấu hình công khai (thiếu thì không hứa số).
-  const promised = guestAccount ? (cfgQ.data!.newCustomer?.welcomeVoucher ?? null) : null;
-  const benefits = directBenefits(cfgQ.data!);
+  const promised = guestAccount && !paused ? (cfgQ.data!.newCustomer?.welcomeVoucher ?? null) : null;
+  const benefits = directBenefits(cfgQ.data!, paused);
+  if (paused && benefits.length === 0) return fallback ?? null;
   // Dòng tóm tắt dưới tiêu đề: mã chào mừng (nếu có) kèm đơn tối thiểu, không thì lợi ích đầu tiên.
   const headline = voucher
     ? [vi.home.newGift.voucherShort(voucherAmountText(voucher)), voucher.minOrder ? vi.home.newGift.voucherMinOrder(formatVnd(voucher.minOrder)).toLowerCase() : null].filter(Boolean).join(' · ')

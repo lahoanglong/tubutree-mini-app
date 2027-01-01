@@ -52,7 +52,8 @@ function guestGapLines(lines: readonly GuestCartLine[], current: ProductDetail, 
  * Cờ tắt thì vẽ đúng `freeship` như cũ. Hai câu phụ thuộc giờ và giỏ của trình duyệt nên chỉ vẽ sau hydrate; dòng ngày giữ chỗ từ HTML để không đẩy phần dưới.
  */
 export function PdpShipDecision(props: { product: ProductDetail; initialConfig?: PublicConfig; freeship: ReactNode; compact?: boolean }) {
-  const on = usePublicConfig(props.initialConfig).pdpEtaEnabled === true && props.product.fulfiller?.kind !== 'UNAVAILABLE';
+  const cfg = usePublicConfig(props.initialConfig);
+  const on = cfg.pdpEtaEnabled === true && !cfg.orderingPaused && props.product.fulfiller?.kind !== 'UNAVAILABLE';
   return on ? <ShipDecisionOn {...props} /> : <div className="empty:hidden md:contents">{props.freeship}</div>;
 }
 
@@ -64,7 +65,7 @@ export function PdpEtaCutoff({ product, initialConfig }: { product: ProductDetai
   const selected = product.variations.find((v) => v.id === selection?.selectedId) ?? product.variations[0];
   const inStock = selection?.buyable ?? (selected?.stock ?? 0) > 0;
   const cutoff =
-    hydrated && cfg.pdpEtaEnabled === true
+    hydrated && cfg.pdpEtaEnabled === true && !cfg.orderingPaused
       ? pdpEtaParts(cfg.shippingEta, product.fulfiller?.kind, inStock, undefined, cfg.deliverySchedule)?.cutoff
       : null;
   return cutoff ? (

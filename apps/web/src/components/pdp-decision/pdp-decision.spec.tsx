@@ -27,7 +27,7 @@ import { VariationChip } from '@/components/variation-chip';
 import { ACCOUNT_BUY_NOW_KEY } from '@/lib/account-buy-now';
 import { guestProductKey } from '@/lib/guest-cart/products';
 import type { ProductDetail } from '@/lib/api';
-import { PdpShipDecision } from './pdp-ship-decision';
+import { PdpEtaCutoff, PdpShipDecision } from './pdp-ship-decision';
 import { PdpUnitPrice } from './pdp-unit-price';
 
 const ETA = { minDays: 2, maxDays: 4 };
@@ -74,6 +74,22 @@ describe('PdpShipDecision (cờ shipping.pdp_eta_enabled)', () => {
     expect(text(r, 'pdp-freeship-gap')).toBeNull();
     // Khối dưới giá nối các `<p>` con trực tiếp thành một dòng: câu miễn phí giao phải nằm trong `<div>` để đứng dòng riêng, cờ bật hay tắt.
     expect(r.container.querySelector('[data-testid="pdp-freeship"]')!.parentElement!.className).toBe('empty:hidden md:contents');
+  });
+
+  it('tạm ngưng đặt hàng: không ngày nhận, không số còn thiếu, không giờ cắt đơn', async () => {
+    mocks.config.pdpEtaEnabled = true;
+    mocks.config.orderingPaused = true;
+    const r = mount(
+      <>
+        <PdpShipDecision product={product()} freeship={null} />
+        <PdpEtaCutoff product={product()} />
+      </>,
+    );
+    await flush();
+    expect(text(r, 'pdp-eta')).toBeNull();
+    expect(text(r, 'pdp-freeship-gap')).toBeNull();
+    expect(text(r, 'pdp-cutoff')).toBeNull();
+    expect(r.container.textContent).toBe('');
   });
 
   it('khách chưa đăng nhập: cùng khoảng ngày với thanh toán, số còn thiếu theo ngưỡng chung, không gọi giỏ', async () => {

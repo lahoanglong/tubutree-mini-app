@@ -23,6 +23,7 @@ vi.mock('../store/auth', () => {
 });
 
 import GiftCombosPage from './gift-combos';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
 
 const card = (id: string, price: number) => ({ id, slug: `sp-${id}`, brand: 'Tubu', name: `Sản phẩm ${id}`, thumbnail: null, basePrice: price, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v-${id}` });
 const combo = (id: string, a: [string, number], b: [string, number], pct = 10) => ({
@@ -105,6 +106,20 @@ describe('GiftCombosPage (Mini App)', () => {
     renderPage();
     await screen.findByTestId('gift-combos-list');
     expect(screen.getAllByTestId('gift-combos-callout').map((el) => el.textContent)).toEqual(['Miễn phí giao hàng từ 250.000đ']);
+  });
+
+  it('tạm ngưng đặt hàng: không còn mốc miễn phí giao và quà 0đ', async () => {
+    render(
+      <OrderingPausedContext.Provider value={true}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/gift-combos']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <GiftCombosPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </OrderingPausedContext.Provider>,
+    );
+    await screen.findByTestId('gift-combos-list');
+    expect(screen.queryAllByTestId('gift-combos-callout')).toHaveLength(0);
   });
 
   it('"Thêm cả combo" một chạm thêm đúng món của combo đó và báo thành công', async () => {

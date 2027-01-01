@@ -10,6 +10,7 @@ import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useBundleAdd } from '../components/product/use-bundle-add';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { useShareWithFallback } from '../components/share-sheet';
 import { useAiAdvisorEnabled, usePublicConfig } from '../hooks/use-public-config';
 import { RefillLandingEntry } from '../components/refill/refill-landing-entry';
@@ -104,7 +105,8 @@ export default function GiftCombosPage() {
   const [aiOpened, setAiOpened] = useState(false);
   const views = giftCombosViews(q.data, serverNow());
   const { lead, rest } = giftCombosSplit(views);
-  const callouts = giftCombosCallouts(q.data);
+  const paused = useOrderingPaused();
+  const callouts = paused ? [] : giftCombosCallouts(q.data);
   const aiEntry = aiEnabled && (
     <div data-testid="gift-ai-entry">
       <Card variant="outline" padding={0}>

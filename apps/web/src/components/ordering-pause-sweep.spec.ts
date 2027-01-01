@@ -10,7 +10,6 @@ const READS_FLAG = /\b(useOrderingPaused|orderingPaused)\b/;
 const VIA_SHARED = 'nút vẽ bằng thành phần dùng chung đã đọc khoá';
 const LOGIC = 'chỉ là hàm, không vẽ nút; nơi gọi nút đã đọc khoá';
 const EXEMPT: Record<string, string> = {
-  'app/bo-qua-tang/gift-combos-view.tsx': `${VIA_SHARED} (ComboCard)`,
   'app/gio-hang/freeship-addons-view.tsx': `${VIA_SHARED} (AddOnRow)`,
   'app/gio-hang/guest-freeship-addons-view.tsx': `${VIA_SHARED} (AddOnRow)`,
   'app/gio-vang/flash-slots-view.tsx': `${VIA_SHARED} (FlashSlotItem)`,

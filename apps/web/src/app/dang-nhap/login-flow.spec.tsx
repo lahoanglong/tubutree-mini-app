@@ -550,6 +550,13 @@ describe('/dang-nhap — Mở trên Zalo', () => {
     const on = mount(<LoginPage />);
     await flush();
     expect(on.container.textContent).toContain('Bạn vẫn đặt hàng được mà không cần đăng nhập.');
+    on.unmount();
+    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false, webGuestCheckoutEnabled: true, orderingPaused: true });
+    const paused = mount(<LoginPage />);
+    await flush();
+    expect(paused.container.textContent).toContain('Cần hỗ trợ đặt hàng?');
+    expect(paused.container.textContent).not.toContain('không cần đăng nhập');
+    expect(paused.container.textContent).not.toContain('Đăng nhập trên web đang tạm ngưng');
   });
 
   it('đăng nhập web tạm ngưng, Mini App Live: gọi đúng tên Tubu Tree trên Zalo', async () => {

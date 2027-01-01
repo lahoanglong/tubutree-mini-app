@@ -308,13 +308,15 @@ function LoginInner() {
 
       {unavailable ? (
         <>
-          <p role="status" className="mt-6 text-sm font-medium text-stone-800">
-            {miniLive
-              ? 'Đăng nhập trên web đang tạm ngưng. Bạn vẫn mua sắm được trong Tubu Tree trên Zalo.'
-              : cfg?.webGuestCheckoutEnabled === true
-                ? 'Đăng nhập trên web đang tạm ngưng. Bạn vẫn đặt hàng được mà không cần đăng nhập.'
-                : 'Đăng nhập trên web đang tạm ngưng. Bạn thử lại sau ít phút nhé.'}
-          </p>
+          {(miniLive || !(cfg?.webGuestCheckoutEnabled === true && cfg.orderingPaused)) && (
+            <p role="status" className="mt-6 text-sm font-medium text-stone-800">
+              {miniLive
+                ? 'Đăng nhập trên web đang tạm ngưng. Bạn vẫn mua sắm được trong Tubu Tree trên Zalo.'
+                : cfg?.webGuestCheckoutEnabled === true
+                  ? 'Đăng nhập trên web đang tạm ngưng. Bạn vẫn đặt hàng được mà không cần đăng nhập.'
+                  : 'Đăng nhập trên web đang tạm ngưng. Bạn thử lại sau ít phút nhé.'}
+            </p>
+          )}
           {miniLive && (
             <>
               <a href={miniAppUrl} className={`${ui.btnPrimary} mt-4 w-full`}>

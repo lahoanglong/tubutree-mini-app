@@ -14,6 +14,7 @@ vi.mock('../../services/shop-api', async (orig) => ({
 }));
 
 import { ProductCard } from './product-card';
+import { OrderingPausedContext } from '../consult/ordering-paused';
 import { trackEvent } from '../../services/analytics';
 
 const DAY = 86_400_000;
@@ -103,6 +104,17 @@ describe('ProductCard: nhãn không chớp khi cấu hình chưa về', () => {
     expect(screen.queryByText('Miễn phí giao hàng')).toBeNull();
     act(() => void qc.setQueryData(['public-config'], { catalogLaunchDate: null, freeshipThreshold: 49_000 }));
     expect(await screen.findByText('Miễn phí giao hàng')).toBeInTheDocument();
+  });
+
+  it('tạm ngưng đặt hàng: không nhãn Miễn phí giao hàng; mở bán thì có', () => {
+    const { ui } = setup({ flash: [], config: { catalogLaunchDate: null, freeshipThreshold: 49_000 } });
+    const item = ui({ product: { ...PRODUCT, fulfiller: { kind: 'TUBU', name: 'Tubu', shippingFee: null, freeShipFrom: null } } });
+    const closed = render(<OrderingPausedContext.Provider value={true}>{item}</OrderingPausedContext.Provider>);
+    expect(screen.getByText('52.000đ')).toBeInTheDocument();
+    expect(screen.queryByText('Miễn phí giao hàng')).toBeNull();
+    closed.unmount();
+    render(item);
+    expect(screen.getByText('Miễn phí giao hàng')).toBeInTheDocument();
   });
 
   it('thiếu fulfiller thì không bao giờ nhãn Miễn phí giao hàng', () => {

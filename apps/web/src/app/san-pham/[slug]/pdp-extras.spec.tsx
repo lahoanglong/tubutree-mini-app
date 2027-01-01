@@ -45,6 +45,7 @@ vi.mock('./content-kit-sheet', () => ({
 
 import { PdpSelectionProvider, usePdpSelection } from '@/components/pdp-selection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { PdpChatButton, PdpContentKitRow, PdpLowStock, PdpPointsEarn, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpShippingRow, PdpSubscribeRow } from './pdp-extras';
 
 const VARIATIONS = [
@@ -118,6 +119,38 @@ describe('PdpFreeship', () => {
     const { container } = mount(<PdpFreeship />);
     await flush();
     expect(container.textContent).toBe('Miễn phí giao hàng cho mọi đơn hàng');
+  });
+  it('tạm ngưng đặt hàng: không còn dòng miễn phí giao', async () => {
+    mocks.phase = 'guest';
+    mocks.config = { ...mocks.config, orderingPaused: true };
+    const { container } = mount(<PdpFreeship />);
+    await flush();
+    expect(container.textContent).toBe('');
+  });
+});
+
+describe('PdpCoupons khi tạm ngưng đặt hàng', () => {
+  const mountWith = async (paused: boolean) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(publicConfigQuery(mocks.http).queryKey, { orderingPaused: paused } as never);
+    mocks.http.get.mockResolvedValue([coupon('ALL')]);
+    const r = render(
+      <PdpSelectionProvider initialId="v2">
+        <PdpCoupons productId="p1" product={COUPON_PRODUCT} />
+      </PdpSelectionProvider>,
+      client,
+    );
+    mounted.push(r);
+    await flush();
+    return r.container;
+  };
+  it('tạm ngưng: không có dòng Ưu đãi, không giữ chỗ', async () => {
+    const c = await mountWith(true);
+    expect(c.textContent).toBe('');
+    expect(c.querySelector('[data-testid="pdp-offers-slot"]')).toBeNull();
+  });
+  it('mở bán: dòng Ưu đãi có mặt', async () => {
+    expect((await mountWith(false)).textContent).toContain('Ưu đãi');
   });
 });
 

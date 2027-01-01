@@ -10,6 +10,7 @@ import { fetchActiveFlashSales } from '../../services/shop-api';
 import { trackEvent } from '../../services/analytics';
 import { serverNow } from '../../utils/server-clock';
 import { WishlistHeart } from '../wishlist-heart';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { ProductCardQuickAddContext, QuickAddButton } from './product-card-quick-add';
 import { ProductTile } from './product-tile';
 
@@ -74,7 +75,8 @@ export const ProductCard = memo(function ProductCard({
   const quickAdd = useContext(ProductCardQuickAddContext);
   const flashQ = useQuery({ queryKey: ['flash-sales', 'active'], queryFn: fetchActiveFlashSales, staleTime: 30_000 });
   const launchDate = useCatalogLaunchDate();
-  const freeShipThreshold = useFreeShipThreshold();
+  const threshold = useFreeShipThreshold();
+  const freeShipThreshold = useOrderingPaused() ? null : threshold;
   const now = serverNow();
   const flash = flashProp !== undefined ? flashProp : pickCardFlash(product, flashQ.data ?? [], now);
   useFlashExpiry(flash?.endAt);
