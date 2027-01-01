@@ -7,6 +7,7 @@ import { JsonLd } from '@/components/seo/json-ld';
 import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import { CorporateGiftsView } from './corporate-gifts-view';
 
 export const revalidate = 60;
@@ -36,8 +37,10 @@ async function loadPhotos() {
   }
 }
 
+const seoFor = (paused: boolean) => (paused ? { ...SEO, description: SEO.description.replace(' Đặt càng nhiều, giảm càng sâu.', '') } : SEO);
+
 export async function generateMetadata(): Promise<Metadata> {
-  return (await loadTiers()) ? staticPageMetadata(SEO) : {};
+  return (await loadTiers()) ? staticPageMetadata(seoFor(await serverOrderingPaused(revalidate))) : {};
 }
 
 /** Cờ tắt thì trang là 404, không lộ tên hay mô tả trang chưa mở. */
@@ -47,7 +50,7 @@ export default async function CorporateGiftsPage() {
   return (
     <>
       <CorporateGiftsView tiers={tiers} photos={await loadPhotos()} />
-      <JsonLd data={staticPageJsonLd(SEO)} />
+      <JsonLd data={staticPageJsonLd(seoFor(await serverOrderingPaused(revalidate)))} />
     </>
   );
 }

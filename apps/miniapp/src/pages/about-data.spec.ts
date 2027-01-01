@@ -6,6 +6,17 @@ vi.mock('../services/shop-api', () => ({ getPublicConfig: mocks.getPublicConfig 
 
 import { fetchSupportContact } from './about-data';
 import { fallbackFaq } from './about-faq';
+import { ORDERING_PAUSED_NOTICE_MINI } from '@tubutree/app-core/commerce/ordering-pause';
+
+describe('fallbackFaq khi tạm ngưng đặt hàng', () => {
+  it('câu có nói thanh toán mở bằng câu đã duyệt; mở bán thì giữ nguyên', () => {
+    const open = fallbackFaq({}).map((f) => f.a);
+    const paused = fallbackFaq({ orderingPaused: true }).map((f) => f.a);
+    expect(open.join(' ')).not.toContain(ORDERING_PAUSED_NOTICE_MINI);
+    expect(paused.filter((a) => a.startsWith(`${ORDERING_PAUSED_NOTICE_MINI} `))).toHaveLength(2);
+    expect(paused.find((a) => a.includes('COD'))).toBe(`${ORDERING_PAUSED_NOTICE_MINI} ${open.find((a) => a.includes('COD'))}`);
+  });
+});
 
 describe('fetchSupportContact (Q-17: liên hệ đọc từ /config/public, dòng chưa có giá trị thì ẩn)', () => {
   beforeEach(() => vi.clearAllMocks());

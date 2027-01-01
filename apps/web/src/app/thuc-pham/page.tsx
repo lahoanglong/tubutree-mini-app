@@ -20,10 +20,14 @@ import { fetchFoodGuides, FoodGuides } from '@/components/food-zone/food-guides'
 import { MealKitConcierge } from '@/components/food-zone/meal-kit-concierge';
 import { FoodZoneSearchView, FoodZoneView } from '@/components/food-zone/food-zone-view';
 import { getFoodZonePage, type StorefrontItem } from '@/lib/api';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 
 export const revalidate = 300;
 
 const SEO = { path: '/thuc-pham', title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription') };
+
+/** Tạm ngưng đặt hàng: chỉ giữ câu tả hàng, bỏ phần hứa đặt, giao, trả tiền. */
+const seoFor = (paused: boolean) => (paused ? { ...SEO, description: SEO.description.slice(0, SEO.description.indexOf('.') + 1) } : SEO);
 
 type Props = { searchParams?: Promise<SearchParamsLike> };
 
@@ -38,9 +42,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const sp = await searchParams;
   const filter = parseFoodFilter(sp);
   const page = parsePage(sp?.trang);
-  if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(SEO), robots: { index: false, follow: true } };
-  if (isFiltered(filter)) return { ...staticPageMetadata({ ...SEO, title: `${SEO.title}: ${foodFilterLabel(filter)}` }), robots: { index: false, follow: true } };
-  return { ...staticPageMetadata(SEO), alternates: { canonical: pageHref(page, filter) } };
+  const seo = seoFor(await serverOrderingPaused(revalidate));
+  if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(seo), robots: { index: false, follow: true } };
+  if (isFiltered(filter)) return { ...staticPageMetadata({ ...seo, title: `${seo.title}: ${foodFilterLabel(filter)}` }), robots: { index: false, follow: true } };
+  return { ...staticPageMetadata(seo), alternates: { canonical: pageHref(page, filter) } };
 }
 
 type Product = StorefrontItem['product'];
@@ -77,7 +82,7 @@ export default async function FoodZonePage({ searchParams }: Props) {
         siteUrl: SITE_URL,
         path: SEO.path,
         name: SEO.title,
-        description: SEO.description,
+        description: seoFor(config?.orderingPaused === true).description,
         products: products.filter((p) => isFoodZoneLdItem(p.name)),
         maxItems: FOOD_PAGE_SIZE,
         crumbs: [{ name: fillWebCopy('browse.crumbHome'), path: '/' }, { name: SEO.title, path: SEO.path }],

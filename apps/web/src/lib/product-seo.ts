@@ -94,6 +94,8 @@ const hasGenuine = (s: string): boolean => /chính hãng|chinh hang/i.test(s.nor
 /** Cờ `seo.hide_genuine_claim` (mặc định tắt = như cũ): bật thì mọi tiêu đề và mô tả meta của sản phẩm/thương hiệu không còn chữ "chính hãng". */
 export interface SeoClaimOptions {
   hideGenuineClaim?: boolean;
+  /** Khoá `checkout.ordering_paused`: mô tả không hứa mua, không hứa giao. */
+  orderingPaused?: boolean;
 }
 
 /** Bỏ mọi chữ "chính hãng" (và dạng không dấu) kèm khoảng trắng đứng trước, rồi gọn lại khoảng trắng và dấu câu bị hở. "Hàng chính hãng tại X" → "Hàng tại X". */
@@ -192,9 +194,18 @@ function appendSentence(text: string, tail: string, max: number): string {
   return joined.length <= max ? joined : text;
 }
 
+const BUY_PROMISE_SENTENCE = /(^|[.!?…])\s*mua tại Tubu Tree(?:, giao nhanh toàn quốc)?\.?$/i;
+
 /** Mô tả quá ngắn của hàng Tubu Tree tự bán: bỏ câu "Mua tại Tubu Tree." cũ rồi nối câu nơi bán. Hàng khác giữ nguyên mô tả. */
-function withShopSentence(text: string, max: number, promise: boolean, hideGenuine = false): string {
+function withShopSentence(text: string, max: number, promise: boolean, hideGenuine = false, paused = false): string {
   const flat = text.replace(/\s+/g, ' ').trim();
+  if (paused) {
+    const source = hideGenuine ? stripGenuine(flat) : flat;
+    const core = source.replace(BUY_PROMISE_SENTENCE, '$1').trim();
+    // Mô tả vốn đã có câu nơi mua thì chỉ cắt câu đó, không nối câu khác thay vào.
+    if (hideGenuine || !promise || core !== source || flat.length >= META_DESCRIPTION_MIN || hasGenuine(core)) return core;
+    return appendSentence(core, `Hàng ${GENUINE} tại Tubu Tree.`, max);
+  }
   if (hideGenuine) {
     // Cờ bật: không hứa "chính hãng"; câu nơi bán vẫn nối như hàng đối tác (không có chữ đó).
     const clean = stripGenuine(flat);
@@ -248,7 +259,7 @@ function baseDescription(p: DescribedProduct): [text: string, max: number] {
 /** Mô tả meta: mô tả gốc (`baseDescription`); hàng Tubu Tree tự bán mà mô tả dưới 120 ký tự thì nối câu nơi bán (`withShopSentence`). */
 export function productMetaDescription(p: DescribedProduct, opts: SeoClaimOptions = {}): string {
   const [text, max] = baseDescription(p);
-  return withShopSentence(text, max, tubuSells(p), opts.hideGenuineClaim === true);
+  return withShopSentence(text, max, tubuSells(p), opts.hideGenuineClaim === true, opts.orderingPaused === true);
 }
 
 const SHARE_CARD_MAX = 200;
@@ -284,18 +295,18 @@ export function productAvailability(p: Pick<ProductDetail, 'variations' | 'fulfi
  * thường chỉ vài chữ) thì nối câu mời mua tại Tubu Tree khi vừa 160 ký tự; chữ "chính hãng" chỉ có khi thương hiệu đã được xác minh.
  */
 export function brandMetaDescription(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }, opts: SeoClaimOptions = {}): string {
-  const out = brandMetaDescriptionRaw(b, opts.hideGenuineClaim === true);
+  const out = brandMetaDescriptionRaw(b, opts.hideGenuineClaim === true, opts.orderingPaused === true);
   return opts.hideGenuineClaim ? stripGenuine(out) || out : out;
 }
 
-function brandMetaDescriptionRaw(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }, hide: boolean): string {
+function brandMetaDescriptionRaw(b: { name: string; tagline?: string | null; story?: string | null; origin?: string | null; isVerified?: boolean }, hide: boolean, paused: boolean): string {
   const tagline = plainText(b.tagline);
   const story = plainText(b.story);
   const origin = b.origin?.trim();
   const tail = `Mua sản phẩm ${b.name}${b.isVerified && !hide ? ` ${GENUINE}` : ''} tại Tubu Tree, giao nhanh toàn quốc.`;
   // Câu giới thiệu chỉ nói "trên Tubu Tree" khi không có câu nối (câu nối đã có tên Tubu Tree).
   const short = trimAtWord(tagline || (story ? `${b.name}: ${story}` : `${b.name}${origin ? ` đến từ ${origin}` : ''} — thương hiệu sống xanh.`));
-  const joined = appendSentence(short, tail, META_DESCRIPTION_MAX);
+  const joined = paused ? short : appendSentence(short, tail, META_DESCRIPTION_MAX);
   if (joined !== short) return joined;
   return !tagline && story ? trimAtWord(`${b.name} trên Tubu Tree: ${story}`) : short;
 }

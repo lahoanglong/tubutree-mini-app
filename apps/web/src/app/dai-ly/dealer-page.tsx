@@ -27,6 +27,7 @@ function DealerGuestLandingLive() {
     <DealerGuestLanding
       maxDiscountPct={config.isLoaded ? (config.dealer?.maxDiscountPct ?? null) : null}
       reviewHours={config.isLoaded ? (config.dealer?.reviewHours ?? null) : null}
+      orderingPaused={config.orderingPaused === true}
     />
   );
 }

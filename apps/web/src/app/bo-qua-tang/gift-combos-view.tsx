@@ -12,7 +12,7 @@ import { tetCopy } from '@tubutree/app-core/seasonal/tet-copy';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import type { ComboView } from '@tubutree/app-core/commerce/bundle-combo';
-import { comboAddedCue, giftCombosCallouts, giftCombosSplit, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
+import { comboAddedCue, giftCombosCallouts, giftCombosIntro, giftCombosMetaDescription, giftCombosSplit, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { applyGiftFilter, giftFilterOptions, NO_GIFT_FILTER, type GiftFilter } from '@tubutree/app-core/commerce/gift-filter';
 import { pickStarterCombos, starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
 import { bundleKeys, giftLandingQuery } from '@tubutree/app-core/queries/bundle';
@@ -72,7 +72,7 @@ function GiftCombosCallouts({ items }: { items: readonly GiftCombosCallout[] }) 
  * `bare`: trang khác (như /tet) tự đặt tiêu đề và lời dẫn; khối chỉ vẽ phần combo. `filters`: thêm lọc theo tầm giá và người nhận, thay cho bài hỏi
  * "Bộ khởi đầu" (hai khối cùng hỏi "chọn combo nào").
  */
-export default function GiftCombosView({ initial, initialFetchedAt, bare = false, filters = false, tetPageOpen = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean; filters?: boolean; tetPageOpen?: boolean }) {
+export default function GiftCombosView({ initial, initialFetchedAt, bare = false, filters = false, tetPageOpen = false, orderingPaused = false }: { initial?: GiftLanding; initialFetchedAt?: number; bare?: boolean; filters?: boolean; tetPageOpen?: boolean; orderingPaused?: boolean }) {
   const q = useQuery({ ...giftLandingQuery(coreHttp), ...(initial ? { initialData: initial, initialDataUpdatedAt: initialFetchedAt } : {}) });
   const hydrated = useHydrated();
   const { add, busyId, result } = useBundleAdd([bundleKeys.giftLanding]);
@@ -106,7 +106,8 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
     const shift = (asksRef.current?.getBoundingClientRect().top ?? before) - before;
     if (shift !== 0) window.scrollBy(0, shift);
   };
-  const paused = useOrderingPaused();
+  // Bản máy chủ lo lượt vẽ đầu (cờ phía trình duyệt về sau).
+  const paused = useOrderingPaused() || orderingPaused;
   const callouts = paused ? [] : giftCombosCallouts(q.data);
   // Máy chủ từ chối vì món hết hàng thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng vùng báo của nó: lời báo khi đó hiện ở vùng chung của trang.
   // Bộ lọc cũng có thể ẩn thẻ đó: lỗi vẫn phải báo, còn thêm được thì số trên giỏ đã đủ nói.
@@ -181,12 +182,12 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
           backHref="/"
           dense
           // Chia sẻ combo kiểu sàn: link /bo-qua-tang kèm mã giới thiệu của người chia sẻ (ShareButton), thẻ chia sẻ mang tên và lời mời của trang.
-          actions={<ShareButton title={title} path="/bo-qua-tang" description={fillCopy('giftCombos.metaDescription')} copiedNote="Đã sao chép liên kết Bộ quà tặng." />}
+          actions={<ShareButton title={title} path="/bo-qua-tang" description={giftCombosMetaDescription(paused)} copiedNote="Đã sao chép liên kết Bộ quà tặng." />}
         />
       )}
       {!bare && (
         <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-stack-sm)' }}>
-          {fillCopy('giftCombos.intro')}
+          {giftCombosIntro(paused)}
         </Text>
       )}
       {!bare && tetOpen && (

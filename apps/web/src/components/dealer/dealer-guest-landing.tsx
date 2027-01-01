@@ -28,7 +28,7 @@ const LIST_CARD =
  * Màn giới thiệu Kênh đại lý cho khách chưa đăng nhập. Không hook, không 'use client': trang `/dai-ly` dựng nó ở máy chủ với chiết khấu tối đa
  * và giờ duyệt lấy từ cấu hình công khai, nên HTML đầu đã có nội dung thật (không khung chờ đăng nhập). Số thiếu (API lỗi, API cũ) thì câu nói chung.
  */
-export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscountPct: number | null; reviewHours: number | null }) {
+export function DealerGuestLanding({ maxDiscountPct, reviewHours, orderingPaused = false }: { maxDiscountPct: number | null; reviewHours: number | null; orderingPaused?: boolean }) {
   return (
     <div className="space-y-6" data-testid="dealer-guest-landing">
       <section className="rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-6 [box-shadow:var(--elevation-1)]">
@@ -40,7 +40,7 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
           Nhập sỉ hệ sinh thái tiêu dùng xanh Việt Nam với đặc quyền Đại lý Tubu Tree
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--color-text-secondary)]">
-          {applyPitch(maxDiscountPct)} {dealerReviewLine(reviewHours)}
+          {applyPitch(maxDiscountPct, orderingPaused)} {dealerReviewLine(reviewHours)}
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link href={loginHref('/dai-ly')} className={ui.btnPrimary}>
@@ -60,7 +60,7 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
               <span className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-control bg-[var(--color-bg-subtle)] text-[var(--color-text-brand)]">
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
-              <h3 className="font-display text-base font-semibold text-[var(--color-text-primary)]">{title}</h3>
+              <h3 className="font-display text-base font-semibold text-[var(--color-text-primary)]">{orderingPaused ? title.replace(' & đặt sỉ siêu tốc', '') : title}</h3>
             </div>
           ))}
         </div>
@@ -87,8 +87,8 @@ export function DealerGuestLanding({ maxDiscountPct, reviewHours }: { maxDiscoun
 }
 
 /** Đọc chiết khấu tối đa và giờ duyệt từ cấu hình công khai (kiểu `unknown` vì đến từ máy chủ); sai kiểu thì null. */
-export function dealerLandingNumbers(config: unknown): { maxDiscountPct: number | null; reviewHours: number | null } {
-  const dealer = (config as { dealer?: { maxDiscountPct?: unknown; reviewHours?: unknown } } | null | undefined)?.dealer;
+export function dealerLandingNumbers(config: unknown): { maxDiscountPct: number | null; reviewHours: number | null; orderingPaused?: boolean } {
+  const c = config as { dealer?: { maxDiscountPct?: unknown; reviewHours?: unknown }; orderingPaused?: unknown } | null | undefined;
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
-  return { maxDiscountPct: num(dealer?.maxDiscountPct), reviewHours: num(dealer?.reviewHours) };
+  return { maxDiscountPct: num(c?.dealer?.maxDiscountPct), reviewHours: num(c?.dealer?.reviewHours), ...(c?.orderingPaused === true ? { orderingPaused: true } : {}) };
 }

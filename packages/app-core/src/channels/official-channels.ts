@@ -83,6 +83,12 @@ export function channelsCopy(key: ChannelsCopyKey, vars: Record<string, string |
   return CHANNELS_COPY[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
+/** Tạm ngưng đặt hàng: chỉ giữ câu đầu, bỏ lời mời mua thẳng. */
+export function channelsIntro(paused: boolean): string {
+  const text = channelsCopy('intro');
+  return paused ? text.slice(0, text.indexOf('.') + 1) : text;
+}
+
 export type ChannelKind = 'shopee' | 'lazada' | 'facebook' | 'tiktok' | 'youtube' | 'instagram';
 
 export interface OfficialChannel {

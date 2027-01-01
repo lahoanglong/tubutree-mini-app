@@ -17,6 +17,17 @@ export const GIFT_COMBOS_MAX = 8;
 /** Số combo đứng trước khối hỏi ("AI lắp combo", "Bộ khởi đầu"): khách thấy hàng và giá trước khi bị hỏi. */
 export const GIFT_COMBOS_LEAD = 3;
 
+/** Tạm ngưng đặt hàng: lời dẫn và mô tả bỏ vế "thêm vào giỏ" (mô tả bỏ luôn phần freeship, quà đi kèm). */
+export function giftCombosIntro(paused: boolean): string {
+  const text = fillCopy('giftCombos.intro');
+  return paused ? text.replace(', thêm vào giỏ một chạm', '') : text;
+}
+
+export function giftCombosMetaDescription(paused: boolean): string {
+  const text = fillCopy('giftCombos.metaDescription');
+  return paused ? text.replace(/, thêm vào giỏ một chạm.*$/, '.') : text;
+}
+
 /**
  * Combo vẽ được (`comboView`): bỏ bộ hết hạn theo giờ máy chủ, không giảm, thiếu phân loại. `liveAt` như `comboView` (mặc định `now`); trang web
  * truyền `now` là giờ dựng HTML ở lượt hydrate đầu để khớp HTML máy chủ và JSON-LD.

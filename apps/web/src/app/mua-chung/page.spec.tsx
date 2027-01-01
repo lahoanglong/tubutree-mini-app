@@ -4,11 +4,14 @@ import type { ReactElement } from 'react';
 
 vi.mock('./group-buy-view', () => ({ GroupBuyView: () => null }));
 
-import GroupBuyPage, { metadata } from './page';
+vi.mock('@/lib/server-ordering-paused', () => ({ serverOrderingPaused: async () => false }));
+
+import GroupBuyPage, { generateMetadata } from './page';
 import InvitedGroupBuyPage, { metadata as invitedMetadata } from './[id]/page';
 
 describe('/mua-chung — trang công khai có metadata', () => {
-  it('danh sách có tiêu đề, mô tả, canonical và được lập chỉ mục', () => {
+  it('danh sách có tiêu đề, mô tả, canonical và được lập chỉ mục', async () => {
+    const metadata = await generateMetadata();
     expect(metadata.title).toBe('Mua chung giá tốt');
     expect(metadata.description).toBeTruthy();
     expect(metadata.alternates?.canonical).toBe('/mua-chung');

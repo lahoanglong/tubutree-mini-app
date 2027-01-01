@@ -108,6 +108,27 @@ describe('GiftCombosPage (Mini App)', () => {
     expect(screen.getAllByTestId('gift-combos-callout').map((el) => el.textContent)).toEqual(['Miễn phí giao hàng từ 250.000đ']);
   });
 
+  it('tạm ngưng đặt hàng: câu dẫn và thẻ chia sẻ bỏ vế "thêm vào giỏ một chạm"; mở bán thì còn', async () => {
+    const open = renderPage();
+    await screen.findByTestId('gift-combos-list');
+    expect(screen.getByText('Combo xanh chọn sẵn, giá cả bộ đã giảm, thêm vào giỏ một chạm.')).toBeTruthy();
+    open.unmount();
+    render(
+      <OrderingPausedContext.Provider value={true}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/gift-combos']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <GiftCombosPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </OrderingPausedContext.Provider>,
+    );
+    await screen.findByTestId('gift-combos-list');
+    expect(screen.getByText('Combo xanh chọn sẵn, giá cả bộ đã giảm.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ Bộ quà tặng' }));
+    await waitFor(() => expect(mocks.share).toHaveBeenCalled());
+    expect(mocks.share.mock.calls[0]![0].description).toBe('Bộ quà tặng và combo khởi đầu sống xanh của Tubu Tree: giá cả bộ đã giảm.');
+  });
+
   it('tạm ngưng đặt hàng: không còn mốc miễn phí giao và quà 0đ', async () => {
     render(
       <OrderingPausedContext.Provider value={true}>

@@ -36,12 +36,14 @@ export interface ZoneCheckerViewProps {
   daysOff?: ZoneDaysOff;
   loading?: boolean;
   failed?: boolean;
+  /** Khoá tạm ngưng đặt hàng: chỉ nói giao được hay chưa, không hứa ngày giờ. */
+  paused?: boolean;
   onQuery: (q: string) => void;
   onPick: (w: WardOption) => void;
 }
 
 /** Phần vẽ thuần: mọi trạng thái vào bằng props nên kiểm được bằng HTML tĩnh. */
-export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff, daysOff, loading, failed, onQuery, onPick }: ZoneCheckerViewProps) {
+export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff, daysOff, loading, failed, paused, onQuery, onPick }: ZoneCheckerViewProps) {
   const suggestions = useMemo(() => (picked ? [] : searchWards(wards, query)), [wards, query, picked]);
   const result = picked ? checkZoneDelivery({ provinceCode: CHECKER_PROVINCE_CODE, wardCode: picked.code, ward: picked.name, now, cutoff, daysOff }) : null;
   const refill = result?.status === 'ok' ? refillPointsFor(warehouses, CHECKER_PROVINCE_NAME) : [];
@@ -82,20 +84,29 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
           <p className="text-sm font-semibold text-[color:var(--color-text-primary)]">{picked.name}</p>
           {result.status === 'ok' && result.food && result.flower ? (
             <>
-              <ResultRow ok title={`Thực phẩm: ${result.food.shiftedTo ? `giao ngày ${result.food.shiftedTo}` : FOOD_NEXT_DAY_LABEL.toLowerCase()}`}>
-                {result.food.shiftedTo
-                  ? `${result.food.afterCutoff ? `Đã quá giờ chốt ${result.food.cutoff}` : 'Ngày mai nghỉ giao'}, đơn đặt bây giờ giao ngày ${result.food.shiftedTo}.`
-                  : result.food.afterCutoff
-                    ? `Đã quá giờ chốt ${result.food.cutoff}, đơn đặt bây giờ giao ngày kia (${ddmm(result.food.date)}).`
-                    : `Đặt trước ${result.food.cutoff} hôm nay, giao ngày mai (${ddmm(result.food.date)}).`}
-              </ResultRow>
-              <ResultRow ok title={`Hoa tươi: ${(result.flower.expressOpen ? flowerExpressPolicy('short') : ZONE_PROMISE_COPY.flowerPick).toLowerCase()}`}>
-                {result.flower.expressOpen
-                  ? `Còn nhận đơn hoả tốc hôm nay (giao ${result.flower.window}).`
-                  : result.flower.dayOff
-                  ? 'Hôm nay nghỉ giao hoa. Bạn chọn ngày, giờ tặng khi đặt.'
-                  : `Ngoài giờ hoả tốc (${result.flower.window}). Bạn chọn ngày, giờ tặng khi đặt.`}
-              </ResultRow>
+              {paused ? (
+                <>
+                  <ResultRow ok title="Thực phẩm" />
+                  <ResultRow ok title="Hoa tươi" />
+                </>
+              ) : (
+                <>
+                  <ResultRow ok title={`Thực phẩm: ${result.food.shiftedTo ? `giao ngày ${result.food.shiftedTo}` : FOOD_NEXT_DAY_LABEL.toLowerCase()}`}>
+                    {result.food.shiftedTo
+                      ? `${result.food.afterCutoff ? `Đã quá giờ chốt ${result.food.cutoff}` : 'Ngày mai nghỉ giao'}, đơn đặt bây giờ giao ngày ${result.food.shiftedTo}.`
+                      : result.food.afterCutoff
+                        ? `Đã quá giờ chốt ${result.food.cutoff}, đơn đặt bây giờ giao ngày kia (${ddmm(result.food.date)}).`
+                        : `Đặt trước ${result.food.cutoff} hôm nay, giao ngày mai (${ddmm(result.food.date)}).`}
+                  </ResultRow>
+                  <ResultRow ok title={`Hoa tươi: ${(result.flower.expressOpen ? flowerExpressPolicy('short') : ZONE_PROMISE_COPY.flowerPick).toLowerCase()}`}>
+                    {result.flower.expressOpen
+                      ? `Còn nhận đơn hoả tốc hôm nay (giao ${result.flower.window}).`
+                      : result.flower.dayOff
+                      ? 'Hôm nay nghỉ giao hoa. Bạn chọn ngày, giờ tặng khi đặt.'
+                      : `Ngoài giờ hoả tốc (${result.flower.window}). Bạn chọn ngày, giờ tặng khi đặt.`}
+                  </ResultRow>
+                </>
+              )}
               <div data-testid="zone-checker-refill" className="rounded-control bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)]">
                 <p className="font-medium text-[color:var(--color-text-primary)]">Điểm Refill gần bạn</p>
                 {refill.length > 0 ? (
@@ -111,7 +122,7 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
             </>
           ) : (
             <ResultRow ok={false} title="Chưa giao tới đây">
-              {`Thực phẩm và Hoa tươi ${ZONE_HCM_ONLY_LABEL.toLowerCase()} theo địa giới cũ (gồm TP. Thủ Đức), chưa giao tới Bình Dương, Bà Rịa - Vũng Tàu và Côn Đảo. Hàng Gia dụng vẫn giao toàn quốc.`}
+              {`Thực phẩm và Hoa tươi ${ZONE_HCM_ONLY_LABEL.toLowerCase()} theo địa giới cũ (gồm TP. Thủ Đức), chưa giao tới Bình Dương, Bà Rịa - Vũng Tàu và Côn Đảo.${paused ? '' : ' Hàng Gia dụng vẫn giao toàn quốc.'}`}
             </ResultRow>
           )}
           <button type="button" className={ui.btnText} onClick={() => onQuery('')}>
@@ -123,14 +134,14 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
   );
 }
 
-function ResultRow({ ok, title, children }: { ok: boolean; title: string; children: React.ReactNode }) {
+function ResultRow({ ok, title, children }: { ok: boolean; title: string; children?: React.ReactNode }) {
   const Icon = ok ? CheckCircle2 : XCircle;
   return (
     <div className="flex gap-2">
       <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${ok ? 'text-[color:var(--color-text-brand)]' : 'text-danger-fg'}`} />
       <div>
         <p className="text-sm font-semibold text-[color:var(--color-text-primary)]">{title}</p>
-        <p className="text-caption text-[color:var(--color-text-primary)]">{children}</p>
+        {children ? <p className="text-caption text-[color:var(--color-text-primary)]">{children}</p> : null}
       </div>
     </div>
   );
@@ -157,6 +168,7 @@ export function ZoneChecker() {
       now={now}
       cutoff={cfg.zoneCutoff ?? null}
       daysOff={cfg.zoneDaysOff}
+      paused={cfg.orderingPaused === true}
       loading={wardsQ.isPending}
       failed={wardsQ.isError}
       onQuery={(q) => {

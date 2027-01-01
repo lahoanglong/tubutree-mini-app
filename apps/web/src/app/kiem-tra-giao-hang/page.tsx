@@ -2,12 +2,15 @@ import type { Metadata } from 'next';
 import { ZoneChecker } from '@/components/zone/zone-checker';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { ui } from '@/lib/guest-ui';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 
-export const metadata: Metadata = {
-  title: 'Kiểm tra giao hàng TP.HCM',
-  description: 'Gõ phường của bạn để biết Thực phẩm giao ngày mai, Hoa giao hoả tốc và điểm Refill gần nhất.',
-  alternates: { canonical: '/kiem-tra-giao-hang' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: 'Kiểm tra giao hàng TP.HCM',
+    description: (await serverOrderingPaused()) ? 'Gõ phường của bạn để biết điểm Refill gần nhất.' : 'Gõ phường của bạn để biết Thực phẩm giao ngày mai, Hoa giao hoả tốc và điểm Refill gần nhất.',
+    alternates: { canonical: '/kiem-tra-giao-hang' },
+  };
+}
 
 export default function ZoneCheckerPage() {
   return (

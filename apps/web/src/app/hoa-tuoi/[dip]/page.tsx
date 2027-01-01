@@ -17,6 +17,7 @@ import { jsonLdScript } from '@/lib/product-seo';
 import { SITE_URL } from '@/lib/site';
 import { FLOWER_PAGE_SIZE } from '@/lib/zone-paging';
 import { FlowerGrid } from '../flower-grid';
+import { OrderingPausedNotice } from '@/components/ordering-pause';
 
 export const revalidate = 300;
 
@@ -51,7 +52,9 @@ export default async function FlowerOccasionPage({ params }: Props) {
   const copy = OCCASION_COPY[key];
   const seo = seoOf(key, products);
   const shown = products.slice(0, FLOWER_PAGE_SIZE);
-  const faq = occasionFaq(copy);
+  const paused = config.orderingPaused === true;
+  // Hai câu đầu tả cách đặt hàng (giờ chốt, viết thiệp khi đặt) nên tạm ngưng thì chỉ còn câu phạm vi giao.
+  const faq = occasionFaq(copy).slice(paused ? 2 : 0);
   // Trang chia buồn không có chip giá: chip dẫn về trang lọc chung, nơi có lời chúc và dòng hoả tốc.
   const bands = copy.solemn ? [] : FLOWER_PRICE_BANDS.filter((b) => products.some((p) => cardPrice(p) >= (b.minPrice ?? 0) && cardPrice(p) <= (b.maxPrice ?? Infinity)));
   // Trang chia buồn không mời dịp khác, các trang còn lại không dẫn sang chia buồn. Hàng chip này là phụ: đếm lỗi thì ẩn, không làm hỏng trang.
@@ -61,7 +64,7 @@ export default async function FlowerOccasionPage({ params }: Props) {
   return (
     <div className={`fz-root${copy.solemn ? ' fz-solemn' : ''}`} data-testid="flower-occasion">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(faqPageJsonLd(faq)) }} />
+      {!paused && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(faqPageJsonLd(faq)) }} />}
       <div className="fz-wrap">
         <FlowerTop title={copy.h1} count={`${products.length} mẫu`} config={config} solemn={copy.solemn === true} />
 
@@ -103,7 +106,7 @@ export default async function FlowerOccasionPage({ params }: Props) {
         )}
 
         <section className="fz-story" aria-label={copy.h1}>
-          <p className="fz-lede">{copy.intro}</p>
+          {paused ? <OrderingPausedNotice /> : <p className="fz-lede">{copy.intro}</p>}
           {seo.price && <p className="fz-range" data-testid="occasion-price">{seo.price}</p>}
           <FlowerPartnerBadge />
         </section>

@@ -14,6 +14,7 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { TET_COPY, TET_EVE, TET_GIFT_COPY, TET_OFFERS_ON, tetCountdownLead } from '@/lib/tet-landing-copy';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import GiftCombosView from '../bo-qua-tang/gift-combos-view';
 import { TetCountdown } from './tet-countdown';
 import { TetCouponBanner } from './tet-coupon-banner';
@@ -51,13 +52,16 @@ async function loadTetWithShelf(): Promise<{ tet: TetLanding; giftSets?: TetGift
 export async function generateMetadata(): Promise<Metadata> {
   const loaded = await loadTetWithShelf();
   if (!loaded) return { robots: { index: false, follow: false } };
-  return withBrowseSocial(metaOf(loaded.tet));
+  return withBrowseSocial(metaOf(loaded.tet, await serverOrderingPaused()));
 }
 
-function metaOf(t: TetLanding): Metadata {
+/** Tạm ngưng đặt hàng: cắt vế mời thêm vào giỏ, phần còn lại giữ nguyên chữ. */
+const noCart = (text: string, paused: boolean) => (paused ? text.replace(/, (?:thêm vào giỏ một chạm|bấm một lần là cả bộ vào giỏ|thêm cả bộ một lần)/, '') : text);
+
+function metaOf(t: TetLanding, paused: boolean): Metadata {
   const plain = { metaTitle: TET_COPY.h1, metaDescription: TET_COPY.subNoCombo };
   const copy = t.giftSets ? TET_GIFT_COPY : TET_OFFERS_ON ? TET_COPY : plain;
-  return { title: copy.metaTitle, description: copy.metaDescription, alternates: { canonical: PATH } };
+  return { title: copy.metaTitle, description: noCart(copy.metaDescription, paused), alternates: { canonical: PATH } };
 }
 
 /** Lúc chạy: ném để Next giữ bản đã dựng. `next build` thường chạy khi API chưa lên: dựng không dữ liệu, view tự tải phía trình duyệt. */
@@ -76,21 +80,22 @@ export default async function TetPage() {
   const { tet, giftSets } = loaded;
   const showCombos = TET_OFFERS_ON && !tet.giftSets;
   const showCountdown = TET_OFFERS_ON || tet.countdownTo === TET_EVE;
-  const [initial, articles] = await Promise.all([
+  const [initial, articles, paused] = await Promise.all([
     showCombos ? loadOrBuildGap(fetchGiftLanding(createServerHttp())) : undefined,
     loadTetArticles(createServerHttp()),
+    serverOrderingPaused(),
   ]);
   const fetchedAt = Date.now();
   const views = giftCombosViews(initial, fetchedAt);
   const products = tet.giftSets ? tetGiftProducts(giftSets) : giftCombosProducts(views);
   const comboSub = views.length > 0 ? TET_COPY.sub : TET_COPY.subNoCombo;
-  const ld = browseCollectionJsonLd(metaOf(tet), [{ name: 'Trang chủ', href: '/' }, { name: TET_COPY.breadcrumb }], products);
+  const ld = browseCollectionJsonLd(metaOf(tet, paused),[{ name: 'Trang chủ', href: '/' }, { name: TET_COPY.breadcrumb }], products);
   return (
     <main className={`${PAGE_WIDE} py-6`}>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
       <header>
         <h1 className="font-display text-2xl font-semibold text-forest-800">{tet.giftSets ? TET_GIFT_COPY.h1 : TET_COPY.h1}</h1>
-        <p className="mt-2 text-stone-700">{tet.giftSets ? TET_GIFT_COPY.sub : comboSub}</p>
+        <p className="mt-2 text-stone-700">{noCart(tet.giftSets ? TET_GIFT_COPY.sub : comboSub, paused)}</p>
         {tet.giftSets && <p className="mt-1 text-sm text-stone-700">{TET_GIFT_COPY.priceNote}</p>}
         {tet.orderBy && <TetOrderBy orderBy={tet.orderBy} />}
       </header>

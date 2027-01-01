@@ -11,6 +11,7 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { brandPageOrigin } from '@/lib/brand-origins';
 import { BRAND_FEATURED_MAX } from '@/lib/brand-featured';
 import { BrandBody } from '@/components/shop-page/brand-body';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 
 // Admin gỡ đăng không làm mới được trang này, nên hạn ngắn để nhãn bị gỡ không còn hiện lâu; vẫn dựng phía server cho SEO.
 export const revalidate = 60;
@@ -34,7 +35,8 @@ export async function generateMetadata({
   const b = await getBrand(slug);
   if (!b) return { title: 'Thương hiệu' };
   const img = b.coverUrl ?? b.logoUrl ?? b.products?.[0]?.thumbnail ?? undefined;
-  return withBrowseSocial(brandMeta(b, await seoClaimOptions()), img);
+  const [claim, orderingPaused] = await Promise.all([seoClaimOptions(), serverOrderingPaused(revalidate)]);
+  return withBrowseSocial(brandMeta(b, { ...claim, orderingPaused }), img);
 }
 
 /** Tiêu đề, mô tả, canonical của trang: thẻ meta, og/twitter và CollectionPage của JSON-LD đọc cùng một nguồn. */
@@ -49,7 +51,7 @@ export default async function BrandPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [b, landing, claim] = await Promise.all([getBrand(slug), fetchRefillLanding(createServerHttp()).catch(() => undefined), seoClaimOptions()]);
+  const [b, landing, claim, orderingPaused] = await Promise.all([getBrand(slug), fetchRefillLanding(createServerHttp()).catch(() => undefined), seoClaimOptions(), serverOrderingPaused(revalidate)]);
   if (!b) notFound();
   const mapOrigin = brandPageOrigin({ slug: b.slug, name: b.name });
   // Chỉ nhãn có hàng trên trang "Tiết kiệm với Refill" mới mang lối vào. API xét mọi sản phẩm của nhãn qua bảng cặp (`refillProductSlugs`), trang
@@ -59,7 +61,7 @@ export default async function BrandPage({
     b.hasRefillProducts === false ? null : (refillEntryOf(landing, new Set(b.refillProductSlugs ?? b.products.map((p) => p.slug))) ?? null);
   // CollectionPage + ItemList (đúng các thẻ nổi bật có trong HTML máy chủ) + BreadcrumbList. Tên trong JSON-LD là tên nhãn, không mang dấu tích chính hãng.
   const ld = browseCollectionJsonLd(
-    { ...brandMeta(b, claim), title: b.name },
+    { ...brandMeta(b, { ...claim, orderingPaused }), title: b.name },
     [{ name: 'Trang chủ', href: '/' }, { name: b.name, href: brandPath(b) }],
     b.products.slice(0, BRAND_FEATURED_MAX),
   );

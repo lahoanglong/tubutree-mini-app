@@ -13,6 +13,9 @@ import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { channelProductWhere } from '../catalog/miniapp-restricted';
 import { publicImage } from '../../common/public-image';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
+import { orderingPaused } from '../checkout/ordering-pause';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { OFFICIAL_MARKETPLACE_LINKS, ORDERING_PAUSED_ADVISOR_NOTICE } from './ordering-paused-prompt';
 
 export interface ProductSuggestion {
   id: string;
@@ -96,6 +99,7 @@ export class AiAdvisorService {
     private readonly llm: LlmClient,
     private readonly faq: FaqService,
     @Optional() private readonly stats?: AdvisorStatsService,
+    @Optional() private readonly config?: SystemConfigService,
   ) {}
 
   async chat(userId: string, message: string, history: ChatMessage[] = []) {
@@ -127,8 +131,18 @@ export class AiAdvisorService {
 
     const faqs = await this.faq.listActive();
 
+    // Đọc khoá lỗi thì coi như đang mở bán.
+    const paused = await orderingPaused(this.config).catch(() => false);
+    const prompt = this.systemPrompt(found, faqs.slice(0, MAX_FAQ_IN_PROMPT));
+    const pausedLines = paused
+      ? [
+          `Đang tạm ngưng đặt hàng. Khách hỏi mua: nói nguyên văn "${ORDERING_PAUSED_ADVISOR_NOTICE}" và đưa link gian hàng chính hãng dưới đây, không mời đặt hàng hay hẹn giao.`,
+          ...OFFICIAL_MARKETPLACE_LINKS.map((c) => `- ${c.name}: ${c.url}`),
+        ]
+      : [];
+
     const messages: ChatMessage[] = [
-      { role: 'system', content: this.systemPrompt(found, faqs.slice(0, MAX_FAQ_IN_PROMPT)) },
+      { role: 'system', content: [prompt, ...pausedLines].join('\n') },
       ...history.slice(-MAX_HISTORY),
       { role: 'user', content: text },
     ];

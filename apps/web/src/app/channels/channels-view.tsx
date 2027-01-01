@@ -27,6 +27,7 @@ import {
   channelCompareRows,
   channelsClaimLine,
   channelsCopy,
+  channelsIntro,
   channelsReturnLine,
   channelsWelcomeLine,
   type ChannelKind,
@@ -184,10 +185,12 @@ function ChannelList({ items, label }: { items: readonly OfficialChannel[]; labe
 export function ChannelsView({ config }: { config?: PublicConfig }) {
   const welcome = channelsWelcomeLine(config);
   const claim = channelsClaimLine(config);
+  const paused = config?.orderingPaused === true;
   return (
     <main className={`${PAGE_NARROW} pb-8 pt-4`} data-testid="channels-page">
-      <PageHeader title={channelsCopy('title')} subtitle={channelsCopy('intro')} backHref="/" />
+      <PageHeader title={channelsCopy('title')} subtitle={channelsIntro(paused)} backHref="/" />
 
+      {!paused && (
       <Section id="channels-hero" label={channelsCopy('heroTitle')}>
         <Card variant="raised" padding={16}>
           <Heading variant="title-md" as="h2">
@@ -209,11 +212,14 @@ export function ChannelsView({ config }: { config?: PublicConfig }) {
           </Link>
         </Card>
       </Section>
+      )}
 
-      <Section id="channels-compare" spacing="section">
-        <SectionHeader title={channelsCopy('compareTitle')} />
-        <CompareTable config={config} />
-      </Section>
+      {!paused && (
+        <Section id="channels-compare" spacing="section">
+          <SectionHeader title={channelsCopy('compareTitle')} />
+          <CompareTable config={config} />
+        </Section>
+      )}
 
       <Section id="channels-support" spacing="section">
         <SectionHeader title={channelsCopy('supportTitle')} />

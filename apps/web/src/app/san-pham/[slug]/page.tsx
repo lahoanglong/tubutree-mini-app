@@ -66,6 +66,7 @@ import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { PdpQa } from './pdp-qa';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { ShopTopBar } from '@/components/mini/shop-top-bar';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { phoneBandPad, phoneBrandLabel } from '@/lib/phone-ui';
 
@@ -83,10 +84,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const [product, claim] = await Promise.all([getProduct(slug), seoClaimOptions()]);
+  const [product, claim, orderingPaused] = await Promise.all([getProduct(slug), seoClaimOptions(), serverOrderingPaused()]);
   if (!product) return { title: 'Không tìm thấy sản phẩm' };
   const title = productTitle(product, claim);
-  const description = productMetaDescription(product, claim);
+  const description = productMetaDescription(product, { ...claim, orderingPaused });
   const path = `/san-pham/${encodeURIComponent(product.slug)}`;
   const images = galleryImages(product).slice(0, 4);
   // Thẻ chia sẻ (Zalo, Facebook) mở bằng giá; <meta description> của trang giữ bản SEO.

@@ -65,7 +65,9 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
   if (cfg.loyalty && earnPct != null) {
     out.push({ icon: Leaf, text: homeText.newGift.points(percentLabel(earnPct), formatVnd(cfg.loyalty.vndPerPointRedeem)) });
   }
-  out.push({ icon: CalendarClock, text: homeText.newGift.subscribe(Math.round(cfg.subscribeDiscountPct * 100)) });
+  if (!cfg.orderingPaused) {
+    out.push({ icon: CalendarClock, text: homeText.newGift.subscribe(Math.round(cfg.subscribeDiscountPct * 100)) });
+  }
   return out;
 }
 
@@ -128,6 +130,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   const zaloUsable = cfgQ.data!.loginZaloFirst === true && zaloLoginConfigured !== false;
   const promised = authed || paused || !zaloUsable ? null :(cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
   const benefits = directBenefits(cfgQ.data!);
+  if (paused && benefits.length === 0) return fallback ?? null;
   const minOrderShort = (min: number | null | undefined) => (min ? homeText.newGift.voucherMinOrder(formatVnd(min)).toLowerCase() : null);
   const headline = voucher
     ? [homeText.newGift.voucherShort(voucherAmountText(voucher)), minOrderShort(voucher.minOrder)].filter(Boolean).join(' · ')

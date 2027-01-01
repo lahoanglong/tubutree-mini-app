@@ -325,6 +325,15 @@ describe('/dai-ly — đăng ký đại lý', () => {
     expect(box.textContent).toContain('Điều kiện đăng ký');
     expect(box.textContent).toContain('Quyền lợi');
     expect(box.textContent).toMatch(/Tubu duyệt hồ sơ/);
+    expect(box.textContent).toContain('Đặt hàng nhanh số lượng lớn');
+  });
+
+  it('tạm ngưng đặt hàng: form đăng ký không hứa đặt hàng nhanh, quyền lợi khác giữ nguyên', async () => {
+    m.config = { ...m.config, orderingPaused: true };
+    const c = await mount();
+    const box = c.querySelector('[data-testid="dealer-conditions"]')!;
+    expect(box.textContent).toContain('Công nợ theo hạn mức');
+    expect(c.textContent).not.toMatch(/đặt hàng nhanh/i);
   });
 
   it('điện thoại: khung điều kiện không viền, dòng chữ 22px như Mini App', async () => {

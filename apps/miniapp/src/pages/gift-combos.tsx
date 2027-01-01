@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Share2, Sparkles } from 'lucide-react';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import type { ComboView } from '@tubutree/app-core/commerce/bundle-combo';
-import { comboAddedCue, giftCombosCallouts, giftCombosSplit, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
+import { comboAddedCue, giftCombosCallouts, giftCombosIntro, giftCombosMetaDescription, giftCombosSplit, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
 import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
@@ -89,7 +89,7 @@ export default function GiftCombosPage() {
       await shareWithFallback(
         {
           title: fillCopy('giftCombos.title'),
-          description: shareDescription(fillCopy('giftCombos.metaDescription'), welcomeOfferOf(config)),
+          description: paused ? giftCombosMetaDescription(true) : shareDescription(fillCopy('giftCombos.metaDescription'), welcomeOfferOf(config)),
           thumbnail: q.data?.combos?.[0]?.items?.[0]?.product?.thumbnail ?? undefined,
           path,
         },
@@ -181,7 +181,7 @@ export default function GiftCombosPage() {
       />
       <div style={BODY}>
         <Text variant="body-sm" tone="secondary" as="p">
-          {fillCopy('giftCombos.intro')}
+          {giftCombosIntro(paused)}
         </Text>
         <div style={{ marginTop: 'var(--space-stack-sm)' }}>
           <GiftCombosCallouts items={callouts} />

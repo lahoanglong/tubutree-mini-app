@@ -52,7 +52,7 @@ export function directBenefits(cfg: PublicConfig, orderingPaused = false): Benef
   if (cfg.loyalty && earnPct != null) {
     out.push({ icon: Leaf, text: vi.home.newGift.points(percentLabel(earnPct), formatVnd(cfg.loyalty.vndPerPointRedeem)) });
   }
-  if (SUBSCRIPTIONS_IN_MINIAPP) {
+  if (SUBSCRIPTIONS_IN_MINIAPP && !orderingPaused) {
     out.push({ icon: CalendarClock, text: vi.home.newGift.subscribe(Math.round(cfg.subscribeDiscountPct * 100)) });
   }
   return out;
@@ -176,17 +176,19 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
             </span>
           </button>
           {guestAccount ? (
-            <Button
-              loading={linking === 'busy'}
-              aria-label={homeCopy.guestGift.cta}
-              onPress={() => {
-                haptic('light');
-                return linkZalo();
-              }}
-              style={{ minWidth: 0, flex: '0 0 auto' }}
-            >
-              {homeCopy.guestGift.ctaShort}
-            </Button>
+            !paused && (
+              <Button
+                loading={linking === 'busy'}
+                aria-label={homeCopy.guestGift.cta}
+                onPress={() => {
+                  haptic('light');
+                  return linkZalo();
+                }}
+                style={{ minWidth: 0, flex: '0 0 auto' }}
+              >
+                {homeCopy.guestGift.ctaShort}
+              </Button>
+            )
           ) : (
             <Button
               variant="secondary"

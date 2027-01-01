@@ -286,13 +286,19 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
       const text = (await open(await mount())).textContent!;
       expect(text).not.toMatch(/Miễn phí giao|chào mừng|25\.000/);
       expect(text).toContain('Điểm Xanh');
-      expect(text).toContain('Đặt định kỳ giảm 17% mỗi đơn');
+      expect(text).not.toContain('Đặt định kỳ');
       mounted!.unmount();
     }
     config = CONFIG;
     const text = (await open(await mount())).textContent!;
     expect(text).toContain('Mã giảm giá chào mừng 25.000đ');
     expect(text).toContain('Miễn phí giao hàng cho đơn từ 350.000đ');
+    expect(text).toContain('Đặt định kỳ giảm 17% mỗi đơn');
+  });
+
+  it('tạm ngưng đặt hàng và không còn lợi ích nào khác: không vẽ khối', async () => {
+    config = { ...CONFIG, orderingPaused: true, loyalty: undefined } as never;
+    expect(region(await mount())).toBeNull();
   });
 
   it('tạm ngưng đặt hàng, khách chưa đăng nhập: không mời nhận ưu đãi chào mừng', async () => {

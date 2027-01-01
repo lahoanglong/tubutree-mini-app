@@ -1,4 +1,5 @@
 import type { PublicConfig } from '@tubutree/app-core/api/config';
+import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
 import { formatVnd } from './format-vnd';
 
 export interface FaqView {
@@ -7,7 +8,7 @@ export interface FaqView {
   cat: string;
 }
 
-type FaqConfig = { loyalty?: Partial<Record<keyof NonNullable<PublicConfig['loyalty']>, unknown>>; returnWindowDays?: unknown };
+type FaqConfig = { loyalty?: Partial<Record<keyof NonNullable<PublicConfig['loyalty']>, unknown>>; returnWindowDays?: unknown; orderingPaused?: unknown };
 
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -49,17 +50,19 @@ function pointsAnswer(loyalty: FaqConfig['loyalty']): string {
  */
 export function fallbackFaq(cfg?: FaqConfig): FaqView[] {
   const returnDays = positive(cfg?.returnWindowDays) ? `trong vòng ${cfg.returnWindowDays} ngày từ khi nhận` : 'trong thời hạn đổi/trả';
+  // Hai câu trả lời nói chuyện đặt hàng, trả tiền: tạm ngưng thì báo trước.
+  const lead = cfg?.orderingPaused === true ? `${ORDERING_PAUSED_NOTICE} ` : '';
   return [
     {
       cat: 'Chung',
       q: 'Tubu Tree bán những gì?',
       a: 'Tubu Tree tuyển chọn sản phẩm sống xanh từ nhiều thương hiệu Việt: mỹ phẩm thiên nhiên, tẩy rửa sinh học, đồ cho mẹ & bé — ưu tiên thành phần lành tính, bao bì thân thiện môi trường.',
     },
-    { cat: 'Điểm & Vườn', q: 'Điểm Xanh là gì và dùng thế nào?', a: pointsAnswer(cfg?.loyalty) },
+    { cat: 'Điểm & Vườn', q: 'Điểm Xanh là gì và dùng thế nào?', a: lead + pointsAnswer(cfg?.loyalty) },
     {
       cat: 'Mua sắm',
       q: 'Tôi thanh toán bằng cách nào?',
-      a: 'Bạn có thể thanh toán khi nhận hàng (COD), chuyển khoản ngân hàng, trả bằng Ví Tubu. Dùng Điểm Xanh để giảm giá ngay ở bước thanh toán.',
+      a: `${lead}Bạn có thể thanh toán khi nhận hàng (COD), chuyển khoản ngân hàng, trả bằng Ví Tubu. Dùng Điểm Xanh để giảm giá ngay ở bước thanh toán.`,
     },
     {
       cat: 'Đổi trả',

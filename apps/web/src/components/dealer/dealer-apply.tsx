@@ -157,7 +157,7 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
       <div className="rounded-card bg-[var(--color-dealer-ink)] p-4 text-stone-0">
         <Store className="h-6 w-6" aria-hidden="true" />
         <h2 className="mt-1 font-display text-lg font-semibold">Trở thành đại lý Tubu</h2>
-        <p className="mt-1 text-sm tabular-nums text-stone-100">{applyPitch(config.isLoaded ? config.dealer?.maxDiscountPct : null)}</p>
+        <p className="mt-1 text-sm tabular-nums text-stone-100">{applyPitch(config.isLoaded ? config.dealer?.maxDiscountPct : null, config.orderingPaused === true)}</p>
       </div>
 
       <section data-testid="dealer-conditions" className="mt-3 tabular-nums rounded-card border border-stone-200 bg-stone-0 p-3 max-md:border-0">
@@ -169,7 +169,7 @@ export function DealerApply({ rejected, rejectionReason }: { rejected: boolean; 
         </ul>
         <h3 className={`text-sm font-semibold text-stone-900 ${phoneBodySm}`}>{DEALER_BENEFITS_TITLE}</h3>
         <ul className={`mb-2 mt-1 list-disc pl-[18px] text-sm text-stone-600 ${phoneBodySm}`}>
-          {DEALER_BENEFITS.map((t) => (
+          {DEALER_BENEFITS.filter((t) => config.orderingPaused !== true || !t.startsWith('Đặt hàng')).map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>

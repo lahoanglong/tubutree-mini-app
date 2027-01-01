@@ -94,12 +94,24 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     const closed = renderPaused(true);
     const region = await expanded();
     expect(region).not.toHaveTextContent(/Miễn phí giao|chào mừng|25\.000/);
-    expect(region).toHaveTextContent('Đặt định kỳ giảm 17% mỗi đơn');
+    expect(region).not.toHaveTextContent('Đặt định kỳ');
     closed.unmount();
     renderPaused(false);
     const open = await expanded();
     expect(open).toHaveTextContent('Mã giảm giá chào mừng 25.000đ');
     expect(open).toHaveTextContent('Miễn phí giao hàng cho đơn từ 350.000đ');
+    expect(open).toHaveTextContent('Đặt định kỳ giảm 17% mỗi đơn');
+  });
+
+  it('tạm ngưng đặt hàng, tài khoản khách: không có nút liên kết Zalo nhận quà; mở bán thì có', async () => {
+    mocks.guest = true;
+    const closed = renderPaused(true);
+    await section();
+    expect(screen.queryByRole('button', { name: 'Nhận quà bằng Zalo' })).toBeNull();
+    closed.unmount();
+    renderPaused(false);
+    await section();
+    expect(screen.getByRole('button', { name: 'Nhận quà bằng Zalo' })).toBeInTheDocument();
   });
 
   it('tạm ngưng đặt hàng, tài khoản khách: không nêu mệnh giá mã chào mừng', async () => {

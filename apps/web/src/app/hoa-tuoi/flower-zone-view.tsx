@@ -17,6 +17,7 @@ import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
 import { FlowerFilterBar } from '@/components/flower/flower-filter-bar';
 import { flowerFilterHref, flowerFilterLabel, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { OrderingPausedNotice } from '@/components/ordering-pause';
 
 const NO_FILTER: FlowerFilter = { occasion: null, band: null, kind: null };
 
@@ -39,6 +40,7 @@ export function FlowerZoneSearchView({ q, config }: { q: string; config?: Public
 
 export function FlowerZoneView({ config, products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts, availableOccasions, occasionPages = [], concierge = false }: { /** Cấu hình máy chủ đã đọc: dòng phạm vi và giờ giao có ngay trong HTML, lưới hoa không bị đẩy xuống sau khi tải. */ config?: PublicConfig; availableOccasions?: readonly FlowerOccasionKey[]; /** Dịp có trang riêng `/hoa-tuoi/<dịp>`. */ occasionPages?: readonly FlowerOccasionKey[]; counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number; /** Cờ `zones.ai_concierge_enabled`: vẽ khối Trợ lý chọn hoa. */ concierge?: boolean }) {
   const filtered = isFiltered(filter);
+  const paused = config?.orderingPaused === true;
   return (
     <div className="fz-root" data-testid="flower-zone">
       <div className="fz-wrap">
@@ -65,22 +67,24 @@ export function FlowerZoneView({ config, products, zoneTabs = [], filter = NO_FI
           <h2 id="fz-story-h">
             Hoa gửi <em>đúng lúc</em>, thiệp viết tay lời bạn
           </h2>
-          <p className="fz-lede">Chọn bó hoa, viết lời chúc, hẹn giờ giao.</p>
+          {paused ? <OrderingPausedNotice /> : <p className="fz-lede">Chọn bó hoa, viết lời chúc, hẹn giờ giao.</p>}
           <FlowerPartnerBadge />
-          <ul className="fz-promises">
-            <li>
-              <strong>Lời chúc in thiệp</strong>
-              Viết ngay khi đặt, không cần liên hệ riêng.
-            </li>
-            <li>
-              <strong>Hẹn khung giờ giao</strong>
-              {flowerExpressPolicy('long')}.
-            </li>
-            <li>
-              <strong>Ảnh hoa trước khi giao</strong>
-              Tuỳ chọn: tiệm gửi ảnh bó hoa thực tế để bạn duyệt.
-            </li>
-          </ul>
+          {!paused && (
+            <ul className="fz-promises">
+              <li>
+                <strong>Lời chúc in thiệp</strong>
+                Viết ngay khi đặt, không cần liên hệ riêng.
+              </li>
+              <li>
+                <strong>Hẹn khung giờ giao</strong>
+                {flowerExpressPolicy('long')}.
+              </li>
+              <li>
+                <strong>Ảnh hoa trước khi giao</strong>
+                Tuỳ chọn: tiệm gửi ảnh bó hoa thực tế để bạn duyệt.
+              </li>
+            </ul>
+          )}
         </section>
 
         {concierge && <FlowerConcierge occasions={availableOccasions ?? []} />}

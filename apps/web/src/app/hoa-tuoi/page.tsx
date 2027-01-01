@@ -14,6 +14,7 @@ import { API_MAX_PAGE, FLOWER_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
 import { zoneSearchTerm } from '@tubutree/app-core/browse/discover';
 import { FlowerZoneSearchView, FlowerZoneView } from './flower-zone-view';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 
 export const revalidate = 300;
 
@@ -23,6 +24,8 @@ const SEO = {
   description: `Đặt hoa tươi, viết lời chúc in thiệp, hẹn giờ giao trên Tubu Tree. ${FLOWER_BADGE_TEXT}.`,
 };
 
+const seoFor = (paused: boolean) => (paused ? { ...SEO, description: `${FLOWER_BADGE_TEXT}.` } : SEO);
+
 type Props = { searchParams?: Promise<SearchParamsLike> };
 
 /**
@@ -31,13 +34,14 @@ type Props = { searchParams?: Promise<SearchParamsLike> };
  */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
-  if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(SEO), robots: { index: false, follow: true } };
+  const seo = seoFor(await serverOrderingPaused(revalidate));
+  if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(seo), robots: { index: false, follow: true } };
   const filter = parseFlowerFilter(sp);
   if (!isFiltered(filter)) {
     const page = parsePage(sp?.trang);
-    return page > 1 ? { ...staticPageMetadata(SEO), alternates: { canonical: `${FLOWER_ZONE_PATH}?trang=${page}` } } : staticPageMetadata(SEO);
+    return page > 1 ? { ...staticPageMetadata(seo), alternates: { canonical: `${FLOWER_ZONE_PATH}?trang=${page}` } } : staticPageMetadata(seo);
   }
-  return { ...staticPageMetadata({ ...SEO, title: `${SEO.title}: ${flowerFilterLabel(filter)}` }), robots: { index: false, follow: true } };
+  return { ...staticPageMetadata({ ...seo, title: `${seo.title}: ${flowerFilterLabel(filter)}` }), robots: { index: false, follow: true } };
 }
 
 /** Khu hoa chỉ mở khi cờ `zones.flower_enabled` bật. Cờ tắt hoặc không đọc được cấu hình: 404, không lộ trang chưa duyệt. */
@@ -66,7 +70,7 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const matched = filterByFlowerSub(base, filter.kind);
   const { slice: products, page: pageNo, pages } = sliceZonePage(matched, wanted, FLOWER_PAGE_SIZE);
   const total = matched.length;
-  const ld = isFiltered(filter) || pageNo > 1 ? null : collectionPageJsonLd({ siteUrl: SITE_URL, path: SEO.path, name: SEO.title, description: SEO.description, products });
+  const ld = isFiltered(filter) || pageNo > 1 ? null : collectionPageJsonLd({ siteUrl: SITE_URL, path: SEO.path, name: SEO.title, description: seoFor(config.orderingPaused === true).description, products });
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}

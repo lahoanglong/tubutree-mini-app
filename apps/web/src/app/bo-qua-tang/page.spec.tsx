@@ -15,7 +15,7 @@ vi.mock('./gift-combos-view', () => ({
 }));
 
 import { SITE_URL } from '@/lib/site';
-import GiftCombosPage, { metadata, revalidate } from './page';
+import GiftCombosPage, { generateMetadata, revalidate } from './page';
 
 const card = (id: string, price: number) => ({ id, slug: `sp-${id}`, brand: 'Tubu', name: `Món ${id}`, thumbnail: null, basePrice: price, salePrice: null, isFeatured: false, inStock: true });
 const LANDING = {
@@ -51,7 +51,8 @@ const jsonLdOf = (html: string) => {
 };
 
 describe('metadata', () => {
-  it('trang được lập chỉ mục, canonical /bo-qua-tang, có og/twitter; ISR 5 phút', () => {
+  it('trang được lập chỉ mục, canonical /bo-qua-tang, có og/twitter; ISR 5 phút', async () => {
+    const metadata = await generateMetadata();
     expect(metadata.title).toBe('Bộ quà tặng & combo khởi đầu');
     expect(metadata.alternates?.canonical).toBe('/bo-qua-tang');
     expect(metadata.robots).toBeUndefined();

@@ -68,7 +68,7 @@ export function formatRatePct(rate: number | string | null | undefined): string 
 export const bonusPctText = (pct: number): string => formatRatePct(pct / 100);
 
 /** Chữ mời đăng ký: chỉ nêu con số khi cấu hình thật đã về, không hứa con số mặc định. */
-export const applyPitch = (maxDiscountPct: number | null | undefined): string => dealerApplyPitch(maxDiscountPct ? formatRatePct(maxDiscountPct) : null);
+export const applyPitch = (maxDiscountPct: number | null | undefined, paused = false): string => dealerApplyPitch(maxDiscountPct ? formatRatePct(maxDiscountPct) : null, paused);
 
 export const pendingBody = (reviewHours: number | null | undefined): string =>
   reviewHours
