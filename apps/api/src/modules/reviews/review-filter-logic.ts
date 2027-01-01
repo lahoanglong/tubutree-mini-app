@@ -47,7 +47,7 @@ const SCENTS = ['bac ha', 'sa chanh', 'chanh', 'cam', 'que', 'buoi', 'oai huong'
 const VARIANT_FILLER = new Set('chai can mui huong loai phan mau tui hop goi mac dinh dung tich moi'.split(' '));
 
 /** Cụm giới thiệu hay gặp trong tên tin, không phải tên hương. Chữ lạ ngoài tên món và các cụm này thì coi là mùi lạ. */
-const MARKETING_RE = / (?:chinh hang|huu co|organic|sinh hoc|thien nhien|an toan|lanh tinh|diu nhe|da tay|khong doc hai|khong hoa chat|cho be|em be|cho|gia dinh|tiet kiem)(?= )/g;
+const MARKETING_RE = / (?:chinh hang|huu co|organic|sinh hoc|thien nhien|an toan|lanh tinh|diu nhe|da tay|khong doc hai|khong hoa chat|hop quy|hop chuan|hop tieu chuan|hop phap|hop ve sinh|thom lau|duoi con trung|duoi muoi kien|duoi muoi|duoi kien|sach khuan|enzyme|tubu tree|cho be|em be|cho|gia dinh|tiet kiem)(?= )/g;
 // Bỏ cỡ trước khi tách chữ: "3,8L" tách ra sẽ còn lại chữ "3".
 const withoutMarketing = (text: string): string => ` ${fold(text).replace(VOLUME_RE, ' ').split(/[^a-z0-9]+/).join(' ')} `.replace(MARKETING_RE, '');
 
@@ -65,10 +65,10 @@ const scentsOf = (text: string): string[] => {
  * và không còn hai món ngang nhau. Phân loại nói dung tích hay hương thì theo nó, vì tên tin trên sàn hay liệt kê mọi lựa chọn.
  */
 export function matchListing(rawListingName: string, variant: string, catalog: readonly CatalogProduct[]): ProductMatch {
-  // "Cam kết" là lời hứa, trừ khi theo sau là "hợp [với|cùng] [tinh dầu|hương|mùi] <một hương>" ("Cam kết hợp với Sả Chanh").
+  // "Cam kết" là lời hứa. "Cam kết hợp ..." là hương cam pha với thứ khác, trừ khi sau "hợp" là chuẩn, quy định, pháp luật, vệ sinh.
   const listingName = rawListingName.normalize('NFC').replace(/cam\s+(?:kết|ket)/giu, (hit: string, at: number, all: string) => {
-    const next = `${fold(all.slice(at + hit.length)).split(/[^a-z0-9]+/).filter(Boolean).join(' ')} `.replace(/^hop (?:(?:voi|cung) )?(?:tinh dau )?(?:(?:huong|mui) )?/, '|');
-    return SCENTS.some((s) => next.startsWith(`|${s} `)) ? hit : ' ';
+    const next = `${fold(all.slice(at + hit.length)).split(/[^a-z0-9]+/).filter(Boolean).join(' ')} `;
+    return /^hop (?!(?:tieu chuan|chuan|quy|phap|ve sinh|ly|dong) )/.test(next) ? hit : ' ';
   });
   const variantVolumes = volumesOf(variant);
   const volumes = variantVolumes.length > 0 ? variantVolumes : volumesOf(listingName);
@@ -83,16 +83,12 @@ export function matchListing(rawListingName: string, variant: string, catalog: r
   const bought = [...wordsOf(variant)].filter((w) => !VARIANT_FILLER.has(w));
   const variantScents = scentsOf(variant);
   const scents = variantScents.length > 0 ? variantScents : scentsOf(listingName);
-  // Phân loại không nói hương mà tên tin có "hương/mùi ..." (cả viết không dấu): mọi chữ từ đó trở đi phải nằm trong tên món, để tin liệt kê nhiều hương sang người xem.
-  const afterScent = variantScents.length === 0 ? /(?<![a-z0-9])(?:huong|mui)(?![a-z0-9])(.*)$/s.exec(fold(listingName))?.[1] : undefined;
-  const named = [...wordsOf(withoutMarketing(afterScent ?? ''))].filter((w) => !VARIANT_FILLER.has(w));
   // Kiểm cả khi phân loại có chữ: phân loại thường chỉ lặp tên món, không nói gì về mùi.
   const extra = [...wordsOf(withoutMarketing(listingName))].filter((w) => !VARIANT_FILLER.has(w));
   const fit = sized.filter(
     (c) =>
-      // Món chung (tên không có hương) không nhận chữ lạ: mùi mới có thể không kèm chữ "hương".
-      (scentsOf(c.p.name).length > 0 || extra.every((w) => c.words.has(w))) &&
-      named.every((w) => c.words.has(w)) &&
+      // Không nhận chữ lạ (mùi mới, hương thứ hai trong tin liệt kê), trừ khi phân loại đã nói rõ hương của món có hương.
+      ((variantScents.length > 0 && scentsOf(c.p.name).length > 0) || extra.every((w) => c.words.has(w))) &&
       bought.every((w) => c.words.has(w)) &&
       scents.every((x) => scentsOf(c.p.name).includes(x)) &&
       assessReviewProductMatch({ productName: c.p.name, variantLabel: variant }).level === 'ok' &&

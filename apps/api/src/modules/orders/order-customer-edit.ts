@@ -70,6 +70,12 @@ export function customerEditBlock(o: OrderEditFacts, ctx: { flagOn: boolean; edi
   return null;
 }
 
+/** Pancake còn ghi Huế theo tên cũ; chỉ đổi chữ cho khách đọc. Cùng luật `displayProvinceName` của app-core (API không dùng gói đó). */
+const shownProvince = (name?: string): string | undefined => {
+  const plain = (name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return /^(tinh )?thua thien hue$/.test(plain) ? 'Huế' : name?.trim();
+};
+
 /** Câu cho khách theo lý do (máy khách hiện nguyên văn rồi tải lại đơn). `province` là tên tỉnh của đơn cho PROVINCE_CHANGED. */
 export function orderEditRefusalMessage(reason: OrderEditRefusal, province?: string): string {
   switch (reason) {
@@ -90,8 +96,7 @@ export function orderEditRefusalMessage(reason: OrderEditRefusal, province?: str
     case 'EDIT_LIMIT':
       return `Đơn đã sửa đủ ${ORDER_EDIT_MAX} lần. Nhắn Zalo OA hoặc gọi hotline Tubu nếu cần đổi thêm nhé.`;
     case 'PROVINCE_CHANGED':
-      // Pancake còn ghi Huế theo tên cũ; chỉ đổi chữ cho khách đọc. Cùng luật với `displayProvinceName` của app-core (API không dùng gói đó).
-      return `Chỉ đổi được địa chỉ trong ${province?.trim().normalize('NFC').replace(/^(tỉnh\s+)?thừa\s+thiên[\s-]+huế$/iu, 'Huế') || 'tỉnh/thành của đơn'}. Muốn giao tỉnh khác, bạn huỷ đơn rồi đặt lại nhé.`;
+      return `Chỉ đổi được địa chỉ trong ${shownProvince(province) || 'tỉnh/thành của đơn'}. Muốn giao tỉnh khác, bạn huỷ đơn rồi đặt lại nhé.`;
     case 'PROVINCE_LOCKED':
       return 'Địa chỉ chưa theo địa giới mới nên chỉ sửa được ghi chú. Nhắn Zalo OA hoặc gọi hotline Tubu để đổi địa chỉ nhé.';
   }

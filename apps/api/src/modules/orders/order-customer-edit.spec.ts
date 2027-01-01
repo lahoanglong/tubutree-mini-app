@@ -111,7 +111,7 @@ describe('orderEditRefusalMessage', () => {
     expect(msg).not.toMatch(/undefined|null/);
   });
   it('đơn Huế còn ghi tên cũ: câu cho khách ghi "Huế"', () => {
-    for (const old of ['Thừa Thiên Huế', 'Tỉnh Thừa Thiên - Huế', 'Thừa Thiên Huế'.normalize('NFD')]) {
+    for (const old of ['Thừa Thiên Huế', 'Tỉnh Thừa Thiên - Huế', 'Thừa Thiên Huế'.normalize('NFD'), 'Thừa Thiên – Huế', 'Thua Thien Hue']) {
       expect(orderEditRefusalMessage('PROVINCE_CHANGED', old)).toContain('trong Huế.');
     }
   });

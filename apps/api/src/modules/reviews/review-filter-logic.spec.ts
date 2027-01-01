@@ -144,6 +144,26 @@ describe('matchListing: "cam kết hợp" vẫn là hương cam', () => {
     expect(matchListing('Nước lau sàn Sả chanh Fuwa3e chính hãng', 'Nước lau sàn,1L', [sa])).toEqual({ ok: true, slug: 's' });
   });
 
+  it('"cam kết hợp" không kèm lời hứa thì là hương cam, dù viết kiểu nào', () => {
+    for (const tail of ['cùng với', 'với mùi hương', 'với chiết xuất', 'tinh chất', 'thêm', 'và', 'giữa']) {
+      const title = `Nước lau sàn Fuwa3e Cam kết hợp ${tail} Sả Chanh`;
+      expect({ title, ...matchListing(title, '1L', [sa]) }).toMatchObject({ ok: false });
+    }
+  });
+
+  it('hương thứ hai lạ, tin không ghi "hương": để người xem', () => {
+    for (const title of ['Sả Chanh, Quýt', 'Sả Chanh + Hoa Ly', 'Sả Chanh / Hoa Lài', 'Sả Chanh và Nhài', 'Sả Chanh, Trà Trắng'].map((s) => `Nước lau sàn Fuwa3e ${s}`))
+      expect({ title, ...matchListing(title, 'Nước lau sàn,1L', [sa]) }).toMatchObject({ ok: false });
+    expect(matchListing('Nước rửa tay Hoa Hồng, Táo Fuwa3e', '500ml', [{ slug: 'h', name: 'Nước rửa tay Hoa Hồng Fuwa3e 500ml' }])).toMatchObject({ ok: false });
+  });
+
+  it('chữ giới thiệu công dụng không đẩy tin rõ ràng sang người xem', () => {
+    for (const extra of ['thơm lâu', 'đuổi côn trùng', 'đuổi muỗi, kiến', 'sạch khuẩn', 'enzyme sinh học', 'Tubu Tree']) {
+      const title = `Nước lau sàn Fuwa3e hương Sả Chanh, ${extra}`;
+      expect({ title, ...matchListing(title, 'Nước lau sàn,1L', [sa]) }).toMatchObject({ ok: true });
+    }
+  });
+
   it('"cam kết chính hãng" vẫn bỏ qua', () => {
     expect(matchListing('Nước lau sàn Sả chanh Fuwa3e, cam kết chính hãng', '1L', [sa])).toEqual({ ok: true, slug: 's' });
   });
