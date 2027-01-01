@@ -83,3 +83,24 @@ jobs:
         run: node scripts/ci/web-budget.cjs apps/web/.next
       - name: Chia theo thư viện và khối
         run: node do-trang-mon/phan-tich.cjs
+  canh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f docker-compose.dev.yml up -d --wait --wait-timeout 90
+      - run: pnpm --filter @tubutree/api exec prisma generate && pnpm --filter @tubutree/api exec prisma migrate deploy
+      - run: pnpm build '--filter=!@tubutree/web' '--filter=!@tubutree/miniapp'
+      - run: bash do-trang-mon/canh.sh
