@@ -246,6 +246,7 @@ function useOptimisticCartOptions<TVars>(
   mutationFn: (vars: TVars) => Promise<CartSummary>,
   apply: (prev: CartSummary, vars: TVars) => CartSummary,
   onResponse?: (response: CartSummary, vars: TVars) => void,
+  onRejected?: (vars: TVars) => void,
 ): UseMutationOptions<CartSummary, unknown, TVars, { prev: CartSummary | undefined }> {
   const queryClient = useQueryClient();
   const { openSnackbar } = useSnackbar();
@@ -261,8 +262,9 @@ function useOptimisticCartOptions<TVars>(
     // Phản hồi không ghi vào cache (bấm +/− liên tiếp không bị phản hồi cũ kéo số lượng lùi; số đúng do lần đọc lại sau `onSettled` cập nhật), nhưng
     // `couponRemoved` chỉ nằm ở phản hồi này nên chuyển cho nơi nhớ lời báo.
     onSuccess: (data, vars) => onResponse?.(data, vars),
-    onError: (e: unknown, _vars, ctx) => {
+    onError: (e: unknown, vars, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(cartKey(), ctx.prev);
+      onRejected?.(vars);
       openSnackbar({ text: getErrorMessage(e), type: 'error' });
       // Máy chủ từ chối vì giỏ đã khác (400/404/409): giữ khoá/cờ bận của lệnh tới khi giỏ thật về (tối đa `settleWithin`), kẻo bấm lại trên số cũ vừa hoàn nhận đúng lỗi đó.
       // Còn lệnh sửa khác đang bay thì để lệnh xong cuối đọc lại (ở `onSettled`): đọc về lúc này chưa có lệnh kia. Mất mạng, quá hạn, 401, 5xx không nói gì về giỏ: nhả ngay.
@@ -281,8 +283,9 @@ function useOptimisticCart<TVars>(
   mutationFn: (vars: TVars) => Promise<CartSummary>,
   apply: (prev: CartSummary, vars: TVars) => CartSummary,
   onResponse?: (response: CartSummary, vars: TVars) => void,
+  onRejected?: (vars: TVars) => void,
 ) {
-  return useMutation(useOptimisticCartOptions(mutationFn, apply, onResponse));
+  return useMutation(useOptimisticCartOptions(mutationFn, apply, onResponse, onRejected));
 }
 
 /** Bộ nhớ theo phiên nơi màn Thanh toán giữ bản nháp; bị chặn thì null (dòng "Giao tới …" về địa chỉ mặc định). */
@@ -446,6 +449,9 @@ export default function CartPage() {
   // Lỗi của đúng phần đang chọn: không hiện số giảm của phần chọn mà trước đây cũng không nói vì sao, nên báo tại chỗ kèm Thử lại.
   const selectionPriceFailed = !!subsetSig && settledSubsetSig === subsetSig && selectionQ.isError;
 
+  // Số lần mỗi dòng bị từ chối. Ô số lượng không thể chỉ nhìn `line.quantity`: lời từ chối về cùng nhịp với lần ghi lạc quan thì TanStack gộp
+  // hai lần ghi cache, dòng không thấy số đổi và đứng ở số chưa ai nhận.
+  const [refusals, setRefusals] = useState<ReadonlyMap<string, number>>(() => new Map());
   const update = useOptimisticCart(
     ({ id, qty }: { id: string; qty: number }) =>
       inLineOrder(queryClient, id, () => updateCartItem(id, qty)),
@@ -465,6 +471,7 @@ export default function CartPage() {
       // Đã sửa giỏ sau khi đổi sang Refill: Hoàn tác không còn trả đúng trạng thái cũ nên đóng lại.
       refill.dismiss();
     },
+    ({ id }) => setRefusals((prev) => new Map(prev).set(id, (prev.get(id) ?? 0) + 1)),
   );
   // Khoá đồng bộ theo dòng: hai cú chạm sát nhau vào cùng nút Xoá không gọi xoá hai lần (lần hai nhận 404 và hoàn lại giỏ).
   // Thanh Hoàn tác mở ở `onSuccess` cấp mutation, không ở callback của `mutate`: callback đó chỉ chạy cho lần gọi cuối, xoá dòng B khi dòng A còn bay thì mất của A.
@@ -985,6 +992,7 @@ export default function CartPage() {
                     keepUnpicked(line.id, qty);
                     update.mutate({ id: line.id, qty });
                   }}
+                  refusals={refusals.get(line.id) ?? 0}
                   onRemove={() => !isPendingAddonLine(line) && requestRemove(line)}
                   onOpen={() => navigate(`/product/${line.slug}`)}
                   onFlashEnd={() => void queryClient.invalidateQueries({ queryKey: ['cart'] })}
@@ -1298,6 +1306,7 @@ function CartLineRow({
   selected,
   onToggleSelect,
   onQty,
+  refusals,
   onRemove,
   onOpen,
   onFlashEnd,
@@ -1310,6 +1319,8 @@ function CartLineRow({
   selected: boolean;
   onToggleSelect: () => void;
   onQty: (qty: number) => void;
+  /** Đổi mỗi lần máy chủ (hay mạng) từ chối số mới của dòng này. */
+  refusals: number;
   onRemove: () => void;
   onOpen: () => void;
   /** Hết giờ Giờ vàng khi khách đang xem: làm mới giỏ để API tính lại giá, không cần tải trang. */
@@ -1322,7 +1333,12 @@ function CartLineRow({
   // Bấm +/- nhanh 5 lần trước đây gọi 5 PATCH song song → debounce qty cuối cùng
   // (UI cập nhật tức thời qua local state, request chỉ bay sau ~380ms ổn định).
   const [localQty, setLocalQty] = useState(line.quantity);
-  const debouncedQty = useDebounced(localQty, 380);
+  // Không dùng `useDebounced`: khi đồng bộ về số máy chủ phải đặt lại cả số đang chờ gửi, kẻo bấm lại đúng số vừa bị từ chối không phát lệnh.
+  const [debouncedQty, setDebouncedQty] = useState(line.quantity);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQty(localQty), 380);
+    return () => clearTimeout(timer);
+  }, [localQty]);
   // Tồn thấp: theo số đang chọn trên màn (localQty) để dòng hiện cùng lúc nút + khoá, không đợi máy chủ. Tồn trên 20: theo số của máy chủ như web,
   // vì báo "vượt" theo số vừa bấm là cho khách đọc ra tồn thật ngay trên máy, không cần máy chủ trả lời.
   const stockNote = cartStockNote(isLowStock(line.stock) ? localQty : line.quantity, line.stock);
@@ -1331,8 +1347,10 @@ function CartLineRow({
   // refetch cart (do mutate line khác) trả về quantity CŨ và snap UI ngược lại khi
   // user đang tap. Sau khi debouncedQty đã đuổi kịp localQty thì server-truth là an toàn.
   useEffect(() => {
-    if (debouncedQty === localQty) setLocalQty(line.quantity);
-  }, [line.quantity]);
+    if (debouncedQty !== localQty) return;
+    setLocalQty(line.quantity);
+    setDebouncedQty(line.quantity);
+  }, [line.quantity, refusals]);
   useEffect(() => {
     if (debouncedQty !== line.quantity) onQty(debouncedQty);
     // onQty/line.quantity ổn định trong scope mutate; chỉ trigger khi debouncedQty đổi.

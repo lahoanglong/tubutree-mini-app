@@ -693,6 +693,93 @@ describe('CartPage — quà đổi điểm tặng kèm 0đ (W168)', () => {
   });
 });
 
+describe('CartPage — máy chủ từ chối số mới: ô số lượng về số máy chủ giữ', () => {
+  const OVER = 'Số lượng này vượt số hàng đang có.';
+  const refusal = () => new HttpError(OVER, 'ERR_BAD_REQUEST', { status: 400, data: { message: OVER } });
+  const line = { ...OK_LINE, quantity: 25, stock: 25, total: 1_250_000 };
+  const deferred = () => {
+    let reject!: (e: unknown) => void;
+    const promise = new Promise((_resolve, r) => {
+      reject = r;
+    });
+    return { promise, reject };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getCart.mockResolvedValue(summary({ items: [line], subtotal: line.total, itemCount: 25 }));
+  });
+
+  async function openLine() {
+    renderPage();
+    await screen.findByText(line.productName);
+    const plus = screen.getByRole('button', { name: 'Tăng số lượng' });
+    const shown = () => plus.parentElement!.textContent;
+    return { plus, shown };
+  }
+  const sent = () => waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalled(), { timeout: 2_000 });
+  const refused = () => waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalled());
+
+  // Lời từ chối về trong cùng nhịp với lần ghi lạc quan: TanStack gộp hai lần ghi cache, dòng không bao giờ thấy số 26 từ giỏ.
+  it('từ chối về trước khi màn kịp vẽ số mới', async () => {
+    mocks.updateCartItem.mockRejectedValue(refusal());
+    const { plus, shown } = await openLine();
+    fireEvent.click(plus);
+    await sent();
+    await refused();
+    await waitFor(() => expect(shown()).toBe('25'));
+  });
+
+  it('từ chối về sau khi màn đã vẽ số mới', async () => {
+    const first = deferred();
+    mocks.updateCartItem.mockReturnValue(first.promise);
+    const { plus, shown } = await openLine();
+    fireEvent.click(plus);
+    await sent();
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    await act(async () => first.reject(refusal()));
+    await waitFor(() => expect(shown()).toBe('25'));
+  });
+
+  it('mất mạng (không phải 4xx): ô cũng về số cũ', async () => {
+    mocks.updateCartItem.mockRejectedValue(new HttpError('Network Error', 'ERR_NETWORK'));
+    const { plus, shown } = await openLine();
+    fireEvent.click(plus);
+    await sent();
+    await refused();
+    await waitFor(() => expect(shown()).toBe('25'));
+  });
+
+  it('bị từ chối rồi bấm + lại ngay: lệnh mới vẫn được gửi', async () => {
+    const first = deferred();
+    mocks.updateCartItem.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => undefined));
+    const { plus, shown } = await openLine();
+    fireEvent.click(plus);
+    await sent();
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    await act(async () => first.reject(refusal()));
+    await waitFor(() => expect(shown()).toBe('25'), { interval: 5 });
+    fireEvent.click(plus);
+    await waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalledTimes(2), { timeout: 2_000 });
+    expect(mocks.updateCartItem).toHaveBeenLastCalledWith(line.id, 26);
+  });
+
+  it('bấm thêm khi đang chờ: lời từ chối của lệnh trước không đè số vừa bấm', async () => {
+    const first = deferred();
+    mocks.updateCartItem.mockReturnValueOnce(first.promise).mockReturnValue(new Promise(() => undefined));
+    // Tồn dư: ở tồn 25 thì số 26 lạc quan khoá luôn nút +, không bấm thêm được.
+    mocks.getCart.mockResolvedValue(summary({ items: [{ ...line, stock: 40 }], subtotal: line.total, itemCount: 25 }));
+    const { plus, shown } = await openLine();
+    fireEvent.click(plus);
+    await sent();
+    fireEvent.click(plus);
+    await act(async () => first.reject(refusal()));
+    await refused();
+    expect(shown()).toBe('27');
+    await waitFor(() => expect(mocks.updateCartItem).toHaveBeenLastCalledWith(line.id, 27), { timeout: 2_000 });
+  });
+});
+
 describe('CartPage: tham số xem trước mức giảm mã cho VoucherSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
