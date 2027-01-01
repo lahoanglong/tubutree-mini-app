@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -u
 fail=0
-list() { grep "^$1/" do-trang-mon/canh.txt | sed "s#^$1/##"; }
+CANH="$PWD/do-trang-mon/canh.txt"
+list() { grep "^$1/" "$CANH" | sed "s#^$1/##"; }
 for d in apps/web apps/miniapp packages/app-core packages/design-tokens; do
   echo "== $d"; (cd "$d" && pnpm exec vitest run $(list "$d")) || fail=1
 done
