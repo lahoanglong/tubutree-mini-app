@@ -67,7 +67,10 @@ export function reviewFilterChips(summary: ReviewCountSource | undefined, select
   if (marketplace > 0 || selected === 'marketplace') {
     chips.push({ key: 'marketplace', label: fillCopy('review.filterMarketplace'), count: marketplace });
   }
-  return chips;
+  // Chip trùng số với "Tất cả" lọc ra đúng danh sách đang xem nên thừa; còn mình "Tất cả" thì không cần hàng chip. Chip đang chọn luôn ở lại.
+  const total = chips[0]!.count;
+  const useful = chips.filter((c) => c.key === 'all' || c.key === selected || total === undefined || c.count !== total);
+  return useful.length > 1 ? useful : [];
 }
 
 type ReviewCountItem = { rating: number; videoUrl: string | null; source?: string };

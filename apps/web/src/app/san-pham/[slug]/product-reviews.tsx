@@ -519,7 +519,7 @@ export function ProductReviews({ slug }: { slug: string }) {
 
           {/* Hàng chip lọc như Mini App, có cả lúc thu gọn: đổi bộ lọc thì mở danh sách đầy đủ ở 5 dòng đầu của chip đó. */}
           {/* Hàng dưới cách hàng trên 12px (gap-y-3): chip nhìn cao ~33px, vùng chạm 44px giãn ~5,5px mỗi phía; khoảng 8px làm vùng chạm hai hàng chồng nhau. */}
-          <div ref={listTop} tabIndex={-1} aria-label={fillCopy('review.filterGroup')} role="group" className="mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none">
+          <div ref={listTop} tabIndex={-1} aria-label={fillCopy('review.filterGroup')} role="group" hidden={chips.length === 0} className={chips.length === 0 ? 'hidden' : 'mt-3 flex flex-wrap gap-x-2 gap-y-3 outline-none'}>
             {chips.map((f) => (
               <Chip
                 key={String(f.key)}

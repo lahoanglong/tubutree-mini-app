@@ -3036,6 +3036,7 @@ button.tubu-qty-tier-nudge:focus-visible {
   white-space: nowrap;
 }
 .tubu-review-head-name {
+  margin-inline-end: var(--space-inline-xs);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

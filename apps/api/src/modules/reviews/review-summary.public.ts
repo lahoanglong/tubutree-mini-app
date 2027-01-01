@@ -21,9 +21,11 @@ export async function publicReviewSummary(
   const row = await prisma.reviewSummary.findUnique({ where: { productId } });
   const points = (row?.points ?? []) as unknown as SummaryPoint[];
   if (!row || points.length === 0) return null;
+  const withText = { productId, isVisible: true, AND: [{ comment: { not: null } }, { comment: { not: '' } }] };
+  // Số "từ N đánh giá" chỉ đếm đánh giá đã đọc mà khách còn thấy ở đúng món này, nên không bao giờ lớn hơn số đang hiện.
   const [textCount, visible] = await Promise.all([
-    prisma.review.count({ where: { productId, isVisible: true, AND: [{ comment: { not: null } }, { comment: { not: '' } }] } }),
-    prisma.review.findMany({ where: { id: { in: row.readIds }, isVisible: true }, select: { id: true } }),
+    prisma.review.count({ where: withText }),
+    prisma.review.findMany({ where: { ...withText, id: { in: row.readIds } }, select: { id: true } }),
   ]);
   if (textCount < MIN_TEXT_REVIEWS) return null;
   const ids = new Set(visible.map((r) => r.id));
