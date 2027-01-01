@@ -82,8 +82,8 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, origin
           </Link>
         )}
       </div>
-      {originIngredient && <Text variant="body-sm" as="p" style={{ margin: '4px 0 0' }}>Nguyên liệu: {originIngredient}</Text>}
-      {originStory && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: '4px 0 0' }}>{originStory}</Text>}
+      {originIngredient && <Text variant="body-sm" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>Nguyên liệu: {originIngredient}</Text>}
+      {originStory && <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>{originStory}</Text>}
     </div>
   );
   const productCount = b.productCount ?? b.products.length;
