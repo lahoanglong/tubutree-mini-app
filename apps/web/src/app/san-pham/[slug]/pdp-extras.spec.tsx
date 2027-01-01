@@ -132,7 +132,7 @@ describe('PdpFreeship', () => {
 describe('PdpCoupons khi tạm ngưng đặt hàng', () => {
   const mountWith = async (paused: boolean) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(publicConfigQuery(mocks.http).queryKey, { orderingPaused: paused } as never);
+    client.setQueryData(publicConfigQuery(mocks.http as never).queryKey, { orderingPaused: paused } as never);
     mocks.http.get.mockResolvedValue([coupon('ALL')]);
     const r = render(
       <PdpSelectionProvider initialId="v2">
