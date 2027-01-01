@@ -6,9 +6,9 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  */
 export const SEARCH_COPY_BATCH = 'script:seo-12-mon-26-12';
 const LOCK_KEY = 'product-search-copy';
-const FIELDS = ['metaTitle', 'metaDesc', 'description'] as const;
-type Field = (typeof FIELDS)[number];
-type Copy = Record<Field, string>;
+const FIELDS = ['metaTitle', 'metaDesc', 'shortDesc', 'description'] as const;
+/** `shortDesc` chỉ có ở gói cần sửa ô đó; gói không mang ô này thì không đối chiếu và không ghi nó. */
+type Copy = Record<'metaTitle' | 'metaDesc' | 'description', string> & { shortDesc?: string };
 
 export interface SearchCopyItem {
   id: string;
@@ -30,7 +30,7 @@ export interface SearchCopyPlan {
 async function readPlan(tx: Prisma.TransactionClient, items: readonly SearchCopyItem[], undo: boolean): Promise<SearchCopyPlan> {
   const rows = await tx.product.findMany({
     where: { id: { in: items.map((i) => i.id) } },
-    select: { id: true, slug: true, isActive: true, storefrontId: true, metaTitle: true, metaDesc: true, description: true },
+    select: { id: true, slug: true, isActive: true, storefrontId: true, metaTitle: true, metaDesc: true, shortDesc: true, description: true },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
   const plan: SearchCopyPlan = { change: [], done: [], problems: [], skipped: [] };
@@ -42,7 +42,7 @@ async function readPlan(tx: Prisma.TransactionClient, items: readonly SearchCopy
       refused.push(`${item.slug}: không còn món này hoặc đã đổi đường dẫn`);
       continue;
     }
-    const differs = (c: Copy) => FIELDS.filter((f) => p[f] !== c[f]);
+    const differs = (c: Copy) => FIELDS.filter((f) => c[f] !== undefined && p[f] !== c[f]);
     if (differs(to).length === 0) plan.done.push(item.slug);
     else if ((!undo && !p.isActive) || p.storefrontId !== null) refused.push(`${item.slug}: món đang ẩn hoặc không phải hàng của Tubu`);
     else if (differs(from).length > 0) refused.push(`${item.slug}: ${differs(from).join(', ')} đã bị sửa ở nơi khác, giữ nguyên`);
@@ -52,7 +52,7 @@ async function readPlan(tx: Prisma.TransactionClient, items: readonly SearchCopy
 }
 
 /** Nạp thì tất cả hoặc không gì; hoàn tác thì bỏ qua món đã có người sửa. Mỗi món chỉ ghi khi còn đúng chữ đã đối chiếu. */
-export function runSearchCopy(db: PrismaClient, items: readonly SearchCopyItem[], { apply, undo }: { apply: boolean; undo: boolean }): Promise<SearchCopyPlan> {
+export function runSearchCopy(db: PrismaClient, items: readonly SearchCopyItem[], { apply, undo, batch = SEARCH_COPY_BATCH }: { apply: boolean; undo: boolean; batch?: string }): Promise<SearchCopyPlan> {
   return db.$transaction(
     async (tx) => {
       if (apply) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LOCK_KEY}))`;
@@ -66,7 +66,7 @@ export function runSearchCopy(db: PrismaClient, items: readonly SearchCopyItem[]
       }
       await tx.adminAuditLog.create({
         data: {
-          actorId: SEARCH_COPY_BATCH,
+          actorId: batch,
           action: undo ? 'PRODUCT_SEARCH_COPY_UNDO' : 'PRODUCT_SEARCH_COPY',
           targetType: 'PRODUCT',
           targetIds: plan.change.map((i) => i.id),

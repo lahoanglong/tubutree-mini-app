@@ -27,3 +27,26 @@ describe('seo-12-mon.json', () => {
     }
   });
 });
+
+describe('bo-chu-thit-ca/nuoc-ngam-3-8l.json', () => {
+  const fix = JSON.parse(readFileSync(join(__dirname, '../../../../../docs/2026-12-26-bo-chu-thit-ca/nuoc-ngam-3-8l.json'), 'utf8')) as SearchCopyItem[];
+  const item = fix[0]!;
+
+  it('chỉ một món, chữ cũ là đúng bản đã nạp 26/12', () => {
+    expect(fix).toHaveLength(1);
+    const loaded = items.find((i) => i.id === item.id)!;
+    expect(item.slug).toBe(loaded.slug);
+    expect(item.cu).toEqual({ ...loaded.moi, shortDesc: 'Ngâm rau, trái cây, thịt cá trước khi nấu cho yên tâm hơn.' });
+  });
+
+  it('cả bốn ô hết chữ "thịt cá", phần còn lại của câu giữ nguyên, vẫn qua luật chữ Google', () => {
+    for (const f of ['metaTitle', 'metaDesc', 'shortDesc', 'description'] as const) {
+      expect(item.cu[f]).toContain('thịt cá');
+      expect(item.moi[f]).not.toMatch(/thịt/i);
+      expect(item.moi[f]).toBe(item.cu[f]!.replaceAll(', thịt cá', ''));
+    }
+    expect(seoTextProblems('Tiêu đề', item.moi.metaTitle, SEO_TITLE_MAX)).toEqual([]);
+    expect(seoTextProblems('Mô tả', item.moi.metaDesc, SEO_DESC_MAX)).toEqual([]);
+    expect(keepExistingDescription(item.moi.description, 'x'.repeat(200), item.name, item.name)).toBe(true);
+  });
+});
