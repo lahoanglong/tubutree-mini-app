@@ -26,6 +26,7 @@ import { hasPriorOrder } from '../../common/first-order';
 import { couponProductIds } from '../coupons/coupons.service';
 import { isRealUser, isSignedInUser, pointsBlockedFor, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { voucherCode } from '../vouchers/voucher-code';
+import { ORDERING_PAUSED_MESSAGE, orderingPaused } from '../checkout/ordering-pause';
 import { projectCheckIn, streakCycleDay } from '../game/checkin-streak';
 import { CHECKIN_DAY7_GIFT, grantCheckInDay7Spins } from '../event-wheel/checkin-day7';
 import { EVENT_WHEEL_ENABLED_KEY } from '../event-wheel/event-wheel.rules';
@@ -1244,8 +1245,10 @@ export class LoyaltyService {
     const claimDays = Number(await this.config.get<number>('waste.gift_claim_days', 60));
     const claimPoint = physical ? await this.claimPointOf(this.prisma) : null;
 
+    const paused = gift.kind === 'VOUCHER' && (await orderingPaused(this.config));
+
     try {
-      return await this.runRedeem(userId, gift, idempotencyKey, windowDays, claimDays, claimPoint);
+      return await this.runRedeem(userId, gift, idempotencyKey, windowDays, claimDays, claimPoint, paused);
     } catch (e) {
       if (!isUniqueViolation(e)) throw e;
       const target = String((e as { meta?: { target?: unknown } }).meta?.target ?? '');
@@ -1255,7 +1258,7 @@ export class LoyaltyService {
         return this.replayOrConflict(this.prisma, row, gift.id);
       }
       if (target.includes('code')) {
-        return this.runRedeem(userId, gift, idempotencyKey, windowDays, claimDays, claimPoint);
+        return this.runRedeem(userId, gift, idempotencyKey, windowDays, claimDays, claimPoint, paused);
       }
       throw e;
     }
@@ -1268,6 +1271,7 @@ export class LoyaltyService {
     windowDays: number,
     claimDays: number,
     claimPoint: RewardCatalogDTO['claimPoint'],
+    paused: boolean,
   ): Promise<RedeemRewardResultDTO> {
     const isVoucher = gift.kind === 'VOUCHER';
     const physical = gift.kind === 'SEED_PACK' || gift.kind === 'GIFT';
@@ -1275,6 +1279,11 @@ export class LoyaltyService {
       const lockedUsers = await tx.$queryRaw<{ id: string; phoneVerifiedAt?: Date | null }[]>`SELECT "id", "phoneVerifiedAt" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
       const prior = await tx.wasteGiftRedemption.findUnique({ where: { userId_idempotencyKey: { userId, idempotencyKey } } });
       if (prior) return this.replayOrConflict(tx, prior, gift.id);
+
+      // Sau phần phát lại (mã đã đổi vẫn lấy lại được) và trước mọi lần ghi.
+      if (paused) {
+        throw new ConflictException({ statusCode: 409, error: 'Conflict', code: 'ORDERING_PAUSED', message: ORDERING_PAUSED_MESSAGE });
+      }
 
       if (physical && lockedUsers[0]?.phoneVerifiedAt == null) {
         throw new ForbiddenException({

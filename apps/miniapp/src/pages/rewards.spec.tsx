@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   openSnackbar: vi.fn(),
   keySeq: 0,
+  paused: false,
   params: {} as Record<string, string>,
   location: { pathname: '/rewards', search: '', state: null as unknown },
   auth: { status: 'authenticated' as 'idle' | 'loading' | 'authenticated' | 'error' },
@@ -67,6 +68,8 @@ vi.mock('../services/waste-api', async (orig) => ({
 }));
 
 import { openingHoursText, RewardsView } from './rewards';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
+import { ORDERING_PAUSED_NOTICE } from '@tubutree/app-core/commerce/ordering-pause';
 import { makeGiftRedemption, makeRewardCatalog, makeRewardItem } from '../services/waste-test-fixtures';
 import { describeNested, findNestedInteractive } from '../components/ui/nested-interactive';
 import { HttpError } from '../services/http';
@@ -77,7 +80,9 @@ function renderPage() {
   const invalidate = vi.spyOn(qc, 'invalidateQueries');
   const utils = render(
     <QueryClientProvider client={qc}>
-      <RewardsView />
+      <OrderingPausedContext.Provider value={mocks.paused}>
+        <RewardsView />
+      </OrderingPausedContext.Provider>
     </QueryClientProvider>,
   );
   return { ...utils, qc, invalidate };
@@ -86,6 +91,7 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.keySeq = 0;
+  mocks.paused = false;
   mocks.getLoyaltyRewards.mockResolvedValue(makeRewardCatalog());
   mocks.getCart.mockResolvedValue({ itemCount: 0 });
   mocks.applyCoupon.mockResolvedValue({ couponCode: 'FREESHIP-ABC', discount: 0, freeship: true });
@@ -97,6 +103,27 @@ const openDetail = async (name: string) => {
   fireEvent.click(within(card(name)).getByRole('button', { name: new RegExp(name) }));
   return screen.findByTestId('reward-detail');
 };
+
+describe('/rewards khi tạm ngưng đặt hàng', () => {
+  const voucherCard = () => waitFor(() => card('Miễn phí vận chuyển'));
+
+  it('khoá bật: quà mã giảm giá không còn nút Đổi (cả trong sheet chi tiết), có câu tạm ngưng', async () => {
+    mocks.paused = true;
+    renderPage();
+    const voucher = await voucherCard();
+    expect(within(voucher).queryByRole('button', { name: 'Đổi' })).toBeNull();
+    expect(screen.getByText(ORDERING_PAUSED_NOTICE)).toBeInTheDocument();
+    await openDetail('Miễn phí vận chuyển');
+    expect(screen.queryByRole('button', { name: /^Đổi ·/ })).toBeNull();
+  });
+
+  it('khoá tắt: quà mã giảm giá có nút Đổi, không có câu tạm ngưng', async () => {
+    renderPage();
+    const voucher = await voucherCard();
+    expect(within(voucher).getByRole('button', { name: 'Đổi' })).toBeEnabled();
+    expect(screen.queryByText(ORDERING_PAUSED_NOTICE)).toBeNull();
+  });
+});
 
 describe('/rewards Kho quà (§4.8)', () => {
   it('số dư tổng hai lô, ghi chú luật, liên kết "Quà của tôi"', async () => {
