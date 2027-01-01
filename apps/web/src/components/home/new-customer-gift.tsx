@@ -138,7 +138,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
     : null;
 
   const giftRow = (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)', height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)', minHeight: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: 'var(--space-inline-xs) var(--space-inline-md) var(--space-inline-xs) var(--space-inline-lg)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* Điện thoại: nút gập (Mini App). Từ khổ chi tiết luôn mở sẵn, nút ẩn hẳn (không còn trong cây trợ năng) và tiêu đề là chữ tĩnh. */}
             {side !== 'above' && (
@@ -153,29 +153,31 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
                 >
                   <Icon icon={Gift} tone="brand" />
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="label" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {homeText.newGift.title}
-                    </Text>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-xs)' }}>
+                      <Text variant="label" as="div">
+                        {homeText.newGift.title}
+                      </Text>
+                      <Icon icon={expanded ? ChevronUp : ChevronDown} size="sm" tone="muted" />
+                    </span>
+                    {/* Không khoá chiều cao dòng bằng px, không `overflow: hidden`: chân chữ và cỡ chữ lớn phải còn nguyên, dải cao thêm khi cần. */}
+                    {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). */}
+                    <span data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
+                      <Text variant="caption" tone="secondary" as="div" style={{ lineHeight: 1.5 }}>
+                        {headline}
+                      </Text>
+                    </span>
                   </span>
-                  <Icon icon={expanded ? ChevronUp : ChevronDown} size="sm" tone="muted" />
                 </button>
               </div>
             )}
             {side !== 'below' && (
               <div className={`hidden min-h-11 min-w-0 items-center gap-2 ${openFromMd ? 'md:flex' : 'lg:flex'}`}>
                 <Icon icon={Gift} tone="brand" />
-                <Text variant="label" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Text variant="label" as="div">
                   {homeText.newGift.title}
                 </Text>
               </div>
             )}
-            {/* Dòng lợi ích tối đa 2 dòng 14px, kéo lên 12px vào khoảng trống dưới tiêu đề của nút gập: 44 − 12 + 28 = 60 nằm gọn trong 64. */}
-            {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
-            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'} style={{ position: 'relative', marginTop: 'calc(-1 * var(--space-inline-md))', pointerEvents: 'none' }}>
-              <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, lineHeight: '14px' }}>
-                {headline}
-              </Text>
-            </div>
           </div>
           {promised && promised.amount > 0 ? (
             <Link href="/dang-nhap" aria-label={homeCopy.guestGift.cta} className="zaui-btn zaui-btn-primary tubu-btn" style={CTA_STYLE}>

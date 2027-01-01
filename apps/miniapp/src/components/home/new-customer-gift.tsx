@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSmartNavigate } from '../../lib/smart-nav';
 import { CalendarClock, ChevronDown, ChevronUp, Gift, Leaf, Ticket, Truck, type LucideIcon } from 'lucide-react';
@@ -21,7 +21,6 @@ import { Skeleton } from '../ui/skeleton';
 import { Text } from '../ui/text';
 
 const SECTION_PAD = '0 16px';
-const ONE_LINE: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 interface Benefit {
   icon: LucideIcon;
@@ -161,7 +160,7 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
             <Icon icon={Gift} tone="brand" style={{ flex: '0 0 auto' }} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-inline-xs)', minWidth: 0 }}>
-                <Text variant="label" as="div" style={{ ...ONE_LINE, minWidth: 0 }}>
+                <Text variant="label" as="div" style={{ minWidth: 0 }}>
                   {vi.home.newGift.title}
                 </Text>
                 <Icon icon={expanded ? ChevronUp : ChevronDown} size="sm" tone="muted" style={{ flex: '0 0 auto' }} />

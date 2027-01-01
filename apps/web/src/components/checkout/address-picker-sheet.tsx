@@ -4,12 +4,13 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { readRecentAddressIds, sortAddressesForPicker } from '@tubutree/app-core/commerce/checkout-display';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 import { Badge } from '@/components/mini/badge';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { browserStorage } from '@/lib/recently-viewed';
 import type { AddressDTO } from '@/lib/shop-client';
 
-const fullLine = (a: AddressDTO) => [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
+const fullLine = (a: AddressDTO) => [a.street, a.ward, a.district, displayProvinceName(a.province)].filter(Boolean).join(', ');
 
 export interface AddressSheetProps {
   picking: boolean;

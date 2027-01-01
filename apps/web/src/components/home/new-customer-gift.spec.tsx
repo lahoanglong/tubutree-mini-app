@@ -81,17 +81,20 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(text).not.toMatch(/30\.000|199\.000|10\.000đ|12%/);
   });
 
-  it('thu gọn đúng HOME_GIFT_HEIGHT: icon, tiêu đề, câu lợi ích tối đa HAI dòng và nút hành động cùng một hàng cao cố định 64px (dải không cao thêm)', async () => {
+  it('thu gọn tối thiểu HOME_GIFT_HEIGHT: icon, tiêu đề, câu lợi ích và nút hành động cùng một hàng; không có gì cắt chữ', async () => {
     const r = region(await mount())!;
-    const headline = Array.from(r.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ' && d.style.lineHeight === '14px')!;
-    const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Mua ngay') || a.textContent?.includes('Nhận'))!;
-    // Một dòng cắt "…" làm mất số tiền ở khổ 390, nên không được quay lại nowrap.
-    expect(headline.style.whiteSpace).not.toBe('nowrap');
-    expect(headline.getAttribute('style')).toContain('-webkit-line-clamp: 2');
+    const headline = r.querySelector<HTMLElement>('[data-testid="new-customer-gift-headline"]')!;
+    const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Chọn món') || a.textContent?.includes('Nhận'))!;
     const row = cta.parentElement!;
     expect(row.contains(headline)).toBe(true);
-    expect(row.style.height).toBe(`${HOME_GIFT_HEIGHT}px`);
-    expect(HOME_GIFT_HEIGHT).toBe(64);
+    // Khoá chiều cao hay cắt tràn từng làm mất chân chữ "g", "đ"; cỡ chữ lớn thì dải phải cao thêm được.
+    expect(row.style.height).toBe('');
+    expect(row.style.minHeight).toBe(`${HOME_GIFT_HEIGHT}px`);
+    for (const el of [row, ...Array.from(row.querySelectorAll<HTMLElement>('*'))]) {
+      expect(el.style.overflow, el.textContent ?? '').toBe('');
+      expect(el.style.textOverflow).toBe('');
+      expect(el.style.lineHeight).not.toMatch(/px$/);
+    }
   });
 
   it('có `fallback`: khách đã đăng nhập không còn ưu đãi khách mới thì vẽ nó (thẻ thành viên) thay vì trả về trống', async () => {
@@ -375,7 +378,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     config = noPromise;
     const c = await mount();
     expect(region(c)!.textContent).not.toContain('Mã ');
-    expect(Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Mua ngay')!.getAttribute('href')).toBe('/san-pham');
+    expect(Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Chọn món')!.getAttribute('href')).toBe('/san-pham');
   });
 
   it('đang khôi phục phiên: chỉ khung chờ (không hiện bản khách vãng lai rồi biến mất); mất mạng lúc khôi phục: thu lại; đều không gọi API khách', async () => {
@@ -416,9 +419,9 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(region(mounted.container)?.textContent).toContain('350.000');
   });
 
-  it('nút "Mua ngay" mở trang mua sắm /san-pham', async () => {
+  it('nút "Chọn món" mở trang mua sắm /san-pham', async () => {
     const c = await mount();
-    const link = Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Mua ngay')!;
+    const link = Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Chọn món')!;
     expect(link.getAttribute('href')).toBe('/san-pham');
   });
 });

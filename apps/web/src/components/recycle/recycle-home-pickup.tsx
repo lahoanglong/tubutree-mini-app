@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 import { Plus } from 'lucide-react';
 import type { WasteFeeCashMethod, WasteHomePickupDTO } from '@tubutree/shared-types';
 import { WASTE_QUERY_KEYS, WASTE_WRITE_INVALIDATE_KEYS, getWasteFeeQr } from '@tubutree/app-core/api/waste';
@@ -22,7 +23,7 @@ import { createAddress, updateAddress, type AddressDTO } from '@/lib/shop-client
 import { useRemaining } from '@/lib/use-remaining';
 
 const copy = homePickupCopy;
-const addressLine = (a: AddressDTO) => [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
+const addressLine = (a: AddressDTO) => [a.street, a.ward, a.district, displayProvinceName(a.province)].filter(Boolean).join(', ');
 
 export interface HomePickupComposerProps {
   addresses: readonly AddressDTO[];

@@ -1,5 +1,6 @@
 'use client';
 
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -35,7 +36,7 @@ const NOTICE_MS = 4000;
 type AddressOp = { op: 'default' | 'delete'; id: string };
 const ADDRESS_OP_KEY = ['address-op'] as const;
 
-const line = (a: AddressDTO) => [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
+const line = (a: AddressDTO) => [a.street, a.ward, a.district, displayProvinceName(a.province)].filter(Boolean).join(', ');
 
 export default function AddressBookPage() {
   const phase = useAuthPhase();

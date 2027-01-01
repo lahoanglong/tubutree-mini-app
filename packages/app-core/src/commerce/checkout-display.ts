@@ -1,3 +1,4 @@
+import { displayProvinceName } from '../province-display';
 import { fillCopy } from '../shop-copy';
 
 /** Số dòng hàng hiện sẵn ở khung tóm tắt web trước khi gập; hơn mức này thì có nút "Xem thêm n sản phẩm". */
@@ -68,7 +69,7 @@ export interface CompactAddressInput {
 
 /** Khối địa chỉ gọn ở màn thanh toán: "Tên · 090****567" và địa chỉ đầy đủ (khách phải đọc đủ trước khi đặt). */
 export function compactAddressView(a: CompactAddressInput): { title: string; line: string } {
-  const line = [a.street, a.ward, a.district, a.province].map((p) => (p ?? '').trim()).filter(Boolean).join(', ');
+  const line = [a.street, a.ward, a.district, displayProvinceName(a.province ?? '')].map((p) => (p ?? '').trim()).filter(Boolean).join(', ');
   return { title: `${a.recipient.trim()} · ${maskPhone(a.phone)}`, line };
 }
 

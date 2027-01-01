@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { compactAddressView, readRecentAddressIds, sortAddressesForPicker } from '@tubutree/app-core/commerce/checkout-display';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 import { AddressFormLazy } from '@/components/checkout/checkout-panels-lazy';
 import { addressToForm, isLegacyGeo } from '@/lib/address-form';
 import { trackWebEvent } from '@/lib/analytics';
@@ -17,7 +18,7 @@ const AddressSheet = dynamic(() => import('./address-picker-sheet').then((m) => 
 const LEGACY_TEXT = 'Địa chỉ theo địa giới cũ nên chưa giao được. Bạn chọn lại tỉnh/thành và phường/xã nhé.';
 const MISMATCH_TEXT = 'Tỉnh/thành hoặc phường/xã chưa đúng nên chưa giao được. Bạn chọn lại nhé.';
 
-const fullLine = (a: AddressDTO) => [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
+const fullLine = (a: AddressDTO) => [a.street, a.ward, a.district, displayProvinceName(a.province)].filter(Boolean).join(', ');
 
 /**
  * Địa chỉ giao ở trang thanh toán (như AddressSection của Mini App): một dòng (tên, SĐT che bớt, địa chỉ cắt một dòng, "Đổi").

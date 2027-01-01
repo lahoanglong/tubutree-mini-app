@@ -49,7 +49,7 @@ export const homeText = {
     expand: 'Xem quyền lợi',
     collapse: 'Thu gọn',
     voucherExpires: (date: string) => `Dùng đến ${date}`,
-    cta: 'Mua ngay',
+    cta: 'Chọn món',
     benefitsTitle: 'Mua trực tiếp tại Tubu Tree',
     freeShipFirst: 'Miễn phí giao hàng cho đơn đầu tiên',
     freeShipFirstFrom: (min: string) => `Miễn phí giao hàng cho đơn đầu tiên từ ${min}`,

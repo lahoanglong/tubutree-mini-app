@@ -2,6 +2,8 @@
  * Gộp danh mục tỉnh 63 dòng (tên cũ) của Pancake thành một dòng mỗi mã tỉnh mới, chỉ để hiển thị và tìm: tên và mã của dòng giữ lại nguyên như
  * API trả, nên địa chỉ lưu và đơn gửi đi không đổi cách ghi.
  */
+import { displayProvinceName } from './province-display';
+
 export interface ProvinceRow {
   code: string;
   name: string;
@@ -50,8 +52,7 @@ const MERGED_INTO: Readonly<Record<string, readonly string[]>> = {
 
 const CURRENT_BY_OLD: ReadonlyMap<string, string> = new Map(Object.entries(MERGED_INTO).flatMap(([now, old]) => old.map((o) => [fold(o), now] as const)));
 
-/** Chữ cho khách đọc; Pancake vẫn ghi Huế theo tên cũ nên dữ liệu lưu và gửi đi giữ nguyên tên đó. */
-export const displayProvinceName = (name: string): string => (fold(name.replace(/^\s*tỉnh\s+/i, '')) === 'thua thien hue' ? 'Huế' : name);
+export { displayProvinceName };
 
 /** Tên tỉnh để HIỂN THỊ địa chỉ đã lưu; không đổi dữ liệu lưu hay gửi đi. Tên không thuộc danh sách cũ thì giữ nguyên. */
 export const currentProvinceName = (name: string): string => CURRENT_BY_OLD.get(fold(name.replace(/^\s*tỉnh\s+/i, ''))) ?? displayProvinceName(name);

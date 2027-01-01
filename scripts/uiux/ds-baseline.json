@@ -471,7 +471,7 @@
   "apps/web/src/components/home/home-combos.tsx": 2,
   "apps/web/src/components/home/home-header.tsx": 2,
   "apps/web/src/components/home/member-card.tsx": 15,
-  "apps/web/src/components/home/new-customer-gift.tsx": 12,
+  "apps/web/src/components/home/new-customer-gift.tsx": 11,
   "apps/web/src/components/home/shortcuts-sheet.tsx": 2,
   "apps/web/src/components/home/todo-strip.tsx": 1,
   "apps/web/src/components/layouts/listing-layout.tsx": 1,

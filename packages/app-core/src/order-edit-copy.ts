@@ -1,4 +1,5 @@
 import type { EditOrderDeliveryBody, OrderEditAddressInput, OrderEditRefusalReason, ShippingAddressSnapshot } from '@tubutree/shared-types';
+import { displayProvinceName } from './province-display';
 
 /**
  * Chữ và luật phía khách của tấm "Sửa địa chỉ và ghi chú" ở chi tiết đơn (web và Mini App phải giống nhau). Máy chủ là nguồn sự thật: câu từ chối
@@ -21,7 +22,7 @@ export const ORDER_EDIT_COPY = {
 } as const;
 
 export const orderEditLinkAria = (code: string) => `Sửa địa chỉ và ghi chú đơn ${code}`;
-export const orderEditProvinceLine = (province: string) => `Tỉnh/thành: ${province} (không đổi được)`;
+export const orderEditProvinceLine = (province: string) => `Tỉnh/thành: ${displayProvinceName(province)} (không đổi được)`;
 export const orderEditSaved = (code: string) => `Đã cập nhật đơn ${code}`;
 export const orderEditsLeftText = (n: number) => (n > 0 ? `Còn ${n} lần sửa cho đơn này.` : 'Đơn đã hết lượt tự sửa.');
 /** Đơn tách theo kho (cùng lần đặt nhiều đơn): lần sửa chỉ áp cho đơn đang xem. */
@@ -47,7 +48,7 @@ export function orderEditRefusalText(reason: OrderEditRefusalReason, province?: 
     case 'EDIT_LIMIT':
       return 'Đơn đã sửa đủ 3 lần. Nhắn Zalo OA hoặc gọi hotline Tubu nếu cần đổi thêm nhé.';
     case 'PROVINCE_CHANGED':
-      return `Chỉ đổi được địa chỉ trong ${province?.trim() || 'tỉnh/thành của đơn'}. Muốn giao tỉnh khác, bạn huỷ đơn rồi đặt lại nhé.`;
+      return `Chỉ đổi được địa chỉ trong ${displayProvinceName(province?.trim() ?? '') || 'tỉnh/thành của đơn'}. Muốn giao tỉnh khác, bạn huỷ đơn rồi đặt lại nhé.`;
     case 'PROVINCE_LOCKED':
       return 'Địa chỉ chưa theo địa giới mới nên chỉ sửa được ghi chú. Nhắn Zalo OA hoặc gọi hotline Tubu để đổi địa chỉ nhé.';
   }

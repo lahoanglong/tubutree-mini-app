@@ -92,7 +92,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     renderGift();
     const region = await section();
     const headline = Array.from(region.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ')!;
-    const cta = Array.from(region.querySelectorAll('button')).find((b) => b.textContent?.includes('Mua ngay'))!;
+    const cta = Array.from(region.querySelectorAll('button')).find((b) => b.textContent?.includes('Chọn món'))!;
     expect(HOME_GIFT_HEIGHT).toBe(64);
     expect(headline.style.whiteSpace).toBe('');
     expect(headline.style.textOverflow).toBe('');
@@ -324,10 +324,10 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(await screen.findByRole('region', { name: 'Thẻ thành viên' })).toBeInTheDocument();
   });
 
-  it('nút "Mua ngay" mở trang mua sắm', async () => {
+  it('nút "Chọn món" mở trang mua sắm', async () => {
     renderGift();
     await section();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Mua ngay' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Chọn món' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/browse', { replace: true });
   });
 });

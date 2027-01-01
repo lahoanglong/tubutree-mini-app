@@ -1,4 +1,5 @@
 import { formatVnNumber } from '@tubutree/app-core/number-format';
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 
 /**
  * Số có dấu phân cách nghìn kiểu Việt: 1250000 → "1.250.000". Mọi số tiền/điểm/giọt nước hiển thị
@@ -68,7 +69,7 @@ export function addressLine(a?: {
   province?: string | null;
 } | null): string {
   if (!a) return '';
-  return [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
+  return [a.street, a.ward, a.district, displayProvinceName(a.province ?? '')].filter(Boolean).join(', ');
 }
 
 /**

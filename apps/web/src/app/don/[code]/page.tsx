@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Check, Copy } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 import type { GuestRefundStatus } from '@tubutree/shared-types';
 import { BANK_DEADLINE_EXPIRED, BANK_DEADLINE_LEAD, BANK_DEADLINE_TAIL, COD_SWITCH_DONE } from '@tubutree/app-core/bank-payment-copy';
 import { orderDeliveryEtaLabel } from '@tubutree/app-core/shipping-eta';
@@ -253,7 +254,7 @@ export default function GuestOrderPage() {
 
         <section className={`p-4 ${ui.card} ${mini.band}`} aria-label="Giao hàng">
           <Row label={guestCopy('receiver')} value={<span data-testid="guest-order-phone">{o.phoneMasked}</span>} />
-          <Row label={guestCopy('area')} value={[o.area.ward, o.area.province].filter(Boolean).join(', ')} />
+          <Row label={guestCopy('area')} value={[o.area.ward, displayProvinceName(o.area.province ?? '')].filter(Boolean).join(', ')} />
           {etaLabel && <Row label={guestCopy('eta')} value={<span data-testid="guest-order-eta">{etaLabel}</span>} />}
           {o.shippingPartner && <Row label={guestCopy('carrier')} value={o.shippingPartner} />}
           {o.shippingCode && <Row label={guestCopy('waybill')} value={<span data-testid="guest-order-waybill" className="tabular-nums">{o.shippingCode}</span>} />}

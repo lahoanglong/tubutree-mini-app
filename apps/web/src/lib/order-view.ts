@@ -1,4 +1,5 @@
 import { deliveredBaseAt } from '@tubutree/app-core/commerce/order-tracking';
+import { displayProvinceName } from '@tubutree/app-core/province-display';
 import { isGomdonPickedUp } from './recycling';
 import { formatCount } from './checkout-points';
 
@@ -225,7 +226,7 @@ export function addressLine(
   a: { street?: string | null; ward?: string | null; district?: string | null; province?: string | null } | null | undefined,
 ): string {
   if (!a) return '';
-  return [a.street, a.ward, a.district, a.province].filter(Boolean).join(', ');
+  return [a.street, a.ward, a.district, displayProvinceName(a.province ?? '')].filter(Boolean).join(', ');
 }
 
 /** Link tra cứu vận đơn do đối tác vận chuyển trả về: chỉ mở http(s), không bao giờ `javascript:`/`data:`. */
