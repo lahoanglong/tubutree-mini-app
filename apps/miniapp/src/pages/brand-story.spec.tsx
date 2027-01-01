@@ -15,6 +15,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   useLocation: () => ({ pathname: '/brand-story', search: mocks.search, hash: '', state: null, key: 'k' }),
 }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
+vi.mock('../hooks/use-public-config', () => ({ usePublicConfig: () => ({ wastePickupMinPoints: 5_000 }) }));
 
 import { BRAND_ORIGINS, brandBrowseTarget } from '../utils/brand-origins';
 import BrandStoryPage from './brand-story';

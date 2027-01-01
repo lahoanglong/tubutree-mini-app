@@ -26,6 +26,8 @@ const ONE_LINE: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', 
 interface Benefit {
   icon: LucideIcon;
   text: string;
+  /** Bản ngắn cho dòng tóm tắt: câu đủ xuống hai dòng cạnh nút hành động. */
+  short?: string;
 }
 
 /**
@@ -41,7 +43,8 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
       text: first.minSubtotal > 0 ? vi.home.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : vi.home.newGift.freeShipFirst,
     });
   } else {
-    out.push({ icon: Truck, text: vi.home.newGift.freeShipFrom(formatVnd(cfg.freeshipThreshold)) });
+    const from = formatVnd(cfg.freeshipThreshold);
+    out.push({ icon: Truck, text: vi.home.newGift.freeShipFrom(from), short: vi.home.newGift.freeShipFromShort(from) });
   }
   const earnPct = cfg.loyalty ? earnPctOf(cfg.loyalty) : null;
   if (cfg.loyalty && earnPct != null) {
@@ -119,7 +122,7 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
     ? [vi.home.newGift.voucherShort(voucherAmountText(voucher)), voucher.minOrder ? vi.home.newGift.voucherMinOrder(formatVnd(voucher.minOrder)).toLowerCase() : null].filter(Boolean).join(' · ')
     : promised && promised.amount > 0
       ? [vi.home.newGift.voucherShort(formatVnd(promised.amount)), promised.minOrder ? vi.home.newGift.voucherMinOrder(formatVnd(promised.minOrder)).toLowerCase() : null].filter(Boolean).join(' · ')
-      : benefits[0]!.text;
+      : (benefits[0]!.short ?? benefits[0]!.text);
 
   const linkZalo = async () => {
     setLinking('busy');

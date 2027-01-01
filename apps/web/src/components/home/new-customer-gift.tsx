@@ -36,6 +36,8 @@ const GuestCartReminder = lazy(() =>
 interface Benefit {
   icon: LucideIcon;
   text: string;
+  /** Bản ngắn cho dòng tóm tắt ở điện thoại: câu đủ xuống hai dòng cạnh nút hành động. */
+  short?: string;
 }
 
 /**
@@ -54,7 +56,8 @@ export function directBenefits(cfg: PublicConfig): Benefit[] {
       text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
     });
   } else {
-    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(formatVnd(cfg.freeshipThreshold)) });
+    const from = formatVnd(cfg.freeshipThreshold);
+    out.push({ icon: Truck, text: homeText.newGift.freeShipFrom(from), short: homeText.newGift.freeShipFromShort(from) });
   }
   const earnPct = cfg.loyalty ? earnPctOf(cfg.loyalty) : null;
   if (cfg.loyalty && earnPct != null) {
@@ -127,7 +130,7 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
     ? [homeText.newGift.voucherShort(voucherAmountText(voucher)), minOrderShort(voucher.minOrder)].filter(Boolean).join(' · ')
     : promised && promised.amount > 0
       ? WEB_MEMBER_INVITE_SHORT
-      : benefits[0]!.text;
+      : (benefits[0]!.short ?? benefits[0]!.text);
   const voucherDetail = voucher
     ? [voucher.minOrder ? homeText.newGift.voucherMinOrder(formatVnd(voucher.minOrder)) : null, homeText.newGift.voucherExpires(formatDate(voucher.endAt))]
         .filter(Boolean)

@@ -3,7 +3,11 @@ import './zone-switcher.css';
 import { FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { zoneCrossSellOf, type ZoneKey, type ZoneTab } from '@tubutree/app-core/zone-switcher';
 
-const hrefOf = (t: ZoneTab): string => (t.key === 'main' ? '/' : t.key === 'flower' ? FLOWER_ZONE_PATH : `/s/${encodeURIComponent(t.slug ?? '')}`);
+function hrefOf(t: ZoneTab): string {
+  if (t.key === 'main') return '/';
+  if (t.key === 'flower') return FLOWER_ZONE_PATH;
+  return t.ownPage ? '/thuc-pham' : `/s/${encodeURIComponent(t.slug ?? '')}`;
+}
 
 /**
  * Thanh chuyển khu: Homecare / Thực phẩm / Hoa. Máy chủ render, không JS. `tone` chỉ đổi màu cho khớp nhận diện của khu đang xem:

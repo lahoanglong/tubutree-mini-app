@@ -140,6 +140,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
   const zoneCutoff = await zoneCutoffOf(config);
   const zoneDaysOff = await zoneDaysOffOf(config);
   const foodZone = await foodZoneOf(config, zoneCards);
+  // Cùng khoá checkout dùng để xét miễn phí giao khi đổi vỏ kèm đơn, để câu giới thiệu không nói lệch. Đọc lỗi thì không nêu số.
+  const pickupMin = await config.get<unknown>('waste.pickup_min_points', 3_000).catch(() => null);
   const [
     freeshipThreshold,
     subscribeDiscountPct,
@@ -468,6 +470,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     giftWrapEnabled: giftWrap === true,
     // Thẻ đổi rác kèm đơn điền sẵn bao bì của đơn đã giao (`pickup-options.suggestion`, `GET /waste/return-packaging`); tắt hay API cũ thì thẻ như trước.
     returnPackagingNudgeEnabled: returnPackagingNudge === true,
+    ...(Number.isInteger(pickupMin) && (pickupMin as number) > 0 ? { wastePickupMinPoints: pickupMin as number } : {}),
     // Đặt hàng không cần đăng nhập trên web (checkout/guest). Chỉ boolean true mới bật; API cũ không trả thì trang thanh toán bắt đăng nhập như cũ.
     webGuestCheckoutEnabled: webGuestCheckout === true,
     // Trang chi tiết (Mini App và web): giá theo đơn vị ("≈ 12.300đ / 100ml", "Lợi hơn 18% mỗi 100ml"). Chỉ boolean true mới bật; API cũ không trả thì như cũ.

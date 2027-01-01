@@ -5,7 +5,8 @@ import { Suspense, useCallback, useEffect, useState, type CSSProperties } from '
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, ChevronDown, Leaf, MapPin, Recycle, Sparkles } from 'lucide-react';
-import { fetchBrands, fetchProducts, type BrandCount, type ProductCard } from '@tubutree/app-core/api/catalog';
+import { bottleReturnBody } from '@tubutree/app-core/commerce/bottle-return-copy';
+import { fetchBrands,fetchProducts, type BrandCount, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { ProductThumb } from '@/components/mini/product-thumb';
 import { Sheet } from '@/components/ui/sheet';
 import { BRAND_ORIGINS, brandStoryCta, originPlace, type BrandOrigin } from '@/lib/brand-origins';
@@ -36,7 +37,7 @@ const PROVENANCE_PILLARS = [
   {
     num: '03',
     title: 'Thu hồi vỏ chai tuần hoàn',
-    body: 'Gửi vỏ chai sạch kèm đơn Tubu giao lần sau, đủ 3.000 điểm thì miễn phí giao hàng. Điểm Xanh cộng khi kho nhận.',
+    body: null,
     Icon: Recycle,
   },
 ] as const;
@@ -136,7 +137,7 @@ const accent = (id: string) => ({ ['--pin']: `var(--color-brand-${id})` }) as CS
 /**
  * Hành trình nguyên liệu: bản đồ thực vật học hữu cơ và 8 thẻ nhãn gắn với tỉnh xuất xứ, kèm kệ sản phẩm tiêu biểu thật theo vùng nguyên liệu.
  */
-export function BrandStoryView() {
+export function BrandStoryView({ pickupMinPoints }: { pickupMinPoints?: number } = {}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const active = BRAND_ORIGINS.find((o) => o.id === selectedId) ?? BRAND_ORIGINS[0]!;
@@ -189,7 +190,7 @@ export function BrandStoryView() {
                 {title}
               </span>
               <span className="mt-1 block text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                {body}
+                {body ?? bottleReturnBody(pickupMinPoints)}
               </span>
             </div>
           ))}

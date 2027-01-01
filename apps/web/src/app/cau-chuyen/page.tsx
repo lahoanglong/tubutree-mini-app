@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { JsonLd } from '@/components/seo/json-ld';
+import { createServerHttp } from '@/lib/core-http-server';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
 import { BrandStoryView } from './brand-story-view';
 
@@ -13,10 +15,11 @@ const SEO = {
 
 export const metadata: Metadata = staticPageMetadata(SEO);
 
-export default function BrandStoryPage() {
+export default async function BrandStoryPage() {
+  const config = await getPublicConfig(createServerHttp()).catch(() => undefined);
   return (
     <>
-      <BrandStoryView />
+      <BrandStoryView pickupMinPoints={config?.wastePickupMinPoints} />
       <JsonLd data={staticPageJsonLd(SEO)} />
     </>
   );

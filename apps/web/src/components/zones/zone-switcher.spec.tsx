@@ -22,6 +22,12 @@ describe('ZoneSwitcher (web)', () => {
     expect(container.querySelectorAll('a')).toHaveLength(3);
     expect(container.querySelector('[data-testid="zone-cross-sell"]')).toBeNull();
   });
+  it('khu Thực phẩm đang mở: tab trỏ thẳng /thuc-pham, không qua chuyển tiếp /s/', () => {
+    const tabs = zoneTabsOf({ zoneCards: [{ key: 'food', slug: 'cho-deli' }], foodZone: { partner: 'CHODELI' } } as Parameters<typeof zoneTabsOf>[0]);
+    const { container } = render(<ZoneSwitcher tabs={tabs} current="main" />);
+    expect(link(container, 'Thực phẩm')?.getAttribute('href')).toBe('/thuc-pham');
+  });
+
   it('gợi ý từ Homecare là Thực phẩm; kiểu floral đặt lớp riêng', () => {
     const { container } = render(<ZoneSwitcher tabs={ALL} current="main" tone="floral" />);
     expect(container.querySelector('[data-testid="zone-cross-sell"]')?.getAttribute('href')).toBe('/s/cho-deli');

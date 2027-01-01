@@ -139,6 +139,8 @@ export interface PublicConfig {
   aiConciergeEnabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: trang chi tiết hiện "Nhận dự kiến …" và câu còn thiếu để miễn phí giao hàng. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
+  /** `waste.pickup_min_points`: đổi vỏ kèm đơn đạt mức này thì miễn phí giao. Thiếu khi API cũ → câu giới thiệu không nêu số. */
+  wastePickupMinPoints?: number;
   /** Cờ `catalog.pdp_nature_compare_enabled`: web hiện bảng "Enzyme tự nhiên so với hoá chất tổng hợp" ở trang chi tiết (chữ chờ duyệt). Thiếu khi API cũ → tắt. */
   pdpNatureCompareEnabled?: boolean;
   /** Cờ `catalog.green_starter_quiz_enabled`: web trang Bộ quà tặng hiện bài hỏi 3 câu chọn combo (bảng từ khoá chờ PO duyệt). Thiếu khi API cũ → tắt. */

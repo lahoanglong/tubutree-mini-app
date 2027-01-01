@@ -54,6 +54,7 @@ export const homeText = {
     freeShipFirst: 'Miễn phí giao hàng cho đơn đầu tiên',
     freeShipFirstFrom: (min: string) => `Miễn phí giao hàng cho đơn đầu tiên từ ${min}`,
     freeShipFrom: (min: string) => `Miễn phí giao hàng cho đơn từ ${min}`,
+    freeShipFromShort: (min: string) => `Miễn phí giao từ ${min}`,
     points: (pct: string, redeem: string) => `Mỗi đơn tích ${pct} tiền hàng thành Điểm Xanh, 1 điểm = ${redeem}`,
     subscribe: (pct: number) => `Đặt định kỳ giảm ${pct}% mỗi đơn`,
   },

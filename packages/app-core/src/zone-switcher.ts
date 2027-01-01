@@ -3,7 +3,9 @@
  * kèm "Quà tặng" khi cấu hình có khu đó. Hàm thuần, không đọc mạng: web và Mini App cùng dùng.
  * Mọi cờ tắt thì chỉ còn một mục (Homecare) và hàm trả mảng rỗng: giao diện không vẽ gì, y như trước.
  */
-export type ZoneKey = 'main' | 'food' | 'gifts' | 'flower';
+import { foodZonePageOf } from './food-zone';
+
+export type ZoneKey ='main' | 'food' | 'gifts' | 'flower';
 
 export interface ZoneSwitcherConfig {
   zoneCards?: readonly { key: string; slug: string }[];
@@ -16,6 +18,8 @@ export interface ZoneTab {
   label: string;
   /** Mã gian hàng (khu food/gifts); main và flower không cần. */
   slug?: string;
+  /** Khu Thực phẩm có trang riêng `/thuc-pham` trên web (cùng điều kiện với trang đó và chuyển tiếp `/s/`). */
+  ownPage?: true;
 }
 
 export const ZONE_TAB_LABEL: Record<ZoneKey, string> = {
@@ -44,6 +48,8 @@ export function zoneTabsOf(config: ZoneSwitcherConfig | undefined, opts: { inclu
     if (key && typeof c.slug === 'string' && c.slug !== '' && !tabs.some((t) => t.key === key)) tabs.push({ key, label: ZONE_TAB_LABEL[key], slug: c.slug });
   }
   if (opts.includeFlower !== false && config?.flowerZoneEnabled === true) tabs.push({ key: 'flower', label: ZONE_TAB_LABEL.flower });
+  const food = tabs.find((t) => t.key === 'food');
+  if (food && foodZonePageOf(config)) food.ownPage = true;
   if (tabs.length < 2) return [];
   return tabs.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 }

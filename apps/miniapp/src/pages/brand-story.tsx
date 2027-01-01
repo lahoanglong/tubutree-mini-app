@@ -4,6 +4,8 @@ import { useSmartNavigate } from '../lib/smart-nav';
 import { ArrowUpRight, ChevronDown, MapPin } from 'lucide-react';
 import { BADGE_VIEWBOX, badgeBackground, drawBadge } from '@tubutree/app-core/brand-badges';
 import { MAP_FRAME, MAP_GEO_TRANSFORM, MAP_GRATICULE, MAP_LAYOUT, MAP_REGIONS, MAP_VIEWBOX, smoothRegionPath } from '@tubutree/app-core/brand-map-data';
+import { bottleReturnBody } from '@tubutree/app-core/commerce/bottle-return-copy';
+import { usePublicConfig } from '../hooks/use-public-config';
 import { api } from '../services/api';
 import type { PageResponse, ProductCard } from '../services/shop-api';
 import { formatVnd } from '../utils/format';
@@ -26,7 +28,7 @@ const byId = new Map(BRAND_ORIGINS.map((o) => [o.id, o]));
 const PROVENANCE_PILLARS = [
   { num: '01', title: 'Bản địa minh bạch', body: '8 vùng nguyên liệu từ Thanh Hóa đến Cửu Long' },
   { num: '02', title: 'Lên men & ép lạnh', body: 'Giữ hoạt chất thực vật lành tính nguyên bản' },
-  { num: '03', title: 'Tuần hoàn vỏ chai', body: 'Gửi vỏ chai sạch kèm đơn Tubu giao lần sau, đủ 3.000 điểm thì miễn phí giao hàng. Điểm Xanh cộng khi kho nhận.' },
+  { num: '03', title: 'Tuần hoàn vỏ chai', body: null },
 ] as const;
 
 const miniRegionCache = new Map<string, ProductCard[]>();
@@ -72,6 +74,7 @@ export default function BrandStoryPage() {
     return BRAND_ORIGINS.find((o) => o.id === id) ?? null;
   });
   const regionProducts = useMiniRegionProducts(selected?.searchKeyword ?? null);
+  const { wastePickupMinPoints } = usePublicConfig();
 
   const pick = (loc: BrandOrigin) => {
     haptic('light');
@@ -136,7 +139,7 @@ export default function BrandStoryPage() {
                   color: 'var(--color-text-secondary)',
                 }}
               >
-                {p.body}
+                {p.body ?? bottleReturnBody(wastePickupMinPoints)}
               </span>
             </div>
           ))}

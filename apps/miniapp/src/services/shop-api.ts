@@ -414,6 +414,8 @@ export interface PublicConfig {
   flashGreenHourEnabled?: boolean;
   /** Cờ `checkout.return_packaging_nudge_enabled`: thẻ gửi lại bao bì ở chi tiết đơn đã giao và thanh toán. Thiếu khi API cũ → tắt. */
   returnPackagingNudgeEnabled?: boolean;
+  /** Cùng nghĩa với `PublicConfig.wastePickupMinPoints` ở app-core. */
+  wastePickupMinPoints?: number;
   /** Cờ `catalog.unit_price_enabled`: cùng nghĩa với `PublicConfig.unitPriceEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   unitPriceEnabled?: boolean;
   /** Cờ `catalog.eco_home_quiz_enabled`: cùng nghĩa với `PublicConfig.ecoHomeQuizEnabled` ở app-core. Thiếu khi API cũ → tắt. */
