@@ -13,7 +13,6 @@ const EXEMPT: Record<string, string> = {
   'app/gio-hang/freeship-addons-view.tsx': `${VIA_SHARED} (AddOnRow)`,
   'app/gio-hang/guest-freeship-addons-view.tsx': `${VIA_SHARED} (AddOnRow)`,
   'app/gio-vang/flash-slots-view.tsx': `${VIA_SHARED} (FlashSlotItem)`,
-  'app/san-pham/[slug]/pdp-fbt.tsx': `${VIA_SHARED} (AddOnRow)`,
   'app/tai-khoan/don-hang/[code]/order-actions.tsx': `${VIA_SHARED} (OrderActionBar)`,
   'app/tet/tet-gift-sets-view.tsx': `${VIA_SHARED} (ComboCard)`,
   'components/articles/article-product-slot.tsx': `${VIA_SHARED} (ProductCard)`,
