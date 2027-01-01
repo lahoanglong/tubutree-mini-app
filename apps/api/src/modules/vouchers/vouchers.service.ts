@@ -16,6 +16,7 @@ import { ACTIVE_ACCOUNT_SQL, REAL_USER_SQL, REAL_USER_WHERE } from '../../common
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
 import { voucherCode } from './voucher-code';
+import { orderingPaused } from '../checkout/ordering-pause';
 import { freeShipThreshold } from '../pricing/pricing.service';
 import {
   autoGiftEligible,
@@ -479,7 +480,8 @@ export class VouchersService {
       notifyResult,
     });
     // true chỉ khi tin quà gửi được: tin lỗi thì nơi gọi vẫn gửi tin chúc mừng, khách không lên hạng trong im lặng.
-    return granted && notifyResult.sent;
+    // Đang tạm ngưng thì tin quà bị chặn ở NotificationsService: trả false để khách vẫn nhận tin lên hạng.
+    return granted && notifyResult.sent && !(await orderingPaused(this.config));
   }
 
   /**

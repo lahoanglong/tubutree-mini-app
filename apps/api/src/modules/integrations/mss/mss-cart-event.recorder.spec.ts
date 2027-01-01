@@ -99,6 +99,14 @@ describe('MssCartEventRecorder.onCartAbandonReminded', () => {
     });
   });
 
+  it('đang tạm ngưng đặt hàng: không ghi sự kiện nhắc giỏ nào', async () => {
+    const { prisma, tx } = setup();
+    const paused = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'checkout.ordering_paused' ? (true as unknown as T) : (fb as T)) };
+    const recorder = new MssCartEventRecorder(prisma as unknown as PrismaService, { assertCapability: async () => true } as unknown as MssHealthService, paused as never);
+    await expect(recorder.onCartAbandonReminded(input(), NOW)).resolves.toBe('ordering_paused');
+    expect(tx.mssCartEvent.createMany).not.toHaveBeenCalled();
+  });
+
   it('nguồn đồng ý lấy từ đơn gần nhất kể cả đơn đã bị quản trị xoá', async () => {
     const { recorder, prisma } = setup({ user: { ...okUser, notifyOrderZaloSource: 'checkout' } });
     await recorder.onCartAbandonReminded(input(), NOW);

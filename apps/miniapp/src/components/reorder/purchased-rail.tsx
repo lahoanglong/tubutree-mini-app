@@ -333,6 +333,7 @@ function RebuyLine({
   onNotify?: () => void;
   notifyBusy?: boolean;
 }) {
+  const paused = useOrderingPaused();
   const available = item.inStock !== false && item.stock > 0;
   const notifiable = !available && onNotify !== undefined;
   const waiting = item.restockWaiting === true;
@@ -367,9 +368,11 @@ function RebuyLine({
             </span>
           </button>
           {available ? (
-            <Button variant="secondary" onPress={onRebuy} style={LINE_BUTTON}>
-              {homeCopy.reorder.buy}
-            </Button>
+            !paused && (
+              <Button variant="secondary" onPress={onRebuy} style={LINE_BUTTON}>
+                {homeCopy.reorder.buy}
+              </Button>
+            )
           ) : notifiable ? (
             <Button
               variant={waiting ? 'ghost' : 'secondary'}

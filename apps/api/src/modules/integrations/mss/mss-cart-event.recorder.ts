@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { SystemConfigService } from '../../system-config/system-config.service';
+import { orderingPaused } from '../../checkout/ordering-pause';
 import { loadPromoRequireConfirmed } from '../../notifications/notification-categories';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { MssHealthService } from './mss-health.service';
@@ -40,6 +41,7 @@ export type MssCartRecordOutcome =
   | 'not_found'
   | MssCartConsentSkip
   | 'deletion_pending'
+  | 'ordering_paused'
   | 'zns_channel'
   | 'deduped'
   | 'duplicate'
@@ -75,6 +77,7 @@ export class MssCartEventRecorder {
   }
 
   private async record(input: CartAbandonRemindedInput, now: Date): Promise<MssCartRecordOutcome> {
+    if (await orderingPaused(this.config)) return 'ordering_paused';
     if (!(await this.health.assertCapability('cartAbandonedZalo'))) return 'gate_closed';
     if (now.getTime() - input.abandonedAt.getTime() > MSS_CART_MAX_AGE_MS) return 'too_old';
 

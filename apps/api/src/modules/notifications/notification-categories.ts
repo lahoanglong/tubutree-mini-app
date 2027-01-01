@@ -11,7 +11,7 @@
  */
 export type NotificationCategory = 'PROMO' | 'GARDEN' | 'TRANSACTIONAL';
 
-const PROMO_CODES = new Set([
+export const PROMO_CODES = new Set([
   'CART_ABANDONED',
   'PRICE_DROP_ALERT',
   'BRAND_FOLLOW_DIGEST',

@@ -77,6 +77,11 @@ describe('birthdayVouchers + mã freeship đặc quyền', () => {
 });
 
 describe('grantTierUpgradeGift', () => {
+  it('đang tạm ngưng: tin quà bị chặn nên trả false, nơi gọi còn gửi tin chúc mừng lên hạng', async () => {
+    const { svc } = setup({ config: { 'loyalty.vip_perks_enabled': true, 'checkout.ordering_paused': true } });
+    expect(await svc.grantTierUpgradeGift('u1', { id: 'LOC_BIEC', name: 'Lộc Biếc' })).toBe(false);
+  });
+
   it('cờ tắt: không cấp', async () => {
     const { svc, create } = setup();
     expect(await svc.grantTierUpgradeGift('u1', { id: 'DAI_THU', name: 'Đại Thụ' })).toBe(false);

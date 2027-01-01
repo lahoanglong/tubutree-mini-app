@@ -35,7 +35,7 @@ const row = (over: Partial<MssCartClaimedRow> = {}): MssCartClaimedRow => ({
   ...over,
 });
 
-function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; user?: unknown; claimed?: MssCartClaimedRow[]; pendingDeletion?: boolean; since?: string | null } = {}) {
+function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; user?: unknown; claimed?: MssCartClaimedRow[]; pendingDeletion?: boolean; since?: string | null; paused?: boolean } = {}) {
   const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }));
   let since = opts.since === undefined ? '2026-11-01T00:00:00.000Z' : opts.since;
   const prisma = {
@@ -56,7 +56,8 @@ function setup(opts: { capability?: boolean; cart?: unknown; order?: unknown; us
   };
   const request = jest.fn();
   const assertCapability = jest.fn(async () => opts.capability ?? true);
-  const sender = new MssCartEventSender(prisma as unknown as PrismaService, { request } as unknown as MssClient, { assertCapability } as unknown as MssHealthService);
+  const config = { get: async (k: string, fb?: unknown) => (k === 'checkout.ordering_paused' ? opts.paused === true : fb) };
+  const sender = new MssCartEventSender(prisma as unknown as PrismaService, { request } as unknown as MssClient, { assertCapability } as unknown as MssHealthService, config as never);
   if (opts.claimed) jest.spyOn(sender, 'claim').mockResolvedValue(opts.claimed);
   jest.spyOn(sender, 'detectRecoveries').mockResolvedValue(0);
   /** Dữ liệu của lần chuyển trạng thái cuối cho dòng `id`. */
@@ -157,6 +158,7 @@ describe('MssCartEventSender.deliver: kiểm lại trước khi gửi cart.aband
     ['giỏ đổi sau lần nhắc trong app', { cart: { updatedAt: new Date(REMINDED.getTime() + 1), items: [{ id: 'ci1' }] } }, 'cart_changed'],
     ['giỏ đã trống', { cart: { updatedAt: REMINDED, items: [] } }, 'cart_changed'],
     ['giỏ không còn', { cart: null }, 'cart_changed'],
+    ['đang tạm ngưng đặt hàng', { paused: true }, 'ordering_paused'],
     ['khách đã đặt đơn sau lúc bỏ giỏ', { order: { id: 'o1' } }, 'recovered'],
     ['khách tắt khuyến mãi', { user: { ...okUser, notifyPromo: false } }, 'consent_changed'],
     ['MSS báo khách từ chối', { user: { ...okUser, notifyOrderZaloSource: 'mss_opt_out' } }, 'consent_changed'],
@@ -192,6 +194,16 @@ describe('MssCartEventSender.detectRecoveries: huỷ lần nhắc MSS đang gi�
   afterEach(() => jest.restoreAllMocks());
 
   const sqlOf = (call: unknown[]) => (call[0] as unknown as readonly string[]).join('?').replace(/\s+/g, ' ');
+
+  it.each([true, false])('tạm ngưng = %s: chỉ khi ngưng mới huỷ mọi lần nhắc MSS còn giữ', async (paused) => {
+    const queryRaw = jest.fn(async (..._args: unknown[]) => [] as unknown[]);
+    const prisma = { $queryRaw: queryRaw, mssCartEvent: { createMany: jest.fn(async () => ({ count: 0 })) } };
+    const config = { get: async (k: string, fb?: unknown) => (k === 'checkout.ordering_paused' ? paused : fb) };
+    const sender = new MssCartEventSender(prisma as unknown as PrismaService, {} as unknown as MssClient, {} as unknown as MssHealthService, config as never);
+    await sender.detectRecoveries(NOW);
+    expect(sqlOf(queryRaw.mock.calls[0]!)).toContain('OR ?::boolean )');
+    expect(queryRaw.mock.calls[0]!.slice(1).includes(true)).toBe(paused);
+  });
 
   it('truy vấn dò coi khách có yêu cầu xoá PENDING là lý do huỷ, cùng bảng và cột với hàm kiểm chung', async () => {
     const queryRaw = jest.fn(async (..._args: unknown[]) => [] as unknown[]);

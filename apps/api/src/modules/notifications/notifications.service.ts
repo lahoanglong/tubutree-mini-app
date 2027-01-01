@@ -23,6 +23,8 @@ import { getTemplateCached } from './notification-template-cache';
 import { NOTIFICATION_DISMISSED } from './notification-feed.service';
 import { isAllowedByPrefs, isSuppressedWhileDeletionPending, loadPromoRequireConfirmed, notificationCategory, promoAllowed, type NotificationPrefs } from './notification-categories';
 import { hasPendingDeletionRequest } from './pending-deletion';
+import { BUY_INVITE_CODES } from './buy-invite-codes';
+import { orderingPaused } from '../checkout/ordering-pause';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
 import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
@@ -292,6 +294,10 @@ export class NotificationsService {
       this.logger.log(`Bỏ qua ${templateCode} cho ${userId}: trạng thái Pancake tới muộn của đơn cũ.`);
       return 'SKIPPED';
     }
+    if (BUY_INVITE_CODES.has(templateCode) && (await orderingPaused(this.config))) {
+      this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đang tạm ngưng đặt hàng.`);
+      return 'SKIPPED';
+    }
     const dedupeKey = opts.dedupeKey;
     // Cả tập tài khoản đã gộp về đích (log cũ nằm lại ở nguồn): nơi gọi truyền id đích hay id nguồn đều thấy log cũ. Chỉ tìm khi có dedupeKey.
     const dedupeIds = dedupeKey ? await this.dedupeUserIds(userId, toUserId) : userId;
@@ -326,7 +332,11 @@ export class NotificationsService {
     if (!tpl) {
       this.logger.warn(`Thiếu NotificationTemplate "${templateCode}" — đã gửi nội dung mặc định.`);
     }
-    const body = this.bodyOf(tpl, data);
+    // Kết quả nhóm mua chung vẫn phải báo, nhưng câu mẫu mời mua tiếp và mở nhóm mới.
+    const body =
+      templateCode === 'GROUP_BUY_FAILED' && (await orderingPaused(this.config))
+        ? `Nhóm mua chung "${data.product ?? ''}" chưa đủ người trước hạn nên đã đóng.`
+        : this.bodyOf(tpl, data);
     // TB-53: cờ notify.cards_enabled (mặc định tắt). Tắt: payload y hệt cũ (không có khoá `card`). Bật: thẻ dữ liệu của tin điểm/tin đơn
     // dựng từ chính các chuỗi đã dùng cho thân tin; mẫu không có thẻ hay giá trị lạ thì không thêm gì.
     const card = znsOnly || !CARD_TEMPLATE_CODES.includes(templateCode) || !(await loadCardsEnabled(this.config)) ? null : buildNotificationCard(templateCode, data, opts.card);
@@ -965,6 +975,9 @@ export class NotificationsService {
     const NO_PHONE = 'Không còn số điện thoại của khách để gửi ZNS';
     const log = await this.prisma.notificationLog.findUnique({ where: { id: logId }, select: { userId: true, templateCode: true } });
     if (!log) return { phone: null, reason: NO_PHONE };
+    if (BUY_INVITE_CODES.has(log.templateCode) && (await orderingPaused(this.config))) {
+      return { phone: null, reason: 'Đang tạm ngưng đặt hàng: tin mời mua không gửi', declined: true };
+    }
     if (await this.suppressedByPendingDeletion(log.userId, log.templateCode)) {
       return { phone: null, reason: 'Khách có yêu cầu xoá tài khoản đang chờ xử lý: tin tiếp thị không gửi' };
     }

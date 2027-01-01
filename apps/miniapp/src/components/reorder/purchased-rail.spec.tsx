@@ -34,6 +34,7 @@ vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 import { PURCHASED_HINT_KEY, QUICK_REORDER_CARD_HEIGHT, purchasedSkeletonHeight } from '@tubutree/app-core/home-layout';
 import { rebuyPricing } from '@tubutree/app-core/rebuy-pricing';
 import { PurchasedRail, toCardProduct } from './purchased-rail';
+import { OrderingPausedContext } from '../consult/ordering-paused';
 import { HomeBlockErrorSuppressed } from '../home/home-block-error';
 import { useHomeShelves } from '../home/use-home-shelves';
 
@@ -353,6 +354,20 @@ describe('Mua lại ở Trang chủ (Q6)', () => {
     expect(region).toHaveTextContent('Chanh');
     expect(region).not.toHaveTextContent('Định kỳ');
     expect(region.querySelector('[data-ds="product-tile"]')).toBeNull();
+  });
+
+  it('đang tạm ngưng đặt hàng: dòng 1 món không còn nút "Mua lại"', async () => {
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [ITEM], nextCursor: null });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <OrderingPausedContext.Provider value={true}>
+          <PurchasedRail source="home_rail" />
+        </OrderingPausedContext.Provider>
+      </QueryClientProvider>,
+    );
+    const line = await screen.findByTestId('rebuy-line');
+    expect(within(line).queryByRole('button', { name: 'Mua lại' })).toBeNull();
+    expect(line).not.toHaveTextContent('Tạm hết');
   });
 
   it('tiêu đề h2 "Mua lại" có "Xem tất cả" tới các đơn đã giao; chạm dòng mở sản phẩm', async () => {

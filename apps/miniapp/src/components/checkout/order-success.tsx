@@ -21,6 +21,7 @@ import { SilentBoundary } from '../route-shell';
 import { OrderZaloFriend, useOrderZaloFriendKnown } from './order-zalo';
 import { viSuccess } from '../../i18n/vi-checkout';
 import { SubscribeSheet } from '../subscribe-sheet';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../../utils/features';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -75,6 +76,7 @@ export function useSubscribeCandidate(order: OrderDTO): SubscribeCandidate | nul
 
 /** Gợi ý phụ sau khi đặt: MỘT dòng chạm mở sheet (cùng kiểu dòng mời bạn bên dưới), không thêm nút cỡ lớn tranh vai "Theo dõi đơn". */
 export function SubscribeRow({ candidate, discountPct, onOpen }: { candidate: SubscribeCandidate; discountPct: number | null; onOpen: () => void }) {
+  if (useOrderingPaused()) return null;
   return (
     <button type="button" className="tubu-press touch-target tubu-order-success-row" onClick={onOpen}>
       <Icon icon={Repeat} tone="brand" style={{ flex: 'none' }} />

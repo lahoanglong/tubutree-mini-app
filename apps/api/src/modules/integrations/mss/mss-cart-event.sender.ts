@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { INCLUDE_DELETED } from '../../../prisma/soft-delete';
 import { SystemConfigService } from '../../system-config/system-config.service';
+import { orderingPaused } from '../../checkout/ordering-pause';
 import { loadPromoRequireConfirmed } from '../../notifications/notification-categories';
 import { Cron } from '@nestjs/schedule';
 import { CRON_TZ } from '../../../common/cron-tz';
@@ -172,7 +173,8 @@ export class MssCartEventSender {
     const staleBefore = new Date(now.getTime() - MSS_CLAIM_STALE_MS);
     const since = new Date(now.getTime() - MSS_CART_RECOVERY_WINDOW_MS);
     const requireConfirmed = await loadPromoRequireConfirmed(this.config);
-    const due = await this.prisma.$queryRaw<CartRecoveredRowInput[]>`
+    const paused = await orderingPaused(this.config);
+    const due =await this.prisma.$queryRaw<CartRecoveredRowInput[]>`
       SELECT e."userId", e."cartRef", e."cartId", e."cartUpdatedAt"
         FROM "mss_cart_events" e
        WHERE e."type" = 'cart.abandoned'
@@ -204,6 +206,8 @@ export class MssCartEventSender {
                      OR (${requireConfirmed}::boolean AND u."notifyPromoAt" IS NULL))
            )
            OR EXISTS (SELECT 1 FROM "account_deletion_requests" d WHERE d."userId" = e."userId" AND d."status" = 'PENDING')
+           -- Tạm ngưng đặt hàng: rút mọi lần nhắc MSS còn giữ.
+           OR ${paused}::boolean
          )
        ORDER BY e."createdAt" ASC
        LIMIT ${RECOVERY_BATCH}`;
@@ -268,7 +272,8 @@ export class MssCartEventSender {
    * Trước khi gửi `cart.abandoned`: khách đã quay lại giỏ sau lần nhắc trong app, đã đặt đơn sau lúc bỏ giỏ, hay không còn đồng ý (hoặc
    * đổi SĐT), hay đang có yêu cầu xoá tài khoản chờ xử lý thì không gửi.
    */
-  private async recheck(row: MssCartClaimedRow): Promise<'cart_changed' | 'recovered' | 'consent_changed' | 'deletion_pending' | null> {
+  private async recheck(row: MssCartClaimedRow): Promise<'ordering_paused' | 'cart_changed' | 'recovered' | 'consent_changed' | 'deletion_pending' | null> {
+    if (await orderingPaused(this.config)) return 'ordering_paused';
     const cart = await this.prisma.cart.findUnique({
       where: { id: row.cartId },
       select: { updatedAt: true, items: { where: { variation: SELLABLE_VARIATION_WHERE }, select: { id: true }, take: 1 } },
