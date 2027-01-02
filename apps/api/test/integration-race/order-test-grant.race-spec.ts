@@ -20,6 +20,7 @@ import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.servic
 import { CashbackService } from '../../src/modules/cashback/cashback.service';
 import { CashbackProviderRegistry } from '../../src/modules/cashback/providers/cashback-provider.registry';
 import { pancakePushGate } from '../../src/modules/integrations/pancake/pancake-order.service';
+import { EventWheelGiftService } from '../../src/modules/event-wheel/event-wheel-gift';
 import { OrderReversalService } from '../../src/modules/orders/order-reversal.service';
 import { OrderStatusService } from '../../src/modules/orders/order-status.service';
 import { findUnqueuedStaffOrderNotices } from '../../src/modules/orders/staff-order-zalo';
@@ -55,6 +56,7 @@ describe('Quyền đặt thử (real Postgres)', () => {
         WalletService,
         CashbackService,
         OrderReversalService,
+        EventWheelGiftService,
         { provide: CouponsService, useValue: { validateAndCompute: jest.fn(), redeem: jest.fn(), release: jest.fn().mockResolvedValue(undefined) } },
         { provide: NotificationsService, useValue: { notify, notifySafe: notify } },
         { provide: PancakeOrderService, useValue: { enqueuePush: pancakePush } },
@@ -265,6 +267,33 @@ describe('Quyền đặt thử (real Postgres)', () => {
       await expect(orderStatus.setStatus(o.id, to, { actorType: 'ADMIN', actorId: 'admin-it' })).rejects.toMatchObject({ status: 400 });
     }
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe('CONFIRMED');
+  });
+
+  it('11. Người được cấp đang có quà vòng quay, trang thanh toán vẫn gửi mã quà: ra đơn thử không kèm quà, quà vẫn còn cho khách', async () => {
+    await setPause(true);
+    const main = await product();
+    const giftVar = await product();
+    const { u, addr } = await person({}, 'active');
+    const event = await prisma.seasonalEvent.create({
+      data: {
+        slug: `ittg-${randCode(8).toLowerCase()}`,
+        title: 'IT',
+        startsAt: new Date(Date.now() - 864e5),
+        endsAt: new Date(Date.now() + 864e5),
+        prizes: { create: { label: 'Quà IT', type: 'PHYSICAL_GIFT', variationId: giftVar.id, productId: giftVar.productId, totalQuota: 10, weight: 1 } },
+      },
+      include: { prizes: true },
+    });
+    const claim = await prisma.seasonalEventGiftClaim.create({
+      data: { eventId: event.id, userId: u.id, spinId: `ittg-${randCode(12)}`, prizeId: event.prizes[0]!.id, variationId: giftVar.id, label: 'Quà IT', status: 'IN_CART', phoneHash: randCode(16), expiresAt: new Date(Date.now() + 5 * 864e5) },
+    });
+    await cart.addItem(u.id, { variationId: main.id, quantity: 1 });
+    const placed = await place(u.id, addr.id, { eventGiftClaimId: claim.id });
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: placed.id }, include: { items: true } });
+    expect(order.isTest).toBe(true);
+    expect(order.items.map((i) => i.variationId)).toEqual([main.id]);
+    expect(await stockOf(giftVar.id)).toBe(40);
+    expect(await prisma.seasonalEventGiftClaim.findUniqueOrThrow({ where: { id: claim.id } })).toMatchObject({ status: 'IN_CART', orderId: null });
   });
 
   it('10. Các lượt quét SQL `NOT "isTest"` chạy được trên DB thật và bỏ đơn thử, giữ đơn thật', async () => {
