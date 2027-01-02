@@ -29,6 +29,7 @@ function order(code: string, items: PickSourceItem[], patch: Partial<PickSourceO
     status: 'CONFIRMED',
     type: 'RETAIL',
     fulfiller: 'TUBU',
+    isTest: false,
     paymentMethod: 'COD',
     paymentStatus: 'UNPAID',
     total: 245_000,
@@ -164,7 +165,7 @@ describe('buildPickList: loại đơn không đóng gói, có lời báo', () =>
 
   it('chỉ đơn kho soạn được ngay vào phiếu: Đã xác nhận, Đang đóng gói (in lại), đã trả tiền hoặc COD hoặc công nợ', () => {
     for (const status of ['CONFIRMED', 'PACKED']) {
-      for (const state of ['COD', 'PAID', 'CREDIT'] as const) expect(pickExclusionReason({ code: 'TB1', status, fulfiller: 'TUBU' }, state)).toBeNull();
+      for (const state of ['COD', 'PAID', 'CREDIT'] as const) expect(pickExclusionReason({ code: 'TB1', status, fulfiller: 'TUBU', isTest: false }, state)).toBeNull();
     }
   });
 

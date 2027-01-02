@@ -34,7 +34,7 @@ export interface PickSourceOrder {
   hasRecyclingPickup: boolean;
   createdAt: Date;
   items: PickSourceItem[];
-  isTest?: boolean;
+  isTest: boolean;
 }
 
 export interface PickLine {

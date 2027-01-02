@@ -4,6 +4,7 @@ import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recor
 import { pancakePushGate } from '../integrations/pancake/pancake-order.service';
 import { OrderStatusService } from '../orders/order-status.service';
 import { pickExclusionReason } from '../orders/pick-list';
+import { PickListService } from '../orders/pick-list.service';
 import { notifyStaffNewOrder, notifyStaffOrderCancelled } from '../orders/staff-order-notify';
 import { CheckoutService } from './checkout.service';
 import { ORDERING_PAUSED_KEY } from './ordering-pause';
@@ -92,6 +93,14 @@ describe('đơn thử không ra khỏi Tubu', () => {
   });
   it('không vào phiếu soạn', () => {
     expect(pickExclusionReason({ code: 'T1', status: 'CONFIRMED', fulfiller: 'TUBU', isTest: true }, 'COD' as never)).toContain('đơn thử');
+  });
+  it('phiếu soạn hàng đọc cờ đơn thử từ DB rồi loại', async () => {
+    const found = { id: 'o1', code: 'T1', status: 'CONFIRMED', type: 'RETAIL', fulfiller: 'TUBU', paymentMethod: 'COD', paymentStatus: 'UNPAID', total: 1, shippingAddress: {}, note: null, createdAt: new Date(), staffNote: null, items: [], isTest: true };
+    // Chỉ trả đúng cột được select, như Prisma thật.
+    const findMany = async ({ select }: { select: object }) => [Object.fromEntries(Object.entries(found).filter(([k]) => k in select))];
+    const service = build(PickListService, { prisma: { order: { findMany }, variation: { findMany: async () => [] }, dealerCreditLedger: { findMany: async () => [] }, wasteGiftRedemption: { findMany: async () => [] } } });
+    const res = await service.build('T1');
+    expect(JSON.stringify(res)).toContain('là đơn thử');
   });
   it('đổi trạng thái một đơn cũng chỉ được huỷ hoặc xác nhận', async () => {
     const found = { id: 'o1', code: 'T1', status: 'CONFIRMED', isTest: true, paymentMethod: 'COD', paymentStatus: 'UNPAID', items: [] };

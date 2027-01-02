@@ -32,6 +32,7 @@ export class PickListService {
         status: true,
         type: true,
         fulfiller: true,
+        isTest: true,
         paymentMethod: true,
         paymentStatus: true,
         total: true,
