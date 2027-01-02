@@ -153,11 +153,11 @@ export default function ZaloPaymentPage() {
                 {fillCopy('zaloCod.viewOrder')}
               </Button>
             ) : phase === 'pending' ? (
-              <Button fullWidth size="lg" onPress={() => void run(true)}>
+              <Button fullWidth size="lg" onPress={() => run(true)}>
                 {fillCopy('zaloCod.recheck')}
               </Button>
             ) : (
-              <Button fullWidth size="lg" onPress={() => void run(false)}>
+              <Button fullWidth size="lg" onPress={() => run(false)}>
                 {fillCopy('order.action.payCod')}
               </Button>
             )
