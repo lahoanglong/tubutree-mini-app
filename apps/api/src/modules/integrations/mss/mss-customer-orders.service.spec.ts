@@ -62,7 +62,7 @@ describe('MssCustomerOrdersService', () => {
     const out = await service.list({ phone: '+84901234567' });
     expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { phone: '0901234567', phoneVerifiedAt: { not: null } }, select: { id: true } });
     const calls = prisma.order.findMany.mock.calls.map((c) => c[0] as { where: Where; orderBy: unknown; take: number; select: object });
-    expect(calls.map((c) => c.where)).toEqual([{ userId: 'u1', placedForCustomer: false }, { guestPhone: '0901234567' }, { endCustomerKey: '0901234567', placedForCustomer: true }]);
+    expect(calls.map((c) => c.where)).toEqual([{ userId: 'u1', placedForCustomer: false, isTest: false }, { guestPhone: '0901234567' }, { endCustomerKey: '0901234567', placedForCustomer: true, isTest: false }]);
     for (const c of calls) {
       expect(c.orderBy).toEqual({ createdAt: 'desc' });
       expect(c.take).toBe(MSS_CUSTOMER_ORDERS_LIMIT);
@@ -91,13 +91,13 @@ describe('MssCustomerOrdersService', () => {
     const { prisma, service } = setup({ id: 'ctv' }, { user: [at('OWN', 10)], endCustomer: [at('HO1', 12)] });
     expect((await service.list({ phone: '0901234567' }))!.map((o) => o.code)).toEqual(['HO1', 'OWN']);
     const userWhere = (prisma.order.findMany.mock.calls[0]![0] as { where: Where }).where;
-    expect(userWhere).toEqual({ userId: 'ctv', placedForCustomer: false });
+    expect(userWhere).toEqual({ userId: 'ctv', placedForCustomer: false, isTest: false });
   });
 
   it('không có tài khoản thì chỉ tìm đơn khách vãng lai theo SĐT; không bao giờ tra theo zaloId', async () => {
     const { prisma, service } = setup(null, []);
     expect(await service.list({ phone: '0901234567' })).toEqual([]);
-    expect(prisma.order.findMany.mock.calls.map((c) => (c[0] as { where: Where }).where)).toEqual([{ guestPhone: '0901234567' }, { endCustomerKey: '0901234567', placedForCustomer: true }]);
+    expect(prisma.order.findMany.mock.calls.map((c) => (c[0] as { where: Where }).where)).toEqual([{ guestPhone: '0901234567' }, { endCustomerKey: '0901234567', placedForCustomer: true, isTest: false }]);
     expect(JSON.stringify([prisma.user.findFirst.mock.calls, prisma.order.findMany.mock.calls])).not.toMatch(/zaloId/);
   });
 

@@ -55,6 +55,27 @@ describe('đặt thử lúc khoá bật', () => {
   it.each([true, false])('được cấp (khoá %s): chỉ nhận COD', async (paused) => {
     await expect(place(paused, { id: 'g' }, 'BANK_TRANSFER')).rejects.toThrow('Đơn thử chỉ thanh toán khi nhận hàng');
   });
+  // Web và Mini vẫn gửi quà đang thấy ở trang thanh toán: đơn thử bỏ qua, không được chặn đặt.
+  it.each([{ giftVariationId: 'g1' }, { eventGiftClaimId: 'c1' }])('đơn thử gửi kèm quà %j: không bị từ chối vì quà', async (gift) => {
+    const service = build(CheckoutService, {
+      config: configOf(true),
+      prisma: prismaWith(verified, { id: 'g' }).prisma,
+      analytics: { recordBestEffort: async () => {} },
+      resolveAttribution: async () => ({ referrerUserId: null, storefront: null }),
+      linkCodeFor: async () => null,
+      withoutSelfDealReferrer: async () => null,
+      compute: async () => ({
+        cart: { items: [{ id: 'l1' }] },
+        user: {},
+        address: {},
+        computed: { total: 100_000, shipments: [{ fulfiller: { kind: 'TUBU' } }] },
+        flashLimitKeys: [],
+        eventGift: { claimId: 'c1' },
+      }),
+    });
+    const error = await service.placeOrder('u1', { paymentMethod: 'COD', ...gift }).catch((e: unknown) => e);
+    expect(String((error as Error).message)).not.toMatch(/quà/i);
+  });
   it('được cấp thì thêm được vào giỏ, khách thường thì không', async () => {
     const add = (grant: object | null) => {
       const base = prismaWith(verified, grant).prisma as Record<string, unknown>;

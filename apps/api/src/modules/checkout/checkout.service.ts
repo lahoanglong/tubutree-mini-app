@@ -689,6 +689,8 @@ export class CheckoutService {
     );
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
     const eventGift = testOrder ? null : wheelGift;
+    // Trang thanh toán vẫn gửi quà đang hiện; đơn thử không kèm quà nên bỏ, không từ chối.
+    const eventGiftClaimId = testOrder ? undefined : dto.eventGiftClaimId;
     if (testOrder) {
       referrerUserId = null;
       if (computed.couponApplied || cart.items.some((l) => l.flashSaleItemId) || computed.shipments.some((s) => s.fulfiller.kind !== 'TUBU')) {
@@ -699,13 +701,13 @@ export class CheckoutService {
     const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
     const sellerLink = orderSellerLink(dto.firstTouch);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
-    if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
+    if (cart.items.length === 0 && !(eventGift && eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
       if (recent) return recent;
-      if (dto.eventGiftClaimId) throw eventGiftChangedError();
+      if (eventGiftClaimId) throw eventGiftChangedError();
       throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
     }
-    if (dto.eventGiftClaimId && dto.eventGiftClaimId !== eventGift?.claimId) throw eventGiftChangedError();
+    if (eventGiftClaimId && eventGiftClaimId !== eventGift?.claimId) throw eventGiftChangedError();
     if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
       throw new BadRequestException('Gói quà chưa dùng được cho món của đối tác. Bạn bỏ gói quà để đặt đơn nhé.');
     }
@@ -752,7 +754,7 @@ export class CheckoutService {
     // Quà tặng dùng thử 0đ: quyết NGOÀI tx trên đúng phần hàng đang đặt (quà khách gửi lên không còn mở thì 409 ngay), giữ kho trong tx.
     const giftSettings = this.giftTrial && !testOrder ? await this.giftTrial.settings() : null;
     const giftSummary = giftSettings?.enabled ? await this.giftTrial!.summaryFor(userId, cart.items, { settings: giftSettings }) : null;
-    const giftPick = resolveGiftTrial(giftSummary, dto.giftVariationId);
+    const giftPick = resolveGiftTrial(giftSummary, testOrder ? undefined : dto.giftVariationId);
     const paymentMethod = computed.total === 0 ? 'COD' : dto.paymentMethod;
     const [transferPartners, transferPaused] = await Promise.all([
       transferPartnersOf(computed.shipments, { config: this.config, prisma: this.prisma }),
