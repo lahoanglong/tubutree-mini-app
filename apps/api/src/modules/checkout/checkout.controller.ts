@@ -68,7 +68,8 @@ export class CheckoutController {
     @Headers('x-client-platform') clientPlatform: string | undefined,
     @Req() req: Request,
   ) {
-    const platform = clientPlatform === 'web' ? 'web' : 'miniapp';
-    return this.checkout.placeOrder(userId, dto, idempotencyKey, platform, undefined, this.ipHash(req));
+    if (clientPlatform === 'web') return this.checkout.placeOrder(userId, dto, idempotencyKey, 'web', undefined, this.ipHash(req));
+    const configured = Boolean(this.env.get('ZALO_CHECKOUT_PRIVATE_KEY', { infer: true }) && this.env.get('ZALO_MINIAPP_ID', { infer: true }));
+    return this.checkout.placeOrder(userId, dto, idempotencyKey, 'miniapp', undefined, this.ipHash(req), { configured });
   }
 }

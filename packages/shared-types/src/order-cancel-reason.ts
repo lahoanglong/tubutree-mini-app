@@ -11,4 +11,4 @@ export type StaffCancelReasonCode =
   | 'OTHER';
 
 /** Mã do hệ thống tự ghi khi không có người chọn lý do. */
-export type SystemCancelReasonCode = 'PAYMENT_TIMEOUT' | 'RETURNED_TO_SENDER' | 'SELLER';
+export type SystemCancelReasonCode = 'PAYMENT_TIMEOUT' | 'ZALO_COD_UNCONFIRMED' | 'RETURNED_TO_SENDER' | 'SELLER';

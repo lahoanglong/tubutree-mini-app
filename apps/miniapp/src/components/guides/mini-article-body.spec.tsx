@@ -41,6 +41,13 @@ describe('MiniArticleBody', () => {
     expect(open.mock.calls).toEqual([['/product/nuoc-rua-chen'], ['/guides/rua-rau']]);
   });
 
+  it('link tới trang đặt định kỳ (Mini App đã ẩn) là chữ thường, không thành nút', () => {
+    renderBody('<p><a href="/san-pham?filter=subscription">mua xoay vòng</a> <a href="https://tubutree.com/tai-khoan/don-hang?tab=subscriptions">gói của bạn</a></p>');
+    expect(screen.getByText('mua xoay vòng')).toBeInTheDocument();
+    expect(screen.getByText('gói của bạn')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('link nội bộ không có route Mini tương ứng là chữ thường', () => {
     renderBody('<p><a href="/trang-khong-co">lạ</a></p>');
     expect(screen.queryByRole('button')).toBeNull();

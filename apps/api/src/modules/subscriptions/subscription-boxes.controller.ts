@@ -6,6 +6,7 @@ import { OptionalNotNull } from '../../common/decorators/optional-not-null.decor
 import { MAX_SUBSCRIPTION_QUANTITY, SUBSCRIPTION_INTERVAL_WEEKS, SUBSCRIPTION_PAYMENT_METHODS, type SubscriptionPaymentMethod } from './subscriptions.service';
 import { SubscriptionBoxesService } from './subscription-boxes.service';
 import { MAX_BOX_ITEMS } from './subscription-box-rules';
+import { assertWebOrderPath } from '../orders/zalo-cod-hold';
 
 export class BoxItemDto {
   @IsString() variationId!: string;
@@ -45,6 +46,7 @@ export class SubscriptionBoxesController {
 
   @Post()
   create(@CurrentUser('sub') userId: string, @Body() dto: CreateBoxDto) {
+    assertWebOrderPath();
     return this.boxes.create(userId, dto);
   }
 
@@ -55,6 +57,7 @@ export class SubscriptionBoxesController {
 
   @Post(':id/items')
   addItem(@CurrentUser('sub') userId: string, @Param('id') id: string, @Body() dto: BoxItemDto) {
+    assertWebOrderPath();
     return this.boxes.addItem(userId, id, dto);
   }
 
@@ -75,6 +78,7 @@ export class SubscriptionBoxesController {
 
   @Post(':id/run-now')
   runNow(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    assertWebOrderPath();
     return this.boxes.runNow(userId, id);
   }
 }

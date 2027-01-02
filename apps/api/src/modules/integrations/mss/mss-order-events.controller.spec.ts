@@ -98,8 +98,14 @@ describe('POST /api/integrations/mss/order-event-results (HTTP thật, chữ ký
   it('(6) lệch giờ hơn 300 giây (cả hai phía): 401, không đổi gì', async () => {
     const raw = JSON.stringify(RESULT);
     const now = Math.floor(Date.now() / 1000);
-    expect((await post(raw, sign(raw, now - 301))).status).toBe(401);
-    expect((await post(raw, sign(raw, now + 301))).status).toBe(401);
+    // Đồng hồ sang giây mới giữa hai yêu cầu thì now + 301 chỉ còn lệch 300 giây và được nhận đúng luật.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now * 1000);
+    try {
+      expect((await post(raw, sign(raw, now - 301))).status).toBe(401);
+      expect((await post(raw, sign(raw, now + 301))).status).toBe(401);
+    } finally {
+      clock.mockRestore();
+    }
     expect(applyResult).not.toHaveBeenCalled();
   });
 

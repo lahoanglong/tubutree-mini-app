@@ -22,7 +22,6 @@ describe('waste-api — đúng route, body, header (registry §5)', () => {
     ['cancelWasteRequest', () => w.cancelWasteRequest('req-1'), 'post', ['/waste/requests/req-1/cancel']],
     ['listWasteRequests', () => w.listWasteRequests(), 'get', ['/waste/requests']],
     ['getWasteRequest', () => w.getWasteRequest('req-1'), 'get', ['/waste/requests/req-1']],
-    ['getWasteFeeQr', () => w.getWasteFeeQr('req-1'), 'get', ['/waste/requests/req-1/fee-qr']],
     ['getWasteRequestByOrder', () => w.getWasteRequestByOrder('ord-1'), 'get', ['/waste/requests/by-order/ord-1']],
     ['getWasteRules', () => w.getWasteRules(), 'get', ['/waste/rules']],
     ['getDeskPoints', () => w.getDeskPoints(), 'get', ['/waste/desk/points']],

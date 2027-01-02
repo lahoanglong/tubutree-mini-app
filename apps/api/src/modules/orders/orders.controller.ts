@@ -13,6 +13,7 @@ import { CustomerRefundsService } from './customer-refunds.service';
 import { OrderCodSwitchService } from './order-cod-switch.service';
 import { OrderCustomerEditService } from './order-customer-edit.service';
 import { EditOrderDeliveryDto } from './dto/order-edit.dto';
+import { assertWebOrderPath } from './zalo-cod-hold';
 
 export class MyRefundsQuery {
   @IsOptional() @IsString() @MaxLength(64) orderId?: string;
@@ -84,6 +85,7 @@ export class OrdersController {
   @Post(':code/switch-to-cod')
   @HttpCode(200)
   switchToCod(@CurrentUser('sub') userId: string, @Param('code') code: string) {
+    assertWebOrderPath();
     return this.codSwitch.switchForOwner(userId, code);
   }
 

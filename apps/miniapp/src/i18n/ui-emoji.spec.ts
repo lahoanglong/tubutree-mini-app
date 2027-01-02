@@ -14,7 +14,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿⌚⌛⏩-⏿⭐]/u;
 /** Lời nhắn/chúc hiện qua toast hoặc dòng giới thiệu — nội dung khích lệ, không phải nhãn điều khiển. */
 const ENCOURAGEMENT_KEYS = new Set([
   'added', 'createdNow', 'createdScheduled', 'createdExisting',
-  'successTitle', 'subtitle', 'reported', 'ok', 'claimOk', 'markDoneOk',
+  'subtitle', 'reported', 'ok', 'claimOk', 'markDoneOk',
 ]);
 /** Ký tự sao của điểm đánh giá ("Từ 4★"): chữ, không phải emoji; selector e2e đang dùng nguyên chuỗi này. */
 const RATING_KEYS = new Set(['rating4Chip', 'rating4']);

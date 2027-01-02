@@ -76,7 +76,8 @@ const apiServer: WebServer = {
   url: `${API_URL}/api/health`,
   cwd: '../..',
   // PORT truyền thẳng: main.ts đọc process.env.PORT → server Playwright spawn nghe đúng cổng đang chờ.
-  env: { PORT: API_PORT },
+  // Khoá Checkout SDK giả: thiếu khoá thì API từ chối mọi đơn có tiền của Mini App. Không khớp Mini App thật nào nên Zalo không nhận được gì.
+  env: { PORT: API_PORT, ZALO_CHECKOUT_PRIVATE_KEY: 'e2e-fake-checkout-key', ZALO_MINIAPP_ID: '2222222222' },
   timeout: 180_000,
   // scripts/web-gate.sh tự bật API và chờ nó trả dữ liệu trước (E2E_API_PREBOOTED=1) để `next build` của webServer dưới không dựng trang ISR
   // khi API chưa lên; dùng lại API đó thay vì báo cổng đã bận.

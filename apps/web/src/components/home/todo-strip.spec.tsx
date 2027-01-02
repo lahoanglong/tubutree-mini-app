@@ -89,6 +89,19 @@ describe('TodoStrip web — Việc cần làm (một dòng trong dải ngữ c�
     expect(c.querySelector('a[aria-label*="việc khác"]')).toBeNull();
   });
 
+  it('đơn COD đặt trong Mini App chưa xác nhận: nói chờ xác nhận, không nhắc chuyển khoản, chạm mở chi tiết đơn', async () => {
+    const cod = { ...pendingOrder, code: 'TUBU4', paymentMethod: 'COD' };
+    ordersFor = (status) => page(status === 'PENDING_PAYMENT' ? [cod] : []);
+    const c = await mount();
+    expect(c.textContent).toContain('Chờ xác nhận 250.000');
+    expect(c.textContent).not.toContain('chuyển khoản');
+    click(c.querySelector('[role="button"]'));
+    expect(mocks.push).toHaveBeenCalledWith('/tai-khoan/don-hang/TUBU4');
+    mounted!.unmount();
+    ordersFor = (status) => page(status === 'PENDING_PAYMENT' ? [{ ...cod, paymentDeadline: new Date(Date.now() - 60_000).toISOString() }] : []);
+    expect((await mount()).textContent).toContain('Đã quá hạn xác nhận');
+  });
+
   it('chỉ có đơn đang giao: dòng mở chi tiết đơn, mũi tên chevron của dòng (không có mũi tên "việc khác") và chữ phụ hướng dẫn', async () => {
     ordersFor = (status) => page(status === 'SHIPPING' ? [shippingOrder] : []);
     const c = await mount();

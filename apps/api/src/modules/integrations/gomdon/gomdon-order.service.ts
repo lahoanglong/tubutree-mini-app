@@ -563,7 +563,11 @@ export class GomdonOrderService {
       );
     }
     if (!isGomdonPayable(order)) {
-      throw new BadRequestException('Đơn trả trước chưa thanh toán — vận đơn sẽ tự tạo khi khách thanh toán.');
+      throw new BadRequestException(
+        order.paymentMethod === 'COD'
+          ? 'Khách chưa xác nhận đơn trong Zalo — vận đơn sẽ tự tạo khi khách xác nhận.'
+          : 'Đơn trả trước chưa thanh toán — vận đơn sẽ tự tạo khi khách thanh toán.',
+      );
     }
     if (!(await this.gomdonClient.isConfigured())) {
       throw new BadRequestException('Gomdon chưa cấu hình (GOMDON_BASE_URL/GOMDON_PHONE/GOMDON_PASSWORD).');

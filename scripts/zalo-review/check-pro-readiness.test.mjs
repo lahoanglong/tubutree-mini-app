@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { diskFiles } from './check-submission.mjs';
-import { ENTRY_CAP_BYTES, FILES, RUNBOOK, TOTAL_CAP_BYTES, checkBundle, checkCheckoutSdk, checkProReadiness, measureBundle } from './check-pro-readiness.mjs';
+import { ENTRY_CAP_BYTES, FILES, GUARDED_ROUTES, RUNBOOK, TOTAL_CAP_BYTES, WASTE_FEE_FILE, checkBundle, checkCheckoutSdk, checkProReadiness, measureBundle } from './check-pro-readiness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = fileURLToPath(new URL('./check-pro-readiness.mjs', import.meta.url));
@@ -24,14 +24,14 @@ function bundle(sizes) {
   return dir;
 }
 
-test('repo thật: máy chủ Checkout, Mini App không có SDK và hồ sơ đạt hết', () => {
+test('repo thật: máy chủ Checkout, Mini App bắt buộc qua SDK và hồ sơ đạt hết', () => {
   const { checks, failed } = checkProReadiness({ root: ROOT, bundleDir: ROOT, skipBundle: true });
   assert.deepEqual(failedIds(checks), []);
   assert.equal(failed, 0);
   assert.ok(checks.length >= 16);
   assert.deepEqual(
     checks.filter((c) => c.id.startsWith('mini.')).map((c) => c.id),
-    ['mini.no-sdk', 'mini.no-endpoints', 'mini.permissions'],
+    ['mini.sdk', 'mini.sdk-one-place', 'mini.endpoints', 'mini.flow', 'mini.no-bypass', 'mini.permissions'],
   );
 });
 
@@ -76,7 +76,7 @@ test('bundle: thiếu thư mục build là lỗi, --skip-bundle thì bỏ qua', 
 });
 
 test('callback chỉ kiểm mac mà thiếu overallMac thì đỏ hmac.callback', () => {
-  const f = patched(FILES.service, (s) => s.replace('!this.safeEqual(this.hmac(overallData), overallMac) || ', ''));
+  const f = patched(FILES.service, (s) => s.replace('!this.client.verify(overallData, overallMac) || ', ''));
   assert.deepEqual(failedIds(checkCheckoutSdk(f)), ['hmac.callback']);
 });
 
@@ -86,7 +86,7 @@ test('so mac bằng === thì đỏ hmac.safe-equal', () => {
 });
 
 test('đổi thuật toán ký khỏi sha256 thì đỏ hmac.sign', () => {
-  const f = patched(FILES.service, (s) => s.replace("createHmac('sha256'", "createHmac('sha1'"));
+  const f = patched(FILES.client, (s) => s.replace("createHmac('sha256'", "createHmac('sha1'"));
   assert.ok(failedIds(checkCheckoutSdk(f)).includes('hmac.sign'));
 });
 
@@ -113,15 +113,81 @@ test('khoá riêng lọt vào Mini App thì đỏ key.not-in-mini', () => {
 /** Bản đọc tệp thật có thêm một tệp nguồn Mini App `file` với nội dung `src`. */
 const withMiniFile = (file, src) => ({ read: (p) => (p === file ? src : real.read(p)), list: (d) => [...real.list(d), ...(d === 'apps/miniapp/src' ? [file] : [])] });
 
-test('Mini App gọi lại CheckoutSDK thì đỏ mini.no-sdk, chỉ đúng tệp đó', () => {
+test('CheckoutSDK dùng ngoài services/zalo-checkout.ts thì đỏ mini.sdk-one-place, chỉ đúng tệp đó', () => {
   const bad = checkCheckoutSdk(withMiniFile('apps/miniapp/src/services/pay.ts', "import { CheckoutSDK } from 'zmp-sdk/apis';\nCheckoutSDK.createOrder({});"));
-  assert.deepEqual(failedIds(bad), ['mini.no-sdk']);
-  assert.match(bad.find((c) => c.id === 'mini.no-sdk').detail, /services\/pay\.ts/);
+  assert.deepEqual(failedIds(bad), ['mini.sdk-one-place']);
+  assert.match(bad.find((c) => c.id === 'mini.sdk-one-place').detail, /services\/pay\.ts/);
 });
 
-test('Mini App gọi lại /payments/zalo-checkout/ thì đỏ mini.no-endpoints', () => {
-  const bad = checkCheckoutSdk(withMiniFile('apps/miniapp/src/services/pay.ts', "api.post('/payments/zalo-checkout/session', {});"));
-  assert.deepEqual(failedIds(bad), ['mini.no-endpoints']);
+test('luồng SDK mất createOrder, checkTransaction, sự kiện hay bước hỏi máy chủ thì đỏ mini.sdk', () => {
+  for (const [cut, name] of [
+    [/CheckoutSDK\.createOrder\(/g, 'createOrder'],
+    [/CheckoutSDK\.checkTransaction\(/g, 'checkTransaction'],
+    [/events\.on\(EventName\.PaymentDone/g, 'PaymentDone'],
+    [/events\.on\(EventName\.OpenApp/g, 'OpenApp'],
+    [/syncZaloCheckout\(/g, 'hỏi kết quả'],
+  ]) {
+    const bad = checkCheckoutSdk(patched(FILES.miniSdk, (s) => s.replace(cut, 'boQua(')));
+    assert.deepEqual(failedIds(bad), ['mini.sdk'], name);
+    assert.match(bad.find((c) => c.id === 'mini.sdk').detail, new RegExp(name));
+  }
+});
+
+test('gỡ hẳn Checkout SDK khỏi Mini App (như bản 46 bị từ chối) thì đỏ', () => {
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.miniSdk, () => 'export {};'))), ['mini.sdk']);
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.miniSdk, () => null))), ['sdk.files']);
+});
+
+test('Mini App không gọi session hay bind thì đỏ mini.endpoints', () => {
+  const bad = checkCheckoutSdk(patched(FILES.miniApi, (s) => s.replaceAll('/payments/zalo-checkout/session', '/x').replaceAll('/payments/zalo-checkout/bind', '/y')));
+  assert.deepEqual(failedIds(bad), ['mini.endpoints']);
+  assert.match(bad.find((c) => c.id === 'mini.endpoints').detail, /session, bind/);
+});
+
+test('mở thêm cách trả tiền, bỏ route hay bỏ bước chuyển sang SDK thì đỏ mini.flow', () => {
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.miniRules, (s) => s.replace("CHECKOUT_PAYMENT_METHODS = ['COD']", "CHECKOUT_PAYMENT_METHODS = ['COD', 'BANK_TRANSFER']")))), ['mini.flow']);
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.miniRoutes, (s) => s.replace('/zalo-payment/:code', '/khac/:code')))), ['mini.flow']);
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.miniCheckout, (s) => s.replace("o.status === 'PENDING_PAYMENT'", 'false')))), ['mini.flow']);
+});
+
+test('mỗi lối trả tiền ngoài SDK thêm lại vào Mini App đều đỏ mini.no-bypass', () => {
+  for (const src of [
+    'navigate(`/bank-payment/${code}`);',
+    'api.get(`/payments/bank-qr/${code}`);',
+    "api.post('/payments/zalopay/create', {});",
+    'api.post(`/orders/${code}/switch-to-cod`, {});',
+    "api.post('/dealer/orders', { items });",
+    "api.post<CtvOrderResult>('/affiliate/orders', dto);",
+    'api.get(`/waste/requests/${id}/fee-qr`);',
+    "setHomePickup({ payment: 'WALLET' });",
+  ]) {
+    assert.deepEqual(failedIds(checkCheckoutSdk(withMiniFile('apps/miniapp/src/pages/x.tsx', src))), ['mini.no-bypass'], src);
+  }
+  assert.deepEqual(failedIds(checkCheckoutSdk(withMiniFile('apps/miniapp/src/pages/x.tsx', 'setHomePickup({ payment: null });'))), []);
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.features, (s) => s.replace(/SUBSCRIPTIONS_IN_MINIAPP(.*)= false/, 'SUBSCRIPTIONS_IN_MINIAPP$1= true')))), ['mini.no-bypass']);
+});
+
+test('máy chủ bỏ chốt đơn Mini App thì đỏ server.gate', () => {
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.checkoutService, (s) => s.replace('zaloCheckout !== null && computed.total > 0', 'false')))), ['server.gate']);
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.hold, (s) => s.replace("MINI_CHECKOUT_METHODS = ['COD']", "MINI_CHECKOUT_METHODS = ['COD', 'WALLET']")))), ['server.gate']);
+});
+
+test('mỗi route tạo đơn hay thu tiền ngoài SDK mất chốt đều đỏ server.bypass', () => {
+  for (const file of [...new Set(GUARDED_ROUTES.map(([f]) => f)), WASTE_FEE_FILE]) {
+    const bad = checkCheckoutSdk(patched(file, (s) => s.replaceAll('assertWebOrderPath();', '')));
+    assert.deepEqual(failedIds(bad), ['server.bypass'], file);
+  }
+});
+
+test('notify không kiểm mac, hoặc ghi COD là đã trả tiền, thì đỏ', () => {
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.cod, (s) => s.replace('if (!this.client.verify(', 'if (false && this.client.verify(')))), ['hmac.notify']);
+  assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.cod, (s) => `${s}\nconst x = { paymentStatus: 'PAID' };`))), ['cod.never-paid']);
+});
+
+test('ghi khoá, mac hay thân webhook vào log thì đỏ key.server-only', () => {
+  for (const line of ['this.logger.warn(`sai ${mac}`);', "this.logger.warn('sai', mac);", 'this.logger.log(body);', 'console.log(this.privateKey);']) {
+    assert.deepEqual(failedIds(checkCheckoutSdk(patched(FILES.cod, (s) => `${s}\n${line}`))), ['key.server-only'], line);
+  }
 });
 
 test('chữ CheckoutSDK chỉ trong chú thích hoặc spec thì không tính', () => {
@@ -129,14 +195,14 @@ test('chữ CheckoutSDK chỉ trong chú thích hoặc spec thì không tính', 
   assert.deepEqual(failedIds(checkCheckoutSdk(withMiniFile('apps/miniapp/src/a.spec.ts', "vi.mock('zmp-sdk/apis', () => ({ CheckoutSDK: {} }));"))), []);
 });
 
-test('Mini App import API thanh toán ở ngoài cùng của zmp-sdk (createOrder, đổi tên) thì đỏ mini.no-sdk', () => {
+test('Mini App import API thanh toán ở ngoài cùng của zmp-sdk (createOrder, đổi tên) thì đỏ mini.sdk-one-place', () => {
   const bad = checkCheckoutSdk(withMiniFile('apps/miniapp/src/services/pay.ts', "import { createOrder as mk, checkTransaction } from 'zmp-sdk/apis';\nmk({}); checkTransaction({});"));
-  assert.deepEqual(failedIds(bad), ['mini.no-sdk']);
-  assert.match(bad.find((c) => c.id === 'mini.no-sdk').detail, /createOrder/);
+  assert.deepEqual(failedIds(bad), ['mini.sdk-one-place']);
+  assert.match(bad.find((c) => c.id === 'mini.sdk-one-place').detail, /createOrder/);
 });
 
-test('zalo-permissions.json khai lại CheckoutSDK thì đỏ mini.permissions', () => {
-  const f = patched(FILES.miniPermissions, (s) => s.replace('"openChat":', '"CheckoutSDK": "x",\n    "openChat":'));
+test('zalo-permissions.json không khai CheckoutSDK thì đỏ mini.permissions', () => {
+  const f = patched(FILES.miniPermissions, (s) => s.replace('"CheckoutSDK":', '"khac":'));
   assert.deepEqual(failedIds(checkCheckoutSdk(f)), ['mini.permissions']);
 });
 

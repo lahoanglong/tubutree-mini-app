@@ -152,7 +152,8 @@ export function isHandedToCarrier(o: CarrierFacts): boolean {
 }
 
 /** Nhãn trạng thái cho khách: đơn đã đặt hãng thì nói rõ, khỏi để chip "Đang đóng gói" mâu thuẫn lời "đã bàn giao". */
-export function buyerStatusLabel(o: CarrierFacts): string {
+export function buyerStatusLabel(o: CarrierFacts & { paymentMethod?: string }): string {
+  if (o.status === 'PENDING_PAYMENT' && o.paymentMethod === 'COD') return viOrderStatus.AWAITING_COD ?? o.status;
   return isCarrierBooked(o) ? viOrders.carrierBooked : (viOrderStatus[o.status] ?? o.status);
 }
 

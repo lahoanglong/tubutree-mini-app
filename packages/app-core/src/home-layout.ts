@@ -286,6 +286,8 @@ export interface HomePillarOptions {
   flashLive?: boolean;
   /** Khoá tạm ngưng đặt hàng: dòng Đổi rác không hứa miễn ship đơn sau. */
   orderingPaused?: boolean;
+  /** `false` = nền này không đặt định kỳ được (Mini App, cờ `SUBSCRIPTIONS_IN_MINIAPP`): bỏ ô Mua xoay vòng. Mặc định là có. */
+  subscriptionReady?: boolean;
 }
 
 /**
@@ -296,6 +298,7 @@ export function resolveHomeEcosystemPillars(opts: HomePillarOptions = {}): HomeE
   const pct = opts.subscribeDiscountPct != null && opts.subscribeDiscountPct > 0 ? Math.round(opts.subscribeDiscountPct * 100) : null;
   return HOME_ECOSYSTEM_PILLARS.flatMap((p): HomeEcosystemPillarSpec[] => {
     if (p.id === 'retail' && opts.flashLive === false) return [];
+    if (p.id === 'subscription' && opts.subscriptionReady === false) return [];
     if (p.id === 'recycle' && opts.wastePausedWithOpenRequests) {
       return [
         {

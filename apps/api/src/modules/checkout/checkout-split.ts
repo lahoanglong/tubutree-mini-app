@@ -366,7 +366,7 @@ interface PaymentGroup {
 
 const vnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
-function codBlockReason(groups: PaymentGroup[], transferPartners: ReadonlySet<string>, transferPaused: boolean): string | null {
+function codBlockReason(groups: PaymentGroup[], transferPartners: ReadonlySet<string>, transferPaused: boolean, codOnly: boolean): string | null {
   const over = groups.filter((g) => g.total > COD_MAX_PER_ORDER);
   if (over.length === 0) return null;
   const cap = vnd(COD_MAX_PER_ORDER);
@@ -374,6 +374,7 @@ function codBlockReason(groups: PaymentGroup[], transferPartners: ReadonlySet<st
     groups.length > 1
       ? `Thanh toán khi nhận hàng (COD) chỉ nhận mỗi đơn tối đa ${cap}, mà ${over.map((g) => `đơn do ${g.fulfiller.name} giao là ${vnd(g.total)}`).join(', ')}.`
       : `Thanh toán khi nhận hàng (COD) chỉ nhận đơn tối đa ${cap}, đơn này là ${vnd(over[0]!.total)}.`;
+  if (codOnly) return `${head} Bạn bớt số lượng để mỗi đơn không quá ${cap} nhé.`;
   if (!transferPaused && transferBlockReason(groups, transferPartners) === null) return `${head} Bạn chuyển khoản hoặc trả bằng Ví Tubu nhé.`;
   const ways = ['trả bằng Ví Tubu nếu số dư đủ'];
   if (!transferPaused && over.some((g) => g.fulfiller.kind === 'TUBU')) ways.push(`đặt riêng phần hàng ${TUBU_FULFILLER_NAME} giao để chuyển khoản`);
@@ -400,15 +401,17 @@ function transferBlockReason(groups: PaymentGroup[], transferPartners: ReadonlyS
  * trong `blockedPaymentMethods` và đặt hàng từ chối bằng đúng câu đó, nên FE không bao giờ cho chọn một cách sẽ bị từ chối.
  * `transferPartners`: mã gian hàng được nhận chuyển khoản trước (partner-transfer.ts); chỉ mở chuyển khoản, không mở cổng ví.
  * `transferPaused`: chuyển khoản đang tạm dừng cho mọi đơn (bank-transfer-pause.ts).
+ * `codOnly`: Mini App chỉ có COD, đừng chỉ khách sang cách trả không có ở đó.
  */
 export function paymentMethodBlockReason(
   groups: PaymentGroup[],
   method: string,
   transferPartners: ReadonlySet<string> = NO_TRANSFER_PARTNERS,
   transferPaused = false,
+  codOnly = false,
 ): string | null {
   if (method === 'BANK_TRANSFER' && transferPaused) return BANK_TRANSFER_PAUSED_MESSAGE;
-  if (method === 'COD') return codBlockReason(groups, transferPartners, transferPaused);
+  if (method === 'COD') return codBlockReason(groups, transferPartners, transferPaused, codOnly);
   if (MERCHANT_METHODS.includes(method as CheckoutPaymentMethod)) return null;
   return transferBlockReason(groups, method === 'BANK_TRANSFER' ? transferPartners : NO_TRANSFER_PARTNERS);
 }

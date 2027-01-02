@@ -48,9 +48,6 @@ vi.mock('../components/qr-code', () => ({ QrCode: () => null }));
 vi.mock('../components/share-poster', () => ({
   SharePoster: ({ input }: { input: unknown }) => <div data-testid="poster">{JSON.stringify(input)}</div>,
 }));
-vi.mock('../components/affiliate/ctv-order-sheet', () => ({
-  CtvOrderSheet: () => <div data-testid="ctv-order-sheet" />,
-}));
 vi.mock('../services/affiliate-api', () => ({
   getAffiliateMe: mocks.getAffiliateMe,
   registerAffiliate: mocks.registerAffiliate,
@@ -289,7 +286,7 @@ describe('Dashboard CTV — lối vào Học viện chỉ hiện khi có khoá h
   it('chưa có khoá nào: không có nút Học viện', async () => {
     mocks.fetchCourses.mockResolvedValue([]);
     renderPage();
-    await screen.findByRole('button', { name: /Lên đơn hộ khách/ });
+    await screen.findByRole('button', { name: 'Chuyển vào Ví Tubu' });
     await waitFor(() => expect(mocks.fetchCourses).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: 'Học viện CTV' })).not.toBeInTheDocument();
   });
@@ -312,6 +309,11 @@ describe('Đăng ký CTV — đồng ý điều khoản hoa hồng & thuế (C-1
   it('lợi ích đầu tiên nói về gian hàng riêng', async () => {
     renderPage();
     expect(await screen.findByText('Gian hàng riêng với đường dẫn mang tên bạn để gửi cho khách')).toBeInTheDocument();
+  });
+
+  it('lợi ích về Ví Tubu nói rõ chỉ dùng trả tiền hàng trên website', async () => {
+    renderPage();
+    expect(await screen.findByText('Hoa hồng vào Ví Tubu 1:1, dùng trả tiền hàng trên website')).toBeInTheDocument();
   });
 
   it('hiện điều khoản ngắn về hoa hồng và thuế trước nút đăng ký', async () => {
@@ -419,27 +421,18 @@ describe('Đăng ký CTV — khách vãng lai phải liên kết Zalo trước (
   });
 });
 
-describe('Dashboard CTV — lối tắt Lên đơn hộ ở đầu trang (C-064)', () => {
+describe('Dashboard CTV — Mini App không lên đơn hộ khách (đơn không qua Checkout SDK)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0 });
+    mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, canOrderForCustomer: true, referralCode: 'TUBU88', walletBalance: 0 });
   });
 
-  it('nút Chuyển vào Ví nằm trong thẻ đầu, trên lối tắt Lên đơn hộ; cả hai trước các tab, đủ cao 44px', async () => {
+  it('máy chủ cho phép lên đơn hộ vẫn không có lối tắt; Chuyển vào Ví nằm trong thẻ đầu, trước các tab', async () => {
     renderPage();
-    const entry = await screen.findByRole('button', { name: /Lên đơn hộ khách/ });
-    const withdraw = screen.getByRole('button', { name: 'Chuyển vào Ví Tubu' });
-    const tabs = screen.getByRole('tablist');
+    const withdraw = await screen.findByRole('button', { name: 'Chuyển vào Ví Tubu' });
     await waitFor(() => expect(withdraw.closest('.tubu-hero-grad')).not.toBeNull());
-    expect(withdraw.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(entry.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(parseInt(entry.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
-  });
-
-  it('chạm lối tắt mở form lên đơn hộ', async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Lên đơn hộ khách/ }));
-    expect(await screen.findByTestId('ctv-order-sheet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Lên đơn hộ/ })).toBeNull();
+    expect(withdraw.compareDocumentPosition(screen.getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -506,7 +499,7 @@ describe('Trang CTV — đúng một h1 ở mọi trạng thái (C-114)', () => 
   it('dashboard CTV', async () => {
     mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, referralCode: 'TUBU88', walletBalance: 0 });
     renderPage();
-    await screen.findByRole('button', { name: /Lên đơn hộ khách/ });
+    await screen.findByRole('button', { name: 'Chuyển vào Ví Tubu' });
     expect(h1s().map((h) => h.textContent)).toEqual(['Cộng tác viên']);
   });
 });
@@ -981,7 +974,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     } as Awaited<ReturnType<typeof getAffiliateDashboard>>);
   });
 
-  it('ba lối tắt ngay dưới thẻ hoa hồng, trước các tab, bậc, thưởng mốc và mã giới thiệu', async () => {
+  it('hai lối tắt ngay dưới thẻ hoa hồng, trước các tab, bậc, thưởng mốc và mã giới thiệu', async () => {
     vi.mocked(getCtvMilestones).mockResolvedValue({
       monthKey: '2026-10', currentRevenue: 0, pendingRevenue: 0, holdDays: 20, previousMonth: null,
       milestones: [{ id: 'M1', title: 'Mốc 3 triệu', threshold: 3_000_000, rewardPoints: 50, description: '', achieved: false, claimed: false, canClaim: false, progressPct: 0 }],
@@ -989,7 +982,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     renderPage();
     const group = await screen.findByRole('group', { name: 'Lối tắt của CTV' });
     const names = Array.from(group.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Chia sẻ link và mã giới thiệu', 'Gian hàng của tôi', 'Lên đơn hộ khách']);
+    expect(names).toEqual(['Chia sẻ link và mã giới thiệu', 'Gian hàng của tôi']);
     expect(screen.queryByTestId('partner-earn-pills')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Kênh đại lý sỉ' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/dealer');
@@ -1002,7 +995,7 @@ describe('Trang CTV — bố cục mới: lối tắt dưới thẻ hoa hồng (
     expect(before(group, await screen.findByRole('heading', { level: 2, name: 'Mã giới thiệu của bạn' }))).toBe(true);
   });
 
-  it('đại lý (chưa lên đơn hộ được) chỉ có ba lối tắt', async () => {
+  it('đại lý (chưa lên đơn hộ được) có hai lối tắt', async () => {
     mocks.getAffiliateMe.mockResolvedValue({ isAffiliate: true, canOrderForCustomer: false, referralCode: 'TUBU88', walletBalance: 0 });
     renderPage();
     const group = await screen.findByRole('group', { name: 'Lối tắt của CTV' });

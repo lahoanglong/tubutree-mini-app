@@ -20,12 +20,16 @@ const MINI = { miniapp: true, hideRestricted: true };
 const inMini = <T>(fn: () => T) => runInClientChannel(MINI, fn);
 
 describe('nhóm hàng Mini App ẩn khi chờ Zalo duyệt (mỹ phẩm, thực phẩm bảo vệ sức khoẻ)', () => {
-  it('danh sách khớp catalog PROD 01/12: 2 danh mục, 4 thương hiệu, 24 slug ngoài danh mục, không trùng', () => {
+  it('danh sách khớp catalog PROD 29/12: 2 danh mục, 4 thương hiệu, 26 slug ngoài danh mục, không trùng', () => {
     expect([...MINIAPP_RESTRICTED_CATEGORY_IDS]).toEqual(['cat-skincare', 'cat-personal']);
     expect([...MINIAPP_RESTRICTED_BRANDS]).toEqual(['Hector', 'Pơ Lang', 'Visante', 'Anbinest']);
-    expect(MINIAPP_RESTRICTED_SLUGS).toHaveLength(24);
-    expect(new Set(MINIAPP_RESTRICTED_SLUGS).size).toBe(24);
+    expect(MINIAPP_RESTRICTED_SLUGS).toHaveLength(26);
+    expect(new Set(MINIAPP_RESTRICTED_SLUGS).size).toBe(26);
     for (const s of MINIAPP_RESTRICTED_SLUGS) expect(s).toMatch(/^[a-z0-9-]+$/);
+  });
+
+  it.each(['nuoc-rua-tay-dang-bot-fuwa3e-2l-361ad0', 'nuoc-rua-tay-fuwa3e-2l-f3f8b0'])('nước rửa tay 2L cũng ẩn như các cỡ khác: %s', (slug) => {
+    expect(isMiniappRestricted({ brand: 'Fuwa3e', slug, categoryIds: ['cat-cleaning'] })).toBe(true);
   });
 
   it('luật trên dòng: danh mục (Tubu hoặc MSS), thương hiệu không phân biệt hoa thường, slug đích danh', () => {

@@ -88,14 +88,15 @@ describe('OrdersPage (tab gốc)', () => {
     expect(screen.queryByRole('region', { name: 'Mua lại' })).toBeNull();
   });
 
-  it('đơn chuyển khoản chờ thanh toán: nút "Thanh toán ngay" mở đúng màn chuyển khoản của đơn', async () => {
+  it('đơn COD chờ xác nhận: nút "Xác nhận" mở đúng màn xác nhận Zalo của đơn', async () => {
     mocks.fetchOrders.mockResolvedValue({
-      data: [{ ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID', paymentDeadline: new Date(Date.now() + 3_600_000).toISOString() }],
+      data: [{ ...ORDER, status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID', paymentDeadline: new Date(Date.now() + 3_600_000).toISOString() }],
       meta: { page: 1, limit: 20, total: 1 },
     });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Thanh toán ngay' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TUBU-777');
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
+    expect(screen.getByText(/^Xác nhận trước /)).toBeInTheDocument();
+    expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TUBU-777');
   });
 
   it('tab "Đang xử lý" gửi group=processing', async () => {

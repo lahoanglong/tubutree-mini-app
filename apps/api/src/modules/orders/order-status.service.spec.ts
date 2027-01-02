@@ -3,7 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { OrderStatusService, InvalidOrderTransitionError } from './order-status.service';
 import { UnpaidPrepaidTransitionError } from './order-transition';
 import { OrderReversalService } from './order-reversal.service';
-import { pendingPaymentCancelOpts } from './pending-payment-cancel';
+import { pendingPaymentCancelOpts, unconfirmedCodCancelOpts } from './pending-payment-cancel';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
@@ -95,6 +95,7 @@ describe('OrderStatusService', () => {
   it.each([
     ['nhân viên chọn lý do', { actorType: 'ADMIN' as const, cancelReasonCode: 'OUT_OF_STOCK' as const }, 'OUT_OF_STOCK'],
     ['tự huỷ quá hạn', pendingPaymentCancelOpts('quá hạn'), 'PAYMENT_TIMEOUT'],
+    ['khách không xác nhận COD trong Zalo', unconfirmedCodCancelOpts(false), 'ZALO_COD_UNCONFIRMED'],
     ['gian hàng huỷ', { actorType: 'MERCHANT' as const }, 'SELLER'],
     ['không rõ (lệnh MSS)', { actorType: 'ADMIN' as const }, null],
   ])('dòng lịch sử huỷ ghi mã lý do: %s', async (_ten, opts, reasonCode) => {
@@ -176,6 +177,38 @@ describe('OrderStatusService', () => {
     mockTx();
     await service.setStatus('o1', 'CANCELLED' as never, { actorType: 'MERCHANT', note: 'Hết hàng' });
     expect((notifications.notify as jest.Mock).mock.calls.filter((c) => c[0] === 'shop-owner' && c[1] === 'MERCHANT_ORDER_CANCELLED')).toHaveLength(0);
+  });
+
+  it.each([
+    ['đơn COD chờ xác nhận trong Zalo', 'PENDING_PAYMENT', 'CONFIRMED', 1],
+    ['đơn COD chờ xác nhận, bấm thẳng đóng gói', 'PENDING_PAYMENT', 'PACKED', 1],
+    ['đơn COD chờ xác nhận nhưng hàng đã giao đi', 'PENDING_PAYMENT', 'SHIPPING', 0],
+    ['đơn COD đã xác nhận, chuyển sang đóng gói', 'CONFIRMED', 'PACKED', 0],
+  ])('xác nhận tay %s: gian hàng nhận MERCHANT_ORDER_NEW %s → %s đúng %i lần', async (_name, from, to, times) => {
+    const order = makeOrder({ status: from, paymentMethod: 'COD', paymentStatus: 'UNPAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: to });
+    (prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest
+      .fn()
+      .mockResolvedValue({ fulfiller: 'MERCHANT', paymentMethod: 'COD', paymentHoldUntil: null, paidAt: null, fulfillerStorefront: { ownerUserId: 'shop-owner' } });
+    mockTx();
+    await service.setStatus('o1', to as never, { actorType: 'ADMIN', actorId: 'admin-1' });
+    const calls = notifications.notify.mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW');
+    expect(calls).toEqual(Array.from({ length: times }, () => ['shop-owner', 'MERCHANT_ORDER_NEW', { order_code: 'TUBU1', total: '100.000' }]));
+  });
+
+  it('đơn COD khách chưa xác nhận trong Zalo bị huỷ: gian hàng chưa từng biết đơn nên không nhận tin huỷ, khách vẫn nhận', async () => {
+    const order = makeOrder({ status: 'PENDING_PAYMENT', paymentMethod: 'COD', paymentStatus: 'UNPAID' });
+    prisma.order.findFirst.mockResolvedValue(order);
+    prisma.order.findUniqueOrThrow.mockResolvedValue({ ...order, status: 'CANCELLED' });
+    (prisma.order as unknown as { findUnique: jest.Mock }).findUnique = jest
+      .fn()
+      .mockResolvedValue({ fulfiller: 'MERCHANT', fulfillerStorefront: { ownerUserId: 'shop-owner' } });
+    mockTx();
+    await service.setStatus('o1', 'CANCELLED' as never, { actorType: 'SYSTEM', note: 'Tự huỷ' });
+    const events = notifications.notify.mock.calls.map((c) => c[1]);
+    expect(events).not.toContain('MERCHANT_ORDER_CANCELLED');
+    expect(events).toContain('ORDER_CANCELLED');
   });
 
   it.each([

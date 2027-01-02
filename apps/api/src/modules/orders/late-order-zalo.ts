@@ -41,6 +41,7 @@ export interface LateOrder {
   paidAt: Date | null;
   paymentHoldUntil: Date | null;
   merchantAcceptedAt: Date | null;
+  codConfirmedAt?: Date | null;
   mismatch: boolean;
   attentionAt: Date | null;
   /** Lượt gần nhất đã gửi hoặc đang chờ gửi; lượt bỏ qua (chưa nhắn gì) không tính. */
@@ -51,8 +52,9 @@ export interface LateOrder {
   pending: boolean;
 }
 
-/** Mốc tính trễ: đơn trả trước là lúc nhận tiền, đơn khác là lúc đặt. */
-const startOf = (o: Pick<LateOrder, 'createdAt' | 'paidAt' | 'paymentMethod'>): Date => (o.paymentMethod !== 'COD' && o.paidAt ? o.paidAt : o.createdAt);
+/** Mốc tính trễ: đơn trả trước là lúc nhận tiền, đơn COD từng chờ xác nhận trong Zalo là lúc khách xác nhận, đơn khác là lúc đặt. */
+const startOf = (o: Pick<LateOrder, 'createdAt' | 'paidAt' | 'paymentMethod' | 'codConfirmedAt'>): Date =>
+  o.codConfirmedAt ?? (o.paymentMethod !== 'COD' && o.paidAt ? o.paidAt : o.createdAt);
 
 export interface LateRules {
   confirmHours: number;
@@ -95,6 +97,8 @@ export async function findLateOrders(prisma: Pick<PrismaService, '$queryRaw'>, r
   const rows = await prisma.$queryRaw<LateOrder[]>(Prisma.sql`
     SELECT o.id AS "orderId", o.code, o.status::text AS status, o.fulfiller::text AS fulfiller, o."createdAt", o."paymentMethod"::text AS "paymentMethod",
            o."paidAt", o."paymentHoldUntil", o."merchantAcceptedAt",
+           (SELECT MAX(h."createdAt") FROM order_status_history h
+             WHERE h."orderId" = o.id AND o."paymentMethod" = 'COD' AND h."fromStatus" = 'PENDING_PAYMENT' AND h."toStatus" IN ('CONFIRMED', 'PACKED')) AS "codConfirmedAt",
            COALESCE(position(${ATTENTION_TOTAL_MISMATCH} IN o."pancakeAttention"), 0) > 0 AS mismatch,
            o."pancakeAttentionAt" AS "attentionAt", n.kind AS "lastKind", n.at AS "lastAt", c.rounds, c.pending
       FROM orders o
@@ -176,7 +180,7 @@ export function lateOrderText(o: LateOrder, rules: LateRules, now: Date): string
   const reopens = merchant ? null : warehouseReopens(now, rules.calendar);
   return [
     `${isOrderLate(o, rules, now) ? 'Đơn chưa xử lý' : 'Đơn cần kiểm tiền'} ${o.code}`,
-    `đặt ${timeDayMonth(o.createdAt)}${start.getTime() === o.createdAt.getTime() ? '' : `, nhận tiền ${timeDayMonth(start)}`}`,
+    `đặt ${timeDayMonth(o.createdAt)}${start.getTime() === o.createdAt.getTime() ? '' : `, ${o.codConfirmedAt ? 'xác nhận' : 'nhận tiền'} ${timeDayMonth(start)}`}`,
     step,
     `đã chờ ${waited(now.getTime() - start.getTime())}`,
     ...(o.mismatch ? ['kiểm lại tổng tiền với Pancake trước khi gửi'] : []),
