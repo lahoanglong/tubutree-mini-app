@@ -137,7 +137,7 @@ describe('tạm ngưng đặt hàng: mô tả meta bỏ vế hứa mua, hứa gi
   it('hoa tươi', async () => {
     const r = await both(async () => (await flowerMeta({})).description);
     expect(r.open).toContain('hẹn giờ giao trên Tubu Tree');
-    expect(r.paused).toBe('Giao bởi La Vie Est Belle - Flower & Gift.');
+    expect(r.paused).toBe('Khu Hoa & Quà tặng của Tubu Tree cùng La Vie Est Belle: xem mẫu hoa sinh nhật, khai trương, ngày Tết, chia buồn và Noel, kèm giá.');
   });
 
   it('kiểm tra giao hàng', async () => {

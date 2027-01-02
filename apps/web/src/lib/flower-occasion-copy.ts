@@ -30,7 +30,7 @@ export const OCCASION_COPY: Readonly<Record<FlowerOccasionKey, OccasionCopy>> = 
     title: 'Hoa khai trương, hẹn giờ giao tại TP.HCM',
     description: 'Hoa mừng khai trương cho cửa hàng, văn phòng. Hẹn khung giờ giao tại TP.HCM, kèm thiệp in lời chúc.',
     h1: 'Hoa khai trương',
-    paused: { title: 'Hoa khai trương tại TP.HCM', description: 'Xem các mẫu hoa mừng khai trương cho cửa hàng, văn phòng.' },
+    paused: { title: 'Hoa khai trương tại TP.HCM', description: 'Xem các mẫu hoa mừng khai trương của La Vie Est Belle trên Tubu Tree.' },
     intro: 'Hoa mừng cửa hàng, văn phòng mới. Hẹn khung giờ trước buổi lễ, lời chúc in sẵn trên thiệp.',
   },
   tet: {
