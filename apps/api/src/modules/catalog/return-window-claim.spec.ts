@@ -41,8 +41,21 @@ describe('returnWindowProblems', () => {
     for (const t of bad) expect(returnWindowProblems(t)).toHaveLength(1);
   });
 
-  it('dạng "N ngày" đứng trước chữ đổi trả vẫn bị chặn', () => {
-    expect(returnWindowProblems('Trong 15 ngày đầu, Tubu Tree đổi trả nếu có lỗi.')).toHaveLength(1);
+  it('"N ngày" đứng trước chữ đổi trả trong cùng mệnh đề vẫn bị chặn', () => {
+    expect(returnWindowProblems('Trong 15 ngày đầu Tubu Tree đổi trả nếu có lỗi.')).toHaveLength(1);
+  });
+
+  it('số ngày của việc khác trong cùng câu (dấu phẩy) hoặc khác thẻ HTML không bị chặn nhầm', () => {
+    expect(returnWindowProblems('Đổi trả trong 7 ngày, hoàn tiền trong 3 ngày làm việc.')).toEqual([]);
+    expect(returnWindowProblems('Giao trong 3 ngày, đổi trả trong 7 ngày.')).toEqual([]);
+    expect(returnWindowProblems('<p>Đổi trả 7 ngày</p><p>Dùng trong 30 ngày</p>')).toEqual([]);
+  });
+
+  it('lách bằng &nbsp;, thẻ HTML, số và chữ "ngày" ở hai dòng, "đổi và trả" vẫn bị chặn', () => {
+    expect(returnWindowProblems('Đổi trả trong 15&nbsp;ngày')).toHaveLength(1);
+    expect(returnWindowProblems('<p>Đổi trả trong <b>15</b> ngày</p>')).toHaveLength(1);
+    expect(returnWindowProblems('Đổi trả trong 15\nngày')).toHaveLength(1);
+    expect(returnWindowProblems('Đổi và trả trong 15 ngày')).toHaveLength(1);
   });
 
   it('số ngày theo tham số (khi cấu hình đổi)', () => {
