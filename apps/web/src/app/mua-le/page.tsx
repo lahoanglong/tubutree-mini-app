@@ -17,6 +17,7 @@ import { jsonLdScript } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { ui } from '@/lib/guest-ui';
 import { fetchWholeZoneCatalog } from '@/lib/zone-catalog';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import { TetCountdown } from '../tet/tet-countdown';
 import { TetCouponBanner } from '../tet/tet-coupon-banner';
 
@@ -72,7 +73,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await loadHoliday();
   if (!t) return { robots: { index: false, follow: false } };
   const { party } = await loadShelves();
-  return withBrowseSocial({ title: HOLIDAY_COPY.metaTitle, description: holidayMetaDescription({ wheel: t.wheelEnabled === true, party: party.length > 0 }), alternates: { canonical: PATH } });
+  const paused = await serverOrderingPaused(revalidate);
+  return withBrowseSocial({ title: HOLIDAY_COPY.metaTitle, description: holidayMetaDescription({ wheel: t.wheelEnabled === true, party: party.length > 0, paused }), alternates: { canonical: PATH } });
 }
 
 function Shelf({ id, title, body, products, moreHref, moreLabel }: { id: string; title: string; body: string; products: ProductCardData[]; moreHref: string; moreLabel: string }) {
@@ -99,7 +101,7 @@ export default async function HolidayPage() {
   const { pine, party } = await loadShelves();
   const wheel = holiday.wheelEnabled === true;
   const fetchedAt = Date.now();
-  const meta: Metadata = { title: HOLIDAY_COPY.metaTitle, description: holidayMetaDescription({ wheel, party: party.length > 0 }), alternates: { canonical: PATH } };
+  const meta: Metadata = { title: HOLIDAY_COPY.metaTitle, description: holidayMetaDescription({ wheel, party: party.length > 0, paused: await serverOrderingPaused(revalidate) }), alternates: { canonical: PATH } };
   const ld = browseCollectionJsonLd(meta, [{ name: 'Trang chủ', href: '/' }, { name: HOLIDAY_COPY.breadcrumb }], [...pine, ...party]);
   return (
     <main className={`${PAGE_WIDE} py-6`}>

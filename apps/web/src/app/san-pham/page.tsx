@@ -10,6 +10,7 @@ import BrowseView, { type BrowseInitial } from '@/components/catalog/browse-view
 import { firstParam, parsePage, toSearchParams, type PageSearchParams } from '@/lib/catalog-filter';
 import { createServerHttp } from '@/lib/core-http-server';
 import { seoClaimOptions } from '@/lib/seo-claim';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import { refillEntryOf } from '@/lib/refill-entry';
 import { BROWSE_INDEX_MAX_PAGE, browseBreadcrumb, browseMetadata, browseNoindex } from '@/lib/home-seo';
 import { browseText } from '@/lib/browse-text';
@@ -24,6 +25,8 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export const revalidate = 300;
+
+const browseClaim = async (): Promise<SeoClaimOptions> => ({ ...(await seoClaimOptions()), orderingPaused: await serverOrderingPaused(revalidate) });
 
 // Mỗi từ khoá và mỗi cách lọc/sắp xếp là một URL riêng: không để công cụ tìm kiếm lập chỉ mục vô số trang kết quả
 // (cùng sản phẩm với danh mục gốc, chỉ khác lối vào). Nhãn, danh mục (đứng một mình, có thật) và số trang thì mỗi biến thể có tiêu đề + canonical
@@ -75,7 +78,7 @@ export async function generateMetadata({ searchParams }: { searchParams: PageSea
   const [categories, brands, claim] = await Promise.all([
     needsCategories ? fetchCategories(createServerHttp()) : undefined,
     needsBrands ? fetchBrands(createServerHttp()) : undefined,
-    seoClaimOptions(),
+    browseClaim(),
   ]);
   return withBrowseSocial(browseMetaFor(params, brands, categories, claim)!);
 }
@@ -178,7 +181,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: PageS
   const initial: BrowseInitial | null = catalog
     ? { urlKey: serializeSearchState(state).toString(), page: catalog, startPage }
     : null;
-  const meta = browseMetaFor(params, brands, categories, await seoClaimOptions());
+  const meta = browseMetaFor(params, brands, categories, await browseClaim());
   const crumbs = breadcrumbOf(meta, params, state.brands, categories);
   // ItemList = đúng các món có trong HTML máy chủ: kệ Bán chạy ở hub, trang danh sách đầu ở trạng thái khác (vị trí nối tiếp các trang trước).
   const collection =

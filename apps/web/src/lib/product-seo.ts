@@ -196,12 +196,31 @@ function appendSentence(text: string, tail: string, max: number): string {
 
 const BUY_PROMISE_SENTENCE = /(^|[.!?…])\s*mua tại Tubu Tree(?:, giao nhanh toàn quốc)?\.?$/i;
 
+/** Vế mời mua hay hứa giao trong mô tả đã duyệt; "Giao…" cụt là câu giao hàng bị cắt giữa chừng. */
+const PROMISE_CLAUSE = /^(?:giao (?:hàng|tận|toàn quốc)|giao(?=…|\.|$)|mua(?=…|\.{3}| \d| nhiều)|miễn phí (?:giao|ship)|freeship)|giao nhanh/i;
+
+/** Tạm ngưng đặt hàng: bỏ chữ "Mua" mở đầu, và từ vế mời mua hay hứa giao tới hết câu đó. */
+function dropBuyPromises(text: string): string {
+  return text
+    .split(/(?<=[.!?…])\s+/)
+    .map((sentence) => {
+      // Dấu phẩy không có khoảng trắng là dấu thập phân ("2,1L").
+      const clauses = sentence.split(/,\s+/);
+      const at = clauses.findIndex((c) => PROMISE_CLAUSE.test(c));
+      if (at < 0) return sentence;
+      return at === 0 ? '' : `${clauses.slice(0, at).join(', ')}.`;
+    })
+    .filter(Boolean)
+    .join(' ')
+    .replace(/^Mua (?!tại )(?=.*?tại Tubu Tree)/, '');
+}
+
 /** Mô tả quá ngắn của hàng Tubu Tree tự bán: bỏ câu "Mua tại Tubu Tree." cũ rồi nối câu nơi bán. Hàng khác giữ nguyên mô tả. */
 function withShopSentence(text: string, max: number, promise: boolean, hideGenuine = false, paused = false): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   if (paused) {
     const source = hideGenuine ? stripGenuine(flat) : flat;
-    const core = source.replace(BUY_PROMISE_SENTENCE, '$1').trim();
+    const core = dropBuyPromises(source.replace(BUY_PROMISE_SENTENCE, '$1').trim());
     // Mô tả vốn đã có câu nơi mua thì chỉ cắt câu đó, không nối câu khác thay vào.
     if (hideGenuine || !promise || core !== source || flat.length >= META_DESCRIPTION_MIN || hasGenuine(core)) return core;
     return appendSentence(core, `Hàng ${GENUINE} tại Tubu Tree.`, max);
@@ -252,14 +271,19 @@ function baseDescription(p: DescribedProduct): [text: string, max: number] {
   if (approved) return [trimAtWord(approved, META_DESC_APPROVED_MAX), META_DESC_APPROVED_MAX];
   const own = dropNameEcho(ownText(p), p.name);
   if (own) return [trimAtWord(own), META_DESCRIPTION_MAX];
+  return [nameLine(p), META_DESCRIPTION_MAX];
+}
+
+function nameLine(p: Pick<DescribedProduct, 'name' | 'brand'>): string {
   const brand = p.brand?.trim();
-  return [isOwnBrand(brand) ? `${p.name} — sản phẩm thiên nhiên.` : `${p.name} — ${brand}.`, META_DESCRIPTION_MAX];
+  return isOwnBrand(brand) ? `${p.name} — sản phẩm thiên nhiên.` : `${p.name} — ${brand}.`;
 }
 
 /** Mô tả meta: mô tả gốc (`baseDescription`); hàng Tubu Tree tự bán mà mô tả dưới 120 ký tự thì nối câu nơi bán (`withShopSentence`). */
 export function productMetaDescription(p: DescribedProduct, opts: SeoClaimOptions = {}): string {
   const [text, max] = baseDescription(p);
-  return withShopSentence(text, max, tubuSells(p), opts.hideGenuineClaim === true, opts.orderingPaused === true);
+  // Tạm ngưng mà mô tả chỉ gồm lời hứa thì cắt xong còn rỗng.
+  return withShopSentence(text, max, tubuSells(p), opts.hideGenuineClaim === true, opts.orderingPaused === true) || nameLine(p);
 }
 
 const SHARE_CARD_MAX = 200;

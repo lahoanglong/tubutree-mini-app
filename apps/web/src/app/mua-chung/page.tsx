@@ -9,12 +9,14 @@ const TITLE = 'Mua chung giá tốt';
 const DESCRIPTION = 'Rủ thêm bạn cho đủ nhóm — đủ người, ai cũng nhận mã giảm giá khi mua chung trên Tubu Tree.';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const description = (await serverOrderingPaused()) ? DESCRIPTION.replace(' khi mua chung trên Tubu Tree', '') : DESCRIPTION;
+  const paused = await serverOrderingPaused();
+  const title = paused ? 'Mua chung' : TITLE;
+  const description = paused ? DESCRIPTION.replace(' khi mua chung trên Tubu Tree', '') : DESCRIPTION;
   return {
-    title: TITLE,
+    title,
     description,
     alternates: { canonical: '/mua-chung' },
-    openGraph: { ...ogBase, url: '/mua-chung', title: withBrand(TITLE), description },
+    openGraph: { ...ogBase, url: '/mua-chung', title: withBrand(title), description },
   };
 }
 

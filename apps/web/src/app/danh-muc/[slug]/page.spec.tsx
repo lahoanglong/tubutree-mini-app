@@ -144,6 +144,16 @@ describe('/danh-muc/<slug>: dữ liệu và SEO', () => {
   });
 });
 
+describe('/danh-muc/<slug>: tạm ngưng đặt hàng', () => {
+  it('thẻ mô tả và thẻ chia sẻ không hứa mua, giao', async () => {
+    const base = mocks.get.getMockImplementation()!;
+    mocks.get.mockImplementation(async (path: string, ...rest: unknown[]) => (path === '/config/public' ? { orderingPaused: true } : base(path, ...rest)));
+    const m = await generateMetadata(props('tay-rua-sinh-hoc'));
+    expect(m.description).toContain('xem giá và đánh giá');
+    expect(`${m.description} ${m.openGraph?.description}`).not.toMatch(/mua online|giao nhanh/);
+  });
+});
+
 describe('/danh-muc/<slug>: giới thiệu và Cẩm nang', () => {
   it('nhóm có chữ: một đoạn giới thiệu và tối đa 3 bài cùng chủ đề', async () => {
     const html = await render('tay-rua-sinh-hoc');

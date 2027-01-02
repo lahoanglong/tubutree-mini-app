@@ -31,8 +31,8 @@ type Props = { params: Promise<{ dip: string }> };
 /** Dùng chung cho metadata và trang trong một lượt dựng. */
 const load = cache((key: FlowerOccasionKey) => loadFlowerOccasion(createServerHttp({ revalidate }), key));
 
-const seoOf = (key: FlowerOccasionKey, products: readonly ProductCard[]) => {
-  const copy = OCCASION_COPY[key];
+const seoOf = (key: FlowerOccasionKey, products: readonly ProductCard[], paused: boolean) => {
+  const copy = paused ? { ...OCCASION_COPY[key], ...OCCASION_COPY[key].paused } : OCCASION_COPY[key];
   const price = priceRangeText(priceRange(products));
   return { path: flowerOccasionPath(key), title: copy.title, description: price ? `${copy.description} ${price}.` : copy.description, price };
 };
@@ -40,7 +40,7 @@ const seoOf = (key: FlowerOccasionKey, products: readonly ProductCard[]) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const key = flowerOccasionOf((await params).dip);
   const data = key && (await load(key));
-  return key && data ? staticPageMetadata(seoOf(key, data.products)) : { title: 'Hoa tươi', robots: { index: false, follow: true } };
+  return key && data ? staticPageMetadata(seoOf(key, data.products, data.config.orderingPaused === true)) : { title: 'Hoa tươi', robots: { index: false, follow: true } };
 }
 
 export default async function FlowerOccasionPage({ params }: Props) {
@@ -50,9 +50,9 @@ export default async function FlowerOccasionPage({ params }: Props) {
   if (!data) notFound();
   const { config, products } = data;
   const copy = OCCASION_COPY[key];
-  const seo = seoOf(key, products);
   const shown = products.slice(0, FLOWER_PAGE_SIZE);
   const paused = config.orderingPaused === true;
+  const seo = seoOf(key, products, paused);
   // Hai câu đầu tả cách đặt hàng (giờ chốt, viết thiệp khi đặt) nên tạm ngưng thì chỉ còn câu phạm vi giao.
   const faq = occasionFaq(copy).slice(paused ? 2 : 0);
   // Trang chia buồn không có chip giá: chip dẫn về trang lọc chung, nơi có lời chúc và dòng hoả tốc.

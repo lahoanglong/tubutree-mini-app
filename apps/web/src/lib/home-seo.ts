@@ -71,7 +71,7 @@ function categoryTitle(name: string, hideGenuine: boolean): string {
 }
 
 /** `opts.hideGenuineClaim` (cờ `seo.hide_genuine_claim`, mặc định tắt = như cũ): bật thì tiêu đề và mô tả không có chữ "chính hãng". */
-export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean, opts: { hideGenuineClaim?: boolean } = {}): Metadata {
+export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean, opts: { hideGenuineClaim?: boolean; orderingPaused?: boolean } = {}): Metadata {
   const genuine = opts.hideGenuineClaim ? '' : ' chính hãng';
   const brand = filter.brand?.slice(0, BRAND_TITLE_MAX).trim() || undefined;
   const page = filter.page && filter.page > 1 ? Math.floor(filter.page) : 1;
@@ -85,11 +85,11 @@ export function browseMetadata(filter: BrowseSeoFilter, brandKnown: boolean, opt
     // Không nêu loại hàng trong câu chung: "mỹ phẩm" sai với danh mục cà phê, thực phẩm hay tẩy rửa. Tên danh mục đã nói loại hàng.
     meta.title = categoryTitle(category.name, opts.hideGenuineClaim === true);
     meta.description = trimAtWord(
-      `${category.name}${genuine} tại Tubu Tree: sản phẩm thiên nhiên từ thương hiệu sống xanh, xem giá, đánh giá và mua online, giao nhanh toàn quốc.`,
+      `${category.name}${genuine} tại Tubu Tree: sản phẩm thiên nhiên từ thương hiệu sống xanh, ${opts.orderingPaused ? 'xem giá và đánh giá.' : 'xem giá, đánh giá và mua online, giao nhanh toàn quốc.'}`,
     );
   } else if (brand) {
     meta.title = `Sản phẩm ${brand}${page > 1 ? ` — Trang ${page}` : ''}`;
-    meta.description = `Mua sản phẩm ${brand}${genuine} tại Tubu Tree${page > 1 ? ` (trang ${page})` : ''}: hàng sống xanh, an toàn, giao nhanh toàn quốc.`;
+    meta.description = `${opts.orderingPaused ? 'Sản phẩm' : 'Mua sản phẩm'} ${brand}${genuine} tại Tubu Tree${page > 1 ? ` (trang ${page})` : ''}: hàng sống xanh, an toàn${opts.orderingPaused ? '' : ', giao nhanh toàn quốc'}.`;
   } else if (page > 1) {
     meta.title = `Sản phẩm sống xanh — Trang ${page}`;
     meta.description = `Trang ${page} danh mục mỹ phẩm và đồ tiêu dùng thiên nhiên của Tubu Tree.`;

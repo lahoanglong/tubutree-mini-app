@@ -50,6 +50,15 @@ beforeEach(() => {
   mocks.get.mockReset();
 });
 
+describe('/tet khi tạm ngưng đặt hàng', () => {
+  it.each([false, true])('khoá %s: dòng "Đặt đến hết ngày" chỉ có khi còn nhận đơn', async (paused) => {
+    api({ ...ON, orderBy: '2099-12-12T16:59:59.000Z' });
+    const base = mocks.get.getMockImplementation()!;
+    mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { orderingPaused: paused } : base(path)));
+    expect(renderToStaticMarkup(await TetPage()).includes('Đặt đến hết ngày')).toBe(!paused);
+  });
+});
+
 describe('/tet khi cờ tắt', () => {
   it.each([
     ['cờ tắt', { enabled: false, countdownTo: null, coupon: null }],
