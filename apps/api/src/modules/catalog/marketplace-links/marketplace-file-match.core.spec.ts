@@ -54,8 +54,36 @@ describe('ghép dòng sàn với món web', () => {
     expect(match(`Nước rửa chén Tubu,,,${U(4)}`)[0]).toMatchObject({ kind: 'nghi' });
   });
 
-  it('SKU khớp biến thể và dung tích khớp: chắc dù tên sàn viết khác', () => {
-    expect(match(`Dung dịch chén thơm chanh 1L,,nrc-1000 ,${U(5)}`)[0]).toMatchObject({ kind: 'chac', productId: 'p1l' });
+  it('SKU, tên và dung tích cùng khớp: chắc', () => {
+    expect(match(`Nước rửa chén Tubu 1L,,nrc-1000 ,${U(5)}`)[0]).toMatchObject({ kind: 'chac', productId: 'p1l' });
+  });
+
+  it('SKU khớp mà tên sàn khác hẳn: nghi, không tin SKU một mình', () => {
+    expect(match(`Dung dịch chén thơm chanh 1L,,nrc-1000,${U(5)}`)[0]).toMatchObject({ kind: 'nghi', productId: 'p1l' });
+    expect(match(`Bàn chải tre,,NG-2,${U(5)}`)[0]).toMatchObject({ kind: 'nghi' });
+  });
+
+  it.each([
+    'https://shopee.vn/tubutree',
+    'https://shopee.vn/search?keyword=x',
+    'https://banhang.shopee.vn/portal/product/123',
+    'https://sellercenter.lazada.vn/product/edit/1',
+    'https://seller-vn.tiktok.com/product/edit/1',
+  ])('link trang gian, tìm kiếm hay trang quản trị người bán không phải link món: %s', (url) => {
+    const platform = url.includes('lazada') ? 'lazada' : url.includes('tiktok') ? 'tiktokshop' : 'shopee';
+    const r = matchListings(readListings(`${HEAD}Nước giặt Tubu 2kg,,,${url}`, platform), products);
+    expect(r[0]).toMatchObject({ kind: 'khong-thay' });
+  });
+
+  it.each([
+    ['shopee', 'https://shopee.vn/product/123/456'],
+    ['shopee', 'https://shopee.vn/Nuoc-giat-Tubu-2kg-i.123.456'],
+    ['shopee', 'https://shp.ee/abc123'],
+    ['lazada', 'https://www.lazada.vn/products/nuoc-giat-tubu-i123456-s789.html'],
+    ['tiktokshop', 'https://shop.tiktok.com/view/product/1729384756'],
+  ])('link một món hợp lệ của %s được nhận: %s', (platform, url) => {
+    const r = matchListings(readListings(`${HEAD}Nước giặt Tubu 2kg,,,${url}`, platform), products);
+    expect(r[0]).toMatchObject({ kind: 'chac', productId: 'pgiat' });
   });
 
   it('SKU chỉ món A mà tên chỉ món B: nghi', () => {
@@ -132,6 +160,23 @@ describe('bảng duyệt, nạp, hoàn tác', () => {
     const out = apply(approve(csv, [1, 2]), ['p500', 'p1l']);
     expect(out.errors.length).toBeGreaterThan(0);
     expect(out.writes).toEqual([]);
+  });
+
+  it('cột người duyệt nhìn (trạng thái, tên web, tên sàn) lệch dòng hoặc bị sửa: từ chối', () => {
+    const nghi = csvOf(`Nước giặt Tubu hương lavender 2kg,,,${U(8)}`);
+    expect(apply(approve(nghi.replace(',nghi,', ',chac,'), [1]), ['pgiat']).errors.length).toBeGreaterThan(0);
+    const swapped = csvOf(two).replace('Nước rửa chén Tubu 500ml', 'TMP').replace('Nước rửa chén Tubu 1L', 'Nước rửa chén Tubu 500ml').replace('TMP', 'Nước rửa chén Tubu 1L');
+    expect(apply(approve(swapped, [1, 2]), ['p500', 'p1l']).errors.length).toBeGreaterThan(0);
+  });
+
+  it('mỗi dòng sẽ ghi mang theo tên web, tên sàn, trạng thái để in cho người xem trước', () => {
+    const out = apply(approve(csvOf(two), [1]), ['p500', 'p1l']);
+    expect(out.writes[0]).toMatchObject({
+      webName: 'Nước rửa chén Tubu 500ml',
+      listingName: 'Nước rửa chén Tubu',
+      kind: 'chac',
+      url: U(1),
+    });
   });
 
   it('bảng lập ở DB khác: từ chối', () => {

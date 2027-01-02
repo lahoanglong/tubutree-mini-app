@@ -54,20 +54,45 @@ const sha = (s: string, n: number): string => createHash('sha256').update(s).dig
 export const stampOf = (link: LinkValue | null | undefined): string =>
   `v_${sha(link ? `${link.url}\n${link.shopName}` : '-', 12)}`;
 
-const signatureOf = (db: string, productId: string, platform: string, url: string, shopName: string, stamp: string) =>
-  `k_${sha([db, productId, platform, url, shopName, stamp].join('\u0001'), 16)}`;
+/** Ký cả những cột người duyệt nhìn (`seen`: dòng, trạng thái, tên web, tên sàn, phân loại, lý do): lệch dòng so với món và link là bị bắt. */
+const signatureOf = (
+  db: string,
+  productId: string,
+  platform: string,
+  url: string,
+  shopName: string,
+  stamp: string,
+  seen: readonly string[],
+) => `k_${sha([db, productId, platform, url, shopName, stamp, ...seen].join('\u0001'), 16)}`;
 
 /** null = dùng được. Link phải đúng miền sàn và là link một món, không phải trang chủ hay trang gian. */
 export function listingUrlError(platform: string, url: string): string | null {
   if (!url) return 'thiếu link trong tệp (không tự ghép link từ mã)';
   const bad = linkError(platform, url);
   if (bad) return bad;
+  return productLinkShape(platform, url) ? null : 'link không phải trang của một món (trang gian, tìm kiếm hay trang quản trị người bán)';
+}
+
+// Chỉ nhận dạng link MỘT MÓN của từng sàn và link rút gọn; mọi miền người bán (banhang, sellercenter, seller-*) bị chặn.
+const SELLER_HOST = /^(?:banhang|sellercenter|seller|seller-[a-z0-9-]+|affiliate|open)\./;
+const SHORT_HOSTS = new Set(['shp.ee', 's.shopee.vn', 'lzd.co', 's.lazada.vn', 'vt.tiktok.com', 'vm.tiktok.com']);
+const PRODUCT_PATHS: Record<string, RegExp> = {
+  shopee: /^\/(?:product\/\d+\/\d+|[^/]+-i\.\d+\.\d+)\/?$/,
+  lazada: /^\/products\/[^/]+-i\d+(?:-s\d+)?\.html$/,
+  tiktokshop: /^\/(?:view\/)?product\/\d+\/?$/,
+};
+
+function productLinkShape(platform: string, url: string): boolean {
+  let u: URL;
   try {
-    if (new URL(url).pathname.replace(/\//g, '').length < 4) return 'link không phải trang của một món';
+    u = new URL(url);
   } catch {
-    return 'link không đọc được';
+    return false;
   }
-  return null;
+  const host = u.hostname.toLowerCase();
+  if (SELLER_HOST.test(host)) return false;
+  if (SHORT_HOSTS.has(host)) return /^\/[A-Za-z0-9_-]{3,}\/?$/.test(u.pathname);
+  return PRODUCT_PATHS[platform]?.test(u.pathname) ?? false;
 }
 
 function pick(headers: readonly string[], aliases: readonly string[]): number {
@@ -179,6 +204,7 @@ export function matchListings(listings: readonly Listing[], products: readonly W
     if (hit) {
       if (named.length > 0 && !named.some((x) => x.p.id === hit.item.p.id))
         return out('nghi', 'SKU chỉ món này nhưng tên trên sàn chỉ món khác', hit.item);
+      if (named.length === 0) return out('nghi', 'SKU khớp nhưng tên trên sàn khác tên món web (SKU một mình chưa đủ tin)', hit.item);
       if (!fits(hit.variationMeasure ? [hit.variationMeasure] : []))
         return out('nghi', 'SKU khớp nhưng dung tích hoặc quy cách trên sàn lệch với món web', hit.item);
       return out('chac', 'khớp mã SKU', hit.item);
@@ -237,13 +263,16 @@ const REVIEW_COLUMNS = [
 ] as const;
 type ReviewColumn = (typeof REVIEW_COLUMNS)[number];
 
-const csvCell = (raw: string, display = false): string => {
+/** Chữ đúng như sẽ đọc lại từ bảng (cắt khoảng trắng, bỏ ký tự điều khiển): ký và so trên dạng này. */
+const cleanCell = (raw: string, display = false): string => {
   // eslint-disable-next-line no-control-regex -- cố ý: xuống dòng và ký tự điều khiển trong ô sẽ làm vỡ bảng
-  let s = raw.replace(/[\u0000-\u001f]+/g, ' ');
+  let s = raw.replace(/[\u0000-\u001f]+/g, ' ').trim();
   // Ô hiển thị bắt đầu bằng = + - @ bị Excel hiểu là công thức.
   if (display && /^[=+\-@]/.test(s)) s = `'${s}`;
-  return /[",;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return s;
 };
+const quote = (s: string): string => (/[",;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+const csvCell = (raw: string, display = false): string => quote(cleanCell(raw, display));
 
 export function reviewCsv(
   results: readonly MatchResult[],
@@ -256,20 +285,21 @@ export function reviewCsv(
   const lines = results.map((r) => {
     const p = r.productId ? byId.get(r.productId) : undefined;
     const stamp = stampOf(p?.links.find((l) => l.platform === platform));
+    const seen = [String(r.line), r.kind, cleanCell(p?.name ?? '', true), cleanCell(r.listingName, true), cleanCell(r.variation, true), cleanCell(r.reason, true)];
     return [
-      String(r.line),
+      seen[0],
       r.kind,
       p?.id ?? '',
       p?.slug ?? '',
-      csvCell(p?.name ?? '', true),
-      csvCell(r.listingName, true),
-      csvCell(r.variation, true),
+      quote(seen[2]!),
+      quote(seen[3]!),
+      quote(seen[4]!),
       platform,
       csvCell(r.url),
       csvCell(shopName),
       p ? stamp : '',
-      p ? signatureOf(db, p.id, platform, r.url, shopName, stamp) : '',
-      csvCell(r.reason, true),
+      p ? signatureOf(db, p.id, platform, cleanCell(r.url), cleanCell(shopName), stamp, seen) : '',
+      quote(seen[5]!),
       '',
     ].join(',');
   });
@@ -286,6 +316,8 @@ export interface ReviewRow {
   stampOld: string;
   sig: string;
   duyet: string;
+  /** Các cột người duyệt nhìn, đã được chữ ký phủ. */
+  seen: string[];
 }
 
 export function readReviewCsv(text: string): ReviewRow[] {
@@ -305,6 +337,7 @@ export function readReviewCsv(text: string): ReviewRow[] {
       stampOld: c('dau_van_cu'),
       sig: c('chu_ky'),
       duyet: c('duyet'),
+      seen: [c('dong'), c('trang_thai'), c('ten_web'), c('ten_tren_san'), c('phan_loai'), c('ly_do')],
     };
   });
 }
@@ -317,6 +350,10 @@ export interface PlannedWrite {
   url: string;
   shopName: string;
   before: LinkValue | null;
+  /** Để in cho người xem trước: món web, tên trên sàn, chắc hay nghi. */
+  webName: string;
+  listingName: string;
+  kind: string;
 }
 export interface ApplyPlan {
   writes: PlannedWrite[];
@@ -346,7 +383,7 @@ export function planApply(
       errors.push(`dòng ${row.line}: dòng này không có món để nạp`);
       continue;
     }
-    if (row.sig !== signatureOf(db, row.productId, row.platform, row.url, row.shopName, row.stampOld)) {
+    if (row.sig !== signatureOf(db, row.productId, row.platform, row.url, row.shopName, row.stampOld, row.seen)) {
       errors.push(`dòng ${row.line}: chữ ký sai (bảng bị sửa, bị sắp xếp lệch cột, hoặc lập ở DB khác)`);
       continue;
     }
@@ -377,6 +414,9 @@ export function planApply(
         url: row.url,
         shopName: row.shopName,
         before: old ? { url: old.url, shopName: old.shopName } : null,
+        webName: row.seen[2]!,
+        listingName: row.seen[3]!,
+        kind: row.seen[1]!,
       });
   }
   return { writes, skipped, errors };

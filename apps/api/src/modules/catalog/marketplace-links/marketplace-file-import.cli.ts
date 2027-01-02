@@ -96,6 +96,9 @@ async function applyStep(prisma: PrismaClient, db: string, apply: boolean): Prom
   const plan = planApply(rows, links, publicIds, db);
   for (const e of plan.errors) console.log(`  LỖI ${e}`);
   for (const s of plan.skipped) console.log(`  bỏ dòng ${s.line} (${s.productId}): ${s.reason}`);
+  // In từng dòng sẽ ghi: cột duyet lệch một dòng trong Excel thì chữ ký không bắt được, người xem trước phải thấy đúng món, tên sàn và link.
+  for (const w of plan.writes)
+    console.log(`  GHI [${w.kind}] ${w.webName} <= "${w.listingName}" | ${w.platform} | ${w.shopName} | ${w.url}${w.before ? ` (thay ${w.before.url})` : ''}`);
   console.log(`DB: ${db} | sẽ ghi ${plan.writes.length} | bỏ ${plan.skipped.length} | lỗi ${plan.errors.length}`);
   if (plan.errors.length) {
     console.log('Có lỗi: không ghi gì.');
