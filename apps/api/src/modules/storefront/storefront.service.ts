@@ -92,6 +92,19 @@ export class StorefrontService {
     return Math.min(pct, max);
   }
 
+  /**
+   * Điều kiện khách thấy một gian hàng, kèm loại gian hàng của khu Hoa khi `zones.flower_enabled` chưa là boolean true: trang `/s/<slug>`, sitemap
+   * và Mini App cùng đọc đường này nên khu đóng thì không còn trang nào nêu tên gian. Slug so không phân biệt hoa thường như `getPublicBySlug`.
+   */
+  private async publicVisibility(): Promise<Prisma.StorefrontWhereInput> {
+    const base = publicStorefrontWhere(await this.visibilityOptions());
+    const flower = (await closedZones(this.config)).find((z) => z.zone === 'flower');
+    if (!flower) return base;
+    const hidden: Prisma.StorefrontWhereInput[] = [{ slug: { equals: flower.storefrontSlug, mode: 'insensitive' } }];
+    if (flower.storefrontIds.length > 0) hidden.push({ id: { in: flower.storefrontIds } });
+    return { ...base, AND: [...(base.AND as Prisma.StorefrontWhereInput[]), { NOT: { OR: hidden } }] };
+  }
+
   private async visibilityOptions() {
     const [roles, requireApproval] = await Promise.all([this.affiliate.commissionEligibleRoles(), isStorefrontApprovalRequired(this.config)]);
     return { eligibleRoles: [...roles], requireApproval };
@@ -333,7 +346,7 @@ export class StorefrontService {
 
   async getPublicBySlug(identifier: string) {
     const clean = identifier.trim().toLowerCase();
-    const visible = publicStorefrontWhere(await this.visibilityOptions());
+    const visible = await this.publicVisibility();
     // insensitive để gian hàng tạo TRƯỚC bản vá (slug in hoa) vẫn mở được mà không phải chờ chạy migration hạ chữ — link CTV đã
     // phát cho khách không được chết thêm ngày nào. Slug thắng subdomain/tên miền khi cùng chuỗi (xem findByIdentifierPriority).
     const sf = await findByIdentifierPriority(this.prisma, clean, (columnWhere) => this.prisma.storefront.findFirst({
@@ -449,7 +462,7 @@ export class StorefrontService {
    */
   async getPublicList() {
     const stores = await this.prisma.storefront.findMany({
-      where: { ...publicStorefrontWhere(await this.visibilityOptions()), isSample: false },
+      where: { ...(await this.publicVisibility()), isSample: false },
       select: { slug: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
       take: 500,
@@ -462,7 +475,7 @@ export class StorefrontService {
     const notFound = () => new NotFoundException('Không tìm thấy ảnh.');
     if (!isStorefrontImageKind(kind)) throw notFound();
     const sf = await this.prisma.storefront.findFirst({
-      where: { id, ...publicStorefrontWhere(await this.visibilityOptions()) },
+      where: { id, ...(await this.publicVisibility()) },
       select: { id: true, avatarUrl: true, coverUrl: true },
     });
     const image = kind === 'avatar' ? sf?.avatarUrl : sf?.coverUrl;

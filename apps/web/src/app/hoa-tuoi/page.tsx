@@ -14,7 +14,6 @@ import { API_MAX_PAGE, FLOWER_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
 import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
 import { zoneSearchTerm } from '@tubutree/app-core/browse/discover';
 import { FlowerZoneSearchView, FlowerZoneView } from './flower-zone-view';
-import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 
 export const revalidate = 300;
 
@@ -36,7 +35,10 @@ type Props = { searchParams?: Promise<SearchParamsLike> };
  */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
-  const seo = seoFor(await serverOrderingPaused(revalidate));
+  const config = await getPublicConfig(createServerHttp({ revalidate })).catch(() => undefined);
+  // Khu tắt thì trang trả 404; thẻ meta của trang 404 vẫn lên đầu HTML nên không được mang tên tiệm hoa hay lời mời mua.
+  if (config?.flowerZoneEnabled !== true) return { robots: { index: false, follow: false } };
+  const seo = seoFor(config.orderingPaused === true);
   if (zoneSearchTerm(sp?.q)) return { ...staticPageMetadata(seo), robots: { index: false, follow: true } };
   const filter = parseFlowerFilter(sp);
   if (!isFiltered(filter)) {
