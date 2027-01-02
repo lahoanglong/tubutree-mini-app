@@ -90,6 +90,16 @@ describe('OrderingPausedProvider', () => {
     useAuthStore.setState({ user: null });
   });
 
+  it('khách được cấp đặt thử thì thấy nút mua và dải chế độ thử', () => {
+    useAuthStore.setState({ user: { role: 'CUSTOMER', canTestOrder: true } as never });
+    const client = new QueryClient();
+    client.setQueryData(['public-config'], { orderingPaused: true });
+    mount(client);
+    expect(screen.getByText('open')).toBeTruthy();
+    expect(screen.queryByTestId('order-test-mode')).not.toBeNull();
+    useAuthStore.setState({ user: null });
+  });
+
   it('cờ tắt thì đang bán bình thường', async () => {
     getPublicConfig.mockResolvedValue({});
     mount();

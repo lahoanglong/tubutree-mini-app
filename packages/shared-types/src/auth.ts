@@ -25,6 +25,8 @@ export interface AuthUser {
   fullName?: string | null;
   avatarUrl?: string | null;
   role: UserRole;
+  /** Đang được cấp quyền đặt thử lúc tạm ngưng đặt hàng; vắng = không. */
+  canTestOrder?: boolean;
   tierId?: string | null;
   referralCode: string;
   /** Điểm Xanh lô thường (có hạn, trần % khi dùng). Tổng khách thấy = pointsBalance + pointsConvertedBalance. */

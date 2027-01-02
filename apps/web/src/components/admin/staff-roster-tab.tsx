@@ -15,6 +15,7 @@ import { errText } from '@/components/staff/staff-shell';
 import { formatDate } from '@/lib/format-date';
 import { RowMenu, type RowMenuItem } from '@/app/merchant/row-menu';
 import { useConfirm } from './confirm-dialog';
+import { OrderTestGrantCard } from './order-test-grant-card';
 import { SideDrawer } from './side-drawer';
 import { StaffActions, StaffCard } from './staff-list';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, chipClass, Field, INPUT_CLASS, Notice, ToneBadge } from './ui';
@@ -403,6 +404,8 @@ export function StaffRosterTab({ meId }: { meId?: string } = {}) {
           )}
         </>
       )}
+
+      <OrderTestGrantCard />
     </div>
   );
 }

@@ -34,7 +34,8 @@ import { ExternalChatService } from '../external-points/external-chat.service';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
 import { phoneLinkAlreadyLinked, phoneLinkedElsewhere, phoneLinkHasOtherPhone, phoneLinkNotAllowed, phoneLinkRetry, type PhoneLinkResponse } from './phone-link';
 import { maskPhone } from './web-login/phone-otp.rules';
-import { guestZaloId, isHashedGuestKey, legacyGuestZaloId } from './device-id';
+import { hasActiveTestGrant } from '../checkout/order-test-grant';
+import { guestZaloId,isHashedGuestKey, legacyGuestZaloId } from './device-id';
 import { emailIdentityUnchanged, emailLoginZaloId, isForeignAliasOwner, legacyEmailLoginZaloId, separateEmailLoginZaloId } from './web-login/email-otp.rules';
 
 import {

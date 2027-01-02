@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { publicConfigQuery, supportContactQuery } from '@tubutree/app-core/queries/config';
 import { BUY_ELSEWHERE_CTA } from '@tubutree/app-core/commerce/ordering-pause';
+import { AuthContext } from '@/lib/auth-context-ref';
 import { coreHttp } from '@/lib/core-http';
 import { click } from '@/test-utils/dom';
 import { mount } from './mini/harness';

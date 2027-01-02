@@ -14,7 +14,7 @@ export const CART_CLOSED_NOTICE = 'Tubu Tree chưa nhận đặt hàng trên web
 
 export const CART_CLOSED_NOTICE_MINI = 'Tubu Tree chưa nhận đặt hàng. Bạn xem sản phẩm nhé.';
 
-/** Vai được đặt thử khi khoá bật. Web chỉ dùng để hiện giao diện; máy chủ đọc vai từ DB. */
-export function isOrderTester(role: string | null | undefined): boolean {
-  return role === 'ADMIN' || role === 'STAFF';
+/** Ai được đặt thử khi khoá bật. Web chỉ dùng để hiện giao diện; máy chủ đọc vai và quyền từ DB. */
+export function isOrderTester(user: { role?: string | null; canTestOrder?: boolean } | null | undefined): boolean {
+  return user?.role === 'ADMIN' || user?.role === 'STAFF' || user?.canTestOrder === true;
 }

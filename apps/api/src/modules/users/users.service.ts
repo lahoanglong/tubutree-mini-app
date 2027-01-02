@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { hasActiveTestGrant } from '../checkout/order-test-grant';
 import { notifyAdmins } from '../../common/notify-admins';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { formatVndText as vnd } from '../../common/format-vnd';
@@ -433,7 +434,8 @@ export class UsersService {
    * thì nút "Xác minh bằng Zalo" chớp tắt tới lần tải lại.
    */
   private async present(user: Parameters<UsersService['serialize']>[0]) {
-    return { ...this.serialize(user), zaloLinkOpen: await this.zaloLinkOpen(user.id) };
+    const canTestOrder = await hasActiveTestGrant(this.prisma, user.id).catch(() => false);
+    return { ...this.serialize(user), zaloLinkOpen: await this.zaloLinkOpen(user.id), ...(canTestOrder ? { canTestOrder } : {}) };
   }
 
   /** Nút "Xác minh bằng Zalo" (tubu-w81-03): mọi khách khi cờ công khai bật, còn không thì chỉ tài khoản thử nghiệm. Không có cấu hình thì đóng. */
