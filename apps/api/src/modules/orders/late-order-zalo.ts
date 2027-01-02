@@ -41,6 +41,7 @@ export interface LateOrder {
   paidAt: Date | null;
   paymentHoldUntil: Date | null;
   merchantAcceptedAt: Date | null;
+  codConfirmedAt?: Date | null;
   mismatch: boolean;
   attentionAt: Date | null;
   /** Lượt gần nhất đã gửi hoặc đang chờ gửi; lượt bỏ qua (chưa nhắn gì) không tính. */
