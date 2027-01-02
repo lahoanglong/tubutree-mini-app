@@ -124,9 +124,9 @@ export type NotificationAction =
 export function notificationAction(
   templateCode: string,
   data: Record<string, string> | undefined,
-  opts: { hasSubscription?: boolean } = {},
+  opts: { hasSubscription?: boolean; orderingPaused?: boolean } = {},
 ): NotificationAction | null {
-  const a = coreAction(templateCode, data, { platform: 'miniapp', hasSubscription: opts.hasSubscription || SUBSCRIPTIONS_IN_MINIAPP });
+  const a = coreAction(templateCode, data, { platform: 'miniapp', hasSubscription: opts.hasSubscription || SUBSCRIPTIONS_IN_MINIAPP, orderingPaused: opts.orderingPaused });
   if (!a || a.kind === 'direct') return null;
   if (a.kind === 'reorder') return { kind: 'reorder', label: vi.reorder.reminderCta };
   if (a.kind === 'review') return { kind: 'link', label: a.label, to: `/product/${encodeURIComponent(a.productSlug)}`, state: { reviewOrderId: a.orderId } };
@@ -623,7 +623,7 @@ export default function NotificationsPage() {
             {(() => {
               const m = notificationMeta(selectedNotif.templateCode);
               const bodyText = selectedNotif.payload.body || '';
-              const action = notificationAction(selectedNotif.templateCode, selectedNotif.payload.data, { hasSubscription });
+              const action = notificationAction(selectedNotif.templateCode, selectedNotif.payload.data, { hasSubscription, orderingPaused });
               const reorderCode = notificationReorderOrder(selectedNotif.templateCode, selectedNotif.payload.data);
               const note = notificationNote(selectedNotif.templateCode);
 

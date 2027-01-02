@@ -101,8 +101,9 @@ export function notificationAction(
   templateCode: string,
   data: Record<string, string> | undefined,
   resolve: RouteResolver = resolveWebRoute,
+  orderingPaused = false,
 ): NotificationAction | null {
-  const a = coreAction(templateCode, data, { platform: 'web' });
+  const a = coreAction(templateCode, data, { platform: 'web', orderingPaused });
   if (!a) return null;
   if (a.kind === 'direct') return { kind: 'link', label: a.label, to: a.to };
   if (a.kind === 'review') return { kind: 'link', label: a.label, to: reviewHref(a.productSlug, a.orderId) };

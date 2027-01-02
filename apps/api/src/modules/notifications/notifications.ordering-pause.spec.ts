@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { NotificationsService } from './notifications.service';
 import { BUY_INVITE_CODES } from './buy-invite-codes';
 import { PROMO_CODES } from './notification-categories';
@@ -85,6 +87,60 @@ describe('tạm ngưng đặt hàng: tin mời mua tự dừng', () => {
       await svc.notify('u1', 'GROUP_BUY_FAILED', { product: 'Gạo' });
       expect(create.mock.calls[0][0].data.payload.body).toBe(body);
     }
+  });
+
+  const seededBody = (code: string): string => {
+    const src = readFileSync(join(__dirname, '../../../prisma/seed.ts'), 'utf-8');
+    const open = src.indexOf('[', src.indexOf('=', src.indexOf('const NOTIFICATION_TEMPLATES = [')));
+    const rows = new Function(`return ${src.slice(open, src.indexOf('\n];', open) + 2)};`)() as { code: string; bodyTemplate: string }[];
+    return rows.find((r) => r.code === code)!.bodyTemplate;
+  };
+
+  it.each([
+    [
+      'GROUP_BUY_SUCCESS',
+      { discount: '10%', product: 'Gạo', code: 'GB-1', expires: '10/01/2027' },
+      'Nhóm mua chung "Gạo" đã đủ người. Bạn nhận mã giảm 10%: GB-1. Mã có hạn đến 10/01/2027.',
+    ],
+    [
+      'GROUP_BUY_SUCCESS',
+      { discount: '10%', product: '', code: 'GB-1', expires: '10/01/2027' },
+      'Nhóm mua chung đã đủ người. Bạn nhận mã giảm 10%: GB-1. Mã có hạn đến 10/01/2027.',
+    ],
+    [
+      'GOODWILL_POINTS_CREDITED',
+      { points: '30.000', order_note: ' cho đơn TB-1' },
+      'Tubu Tree tặng bạn 30.000 Điểm Xanh cho đơn TB-1. Điểm đã vào tài khoản. Cảm ơn bạn đã thông cảm 🌿',
+    ],
+    ['GOODWILL_WALLET_CREDITED', { amount: '30.000đ', order_note: '' }, 'Tubu Tree tặng bạn 30.000đ vào Ví Tubu. Cảm ơn bạn đã thông cảm 🌿'],
+    ['COMMISSION_WALLET_CREDITED', { amount: '50.000đ', count: '1', tax_note: '' }, '💰 Tubu Tree đã chuyển 50.000đ hoa hồng (1 đơn) vào Ví của bạn.'],
+    ['DEALER_APPLICATION_APPROVED', { tier: 'Bạc' }, '🎉 Hồ sơ đại lý của bạn đã được duyệt, bậc Bạc. Vào mục Đại lý để xem bảng giá sỉ.'],
+    ['ORDER_PAYMENT_EXPIRED', { order_code: 'TB-1' }, 'Đơn TB-1 đã tự huỷ vì quá hạn thanh toán. Nếu bạn đã chuyển khoản, Tubu Tree sẽ báo bạn cách nhận lại tiền.'],
+    [
+      'COMMISSION_WALLET_CREDITED',
+      { amount: '50.000đ', count: '2', tax_note: ' (đã khấu trừ thuế TNCN 5.000đ)' },
+      '💰 Tubu Tree đã chuyển 50.000đ hoa hồng (2 đơn) vào Ví của bạn (đã khấu trừ thuế TNCN 5.000đ).',
+    ],
+  ] as [string, Record<string, string>, string][])('%s: đang ngưng thì bỏ vế mời mua, tắt công tắc thì chữ mẫu như cũ', async (code, data, pausedBody) => {
+    const tpl = { code, channel: 'INAPP', zaloTemplateId: null, bodyTemplate: seededBody(code) };
+    const asSeeded = tpl.bodyTemplate.replace(/\{\{(\w+)\}\}/g, (_, k: string) => data[k] ?? '');
+    for (const [paused, body] of [[true, pausedBody], [false, asSeeded]] as const) {
+      const { svc, create } = build(paused);
+      const { prisma } = svc as unknown as { prisma: { notificationTemplate: { findUnique: jest.Mock } } };
+      invalidateTemplateCache(prisma as unknown as PrismaService);
+      prisma.notificationTemplate.findUnique.mockResolvedValue(tpl);
+      expect(await svc.notifyWithOutcome('u1', code, data)).toBe('STORED');
+      expect(create.mock.calls[0][0].data.payload.body).toBe(body);
+      // Kênh ngoài app (Zalo OA của quà bù) dựng thân qua renderBody.
+      expect(await svc.renderBody(code, data)).toBe(body);
+    }
+  });
+
+  it('đọc khoá lỗi: tin về việc đã xảy ra vẫn lưu, dùng chữ mẫu', async () => {
+    const { svc, create } = build(false);
+    (svc as unknown as { config: { get: jest.Mock } }).config.get.mockRejectedValue(new Error('db'));
+    expect(await svc.notifyWithOutcome('u1', 'ORDER_PAYMENT_EXPIRED', { order_code: 'TB-1' })).toBe('STORED');
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('danh sách đủ, và mọi tin khuyến mãi theo phân nhóm đều nằm trong đó', () => {

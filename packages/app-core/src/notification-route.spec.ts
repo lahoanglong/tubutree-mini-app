@@ -253,6 +253,11 @@ describe('E-81: giờ vàng và mua chung', () => {
   it('GROUP_BUY_SUCCESS có product_slug: "Dùng mã, mua ngay" mở sản phẩm; không có thì giữ nút về Mua chung', () => {
     expect(notificationAction('GROUP_BUY_SUCCESS', { discount: '15.000', product_slug: 'nuoc-rua-chen' }, mini)).toEqual({ kind: 'link', label: 'Dùng mã, mua ngay', to: '/product/nuoc-rua-chen' });
     expect(notificationAction('GROUP_BUY_SUCCESS', { discount: '15.000' }, mini)).toEqual({ kind: 'link', label: 'Xem mua chung', to: '/group-buy' });
+    for (const platform of ['miniapp', 'web'] as const) {
+      const paused = { platform, orderingPaused: true };
+      expect(notificationAction('GROUP_BUY_SUCCESS', { product_slug: 'nuoc-rua-chen' }, paused)).toEqual({ kind: 'link', label: 'Xem sản phẩm', to: '/product/nuoc-rua-chen' });
+      expect(notificationAction('EXTERNAL_POINTS_CREDITED', {}, paused)).toEqual({ kind: 'link', label: 'Xem Điểm Xanh', to: '/loyalty' });
+    }
   });
 });
 
