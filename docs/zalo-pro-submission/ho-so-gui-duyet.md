@@ -117,3 +117,4 @@ Trạng thái cờ đọc từ cấu hình công khai ngày 29/12.
 | R10 | Mục 4.8: tiêu đề chính sách phải nói rõ là của Mini App nào | Tiêu đề chỉ ghi "Điều khoản sử dụng", "Chính sách bảo mật"; đoạn mở đầu có tên Mini App Zalo "Tubu Tree" | Chủ quyết có thêm "của Mini App Tubu Tree" vào tiêu đề không |
 | R11 | Chính sách mở trong Mini App phải khớp cách bán | Sáu chính sách đang đăng còn nói cách trả của website như của cả Mini App | Nhập bản sửa cùng lúc lên bản, xem RUNBOOK mục 3 |
 | R12 | Mục 9.4: chương trình có thời hạn phải ghi ngày bắt đầu và kết thúc | Vòng quay Tết ghi 28/12/2026 đến 08/02/2027 trong mô tả phiên bản | Đã xử lý |
+| R13 | Người duyệt phải thử được thanh toán | Từ 02/01 website và Mini App đang tạm ngưng đặt hàng (`checkout.ordering_paused`): khách thường không có nút mua nên không làm được các bước ở mục 6 | Chủ quyết trước khi nộp: mở đặt hàng trong thời gian duyệt, hoặc nộp khi vẫn khoá và chấp nhận có thể bị từ chối |
