@@ -17,6 +17,7 @@ const PATH = '/admin/order-test-grants';
 
 /** Cấp quyền đặt thử lúc tạm ngưng đặt hàng. Chỉ tải danh sách khi mở. */
 export function OrderTestGrantCard() {
+  const [open, setOpen] = useState(false);
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [phone, setPhone] = useState('');
   const [days, setDays] = useState('7');
@@ -39,8 +40,16 @@ export function OrderTestGrantCard() {
   const valid = PHONE_RE.test(phone.trim()) && Number.isInteger(d) && d >= 1 && d <= 30;
 
   return (
-    <details onToggle={(e) => e.currentTarget.open && grants === null && void run()}>
+    <details
+      onToggle={(e) => {
+        setOpen(e.currentTarget.open);
+        if (e.currentTarget.open && grants === null) void run();
+      }}
+    >
       <summary className="cursor-pointer py-2 text-sm font-semibold text-stone-800">Quyền đặt thử</summary>
+      {/* Dựng khi mở: ô số và nút ở đây trùng nhãn với form cấp quyền nhân sự ngay trên. */}
+      {open && (
+      <>
       <form
         className="space-y-2"
         onSubmit={(e) => {
@@ -80,6 +89,8 @@ export function OrderTestGrantCard() {
           </li>
         ))}
       </ul>
+      </>
+      )}
     </details>
   );
 }
