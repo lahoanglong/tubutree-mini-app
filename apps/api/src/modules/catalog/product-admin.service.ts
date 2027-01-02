@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { parseQuantityTiers, parseStoryConfig, quantityTiersProblem, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
 import { ImageResizeService } from './image-resize.service';
 import { stampStoryPhotos } from './story-photos';
+import { returnWindowProblems } from './return-window-claim';
 
 export const PRODUCT_IMAGES_MAX = 8;
 /** Trần cứng của DTO: đồng bộ Pancake gộp ảnh của cả các phân loại nên một sản phẩm có thể có hơn 8 ảnh; admin vẫn lưu lại được (xem `update`) nhưng không thêm tới mức vô hạn. */
@@ -98,6 +99,11 @@ export class ProductAdminService {
     private readonly imageResize: ImageResizeService,
   ) {}
 
+  private assertReturnWindow(label: string, text: string): void {
+    const [first] = returnWindowProblems(text);
+    if (first) throw new BadRequestException(`${label}: ${first}`);
+  }
+
   async get(id: string) {
     const p = await this.prisma.product.findUnique({ where: { id }, select: SELECT });
     if (!p) throw new NotFoundException('Không tìm thấy sản phẩm.');
@@ -138,10 +144,12 @@ export class ProductAdminService {
     }
     if (patch.description !== undefined) {
       const description = patch.description.trim();
+      this.assertReturnWindow('Mô tả', description);
       data.description = description;
     }
     if (patch.shortDesc !== undefined) {
       const shortDesc = patch.shortDesc?.trim() || null;
+      this.assertReturnWindow('Mô tả ngắn', shortDesc ?? '');
       data.shortDesc = shortDesc;
     }
     let videosNext: string[] | null = null;
