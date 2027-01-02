@@ -287,7 +287,7 @@ export function pancakePushGate(order: {
   gomdonPartnerCode?: string | null;
   gomdonStatus?: string | null;
   items: { backorderedQty?: number | null }[];
-  isTest?: boolean;
+  isTest: boolean;
 }): PancakePushGate {
   if (order.isTest) return 'TEST';
   if (isMerchantFulfilledOrder(order)) return 'MERCHANT';

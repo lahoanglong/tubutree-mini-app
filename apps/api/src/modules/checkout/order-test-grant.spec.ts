@@ -76,7 +76,7 @@ describe('đơn thử không ra khỏi Tubu', () => {
 
   it('cổng đẩy Pancake trả TEST', () => {
     expect(pancakePushGate({ ...order, isTest: true })).toBe('TEST');
-    expect(pancakePushGate(order)).toBe('PUSH');
+    expect(pancakePushGate({ ...order, isTest: false })).toBe('PUSH');
   });
   it('không báo nhân viên đơn mới và đơn huỷ', async () => {
     const notify = jest.fn();

@@ -514,6 +514,7 @@ export class OpsHealthService {
             pancakePushClaimedAt: true,
             type: true,
             fulfiller: true,
+            isTest: true,
             paymentMethod: true,
             paymentStatus: true,
             hasRecyclingPickup: true,
@@ -544,8 +545,8 @@ export class OpsHealthService {
     const configured = this.pancakeConfigured();
     const nowMs = now.getTime();
     const stuckOrders = stuckRows.map(
-      ({ type, fulfiller, paymentMethod, paymentStatus, hasRecyclingPickup, gomdonOrderId, gomdonPartnerCode, gomdonStatus, items, pancakePushClaimedAt, ...shown }) => {
-        const retry = pushRetryGateDecision({ ...shown, pancakeOrderId: null, type, fulfiller, paymentMethod, paymentStatus, hasRecyclingPickup, gomdonOrderId, gomdonPartnerCode, gomdonStatus, items });
+      ({ type, fulfiller, paymentMethod, paymentStatus, hasRecyclingPickup, gomdonOrderId, gomdonPartnerCode, gomdonStatus, items, pancakePushClaimedAt, isTest, ...shown }) => {
+        const retry = pushRetryGateDecision({ ...shown, pancakeOrderId: null, isTest, type, fulfiller, paymentMethod, paymentStatus, hasRecyclingPickup, gomdonOrderId, gomdonPartnerCode, gomdonStatus, items });
         // Cùng hai điều kiện môi trường `retryPushByAdmin` xét: lượt đẩy còn giữ quyền, hoặc lệnh tạo vừa gửi còn trong cửa sổ chờ → nút bấm chỉ nhận 409.
         const inFlight =
           shown.pancakePushStatus === PANCAKE_PUSH.PUSHING && shown.pancakeLastAttemptAt != null && nowMs - shown.pancakeLastAttemptAt.getTime() < PancakeOrderService.PUSH_LEASE_MS;

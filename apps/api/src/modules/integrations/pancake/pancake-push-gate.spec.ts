@@ -23,6 +23,7 @@ const order = (over: Partial<GateOrder> = {}): GateOrder => ({
   paymentStatus: 'UNPAID',
   type: 'RETAIL',
   fulfiller: 'TUBU',
+  isTest: false,
   hasRecyclingPickup: false,
   gomdonOrderId: null,
   gomdonPartnerCode: null,

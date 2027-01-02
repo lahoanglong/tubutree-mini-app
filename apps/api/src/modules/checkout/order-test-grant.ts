@@ -10,7 +10,7 @@ export const TEST_ORDER_RULE_MESSAGE = 'Đơn thử chỉ thanh toán khi nhận
  * Đơn thử không có tiền thật nên không được đi tiếp: đã giao rồi trả hàng là hoàn Ví một khoản chưa ai trả.
  * CONFIRMED còn mở cho đơn COD chờ khách xác nhận ở Zalo.
  */
-export function testOrderStatusBlock(order: { code: string; isTest?: boolean }, to: string): string | null {
+export function testOrderStatusBlock(order: { code: string; isTest: boolean }, to: string): string | null {
   if (!order.isTest || to === 'CONFIRMED' || to === 'CANCELLED') return null;
   return `Đơn ${order.code} là đơn thử: chỉ huỷ được, không đóng gói hay giao.`;
 }
