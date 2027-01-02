@@ -24,6 +24,7 @@ import { NOTIFICATION_DISMISSED } from './notification-feed.service';
 import { isAllowedByPrefs, isSuppressedWhileDeletionPending, loadPromoRequireConfirmed, notificationCategory, promoAllowed, type NotificationPrefs } from './notification-categories';
 import { hasPendingDeletionRequest } from './pending-deletion';
 import { BUY_INVITE_CODES } from './buy-invite-codes';
+import { PAUSED_BODIES } from './paused-bodies';
 import { orderingPaused } from '../checkout/ordering-pause';
 import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import { captureServerError } from '../../config/sentry';
@@ -332,11 +333,7 @@ export class NotificationsService {
     if (!tpl) {
       this.logger.warn(`Thiếu NotificationTemplate "${templateCode}" — đã gửi nội dung mặc định.`);
     }
-    // Kết quả nhóm mua chung vẫn phải báo, nhưng câu mẫu mời mua tiếp và mở nhóm mới.
-    const body =
-      templateCode === 'GROUP_BUY_FAILED' && (await orderingPaused(this.config))
-        ? `Nhóm mua chung "${data.product ?? ''}" chưa đủ người trước hạn nên đã đóng.`
-        : this.bodyOf(tpl, data);
+    const body = (await this.pausedBody(templateCode, data)) ?? this.bodyOf(tpl, data);
     // TB-53: cờ notify.cards_enabled (mặc định tắt). Tắt: payload y hệt cũ (không có khoá `card`). Bật: thẻ dữ liệu của tin điểm/tin đơn
     // dựng từ chính các chuỗi đã dùng cho thân tin; mẫu không có thẻ hay giá trị lạ thì không thêm gì.
     const card = znsOnly || !CARD_TEMPLATE_CODES.includes(templateCode) || !(await loadCardsEnabled(this.config)) ? null : buildNotificationCard(templateCode, data, opts.card);
@@ -1298,7 +1295,18 @@ export class NotificationsService {
    */
   async renderBody(templateCode: string, data: Record<string, string>): Promise<string | null> {
     const tpl = await getTemplateCached(this.prisma, templateCode);
-    return tpl ? this.render(tpl.bodyTemplate, data) : null;
+    return tpl ? ((await this.pausedBody(templateCode, data)) ?? this.render(tpl.bodyTemplate, data)) : null;
+  }
+
+  /** Đọc khoá lỗi thì dùng chữ mẫu: mất tin về việc đã xảy ra (mã nhóm đã cấp không được báo lại) tệ hơn một câu mời thừa. */
+  private async pausedBody(templateCode: string, data: Record<string, string>): Promise<string | null> {
+    const build = PAUSED_BODIES[templateCode];
+    if (!build) return null;
+    const paused = await orderingPaused(this.config).catch((err: unknown) => {
+      this.logger.warn(`Đọc khoá tạm ngưng cho ${templateCode} lỗi, dùng chữ mẫu: ${safeErrorText(err)}`);
+      return false;
+    });
+    return paused ? build(data) : null;
   }
 
   /** Xem thử thân tin trong app đúng như notify lưu, kể cả che chữ tự do và câu thay khi thiếu mẫu. */

@@ -162,6 +162,7 @@ describe('notificationAction — nút theo loại tin, không dò nội dung (C-
 
   it('nhóm mua chung thành công có product_slug → "Dùng mã, mua ngay" mở sản phẩm', () => {
     expect(notificationAction('GROUP_BUY_SUCCESS', { discount: '15.000', product_slug: 'nuoc-rua-chen' })).toEqual({ kind: 'link', label: 'Dùng mã, mua ngay', to: '/product/nuoc-rua-chen' });
+    expect(notificationAction('GROUP_BUY_SUCCESS', { product_slug: 'nuoc-rua-chen' }, { orderingPaused: true })).toMatchObject({ label: 'Xem sản phẩm' });
   });
 
   it('khách chưa có gói (Mini App không có lối tạo gói): tin SUBSCRIPTION_* không có nút dẫn về danh sách đơn Tất cả', () => {

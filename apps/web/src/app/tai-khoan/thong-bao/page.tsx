@@ -478,9 +478,9 @@ function Detail({
   onReorderOrder: (orderCode: string) => void;
 }) {
   const m = notificationMeta(n.templateCode);
-  const action = notificationAction(n.templateCode, n.payload.data);
-  const reorderCode = notificationReorderOrder(n.templateCode, n.payload.data);
   const paused = useOrderingPaused();
+  const action = notificationAction(n.templateCode, n.payload.data, resolveWebRoute, paused);
+  const reorderCode = notificationReorderOrder(n.templateCode, n.payload.data);
   return (
     <div className="flex flex-col gap-4 tabular-nums">
       <div className="flex items-center gap-3">

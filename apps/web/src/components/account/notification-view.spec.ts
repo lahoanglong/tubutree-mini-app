@@ -308,6 +308,7 @@ describe('E-81: giờ vàng và mua chung thành công', () => {
     expect(notificationAction('FLASH_STARTING', { product: 'X', product_slug: 'dau-goi' }, resolveWebRoute)).toMatchObject({ to: '/san-pham/dau-goi' });
     expect(notificationAction('GROUP_BUY_SUCCESS', { product_slug: 'nuoc-rua-chen' }, resolveWebRoute)).toEqual({ kind: 'link', label: 'Dùng mã, mua ngay', to: '/san-pham/nuoc-rua-chen' });
     expect(notificationAction('GROUP_BUY_SUCCESS', { discount: '15.000' }, prefix)).toMatchObject({ label: 'Xem mua chung', to: '/w/group-buy' });
+    expect(notificationAction('GROUP_BUY_SUCCESS', { product_slug: 'nuoc-rua-chen' }, resolveWebRoute, true)).toMatchObject({ label: 'Xem sản phẩm' });
   });
 });
 

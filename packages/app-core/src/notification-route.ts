@@ -12,6 +12,8 @@ export interface NotificationRouteOptions {
   platform: NotificationPlatform;
   /** Mini App: khách đang có gói định kỳ đang chạy hoặc tạm dừng (tab Định kỳ của Đơn hàng có hiện). */
   hasSubscription?: boolean;
+  /** `checkout.ordering_paused` đang bật: nút không mời mua. Áp lúc hiển thị nên đổi cả tin đã lưu từ trước. */
+  orderingPaused?: boolean;
 }
 
 export type NotificationAction =
@@ -216,7 +218,9 @@ export function notificationAction(
   }
   if (templateCode === 'TIER_UPGRADED') return { kind: 'link', label: 'Xem hạng của tôi', to: '/loyalty' };
   if (templateCode === 'TIER_DROP_NOTICE') return { kind: 'link', label: 'Xem cách giữ hạng', to: '/loyalty' };
-  if (templateCode === EXTERNAL_POINTS_CREDITED) return { kind: 'link', label: 'Dùng điểm mua hàng', to: '/browse' };
+  if (templateCode === EXTERNAL_POINTS_CREDITED) {
+    return opts.orderingPaused ? { kind: 'link', label: 'Xem Điểm Xanh', to: '/loyalty' } : { kind: 'link', label: 'Dùng điểm mua hàng', to: '/browse' };
+  }
   // Quà thiện chí: về đúng sổ nhận quà, kể cả khi tin nhắc tới mã đơn.
   if (templateCode === 'GOODWILL_WALLET_CREDITED') return { kind: 'link', label: 'Xem Ví Tubu', to: '/wallet' };
   if (templateCode === 'GOODWILL_POINTS_CREDITED') return { kind: 'link', label: 'Xem Điểm Xanh', to: '/loyalty' };
@@ -279,7 +283,7 @@ export function notificationAction(
   }
   // Nhóm đủ người: mã giảm đã vào ví mã, mở thẳng sản phẩm để dùng.
   if (templateCode === 'GROUP_BUY_SUCCESS' && productSlug) {
-    return { kind: 'link', label: 'Dùng mã, mua ngay', to: `/product/${enc(productSlug)}` };
+    return { kind: 'link', label: opts.orderingPaused ? 'Xem sản phẩm' : 'Dùng mã, mua ngay', to: `/product/${enc(productSlug)}` };
   }
   if (templateCode.startsWith('GROUP_BUY')) return { kind: 'link', label: 'Xem mua chung', to: '/group-buy' };
   return null;
