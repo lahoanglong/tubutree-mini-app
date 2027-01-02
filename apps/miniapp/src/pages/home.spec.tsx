@@ -95,6 +95,7 @@ vi.mock('../components/support-contact', () => ({
 }));
 
 import HomePage from './home';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
 import { TubuQueryClient } from '../services/query-client';
 import { homeBlockOrder } from '../components/home/home-blocks';
 import { HOME_BEST_SELLER_LIMIT, HOME_MAX_BLOCKS, homeRenderOrder } from '@tubutree/app-core/home-layout';
@@ -112,11 +113,13 @@ const PAGE = (items: ReturnType<typeof card>[]) => ({ data: items, meta: { page:
 const BEST_PAGE = () => PAGE([1, 2, 3, 4].map((n) => card(`bs${n}`, `Bán chạy ${n}`)));
 const BEST_QUERY = { limit: HOME_BEST_SELLER_LIMIT, sort: 'best_seller_30d' };
 
-function renderHome() {
+function renderHome(paused = false) {
   const qc = new TubuQueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={qc}>
-      <HomePage />
+      <OrderingPausedContext.Provider value={paused}>
+        <HomePage />
+      </OrderingPausedContext.Provider>
     </QueryClientProvider>,
   );
   return { qc, ...utils };
@@ -171,6 +174,13 @@ describe('HomePage (phương án A, 9 khối)', () => {
     renderHome();
     await waitFor(() => expect(blockOrder()).toEqual(named(homeBlockOrder('returning'), 'member', 'flash')));
     await waitFor(() => expect(screen.getByRole('region', { name: 'Mua lại' })).toHaveAttribute('data-excluded', 'v-a-1l,v-a-5l,v-b,v-c'));
+  });
+
+  it('tạm ngưng đặt hàng: khách cũ không thấy kệ Mua lại, "Đã xem gần đây" vẫn còn', async () => {
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [{ variationId: 'v1', slug: 'da-mua' }], nextCursor: null });
+    renderHome(true);
+    await screen.findByRole('region', { name: 'Đã xem gần đây' });
+    expect(screen.queryByRole('region', { name: 'Mua lại' })).toBeNull();
   });
 
   it('khách cũ: ĐÚNG 8 khối từ header tới lưới Gợi ý cuối (không có ô khuyến mãi thì không vỏ rỗng), thẻ thành viên gọn ở dải ngữ cảnh, Mua lại đứng dưới kệ Bán chạy nhất', async () => {

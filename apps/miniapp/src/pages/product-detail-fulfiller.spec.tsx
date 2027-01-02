@@ -44,6 +44,7 @@ vi.mock('../components/ui/cart-badge', () => ({ CartBadge: () => null }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import ProductDetailPage from './product-detail';
+import { OrderingPausedContext } from '../components/consult/ordering-paused';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 const product = (over: Record<string, unknown> = {}) => ({
@@ -53,18 +54,34 @@ const product = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function renderPdp() {
+function renderPdp(paused = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/product/xa-phong']} future={FUTURE}>
-        <Routes>
-          <Route path="/product/:slug" element={<ProductDetailPage />} />
-        </Routes>
+        <OrderingPausedContext.Provider value={paused}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </OrderingPausedContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
+
+describe('ProductDetailPage khi tạm ngưng đặt hàng: không còn lời hứa giao và mua nhiều', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([false, true])('paused=%s', async (paused) => {
+    mocks.fetchProduct.mockResolvedValue(
+      product({ fulfiller: { kind: 'TUBU', name: 'Tubu Tree', shippingFee: null, freeShipFrom: null }, quantityTiers: [{ minQty: 2, discountPct: 5 }] }),
+    );
+    const { container } = renderPdp(paused);
+    await screen.findAllByText('Xà phòng sả chanh');
+    const text = container.textContent ?? '';
+    for (const s of ['Tubu Tree giao hàng', 'Giao hàng cẩn thận', 'Mua nhiều giảm sâu', 'Vận chuyển']) expect(text.includes(s), s).toBe(!paused);
+  });
+});
 
 describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
   beforeEach(() => vi.clearAllMocks());

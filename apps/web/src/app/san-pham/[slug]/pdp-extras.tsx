@@ -184,7 +184,8 @@ export function useTrustView(fulfillerKind: string | undefined, initialConfig?: 
   // Tải cấu hình ở trình duyệt lỗi (429, 5xx) thì `usePublicConfig` rơi về bản dự phòng không có số ngày: giữ giá trị máy chủ đã dựng trong HTML,
   // nếu không dải tự hứa đổi trả khi chủ shop đã tắt (đổi trả 0 ngày) và bố cục nhảy.
   const returnWindowDays = cfg.isLoaded ? cfg.returnWindowDays : initialConfig?.returnWindowDays;
-  return productTrustStrip({ fulfillerKind, returnWindowDays });
+  const orderingPaused = useOrderingPaused();
+  return productTrustStrip({ fulfillerKind, returnWindowDays, orderingPaused });
 }
 
 export function PdpTrustStrip({ fulfillerKind, initialConfig }: { fulfillerKind: string | undefined; initialConfig?: PublicConfig }) {
@@ -206,7 +207,8 @@ export function PdpQuantityTiers({
   const tiers = product.quantityTiers;
   const sel = usePdpSelection();
   const { flash, now } = useRunningFlash();
-  if (!tiers || tiers.length === 0) return null;
+  const paused = useOrderingPaused();
+  if (paused || !tiers || tiers.length === 0) return null;
   // Chip Refill đang chọn: bậc Mua nhiều là của chai, không áp cho gói (sản phẩm khác).
   if (sel?.refillPrice != null) return null;
   const selected = product.variations.find((v) => v.id === sel?.selectedId) ?? product.variations[0];
@@ -230,6 +232,9 @@ export function PdpQuantityTiers({
  */
 export function PdpShippingRow({ children, pressable = true }: { children: ReactNode; pressable?: boolean }) {
   const router = useRouter();
+  const paused = useOrderingPaused();
+  // Hàng Tubu chỉ toàn lời hứa giao; hàng gian hàng (không bấm được) còn phí giao của gian nên giữ.
+  if (paused && pressable) return null;
   return (
     <ListRow
       icon={<Icon icon={Truck} size="md" tone="brand" />}

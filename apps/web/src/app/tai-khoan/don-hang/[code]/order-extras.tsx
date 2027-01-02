@@ -25,6 +25,7 @@ import { trackRecycleStep } from '@/lib/recycle-funnel';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ui } from '@/lib/guest-ui';
 import { mini } from '@/components/order-mobile/mobile-ui';
+import { useOrderingPaused } from '@/components/ordering-pause';
 
 const INVOICE_STATUS_TEXT: Record<string, string> = {
   ISSUED: 'Đã phát hành',
@@ -82,7 +83,9 @@ export function OrderWasteLink({ order: o }: { order: OrderDetailDTO }) {
  */
 export function OrderSecondOrderInvite({ order: o, fallback }: { order: OrderDetailDTO; fallback?: ReactNode }) {
   // Cổng đơn đứng ngoài để đơn đang giao, đã huỷ hay quá 14 ngày không kéo thêm lời gọi /config/public nào.
-  if (secondOrderOrderGate(o) !== null) return fallback ?? null;
+  // Không đặt được đơn sau thì không mời giữ bao bì cho đơn sau.
+  const paused = useOrderingPaused();
+  if (paused || secondOrderOrderGate(o) !== null) return fallback ?? null;
   return <SecondOrderInviteCard order={o} fallback={fallback} />;
 }
 

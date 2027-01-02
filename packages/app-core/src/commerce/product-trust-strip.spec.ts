@@ -5,6 +5,14 @@ import { productTrustStrip } from './product-trust-strip';
 
 const TUBU = { fulfillerKind: 'TUBU', returnWindowDays: 7 };
 
+describe('productTrustStrip khi tạm ngưng đặt hàng', () => {
+  it('bỏ trụ "Giao hàng cẩn thận", giữ nguồn gốc và đổi trả; mở bán thì đủ ba trụ', () => {
+    const keys = (orderingPaused: boolean) => productTrustStrip({ ...TUBU, orderingPaused })!.pillars.map((p) => p.key);
+    expect(keys(true)).toEqual(['origin', 'returns']);
+    expect(keys(false)).toEqual(['origin', 'delivery', 'returns']);
+  });
+});
+
 describe('productTrustStrip: hàng Tubu giao', () => {
   it('ba trụ cột đúng thứ tự, chữ ngắn của đề', () => {
     const v = productTrustStrip(TUBU)!;

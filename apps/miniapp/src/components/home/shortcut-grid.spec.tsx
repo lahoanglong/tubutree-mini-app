@@ -48,6 +48,19 @@ beforeEach(() => {
 
 const recycleRow = () => screen.getByTestId('home-recycle-row');
 
+describe('ShortcutGrid Mini App khi tạm ngưng đặt hàng', () => {
+  it.each([false, true])('paused=%s: Mua chung và Định kỳ chỉ có khi mở bán, cả trong hộp thoại "Thêm"', async (paused) => {
+    render(
+      <OrderingPausedContext.Provider value={paused}>
+        <ShortcutGrid />
+      </OrderingPausedContext.Provider>,
+    );
+    await openMore();
+    expect(screen.queryAllByText('Mua chung').length > 0).toBe(!paused);
+    expect(screen.queryAllByText(/^Định kỳ/).length > 0).toBe(!paused);
+  });
+});
+
 describe('ShortcutGrid Mini App: hàng "Đổi rác lấy quà" + MỘT hàng 4 ô (12/12)', () => {
   it('hàng Đổi rác trên cùng, rồi 4 ô: Giờ vàng, Vườn Xanh, Mua chung, "Thêm"; không còn thẻ chính, ô phụ hay viên lối tắt', () => {
     const { container } = render(<ShortcutGrid />);

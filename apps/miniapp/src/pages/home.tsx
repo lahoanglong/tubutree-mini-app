@@ -27,6 +27,7 @@ import {
   useHomeBelow,
   retryHomeBelow,
 } from '../components/home/home-lazy';
+import { useOrderingPaused } from '../components/consult/ordering-paused';
 import { CategoryRow } from '../components/home/category-row';
 import { ZoneEntryCards } from '../components/catalog/zone-entry-cards';
 import { HomeContextStrip } from '../components/home/context-strip';
@@ -83,6 +84,7 @@ export default function HomePage() {
   // Khối 12.12 (cờ tắt mặc định): cờ nằm trong cấu hình công khai đã có sẵn, nên tắt thì không thêm request và khối không dựng; bật thì mã của nó ở chunk dưới màn đầu.
   const sale1212On = usePublicConfig().sale1212Enabled === true;
   const userId = useAuthStore((s) => s.user?.id);
+  const orderingPaused = useOrderingPaused();
   // Voucher sinh nhật, nhắc giỏ, hoa hồng duyệt đều nằm trong Thông báo nên chuông phải báo. Đếm cả hộp thư (không dừng ở 50 tin đầu), chung
   // query với Cá nhân và thanh đáy (/me/summary), và không tải danh sách tin chỉ để đếm.
   const unreadCount = useMeSummary({ select: (s) => s.unreadNotifications }).data ?? 0;
@@ -193,7 +195,7 @@ export default function HomePage() {
     // "Đã xem gần đây" nằm trong CÙNG khối với Mua lại (khối đếm trong trần `HOME_MAX_BLOCKS`, không thêm khối): khách cũ thấy cả hai ngay dưới kệ Bán chạy nhất.
     purchased: (
       <>
-        <HomePurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />
+        {!orderingPaused && <HomePurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />}
         <HomeRecentlyViewedRail />
       </>
     ),
