@@ -50,6 +50,13 @@ describe('khi nào là trễ', () => {
     expect(isOrderLate(paid, EVERY_DAY, NOW)).toBe(false);
   });
 
+  it('đơn COD từng chờ xác nhận trong Zalo: tính từ lúc khách xác nhận, kể cả đơn gian đối tác', () => {
+    const o = order({ createdAt: vn('2026-12-28T08:00'), codConfirmedAt: vn('2026-12-28T20:00') });
+    expect(isOrderLate(o, EVERY_DAY, NOW)).toBe(false);
+    expect(isOrderLate({ ...o, fulfiller: 'MERCHANT' }, EVERY_DAY, NOW)).toBe(false);
+    expect(lateOrderText({ ...o, mismatch: true }, EVERY_DAY, NOW)).toContain('đặt 08:00 28/12, xác nhận 20:00 28/12 · chưa đóng gói · đã chờ 13 giờ');
+  });
+
   it('đơn gian đối tác theo hạn của gian: chưa xác nhận sau 24 giờ, đã xác nhận thì sau 48 giờ', () => {
     const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * 3_600_000);
     expect(isOrderLate(order({ fulfiller: 'MERCHANT', createdAt: at(25) }), EVERY_DAY, NOW)).toBe(true);
