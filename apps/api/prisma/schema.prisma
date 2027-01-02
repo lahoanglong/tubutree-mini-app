@@ -53,6 +53,20 @@ model RoleGrant {
   @@map("role_grants")
 }
 
+/// Quyền hẹp "đặt thử" lúc tạm ngưng đặt hàng, tách khỏi RoleGrant để không bao giờ thành vai quản trị.
+model OrderTestGrant {
+  id        String    @id @default(cuid())
+  phone     String
+  expiresAt DateTime
+  grantedBy String
+  note      String?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, revokedAt])
+  @@map("order_test_grants")
+}
+
 enum ShiftStatus {
   PENDING
   APPROVED

@@ -1232,7 +1232,9 @@ export class AuthService {
       refreshToken = await this.liveDescendantToken(refreshToken);
     }
 
-    return { accessToken, refreshToken, user: this.toAuthUser(user) };
+    // Chỉ để web và Mini hiện nút mua; tra lỗi thì không được làm rớt phiên.
+    const canTestOrder = await hasActiveTestGrant(this.prisma, user.id).catch(() => false);
+    return { accessToken, refreshToken, user: { ...this.toAuthUser(user), ...(canTestOrder ? { canTestOrder } : {}) } };
   }
 
   private async linkChatPoints(user: User): Promise<void> {

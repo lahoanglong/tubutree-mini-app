@@ -322,6 +322,8 @@ export function pushRetryGateDecision(
   switch (gate) {
     case 'PUSH':
       return { kind: 'NOW' };
+    case 'TEST':
+      return { kind: 'NEVER', refusal: `Đơn ${order.code} là đơn thử — không đẩy sang kho.` };
     case 'MERCHANT':
       return { kind: 'NEVER', refusal: `Đơn ${order.code} do gian hàng đối tác tự giao — không đẩy sang kho Pancake.` };
     case 'DEAD':

@@ -68,7 +68,8 @@ export type MssRecordSkip =
   | 'cod_payment'
   | 'payment_timeout_unnotified'
   | 'duplicate'
-  | 'body_invalid';
+  | 'body_invalid'
+  | 'test_order';
 
 export interface MssRecordExtra {
   cancelReason?: MssCancelReason;

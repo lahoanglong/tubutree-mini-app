@@ -39,6 +39,7 @@ export interface CancelledOrderFacts {
   moneyReceived: boolean;
   /** Mã lý do khách chọn; chỉ nhãn vào tin, chữ khách tự gõ thì xem ở lịch sử đơn. */
   reasonCode: string | undefined;
+  isTest?: boolean;
 }
 
 /**

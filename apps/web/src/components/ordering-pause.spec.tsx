@@ -37,6 +37,14 @@ describe('tạm ngưng đặt hàng', () => {
     expect(onAdd).toHaveBeenCalled();
   });
 
+  it('bật: khách được cấp đặt thử vẫn thêm giỏ được', () => {
+    const onAdd = vi.fn();
+    const { container } = renderWith(true, <AuthContext.Provider value={{ user: { role: 'CUSTOMER', canTestOrder: true } } as never}>{surfaces(onAdd)}</AuthContext.Provider>);
+    expect(consult()).toHaveLength(0);
+    click(container.querySelector<HTMLElement>('[data-testid="add-on"]')!);
+    expect(onAdd).toHaveBeenCalled();
+  });
+
   it('bật: nút thêm giỏ thành Nhận tư vấn, mở ngăn có số gọi, không thêm giỏ', () => {
     const onAdd = vi.fn();
     const { container } = renderWith(true, surfaces(onAdd));
