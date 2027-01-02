@@ -238,7 +238,7 @@ export default function HomePage() {
     }), [
     kind, sessionFailed, restoring, restore, unreadCount, navigate, contextVariant, todoData, flashLive, interleave,
     categories.entries, categories.isLoading, categories.placeholderCount,
-    sale1212On, promoBody, shelves.promo, shelves.combos, shelves.flash, shelves.flashVariationIds, shelves.onFlashEnd, shelves.bestSellers, shelves.bestSellerRanks, shelves.bestSellerBasis, shelves.seen,
+    sale1212On, orderingPaused, promoBody, shelves.promo, shelves.combos, shelves.flash, shelves.flashVariationIds, shelves.onFlashEnd, shelves.bestSellers, shelves.bestSellerRanks, shelves.bestSellerBasis, shelves.seen,
     flashQuery.isLoading, flashQuery.error, flashQuery.refetch, bestSellerQuery.isLoading, bestSellerQuery.error, bestSellerQuery.refetch,
   ]);
 

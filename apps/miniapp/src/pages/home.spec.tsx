@@ -183,6 +183,25 @@ describe('HomePage (phương án A, 9 khối)', () => {
     expect(screen.queryByRole('region', { name: 'Mua lại' })).toBeNull();
   });
 
+  it('khoá đổi lúc Trang chủ đang mở: kệ Mua lại ẩn rồi hiện lại theo', async () => {
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [{ variationId: 'v1', slug: 'da-mua' }], nextCursor: null });
+    const { qc, rerender } = renderHome();
+    await screen.findByRole('region', { name: 'Mua lại' });
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    const flip = (paused: boolean) =>
+      rerender(
+        <QueryClientProvider client={qc}>
+          <OrderingPausedContext.Provider value={paused}>
+            <HomePage />
+          </OrderingPausedContext.Provider>
+        </QueryClientProvider>,
+      );
+    flip(true);
+    expect(screen.queryByRole('region', { name: 'Mua lại' })).toBeNull();
+    flip(false);
+    expect(await screen.findByRole('region', { name: 'Mua lại' })).toBeInTheDocument();
+  });
+
   it('khách cũ: ĐÚNG 8 khối từ header tới lưới Gợi ý cuối (không có ô khuyến mãi thì không vỏ rỗng), thẻ thành viên gọn ở dải ngữ cảnh, Mua lại đứng dưới kệ Bán chạy nhất', async () => {
     mocks.fetchPurchasedItems.mockResolvedValue({ items: [{ variationId: 'v1', slug: 'da-mua' }], nextCursor: null });
     renderHome();
