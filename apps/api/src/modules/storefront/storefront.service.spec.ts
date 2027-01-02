@@ -997,6 +997,40 @@ describe('StorefrontService.getPublicList', () => {
   });
 });
 
+describe('Gian hàng La Vie Est Belle theo cờ khu Hoa', () => {
+  const flowerFlag = (on: unknown) => ({ get: async <T>(k: string, fb?: T): Promise<T> => (k === 'zones.flower_enabled' ? on : k === 'storefront.require_approval' ? false : fb) as T }) as unknown as SystemConfigService;
+  const affiliateTier = { getPublicTier: jest.fn().mockResolvedValue(null), commissionEligibleRoles: async () => new Set(['AFFILIATE']) } as never;
+  const hides = (where: unknown) => JSON.stringify(where).includes('la-vie-est-belle');
+
+  it('cờ tắt hoặc không phải true: trang công khai, danh sách sitemap và ảnh đều loại gian này', async () => {
+    for (const off of [false, undefined, 'true', 1]) {
+      const findFirst = jest.fn().mockResolvedValue(null);
+      const findMany = jest.fn().mockResolvedValue([]);
+      const prisma = makePrisma({ storefront: { findFirst, findMany } });
+      const svc = new StorefrontService(prisma, flowerFlag(off), affiliateTier);
+      await expect(svc.getPublicBySlug('abcd1234')).rejects.toThrow();
+      await svc.getPublicList();
+      await svc.getPublicImage('s1', 'avatar', undefined).catch(() => undefined);
+      // Lệnh dò "slug có tồn tại không" của bộ tra cứu không mang điều kiện hiển thị; chỉ các lượt tra cứu thật (isPublished) phải loại gian này.
+      const visibleLookups = findFirst.mock.calls.filter((c) => JSON.stringify(c[0]?.where).includes('isPublished'));
+      expect(visibleLookups.length).toBeGreaterThanOrEqual(2);
+      for (const c of visibleLookups) expect(hides(c[0]?.where)).toBe(true);
+      expect(hides(findMany.mock.calls[0]?.[0]?.where)).toBe(true);
+    }
+  });
+
+  it('cờ bật: không thêm điều kiện nào, các gian khác không đổi', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = makePrisma({ storefront: { findFirst, findMany } });
+    const svc = new StorefrontService(prisma, flowerFlag(true), affiliateTier);
+    await svc.getPublicBySlug('abcd1234').catch(() => undefined);
+    await svc.getPublicList();
+    expect(hides(findFirst.mock.calls[0]?.[0]?.where)).toBe(false);
+    expect(hides(findMany.mock.calls[0]?.[0]?.where)).toBe(false);
+  });
+});
+
 describe('StorefrontService.getPublicBySlug', () => {
   it('JSON công khai không trả `theme` (chuỗi do chủ gian hàng gõ, web/miniapp không đọc); themeColor vẫn trả', async () => {
     const row = { id: 's1', slug: 'abcd1234', title: 'Shop', theme: '<script>x</script>', themeColor: '#16a34a', isPublished: true, collections: [], type: 'MERCHANT' };
