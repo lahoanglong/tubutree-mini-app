@@ -16,6 +16,7 @@ import { browseBreadcrumb, browseMetadata } from '@/lib/home-seo';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
 import { seoClaimOptions } from '@/lib/seo-claim';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import { PAGE_LIMIT, browseUrl, categoryOnlyId, parseSearchState, serializeSearchState, toCatalogQuery } from '@/lib/search-state';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 
@@ -71,15 +72,16 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   const state = parseSearchState(stateParams);
   const about = CATEGORY_ABOUT[node.slug];
-  const [catalog, brands, claim, articles] = await Promise.all([
+  const [catalog, brands, claim, articles, orderingPaused] = await Promise.all([
     orUndefined(fetchCatalog(http, toCatalogQuery(state, 1, PAGE_LIMIT))),
     orUndefined(fetchBrands(http)),
     seoClaimOptions(),
     about ? orUndefined(fetchArticlePage(http, { page: 1, limit: RELATED_ARTICLES_MAX, topic: about.guideTopic })) : undefined,
+    serverOrderingPaused(revalidate),
   ]);
   const initial: BrowseInitial | null = catalog ? { urlKey: serializeSearchState(state).toString(), page: catalog, startPage: 1 } : null;
   const crumbs = browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title, category: categoryTrail(categories, node.id) });
-  const collection = browseCollectionJsonLd(browseMetadata({ category: node }, true, claim), crumbs, catalog?.data ?? []);
+  const collection = browseCollectionJsonLd(browseMetadata({ category: node }, true, { ...claim, orderingPaused }), crumbs, catalog?.data ?? []);
   return (
     <main className={`${PAGE_WIDE} md:py-8`}>
       <BrowseView

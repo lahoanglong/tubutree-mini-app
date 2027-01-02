@@ -24,7 +24,9 @@ const SEO = {
   description: `Đặt hoa tươi, viết lời chúc in thiệp, hẹn giờ giao trên Tubu Tree. ${FLOWER_BADGE_TEXT}.`,
 };
 
-const seoFor = (paused: boolean) => (paused ? { ...SEO, description: `${FLOWER_BADGE_TEXT}.` } : SEO);
+const PAUSED_DESCRIPTION = 'Khu Hoa & Quà tặng của Tubu Tree cùng La Vie Est Belle: xem mẫu hoa sinh nhật, khai trương, ngày Tết, chia buồn và Noel, kèm giá.';
+
+const seoFor = (paused: boolean) => (paused ? { ...SEO, description: PAUSED_DESCRIPTION } : SEO);
 
 type Props = { searchParams?: Promise<SearchParamsLike> };
 

@@ -49,7 +49,12 @@ export function holidaySub(o: { pine: boolean; wheel: boolean; party: boolean })
   return parts.length > 1 ? `${head}. ${c.subOutro}` : `${head} ${c.subSingleTail}`;
 }
 
-export function holidayMetaDescription(o: { wheel: boolean; party: boolean }): string {
+export function holidayMetaDescription(o: { wheel: boolean; party: boolean; paused?: boolean }): string {
+  const text = openHolidayDescription(o);
+  return o.paused ? text.replace(/(?:: mua sắm cho cả nhà)?, giao tại TP\.HCM/, '') : text;
+}
+
+function openHolidayDescription(o: { wheel: boolean; party: boolean }): string {
   const c = HOLIDAY_COPY;
   if (o.wheel && o.party) return c.metaDescription;
   if (o.party) return c.metaDescriptionNoWheel;

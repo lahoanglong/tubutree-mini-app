@@ -19,6 +19,7 @@ import { faqPageJsonLd } from '@/lib/page-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
 import { readPublicConfigOnServer } from '@/lib/guest-checkout/server-config';
+import { serverOrderingPaused } from '@/lib/server-ordering-paused';
 import RefillLandingView from './refill-landing-view';
 
 export const revalidate = 300;
@@ -43,10 +44,11 @@ const loadLanding = cache(async (): Promise<{ data?: RefillLandingDTO; fetchedAt
 });
 
 /** Mô tả không ghi số: số tiết kiệm đổi theo giá. Cờ tắt hay chưa có gói nào bán được thì trang chỉ còn lời trống nên noindex (sitemap cũng không nộp). */
-function pageMetadata(indexed: boolean): Metadata {
+function pageMetadata(indexed: boolean, paused: boolean): Metadata {
+  const description = refillLandingCopy('metaDescription');
   return withBrowseSocial({
     title: TITLE,
-    description: refillLandingCopy('metaDescription'),
+    description: paused ? description.replace(', thêm vào giỏ một chạm', '') : description,
     alternates: { canonical: REFILL_LANDING_PATH.web },
     ...(indexed ? {} : { robots: { index: false, follow: true } }),
   });
@@ -54,7 +56,7 @@ function pageMetadata(indexed: boolean): Metadata {
 
 export async function generateMetadata(): Promise<Metadata> {
   const { data } = await loadLanding();
-  return pageMetadata(refillLandingRows(data).length > 0);
+  return pageMetadata(refillLandingRows(data).length > 0, await serverOrderingPaused(revalidate));
 }
 
 /** Câu hỏi thường gặp dựng ở máy chủ bằng `<details>` (không thêm JS), cùng mảng với FAQPage; cùng hàng gọn với FAQ trang Đổi rác. */
@@ -86,7 +88,7 @@ export default async function RefillLandingPage() {
   const compact = refillVariantUiOn((await readPublicConfigOnServer(300)) as object | null | undefined);
   const rows = refillLandingRows(data);
   const faq = refillLandingFaq();
-  const ld = rows.length > 0 ? browseCollectionJsonLd(pageMetadata(true), [{ name: 'Trang chủ', href: '/' }, { name: TITLE }], refillLandingItems(rows)) : null;
+  const ld = rows.length > 0 ? browseCollectionJsonLd(pageMetadata(true, await serverOrderingPaused(revalidate)), [{ name: 'Trang chủ', href: '/' }, { name: TITLE }], refillLandingItems(rows)) : null;
   return (
     <main className={`${PAGE_WIDE} py-6`}>
       {ld && <JsonLd data={ld} />}

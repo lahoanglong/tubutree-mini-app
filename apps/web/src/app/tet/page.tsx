@@ -97,7 +97,7 @@ export default async function TetPage() {
         <h1 className="font-display text-2xl font-semibold text-forest-800">{tet.giftSets ? TET_GIFT_COPY.h1 : TET_COPY.h1}</h1>
         <p className="mt-2 text-stone-700">{noCart(tet.giftSets ? TET_GIFT_COPY.sub : comboSub, paused)}</p>
         {tet.giftSets && <p className="mt-1 text-sm text-stone-700">{TET_GIFT_COPY.priceNote}</p>}
-        {tet.orderBy && <TetOrderBy orderBy={tet.orderBy} />}
+        {tet.orderBy && !paused && <TetOrderBy orderBy={tet.orderBy} />}
       </header>
       {showCountdown && tet.countdownTo && (
         <div className="mt-4">
