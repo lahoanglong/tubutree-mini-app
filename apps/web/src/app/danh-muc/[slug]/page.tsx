@@ -33,10 +33,10 @@ const orUndefined = <T,>(p: Promise<T>): Promise<T | undefined> => p.catch(() =>
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   // Lỗi API để nổi lên: nuốt lỗi thì trang thật trả 200 thiếu canonical và rớt khỏi chỉ mục.
-  const [categories, claim] = await Promise.all([fetchCategories(createServerHttp()), seoClaimOptions()]);
+  const [categories, claim, orderingPaused] = await Promise.all([fetchCategories(createServerHttp()), seoClaimOptions(), serverOrderingPaused(revalidate)]);
   const node = findCategoryBySlug(categories, slug);
   if (!node || isEmptyCategory(node)) return { robots: { index: false, follow: true } };
-  return withBrowseSocial(browseMetadata({ category: node }, true, claim));
+  return withBrowseSocial(browseMetadata({ category: node }, true, { ...claim, orderingPaused }));
 }
 
 /**

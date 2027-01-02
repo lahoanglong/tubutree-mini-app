@@ -54,6 +54,19 @@ describe('mô tả đã duyệt của trang món', () => {
     const p = product(`${HEAD} Nguồn gốc minh bạch, mua 2 giảm 3%, mua 3 giảm 5%, giao nhanh…`);
     expect(productMetaDescription(p, { orderingPaused: true })).toBe('Giấm Sokfarm 265ml Sokfarm tại Tubu Tree. Nguồn gốc minh bạch.');
   });
+  it.each([
+    ['Mua Nước giặt Pineboo 2,1L tại Tubu Tree, giao nhanh toàn quốc.', 'Nước giặt Pineboo 2,1L tại Tubu Tree.'],
+    ['Mua Nước giặt 2.1L Pineboo tại Tubu Tree.', 'Nước giặt 2.1L Pineboo tại Tubu Tree.'],
+    ['Mua Giấm tại Tubu Tree, hàng chính hãng.', 'Giấm tại Tubu Tree, hàng chính hãng.'],
+    ['Đặc sản Trà Vinh. Nguồn gốc minh bạch, mua…', 'Đặc sản Trà Vinh. Nguồn gốc minh bạch.'],
+    ['Đặc sản Trà Vinh. Giao tận nơi.', 'Đặc sản Trà Vinh.'],
+    ['Đặc sản Trà Vinh. Giao toàn quốc.', 'Đặc sản Trà Vinh.'],
+    ['Đặc sản Trà Vinh. Miễn phí giao hàng từ 300k.', 'Đặc sản Trà Vinh.'],
+    ['Đặc sản Trà Vinh. Dịu nhẹ và giao nhanh toàn quốc.', 'Đặc sản Trà Vinh.'],
+    ['Giao nhanh toàn quốc, mua nhiều giảm thêm.', 'Giấm Sokfarm 265ml — Sokfarm.'],
+  ])('tạm ngưng: "%s"', (input, out) => {
+    expect(productMetaDescription({ ...product(input), fulfilment: 'MERCHANT' }, { orderingPaused: true })).toBe(out);
+  });
   it('tạm ngưng: chữ tả món có "Giao" nghĩa khác thì giữ', () => {
     expect(productMetaDescription(product('Giao thoa hương quế và sả.'), { orderingPaused: true })).toMatch(/^Giao thoa hương quế và sả\./);
   });
