@@ -27,6 +27,7 @@ import { useHomeBanners } from '@/components/campaign/use-home-banners';
 import { HubLayout } from '@/components/layouts/hub-layout';
 import { RecentlyViewedRail } from '@/components/catalog/recently-viewed-rail';
 import { PURCHASED_RAIL_LIMIT, PurchasedRail } from '@/components/reorder/purchased-rail';
+import { useOrderingPaused } from '@/components/ordering-pause';
 import { usePurchasedItems } from '@/components/reorder/use-purchased-items';
 import { BEST_SELLER_LEAD_PRIORITY, BestSellerRail } from './best-seller-rail';
 import { CategoryRow } from './category-row';
@@ -98,6 +99,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   const phase = useAuthPhase();
   const authed = phase === 'authenticated';
   const restoring = useAuthRestoring();
+  const orderingPaused = useOrderingPaused();
   const { retrySession, user } = useAuth();
   const userId = user?.id;
   // Layout effect chạy sau effect layout của con nhưng TRƯỚC mọi effect thường, nơi query của các khối con gửi request đầu; khác với bật
@@ -238,7 +240,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
     // "Đã xem gần đây" nằm trong CÙNG khối với Mua lại (khối đếm trong trần `HOME_MAX_BLOCKS`, không thêm khối); `reserve` giữ chỗ theo `data-has-recent` của script ở <head> như trang Danh mục.
     purchased: (
       <>
-        <PurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />
+        {!orderingPaused && <PurchasedRail source="home_rail" restoring={restoring} excludeVariations={shelves.flashVariationIds} />}
         <RecentlyViewedRail reserve />
       </>
     ),

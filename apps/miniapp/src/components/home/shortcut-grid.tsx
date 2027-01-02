@@ -50,6 +50,7 @@ export function ShortcutGrid({ flashLive }: ShortcutGridProps) {
     subscribeDiscountPct: cfg.isLoaded ? cfg.subscribeDiscountPct : null,
     flashLive,
     gardenDot,
+    orderingPaused,
   });
 
   const goSmart = useSmartNavigate();

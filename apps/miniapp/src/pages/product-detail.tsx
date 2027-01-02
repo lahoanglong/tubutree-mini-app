@@ -1121,6 +1121,7 @@ export default function ProductDetailPage() {
   const trustView = productTrustStrip({
     fulfillerKind: p.fulfiller?.kind,
     returnWindowDays: config.returnWindowDays,
+    orderingPaused,
   });
 
   const handleShare = async () => {
@@ -1165,7 +1166,7 @@ export default function ProductDetailPage() {
   const shippingLines: ReactNode[] = [];
   const freeshipLines: ReactNode[] = [];
   const shippingNotes: ReactNode[] = [];
-  if (p.fulfiller?.kind === 'TUBU') {
+  if (p.fulfiller?.kind === 'TUBU' && !orderingPaused) {
     shippingLines.push(
       <div key="tubu" style={{ color: 'var(--color-text-brand)', fontWeight: 600 }}>
         Tubu Tree giao hàng
@@ -1281,7 +1282,7 @@ export default function ProductDetailPage() {
       onPress: () => setOffersOpen(true),
     });
   }
-  if (shippingLines.length > 0 || !fromStore) {
+  if (shippingLines.length > 0 || (!fromStore && !orderingPaused)) {
     // Hàng Tubu: bấm mở chính sách vận chuyển ngay trong trang. Hàng gian hàng tự giao không theo chính sách đó nên dòng chỉ để đọc, không bấm được.
     infoRows.push({
       key: 'shipping',
@@ -1545,7 +1546,7 @@ export default function ProductDetailPage() {
           </Text>
         )}
 
-        {p.quantityTiers && p.quantityTiers.length > 0 && !refillActive && (
+        {p.quantityTiers && p.quantityTiers.length > 0 && !refillActive && !orderingPaused && (
           <QuantityTierStrip
             tiers={p.quantityTiers}
             currentQty={quantity}

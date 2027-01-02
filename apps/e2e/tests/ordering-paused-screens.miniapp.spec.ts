@@ -4,7 +4,7 @@ import type { RewardCatalogDTO, RewardItemDTO } from '@tubutree/shared-types';
 import { test, expect, makeUser, mockSession, publicConfig, type MockApi } from './support/mock-api';
 import { mockPilotCart, PILOT_CART, PILOT_PRODUCT_NAME, PILOT_SLUG } from './support/pilot-mocks';
 import { mockDiscovery } from './support/discovery-mocks';
-import { HOME_PUBLIC, MERGED_FOR_YOU,MERGED_PURCHASED, mockMergedHome } from './support/home-merged';
+import { HOME_PUBLIC, MERGED_FOR_YOU,mockMergedHome } from './support/home-merged';
 
 /**
  * Mini App khi `orderingPaused` bật: ảnh 390px của Trang chủ, trang món, Kho quà, giỏ và kiểm các lời hứa mua, giao đã ẩn.
@@ -83,12 +83,13 @@ test.describe('Mini App khi tạm ngưng đặt hàng', () => {
     // `/home` mang `publicConfig` dựng bằng cùng hàm với `/config/public`: thiếu cờ ở đây thì nó đè cấu hình.
     api.get('/home', { ...HOME_PUBLIC, publicConfig: { ...publicConfig(), orderingPaused: true } });
     await page.goto('/');
-    await expect(page.getByRole('region', { name: 'Mua lại' }).getByText(MERGED_PURCHASED)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('home-recycle-row')).toBeVisible({ timeout: 15_000 });
     // Lưới Gợi ý chỉ tải khi gần màn hình; cuộn tới để ảnh và phép kiểm thấy cả thẻ sản phẩm.
     await page.getByRole('region', { name: 'Gợi ý cho bạn' }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('region', { name: 'Gợi ý cho bạn' }).getByText(MERGED_FOR_YOU)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Giỏ hàng/ })).toHaveCount(0);
-    // Kệ "Mua lại" vẫn còn (tên kệ, dòng món); chỉ nút mua phải mất.
+    await expect(page.getByRole('region', { name: 'Mua lại' })).toHaveCount(0);
+    await expect(page.getByTestId('shortcut-grid')).not.toContainText(/Mua chung|Định kỳ/);
     await expect(page.getByRole('button', { name: /^(Mua lại|Mua ngay)$|Thêm .*vào giỏ/ })).toHaveCount(0);
     await expect(page.getByTestId('home-recycle-row')).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/trên web|miễn phí giao|miễn ship|Đặt định kỳ/i);
@@ -101,7 +102,7 @@ test.describe('Mini App khi tạm ngưng đặt hàng', () => {
     await expect(page.getByText(PILOT_PRODUCT_NAME).first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Nhận tư vấn' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /Thêm vào giỏ|Mua ngay/ })).toHaveCount(0);
-    await expect(page.locator('body')).not.toContainText(/trên web|miễn phí giao|Đặt định kỳ/i);
+    await expect(page.locator('body')).not.toContainText(/trên web|miễn phí giao|Đặt định kỳ|Tubu Tree giao hàng|Giao hàng cẩn thận|Mua nhiều giảm sâu/i);
     await shoot(page, testInfo, 'mini-san-pham-390');
   });
 

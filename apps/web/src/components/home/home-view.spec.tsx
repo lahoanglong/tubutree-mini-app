@@ -180,6 +180,14 @@ describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', ()
     expect(region(c, 'Mua lại')).not.toBeNull();
   });
 
+  it('tạm ngưng đặt hàng: khách cũ không thấy kệ Mua lại', async () => {
+    routes['/config/public'] = () => ({ ...CONFIG, orderingPaused: true });
+    routes['/me/purchased-items'] = () => ({ items: [{ variationId: 'v1', productId: 'p1', slug: 's', productName: 'Nước rửa chén', variationName: '', brand: 'Tubu', thumbnail: null, price: 1000, salePrice: null, stock: 3, inStock: true, timesBought: 1, lastPurchasedAt: RECENT_PURCHASE }], nextCursor: null });
+    const c = await mount();
+    expect(blockOrder(c)).toEqual(named(homeBlockOrder('returning'), 'member'));
+    expect(region(c, 'Mua lại')).toBeNull();
+  });
+
   describe('Đã xem gần đây trên Trang chủ (tubu-w132)', () => {
     const seen = { slug: 'sp-1', name: 'Món đã xem', thumbnail: null, viewedAt: 1_700_000_000_000 };
     const live = { id: 'p1', slug: 'sp-1', brand: 'Tubu', name: 'Món đã xem', thumbnail: null, basePrice: 50_000, salePrice: null, isFeatured: false, inStock: true };

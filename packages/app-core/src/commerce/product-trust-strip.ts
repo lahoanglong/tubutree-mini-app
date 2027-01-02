@@ -39,6 +39,8 @@ export interface ProductTrustInput {
    * (A3, 23/11/2026): dải không nhảy bố cục khi cấu hình về, chỉ bỏ trụ khi máy chủ báo 0 ngày.
    */
   returnWindowDays: unknown;
+  /** Khoá tạm ngưng đặt hàng: không hứa gì về giao hàng. */
+  orderingPaused?: boolean;
 }
 
 const PILLAR: Record<TrustPillarKey, () => TrustPillar> = {
@@ -47,10 +49,10 @@ const PILLAR: Record<TrustPillarKey, () => TrustPillar> = {
   returns: () => ({ key: 'returns', title: fillCopy('trust.returns.title'), sub: fillCopy('trust.returns.sub') }),
 };
 
-export function productTrustStrip({ fulfillerKind, returnWindowDays }: ProductTrustInput): ProductTrustStripView | null {
+export function productTrustStrip({ fulfillerKind, returnWindowDays, orderingPaused }: ProductTrustInput): ProductTrustStripView | null {
   if (fulfillerKind === 'MERCHANT' || fulfillerKind === 'UNAVAILABLE') return null;
   const withReturns = returnsPromise(returnWindowDays) !== null;
-  const pillars = [PILLAR.origin(), PILLAR.delivery(), ...(withReturns ? [PILLAR.returns()] : [])];
+  const pillars = [PILLAR.origin(), ...(orderingPaused ? [] : [PILLAR.delivery()]), ...(withReturns ? [PILLAR.returns()] : [])];
   return {
     groupAria: fillCopy('trust.groupAria'),
     pillars,

@@ -50,6 +50,15 @@ afterEach(() => {
   mounted = null;
 });
 
+describe('ShortcutGrid web khi tạm ngưng đặt hàng', () => {
+  it('bỏ ô Mua chung và Định kỳ, không chèn ô trống; mở bán thì còn nguyên', () => {
+    expect(ids(mount({ flashLive: false })).slice(0, 2)).toEqual(['subscription', 'groupBuy']);
+    mounted?.unmount();
+    mocks.cfg = { isLoaded: true, waste: { enabled: true }, orderingPaused: true };
+    expect(ids(mount({ flashLive: false }))).toEqual(['enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
+  });
+});
+
 describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + lưới 8 icon dịch vụ 2x4', () => {
   it('đúng 8 ô liên kết thật, thứ tự Thực phẩm, Hoa, Enzyme, Cẩm nang, Vườn Xanh, Đổi vỏ, Combo, Mã giảm giá khi bật khu; không nút "Thêm", không hộp thoại', () => {
     mocks.cfg = { isLoaded: true, waste: { enabled: true }, zoneCards: [{ key: 'food', slug: 'a' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, flowerZoneEnabled: true };

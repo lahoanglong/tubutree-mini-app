@@ -46,7 +46,7 @@ vi.mock('./content-kit-sheet', () => ({
 import { PdpSelectionProvider, usePdpSelection } from '@/components/pdp-selection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
-import { PdpChatButton, PdpContentKitRow, PdpLowStock, PdpPointsEarn, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpShippingRow, PdpSubscribeRow } from './pdp-extras';
+import { PdpChatButton, PdpContentKitRow, PdpLowStock, PdpPointsEarn, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpShippingRow, PdpSubscribeRow, PdpQuantityTiers, PdpTrustStrip } from './pdp-extras';
 
 const VARIATIONS = [
   { id: 'v1', stock: 0 },
@@ -87,6 +87,24 @@ beforeEach(() => {
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+});
+
+describe('Trang món khi tạm ngưng đặt hàng: bỏ hàng Vận chuyển, dải Mua nhiều, trụ Giao hàng', () => {
+  it.each([false, true])('paused=%s', (paused) => {
+    const client = new QueryClient();
+    client.setQueryData(publicConfigQuery(mocks.http as never).queryKey, { orderingPaused: paused } as never);
+    const r = mount(
+      <QueryClientProvider client={client}>
+        <PdpShippingRow>
+          <p>Tubu Tree giao hàng</p>
+        </PdpShippingRow>
+        <PdpQuantityTiers product={{ ...COUPON_PRODUCT, variations: COUPON_PRODUCT.variations.map((v) => ({ ...v, stock: 4 })), quantityTiers: [{ minQty: 2, discountPct: 5 }] }} />
+        <PdpTrustStrip fulfillerKind="TUBU" />
+      </QueryClientProvider>,
+    );
+    const text = r.container.textContent ?? '';
+    for (const s of ['Tubu Tree giao hàng', 'Mua nhiều giảm sâu', 'Giao hàng cẩn thận']) expect(text.includes(s), s).toBe(!paused);
+  });
 });
 
 describe('PdpFreeship', () => {

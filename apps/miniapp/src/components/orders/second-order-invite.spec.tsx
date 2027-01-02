@@ -26,6 +26,24 @@ vi.mock('../../services/recycle-funnel', () => ({ trackRecycleStep: mocks.trackR
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
 import { SecondOrderInvite } from './second-order-invite';
+import { OrderingPausedContext } from '../consult/ordering-paused';
+
+describe('SecondOrderInvite khi tạm ngưng đặt hàng', () => {
+  it('không mời gửi kèm đơn sau, không gọi /waste/me; fallback đứng ở chỗ thẻ', async () => {
+    vi.clearAllMocks();
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OrderingPausedContext.Provider value>
+          <SecondOrderInvite order={delivered} fallback={<p>dong thay the</p>} />
+        </OrderingPausedContext.Provider>
+      </QueryClientProvider>,
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    expect(view.container.textContent).toBe('dong thay the');
+    expect(mocks.getWasteMe).not.toHaveBeenCalled();
+    expect(mocks.trackRecycleStep).not.toHaveBeenCalled();
+  });
+});
 
 const delivered = { status: 'DELIVERED', type: 'RETAIL', source: 'checkout', deliveredAt: new Date(Date.now() - 86_400_000).toISOString() };
 const me = (patch: Partial<WasteMeDTO> = {}): WasteMeDTO =>

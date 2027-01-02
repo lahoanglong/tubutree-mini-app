@@ -12,6 +12,7 @@ import {
   type SecondOrderInviteOrder,
 } from '@tubutree/app-core/second-order-invite';
 import { usePublicConfig } from '../../hooks/use-public-config';
+import { useOrderingPaused } from '../consult/ordering-paused';
 import { trackRecycleStep } from '../../services/recycle-funnel';
 import { WASTE_QUERY_KEYS, getReturnPackaging, getWasteMe } from '../../services/waste-api';
 import { haptic } from '../../utils/haptic';
@@ -24,7 +25,13 @@ import { ListRow } from '../ui/list-row';
  * `fallback` hiện ở chỗ thẻ khi đã biết chắc thẻ không hiện (cấu hình và /waste/me đã về), để màn không nhảy từ dòng thay thế sang thẻ.
  * Cờ `checkout.return_packaging_nudge_enabled` bật: thẻ nêu đúng bao bì của đơn và điểm dự kiến, chạm vào thì màn tạo yêu cầu điền sẵn số lượng.
  */
-export function SecondOrderInvite({ order, fallback }: { order: SecondOrderInviteOrder; fallback?: ReactNode }) {
+export function SecondOrderInvite(props: { order: SecondOrderInviteOrder; fallback?: ReactNode }) {
+  // Không đặt được đơn sau thì không mời giữ bao bì cho đơn sau.
+  if (useOrderingPaused()) return props.fallback ?? null;
+  return <SecondOrderInviteOpen {...props} />;
+}
+
+function SecondOrderInviteOpen({ order, fallback }: { order: SecondOrderInviteOrder; fallback?: ReactNode }) {
   const navigate = useNavigate();
   const cfg = usePublicConfig();
   // Chỉ hỏi /waste/me khi đơn đủ điều kiện và đường kèm đơn đang bật: đơn đang giao, đã kèm rác hay cổng đóng không tốn thêm lời gọi nào.

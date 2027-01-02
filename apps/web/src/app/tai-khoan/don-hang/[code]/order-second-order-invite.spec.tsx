@@ -40,6 +40,9 @@ vi.mock('@/lib/use-public-config', () => ({
 vi.mock('@/lib/platform-bridge', () => ({ platformBridge: { oa: { available: false }, storage: {} } }));
 
 import { OrderSecondOrderInvite } from './order-extras';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { publicConfigQuery } from '@tubutree/app-core/queries/config';
+import { coreHttp } from '@/lib/core-http';
 
 const delivered = { id: 'o1', code: 'TB-9', status: 'DELIVERED', type: 'RETAIL', source: 'checkout', deliveredAt: new Date(Date.now() - 86_400_000).toISOString() } as unknown as Parameters<typeof OrderSecondOrderInvite>[0]['order'];
 const me = (patch: Partial<WasteMeDTO> = {}): WasteMeDTO =>
@@ -60,6 +63,22 @@ beforeEach(() => {
   mocks.cfg = { isLoaded: true, isPending: false, waste: { enabled: true, dropoff: true, mailin: true, pickup: true } };
   mocks.getWasteMe.mockResolvedValue(me());
   mocks.getReturnPackaging.mockResolvedValue({ suggestion: null });
+});
+
+describe('OrderSecondOrderInvite khi tạm ngưng đặt hàng', () => {
+  it('không mời gửi kèm đơn sau, không ghi bước đã thấy; fallback đứng ở chỗ thẻ', async () => {
+    const client = new QueryClient();
+    client.setQueryData(publicConfigQuery(coreHttp).queryKey, { orderingPaused: true } as never);
+    const view = render(
+      <QueryClientProvider client={client}>
+        <OrderSecondOrderInvite order={delivered} fallback={<p>dong thay the</p>} />
+      </QueryClientProvider>,
+    );
+    await flush();
+    expect(view.container.textContent).toBe('dong thay the');
+    expect(mocks.trackRecycleStep).not.toHaveBeenCalled();
+    view.unmount();
+  });
 });
 
 describe('OrderSecondOrderInvite — thẻ mời ở chi tiết đơn đã giao (web)', () => {
