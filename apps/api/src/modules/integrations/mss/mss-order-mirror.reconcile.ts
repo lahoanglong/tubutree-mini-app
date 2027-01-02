@@ -110,7 +110,7 @@ export class MssOrderMirrorReconciler {
       const cutoff = new Date(now.getTime() - MIRROR_RECONCILE_LOOKBACK_DAYS * 86_400_000);
       const missing = await this.prisma.$queryRaw<{ id: string }[]>`
         SELECT o."id" FROM "orders" o JOIN "users" u ON u."id" = o."userId"
-        WHERE o."createdAt" > ${cutoff} AND o."backendRoute" <> 'MSS' AND u."metadata"->>'anonymizedAt' IS NULL
+        WHERE o."createdAt" > ${cutoff} AND o."backendRoute" <> 'MSS' AND NOT o."isTest" AND u."metadata"->>'anonymizedAt' IS NULL
           AND NOT EXISTS (SELECT 1 FROM "mss_order_mirror_outbox" m WHERE m."orderId" = o."id")
         ORDER BY o."createdAt" ASC LIMIT ${cap - ids.size}`;
       for (const r of missing) ids.add(r.id);

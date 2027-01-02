@@ -23,7 +23,8 @@ import {
   loadDefaultQuantityTiers,
 } from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
-import { assertOrderingOpen } from '../checkout/ordering-pause';
+import { assertOrderingOpen, orderingPaused } from '../checkout/ordering-pause';
+import { hasActiveTestGrant } from '../checkout/order-test-grant';
 import {
   CouponMinOrderError,
   CouponsService,
@@ -198,6 +199,7 @@ export class CartService {
 
   /** Khoá tạm ngưng đặt hàng cũng chặn thêm vào giỏ; vai đọc từ DB. Giỏ sẵn có giữ nguyên. */
   private async assertAddOpen(userId: string): Promise<void> {
+    if (!(await orderingPaused(this.config)) || (await hasActiveTestGrant(this.prisma, userId))) return;
     await assertOrderingOpen(this.config, async () => (await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role);
   }
 

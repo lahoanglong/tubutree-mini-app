@@ -23,6 +23,8 @@ export type BulkStatusTarget = (typeof BULK_STATUS_TARGETS)[number];
 export const BULK_STATUS_ACTION = 'ORDER_BULK_STATUS';
 
 /** Đủ cột để xét trước một lần chuyển mà không gọi ra ngoài: bảng chuyển trạng thái, nhóm việc, mốc bàn giao, đã trả tiền. */
+import { testOrderStatusBlock } from '../../checkout/order-test-grant';
+
 export const BULK_ORDER_SELECT = {
   id: true,
   code: true,
@@ -39,6 +41,7 @@ export const BULK_ORDER_SELECT = {
   gomdonStatus: true,
   gomdonOrderId: true,
   gomdonPartnerCode: true,
+  isTest: true,
 } satisfies Prisma.OrderSelect;
 
 export type BulkOrder = Prisma.OrderGetPayload<{ select: typeof BULK_ORDER_SELECT }>;
@@ -75,6 +78,8 @@ export function uniqueIds(raw: readonly string[]): string[] {
 export function bulkStatusBlock(actor: OrderActor, order: BulkOrder, to: BulkStatusTarget, opts: { onCredit?: boolean } = {}): string | null {
   const from = order.status;
   if (from === to) return `Đơn ${order.code} đã ở «${orderStatusLabelVi(to)}», không cần đổi.`;
+  const testBlock = testOrderStatusBlock(order, to);
+  if (testBlock) return testBlock;
   const block = actorTransitionBlock(actor, order, to);
   if (block) return block.message;
   try {

@@ -96,7 +96,7 @@ export async function findOrdersWithoutWaybill(
           FROM order_status_history h
          WHERE h."orderId" = o.id AND h."toStatus" = 'CONFIRMED' AND h."fromStatus" NOT IN ('CONFIRMED', 'PACKED')
       ) h ON true
-     WHERE o.status IN ('CONFIRMED', 'PACKED')
+     WHERE o.status IN ('CONFIRMED', 'PACKED') AND NOT o."isTest"
        AND o."createdAt" <= ${latest}::timestamp AND COALESCE(h.at, o."createdAt") <= ${latest}::timestamp
        AND (btrim(COALESCE(o."shippingCode", '')) = ''
          OR (o."shippingCode" = o."gomdonPartnerCode" AND (o."gomdonStatus" = '2' OR o."gomdonCancelStatus" = ${GOMDON_CANCEL.CANCELLED})))

@@ -53,6 +53,20 @@ model RoleGrant {
   @@map("role_grants")
 }
 
+/// Quyền hẹp "đặt thử" lúc tạm ngưng đặt hàng, tách khỏi RoleGrant để không bao giờ thành vai quản trị.
+model OrderTestGrant {
+  id        String    @id @default(cuid())
+  phone     String
+  expiresAt DateTime
+  grantedBy String
+  note      String?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, revokedAt])
+  @@map("order_test_grants")
+}
+
 enum ShiftStatus {
   PENDING
   APPROVED
@@ -1267,6 +1281,8 @@ model Order {
   user                    User                  @relation(fields: [userId], references: [id])
   type                    OrderType
   status                  OrderStatus
+  /// Đơn của người được cấp quyền đặt thử: không đẩy kho, không báo nhân viên, chỉ được huỷ.
+  isTest                  Boolean               @default(false)
   subtotal                Int
   discount                Int                   @default(0)
   // Các phần của `discount` để khách đối chiếu từng khoản giảm. Đơn tạo trước khi có các cột này để 0 cả bốn.

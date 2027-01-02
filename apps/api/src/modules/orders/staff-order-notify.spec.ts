@@ -50,7 +50,7 @@ describe('notifyStaffNewOrder: đơn gian đối tác', () => {
 });
 
 describe('notifyStaffOrderCancelled: khách tự huỷ đơn', () => {
-  const cancelled = { code: 'TB1', total: 180_000, paymentMethod: 'COD' as const, moneyReceived: false, reasonCode: 'CHANGED_MIND' };
+  const cancelled = { code: 'TB1', total: 180_000, paymentMethod: 'COD' as const, moneyReceived: false, reasonCode: 'CHANGED_MIND', isTest: false };
   function ctx(notify = jest.fn().mockResolvedValue(undefined)) {
     const findMany = jest.fn().mockResolvedValue([{ id: 'ad1' }, { id: 'kho1' }]);
     const logger = { warn: jest.fn(), error: jest.fn() };

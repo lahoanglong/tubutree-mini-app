@@ -18,6 +18,7 @@ import { AdminPayrollController } from './payroll/admin-payroll.controller';
 import { PackingLookupController } from './packing/packing-lookup.controller';
 import { PackingLookupService } from './packing/packing-lookup.service';
 import { PackingPhotosService } from './packing/packing-photos.service';
+import { AdminOrderTestGrantController } from './order-test-grant.admin';
 
 // PrismaModule + SystemConfigModule + ConfigModule là @Global() → không cần import ở đây.
 @Module({
@@ -31,6 +32,7 @@ import { PackingPhotosService } from './packing/packing-photos.service';
     PayrollController,
     AdminPayrollController, AdminPayrollCapabilitiesController,
     PackingLookupController,
+    AdminOrderTestGrantController,
   ],
   providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService, PackingPhotosService],
   exports: [RbacService, ShiftsService, AttendanceService, PayrollService],

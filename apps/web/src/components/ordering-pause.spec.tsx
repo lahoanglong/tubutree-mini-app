@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { publicConfigQuery, supportContactQuery } from '@tubutree/app-core/queries/config';
 import { BUY_ELSEWHERE_CTA } from '@tubutree/app-core/commerce/ordering-pause';
+import { AuthContext } from '@/lib/auth-context-ref';
 import { coreHttp } from '@/lib/core-http';
 import { click } from '@/test-utils/dom';
 import { mount } from './mini/harness';
@@ -31,6 +32,14 @@ describe('tạm ngưng đặt hàng', () => {
   it('tắt: giữ nguyên nút thêm giỏ', () => {
     const onAdd = vi.fn();
     const { container } = renderWith(false, surfaces(onAdd));
+    expect(consult()).toHaveLength(0);
+    click(container.querySelector<HTMLElement>('[data-testid="add-on"]')!);
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  it('bật: khách được cấp đặt thử vẫn thêm giỏ được', () => {
+    const onAdd = vi.fn();
+    const { container } = renderWith(true, <AuthContext.Provider value={{ user: { role: 'CUSTOMER', canTestOrder: true } } as never}>{surfaces(onAdd)}</AuthContext.Provider>);
     expect(consult()).toHaveLength(0);
     click(container.querySelector<HTMLElement>('[data-testid="add-on"]')!);
     expect(onAdd).toHaveBeenCalled();

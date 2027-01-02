@@ -60,9 +60,9 @@ export class MssCustomerOrdersService {
         // Postgres sắp toàn bộ đơn của khách trước khi lấy 5. Đơn CTV lên hộ (`placedForCustomer`) thuộc về khách cuối: không hiện dưới SĐT của
         // CTV (đó là đơn của người khác), chỉ hiện dưới SĐT khách cuối.
         const page = { orderBy: { createdAt: 'desc' }, take: MSS_CUSTOMER_ORDERS_LIMIT, select: ORDER_SELECT } as const;
-        const byUser = user ? await tx.order.findMany({ where: { userId: user.id, placedForCustomer: false }, ...page }) : [];
+        const byUser = user ? await tx.order.findMany({ where: { userId: user.id, placedForCustomer: false, isTest: false }, ...page }) : [];
         const byGuest = await tx.order.findMany({ where: { guestPhone: phone }, ...page });
-        const byEndCustomer = await tx.order.findMany({ where: { endCustomerKey: phone, placedForCustomer: true }, ...page });
+        const byEndCustomer = await tx.order.findMany({ where: { endCustomerKey: phone, placedForCustomer: true, isTest: false }, ...page });
         const byCode = new Map([...byUser, ...byGuest, ...byEndCustomer].map((o) => [o.code, o]));
         return [...byCode.values()].sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime()).slice(0, MSS_CUSTOMER_ORDERS_LIMIT);
       },

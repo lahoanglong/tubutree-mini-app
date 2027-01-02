@@ -38,7 +38,7 @@ export function OrderingPausedProvider({ children }: { children: ReactNode }) {
     timer = setTimeout(attempt, ORDERING_PAUSED_FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [client, config]);
-  const tester = useAuthStore((s) => isOrderTester(s.user?.role));
+  const tester = useAuthStore((s) => isOrderTester(s.user));
   const switchOn = config?.orderingPaused === true;
   return (
     <OrderingPausedContext.Provider value={switchOn && !tester}>

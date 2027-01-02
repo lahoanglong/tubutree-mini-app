@@ -68,7 +68,8 @@ export type MssRecordSkip =
   | 'cod_payment'
   | 'payment_timeout_unnotified'
   | 'duplicate'
-  | 'body_invalid';
+  | 'body_invalid'
+  | 'test_order';
 
 export interface MssRecordExtra {
   cancelReason?: MssCancelReason;
@@ -97,6 +98,7 @@ const RECORD_SELECT = {
   discount: true,
   shippingFee: true,
   createdAt: true,
+  isTest: true,
   items: { select: { productName: true, variationName: true, quantity: true, unitPrice: true, total: true, isGift: true }, orderBy: { id: 'asc' } },
   user: { select: { phone: true, zaloId: true, mergedIntoId: true, phoneVerifiedAt: true, fullName: true, notifyOrderZalo: true, notifyOrderZaloSource: true } },
 } as const satisfies Prisma.OrderSelect;
@@ -265,6 +267,7 @@ export class MssOrderEventRecorder implements OnModuleInit {
       return why;
     };
     if (!order) return skip('not_found');
+    if (order.isTest) return skip('test_order');
     if (order.platform !== 'web' && order.platform !== 'miniapp') return skip('platform_null');
     if (order.placedForCustomer) return skip('placed_for_customer');
     if (order.type !== 'RETAIL') return skip('dealer_order');

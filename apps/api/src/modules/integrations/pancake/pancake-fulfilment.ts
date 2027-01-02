@@ -43,4 +43,5 @@ export function isMerchantFulfilledOrder(order: { fulfiller?: string | null }): 
   return order.fulfiller === 'MERCHANT';
 }
 
-export const TUBU_FULFILLED_ORDER_WHERE = { fulfiller: 'TUBU' } as const satisfies Prisma.OrderWhereInput;
+/** Đơn kho Tubu phải giao thật: đơn đặt thử không bao giờ vào đường Pancake. */
+export const TUBU_FULFILLED_ORDER_WHERE = { fulfiller: 'TUBU', isTest: false } as const satisfies Prisma.OrderWhereInput;

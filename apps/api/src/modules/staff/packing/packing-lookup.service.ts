@@ -139,6 +139,7 @@ const ORDER_SELECT = {
   pancakeOrderId: true,
   type: true,
   fulfiller: true,
+  isTest: true,
   paymentMethod: true,
   paymentStatus: true,
   items: {

@@ -34,7 +34,7 @@ export function useOrderingPaused(): boolean {
 }
 
 function useIsOrderTester(): boolean {
-  return isOrderTester(useContext(AuthContext)?.user?.role);
+  return isOrderTester(useContext(AuthContext)?.user);
 }
 
 /** Dải báo cho ADMIN, STAFF biết mình đang đặt thử trong lúc khách không đặt được. */

@@ -51,7 +51,7 @@ export class MssOrderMirrorRecorder implements OnModuleInit, OnApplicationShutdo
       if (!isMssConfigured(readMssEnv())) return 'not_configured';
       await this.prisma.$executeRaw`
         INSERT INTO "mss_order_mirror_outbox" ("id", "orderId", "orderCode", "sequence", "status", "attempts", "nextAttemptAt", "sentSequence", "createdAt", "updatedAt")
-        SELECT ${randomUUID()}, o."id", o."code", ${mirrorSequenceBase()}::int, 'PENDING', 0, (now() AT TIME ZONE 'UTC'), 0, (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC') FROM "orders" o WHERE o."id" = ${orderId}
+        SELECT ${randomUUID()}, o."id", o."code", ${mirrorSequenceBase()}::int, 'PENDING', 0, (now() AT TIME ZONE 'UTC'), 0, (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC') FROM "orders" o WHERE o."id" = ${orderId} AND NOT o."isTest"
         ON CONFLICT ("orderId") DO UPDATE SET
           "sequence" = "mss_order_mirror_outbox"."sequence" + 1,
           "status" = CASE WHEN "mss_order_mirror_outbox"."status" = 'SENDING' THEN 'SENDING' ELSE 'PENDING' END,

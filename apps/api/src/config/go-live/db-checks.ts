@@ -276,6 +276,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20270101090000_doi_tra_tom_tat',
   // Hai bảng mới rỗng product_marketplace_links, product_marketplace_clicks và hai dòng system_configs để trống; image cũ không đọc, không ghi.
   '20270101200000_product_marketplace_links',
+  // Bảng mới rỗng order_test_grants và cột orders.isTest mặc định false; image cũ không đọc, không ghi. Lùi image thì huỷ đơn thử trước: image cũ coi là đơn thường.
+  '20270103000000_order_test_grant',
 ];
 
 /**
