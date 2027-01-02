@@ -331,6 +331,8 @@ export class OrderStatusService {
     if (opts.onlyIfUnpaid && order.paymentStatus !== 'UNPAID') return order;
     if (opts.expectedStatus && order.status !== opts.expectedStatus) return order;
     const from = order.status as OrderStatus;
+    const testBlock = testOrderStatusBlock(order, targetStatus);
+    if (testBlock) throw new BadRequestException(testBlock);
     assertTransition(from, targetStatus);
     const paymentGated =
       requiresPaymentBefore(from, targetStatus) && isPrepaidMethod(order.paymentMethod) && order.paymentStatus !== 'PAID';

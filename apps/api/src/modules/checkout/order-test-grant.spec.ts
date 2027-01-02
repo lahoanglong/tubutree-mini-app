@@ -2,6 +2,7 @@ import { CartService } from '../cart/cart.service';
 import { bulkStatusBlock } from '../admin/bulk-ops/order-bulk-status';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
 import { pancakePushGate } from '../integrations/pancake/pancake-order.service';
+import { OrderStatusService } from '../orders/order-status.service';
 import { pickExclusionReason } from '../orders/pick-list';
 import { notifyStaffNewOrder, notifyStaffOrderCancelled } from '../orders/staff-order-notify';
 import { CheckoutService } from './checkout.service';
@@ -91,6 +92,13 @@ describe('đơn thử không ra khỏi Tubu', () => {
   });
   it('không vào phiếu soạn', () => {
     expect(pickExclusionReason({ code: 'T1', status: 'CONFIRMED', fulfiller: 'TUBU', isTest: true }, 'COD' as never)).toContain('đơn thử');
+  });
+  it('đổi trạng thái một đơn cũng chỉ được huỷ hoặc xác nhận', async () => {
+    const found = { id: 'o1', code: 'T1', status: 'CONFIRMED', isTest: true, paymentMethod: 'COD', paymentStatus: 'UNPAID', items: [] };
+    const service = build(OrderStatusService, { prisma: { order: { findFirst: async () => found } } });
+    for (const to of ['PACKED', 'SHIPPING', 'DELIVERED']) {
+      await expect(service.setStatus('o1', to)).rejects.toThrow('đơn thử');
+    }
   });
   it('chỉ được huỷ hoặc xác nhận, không đóng gói, không giao', () => {
     const o = { code: 'T1', status: 'CONFIRMED', isTest: true } as never;
