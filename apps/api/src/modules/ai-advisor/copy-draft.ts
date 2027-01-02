@@ -8,6 +8,7 @@ import {
   type ProductCopyFallback,
 } from '@tubutree/shared-types';
 import { removeInvisible } from '../../common/text-trim';
+import { returnWindowProblems } from '../catalog/return-window-claim';
 import { foldVietnamese } from '../catalog/search-text';
 import { sanitizeUntrusted } from './gateway-prompt';
 
@@ -339,6 +340,9 @@ export function checkCopyForSave(item: Pick<CopyApproveItem, 'shortDesc' | 'desc
     if (shortDesc.length > COPY_SHORT_MAX) reasons.push(`Mô tả ngắn dài quá ${COPY_SHORT_MAX} ký tự (đang ${shortDesc.length}).`);
     for (const s of sanitizeCopyText(shortDesc, 'strict').removed) reasons.push(`Mô tả ngắn có câu bị chặn: "${s}"`);
   }
+
+  for (const p of returnWindowProblems(description)) reasons.push(`Mô tả: ${p}`);
+  for (const p of returnWindowProblems(shortDesc)) reasons.push(`Mô tả ngắn: ${p}`);
 
   const { names, reasons: nameReasons } = checkIngredientNames(item.ingredients);
   reasons.push(...nameReasons);

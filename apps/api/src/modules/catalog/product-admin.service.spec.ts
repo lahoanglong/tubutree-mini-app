@@ -162,6 +162,15 @@ describe('ProductAdminService — sửa sản phẩm', () => {
     expect(await run({ description: `  ${core}b ` })).toEqual(['Mô tả không được dài quá 6000 ký tự.']);
   });
 
+  it('chặn mô tả hoặc mô tả ngắn hứa đổi trả khác 7 ngày, không ghi gì; đúng 7 ngày thì ghi', async () => {
+    const { svc, update } = setup();
+    await expect(svc.update('a1', 'p1', { description: 'Hỗ trợ đổi trả trong 15 ngày nếu có lỗi.' })).rejects.toThrow('15 ngày');
+    await expect(svc.update('a1', 'p1', { shortDesc: 'Đổi trả 30 ngày' })).rejects.toThrow('30 ngày');
+    expect(update).not.toHaveBeenCalled();
+    await svc.update('a1', 'p1', { description: 'Hỗ trợ đổi trả trong 7 ngày nếu có lỗi.' });
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
   it('pipe chặn mô tả 6001 ký tự và mô tả ngắn 401 ký tự bằng câu tiếng Việt', async () => {
     const pipe = createValidationPipe();
     const run = (body: object) => pipe.transform(body, { type: 'body', metatype: UpdateProductDto, data: undefined }).then(() => null, (e: { response: { message: string[] } }) => e.response.message);

@@ -346,6 +346,14 @@ describe('checkCopyForSave', () => {
     expect(r).toEqual({ ok: false, reasons: ['Mô tả có câu bị chặn: "Giúp chữa nứt nẻ môi."'] });
   });
 
+  it('từ chối mô tả hoặc mô tả ngắn hứa đổi trả khác 7 ngày; ghi đúng 7 ngày thì nhận', () => {
+    const wrong = checkCopyForSave(item({ description: 'Son dưỡng dạng thỏi. Hỗ trợ đổi trả trong 15 ngày nếu có lỗi.' }));
+    expect(wrong).toMatchObject({ ok: false });
+    expect(wrong.ok === false && wrong.reasons[0]).toContain('15 ngày');
+    expect(checkCopyForSave(item({ shortDesc: 'Đổi trả trong 30 ngày.' }))).toMatchObject({ ok: false });
+    expect(checkCopyForSave(item({ description: 'Son dưỡng dạng thỏi. Hỗ trợ đổi trả trong 7 ngày nếu có lỗi.' }))).toMatchObject({ ok: true });
+  });
+
   it('từ chối khi mô tả ngắn còn câu cấm', () => {
     expect(checkCopyForSave(item({ shortDesc: 'Hoàn toàn tự nhiên.' }))).toEqual({ ok: false, reasons: ['Mô tả ngắn có câu bị chặn: "Hoàn toàn tự nhiên."'] });
   });

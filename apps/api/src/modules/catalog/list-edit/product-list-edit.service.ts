@@ -12,6 +12,7 @@ import { CATEGORY_MSG, CATEGORY_TREE_LOCK } from '../category-tree';
 import { HomeService } from '../home.service';
 import { isCondolenceName, oppositeMarks } from '../lveb/lveb-occasions';
 import { activeChangeProblem, isPancakeManaged, PRODUCT_CATEGORIES_MAX } from '../product-admin.service';
+import { returnWindowProblems } from '../return-window-claim';
 import { foldVietnamese } from '../search-text';
 import { ZONE_STOREFRONT_REFS } from '../zone-storefront-owner';
 import {
@@ -389,6 +390,8 @@ export class ProductListEditService {
     if (kind === 'DESCRIPTION') {
       if (isBlankHtmlText(value)) return { error: 'Mô tả trống.' };
       if (value.length > LIST_EDIT_DESCRIPTION_MAX) return { error: `Mô tả dài ${value.length.toLocaleString('vi-VN')} ký tự, tối đa ${LIST_EDIT_DESCRIPTION_MAX.toLocaleString('vi-VN')}.` };
+      const returnClaim = returnWindowProblems(value)[0];
+      if (returnClaim) return { error: returnClaim };
       // Mô tả ngắn hay chép tên của hàng Pancake bị lượt đồng bộ sau thay mất. Chữ Pancake giả định ở đây chỉ để hỏi "có được giữ không".
       if (isPancakeManaged(p) && !keepExistingDescription(value, 'x'.repeat(200), p.name, p.name)) {
         return { error: 'Mô tả quá ngắn (dưới 80 ký tự) hoặc chỉ chép tên món: đồng bộ Pancake sẽ ghi đè. Viết dài hơn.' };
