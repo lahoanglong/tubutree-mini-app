@@ -62,6 +62,30 @@ describe('/hoa-tuoi', () => {
     expect(mocks.notFound).toHaveBeenCalledTimes(3);
   });
 
+  it('cờ tắt, thiếu hoặc không đọc được cấu hình: thẻ meta (kể cả lúc tạm ngưng đặt hàng) không nêu tên tiệm hoa, không lập chỉ mục', async () => {
+    const queries: (Record<string, string> | undefined)[] = [undefined, { dip: 'tet' }, { q: 'hoa hồng' }];
+    for (const cfg of [{}, { flowerZoneEnabled: false }, { flowerZoneEnabled: false, orderingPaused: true }, new Error('down')]) {
+      mocks.get.mockImplementation(async (path: string) => {
+        if (path === '/config/public') {
+          if (cfg instanceof Error) throw cfg;
+          return cfg;
+        }
+        return { data: [PRODUCT] };
+      });
+      for (const q of queries) {
+        const meta = await generateMetadata({ searchParams: Promise.resolve(q ?? {}) });
+        expect(JSON.stringify(meta)).not.toMatch(/La Vie|Giao bởi|LAVIEESTBELLE/i);
+        expect(meta.robots).toEqual({ index: false, follow: false });
+      }
+    }
+  });
+
+  it('cờ bật và tạm ngưng đặt hàng: mô tả trang vẫn nêu tiệm giao như cũ', async () => {
+    mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { flowerZoneEnabled: true, orderingPaused: true } : { data: [PRODUCT] }));
+    const meta = await generateMetadata({ searchParams: Promise.resolve({}) });
+    expect(String(meta.description)).toContain('La Vie Est Belle');
+  });
+
   it('cờ bật: đọc cả danh mục La Vie Est Belle theo trang 100 món, chỉ dựng 24 thẻ', async () => {
     serve(522);
     const el = await FlowerZonePage({});
@@ -220,6 +244,7 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     expect(propsOf(await FlowerZonePage({ searchParams: Promise.resolve({ loai: 'bo-hoa' }) })).products).toEqual([]);
   });
   it('metadata: gốc có canonical + index; trang lọc noindex, canonical về gốc', async () => {
+    serve(0);
     const base = await generateMetadata({ searchParams: Promise.resolve({}) });
     expect(base.alternates?.canonical).toBe('/hoa-tuoi');
     expect(base.robots).toBeUndefined();
