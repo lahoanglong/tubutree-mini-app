@@ -6,6 +6,8 @@ import { Public } from '../../../common/decorators/public.decorator';
 import { ZalopayService } from './zalopay.service';
 import { BankTransferService } from './bank-transfer.service';
 import { ZaloCheckoutService } from './zalo-checkout.service';
+import { ZaloCodService } from './zalo-cod.service';
+import { MINI_CHECKOUT_METHODS } from '../../orders/zalo-cod-hold';
 
 export class CreatePaymentDto {
   @IsString() @MaxLength(64) orderCode!: string;
@@ -22,12 +24,14 @@ export class PaymentController {
     private readonly zalopay: ZalopayService,
     private readonly bankTransfer: BankTransferService,
     @Optional() private readonly zaloCheckout?: ZaloCheckoutService,
+    @Optional() private readonly zaloCod?: ZaloCodService,
   ) {}
 
-  /** Mini chỉ hiện "Thanh toán qua Zalo" khi máy chủ đã có Private Key của Checkout SDK; chưa có thì ẩn lựa chọn, khách không đặt đơn rồi kẹt chờ trả tiền. */
+  /** Các cách trả Mini App được chào, theo máy chủ: rỗng khi chưa có Private Key (Mini App báo chưa đặt hàng được). Mở thêm BANK, ZALOPAY thì thêm vào đây. */
   @Get('payments/zalo-checkout/config')
   checkoutConfig() {
-    return { enabled: this.zaloCheckout?.configured ?? false };
+    const enabled = this.zaloCheckout?.configured ?? false;
+    return { enabled, methods: enabled ? [...MINI_CHECKOUT_METHODS] : [] };
   }
 
   /** Checkout SDK Zalo: máy chủ chọn số tiền và ký mac cho CheckoutSDK.createOrder. */
@@ -55,6 +59,15 @@ export class PaymentController {
   @Post('webhooks/zalo-checkout')
   checkoutWebhook(@Body() body: Record<string, unknown>) {
     return this.zaloCheckout!.handleCallback(body ?? {});
+  }
+
+  /** Notify của Checkout SDK khi khách chọn COD. Cùng cách chặn giả mạo như callback ở trên (chữ ký Private Key). */
+  @Public()
+  @SkipThrottle()
+  @HttpCode(200)
+  @Post('webhooks/zalo-checkout/notify')
+  checkoutNotify(@Body() body: Record<string, unknown>) {
+    return this.zaloCod!.handleNotify(body ?? {});
   }
 
   @Post('payments/zalopay/create')

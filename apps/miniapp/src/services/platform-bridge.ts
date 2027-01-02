@@ -18,15 +18,9 @@ export const platformBridge: PlatformBridge = {
     }
   },
 
-  async saveImage(url) {
-    if (!isHttpUrl(url)) return 'failed';
-    try {
-      const { saveImageFromUrl } = await import('./zmp-save-image');
-      await saveImageFromUrl(url);
-      return 'saved';
-    } catch {
-      return 'failed';
-    }
+  // Chỉ mã QR chuyển khoản cần lưu ảnh, mà Mini App không còn màn đó: không xin quyền ghi thư viện ảnh của máy.
+  async saveImage() {
+    return 'failed';
   },
 
   openExternal(url) {

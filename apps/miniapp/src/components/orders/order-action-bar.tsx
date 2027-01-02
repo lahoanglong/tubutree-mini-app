@@ -25,6 +25,8 @@ export interface OrderActionBarProps {
   plan: OrderActionPlan;
   /** Đã có yêu cầu được duyệt: nút đổi/trả đọc "Trả thêm sản phẩm". */
   returnMore?: boolean;
+  /** Đơn COD chờ xác nhận ở Checkout SDK: nút chính đọc "Xác nhận đặt hàng". */
+  codConfirm?: boolean;
   /** Dòng nhỏ trên nút chính, ví dụ "Còn 2 giờ 05 phút để thanh toán". */
   note?: string | null;
   /** Đang gửi một việc (huỷ đơn): khoá nút chính để không gửi hai lần. */
@@ -33,12 +35,12 @@ export interface OrderActionBarProps {
 }
 
 /** Thanh nút dính đáy của đơn: đúng một nút chính theo trạng thái, các việc còn lại vào "Thêm thao tác". */
-export function OrderActionBar({ plan, returnMore, note, busy, onAction }: OrderActionBarProps) {
+export function OrderActionBar({ plan, returnMore, codConfirm, note, busy, onAction }: OrderActionBarProps) {
   const paused = useOrderingPaused();
   const [menu, setMenu] = useState(false);
   const { primary, more } = plan;
   if (!primary) return null;
-  const labelOf = (k: OrderActionKind) => orderActionLabel(k, { returnMore });
+  const labelOf = (k: OrderActionKind) => orderActionLabel(k, { returnMore, codConfirm });
   return (
     <>
       <StickyActionBar

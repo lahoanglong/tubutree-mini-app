@@ -315,7 +315,7 @@ describe('/tai-khoan/vi-tubu — Mời bạn đã chuyển sang trang Cá nhân'
 });
 
 describe('/tai-khoan/vi-tubu — Ví 0đ và chưa có biến động', () => {
-  const EMPTY_NOTE = 'Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn.';
+  const EMPTY_NOTE = 'Tiền hoàn đơn và hoa hồng CTV về Ví Tubu, dùng để trả đơn trên website.';
 
   it('nói tiền vào Ví từ đâu, không nhắc rút tiền', async () => {
     state.wallet = { ...WALLET, walletBalance: 0 };

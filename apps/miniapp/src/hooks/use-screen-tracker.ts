@@ -8,7 +8,7 @@ import { trackEvent } from '../services/analytics';
  */
 export const MINI_DYNAMIC_ROUTES = [
   '/academy/:courseId',
-  '/bank-payment/:code',
+  '/zalo-payment/:code',
   '/brand/:slug',
   '/campaign/:slug',
   '/clips/:id',

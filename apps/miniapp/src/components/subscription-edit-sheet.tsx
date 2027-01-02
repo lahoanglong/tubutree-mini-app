@@ -6,18 +6,14 @@ import {
   type SubscriptionPatch,
 } from '@tubutree/app-core/api/subscriptions';
 import { dayKeyText, isRescheduleDateAllowed, rescheduleOptions, rescheduleRange, selfServeCopy } from '@tubutree/app-core/subscription-self-serve';
-import { withoutPausedTransfer } from '@tubutree/app-core/commerce/transfer-pause';
 import { dayMonth, isDayOff } from '@tubutree/shared-types';
 import { useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAddresses } from '../services/shop-api';
-import { getWallet } from '../services/account-api';
 import {
   isStaleSubscriptionError,
   updateSubscription,
-  SUBSCRIPTION_PAYMENT_METHODS,
   type SubscriptionDTO,
-  type SubscriptionPaymentMethod,
 } from '../services/subscriptions-api';
 import { getErrorMessage, getLoadErrorMessage, isTargetGoneError } from '../services/api';
 import { haptic } from '../utils/haptic';
@@ -40,8 +36,6 @@ import {
   formatVnDate,
   IntervalPicker,
   nextRunAfterIntervalChange,
-  PARTNER_PAYMENT_METHODS,
-  PaymentMethodPicker,
   SectionLabel,
   shiftDay,
   vnDateOf,
@@ -61,11 +55,10 @@ function deliveryRange(now: Date = new Date()): { min: string; max: string } {
  * Hàng Tubu dời bằng `nextRunDate`; gói đối tác dời bằng `nextDeliveryDate` (máy chủ tự lùi một ngày ra ngày lên đơn, không nhận `nextRunDate`).
  */
 export function subscriptionPatch(
-  sub: Pick<SubscriptionDTO, 'quantity' | 'addressId' | 'paymentMethod' | 'intervalWeeks' | 'deliverySlot' | 'cardMessage'> & { nextRunAt?: string },
+  sub: Pick<SubscriptionDTO, 'quantity' | 'addressId' | 'intervalWeeks' | 'deliverySlot' | 'cardMessage'> & { nextRunAt?: string },
   next: {
     quantity: number;
     addressId: string | undefined;
-    paymentMethod: SubscriptionPaymentMethod;
     intervalWeeks: number;
     nextRunDate?: string | null;
     nextDeliveryDate?: string | null;
@@ -78,7 +71,6 @@ export function subscriptionPatch(
   const patch: SubscriptionPatch = {};
   if (next.quantity !== sub.quantity) patch.quantity = next.quantity;
   if (next.addressId && next.addressId !== sub.addressId) patch.addressId = next.addressId;
-  if (next.paymentMethod !== (sub.paymentMethod ?? 'COD')) patch.paymentMethod = next.paymentMethod;
   if (next.intervalWeeks !== sub.intervalWeeks) patch.intervalWeeks = next.intervalWeeks;
   if (next.deliverySlot && next.deliverySlot !== (sub.deliverySlot ?? '')) patch.deliverySlot = next.deliverySlot;
   if (next.cardMessage !== undefined && next.cardMessage.trim() !== (sub.cardMessage ?? '')) patch.cardMessage = next.cardMessage.trim() || null;
@@ -94,30 +86,28 @@ export function subscriptionPatch(
   return patch;
 }
 
-type EditForm = { quantity: number; weeks: number; addressId: string; payment: SubscriptionPaymentMethod; slot: string; card: string };
-const EDIT_EMPTY: EditForm = { quantity: 1, weeks: 1, addressId: '', payment: 'COD', slot: '', card: '' };
+type EditForm = { quantity: number; weeks: number; addressId: string; slot: string; card: string };
+const EDIT_EMPTY: EditForm = { quantity: 1, weeks: 1, addressId: '', slot: '', card: '' };
 const toEditForm = (sub: SubscriptionDTO): EditForm => ({
   quantity: sub.quantity,
   weeks: sub.intervalWeeks,
   addressId: sub.addressId ?? '',
-  payment: sub.paymentMethod ?? 'COD',
   slot: sub.deliverySlot ?? '',
   card: sub.cardMessage ?? '',
 });
 
-/** Sửa số lượng / chu kỳ / địa chỉ / cách trả của gói đang chạy hoặc tạm dừng (C-015). Mount khi mở để state lấy từ gói đang chọn. `startPicking`: mở sẵn ô chọn ngày (nút "Đổi ngày" trên thẻ). */
+/** Sửa số lượng / chu kỳ / địa chỉ của gói đang chạy hoặc tạm dừng (C-015). Cách trả chỉ để xem: Mini App chỉ nhận COD, đổi cách trả làm trên website. Mount khi mở để state lấy từ gói đang chọn. `startPicking`: mở sẵn ô chọn ngày (nút "Đổi ngày" trên thẻ). */
 export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { sub: SubscriptionDTO; onClose: () => void; startPicking?: boolean }) {
   const t = viSubscriptions;
   const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   // `sub` là gói SỐNG của cha (danh sách `subscriptions`): danh sách tải lại lúc sheet còn mở thì lựa chọn chưa chạm đổi theo, lựa chọn khách đã đổi giữ nguyên.
   const draft = useSyncedDraft(EDIT_EMPTY, toEditForm(sub), true);
-  const { quantity, weeks, addressId, payment, slot, card } = draft.values;
+  const { quantity, weeks, addressId, slot, card } = draft.values;
   const program = sub.program ?? null;
   const cfg = usePublicConfig();
   const partnerWeeks = program ? (programOfferFor(cfg.subscribePrograms, program)?.weeks ?? [1, 2, 4]) : undefined;
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses });
-  const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên
   // (không mất focus) tới khi lượt tải lại có kết quả (isPending hết). Giá trị là câu lỗi cũ để vẫn hiện chữ trong lúc chờ.
   const [addrRetrying, setAddrRetrying] = useState<string | null>(null);
@@ -137,7 +127,6 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
   const patch = subscriptionPatch(shownSub, {
     quantity,
     addressId,
-    paymentMethod: payment,
     intervalWeeks: weeks,
     ...(program ? { nextDeliveryDate: runDayOff ? null : runDate } : { nextRunDate: runDate }),
     ...(program === 'flower' ? { deliverySlot: slot, cardMessage: card } : {}),
@@ -280,13 +269,9 @@ export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { 
       )}
 
       <SectionLabel>{t.paymentLabel}</SectionLabel>
-      <PaymentMethodPicker
-        value={payment}
-        onChange={(p) => draft.set('payment', p)}
-        walletBalance={walletQ.data?.walletBalance}
-        disabled={save.isPending}
-        methods={withoutPausedTransfer(program ? PARTNER_PAYMENT_METHODS : SUBSCRIPTION_PAYMENT_METHODS, cfg, sub.paymentMethod)}
-      />
+      <Text variant="body-sm" as="div" style={{ padding: 'var(--space-stack-xs) 0' }}>
+        {t.payLabel[sub.paymentMethod ?? 'COD']}
+      </Text>
 
       <SectionLabel>{t.addressLabel}</SectionLabel>
       {addrFailed || addrWaiting ? (

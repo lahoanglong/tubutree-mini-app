@@ -1,5 +1,6 @@
 import type { JobsOptions, Queue } from 'bullmq';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
+import { foodCutoffAt } from '../../orders/delivery-confirm-deadline';
 
 export const CHODELI_PARTNER_ORDER_QUEUE = 'chodeli-partner-order';
 export const CHODELI_PARTNER_ORDER_JOB = 'push';
@@ -38,13 +39,7 @@ export const isTransientFailure = (failedReason: string | undefined): boolean =>
  * Đơn không có ngày giao thì 24 giờ sau khi tạo.
  */
 export function retryUntilOf(order: { createdAt: Date; shippingAddress: unknown }): Date {
-  const addr = order.shippingAddress && typeof order.shippingAddress === 'object' ? (order.shippingAddress as { food?: { date?: unknown; cutoff?: unknown } }) : {};
-  const date = typeof addr.food?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(addr.food.date) ? addr.food.date : null;
-  if (!date) return new Date(order.createdAt.getTime() + 24 * 3600_000);
-  const cut = typeof addr.food?.cutoff === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(addr.food.cutoff) ? addr.food.cutoff : '21:00';
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const [h, min] = cut.split(':').map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 1, d - 1, h - 7, min));
+  return foodCutoffAt(order.shippingAddress) ?? new Date(order.createdAt.getTime() + 24 * 3600_000);
 }
 
 /**

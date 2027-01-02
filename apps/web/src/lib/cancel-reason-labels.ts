@@ -15,6 +15,7 @@ const STAFF_LABELS: Record<StaffCancelReasonCode, string> = {
 
 const SYSTEM_LABELS: Record<SystemCancelReasonCode, string> = {
   PAYMENT_TIMEOUT: 'Quá hạn thanh toán',
+  ZALO_COD_UNCONFIRMED: 'Đơn COD chưa xác nhận xong trong Zalo',
   RETURNED_TO_SENDER: 'Giao không thành công',
   SELLER: 'Nhà cung cấp huỷ',
 };

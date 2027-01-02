@@ -114,8 +114,8 @@ export default function WalletPage() {
                 (walletEmpty
                 ? walletCopy.empty
                 : showCommission
-                ? `Tiền thật từ hoa hồng${CASHBACK_ENABLED ? ' & hoàn tiền sàn ngoài' : ''} — dùng để trả tiền hàng.`
-                : 'Dùng để trả tiền hàng ở bước thanh toán')}
+                ? `Tiền thật từ hoa hồng${CASHBACK_ENABLED ? ' & hoàn tiền sàn ngoài' : ''} — dùng để trả tiền hàng trên website.`
+                : 'Dùng để trả tiền hàng ở bước thanh toán trên website')}
             </Text>
           </div>
 

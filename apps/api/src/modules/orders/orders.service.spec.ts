@@ -266,6 +266,18 @@ describe('OrdersService.cancel', () => {
     }
   });
 
+  it('khách huỷ đơn COD chưa xác nhận trong Zalo: nhân viên chưa từng nhận tin đơn mới nên không báo huỷ, khách vẫn nhận tin', async () => {
+    const spy = jest.spyOn(staffNotify, 'notifyStaffOrderCancelled').mockResolvedValue(undefined);
+    try {
+      notifyMock.mockClear();
+      await makeService({ ...baseOrder, status: 'PENDING_PAYMENT', paymentMethod: 'COD' }).svc.cancel('u1', 'TUBU1', { cancelReasonCode: 'CHANGED_MIND' });
+      expect(notifyMock.mock.calls.map((c) => c[1])).toContain('ORDER_CANCELLED');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('đơn dùng coupon → hoàn coupon (release) khi hủy, không bị đốt vĩnh viễn', async () => {
     const { svc } = makeService({ ...baseOrder, status: 'CONFIRMED', couponCode: 'BDAY50K' });
     await svc.cancel('u1', 'TUBU1');
@@ -1742,15 +1754,16 @@ describe('OrdersService.list — hạn thanh toán trên thẻ đơn (D7-2)', ()
     return { svc: new OrdersService(prisma, loyalty, cart, notifications, cfg, affiliate, reversal), get };
   }
 
-  it('đơn chuyển khoản chờ tiền có paymentDeadline = lúc đặt + TTL (mặc định 24 giờ); đơn khác để null', async () => {
+  it('đơn chuyển khoản chờ tiền có paymentDeadline = lúc đặt + TTL (mặc định 24 giờ), đơn COD chờ xác nhận trong Zalo cũng vậy; đơn khác để null', async () => {
     const { svc } = listService([
       { ...waiting, id: 'o1', code: 'A' },
-      { ...waiting, id: 'o2', code: 'B', paymentMethod: 'COD' },
+      { ...waiting, id: 'o5', code: 'E', paymentMethod: 'COD' },
+      { ...waiting, id: 'o2', code: 'B', paymentMethod: 'COD', status: 'CONFIRMED' },
       { ...waiting, id: 'o3', code: 'C', status: 'CONFIRMED', paymentStatus: 'PAID' },
       { ...waiting, id: 'o4', code: 'D', autoCancelBlockedAt: new Date('2026-10-15T02:30:00Z') },
     ]);
     const res = await svc.list('u1', {}, 1, 20);
-    expect(res.data.map((o) => o.paymentDeadline)).toEqual(['2026-10-15T01:20:56.000Z', null, null, null]);
+    expect(res.data.map((o) => o.paymentDeadline)).toEqual(['2026-10-15T01:20:56.000Z', '2026-10-15T01:20:56.000Z', null, null, null]);
   });
 
   it('đọc TTL MỘT lần cho cả trang dù nhiều đơn chờ tiền; đơn đại lý dùng TTL riêng', async () => {

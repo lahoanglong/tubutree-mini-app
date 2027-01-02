@@ -40,6 +40,8 @@ export interface CheckoutState {
   act?: (page: Page, side: Side, ctx: { release: () => void }) => Promise<void>;
   /** Cũng chụp ở 1280 (web). */
   wide?: boolean;
+  /** Mini App chỉ có COD nên không có trạng thái này. */
+  webOnly?: boolean;
 }
 
 const LONG_NAME = 'Combo Nước Giặt Sinh Học Tubu Hương Oải Hương Dung Tích Lớn Tiết Kiệm Cho Cả Gia Đình 3 Lít';
@@ -224,8 +226,8 @@ export const STATES: CheckoutState[] = [
       w.quote.total = w.quote.subtotal - 20000 - 5000 - 3000 - 100000;
       w.cart.discount = 20000;
     },
-    act: async (page) => {
-      await page.getByRole('radio', { name: /Ví Tubu/ }).click();
+    act: async (page, side) => {
+      if (side === 'web') await page.getByRole('radio', { name: /Ví Tubu/ }).click();
       // tubu-w47-01: hàng Điểm Xanh một dòng có công tắc thật (role="switch").
       await page.getByTestId('checkout-points').getByRole('switch').first().click({ timeout: 4000 });
       await page.waitForTimeout(600);
@@ -246,6 +248,7 @@ export const STATES: CheckoutState[] = [
   {
     key: 'bank-transfer',
     name: 'Chuyển khoản',
+    webOnly: true,
     ready: readyWithButton,
     act: async (page) => {
       await page.getByRole('radio', { name: /Chuyển khoản ngân hàng/ }).click();
@@ -291,7 +294,7 @@ export const STATES: CheckoutState[] = [
           changed = true;
           return reply(400, { statusCode: 400, message: 'PRICE_CHANGED' });
         }
-        return placedOrderFor((call.body ?? {}) as Record<string, unknown>);
+        return placedOrderFor((call.body ?? {}) as Record<string, unknown>, call.headers['x-client-platform'] === 'miniapp');
       });
     },
     act: async (page) => {
@@ -339,7 +342,7 @@ export async function mockWorld(api: MockApi, page: Page, side: Side, state: Che
   }
   api.post('/checkout/place-order', async ({ call }) => {
     if (state.key === 'submitting') await gate;
-    return placedOrderFor((call.body ?? {}) as Record<string, unknown>);
+    return placedOrderFor((call.body ?? {}) as Record<string, unknown>, side === 'miniapp');
   });
   state.routes?.(api, side);
 }

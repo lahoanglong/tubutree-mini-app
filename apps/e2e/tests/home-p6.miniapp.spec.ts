@@ -144,7 +144,7 @@ test.describe('Trang chủ Mini — màn đầu và độ ổn định bố cụ
   for (const width of [375, 360, 320]) {
     test(`${width}px: có Giờ vàng thì dòng "Đổi rác lấy quà" + một hàng 4 ô (Giờ vàng, Vườn Xanh, Mua chung, Thêm) đọc đủ nhãn, vùng chạm ≥44px, không tràn ngang`, async ({ page, api }) => {
       mockDiscovery(api, { returning: true });
-      // Ô Giờ vàng chỉ hiện khi có suất Giờ vàng đang chạy hay sắp tới: không mock thì hàng lấy Định kỳ thay chỗ.
+      // Ô Giờ vàng chỉ hiện khi có suất Giờ vàng đang chạy hay sắp tới: không mock thì hàng lấy Kho quà thay chỗ.
       mockFlash(api);
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
@@ -169,8 +169,8 @@ test.describe('Trang chủ Mini — màn đầu và độ ổn định bố cụ
       await grid.getByRole('button', { name: 'Thêm lối tắt', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Thêm lối tắt' });
       await expect(dialog.getByRole('button', { name: /Mã giảm giá/ })).toBeVisible({ timeout: 15_000 });
-      await expect(dialog.getByRole('button', { name: /Định kỳ/ })).toBeVisible();
-      await expect(dialog.getByText(/Giờ vàng|Đổi rác/)).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: /Kho quà/ })).toBeVisible();
+      await expect(dialog.getByText(/Giờ vàng|Đổi rác|định kỳ|xoay vòng/i)).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Đóng' }).click();
       await expect(dialog).toHaveCount(0);
       const overflow = await page.evaluate(() => {
@@ -181,7 +181,7 @@ test.describe('Trang chủ Mini — màn đầu và độ ổn định bố cụ
     });
   }
 
-  test('375px: không có Giờ vàng (đang chạy lẫn sắp tới) thì hàng 4 ô là Vườn Xanh, Mua chung, Định kỳ, Thêm; không thẻ "Giờ vàng", vùng chạm ≥44px', async ({ page, api }) => {
+  test('375px: không có Giờ vàng (đang chạy lẫn sắp tới) thì hàng 4 ô là Vườn Xanh, Mua chung, Kho quà, Thêm (Mini App không có ô Định kỳ); không thẻ "Giờ vàng", vùng chạm ≥44px', async ({ page, api }) => {
     mockDiscovery(api, { returning: true });
     await page.goto('/');
     const grid = page.getByTestId('shortcut-grid');

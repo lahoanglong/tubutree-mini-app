@@ -62,7 +62,7 @@ export function fallbackFaq(cfg?: FaqConfig): FaqItem[] {
     {
       cat: 'Mua sắm',
       q: 'Tôi thanh toán bằng cách nào?',
-      a: `${lead}Bạn có thể thanh toán khi nhận hàng (COD), chuyển khoản ngân hàng, trả bằng Ví Tubu. Dùng Điểm Xanh để giảm giá ngay ở bước thanh toán.`,
+      a: `${lead}Bạn trả tiền khi nhận hàng (COD). Dùng Điểm Xanh để giảm giá ngay ở bước thanh toán.`,
     },
     {
       cat: 'Đổi trả',
