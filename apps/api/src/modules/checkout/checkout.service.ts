@@ -11,6 +11,7 @@ import {
 import { parseIdempotencyKey } from './idempotency-key';
 import { bankTransferPaused } from './bank-transfer-pause';
 import { assertOrderingOpen } from './ordering-pause';
+import { MAX_OPEN_TEST_ORDERS, TEST_ORDER_NOTE_PREFIX, TEST_ORDER_RULE_MESSAGE, hasActiveTestGrant } from './order-test-grant';
 import { partnerTransferDeadline, transferPartnersOf } from './partner-transfer';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf, type ZoneHcmHint } from './zone-delivery-rules';
@@ -626,10 +627,16 @@ export class CheckoutService {
       const existing = await this.prisma.order.findUnique({ where: { idempotencyKey } });
       if (existing) return this.replayIdempotentOrder(existing, userId, dto);
     }
-    await assertOrderingOpen(
-      this.config,
-      guest ? undefined : async () => (await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role,
-    );
+    // Quyết một lần cho cả lần đặt. Người được cấp đặt thử luôn ra đơn thử, bất kể khoá.
+    const testOrder = !guest && (await hasActiveTestGrant(this.prisma, userId));
+    if (!testOrder) {
+      await assertOrderingOpen(
+        this.config,
+        guest ? undefined : async () => (await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } }))?.role,
+      );
+    } else if (dto.paymentMethod !== 'COD' || dto.pointsToUse || dto.giftWrap || wantsPickup) {
+      throw new BadRequestException(TEST_ORDER_RULE_MESSAGE);
+    }
 
     // PD-3 (Q-03): TubuXu đã gộp vào Điểm Xanh. DTO đã từ chối XU; chặn thêm ở đây cho mọi lối gọi
     // service trực tiếp, vì không còn đường trừ xu nào và đơn XU mới sẽ là đơn PAID không ai trả tiền.
@@ -641,7 +648,8 @@ export class CheckoutService {
     if (dto.giftWrap && (!this.config || (await this.config.get<boolean>(GIFT_WRAP_ENABLED_KEY, false)) !== true)) {
       throw new BadRequestException('Gói quà chưa mở. Bạn đặt đơn không kèm gói quà nhé.');
     }
-    const orderNote = composeGiftNote(dto.giftWrap, dto.note);
+    const giftNote = composeGiftNote(dto.giftWrap, dto.note);
+    const orderNote = testOrder ? `${TEST_ORDER_NOTE_PREFIX} ${giftNote ?? ''}`.trim() : giftNote;
 
     // Thu kèm rác chỉ nhận khi cổng đang mở (waste.enabled + lane_pickup + Gomdon đã cấu hình) — client gửi wasteRequestId hoặc
     // inlinePickup khi tính năng tắt không được hứa thu gom mà không ai đi thu.
@@ -669,7 +677,7 @@ export class CheckoutService {
     const referrerFor = (fulfiller: { ownerUserId: string | null }) =>
       referrerUserId && fulfiller.ownerUserId === referrerUserId ? null : referrerUserId;
 
-    const { cart, user, address, computed, flashLimitKeys, eventGift } = await this.compute(
+    const { cart, user, address, computed, flashLimitKeys, eventGift: wheelGift } = await this.compute(
       userId,
       dto.addressId,
       dto.pointsToUse,
@@ -680,6 +688,13 @@ export class CheckoutService {
       guest ? guest.ipHash : buyerIpHash,
     );
     if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
+    const eventGift = testOrder ? null : wheelGift;
+    if (testOrder) {
+      referrerUserId = null;
+      if (computed.couponApplied || cart.items.some((l) => l.flashSaleItemId) || computed.shipments.some((s) => s.fulfiller.kind !== 'TUBU')) {
+        throw new BadRequestException(TEST_ORDER_RULE_MESSAGE);
+      }
+    }
     // Tính một lần cho cả lần đặt: mọi kiện của đơn tách mang cùng nguồn và cùng giờ chạm.
     const firstTouch = orderFirstTouchColumns(user, dto.firstTouch);
     const sellerLink = orderSellerLink(dto.firstTouch);
@@ -735,7 +750,7 @@ export class CheckoutService {
       );
     }
     // Quà tặng dùng thử 0đ: quyết NGOÀI tx trên đúng phần hàng đang đặt (quà khách gửi lên không còn mở thì 409 ngay), giữ kho trong tx.
-    const giftSettings = this.giftTrial ? await this.giftTrial.settings() : null;
+    const giftSettings = this.giftTrial && !testOrder ? await this.giftTrial.settings() : null;
     const giftSummary = giftSettings?.enabled ? await this.giftTrial!.summaryFor(userId, cart.items, { settings: giftSettings }) : null;
     const giftPick = resolveGiftTrial(giftSummary, dto.giftVariationId);
     const paymentMethod = computed.total === 0 ? 'COD' : dto.paymentMethod;
@@ -814,6 +829,10 @@ export class CheckoutService {
         // khoá sẽ thấy dòng đã mua biến mất thay vì đặt thêm một đơn từ bản giỏ đã đọc trước đó (R2-MONEY-2).
         const change = cartChangeSince(cart.items, await this.cart.lockForCheckout(tx, userId));
         if (change) throw new CartChangedError(change === 'consumed');
+        // Dưới khoá giỏ nên hai lần bấm không cùng lọt qua trần.
+        if (testOrder && (await tx.order.count({ where: { userId, isTest: true, status: { not: 'CANCELLED' } } })) >= MAX_OPEN_TEST_ORDERS) {
+          throw new BadRequestException(`Bạn đang có ${MAX_OPEN_TEST_ORDERS} đơn thử. Huỷ bớt rồi đặt tiếp nhé.`);
+        }
         // Món rác chọn ngay: phiếu PICKUP tạo trong chính tx này (lỗi thì cả đơn rollback, không để lại phiếu mồ côi) rồi đi đường khoá + gắn
         // như phiếu có sẵn. Khoá dẫn xuất từ Idempotency-Key của đơn nên gửi lại cùng khoá không tạo phiếu thứ hai.
         const pickupRequestId = inlinePrepared
@@ -897,7 +916,8 @@ export class CheckoutService {
                 pointsDiscount: shipment.pointsDiscount,
                 shippingFee: shipment.shippingFee,
                 total: shipment.total,
-                pointsEarned: shipment.pointsEarned,
+                pointsEarned: testOrder ? 0 : shipment.pointsEarned,
+                isTest: testOrder,
                 pointsUsed: shipment.pointsUsed,
                 pointsUsedConverted: shipment.pointsUsedConverted,
                 pointsUsedMarketplace: shipment.pointsUsedMarketplace,
@@ -991,7 +1011,7 @@ export class CheckoutService {
         if (pickup) await attachPickupRequest(tx, userId, pickup.id, created[computed.shipments.indexOf(tubuShipment!)]!.id);
 
         // W179-C (G2): gắn tối đa 1 quà hiện vật 0đ khi kiện Tubu >= 99.000đ ròng và SĐT đã xác minh (đọc trong tx TRƯỚC users FOR UPDATE để giữ thứ tự khoá).
-        if (tubuShipment && this.giftAttach) {
+        if (tubuShipment && this.giftAttach && !testOrder) {
           const pending = await this.giftAttach.listPending(userId, tx);
           if (pending.length > 0) {
             const uRow = await tx.user.findUnique({ where: { id: userId }, select: { phoneVerifiedAt: true } });

@@ -73,7 +73,7 @@ export async function findUnqueuedStaffOrderNotices(prisma: Pick<PrismaService, 
   return prisma.$queryRaw<StaffOrderZaloCandidate[]>(Prisma.sql`
     (SELECT o.id AS "orderId", 'staff.order_new' AS kind
        FROM orders o
-      WHERE o.status IN ('CONFIRMED', 'PACKED')
+      WHERE o.status IN ('CONFIRMED', 'PACKED') AND NOT o."isTest"
         AND o."createdAt" >= ${oldest}::timestamp AND o."createdAt" <= ${to}::timestamp
         AND NOT (o.fulfiller = 'MERCHANT' AND o."paymentMethod" = 'BANK_TRANSFER' AND o."paymentHoldUntil" IS NOT NULL AND o."paidAt" IS NULL)
         AND (o."createdAt" >= ${from}::timestamp
@@ -87,7 +87,7 @@ export async function findUnqueuedStaffOrderNotices(prisma: Pick<PrismaService, 
     UNION ALL
     (SELECT DISTINCT h."orderId" AS "orderId", 'staff.order_cancelled' AS kind
        FROM order_status_history h
-       JOIN orders o ON o.id = h."orderId" AND o.status = 'CANCELLED'
+       JOIN orders o ON o.id = h."orderId" AND o.status = 'CANCELLED' AND NOT o."isTest"
       WHERE h."toStatus" = 'CANCELLED' AND h."actorType" = 'CUSTOMER' AND h."fromStatus" <> 'CANCELLED'
         AND h."createdAt" >= ${from}::timestamp AND h."createdAt" <= ${to}::timestamp
         AND NOT EXISTS (SELECT 1 FROM staff_order_zalo_notices n WHERE n."orderId" = h."orderId" AND n.kind = 'staff.order_cancelled')

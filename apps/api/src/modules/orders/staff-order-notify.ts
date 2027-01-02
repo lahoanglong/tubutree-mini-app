@@ -46,6 +46,7 @@ export interface CancelledOrderFacts {
  * địa chỉ khách. Không bao giờ ném: đơn đã huỷ xong, lỗi gửi tin chỉ ghi log.
  */
 export async function notifyStaffOrderCancelled(ctx: Omit<StaffOrderNoticeContext, 'prisma'> & { prisma: Pick<PrismaClient, 'user'> }, order: CancelledOrderFacts): Promise<void> {
+  if (order.isTest) return;
   try {
     await notifyAdmins(ctx, {
       template: 'OPS_ORDER_CANCELLED_BY_CUSTOMER',
@@ -90,11 +91,11 @@ export async function notifyStaffNewOrder(ctx: StaffOrderNoticeContext, orderId:
     const order = await ctx.prisma.order.findUnique({
       where: { id: orderId },
       select: {
-        code: true, total: true, status: true, fulfiller: true, paymentMethod: true, paymentStatus: true, paymentHoldUntil: true, paidAt: true,
+        code: true, total: true, status: true, fulfiller: true, paymentMethod: true, paymentStatus: true, paymentHoldUntil: true, paidAt: true, isTest: true,
         fulfillerStorefront: { select: { title: true, slug: true } },
       },
     });
-    if (!order || order.status === 'PENDING_PAYMENT' || order.status === 'CANCELLED' || isPartnerAwaitingMoney(order)) return 'SKIPPED';
+    if (!order || order.isTest || order.status === 'PENDING_PAYMENT' || order.status === 'CANCELLED' || isPartnerAwaitingMoney(order)) return 'SKIPPED';
     const reached = await notifyAdmins(ctx, {
       template: 'OPS_ORDER_NEW',
       audience: 'admins+kho',

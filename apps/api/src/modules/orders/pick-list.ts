@@ -34,6 +34,7 @@ export interface PickSourceOrder {
   hasRecyclingPickup: boolean;
   createdAt: Date;
   items: PickSourceItem[];
+  isTest?: boolean;
 }
 
 export interface PickLine {
@@ -121,7 +122,8 @@ export interface PickRedeemedGift {
  * không còn hàng đi, đơn đang giao/đã giao đã rời kho (in lại là nhặt hàng hai lần), đơn còn chờ khách trả tiền thì Pancake giữ lại
  * chưa giao, đơn gian hàng tự giao không qua kho Tubu.
  */
-export function pickExclusionReason(o: Pick<PickSourceOrder, 'code' | 'status' | 'fulfiller'>, state: PancakePaymentState): string | null {
+export function pickExclusionReason(o: Pick<PickSourceOrder, 'code' | 'status' | 'fulfiller' | 'isTest'>, state: PancakePaymentState): string | null {
+  if (o.isTest) return `Đơn ${o.code} là đơn thử: không soạn, không đóng gói.`;
   if (o.status === 'CANCELLED') return `Đơn ${o.code} đã huỷ: không soạn, không đóng gói.`;
   if (o.status === 'RETURNED') return `Đơn ${o.code} đã hoàn: không soạn, không đóng gói.`;
   if (o.status === 'SHIPPING' || o.status === 'DELIVERED') return `Đơn ${o.code} ${o.status === 'SHIPPING' ? 'đang giao' : 'đã giao'}: hàng đã rời kho, không soạn lại.`;

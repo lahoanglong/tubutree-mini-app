@@ -248,7 +248,7 @@ export const sendSettlingMessage = (code: string, sentAt: Date): string =>
  * MERCHANT = đơn gian hàng đối tác tự giao (D4): không thuộc kho Tubu, không bao giờ lên Pancake. WAIT_GOMDON = đơn
  * thu gom đang chờ vận đơn Gomdon (GomdonOrderService đẩy Pancake ngay khi có mã / chốt tạo tay).
  */
-export type PancakePushGate = 'PUSH' | 'WAIT_PAYMENT' | 'WAIT_STOCK' | 'WAIT_GOMDON' | 'DEAD' | 'LEFT_WAREHOUSE' | 'MERCHANT';
+export type PancakePushGate = 'PUSH' | 'WAIT_PAYMENT' | 'WAIT_STOCK' | 'WAIT_GOMDON' | 'DEAD' | 'LEFT_WAREHOUSE' | 'MERCHANT' | 'TEST';
 
 /**
  * Đơn thu gom mà Gomdon sắp tạo vận đơn: chưa chạy (null), đang gọi Gomdon (CREATING), hay vừa thanh toán xong còn
@@ -287,7 +287,9 @@ export function pancakePushGate(order: {
   gomdonPartnerCode?: string | null;
   gomdonStatus?: string | null;
   items: { backorderedQty?: number | null }[];
+  isTest?: boolean;
 }): PancakePushGate {
+  if (order.isTest) return 'TEST';
   if (isMerchantFulfilledOrder(order)) return 'MERCHANT';
   if (order.status === 'CANCELLED' || order.status === 'RETURNED') return 'DEAD';
   if (!(PANCAKE_PUSHABLE_STATUSES as readonly string[]).includes(order.status)) return 'LEFT_WAREHOUSE';
@@ -441,6 +443,7 @@ export class PancakeOrderService {
     if (order.pancakeOrderId) return order.pancakeOrderId; // đã đẩy
 
     const gate = pancakePushGate(order);
+    if (gate === 'TEST') return null;
     if (gate === 'MERCHANT') return null; // D4: gian hàng đối tác tự giao, không ghi gì lên cột đồng bộ Pancake
     if (gate === 'DEAD') {
       await this.setPushStatus(order.id, PANCAKE_PUSH.SKIPPED);
